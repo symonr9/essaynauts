@@ -1,0 +1,16 @@
+#!/bin/sh
+
+check_python='import sys; sys.exit(sys.version_info < (3, 10))'
+
+if python3 -I -c "$check_python" >/dev/null 2>&1; then
+    exec python3 -I .githooks/scan-staged.py
+fi
+if python -I -c "$check_python" >/dev/null 2>&1; then
+    exec python -I .githooks/scan-staged.py
+fi
+if py -3 -I -c "$check_python" >/dev/null 2>&1; then
+    exec py -3 -I .githooks/scan-staged.py
+fi
+
+printf '%s\n' 'Essaynauts pre-commit could not run. Python 3.10 or later is required.' >&2
+exit 2
