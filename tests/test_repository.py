@@ -3,13 +3,103 @@
 import posixpath
 import re
 import subprocess
+import traceback
 import unittest
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ROOT / "docs/test-suites"
+
+
+def markdown_index(path, text):
+    """Index plain ATX headings and inline links in the project's Markdown subset."""
+    anchors, links = set(), []
+    previous = 0
+    fence = ""
+    if not text.endswith("\n"):
+        raise AssertionError(f"{path}: missing final newline")
+    for number, line in enumerate(text.splitlines(), 1):
+        where = f"{path}:{number}"
+        if line != line.rstrip():
+            raise AssertionError(f"{where}: trailing whitespace")
+        if fence:
+            if line.strip() == fence:
+                fence = ""
+            continue
+        if marker := re.match(r"^ {0,3}([~]{3,}|`{3,})", line):
+            fence = marker[1]
+            continue
+        if heading := re.match(r"^(#{1,6}) +(.+)", line):
+            level = len(heading[1])
+            if level > previous + 1 or (previous and level == 1):
+                raise AssertionError(f"{where}: inconsistent heading level")
+            previous = level
+            slug = re.sub(r"[^\w -]", "", heading[2].lower()).replace(" ", "-")
+            anchor = slug
+            suffix = 0
+            while anchor in anchors:
+                suffix += 1
+                anchor = f"{slug}-{suffix}"
+            anchors.add(anchor)
+        prose = re.sub(r"`[^`]*`", "", line)
+        links.extend((where, link) for link in re.findall(r"\]\(([^)]+)\)", prose))
+    if fence:
+        raise AssertionError(f"{path}: unclosed code fence")
+    if not previous:
+        raise AssertionError(f"{path}: missing heading")
+    return anchors, links
+
+
+def check_markdown(documents, tracked):
+    indexes = {path: markdown_index(path, text) for path, text in documents.items()}
+    for path, (_, links) in indexes.items():
+        for where, link in links:
+            try:
+                url = urlsplit(link)
+            except ValueError:
+                raise AssertionError(f"{where}: malformed link") from None
+            if url.scheme or url.netloc:
+                continue
+            target = path
+            if url.path:
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(url.path)))
+            if target not in tracked:
+                raise AssertionError(f"{where}: link to an untracked file")
+            if url.fragment and target in indexes and unquote(url.fragment) not in indexes[target][0]:
+                raise AssertionError(f"{where}: missing heading")
+
+
+class MarkdownTests(unittest.TestCase):
+    def test_malformed_link_keeps_target_out_of_traceback(self):
+        marker = "synthetic-host"
+        docs = {"a.md": f"# A\n[Bad](https://[{marker}]/)\n"}
+        try:
+            check_markdown(docs, docs)
+        except AssertionError:
+            diagnostic = traceback.format_exc()
+            self.assertIn("a.md:2: malformed link", diagnostic)
+            self.assertNotIn(marker, diagnostic)
+        else:
+            self.fail("Expected a malformed link diagnostic")
+
+    def test_local_and_cross_file_headings(self):
+        docs = {
+            "a.md": "# A\n[Here](#a) [There](b.md#save-retry-1)\n",
+            "b.md": "# B\n## Save, retry\n## Save, retry\n~~~\n[Example](#absent)\n~~~\n",
+        }
+        check_markdown(docs, docs)
+        for link in ("#missing", "b.md#missing", "absent.md"):
+            with self.subTest(link=link):
+                with self.assertRaisesRegex(AssertionError, "a.md:2:") as error:
+                    check_markdown({**docs, "a.md": f"# A\n[Bad]({link})\n"}, docs)
+                self.assertNotIn(link, str(error.exception))
+
+    def test_invalid_formatting(self):
+        for text in ("# A ", "# A \n", "# A\n### B\n", "# A\n~~~\n"):
+            with self.subTest(text=text), self.assertRaises(AssertionError):
+                markdown_index("a.md", text)
 
 
 class RepositoryTests(unittest.TestCase):
@@ -23,17 +113,11 @@ class RepositoryTests(unittest.TestCase):
             self.assertNotIn(path.casefold().split("/")[0], {"brainstorming", "prototype"})
 
     def test_local_markdown_links_use_tracked_files(self):
-        for path in sorted(self.tracked):
-            if not path.endswith(".md"):
-                continue
-            markdown = (ROOT / path).read_text(encoding="utf-8")
-            for link in re.findall(r"\]\(([^)]+)\)", markdown):
-                url = urlsplit(link)
-                if url.scheme or not url.path:
-                    continue
-                target = posixpath.normpath(posixpath.join(posixpath.dirname(path), url.path))
-                if target not in self.tracked:
-                    self.fail(f"{path} links to an untracked file: {target}")
+        documents = {
+            path: (ROOT / path).read_text(encoding="utf-8")
+            for path in sorted(self.tracked) if path.endswith(".md")
+        }
+        check_markdown(documents, self.tracked)
 
     def test_each_case_has_an_automation_plan(self):
         def case_ids(path):
