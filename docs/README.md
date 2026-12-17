@@ -1,0 +1,34 @@
+# Essaynauts documentation
+
+For an overview of the planned reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
+
+## Review the first milestone
+
+What happens if a writer closes the editor immediately after seeing **Saved on this device**?
+
+1. Read [how local saves work](architecture.md#save-on-the-device-first). The editor should confirm a save only after the device has stored the draft.
+2. Check the [private writing scenarios](test-suites/01-private-writing.md#first-milestone-smoke-test). **ED-01** follows a draft through offline editing and export. **W-01** checks what survives a restart. **W-02** covers a failed write and the writer’s ability to export unsaved text.
+3. Find those IDs in the [automation plan](test-suites/automation.md#private-writing-and-offline-use). It specifies how to tell the latest edit from an older copy and which results to compare.
+
+These scenarios describe the intended behavior. The application tests still need to be implemented.
+
+## Explore the design
+
+| Review question | Where to look |
+| --- | --- |
+| How does a passage stay connected to its source? | [Books, quotes, and tags](test-suites/02-library-and-imports.md#books-quotes-and-tags) and [citations in the writing sidebar](test-suites/03-writing-sidebar.md) |
+| What can a reader do when AI is unavailable? | [Optional services](architecture.md#keep-writing-independent-of-optional-services) and [reading prompts](test-suites/04-reading-prompts.md) |
+| What stays the same when a reader imports a book again? | [Goodreads imports](test-suites/02-library-and-imports.md#goodreads-csv-preview-and-refresh) and [Book Worlds and the Field Journal](test-suites/05-book-worlds.md) |
+| What if two devices change the same paragraph? | [Recovery copies](architecture.md#keep-recovery-copies-for-overlapping-edits) and [sync scenarios](test-suites/06-accounts-and-sync.md#acknowledgments-merge-and-recovery) |
+| What stays private when a writer exports or shares an essay? | [Files and account privacy](test-suites/07-files-and-privacy.md) and [approval of public revisions](test-suites/08-public-sharing.md) |
+| How would the maintainer verify a release or restore a backup? | [Delivery, operations, and recovery](test-suites/09-delivery-and-operations.md) |
+
+The [test suite index](test-suites/README.md) lists all nine suites, when each applies, and the sample data needed to reproduce the scenarios. Some suites cover features still under consideration.
+
+## Verify the repository
+
+The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, local Markdown file links, and the correspondence between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check what Git accepts or blocks. The [CI workflow](../.github/workflows/checks.yml) runs both groups.
+
+## Propose a change
+
+Read the [contribution guidelines](../CONTRIBUTING.md) before starting substantial work. Follow the [code conventions](code-conventions.md) and [writing guide](../tone.md). The [Git safety guide](git-safety.md) explains how to enable the local guard and review staged files. For a suspected vulnerability, use the [private reporting instructions](../SECURITY.md).

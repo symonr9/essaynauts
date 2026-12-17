@@ -1,8 +1,8 @@
 # Essaynauts test suites
 
-Use this folder to decide what to test before building a workflow and what evidence to collect before releasing it. Each case describes what to try, what should happen, and where to implement the check. These are test specifications. The app and its test runner still need to be built.
+These nine suites describe planned application behavior. Each case identifies what to try, what should happen, and how to verify the outcome. For a walkthrough of the first three cases, see [Review the first milestone](../README.md#review-the-first-milestone).
 
-The [deterministic checks](automation.md) map every case ID to a test layer, controlled inputs, and assertions code can grade. The same page identifies the manual, live, and judgment-based evidence that complements those checks.
+The [automation plan](automation.md) maps each case ID to a test method, sample inputs, and expected results. It also identifies where a person needs to assess usability or verify behavior in a live environment. The [repository checks](../development.md#run-the-repository-checks) verify that the case IDs match across documents. They do not run the application scenarios.
 
 Use the [test-driven development and regression procedure](../development.md#change-a-workflow) when implementing a case or fixing a bug. Treat these IDs as coverage targets. One test or parameterized suite can cover several IDs when it proves each applicable outcome.
 
