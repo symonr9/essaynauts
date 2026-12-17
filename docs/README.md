@@ -36,7 +36,7 @@ The [test suite index](test-suites/README.md) lists all nine suites, when each a
 
 ## Verify the repository
 
-The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, local Markdown file links, and the correspondence between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check what Git accepts or blocks. The [CI workflow](../.github/workflows/checks.yml) runs both groups.
+The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [CI workflow](../.github/workflows/checks.yml) runs both groups.
 
 ## Propose a change
 

@@ -4,6 +4,8 @@ Keep live credentials in your local environment or approved secret store. Add on
 
 ## Enable the guard in each checkout
 
+Check the author and committer identities locally before the first commit. Git records both email addresses in history. If you prefer to keep your address private, configure your GitHub noreply address for this repository before committing.
+
 Use Git and Python 3.10 or later. From the repository root, check the existing hook setting first. If the checkout already uses another hook directory, preserve its checks and have the maintainer integrate the Essaynauts guard before committing.
 
 ```sh
@@ -24,7 +26,9 @@ When first staging the hook from Windows, record its executable bit for other pl
 
 Stop and tell the maintainer immediately if the guard reports a finding, cannot inspect the index, or is missing. Share only the safe file location, reason, and whether staging, committing, or pushing already occurred. Keep the guard enabled. Remove the affected file from the index or stage a redacted replacement, preserve the local original, and rerun the check before retrying. If a real credential was already committed or shared, tell the maintainer so they can revoke or rotate it and handle the exposure.
 
-Run `python -B -m unittest discover -s .githooks -p 'test_*.py'` for the hook's disposable-repository checks. The local guard detects common credential patterns and conversation exports. Unrecognized credentials, material embedded in images or archives, existing history, and commits made in clients that do not run the hook require separate review. A clean scan is one part of deciding what is safe to publish.
+Run `python -B -m unittest discover -s .githooks -p 'test_*.py'` for the hook's disposable-repository checks. CI tests the guard with synthetic data. It does not scan incoming commit history for secrets.
+
+The local guard detects common credential patterns and conversation exports. Review existing history, images, archives, and commits made in clients that skip hooks separately. A clean scan cannot rule out every credential or private detail.
 
 ## Trust boundary and verification
 
