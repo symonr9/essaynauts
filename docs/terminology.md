@@ -1,0 +1,29 @@
+# Product terminology
+
+Use these terms in the interface, documentation, code, and tests. Keep existing import fields and stored identifiers compatible when wording changes.
+
+## Reading
+
+| Term | Meaning |
+| --- | --- |
+| Book | A work in the reader’s library. A book can have several editions. |
+| Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
+| Passage | The exact words saved from a source. The quote bank collects these passages. |
+| Note | A reader’s own observation, kept separate from the source text. |
+| Prompt | A question to explore in an essay. A prompt can refer to several books. |
+| Citation | A reference from an essay to a source, including the original edition and location when known. |
+
+Changing the preferred edition of a book leaves existing citations tied to the edition used by the writer. See [LIB-02](test-suites/02-library-and-imports.md#books-quotes-and-tags).
+
+## Writing
+
+| Term | Meaning |
+| --- | --- |
+| Draft | The editable version of an essay. |
+| Revision | A recorded state of a draft that can be identified later. |
+| Recovery copy | A private copy that preserves work the application could not merge safely. |
+| Saved on this device | The device has committed the current draft to local storage. |
+| Synced | The service has acknowledged all saved changes, including any changes preserved in a recovery copy disclosed to the writer. |
+| Published | The writer has approved a particular revision and that version is publicly available. Later edits remain private. |
+
+See the [architecture decisions](decisions/README.md) and [public sharing cases](test-suites/08-public-sharing.md).

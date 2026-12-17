@@ -1,6 +1,13 @@
 # Code conventions
 
-Use these conventions as the application takes shape. Follow the formatter and build settings in the repository once they exist.
+Use the [product terminology](terminology.md) for concepts shared by the interface, application, and tests. Follow the [Git conventions](git-conventions.md) for branches, commits, and reviews.
+
+## Formatting and dependencies
+
+- Follow [.editorconfig](../.editorconfig) and [.gitattributes](../.gitattributes). Use UTF-8, a final newline, and LF for text except Windows command scripts. Indent with two spaces, or four in Python.
+- When scaffolding the application, pin a formatter and linter in the repository. Format touched code and keep bulk changes separate.
+- Comment on the reason for an unusual constraint or trade-off close to the code it affects. For example, explain why an acknowledgment can clear only the matching revision.
+- Before adding a dependency, check existing capabilities. Explain what the dependency provides, its maintenance cost, and any change to the data it can access.
 
 ## Structure and naming
 
@@ -15,12 +22,26 @@ Use these conventions as the application takes shape. Follow the formatter and b
 - Commit related writes together. Make retries safe and test recovery before changing stored formats.
 - Keep draft text, passages, credentials, and provider payloads out of logs. For consequential actions, record the actor, action, object identifier, result, and time in a restricted audit record.
 
+## Storage and imports
+
+- Store event timestamps in UTC. Preserve calendar dates, such as a reading date, without time zone conversion. Keep ISBNs as strings so leading zeros survive a round trip.
+- Distinguish an omitted field, an unknown value, and a writer’s explicit removal. A repeat import must preserve local edits. See the [import cases](test-suites/02-library-and-imports.md#goodreads-csv-preview-and-refresh).
+- Use parameterized queries and enforce invariants with database constraints where practical. Add a new migration for each change to a released schema. Verify both a clean install and an upgrade with prior-version data.
+- Version local draft formats. Preserve unsupported documents for recovery. Identify each save by operation and base revision so a retry cannot duplicate the write or clear newer edits.
+
+## Services and failures
+
+- Validate configuration at startup. Identify missing settings by name without printing their values. Document required settings and use placeholders in environment examples. Keep optional services disabled when unconfigured.
+- Isolate provider calls behind small interfaces. Set timeouts and retry limits. Keep network calls outside long database transactions and recheck access before dispatching work or storing a result.
+- Make repeated jobs safe. Use a stable operation ID, reject stale workers, and distinguish an uncertain provider outcome from a confirmed failure.
+- Return stable error codes with a clear recovery action for the writer. Correlate requests and jobs using identifiers in structured logs. Keep sensitive content out of diagnostics.
+
 ## Interface and writing
 
-Use semantic HTML, visible focus, and keyboard controls. Check both themes, zoom, and screen reader output. Start with Baseline Widely available browser features. Test fallbacks in the affected browsers.
+Use semantic HTML, visible focus, and keyboard controls. Follow the [accessibility review](accessibility.md) for both themes, zoom, and screen reader output. Start with Baseline Widely available browser features. Test fallbacks in the affected browsers.
 
 Use the same terms for the same state across the interface and documentation. Reserve **Saved on this device** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
 
 ## Tests
 
-Start with the smallest check that demonstrates the behavior. Use synthetic data and control time, network responses, and request order. Test parsing and merge rules in isolation, permissions through the service, and offline behavior in a real browser. See the [test suites](test-suites/README.md).
+Name tests after observable behavior, such as `keeps newer edits after a delayed acknowledgment`. Start with the smallest check that demonstrates the behavior. Use synthetic data and control time, network responses, and request order. Test parsing and merge rules in isolation, permissions through the service, and offline behavior in a real browser. See the [test suites](test-suites/README.md).

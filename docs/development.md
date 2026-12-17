@@ -11,9 +11,19 @@ python -B -m unittest discover -s tests
 python -B -m unittest discover -s .githooks -p 'test_*.py'
 ```
 
-The first command checks tracked paths, local Markdown file links, and the mapping between test cases and automation plans. The second tests the pre-commit guard in temporary repositories. Both use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks on pushes and pull requests.
+The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases and automation plans. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. Both use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks on pushes and pull requests.
 
 Before committing, [enable and verify the guard](git-safety.md). Review the staged filenames with `git diff --cached --name-only` and inspect the changes locally. Keep private notes, design drafts, and real environment files out of Git.
+
+## Writing Markdown
+
+Use one top-level title and nest headings without skipping levels. Use plain headings without closing hashes and simple inline links such as `[Roadmap](roadmap.md)`. For a section, append its lowercase heading with punctuation removed and spaces replaced by hyphens. Close code fences, trim trailing whitespace, and finish each file with a newline.
+
+The check covers this subset of Markdown. Avoid link titles, reference-style links, and complex formatting in headings. Check external URLs separately. Follow the [writing guide](../tone.md).
+
+## Maintenance
+
+Use the [Git conventions](git-conventions.md) for branches and commits. [Dependabot](../.github/dependabot.yml) is configured to check GitHub Actions weekly. Review the upstream change, pinned commit, workflow permissions, and test results before merging an update.
 
 ## Change a workflow
 

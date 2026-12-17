@@ -8,6 +8,8 @@ In the maintainer checkout, also follow `brainstorming/sdlc/repository-profile/R
 
 ## Git and private material
 
+Follow the [Git conventions](docs/git-conventions.md) for all commits, new branches, and pull requests. Use Conventional Commits and the `codex/<type>/<short-description>` pattern for new Codex branches unless the user specifies otherwise. Keep unrelated changes separate. Use the [pull request template](.github/pull_request_template.md) and report checks and unresolved risks.
+
 Before committing, verify the [pre-commit guard](docs/git-safety.md) is active and review the staged filenames. Keep credentials, real environment files, and original conversations local. Publish only reviewed summaries and placeholder-only environment examples.
 
 If the guard blocks a commit, fails to run, or is missing, stop the commit or push and alert the user immediately. Give the safe path and line if available, the reason, and whether anything was staged, committed, or pushed. Keep matching values, private content, and conversation URLs out of tool output and user messages. Keep the guard enabled and resume only after the issue is resolved and the check passes.
@@ -20,7 +22,19 @@ Use Baseline Widely available as the starting browser compatibility target. Foll
 
 ## Code conventions and independent review
 
-Use the [Essaynauts code conventions](docs/code-conventions.md) when writing code. Keep the design decisions and tests relevant to the current change in scope.
+Follow the [code conventions](docs/code-conventions.md), [.editorconfig](.editorconfig), and [.gitattributes](.gitattributes). Use the [product terminology](docs/terminology.md) across code, tests, and documentation. For interface changes, apply the [accessibility guide](docs/accessibility.md) and record the browser checks and any gaps.
+
+Update the [documentation index](docs/README.md) and relevant test cases when their scope changes.
+
+Run both [repository checks](docs/development.md#run-the-repository-checks) before committing. Include new public files in the index before checking links. Follow the [Markdown conventions](docs/development.md#writing-markdown). Review dependency changes, including automated proposals, for permissions, compatibility, and data access.
+
+### Decision history
+
+When a significant product, architecture, privacy, or engineering decision is made or revised, update the [decision catalog](docs/decisions/README.md) and the relevant record in the same change. Check for an existing record first. Capture the constraints, alternatives, rationale, trade-offs, and reasons to revisit. Link tests and implementation evidence as they become available. Preserve superseded decisions. Mark unsettled choices as proposals. Never invent approval, dates, metrics, or results.
+
+In the maintainer checkout, also update `brainstorming/decisions/README.md` when present. Use the same ID and capture a concrete example, the maintainer’s role when known, and what can be demonstrated in a blog post or interview. Keep private notes ignored and out of public links. Revisit both records when evidence changes.
+
+### Verification and review
 
 For behavior changes and bug fixes, follow the [test-driven development and regression procedure](docs/development.md#change-a-workflow). Check for an existing case first. When an automated reproduction is feasible, show the smallest useful check failing for the right reason before fixing the behavior. Record recurring or high-impact mistakes beside the relevant contract or failure matrix and link the check that prevents them.
 

@@ -11,6 +11,6 @@ Use sample text and fictional accounts. Remove personal information from screens
 ## Proposing a change
 
 - Follow the [development guide](docs/development.md) and [code conventions](docs/code-conventions.md).
-- Keep each commit focused. Describe the outcome in the subject, for example `Block private planning files in the pre-commit guard`.
+- Follow the [branch and commit conventions](docs/git-conventions.md). Keep each commit focused, for example `fix(editor): preserve unsaved text after a failed write`.
 - In the pull request, explain the change, link relevant test cases, and list the checks you ran. Mention any checks you skipped and why.
 - Update documentation when behavior changes. Explain how to recover existing data if the change affects storage.

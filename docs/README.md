@@ -2,6 +2,15 @@
 
 For an overview of the planned reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
 
+## Project conventions
+
+| Topic | Guide |
+| --- | --- |
+| Product language | [Books, passages, and draft states](terminology.md) and [writing style](../tone.md) |
+| Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |
+| Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
+| Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
+
 ## Review the first milestone
 
 What happens if a writer closes the editor immediately after seeing **Saved on this device**?
