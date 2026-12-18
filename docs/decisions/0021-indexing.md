@@ -4,7 +4,7 @@
 
 ## Context
 
-A phrase like “two cups” gives little clue about loss. One vector for a whole chapter can bury the line.
+The phrase “your candlesticks” gives little clue that a reader saved the line as an example of mercy. One vector for a whole chapter can bury the line.
 
 ## Decision
 

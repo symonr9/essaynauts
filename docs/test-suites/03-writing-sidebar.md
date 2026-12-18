@@ -17,6 +17,6 @@ Help writers find passages and improve wording while their draft stays editable 
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
-| RANK-01 | Compare exact and paraphrased searches with and without vectors. | Overlaps group together. Missing signals are explained. | Unit. Use the cups example, a tie and zero remaining weight. |
+| RANK-01 | Compare exact and paraphrased searches with and without vectors. | Overlaps group together. Missing signals are explained. | Unit. Use the Les Misérables example, a tie and zero remaining weight. |
 | RANK-02 | Toggle scores, preview Custom and restore Balanced. | Visibility preserves focus and order. A temporary override leaves defaults intact. | Browser. Compare result IDs and request counts. Try a total of 101. |
 | RANK-03 | Inspect the source trail, change a preference and clear history. | Readers can trace a quote without exposing other accounts or altering protected audit evidence. | Integration. Advance seven days, switch accounts and try forged actor IDs and duplicate events. |

@@ -20,6 +20,6 @@ Merge independent edits. When edits overlap, preserve both versions and tell the
 
 Typing, local saves, and export should work while search and AI services are unavailable. The proposed design limits provider requests to eligible sources. [Proposal 0003](decisions/0003-optional-services.md)
 
-See [how a highlighted sentence reaches the sidebar](ai/README.md) and [when to use retrieval before generation](decisions/0025-rag.md).
+See [how a highlighted sentence reaches the sidebar](ai/README.md) and [when to use search, RAG or a wiki](decisions/0025-rag.md).
 
 [Writing sidebar](test-suites/03-writing-sidebar.md) · [Reading prompts](test-suites/04-reading-prompts.md) · [Privacy and deletion](test-suites/07-files-and-privacy.md)

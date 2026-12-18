@@ -1,6 +1,26 @@
-# Reading prompts and AI jobs
+# Challenge my thinking, reading prompts and AI jobs
 
 Readers can request grounded questions, see the material behind them, and begin an empty essay. Curated questions stay available if AI is off or fails.
+
+## Challenge my thinking
+
+These v1 checks cover [independent judgment](../decisions/0027-challenge-my-thinking.md). Run both offline with no account and all models disabled.
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| CHAL-01 | Challenge “Breaking a promise always shows disloyalty.” Inspect a saved scene where a promise is broken to protect a friend. Record why the claim still holds or needs a qualification. Reopen offline. | The reader can recover their reasoning and inspect the exact source. The draft stays unchanged. Both conclusions are allowed. | Use the keyboard, compare source revision and selected text, then reload and compare the draft and reflection separately. |
+| CHAL-02 | Choose only a passage unrelated to loyalty. Keep a strong counterexample outside the selection. Try the challenge and dismiss it. | A general question remains available. No invented disagreement, claim of proof or out-of-scope passage appears. Dismissal leaves the draft and notes intact. | Inspect reads and rendered references. Compare saved content before and after. |
+
+## Personal wiki and intellectual history
+
+Run [the v1 wiki workflow](../decisions/0028-personal-wiki.md) locally with models off. Repeat permission checks with two accounts when sync is available.
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| WIKI-02 | Link a question and an essay to a character study. Rename the study, reopen offline and follow both backlinks. Unlink the essay. | Both links survive the rename. Only the question backlink remains after unlinking. No record is deleted. | Use a keyboard, stable IDs and an offline reload. Check both directions. |
+| WIKI-03 | Start a challenge from a highlight, observation and page without a draft. Save two dated reflections with evidence. Correct a typo and reopen. | Compare both judgments and their sources in order. The edit creates no extra judgment. | Use a controlled clock. Check that no draft or inference is required. |
+| WIKI-04 | Export the wiki. Remove a reflection, its history and derived data, then reopen and export again. | Readable Markdown and portable links identify the remaining records. Removed material disappears from history, search, caches and new exports. Independent essays survive. | Inspect both exports outside the app and check local records for a unique marker. |
+| WIKI-05 | Allow one earlier essay in local search. Exclude another, a draft and a recovery copy. Revoke access to a linked source. | Only eligible writing surfaces. No stale preview, backlink count or history entry discloses restricted material. No model receives text. | Check authorized results first. Repeat with another account and inspect reads, results and dispatch counts. |
 
 ## Reader workflow and grounding
 
@@ -27,3 +47,10 @@ Readers can request grounded questions, see the material behind them, and begin 
 | --- | --- | --- | --- |
 | JSON-01 | Load each versioned example and reject malformed replies. | Invalid output leaves source results usable. | Unit. Mutate keys, lengths, types, duplicate references and schema versions. |
 | GROUND-01 | Compare an explicit selection with retrieval across books. Include instructions inside a passage. | Only eligible evidence reaches the provider. Unresolved references cannot produce a grounded question. | Integration. Capture requests, revoke consent, return an unknown ID and two editions of one book. |
+
+## Choosing a search or writing tool
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| PATH-01 | Disable models. Browse all highlights, search exact text, open a saved theme and use a curated question. Then enable generation for selected lines and a broad comparison. | Local tasks need no model. Selected lines stay in scope. Only a broad comparison requires retrieval before generation. | Record retrieval, embedding, generation and network calls separately. |
+| WIKI-01 | Pin the candlesticks, review a suggested interpretation and revisit the page. Edit a source, revoke another and return a delayed update. | The reader controls revisions. Stale suggestions cannot overwrite notes. Inaccessible material stays hidden. | Check current and historical views, source links and pending changes with a controlled clock. |

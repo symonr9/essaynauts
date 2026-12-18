@@ -41,13 +41,17 @@ v Fine-tune ranking                         Custom
 ```text
 Settings / Search and AI / Compare
 Current • Balanced             Preview • Exact words
-1  Two cups                    1  A passage about grief
-2  A passage about grief       2  Two cups
+1  The candlesticks            1  A plea for mercy
+2  A plea for mercy            2  The candlesticks
 [ Why did these move? ]        [ Apply to this search ]
 [ Discard ]                    [ Save as my default ]
 ```
 
 This helps readers investigate a surprising match. It takes more space and needs a stacked view on small screens. Compare only authorized candidates from the same search. Explain changes in words even when scores are hidden.
+
+## Reusing earlier writing
+
+Let the reader choose which previous essays local search may use. Give unfinished drafts a separate control. Exclude recovery copies. A backlink, local search permission or an earlier model request never authorizes sending text for a new purpose. Preview suggested wiki edits and require explicit acceptance before saving. Keep [history and removal controls](../decisions/0028-personal-wiki.md) available without a model.
 
 ## Defaults and overrides
 
@@ -58,9 +62,9 @@ Start with Balanced, all three types, five results and hidden scores. Offer thre
 ## Why this match?
 
 ```text
-He still set two cups on the table.
-The Empty Chair · first edition · chapter 6 · page 42
-Saved from pasted text → highlighted sentence → found by meaning
+“My friend,” resumed the Bishop, “before you go, here are your candlesticks. Take them.”
+Les Misérables · Victor Hugo · Project Gutenberg · I, II, XII
+Saved from pasted text → highlighted sentence → matched through your note
 You highlighted this line and linked the book to this essay.
 [ Open paragraph ]   [ See ranking details ]   [ Cite sentence ]
 ```

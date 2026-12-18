@@ -22,6 +22,8 @@ Use Baseline Widely available as the starting browser compatibility target. Foll
 
 ## Code conventions and independent review
 
+Use the [SDLC wiki skill](.agents/skills/sdlc-wiki/SKILL.md) for recurring engineering questions, lessons and stale brief checks. Start with [the local save example](docs/development.md#check-a-development-brief). Keep maintainer briefs private. Public checkouts can answer from the linked sources. Preserve independent review and verify claims against the current checkout.
+
 Use npm for application scaffolding, dependency changes, scripts, and CI. Commit `package-lock.json` with the application and keep it as the only JavaScript package manager lockfile. See [Decision 0009](docs/decisions/0009-npm.md).
 
 Use [Jest](docs/decisions/0010-jest.md) for application unit and integration tests and Playwright for real browser behavior. Keep [Docker optional for local development](docs/decisions/0011-optional-docker.md). Document and verify the native setup whenever introducing a local service.
@@ -34,7 +36,9 @@ Run both [repository checks](docs/development.md#run-the-repository-checks) befo
 
 ### Search and model output
 
-Follow the [search design](docs/ai/README.md) and distinguish accepted requirements from proposed algorithms. Treat highlights as independently searchable and citable. Keep exact source words, notes and generated interpretations separate. Preserve source revisions and verify ranges before citation. Keep All quotes available without ranking or generation.
+Follow the [search design](docs/ai/README.md) and distinguish accepted requirements from proposed algorithms. Follow [Decision 0025](docs/decisions/0025-rag.md). Prefer deterministic lookup and saved views. Justify each model call against a simpler alternative. Keep selected evidence scoped, verify wiki claims against original records and test operation with models disabled. Phase 1 must work locally without a cloud account.
+
+Treat highlights as independently searchable and citable. Keep exact source words, notes and generated interpretations separate. Preserve source revisions and verify ranges before citation. Keep All quotes available without ranking or generation.
 
 For each model task and quote result, maintain a [versioned JSON schema and synthetic example](docs/ai/contracts.md). Validate examples, malformed responses, reference resolution and permissions. Reject ungrounded output. Never parse free-form replies for citations. Recheck access and consent at dispatch, persistence and display. Keep sidebar content private and sensitive text out of logs.
 

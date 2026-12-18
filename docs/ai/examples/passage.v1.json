@@ -4,33 +4,32 @@
   "revision": 2,
   "source": {
     "bookId": "book_2",
-    "title": "The Empty Chair",
+    "title": "Les Misérables",
     "editionId": "edition_7",
-    "edition": "first edition",
-    "chapter": "6",
-    "page": 42
+    "edition": "Project Gutenberg",
+    "chapter": "Part One, Book Two, Chapter XII"
   },
   "capture": "paste",
-  "text": "Since her funeral, he ate alone. He still set two cups on the table. By noon the tea was cold.",
+  "text": "“My friend,” resumed the Bishop, “before you go, here are your candlesticks. Take them.”",
   "highlights": [
     {
       "id": "highlight_1",
-      "start": 33,
-      "end": 68,
-      "text": "He still set two cups on the table."
+      "start": 0,
+      "end": 88,
+      "text": "“My friend,” resumed the Bishop, “before you go, here are your candlesticks. Take them.”"
     },
     {
       "id": "highlight_2",
-      "start": 46,
-      "end": 54,
-      "text": "two cups"
+      "start": 58,
+      "end": 75,
+      "text": "your candlesticks"
     }
   ],
   "notes": [
     {
       "id": "note_4",
       "highlightId": "highlight_1",
-      "text": "The empty chair makes his grief visible."
+      "text": "Valjean stole the silver. The bishop protects him from arrest and gives him even more."
     }
   ]
 }

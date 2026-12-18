@@ -28,8 +28,10 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0022. Quote attribution](0022-attribution.md) | Proposed | Where do the words on a result card come from? |
 | [0023. Capture from a scan](0023-capture.md) | Proposed | When should a scan enter the quote bank? |
 | [0024. Retrieval evaluation](0024-evaluation.md) | Proposed | What would justify semantic search? |
-| [0025. Retrieval before generation](0025-rag.md) | Proposed | When should a model receive selected evidence? |
+| [0025. Choosing when to use AI](0025-rag.md) | Accepted | When do search, RAG or a maintained wiki justify their cost? |
 | [0026. Reader control and traceability](0026-preferences.md) | Proposed | How can a reader understand and adjust a match? |
+| [0027. Challenge my thinking](0027-challenge-my-thinking.md) | Accepted for v1 | How can readers test an argument and revisit their reasoning? |
+| [0028. Personal wiki](0028-personal-wiki.md) | Accepted for v1 | How can readers follow backlinks and revisit their intellectual history? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 

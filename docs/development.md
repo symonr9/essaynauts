@@ -42,6 +42,16 @@ For changes affected by data volume or concurrency, use the [scalability plan](s
 3. Review the affected data flows. For a permissions change, demonstrate both authorized access and rejection. For a storage change, demonstrate recovery after an interrupted write.
 4. Record the commit, checks, results, and remaining risks. Review significant changes independently at each phase and again as a whole.
 
+## Check a development brief
+
+Use [sdlc-wiki](../.agents/skills/sdlc-wiki/SKILL.md) to check reusable answers against this checkout. Try these requests.
+
+- **Context** — When can the editor say **Saved on this device**? Check [Decision 0001](decisions/0001-local-saves.md) and [ED-01, W-01 and W-02](test-suites/01-private-writing.md#first-milestone-smoke-test). Distinguish planned checks from results.
+- **Lint** — Would the answer survive a failed write? Flag any claim that export and reopen must show the same text after failure.
+- **Learn** — Propose an update explaining why export includes the open edit while reopen restores the last confirmed save.
+
+Keep recurring answers short. Use the original contracts and test cases in independent review. The brief is optional and never replaces a repository check.
+
 ## Review the first editor milestone
 
 The first acceptance test will use a sample book and passage. Write a paragraph, disconnect, edit again, and wait for local confirmation. Reopen the draft offline and compare the exported Markdown with the final text. Repeat with a failed write to check that the writer can still export unsaved text.

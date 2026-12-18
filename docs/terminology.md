@@ -8,6 +8,9 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | --- | --- |
 | Book | A work in the reader’s library. A book can have several editions. |
 | Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
+| Personal wiki | Private, editable pages connecting questions, studies, sources and the reader’s own writing. |
+| Backlink | An incoming link from another record the reader can access. |
+| Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
 | Highlight | A sentence or phrase selected within a saved passage. It keeps a link to the surrounding text. |
 | Note | A reader’s own observation, kept separate from the source text. |
