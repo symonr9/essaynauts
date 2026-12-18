@@ -26,6 +26,8 @@ Each planet has a plant and a creature to discover. The Field Journal gives you 
 
 The [roadmap](docs/roadmap.md) outlines six milestones leading to a private pilot. The [decision records](docs/decisions/README.md) explain choices such as how to preserve conflicting edits. The [documentation guide](docs/README.md) connects those choices to the test plans and the checks you can run today.
 
+Read the [project wiki](docs/wiki/README.md) for research and worked examples behind these decisions.
+
 ## Feedback
 
 Essaynauts is independently maintained. Bug reports and suggestions are welcome. Please [discuss substantial changes](CONTRIBUTING.md) before starting work. For security concerns, follow the [private reporting guidance](SECURITY.md).

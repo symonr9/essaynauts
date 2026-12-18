@@ -6,6 +6,7 @@ For an overview of the planned reading and writing experience, start with the [p
 
 | Topic | Guide |
 | --- | --- |
+| Project research and engineering examples | [Public wiki](wiki/README.md) and [shared agent instructions](development.md#shared-agent-instructions) |
 | Critical thinking in v1 | [Challenge my thinking](decisions/0027-challenge-my-thinking.md) and [release checks](test-suites/04-reading-prompts.md#challenge-my-thinking) |
 | Personal wiki in v1 | [Pages, backlinks and intellectual history](decisions/0028-personal-wiki.md) and [release checks](test-suites/04-reading-prompts.md#personal-wiki-and-intellectual-history) |
 | Copyright and hosted terms | [Private notebooks and public excerpts](decisions/0029-copyright.md) |

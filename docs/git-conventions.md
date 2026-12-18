@@ -2,7 +2,7 @@
 
 ## Branches
 
-Keep `main` stable. Use a short-lived branch for a substantial change. Name it `<type>/<short-description>` in lowercase with hyphens, for example `feat/offline-editor` or `fix/draft-recovery`. Codex-created branches use `codex/<type>/<short-description>` by default. Keep working on the current branch when continuing an existing change.
+Keep `main` stable. Use a short-lived branch for a substantial change. Name it `<type>/<short-description>` in lowercase with hyphens, for example `feat/offline-editor` or `fix/draft-recovery`. For tools with a configured branch prefix, prepend it to this pattern. Keep working on the current branch when continuing an existing change.
 
 ## Commits
 

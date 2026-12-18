@@ -42,9 +42,17 @@ For changes affected by data volume or concurrency, use the [scalability plan](s
 3. Review the affected data flows. For a permissions change, demonstrate both authorized access and rejection. For a storage change, demonstrate recovery after an interrupted write.
 4. Record the commit, checks, results, and remaining risks. Review significant changes independently at each phase and again as a whole.
 
+## Shared agent instructions
+
+Start with [AGENTS.md](../AGENTS.md) in any assistant. If your tool needs a context file, point it there. For skills, list `git ls-files ".agents/skills/*/SKILL.md"` and load the matching file. This works without a provider account or a native skill loader.
+
+[Claude Code project instructions](https://code.claude.com/docs/en/memory) import the root file through [CLAUDE.md](../CLAUDE.md). The [project skill](../.claude/skills/sdlc-wiki/SKILL.md) exposes `/sdlc-wiki` in [Claude Code](https://code.claude.com/docs/en/skills). In a trusted session, ask for Context on the local save example and confirm the response cites Decision 0001 without editing files.
+
+For every new shared skill, add `.agents/skills/<name>/SKILL.md` with a matching name and descriptive trigger. Add the matching entry under `.claude/skills/<name>/SKILL.md`. Copy the shared frontmatter, use the skill name as the heading and reuse the existing entry's single instruction with the new path. Keep all workflow steps and supporting files in the shared directory. Review permissions and referenced resources before sharing. Never copy an entire local installation. Run the repository checks to detect missing entries and drift. See [Decision 0030](decisions/0030-project-wiki.md).
+
 ## Check a development brief
 
-Use [sdlc-wiki](../.agents/skills/sdlc-wiki/SKILL.md) to check reusable answers against this checkout. Try these requests.
+Use [sdlc-wiki](../.agents/skills/sdlc-wiki/SKILL.md) to check reusable answers against this checkout. Start with the [public save brief](wiki/local-saves.md). Try these requests.
 
 - **Context** — When can the editor say **Saved on this device**? Check [Decision 0001](decisions/0001-local-saves.md) and [ED-01, W-01 and W-02](test-suites/01-private-writing.md#first-milestone-smoke-test). Distinguish planned checks from results.
 - **Lint** — Would the answer survive a failed write? Flag any claim that export and reopen must show the same text after failure.

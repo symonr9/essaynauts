@@ -119,6 +119,26 @@ class RepositoryTests(unittest.TestCase):
         }
         check_markdown(documents, self.tracked)
 
+    def test_shared_agent_instructions_and_skills(self):
+        self.assertIn("CLAUDE.md", self.tracked)
+        self.assertEqual((ROOT / "CLAUDE.md").read_text(encoding="utf-8").strip(),
+                         "# Essaynauts agent instructions\n\n@AGENTS.md")
+        shared = {p for p in self.tracked if re.fullmatch(r"\.agents/skills/[^/]+/SKILL.md", p)}
+        self.assertIn(".agents/skills/sdlc-wiki/SKILL.md", shared)
+        entries = {p for p in self.tracked if re.fullmatch(r"\.claude/skills/[^/]+/SKILL.md", p)}
+        self.assertEqual(entries, {p.replace(".agents/", ".claude/") for p in shared})
+        for path in sorted(shared):
+            with self.subTest(path=path):
+                source = (ROOT / path).read_text(encoding="utf-8")
+                entry = (ROOT / path.replace(".agents/", ".claude/")).read_text(encoding="utf-8")
+                header, separator, _ = source.partition("\n---\n")
+                self.assertTrue(separator and header.startswith("---\n"))
+                self.assertIn(f"name: {Path(path).parent.name}", header.splitlines())
+                self.assertRegex(header, r"(?m)^description: \S")
+                self.assertEqual(entry, header + separator + f"\n# {Path(path).parent.name}\n\n"
+                                 f"Read and follow the [shared skill](../../../{path}). "
+                                 "Resolve its resources from the shared directory.\n")
+
     def test_each_case_has_an_automation_plan(self):
         def case_ids(path):
             return re.findall(r"^\| ([A-Z]+-\d+) \|", path.read_text(encoding="utf-8"), re.M)

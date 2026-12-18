@@ -18,6 +18,8 @@ Read the repository instructions and applicable profile. Use the brief location 
 
 When asked to capture a lesson, first run Context. Update the owning contract or regression case through the project's normal change process when that is in scope. A brief cannot approve policy. Propose only the changed claims and their evidence. Write only to an authorized location within scope. If the location must be private, verify it is ignored and untracked before writing. Otherwise return the proposal inline.
 
+For a public wiki, follow the repository publication checklist. Use only public evidence, review every destination and omit local working details. Keep private drafts separate. Add reviewed pages to the public index. If any claim depends on private evidence, leave it out or keep the draft private.
+
 Use one question per brief. Record the answer, status, source pointers, baseline, relevant local changes, verification evidence and what would invalidate the answer. Link to authoritative material instead of copying it. Omit private conversations, user data, secrets and raw logs. Skip redundant entries. Leave unrelated pages and indexes alone.
 
 ## Lint

@@ -6,9 +6,13 @@ Start with the [development guide](docs/development.md), [roadmap](docs/roadmap.
 
 In the maintainer checkout, also follow `brainstorming/sdlc/repository-profile/README.md` and its local contracts when present. Use the detailed code conventions, review and STRIDE procedures in `brainstorming/sdlc/` and the regression procedure in `brainstorming/ai-sdlc/testing-and-regressions.md`. Keep this directory private. Public checkouts use the tracked guidance below.
 
+## Shared context and skills
+
+Use this file as the common entry point for all assistants. Discover project skills from Git-tracked `.agents/skills/*/SKILL.md` files. Read the relevant file directly if native discovery is unavailable. Resolve resources from its directory. Treat locally installed skills as optional dependencies of the checkout and report any required skill that is missing. Keep provider entry points thin and follow the [skill maintenance guide](docs/development.md#shared-agent-instructions).
+
 ## Git and private material
 
-Follow the [Git conventions](docs/git-conventions.md) for all commits, new branches, and pull requests. Use Conventional Commits and the `codex/<type>/<short-description>` pattern for new Codex branches unless the user specifies otherwise. Keep unrelated changes separate. Use the [pull request template](.github/pull_request_template.md) and report checks and unresolved risks.
+Follow the [Git conventions](docs/git-conventions.md) for all commits, new branches, and pull requests. Use Conventional Commits and the repository branch naming rules unless the user specifies otherwise. Keep unrelated changes separate. Use the [pull request template](.github/pull_request_template.md) and report checks and unresolved risks.
 
 Before committing, verify the [pre-commit guard](docs/git-safety.md) is active and review the staged filenames. Keep credentials, real environment files, and original conversations local. Publish only reviewed summaries and placeholder-only environment examples.
 
@@ -22,7 +26,7 @@ Use Baseline Widely available as the starting browser compatibility target. Foll
 
 ## Code conventions and independent review
 
-Use the [SDLC wiki skill](.agents/skills/sdlc-wiki/SKILL.md) for recurring engineering questions, lessons and stale brief checks. Start with [the local save example](docs/development.md#check-a-development-brief). Keep maintainer briefs private. Public checkouts can answer from the linked sources. Preserve independent review and verify claims against the current checkout.
+Use the [SDLC wiki skill](.agents/skills/sdlc-wiki/SKILL.md) for recurring engineering questions, lessons and stale brief checks. Start with [the local save example](docs/development.md#check-a-development-brief). Use the [public project wiki](docs/wiki/README.md) for reviewed research and reusable engineering lessons. Check affected pages when evidence changes. Keep lookup and lint read-only. Apply the wiki publication checklist before writing. Keep private drafts local. Preserve independent review and verify claims against the current checkout.
 
 Use npm for application scaffolding, dependency changes, scripts, and CI. Commit `package-lock.json` with the application and keep it as the only JavaScript package manager lockfile. See [Decision 0009](docs/decisions/0009-npm.md).
 
@@ -60,6 +64,6 @@ In the maintainer checkout, also update `brainstorming/decisions/README.md` when
 
 For behavior changes and bug fixes, follow the [test-driven development and regression procedure](docs/development.md#change-a-workflow). Check for an existing case first. When an automated reproduction is feasible, show the smallest useful check failing for the right reason before fixing the behavior. Record recurring or high-impact mistakes beside the relevant contract or failure matrix and link the check that prevents them.
 
-For major features and significant changes, identify logical phases before implementation. At the close of each significant code-generation phase, spawn at least one new Codex subagent with fresh context to review that phase before proceeding. Give it the acceptance criteria, exact review baseline and candidate, and relevant contracts. Keep the review read-only and independent of the implementation discussion and earlier reviewer conclusions. Run focused reviewers in parallel when their scopes are independent. Resolve and verify blocking findings, and obtain a fresh final review of the cumulative change before calling it ready to merge or release.
+For major features and significant changes, identify logical phases before implementation. At the close of each significant code-generation phase, use at least one new independent reviewer with fresh context (a subagent or a separate review session) to review that phase before proceeding. Give it the acceptance criteria, exact review baseline and candidate, and relevant contracts. Keep the review read-only and independent of the implementation discussion and earlier reviewer conclusions. Run focused reviewers in parallel when their scopes are independent. Resolve and verify blocking findings, and obtain a fresh final review of the cumulative change before calling it ready to merge or release.
 
 Apply STRIDE to changed trust boundaries and data flows, including repudiation and audit evidence. Use the STRIDE skill for new or materially changed boundaries and link the affected threats and positive and negative tests in review.

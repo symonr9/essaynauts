@@ -36,7 +36,7 @@ Before accepting hosted uploads, have counsel review detailed terms and operatin
 
 ## Consequences
 
-Readers can keep detailed notebooks. Public review costs time and may delay publication. We forgo pooled quotation discovery. In [Authors Guild v. Google](https://law.justia.com/cases/federal/appellate-courts/ca2/13-4829/13-4829-2015-10-16.html), search served a distinct purpose and fragmented results limited substitution. The ruling gives no general permission to republish uploads. Revisit before adding shared search, new model uses, licensed collections or launch territories.
+Readers can keep detailed notebooks. Public review costs time and may delay publication. We forgo pooled quotation discovery. In [Authors Guild v. Google](https://law.justia.com/cases/federal/appellate-courts/ca2/13-4829/13-4829-2015-10-16.html), search served a distinct purpose and fragmented results limited substitution. See the [research brief](../wiki/copyright.md) for the safeguards the court considered. The ruling gives no general permission to republish uploads. Revisit before adding shared search, new model uses, licensed collections or launch territories.
 
 ## Verification
 
