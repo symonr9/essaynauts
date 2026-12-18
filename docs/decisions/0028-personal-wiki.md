@@ -1,6 +1,6 @@
 # 0028. A personal wiki, backlinks and intellectual history in v1
 
-**Status** Accepted for v1. Page layout, storage and optional AI features remain open.
+**Status** Superseded. See [Decision 0032](0032-notes-and-essays.md).
 
 ## Context
 
@@ -32,4 +32,4 @@ A dated list keeps the first version small. Revisit richer timelines or constell
 
 ## Verification
 
-Use [WIKI-02 through WIKI-05](../test-suites/04-reading-prompts.md#personal-wiki-and-intellectual-history) for local use, history, portability and access. Use [WIKI-01](../test-suites/04-reading-prompts.md#choosing-a-search-or-writing-tool) when evaluating suggested updates.
+Use [WIKI-02 through WIKI-05](../test-suites/04-reading-prompts.md#subjects-and-intellectual-history) for local use, history, portability and access. Use [WIKI-01](../test-suites/04-reading-prompts.md#choosing-a-search-or-writing-tool) when evaluating suggested updates.

@@ -46,7 +46,7 @@ For the writing sidebar, start with keyword search. Compare it with semantic ret
 
 A sample embedding with 1,536 four-byte values uses 6,144 bytes. At 100,000 passages, one vector per passage takes about 614 MB before index overhead, older versions, and backups. Measure the extra space needed while two index versions coexist.
 
-For Book Worlds, draw visible systems first. Add labels, moons, and specimens as the reader zooms in. Keep grid and card views available. See [proposal 0017](decisions/0017-world-generation.md).
+For Book Worlds, draw visible systems first. Add labels, moons and visible Flora and Fauna as the reader zooms in. [Fauna has no per-book limit](decisions/0033-flora-and-fauna.md). Page journal records and bound header previews independently of collection size. Keep grid and card views available. See [proposal 0017](decisions/0017-world-generation.md).
 
 ## Scale the hosted service
 

@@ -4,6 +4,12 @@ The planned editor keeps writing available offline and gives the writer control 
 
 The [scalability plan](scalability.md) describes how to test these guarantees with long drafts, large libraries, and concurrent work.
 
+## Connect writing and discoveries
+
+A [Note or Essay](decisions/0032-notes-and-essays.md) has a stable identity. Book associations, subjects and backlinks refer to it. A Quote points to the original passage or highlight. Renaming a study or lifting a word target preserves its links. Subject views, search indexes and optional model summaries can be rebuilt from authorized records.
+
+[Flora and Fauna](decisions/0033-flora-and-fauna.md) belong to the reader. A reading milestone identifies a Flora entry by reader, book and milestone. First completion identifies a Fauna entry by reader and essay. Keep the selected origin and traits independently of cached artwork. A delayed render must never block saving or exporting an essay.
+
 ## Save on the device first
 
 Show **Saved on this device** only after the write succeeds. If the device cannot save, keep the current text available for export. [Decision 0001](decisions/0001-local-saves.md)

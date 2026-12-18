@@ -1,6 +1,6 @@
 # 0017. Keep planets and specimens stable as libraries grow
 
-**Status** Proposed
+**Status** Versioned recipes remain proposed. The previous discovery rule is superseded. See [Decision 0033](0033-flora-and-fauna.md).
 
 ## Context
 

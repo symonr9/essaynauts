@@ -4,7 +4,7 @@ Essaynauts is an open-source writing application for readers who want to turn th
 
 **In development.** The first milestone is a private editor that saves drafts on the device, reopens them offline, and exports Markdown. There is no runnable application yet.
 
-In v1, your [personal wiki](docs/decisions/0028-personal-wiki.md) brings together questions, character studies and earlier writing. Follow backlinks to see where you used a passage. Compare dated reflections to see how your judgment developed and what persuaded you.
+In v1, connect [Notes and Essays](docs/decisions/0032-notes-and-essays.md) around a subject, follow backlinks and compare dated reflections. In [Book Worlds](docs/decisions/0033-flora-and-fauna.md), reading adds Flora and each completed essay adds one Fauna entry to your Field Journal.
 
 ## From reading to writing
 

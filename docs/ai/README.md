@@ -14,7 +14,7 @@ Why would a search for mercy turn up candlesticks? When you saved the line, you 
 
 The note gives the search a way to connect the idea of mercy to the bishop’s words. The line alone could sound like a reminder to pick up a forgotten item. **Why this match?** should tell you that your note helped surface the highlight. You can open the scene and cite Hugo’s words separately from your interpretation.
 
-See [how Essaynauts chooses between lookup, direct context, RAG and a wiki](../decisions/0025-rag.md) and [an example topic page](#a-wiki-page-that-grows-with-the-reader).
+See [how Essaynauts chooses between lookup, direct context, RAG and a wiki](../decisions/0025-rag.md) and [an optional derived wiki](#derived-wiki-for-subjects).
 
 This guide describes planned behavior. The [highlight](../decisions/0018-highlights.md) and [structured output](../decisions/0019-json-output.md) requirements are settled. The retrieval pipeline, weights and [settings layouts](preferences.md) are proposals.
 
@@ -72,36 +72,17 @@ flowchart TD
 
 For the candlesticks example, assume the meaning score comes from the linked note. Imagine a search in an essay linked to the book with one of two requested tags matching. The example signals are 0.8, 0, 1, 0.5 and 1. The contributions total 36 + 0 + 15 + 5 + 5 = **61 out of 100**. Round only for display. This index describes the current ranking recipe. It cannot tell the reader how likely an interpretation is to be true. [Evaluation plan](../decisions/0024-evaluation.md)
 
-## A wiki page that grows with the reader
+## Derived wiki for subjects
 
-The [personal wiki](../decisions/0028-personal-wiki.md), backlinks and basic intellectual history ship together in v1. Readers can use all three offline. AI assistance remains optional.
+A reader exploring mercy can open a subject offline. Show linked [Notes and Essays](../decisions/0032-notes-and-essays.md), including a designated main essay and the original highlight about the bishop’s candlesticks. Use saved links and filters to assemble this view. No wiki editing or inference is required.
 
-Suppose you return to the bishop’s candlesticks while planning an essay about mercy. A saved search can list everything tagged *mercy*. A topic page can also preserve the argument you were developing, the passages that challenged it and the question you left open.
+Use eligible Notes as primary search material alongside passages and highlights. Resolve Quotes to passages or highlights once. A Link contributes saved metadata, commentary and any separately captured excerpts. Include relevant sections of approved essays with a path back to the original. Apply [source permissions](preferences.md) before retrieval and again before dispatch, storage and display.
 
-Here is one possible private page after two reading sessions.
+For recurring questions, an optional [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) could reuse a private summary across feedback and sidebar requests. For example, it could suggest comparing a Thought about mercy with a counterexample in a later review. Start with reader requests and measure the benefit over saved searches.
 
-> **Mercy and second chances**
->
-> **My first thought** — Mercy means sparing someone a punishment.
->
-> **Evidence** — [The bishop’s candlesticks](#finding-a-passage-by-meaning). My note says the bishop protects Valjean. In the passage, the word “your” makes the gift sound as though it already belongs to him.
->
-> **A complication** — In a later note I wondered whether letting someone go and giving them a fresh start are different acts.
->
-> **Open question** — What do the candlesticks add to the scene once Valjean is free to leave?
->
-> **Related pages** — Gifts, dignity, forgiveness.
-
-The page is useful even with AI disabled. The reader can pin highlights, write an interpretation and link related pages. Ordinary queries can show new sources with the same tag, find broken references and list every page that cites a passage.
-
-### What a model could contribute
-
-1. **Suggest a connection.** When the reader adds a second passage about forgiveness, offer to compare it with the existing argument. Show a proposed change and the excerpts that support it. Keep a counterexample visible even when it complicates the summary.
-2. **Preserve the reader’s judgment.** Let the reader accept, edit or dismiss each suggestion. Preserve their own words and previous revisions. A future update requires a versioned [JSON contract](contracts.md) for the target page revision, proposed text and evidence references before implementation.
-3. **Reuse the page.** Opening it reads the saved version without inference. A reader can select its sources for a new question or save a useful answer as a draft addition. Label interpretation, personal notes and quoted words separately.
-4. **Check what changed.** Track source IDs and revisions. On edits, flag affected claims for review. On deletion or revocation, immediately hide affected derived content, including cached copies and prior versions, and remove it under the deletion policy. Preserve independent reader writing. Recheck access before displaying or accepting a pending suggestion.
-
-This is a proposed adaptation of [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f). Start with reader-initiated updates. Running a model on every import would spend resources on themes the reader may never revisit.
+- Resolve each claim to accessible source IDs and revisions. Show competing evidence. Count each original once. A generated interpretation cannot establish a reader’s judgment.
+- Preview suggestions and let the reader edit, accept or dismiss them. Keep original writing separate. Before implementing a new model task, add its [versioned contract and example](contracts.md) and test invalid references and stale responses.
+- Invalidate affected summaries after edits. Immediately hide and remove affected derived data, cached copies and retained versions on deletion or revoked access. Reject delayed results. Discarding the entire derived wiki leaves writing, links and deliberate reflections intact.
 
 ## When to ask a model
 

@@ -8,7 +8,8 @@ For an overview of the planned reading and writing experience, start with the [p
 | --- | --- |
 | Project research and engineering examples | [Public wiki](wiki/README.md) and [shared agent instructions](development.md#shared-agent-instructions) |
 | Critical thinking in v1 | [Challenge my thinking](decisions/0027-challenge-my-thinking.md) and [release checks](test-suites/04-reading-prompts.md#challenge-my-thinking) |
-| Personal wiki in v1 | [Pages, backlinks and intellectual history](decisions/0028-personal-wiki.md) and [release checks](test-suites/04-reading-prompts.md#personal-wiki-and-intellectual-history) |
+| Writing and subjects | [Notes, Essays and backlinks](decisions/0032-notes-and-essays.md) and [history checks](test-suites/04-reading-prompts.md#subjects-and-intellectual-history) |
+| Reading and writing discoveries | [Flora and Fauna](decisions/0033-flora-and-fauna.md) and [Field Journal checks](test-suites/05-book-worlds.md) |
 | Copyright and hosted terms | [Private notebooks and public excerpts](decisions/0029-copyright.md) |
 | Product language | [Books, passages, and draft states](terminology.md) and [writing style](../tone.md) |
 | Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |

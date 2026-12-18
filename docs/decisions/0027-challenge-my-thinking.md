@@ -14,7 +14,7 @@ General reading prompts help someone begin an essay. A challenge starts from a j
 
 ## How readers start a challenge
 
-Offer a prominent sidebar action and a shortcut from selected text. Readers can also begin from a highlight, observation or [wiki page](0028-personal-wiki.md) without opening a draft. Let the reader initiate each challenge.
+Offer a prominent sidebar action and a shortcut from selected text. Readers can also begin from a highlight, Note or [subject](0032-notes-and-essays.md) without opening a draft. Let the reader initiate each challenge.
 
 Use the reader’s chosen library material by default. External research would require a separate request. When the evidence runs out, clearly label hypothetical questions and never invent a passage. Ask about assumptions and reasoning before considering automated fallacy labels.
 

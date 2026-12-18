@@ -51,7 +51,7 @@ This helps readers investigate a surprising match. It takes more space and needs
 
 ## Reusing earlier writing
 
-Let the reader choose which previous essays local search may use. Give unfinished drafts a separate control. Exclude recovery copies. A backlink, local search permission or an earlier model request never authorizes sending text for a new purpose. Preview suggested wiki edits and require explicit acceptance before saving. Keep [history and removal controls](../decisions/0028-personal-wiki.md) available without a model.
+Let the reader choose which previous essays local search may use. Give unfinished drafts a separate control. Exclude recovery copies. A backlink, local search permission or an earlier model request never authorizes sending text for a new purpose. Anecdotes are private and available to local lookup. Require separate opt-ins for sidebar suggestions and external processing. Selecting Notes in a ranking preset grants neither. Preview suggested edits and require explicit acceptance before saving. Keep [history and removal controls](../decisions/0032-notes-and-essays.md) available without a model.
 
 ## Defaults and overrides
 

@@ -1,6 +1,6 @@
 # Essaynauts project wiki
 
-Explore the evidence behind design choices. Each brief answers one question and points back to the sources you can check. The [decision catalog](../decisions/README.md) records policy. The [personal wiki](../decisions/0028-personal-wiki.md) describes a separate feature for readers.
+Explore the evidence behind design choices. Each brief answers one question and points back to the sources you can check. The [decision catalog](../decisions/README.md) records policy. For reader content, see [Notes and Essays](../decisions/0032-notes-and-essays.md).
 
 ## Research
 

@@ -8,12 +8,15 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | --- | --- |
 | Book | A work in the reader’s library. A book can have several editions. |
 | Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
-| Personal wiki | Private, editable pages connecting questions, studies, sources and the reader’s own writing. |
+| Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |
+| Flora | Plants added when a reader starts and finishes a book. |
+| Fauna | Creatures discovered through essay completion. Each has a species name and an optional nickname. |
+| Field Journal | The reader’s private collection of Flora, Fauna and observations. |
 | Backlink | An incoming link from another record the reader can access. |
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
 | Highlight | A sentence or phrase selected within a saved passage. It keeps a link to the surrounding text. |
-| Note | A reader’s own observation, kept separate from the source text. |
+| Note | A Thought, Quote, Anecdote or Link. A Note can belong to several book lists while retaining its original source. |
 | Prompt | A question to explore in an essay. A prompt can refer to several books. |
 | Citation | A reference from an essay to a source, including the original edition and location when known. |
 
@@ -23,6 +26,8 @@ Changing the preferred edition of a book leaves existing citations tied to the e
 
 | Term | Meaning |
 | --- | --- |
+| Essay | A piece of writing, optionally a Book review, Character study, Literary analysis, Exploratory essay or Personal essay. |
+| Mini-essay | An essay with a removable 500-word target. Writing can continue past the target. |
 | Draft | The editable version of an essay. |
 | Revision | A recorded state of a draft that can be identified later. |
 | Recovery copy | A private copy that preserves work the application could not merge safely. |
