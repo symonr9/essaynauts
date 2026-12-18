@@ -15,6 +15,12 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0009. npm](0009-npm.md) | Accepted | Which package manager will the application use locally and in CI? |
 | [0010. Jest](0010-jest.md) | Accepted | Which application tests belong in Jest and which need a browser? |
 | [0011. Optional Docker](0011-optional-docker.md) | Accepted | Can developers run the application locally without Docker? |
+| [0012. Application and workers](0012-application-workers.md) | Proposed | How can saves continue during a large import? |
+| [0013. Large collections](0013-large-collections.md) | Proposed | How much of a library should the browser fetch and render? |
+| [0014. Retrieval](0014-retrieval.md) | Proposed | When do semantic matches improve on keyword search? |
+| [0015. Revision storage](0015-revision-storage.md) | Proposed | Which history must survive compaction? |
+| [0016. Performance budgets](0016-performance-budgets.md) | Proposed | What evidence would justify a performance target? |
+| [0017. World generation](0017-world-generation.md) | Proposed | How can a reader’s discoveries survive a cache rebuild? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 

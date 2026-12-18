@@ -1,0 +1,87 @@
+# Scaling Essaynauts
+
+A reader with years of notes should be able to open a draft, keep typing, and export it while a large import runs. Start by testing a single large library. Then add concurrent readers and background work to find where they compete for resources.
+
+**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below are synthetic workloads and candidate targets. They do not set account limits or release requirements.
+
+## What grows
+
+| Dimension | Question | What to measure |
+| --- | --- | --- |
+| One reader’s collection | Does opening a book or editing a paragraph require processing the entire collection? | Rows read, bytes transferred, rendered items, editor memory, and time to save |
+| Concurrent readers | Can another writer save while a large import or index rebuild is running? | Active sessions, requests per second, queue age by job type, connection waits, errors, and per-account latency |
+| Stored content | How much does each edit, attachment, or indexed passage add over time? | Bytes per revision, index size, file growth, backup size, and restore duration |
+
+## Synthetic libraries
+
+Generate these profiles from a repeatable seed. Record the generator version, actual counts, and byte sizes. Vary one dimension at a time before combining extremes. The essay length is for one active document. Keep the remaining drafts at a mix of lengths.
+
+| Per reader | Typical | Heavy | Stress |
+| --- | ---: | ---: | ---: |
+| Books | 250 | 2,500 | 25,000 |
+| Saved passages | 1,000 | 25,000 | 250,000 |
+| Personal notes | 500 | 10,000 | 100,000 |
+| Essays | 50 | 1,000 | 10,000 |
+| Tags | 25 | 300 | 2,000 |
+| Words in the active essay | 1,500 | 10,000 | 100,000 |
+| Images | 50 | 1,000 | 10,000 |
+
+Include books with no notes, one heavily annotated book, repeated titles, different editions, shared tags, multilingual passages, and large attachments. Give two synthetic writers some of the same books and different private notes. Check each result against the owner’s expected records.
+
+## Keep writing responsive
+
+- **Editor.** Update the visible text immediately. Use stable block IDs to identify changed paragraphs. Schedule word counts, repetition checks, and suggestions separately. Compare editing near the beginning and end of a long essay.
+- **Local storage.** Keep a recoverable draft on the device. Confirm each [local save](decisions/0001-local-saves.md) only after the write succeeds. Show storage failures and keep export available. A slow network or a full search queue must not delay the local write.
+- **History.** Separate undo, local recovery, synchronized revisions, and named versions. Compare full snapshots with incremental changes and checkpoints. Protect the base revisions needed for [conflict recovery](decisions/0002-conflict-recovery.md), citations, and approved publications. See [proposal 0015](decisions/0015-revision-storage.md).
+
+For example, a 100 kB snapshot every five seconds creates 1,440 snapshots in two hours, or 144 MB before compression. Measure the cost of restoring a draft as well as the space saved by compaction.
+
+## Browse and search a large collection
+
+Fetch summaries for the visible page. Load the full draft, notes, images, and detailed artwork on demand. Use a stable sort with a unique tie-breaker and a cursor scoped to the current filters. Keep keyboard focus and selection intact when rows leave the viewport. See [proposal 0013](decisions/0013-large-collections.md).
+
+Share catalog metadata only where permitted. Keep ratings, notes, saved passages, and observations private to each reader. Start with account-scoped PostgreSQL indexes that match actual filters and sort order. Inspect query plans on skewed data and compare rows examined with rows returned. Bound the number of database connections across web and worker processes.
+
+For the writing sidebar, start with keyword search. Compare it with semantic retrieval on labeled passages. Search after a pause, limit results, and discard replies for an earlier paragraph or account. Recheck permissions before returning a match. Send only eligible material to an optional provider. See [proposal 0014](decisions/0014-retrieval.md).
+
+A sample embedding with 1,536 four-byte values uses 6,144 bytes. At 100,000 passages, one vector per passage takes about 614 MB before index overhead, older versions, and backups. Measure the extra space needed while two index versions coexist.
+
+For Book Worlds, draw visible systems first. Add labels, moons, and specimens as the reader zooms in. Keep grid and card views available. See [proposal 0017](decisions/0017-world-generation.md).
+
+## Scale the hosted service
+
+| Stage | Proposed approach | Evidence for the next change |
+| --- | --- | --- |
+| Local editor | Run with Node.js and npm. Keep drafts on the device and [Docker optional](decisions/0011-optional-docker.md). | A workflow needs shared storage or processing beyond the device. |
+| Hosted pilot | Use one modular web application, PostgreSQL, private object storage, and workers for durable jobs. | Trace slow requests, database waits, and queue age under mixed workloads. |
+| Growing traffic | Scale web instances and workers independently. Batch imports, cap retries and per-account concurrency, and reserve capacity for saves and recovery. | Identify whether compute, connections, reads, or job throughput still limit progress. |
+| Sustained pressure | Evaluate caching, replicas, partitioning, or dedicated search against the measured bottleneck. | Compare latency, correctness, freshness, cost, and restore complexity with the simpler deployment. |
+
+Keep imports, image processing, embedding rebuilds, prompt generation, bulk exports, and deletion jobs out of the typing path. Recheck permissions after a wait. Replay work safely after a worker stops. See [proposal 0012](decisions/0012-application-workers.md).
+
+## Candidate performance budgets
+
+Use the typical profile for an initial baseline. Report heavy and stress results separately. A p95 is the time at or below which 95% of sampled operations finish. Count errors and timeouts separately so a fast failure cannot improve the reported outcome.
+
+| Operation | Measure from start to finish | Proposed p95 |
+| --- | --- | ---: |
+| Typing | Input event to the frame showing the edit | Under 50 ms |
+| Local save | Start of the write to confirmed local commit | Under 250 ms |
+| Open local essay | Select draft to editable text with the latest confirmed changes | Under 500 ms |
+| Open library | Navigate to library to first usable page | Under 1 s |
+| Filter collection | Apply filter to correct visible results | Under 300 ms |
+| Keyword search | Submit query to first usable result list | Under 300 ms |
+| Semantic search | Dispatch query to first useful result on a labeled query | Under 1 s |
+| Cloud save | Send change to acknowledgment of the matching committed revision | Under 1 s |
+
+Record debounce and queue delays separately, along with elapsed time from the last edit to confirmation or a useful suggestion. Count missing relevant results as misses. Keep cold starts separate from warm runs. See [proposal 0016](decisions/0016-performance-budgets.md).
+
+## How to test a change
+
+1. Choose the affected [scale cases](test-suites/10-scalability.md). Start with a small deterministic fixture in Jest or Playwright. Check exact outcomes and work counts before timing anything.
+2. On an isolated test system, compare the baseline and candidate with the same seed, devices, browser, network, and cache state. Record versions, resource limits, sample count, duration, and workload mix.
+3. For hosted tests, start with one writer. Increase simultaneous sessions in steps, then add imports and indexing for one busy account. Measure other writers separately. Stop at the agreed resource ceiling or the first correctness failure. Drain the backlog and verify recovery.
+4. Report median and p95 latency, throughput, failure counts, peak memory, storage growth, and relevant query plans. Keep measurements free of writing, search text, credentials, and personal identifiers. Report skipped scenarios and untested limits.
+5. Investigate lost edits, cross-account results, and failed recovery immediately. Agree on repeatable conditions and acceptable variance before making a timing budget a release gate.
+
+Playwright can exercise browser workflows. Evaluate k6 for hosted load generation and OpenTelemetry for tracing if needed. No load generator or monitoring service is required for the current [repository checks](development.md#run-the-repository-checks).

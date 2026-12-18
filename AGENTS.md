@@ -32,6 +32,12 @@ Update the [documentation index](docs/README.md) and relevant test cases when th
 
 Run both [repository checks](docs/development.md#run-the-repository-checks) before committing. Include new public files in the index before checking links. Follow the [Markdown conventions](docs/development.md#writing-markdown). Review dependency changes, including automated proposals, for permissions, compatibility, and data access.
 
+### Scale and resource use
+
+For changes to storage, rendering, editing, retrieval, imports, or background jobs, use the [scalability plan](docs/scalability.md) during design and review. Identify what grows with document size, collection size, or concurrent work. Bound the work per user action and explain how typing, saves, export, and account isolation survive delays or resource exhaustion.
+
+Select the relevant [scale cases](docs/test-suites/10-scalability.md). Add a small deterministic regression check when feasible. For performance claims, compare equivalent workloads and report the build, fixture, environment, results, and untested limits. Keep proposed budgets separate from enforced checks. Justify added infrastructure with measured evidence.
+
 ### Decision history
 
 When a significant product, architecture, privacy, or engineering decision is made or revised, update the [decision catalog](docs/decisions/README.md) and the relevant record in the same change. Check for an existing record first. Capture the constraints, alternatives, rationale, trade-offs, and reasons to revisit. Link tests and implementation evidence as they become available. Preserve superseded decisions. Mark unsettled choices as proposals. Never invent approval, dates, metrics, or results.

@@ -2,6 +2,8 @@
 
 The planned editor keeps writing available offline and gives the writer control over saved work. The [decision records](decisions/README.md) explain the status, trade-offs, and verification plan for each choice.
 
+The [scalability plan](scalability.md) describes how to test these guarantees with long drafts, large libraries, and concurrent work.
+
 ## Save on the device first
 
 Show **Saved on this device** only after the write succeeds. If the device cannot save, keep the current text available for export. [Decision 0001](decisions/0001-local-saves.md)

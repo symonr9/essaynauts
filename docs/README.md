@@ -8,6 +8,7 @@ For an overview of the planned reading and writing experience, start with the [p
 | --- | --- |
 | Product language | [Books, passages, and draft states](terminology.md) and [writing style](../tone.md) |
 | Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |
+| Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
 
@@ -32,7 +33,7 @@ These scenarios describe the intended behavior. The application tests still need
 | What stays private when a writer exports or shares an essay? | [Files and account privacy](test-suites/07-files-and-privacy.md) and [approval of public revisions](test-suites/08-public-sharing.md) |
 | How would the maintainer verify a release or restore a backup? | [Delivery, operations, and recovery](test-suites/09-delivery-and-operations.md) |
 
-The [test suite index](test-suites/README.md) lists all nine suites, when each applies, and the sample data needed to reproduce the scenarios. Some suites cover features still under consideration.
+The [test suite index](test-suites/README.md) lists all ten suites, when each applies, and the sample data needed to reproduce the scenarios. Some suites cover features still under consideration.
 
 ## Verify the repository
 

@@ -1,6 +1,6 @@
 # Essaynauts test suites
 
-These nine suites describe planned application behavior. Each case identifies what to try, what should happen, and how to verify the outcome. For a walkthrough of the first three cases, see [Review the first milestone](../README.md#review-the-first-milestone).
+These ten suites describe planned application behavior. Each case identifies what to try, what should happen, and how to verify the outcome. For a walkthrough of the first three cases, see [Review the first milestone](../README.md#review-the-first-milestone).
 
 The [automation plan](automation.md) maps each case ID to a test method, sample inputs, and expected results. It also identifies where a person needs to assess usability or verify behavior in a live environment. The [repository checks](../development.md#run-the-repository-checks) verify that the case IDs match across documents. They do not run the application scenarios.
 
@@ -19,6 +19,7 @@ Use the [test-driven development and regression procedure](../development.md#cha
 | Attach images, export an essay ZIP, export account data, or delete an account | [Images, exports, and deletion](07-files-and-privacy.md) | With each feature, before its applicable release |
 | Approve a public version, publish or withdraw an essay, and handle a public report | [Public sharing and moderation](08-public-sharing.md) | Later public release |
 | Run CI and jobs, deploy and restore, verify audit records, install self-hosted, and reconcile hosted billing | [Delivery, operations, and billing](09-delivery-and-operations.md) | At the applicable build, pilot, or hosted release gate |
+| Edit long drafts, browse large libraries, and recover under resource pressure | [Scalability and resource limits](10-scalability.md) | From the first editor milestone, then as each workflow grows |
 
 [Roadmap](../roadmap.md) · [Architecture decisions](../architecture.md)
 
