@@ -21,6 +21,15 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0015. Revision storage](0015-revision-storage.md) | Proposed | Which history must survive compaction? |
 | [0016. Performance budgets](0016-performance-budgets.md) | Proposed | What evidence would justify a performance target? |
 | [0017. World generation](0017-world-generation.md) | Proposed | How can a reader’s discoveries survive a cache rebuild? |
+| [0018. First-class highlights](0018-highlights.md) | Accepted | How can a reader save one phrase inside a paragraph? |
+| [0019. Structured JSON output](0019-json-output.md) | Accepted | How can software reliably find each quote and its source? |
+| [0020. Hybrid ranking](0020-ranking.md) | Proposed | How should exact phrases compete with remembered ideas? |
+| [0021. Indexing short selections](0021-indexing.md) | Proposed | How much context does a short phrase need? |
+| [0022. Quote attribution](0022-attribution.md) | Proposed | Where do the words on a result card come from? |
+| [0023. Capture from a scan](0023-capture.md) | Proposed | When should a scan enter the quote bank? |
+| [0024. Retrieval evaluation](0024-evaluation.md) | Proposed | What would justify semantic search? |
+| [0025. Retrieval before generation](0025-rag.md) | Proposed | When should a model receive selected evidence? |
+| [0026. Reader control and traceability](0026-preferences.md) | Proposed | How can a reader understand and adjust a match? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 

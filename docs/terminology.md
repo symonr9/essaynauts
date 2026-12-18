@@ -9,6 +9,7 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | Book | A work in the reader’s library. A book can have several editions. |
 | Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
+| Highlight | A sentence or phrase selected within a saved passage. It keeps a link to the surrounding text. |
 | Note | A reader’s own observation, kept separate from the source text. |
 | Prompt | A question to explore in an essay. A prompt can refer to several books. |
 | Citation | A reference from an essay to a source, including the original edition and location when known. |

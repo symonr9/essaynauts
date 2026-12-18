@@ -26,6 +26,8 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| HL-01 | Browser. Use the passage fixture and a repeated phrase after an emoji. | Check exact UTF-16 slices, independent IDs, edition and note ownership. Reject a split surrogate pair. |
+| HL-02 | Integration. Use two pages, an old citation, overlapping selections and a removed source. | Compare snapshot IDs, preserve the citation revision and reject another account’s cursor. |
 | LIB-01 | Browser. Add a book with no ISBN, set rating 4 and a fixed reading date, then look up two stubbed editions and choose the second. | Reload preserves the rating and date. Library search returns the entry by title and author. The selected edition ID is the second edition and the private entry retains its fields. |
 | LIB-02 | Browser and integration. Seed exact multiline text and use page `17`, chapter `3`, both, and neither. Change the library's preferred edition after citation. | The compact view shows the exact passage, rating, notes, and the appropriate location fields for each variant. Stored and exported citations keep the original edition and location. B's responses omit A's reflection. |
 | LIB-03 | Browser and integration. Attach `memory` to one book, quote, and essay, rename it `recall`, then remove it from the quote. Give B a separate `memory` tag. | The filtered result sets before and after each action match the fixture IDs. Removing the quote attachment leaves two links and preserves all three items. B's tag stays unchanged. |
@@ -43,6 +45,9 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| RANK-01 | Unit. Use the cups example, a tie and zero remaining weight. | Check 61 points, stable ID order, renormalization, keyword fallback and the limit after grouping. |
+| RANK-02 | Browser. Compare result IDs and request counts. Try a total of 101. | No new dispatch on toggle or preview. Hidden scores stay absent and an invalid total cannot save. |
+| RANK-03 | Integration. Advance seven days, switch accounts and try forged actor IDs and duplicate events. | Verify expiry, redaction, server attribution, before and after values, and rejection of unauthorized reads and writes. |
 | S-01 | Integration and browser. Use fixed vectors with distinct scores and an independently specified order for authorized results. Include a competing item owned by B and removed and superseded revisions. Hold a reply across account switch. | The returned IDs and order match the authorized fixture, including the paraphrase. Forbidden revisions and owners are absent from search and source reads. The delayed result never appears in the new session. |
 | S-02 | Browser and service. Send requests for paragraphs 1 and 2, release response 2 first and response 1 last, then open and cite result 2 explicitly. Repeat with an unavailable source. | Result 2 stays visible. Receiving and opening it leave the draft unchanged. Cite adds one occurrence pinned to the expected evidence revision. The unavailable variant does not silently substitute a different passage. |
 | S-03 | Integration. Run one passing search and one forced failure with known request IDs and synthetic private markers. | The captured events have the expected ID, outcome, and timing field. They contain none of the paragraph, search-context, or source markers. |
@@ -56,6 +61,8 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| JSON-01 | Unit. Mutate keys, lengths, types, duplicate references and schema versions. | Valid fixtures pass. Reject fenced prose, extra fields, duplicate keys and a fifth reference. |
+| GROUND-01 | Integration. Capture requests, revoke consent, return an unknown ID and two editions of one book. | With only the cups sentence, allow a question about routine and reject an assertion about the funeral. Check exact dispatch scope, no stale acceptance, distinct works for cross-book prompts and a safe fallback. |
 | PRM-01 | Browser and service. Freeze the clock and use books on either side of the selected period, one undated book, and one library with titles only. Stub a valid open question. | Request source IDs equal the selected eligible set under the chosen date policy. Sparse history uses the open-question or curated path and does not claim saved evidence. The blank draft entry point works. |
 | PRM-02 | Browser and service. Seed one eligible suggestion and curated prompt. Save or dismiss each, start a draft, and revoke the suggestion's source before first save and after saving in separate runs. | Save and dismiss states persist. The new body is empty and selected books and eligible origin persist. When a suggestion is inaccessible the draft stays and its unsafe link is omitted. B cannot open its sources. |
 | PRM-03 | Integration. Start with consent absent, then opt in and request only two books. Keep recognizable fixtures for an unselected book and B's account. | Before opt-in the provider call count is zero and curated prompts remain available. After opt-in the allowed request is sent with exactly the approved scope and no unselected or other-account evidence. |

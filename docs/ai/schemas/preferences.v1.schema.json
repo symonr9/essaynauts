@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Search preferences",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "style",
+    "weights",
+    "include",
+    "limit",
+    "showScore",
+    "saveHistory"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "style": {
+      "enum": [
+        "balanced",
+        "exact",
+        "explore",
+        "custom"
+      ]
+    },
+    "weights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meaning",
+        "wording",
+        "emphasis",
+        "tags",
+        "context"
+      ],
+      "properties": {
+        "meaning": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "wording": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "emphasis": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "tags": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "context": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "include": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "passage",
+          "highlight",
+          "note"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "limit": {
+      "enum": [
+        3,
+        5,
+        10
+      ]
+    },
+    "showScore": {
+      "type": "boolean"
+    },
+    "saveHistory": {
+      "type": "boolean"
+    }
+  }
+}

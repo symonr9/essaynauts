@@ -32,6 +32,14 @@ Update the [documentation index](docs/README.md) and relevant test cases when th
 
 Run both [repository checks](docs/development.md#run-the-repository-checks) before committing. Include new public files in the index before checking links. Follow the [Markdown conventions](docs/development.md#writing-markdown). Review dependency changes, including automated proposals, for permissions, compatibility, and data access.
 
+### Search and model output
+
+Follow the [search design](docs/ai/README.md) and distinguish accepted requirements from proposed algorithms. Treat highlights as independently searchable and citable. Keep exact source words, notes and generated interpretations separate. Preserve source revisions and verify ranges before citation. Keep All quotes available without ranking or generation.
+
+For each model task and quote result, maintain a [versioned JSON schema and synthetic example](docs/ai/contracts.md). Validate examples, malformed responses, reference resolution and permissions. Reject ungrounded output. Never parse free-form replies for citations. Recheck access and consent at dispatch, persistence and display. Keep sidebar content private and sensitive text out of logs.
+
+Review [reader preferences](docs/ai/preferences.md) when ranking changes. Verify score visibility leaves order unchanged, explain source selection, and test fallback, revoked access, audit integrity and account isolation. Update the decision records, data flow and relevant cases together.
+
 ### Scale and resource use
 
 For changes to storage, rendering, editing, retrieval, imports, or background jobs, use the [scalability plan](docs/scalability.md) during design and review. Identify what grows with document size, collection size, or concurrent work. Bound the work per user action and explain how typing, saves, export, and account isolation survive delays or resource exhaustion.

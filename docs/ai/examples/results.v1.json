@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "mode": "ranked",
+  "items": [
+    {
+      "passageId": "passage_3",
+      "revision": 2,
+      "bookId": "book_2",
+      "title": "The Empty Chair",
+      "editionId": "edition_7",
+      "edition": "first edition",
+      "chapter": "6",
+      "page": 42,
+      "id": "highlight_1",
+      "start": 33,
+      "end": 68,
+      "text": "He still set two cups on the table.",
+      "type": "highlight"
+    }
+  ],
+  "nextCursor": null
+}

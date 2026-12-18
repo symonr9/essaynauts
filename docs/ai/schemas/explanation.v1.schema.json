@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Match explanation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "resultId",
+    "revision",
+    "configVersion",
+    "indexVersion",
+    "mode",
+    "reasons",
+    "omitted"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "resultId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z]+_[0-9]+$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "configVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "indexVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "enum": [
+        "keyword",
+        "hybrid",
+        "semantic"
+      ]
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "meaning",
+          "wording",
+          "highlighted",
+          "sharedTag",
+          "linkedBook"
+        ]
+      },
+      "minItems": 1
+    },
+    "omitted": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "meaning",
+          "wording",
+          "emphasis",
+          "tags",
+          "context"
+        ]
+      },
+      "minItems": 0
+    },
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "points": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "meaning",
+        "wording",
+        "emphasis",
+        "tags",
+        "context"
+      ],
+      "properties": {
+        "meaning": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "wording": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "emphasis": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "tags": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "context": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    }
+  }
+}

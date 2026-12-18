@@ -8,7 +8,7 @@ Essaynauts is an open-source writing application for readers who want to turn th
 
 Suppose you’re comparing loyalty in two novels. You remember a character breaking a promise to protect a friend, but you can’t recall the exact words. The writing sidebar is designed to find the passage you saved, even if it never mentions loyalty. You could then check the wording, confirm the edition and page, and cite it in your draft.
 
-1. **Build a library.** Add books individually or import a Goodreads CSV. Save quotations with their source details and keep your own observations alongside them.
+1. **Build a library.** Add books individually or import a Goodreads CSV. Save quotations, [highlight a sentence in a scanned paragraph](docs/ai/README.md), and keep your own observations alongside the source.
 2. **Find a question.** Start with a blank page or explore prompts based on a few books or a period of reading. Each source-based prompt lets you inspect the passages behind it.
 3. **Write with your sources in view.** Search your notes, compare passages, and add citations as you draft. Optional AI features suggest questions and related sources. You write the essay.
 4. **Keep a copy.** Continue writing offline and export a readable Markdown file. Later, optional sync will let you move between devices and recover conflicting edits.

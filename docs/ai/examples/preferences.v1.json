@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "style": "balanced",
+  "weights": {
+    "meaning": 45,
+    "wording": 25,
+    "emphasis": 15,
+    "tags": 10,
+    "context": 5
+  },
+  "include": [
+    "passage",
+    "highlight",
+    "note"
+  ],
+  "limit": 5,
+  "showScore": false,
+  "saveHistory": false
+}

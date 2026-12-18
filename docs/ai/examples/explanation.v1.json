@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "resultId": "highlight_1",
+  "revision": 2,
+  "configVersion": "balanced-v1",
+  "indexVersion": "demo-v1",
+  "mode": "hybrid",
+  "reasons": [
+    "meaning",
+    "highlighted",
+    "sharedTag",
+    "linkedBook"
+  ],
+  "omitted": [],
+  "score": 61,
+  "points": {
+    "meaning": 36,
+    "wording": 0,
+    "emphasis": 15,
+    "tags": 5,
+    "context": 5
+  }
+}

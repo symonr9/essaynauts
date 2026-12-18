@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Source results",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "mode",
+    "items",
+    "nextCursor"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "mode": {
+      "enum": [
+        "allQuotes",
+        "ranked"
+      ]
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "id",
+              "passageId",
+              "revision",
+              "start",
+              "end",
+              "text",
+              "bookId",
+              "title"
+            ],
+            "properties": {
+              "type": {
+                "const": "highlight"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "passageId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "start": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "end": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bookId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "editionId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "edition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "chapter": {
+                "type": "string",
+                "minLength": 1
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "id",
+              "revision",
+              "text",
+              "bookId",
+              "title"
+            ],
+            "properties": {
+              "type": {
+                "const": "passage"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bookId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "editionId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "edition": {
+                "type": "string",
+                "minLength": 1
+              },
+              "chapter": {
+                "type": "string",
+                "minLength": 1
+              },
+              "page": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "id",
+              "revision",
+              "text"
+            ],
+            "properties": {
+              "type": {
+                "const": "note"
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "passageId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              },
+              "highlightId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[a-z]+_[0-9]+$"
+              }
+            }
+          }
+        ]
+      },
+      "minItems": 0
+    },
+    "nextCursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}
