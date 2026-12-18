@@ -10,6 +10,10 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 - [When is a draft saved on this device?](local-saves.md) explains why export and reopen can differ after a failed save.
 
+### Can I push straight to main?
+
+For routine work, admins can push after local checks and then check Actions. Other contributors need a passing `verify` result on the commit first. Use a branch and pull request for a major feature. [Decision 0031](../decisions/0031-main-protection.md) records the safeguards and how to verify them.
+
 ## When pages change
 
 During relevant editing tasks, assistants [check affected answers](../../AGENTS.md#automatic-project-wiki-maintenance) and update verified changes without a separate request. Lookup and lint stay read-only. There is no background job. The response ends with a short wiki summary, even when a check finds no change.

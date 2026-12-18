@@ -2,7 +2,7 @@
 
 ## Branches
 
-Keep `main` stable. Use a short-lived branch for a substantial change. Name it `<type>/<short-description>` in lowercase with hyphens, for example `feat/offline-editor` or `fix/draft-recovery`. For tools with a configured branch prefix, prepend it to this pattern. Keep working on the current branch when continuing an existing change.
+Admins may push routine changes directly to `main` after the local checks. Check the Actions result after pushing. Use a short-lived branch and pull request for a major feature and wait for `verify`. See [Decision 0031](decisions/0031-main-protection.md). Name it `<type>/<short-description>` in lowercase with hyphens, for example `feat/offline-editor` or `fix/draft-recovery`. For tools with a configured branch prefix, prepend it to this pattern. Keep working on the current branch when continuing an existing change.
 
 ## Commits
 

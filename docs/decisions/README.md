@@ -34,6 +34,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0028. Personal wiki](0028-personal-wiki.md) | Accepted for v1 | How can readers follow backlinks and revisit their intellectual history? |
 | [0029. Copyright](0029-copyright.md) | Accepted for private notebooks and hosting plans | What stays private and what must happen before publishing excerpts? |
 | [0030. Project wiki](0030-project-wiki.md) | Accepted | How do agents maintain reviewed public evidence across tools? |
+| [0031. Main branch protection](0031-main-protection.md) | Accepted | Who can push directly and when does CI gate a change? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 
