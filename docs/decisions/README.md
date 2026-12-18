@@ -12,8 +12,11 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0006. Authorship](0006-authorship.md) | Accepted | Where does writing assistance end? |
 | [0007. Public repository](0007-public-repository.md) | Accepted | How can reviewers follow the project without access to private notes? |
 | [0008. Test plans](0008-test-plans.md) | Accepted | What does a passing repository check prove? |
+| [0009. npm](0009-npm.md) | Accepted | Which package manager will the application use locally and in CI? |
+| [0010. Jest](0010-jest.md) | Accepted | Which application tests belong in Jest and which need a browser? |
+| [0011. Optional Docker](0011-optional-docker.md) | Accepted | Can developers run the application locally without Docker? |
 
-Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. The last two describe repository practices you can [verify locally](../development.md#run-the-repository-checks).
+Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 
 ## Adding a record
 

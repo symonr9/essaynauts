@@ -2,6 +2,14 @@
 
 The repository contains product specifications and tooling. There is no application server or database to start yet.
 
+## Application development
+
+These choices apply once the application is scaffolded.
+
+- Run the application directly with Node.js and [npm](decisions/0009-npm.md). Use `npm install` to add dependencies, `npm ci` for clean installs, and `npm run` for project scripts.
+- Use [Jest](decisions/0010-jest.md) for unit and integration tests and Playwright for browser workflows.
+- [Docker is optional](decisions/0011-optional-docker.md). The first editor milestone will run without a database server.
+
 ## Run the repository checks
 
 Use Git and Python 3.10 or later. From the repository root, run the following commands. Use `python3` if that is the Python 3 command on your system.

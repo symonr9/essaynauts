@@ -22,6 +22,10 @@ Use Baseline Widely available as the starting browser compatibility target. Foll
 
 ## Code conventions and independent review
 
+Use npm for application scaffolding, dependency changes, scripts, and CI. Commit `package-lock.json` with the application and keep it as the only JavaScript package manager lockfile. See [Decision 0009](docs/decisions/0009-npm.md).
+
+Use [Jest](docs/decisions/0010-jest.md) for application unit and integration tests and Playwright for real browser behavior. Keep [Docker optional for local development](docs/decisions/0011-optional-docker.md). Document and verify the native setup whenever introducing a local service.
+
 Follow the [code conventions](docs/code-conventions.md), [.editorconfig](.editorconfig), and [.gitattributes](.gitattributes). Use the [product terminology](docs/terminology.md) across code, tests, and documentation. For interface changes, apply the [accessibility guide](docs/accessibility.md) and record the browser checks and any gaps.
 
 Update the [documentation index](docs/README.md) and relevant test cases when their scope changes.

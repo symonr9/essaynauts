@@ -24,6 +24,8 @@ Use the [test-driven development and regression procedure](../development.md#cha
 
 ## How to implement the cases
 
+Use [Jest](../decisions/0010-jest.md) for application unit and integration tests. Use Playwright for browser tests.
+
 - **Unit tests** check rules with small, fixed inputs. Use them for conversions, CSV parsing, moon counts, and merge decisions. Check exact values and run each listed variant independently when it exercises a different rule.
 - **Integration tests** call the real application service or request handler with disposable storage. Use the same database role the app uses and verify stored state, side effects, and retries. Replace external catalog, model, email, storage, and billing services with controlled substitutes where the test does not need the provider itself.
 - **Browser tests** use the screens, with real browser storage for offline cases. Open independent contexts for different accounts and use two tabs in the same context when a test is about a shared session. Drive offline, storage error, and download cases through the app. Inspect downloaded contents as well as visible status.
