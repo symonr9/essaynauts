@@ -24,9 +24,17 @@ Before implementing or changing HTML, CSS, or client-side JavaScript or TypeScri
 
 Use Baseline Widely available as the starting browser compatibility target. Follow the retrieved guide's fallback guidance for features with narrower support. Check the actual browser behavior when verifying the change. [Modern Web Guidance](https://developer.chrome.com/docs/modern-web-guidance/get-started)
 
+## Automatic project wiki maintenance
+
+During editing tasks, use the [SDLC wiki skill](.agents/skills/sdlc-wiki/SKILL.md) before finishing a significant decision, feature, workflow change, regression fix or research finding, and whenever a change affects a cited source. This is standing permission to run Context and Learn and update affected pages in [the project wiki](docs/wiki/README.md) in the same task. Add and index a new brief only for a verified, reusable answer. Skip unchanged answers. Respect narrower user instructions and read-only tasks.
+
+Apply the [publication checklist](docs/wiki/README.md#publication-checklist) before writing public content and recheck the final diff before publication. Withhold anything uncertain. This permission covers local wiki edits only. Follow separate instructions for commits and publication.
+
+Whenever the skill runs or the wiki changes, end the response with one short line naming the public page and what changed, or give a brief reason the wiki stayed unchanged. Keep sensitive details out of that line.
+
 ## Code conventions and independent review
 
-Use the [SDLC wiki skill](.agents/skills/sdlc-wiki/SKILL.md) for recurring engineering questions, lessons and stale brief checks. Start with [the local save example](docs/development.md#check-a-development-brief). Use the [public project wiki](docs/wiki/README.md) for reviewed research and reusable engineering lessons. Check affected pages when evidence changes. Keep lookup and lint read-only. Apply the wiki publication checklist before writing. Keep private drafts local. Preserve independent review and verify claims against the current checkout.
+Use the [SDLC wiki skill](.agents/skills/sdlc-wiki/SKILL.md) for recurring engineering questions, lessons and stale brief checks. Start with [the local save example](docs/development.md#check-a-development-brief). Use the [public project wiki](docs/wiki/README.md) for reviewed research and reusable engineering lessons. Keep lookup, lint and independent reviews read-only. Keep private drafts local. Preserve independent review and verify claims against the current checkout.
 
 Use npm for application scaffolding, dependency changes, scripts, and CI. Commit `package-lock.json` with the application and keep it as the only JavaScript package manager lockfile. See [Decision 0009](docs/decisions/0009-npm.md).
 

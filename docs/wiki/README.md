@@ -10,9 +10,13 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 - [When is a draft saved on this device?](local-saves.md) explains why export and reopen can differ after a failed save.
 
+## When pages change
+
+During relevant editing tasks, assistants [check affected answers](../../AGENTS.md#automatic-project-wiki-maintenance) and update verified changes without a separate request. Lookup and lint stay read-only. There is no background job. The response ends with a short wiki summary, even when a check finds no change.
+
 ## Publication checklist
 
-1. Start with a reader question. Verify the answer against public sources and identify the decision, revision or test cases that support it. Separate observations, proposals and planned checks.
+1. Before writing to this public directory, start with a reader question. Verify the answer against public sources and identify the decision, revision or test cases that support it. Separate observations, proposals and planned checks.
 2. Write a fresh summary with synthetic examples. Exclude private planning, conversations, personal data, credentials, raw logs, machine paths, unpublished security details and links requiring private access. Leave uncertain material local.
 3. Read the entire proposed page and inspect every link destination. Confirm that a clean checkout supplies all local evidence. Add the page here and run the [repository checks](../development.md#run-the-repository-checks). Automated checks cannot judge whether prose is safe to publish.
-4. When evidence changes, use the [wiki workflow](../development.md#check-a-development-brief) to identify stale claims and verify corrections before editing.
+4. Before publication, inspect the final diff, index entries, link destinations and response summary again. Withhold uncertain content. If the answer depends on private evidence, skip it and report the omission without disclosing the material.

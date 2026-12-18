@@ -12,6 +12,10 @@ Publish reviewed summaries in the [project wiki](../wiki/README.md). Keep workin
 
 Maintain one [instruction file](../../AGENTS.md) and one workflow per shared skill. Use [thin provider entries](../development.md#shared-agent-instructions) where discovery paths differ. Direct file access remains available to other tools.
 
+### Automatic upkeep
+
+The initial workflow waited for a separate request to capture a lesson. That could leave a correct answer stale after its sources changed. The [shared instructions](../../AGENTS.md#automatic-project-wiki-maintenance) now authorize focused updates during relevant editing tasks. Check privacy before writing and again before publication. Report the result in one line. Keep read-only requests free of edits. Publication remains a separate action.
+
 ## Consequences
 
 Contributors review public evidence and maintain a small entry per shared skill. This avoids divergent instructions and works on checkouts without symbolic links. Revisit if discovery conventions converge or a provider needs different permissions.

@@ -56,7 +56,7 @@ Use [sdlc-wiki](../.agents/skills/sdlc-wiki/SKILL.md) to check reusable answers 
 
 - **Context** — When can the editor say **Saved on this device**? Check [Decision 0001](decisions/0001-local-saves.md) and [ED-01, W-01 and W-02](test-suites/01-private-writing.md#first-milestone-smoke-test). Distinguish planned checks from results.
 - **Lint** — Would the answer survive a failed write? Flag any claim that export and reopen must show the same text after failure.
-- **Learn** — Propose an update explaining why export includes the open edit while reopen restores the last confirmed save.
+- **Learn** — After an authorized edit changes recovery behavior, verify which text export and reopen preserve. Apply the [automatic maintenance rules](../AGENTS.md#automatic-project-wiki-maintenance) and update the brief only if the answer changes.
 
 Keep recurring answers short. Use the original contracts and test cases in independent review. The brief is optional and never replaces a repository check.
 
