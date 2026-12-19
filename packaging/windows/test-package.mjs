@@ -1,8 +1,12 @@
 // Build three versions of the test installer and check them on this computer.
 import { spawnSync } from "node:child_process";
 
+// PowerShell 7 hands its module folders to child processes. Windows PowerShell cannot load them, so drop the list.
+const env = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => name.toLowerCase() !== "psmodulepath"),
+);
 const run = (...args) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, args, { encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(process.execPath, args, { encoding: "utf8", env });
   process.stdout.write(stdout);
   process.stderr.write(stderr);
   if (status === 0) return;
@@ -15,4 +19,7 @@ const run = (...args) => {
 };
 const versions = ["0.1.0", "0.1.1", "9.9.9"];
 for (const version of versions) run("packaging/windows/build.mjs", "--test", "--version", version);
-run("packaging/windows/verify.mjs", ...versions.map((version) => `dist/Essaynauts-Test-Setup-${version}.exe`));
+run(
+  "packaging/windows/verify.mjs",
+  ...versions.map((version) => `dist/Essaynauts-Test-Setup-${version}.exe`),
+);
