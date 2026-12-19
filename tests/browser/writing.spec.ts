@@ -182,3 +182,26 @@ test("AUTO-06 and ED-08: pasted pages keep structure and lose scripts and tracke
   await expect(body(page)).not.toContainText("bold");
   expect(external).toEqual([]);
 });
+
+test("ED-01: a table can be added to a reopened essay that ends with a footnote", async ({
+  server,
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openReady(server, page, "/essays/new");
+  await startEssay(page, "Ends with a note");
+  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await page.getByLabel("Essay text in Markdown").fill("Waiting.[^1]\n\n[^1]: Who waits?");
+  await saved(page);
+  await page.getByRole("button", { name: "Edit visually" }).click();
+  await expect(body(page).locator("aside")).toHaveText("Who waits?");
+  await saved(page);
+  await page.reload();
+  // Safari takes focus in the middle of this command.
+  await page.getByRole("button", { name: "Table" }).click();
+  await expect(body(page).locator("table")).toBeVisible();
+  await saved(page);
+  expect((await downloaded(page)).text).toContain("[^1]: Who waits?");
+  expect(errors).toEqual([]);
+});

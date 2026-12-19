@@ -5,7 +5,7 @@ A writer can start an essay, format it or edit its Markdown, quit, reopen it off
 ## Continue from here
 
 1. Check out `feat/phase-1` and run `npm ci`. Verify the [commit guard](../git-safety.md).
-2. Run `npx playwright install chromium` on a new machine, then `npm run verify`.
+2. Run `npx playwright install chromium` on a new machine, then `npm run verify`. CI also runs Firefox and WebKit. To repeat that, install both and set `ALL_BROWSERS=1`.
 3. Take the first open row below. Commit and push after each logical piece.
 4. Run `npm run package:test` on Windows after changing the launcher, installer or server start. A Linux cloud session cannot run it. Record that gap and continue with web work.
 
@@ -54,4 +54,5 @@ Both views use the same count. Quotations, headings, tables, code and footnotes 
 - Text typed just before using the browser's Back button is saved in the background. If that save fails, the text waits in the tab until the essay opens again. Closing the tab loses it.
 - Permanent deletion overwrites the text in the library file. Copies made before an upgrade and files already downloaded are not changed.
 - A remote image is never requested. The writer attaches a file to replace it.
-- Results come from one Windows 11 development computer with Chromium 161.
+- Safari takes focus in the middle of an editor command. Changing the document at that moment crashes the page. The footnote cases in `writing.spec.ts` cover this, so run them in WebKit after changing the editor.
+- Results come from one Windows 11 development computer. The writing checks pass there in Chromium and WebKit. Firefox does not start on it, so Firefox results come only from CI. Two WebKit keyboard checks for the skip link fail on Windows.

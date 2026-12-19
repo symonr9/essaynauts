@@ -536,6 +536,15 @@ function textLength(node: DocNode): number {
     : (node.content ?? []).reduce((total, child) => total + textLength(child), 0);
 }
 
+/**
+ * The editor keeps an empty line after a closing footnote, table or list. Include it from the start. Safari takes
+ * focus in the middle of a command, and a line added at that moment makes the editor reject the command.
+ */
+const withLastLine = (doc: DocNode): DocNode =>
+  doc.content?.at(-1)?.type === "paragraph"
+    ? doc
+    : { ...doc, content: [...(doc.content ?? []), { type: "paragraph" }] };
+
 interface VisualProps {
   content: DocNode;
   readOnly: boolean;
@@ -552,7 +561,7 @@ function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach }:
   });
   const editor = useEditor({
     extensions: essayExtensions(),
-    content,
+    content: withLastLine(content),
     editable: !readOnly,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
