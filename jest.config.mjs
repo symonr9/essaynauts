@@ -14,6 +14,8 @@ const config = {
   transformIgnorePatterns: ["/node_modules/(next|better-sqlite3|drizzle-orm)/"],
   // Fail when a suite is renamed or filtered into an empty run.
   passWithNoTests: false,
+  // Name failing tests on the GitHub run page, where the full log needs a sign-in.
+  reporters: process.env.GITHUB_ACTIONS ? ["default", ["github-actions", { silent: false }]] : ["default"],
 };
 
 export default config;
