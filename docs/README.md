@@ -2,6 +2,12 @@
 
 For an overview of the planned reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
 
+See [Windows startup and shutdown](architecture.md#windows-startup-and-shutdown), [the local stack decision](decisions/0037-local-nextjs-sqlite.md) and [how local storage works](wiki/local-saves.md). See the [development profiles and snapshot workflow](development.md#development-profiles). Start implementation with the [Phase 1 contract and backlog](phase-1/README.md) and [offline reader journey](phase-1/examples.md).
+
+See [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
+
+See [evolving planets, interacting specimens and rarity](decisions/0044-living-worlds.md), [personal worlds and Fauna unlocks](decisions/0042-personal-worlds.md) and [model-free writing invitations](decisions/0043-writing-invitations.md).
+
 ## Project conventions
 
 | Topic | Guide |
@@ -9,7 +15,7 @@ For an overview of the planned reading and writing experience, start with the [p
 | Project research and engineering examples | [Public wiki](wiki/README.md) and [shared agent instructions](development.md#shared-agent-instructions) |
 | Critical thinking in v1 | [Challenge my thinking](decisions/0027-challenge-my-thinking.md) and [release checks](test-suites/04-reading-prompts.md#challenge-my-thinking) |
 | Writing and subjects | [Notes, Essays and backlinks](decisions/0032-notes-and-essays.md) and [history checks](test-suites/04-reading-prompts.md#subjects-and-intellectual-history) |
-| Reading and writing discoveries | [Flora and Fauna](decisions/0033-flora-and-fauna.md) and [Field Journal checks](test-suites/05-book-worlds.md) |
+| Reading and writing discoveries | [Flora and Fauna](decisions/0033-flora-and-fauna.md), [pixel art guide](decisions/0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna) and [Field Journal checks](test-suites/05-book-worlds.md) |
 | Copyright and hosted terms | [Private notebooks and public excerpts](decisions/0029-copyright.md) |
 | Product language | [Books, passages, and draft states](terminology.md) and [writing style](../tone.md) |
 | Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |

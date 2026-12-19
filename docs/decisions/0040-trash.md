@@ -1,0 +1,21 @@
+# 0040. Recover removed writing from Trash
+
+**Status** Accepted for Phase 1 Trash, restoration and confirmed permanent deletion. Rules for dependent records below are proposed where existing decisions leave them open.
+
+## Context
+
+A mistaken removal should be reversible offline. A Note may support several essays. An essay may have earned a creature and a cited passage may still be needed to verify a claim. Immediate cascading deletion risks losing unrelated writing.
+
+## Decision
+
+Move deleted Essays and Notes to a private Trash. Explain affected links before removal. Exclude trashed items from ordinary lists, search, suggestions and new exports. Recheck visibility when following links or completing delayed work. Keep independent writing intact. Restore the original identity and eligible relationships. Restoring an essay cannot earn another Fauna. Trash is separate from [revision history](0015-revision-storage.md).
+
+Require an explicit irreversible confirmation for permanent deletion or emptying Trash. Show what will be removed and what will remain. Preserve the [choice to keep Fauna](0033-flora-and-fauna.md) at permanent deletion. Remove the deleted essay reference from a retained specimen. A move to Trash must not irreversibly sever that relationship. Honor [reflection removal](0032-notes-and-essays.md) including retained versions and derived data. Never claim to erase exported copies.
+
+## Proposed relationship rules
+
+Keep Trash until explicitly emptied. Mark missing references as unavailable without exposing trashed text. Before extending removal to books, subjects and cited Quotes, decide whether to unlink or trash each kind, how to resolve a missing parent on restore and how Goodreads refresh treats removed books. Do not silently cascade, restore by reimport or substitute another source. Confirm scope before implementing each unresolved case.
+
+## Consequences and verification
+
+Trash consumes space. Revisit retention when measured growth warrants it. Bound listing and cleanup work. A failed operation must be retryable without losing independent records. Check [TRASH-01 and TRASH-02](../test-suites/07-files-and-privacy.md), [BW-08](../test-suites/05-book-worlds.md) and [WIKI-04](../test-suites/04-reading-prompts.md).

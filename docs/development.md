@@ -4,11 +4,49 @@ The repository contains product specifications and tooling. There is no applicat
 
 ## Application development
 
-These choices apply once the application is scaffolded.
+Start with the [foundation backlog](phase-1/stage-1a.md). Apply its [definition of done](phase-1/stage-1a.md#definition-of-done) at each step. These choices apply once the application is scaffolded.
 
-- Run the application directly with Node.js and [npm](decisions/0009-npm.md). Use `npm install` to add dependencies, `npm ci` for clean installs, and `npm run` for project scripts.
+- Use Node.js and [npm](decisions/0009-npm.md) for the [local Next.js application](decisions/0037-local-nextjs-sqlite.md). Verify the [installed desktop build](phase-1/README.md) separately. Use `npm install` to add dependencies, `npm ci` for clean installs, and `npm run` for project scripts.
 - Use [Jest](decisions/0010-jest.md) for unit and integration tests and Playwright for browser workflows.
+- Stage 1A must document the supported Node.js version, SQLite driver, local start and stop commands, data directory, Drizzle migration process and synthetic fixture reset. Keep test data separate from reader profiles. See [local foundation](phase-1/README.md#local-foundation).
 - [Docker is optional](decisions/0011-optional-docker.md). The first editor milestone will run without a database server.
+
+## Switch between installed and development builds
+
+The [Windows launcher](decisions/0038-browser-launcher.md) runs a packaged production build. Editing the checkout does not update that build. Rebuild and reinstall to test a packaged change. [Decision 0039](decisions/0039-development-profiles.md) requires separate profiles in stage 1A. The application scripts and profile settings do not exist yet.
+
+| Goal | Proposed workflow |
+| --- | --- |
+| Write in your personal library | Launch the installed shortcut. Closing a tab leaves the server running. Reopen from the tray. |
+| Work on code | After scaffolding, install dependencies with `npm ci` and start `npm run dev` from the checkout. Open the URL printed by the dev server. Use a visible development label, separate listener, session and data directory. Stop development with Ctrl+C in its terminal. |
+| Compare versions | Keep both running in separate tabs. Use independent copies of the same synthetic fixture. Confirm the profile before editing or applying migrations. |
+| Reproduce a data-dependent problem | Prefer synthetic data. Where necessary, quit cleanly and create a private, consistent copy of the library and referenced files outside the repository. Test migrations only on the copy. |
+| Run automated tests | Use isolated temporary profiles. Reset commands must reject the installed library and any directory outside the designated test root. |
+
+Two tabs opened against one running instance show that instance's code and library. A development server has its own code and migrations. Avoid pointing both builds at one live data directory, even when switching sequentially. A newer schema can prevent an older build from reopening the file.
+
+## Development profiles
+
+These are planned profiles. The npm script names are proposals. They are not available in this checkout yet.
+
+| Profile | Intended entry point | Data |
+| --- | --- | --- |
+| Personal | Installed shortcut | Your everyday library. Development cannot select it as a working directory. |
+| Development | `npm run dev` | Persistent scratch library for ordinary development. |
+| Personal snapshot | `npm run dev:snapshot` | Last verified private clone. If missing, explain how to create one. |
+| Demo | `npm run dev:demo` | Synthetic books and essays for demonstrations. |
+| Empty | `npm run dev:empty` | Fresh temporary profile for onboarding. |
+| Large library | `npm run dev:large` | Reproducible synthetic load of 500 books and 10,000 essays. |
+| Test | Test runner | Disposable directory unique to each run or worker. |
+
+### Reproduce an issue with your library
+
+1. Prefer synthetic data. For private debugging, use a trusted checkout. Wait for **Saved on this device**, quit through the tray and stop any running snapshot session.
+2. The proposed `npm run dev:clone-library` makes a one-way copy into a new private snapshot. Check the destination and confirm before replacing any prior snapshot. The ordinary development library stays untouched.
+3. Start `npm run dev:snapshot` after verification. Check the profile label. You can now reopen the installed application and compare both builds side by side.
+4. Keep edits in the snapshot. For example, renaming an essay there leaves the installed title unchanged. New personal edits appear only after a fresh clone. Keep private snapshots out of logs, screenshots, demos, test fixtures and external services.
+
+See [the snapshot procedure](decisions/0039-development-profiles.md#proposed-first-implementation) for failure handling. A snapshot is a working copy and may be changed by development migrations.
 
 ## Run the repository checks
 

@@ -6,13 +6,63 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 - [What does Google Books tell us about searching saved passages?](copyright.md) covers fair use, repeated searches and the limits of the comparison.
 
+## Can I challenge a claim without AI?
+
+Yes, in the [planned stage 1F workflow](../decisions/0027-challenge-my-thinking.md). Choose a claim and inspect linked or matching passages within your selection. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
+
+## Book Worlds and prompts
+
+### Do two readers get the same planet?
+
+Each reader gets a [personal interpretation](../decisions/0042-personal-worlds.md) shaped by the same book. For example, one reader might see the tree holding up an ocean as a tall crown, another as a low arch. Each keeps their own landscape on reopen. See the [planned gallery study](../phase-1/variety.md).
+
+### Can my planet change without losing my discoveries?
+
+Yes. [Reading milestones](../decisions/0044-living-worlds.md) change the scenery of the same planet. Starting and finishing each reveal a change and one Flora. Rereading keeps the landscape and both discoveries. In the [fictional frozen sea example](../phase-1/variety.md#a-landscape-that-learns-to-ring), the ice meets in the middle when you finish. An unlocked creature can open a second crossing for a neighbor. The first bridge needs no creature.
+
+### How can I tell whether a discovery is unusual?
+
+After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. The locked silhouette keeps the surprise. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. [BW-13 and BW-18](../test-suites/05-book-worlds.md) are planned checks.
+
+### Will the map move while I write?
+
+The [Phase 1 plan](../phase-1/motion.md) keeps drafting still. In a focused world a planet can bob, a flower can nod or a creature can shift its weight. Reduced motion keeps the resting picture and the same discovery text. [Decision 0044](../decisions/0044-living-worlds.md#art-and-persistence) sets the direction. [BW-19](../test-suites/05-book-worlds.md) is planned. Recheck this answer when the motion controls ship.
+
+### Can two Mythical creatures interact?
+
+Compatible discovered creatures can interact. The [design study](../phase-1/variety.md#how-many-interactions-should-we-build) explores special Mythical encounters and interactions across all tiers. The precise pairing system is still open. Each specimen must make sense alone.
+
+### Must a writing prompt be a question?
+
+No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” Review a sequence for different kinds of thinking in [PRM-04](../test-suites/04-reading-prompts.md).
+
 ## Engineering
+
+### Where should an implementation start?
+
+Start at [P1A-001](../phase-1/stage-1a.md#a-project-and-checks). Choose the matching [web task](../phase-1/web-app.md) and use the [crew](../phase-1/stage-1a.md#when-to-use-the-agent-crew) for focused independent questions. A route calls a feature operation in the [modular monolith](../architecture.md#module-boundaries). Shared controls follow the [approved prototype style](../decisions/0041-prototype-and-components.md). The [definition of done](../phase-1/stage-1a.md#definition-of-done) explains what evidence to keep. All foundation work is planned.
+
+### Does an essay need artwork before it can be saved?
+
+No. In 1B the essay reserves a preview and can record an unlock before completion. In 1G Book Worlds displays the [silhouette and unlocked creature](essay-completion.md) even after a restart. Restoring the same essay from [Trash](../decisions/0040-trash.md) preserves its identity. Book Worlds, Flora, Fauna and the Field Journal are [Phase 1 requirements](../phase-1/README.md). Check [ED-07](../test-suites/01-private-writing.md), [TRASH-01](../test-suites/07-files-and-privacy.md) and [BW-07 through BW-19](../test-suites/05-book-worlds.md) when the workflows exist.
+
+### Can I switch between the installed app and my development build?
+
+The [planned Windows launcher](../decisions/0038-browser-launcher.md) opens Essaynauts in your default browser. Closing the tab leaves the installed server running. Use **Open Essaynauts** to return or **Quit Essaynauts** to stop it from the tray.
+
+Yes. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two tabs using the same installed server still show one build. To compare different builds, check the development profile label.
+
+### Can I try a change on a copy of my library?
+
+The [planned clone workflow](../development.md#reproduce-an-issue-with-your-library) gives you a private snapshot alongside your ordinary development library. For example, rename a book in the snapshot and reopen the installed app. The original title should remain. New personal edits reach development only when you explicitly clone again. Keep snapshots private and use synthetic profiles for tests and demos. [LOCAL-03 through LOCAL-05](../test-suites/01-private-writing.md) are planned checks. Revisit this answer if profile ownership or refresh behavior changes.
 
 ### Can I personalize a reviewer without sharing the name?
 
 Yes. Follow [local setup](../../.agents/crew/setup.md) in private chat. Keep the profile out of Git and write shared reports from the neutral evidence. [Decision 0036](../decisions/0036-agent-crew.md) explains the limits. The [crew tests](../../tests/test_crew.py) check the ignore rule and provider entries. They cannot check what a model sends or repeats. Recheck before sharing and when provider settings change.
 
-- [When is a draft saved on this device?](local-saves.md) explains why export and reopen can differ after a failed save.
+- [Does a 500-word essay automatically earn Fauna?](essay-completion.md) explains the difference between a target and completion.
+
+- [When is a draft saved on this device?](local-saves.md) explains where SQLite stores writing, what survives a failed save and what a hosted edition would need.
 
 ### Can I push straight to main?
 

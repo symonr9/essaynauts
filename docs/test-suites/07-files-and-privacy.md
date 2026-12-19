@@ -2,6 +2,13 @@
 
 Keep a writer's files private and portable. Check access at each delivery point and preserve essay text when a file operation fails.
 
+## Local Trash
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| TRASH-01 | Move an essay to Trash, restart offline and restore it. Repeat with a linked Note. Release a delayed search after removal. | Trash is private. Ordinary lists, search and new exports omit removed records. Restore preserves identity, content and eligible links without duplicating discoveries. | Use two synthetic profiles and inspect saved IDs, links and search results. Try a stale save, wrong-profile restore and a failed restore. Repeat after discovery rendering lands. |
+| TRASH-02 | Cancel permanent deletion, then confirm on an essay and retain its Fauna. Test emptying Trash separately. Interrupt cleanup and retry. | Only confirmed actions remove records. Retained Fauna loses its essay link. Unrelated writing survives. Removed content stays unavailable after restart. | Compare before and after cancellation, failure and retry. Check links, derived indexes, exports and profile isolation. |
+
 ## Attach and clean up images
 
 | ID | What to try | Expected outcome | How to implement |
