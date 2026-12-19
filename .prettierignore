@@ -1,0 +1,12 @@
+*.md
+.agents
+.claude
+.codex
+.github
+.next*
+dist
+docs
+drizzle
+package-lock.json
+brainstorming
+prototype

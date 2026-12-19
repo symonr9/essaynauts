@@ -1,0 +1,185 @@
+import { getSettings } from "@/features/settings/server/settings";
+import { getStorageCheck } from "@/features/storage-check/server/storage-check";
+import { control } from "@/server/http/control";
+import type { Startup } from "@/server/platform/app";
+import { Sessions } from "@/server/platform/session";
+import { controlClient } from "../../scripts/lib.mjs";
+import {
+  browserFor,
+  HOST,
+  openTestApp,
+  removeTemporaryRoots,
+  LAUNCHER_KEY,
+  type TestApp,
+} from "./support/library";
+
+let app: TestApp;
+let browse: ReturnType<typeof browserFor>;
+let logged: string[];
+
+beforeEach(() => {
+  process.env.ESSAYNAUTS_LOG = "1";
+  logged = [];
+  jest.spyOn(console, "log").mockImplementation((line: string) => void logged.push(line));
+  app = openTestApp();
+  browse = browserFor(app);
+});
+afterEach(() => {
+  delete process.env.ESSAYNAUTS_LOG;
+  jest.restoreAllMocks();
+  app.close();
+  removeTemporaryRoots();
+});
+
+describe("LOCAL-01 request boundary", () => {
+  const save = { baseRevision: 0, marker: "private-marker" };
+
+  it("accepts the local reader and returns the committed revision", async () => {
+    expect(await browse("PUT", "/storage-check", save)).toMatchObject({ status: 200, body: { revision: 1 } });
+    expect((await browse("GET", "/storage-check")).body.record.marker).toBe("private-marker");
+  });
+
+  it.each([
+    ["no session", { cookie: "" }, 401],
+    ["a forged session", { cookie: "essaynauts-x=abc" }, 401],
+    ["an unexpected host", { host: "evil.example:4100" }, 403],
+    ["localhost, which other pages can share", { host: "localhost:4100" }, 403],
+    ["an unrelated origin", { origin: "http://evil.example" }, 403],
+    ["another local port", { origin: "http://127.0.0.1:4101" }, 403],
+    ["a cross-site fetch", { "sec-fetch-site": "cross-site" }, 403],
+    ["a same-site fetch from another port", { "sec-fetch-site": "same-site" }, 403],
+  ])("rejects %s without reading or changing anything", async (_, headers, status) => {
+    await browse("PUT", "/storage-check", save);
+    const denied = await browse("PUT", "/storage-check", { baseRevision: 1, marker: "attack" }, headers);
+    expect(denied.status).toBe(status);
+    const read = await browse("GET", "/storage-check", undefined, headers);
+    expect(read.status).toBe(status);
+    expect(denied.text + read.text).not.toContain("private-marker");
+    expect(getStorageCheck(app)).toMatchObject({ revision: 1, marker: "private-marker" });
+  });
+
+  it("rejects a write that carries no origin", async () => {
+    const response = await browse("PUT", "/storage-check", save, { origin: "" });
+    expect(response.status).toBe(403);
+    expect(getStorageCheck(app)).toBeNull();
+  });
+
+  it("rejects owner and path overrides and malformed input before the adapter runs", async () => {
+    const write = jest.spyOn(app, "write");
+    for (const extra of [
+      { ownerId: "someone" },
+      { database: "C:/other.sqlite" },
+      { marker: "" },
+      { baseRevision: -1 },
+    ]) {
+      const response = await browse("PUT", "/storage-check", { ...save, ...extra });
+      expect(response).toMatchObject({ status: 400, body: { error: { code: "invalid_input" } } });
+    }
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("bounds the request body", async () => {
+    const response = await browse("PUT", "/storage-check", { baseRevision: 0, marker: "x".repeat(300_000) });
+    expect(response.status).toBe(413);
+  });
+
+  it("keeps writing and credentials out of diagnostics", async () => {
+    await browse("PUT", "/storage-check", save);
+    await browse("PUT", "/storage-check", { ...save, marker: "" });
+    await browse("PUT", "/storage-check", save, { cookie: "essaynauts-x=stolen-cookie" });
+    const output = logged.join("\n");
+    expect(output).toContain("PUT /storage-check");
+    expect(output).toContain("no_session");
+    for (const secret of ["private-marker", "stolen-cookie", LAUNCHER_KEY, app.root])
+      expect(output).not.toContain(secret);
+  });
+});
+
+describe("LOCAL-03 sessions", () => {
+  it("rejects a session from a sibling profile", async () => {
+    const other = openTestApp();
+    const session = other.sessions.redeem(other.sessions.issueTicket())!;
+    expect(other.sessions.cookie).not.toBe(app.sessions.cookie);
+    const response = await browse("GET", "/settings", undefined, {
+      cookie: `${other.sessions.cookie}=${session}; ${app.sessions.cookie}=${session}`,
+    });
+    expect(response.status).toBe(401);
+    other.close();
+  });
+
+  it("accepts each ticket once and only before it expires", () => {
+    let now = 1_000_000;
+    const sessions = new Sessions(LAUNCHER_KEY, "p", () => now);
+    const ticket = sessions.issueTicket();
+    expect(sessions.redeem(`${ticket}0`)).toBeNull();
+    expect(sessions.redeem(ticket)).not.toBeNull();
+    expect(sessions.redeem(ticket)).toBeNull();
+    const late = sessions.issueTicket();
+    now += 60_001;
+    expect(sessions.redeem(late)).toBeNull();
+    expect(
+      new Sessions(LAUNCHER_KEY.replace("s", "z"), "p", () => now).redeem(sessions.issueTicket()),
+    ).toBeNull();
+  });
+
+  it("stores settings per profile", async () => {
+    const other = openTestApp();
+    expect(getSettings(app)).toEqual({ theme: "night", motion: "system", welcomed: false });
+    await browse("PATCH", "/settings", { theme: "day" });
+    expect(getSettings(other).theme).toBe("night");
+    app.close();
+    app = openTestApp(app.root);
+    expect(getSettings(app).theme).toBe("day");
+    other.close();
+  });
+});
+
+describe("launcher control", () => {
+  const ask = (action: string, headers: Record<string, string> = {}) => {
+    const startup: Startup = { status: "ready", app, sessions: app.sessions, profile: app.profile };
+    (globalThis as { __essaynauts?: Startup }).__essaynauts = startup;
+    const path = `/api/control/${action}`;
+    const at = Date.now();
+    const nonce = Math.random().toString(16);
+    const signature = controlClient(LAUNCHER_KEY, 0).sign(`control POST ${path} ${at} ${nonce}`);
+    return control(
+      new Request(`http://${HOST}${path}`, {
+        method: "POST",
+        headers: {
+          host: HOST,
+          "x-essaynauts-control": `${at}.${nonce.replace(".", "")}.${signature}`,
+          ...headers,
+        },
+      }),
+      action,
+      HOST,
+    );
+  };
+
+  it("refuses unsigned, replayed and browser requests", async () => {
+    expect((await ask("ready", { "x-essaynauts-control": "1.2.3" })).status).toBe(403);
+    expect((await ask("ready", { origin: `http://${HOST}` })).status).toBe(403);
+    expect((await ask("ready", { "sec-fetch-site": "same-origin" })).status).toBe(403);
+    expect((await ask("ready", { host: "localhost:4100" })).status).toBe(403);
+  });
+
+  it("rejects a replay of a signed request", () => {
+    const at = Date.now();
+    const signature = controlClient(LAUNCHER_KEY, 0).sign(`control POST /x ${at} once`);
+    expect(app.sessions.verifyControl(`${at}.once.${signature}`, "POST", "/x")).toHaveLength(64);
+    expect(app.sessions.verifyControl(`${at}.once.${signature}`, "POST", "/x")).toBeNull();
+    expect(app.sessions.verifyControl(`${at}.twice.${signature}`, "POST", "/x")).toBeNull();
+  });
+});
+
+it("recognizes an expected failure thrown by another bundle's copy of the module", async () => {
+  let copy: typeof import("@/server/errors") | undefined;
+  jest.isolateModules(() => {
+    copy = jest.requireActual("@/server/errors");
+  });
+  jest.spyOn(app, "write").mockRejectedValue(new copy!.AppError("storage_full", 507, "Out of space."));
+  expect(await browse("PATCH", "/settings", { theme: "day" })).toMatchObject({
+    status: 507,
+    body: { error: { code: "storage_full" } },
+  });
+});

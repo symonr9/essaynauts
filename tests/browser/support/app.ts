@@ -1,0 +1,126 @@
+import { type BrowserContext, expect, type Page, test as base } from "@playwright/test";
+import { type ChildProcess, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { controlClient, waitReady } from "../../../scripts/lib.mjs";
+
+const freePort = () =>
+  new Promise<number>((resolve) => {
+    const probe = net.createServer().listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as net.AddressInfo;
+      probe.close(() => resolve(port));
+    });
+  });
+
+/** One production server over its own disposable library. */
+export class TestServer {
+  readonly root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "essaynauts-browser-"));
+  readonly secret = randomBytes(32).toString("hex");
+  port = 0;
+  output = "";
+  private child: ChildProcess | null = null;
+
+  get url() {
+    return `http://127.0.0.1:${this.port}`;
+  }
+  private get client() {
+    return controlClient(this.secret, this.port);
+  }
+
+  async start() {
+    this.port ||= await freePort();
+    const child = spawn(process.execPath, [path.resolve("dist/app/server.js")], {
+      env: {
+        ...process.env,
+        NODE_ENV: "production",
+        HOSTNAME: "127.0.0.1",
+        PORT: String(this.port),
+        ESSAYNAUTS_PROFILE: "test",
+        ESSAYNAUTS_TEST_ROOT: this.root,
+        ESSAYNAUTS_CONTROL_SECRET: this.secret,
+      },
+    });
+    this.child = child;
+    child.stdout.on("data", (chunk) => (this.output += chunk));
+    child.stderr.on("data", (chunk) => (this.output += chunk));
+    return waitReady(this.client, () => child.exitCode === null);
+  }
+
+  /** End the process without its shutdown path. */
+  async kill() {
+    const child = this.child;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return;
+    const ended = new Promise((resolve) => child.once("exit", resolve));
+    child.kill("SIGKILL");
+    await ended;
+  }
+
+  async stop() {
+    const child = this.child!;
+    const ended = new Promise((resolve) => child.once("exit", resolve));
+    const reply = await this.client.call("stop");
+    if (reply.status === 200) await ended;
+    return reply;
+  }
+
+  control = (action: string, query = "") => this.client.call(action, query);
+  fault = (kind: "abort" | "hold" | "clear") => this.client.call("fault", `?kind=${kind}`);
+
+  async open(page: Page, next = "/") {
+    await page.goto(`${this.url}/open?ticket=${this.client.ticket()}&next=${next}`);
+  }
+
+  async dispose() {
+    await this.kill();
+    fs.rmSync(this.root, { recursive: true, force: true, maxRetries: 10 });
+  }
+}
+
+/** Record and refuse every request that leaves the local server. */
+export async function denyNetwork(context: BrowserContext, server: TestServer): Promise<string[]> {
+  const external: string[] = [];
+  await context.route(/.*/, (route) => {
+    const url = route.request().url();
+    if (url.startsWith(server.url) || /^(data|blob):/.test(url)) return route.continue();
+    external.push(url);
+    return route.abort();
+  });
+  return external;
+}
+
+interface Fixtures {
+  server: TestServer;
+  external: string[];
+}
+
+export const test = base.extend<Fixtures>({
+  server: async ({}, provide) => {
+    const server = new TestServer();
+    try {
+      await server.start();
+      await provide(server);
+    } finally {
+      await server.dispose();
+    }
+  },
+  external: async ({ context, server }, provide) => {
+    const external = await denyNetwork(context, server);
+    await provide(external);
+    expect(external, "requests that left this device").toEqual([]);
+  },
+});
+
+export { expect };
+
+/** Skip the tour when a test is about something else. */
+export async function openReady(server: TestServer, page: Page, next = "/") {
+  await server.open(page);
+  await page.request.patch(`${server.url}/api/settings`, {
+    data: { welcomed: true },
+    headers: { origin: server.url },
+  });
+  await page.goto(server.url + next);
+}

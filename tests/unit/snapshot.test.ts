@@ -1,0 +1,179 @@
+import fs from "node:fs";
+import path from "node:path";
+import { getStorageCheck, saveStorageCheck } from "@/features/storage-check/server/storage-check";
+import { openLibrary } from "@/server/db/library";
+import { FIXTURE_VERSION, fixtureId, resetProfile, seed } from "@/server/fixtures/fixtures";
+import { App } from "@/server/platform/app";
+import { lockProfile } from "@/server/platform/lock";
+import { openProfile } from "@/server/platform/profile";
+import { Sessions } from "@/server/platform/session";
+import { cloneLibrary } from "@/server/snapshot/clone";
+import { openTestApp, removeTemporaryRoots, LAUNCHER_KEY, temporaryRoot } from "./support/library";
+
+afterEach(removeTemporaryRoots);
+
+/** Every file below a root except lock and log files, as comparable bytes. */
+function contents(root: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || /^lock\.sqlite|-(wal|shm)$/.test(entry.name)) continue;
+    const full = path.join(entry.parentPath, entry.name);
+    files[path.relative(root, full)] = fs.readFileSync(full).toString("base64");
+  }
+  return files;
+}
+
+async function personal(marker = "original") {
+  const app = openTestApp();
+  await saveStorageCheck(app, { baseRevision: 0, marker });
+  fs.writeFileSync(path.join(app.profile.assets, "a.bin"), "asset bytes");
+  fs.writeFileSync(path.join(app.profile.caches, "cached.bin"), "cache marker");
+  app.close();
+  return app.root;
+}
+
+function openSnapshot(root: string) {
+  const id = JSON.parse(fs.readFileSync(path.join(root, "profile.json"), "utf8")).id as string;
+  const library = openLibrary({
+    database: path.join(root, "library.sqlite"),
+    recovery: path.join(root, "recovery"),
+  });
+  const profile = { ...openProfile("test", { ESSAYNAUTS_TEST_ROOT: temporaryRoot() }), id };
+  return new App(profile, library, new Sessions(LAUNCHER_KEY, id));
+}
+
+describe("LOCAL-04 private snapshot", () => {
+  it("copies records and files, then keeps edits separate", async () => {
+    const source = await personal();
+    const destination = path.join(temporaryRoot(), "snapshot");
+    const before = contents(source);
+    expect(await cloneLibrary({ source, destination, replace: false })).toEqual({
+      replaced: false,
+      assets: 1,
+    });
+    expect(contents(source)).toEqual(before);
+    expect(fs.existsSync(path.join(destination, "caches"))).toBe(false);
+
+    const copy = openSnapshot(destination);
+    const original = openTestApp(source);
+    expect(getStorageCheck(copy)).toEqual(getStorageCheck(original));
+    expect(copy.ownerId).toBe(original.ownerId);
+    expect(copy.sessions.cookie).not.toBe(original.sessions.cookie);
+    await saveStorageCheck(copy, { baseRevision: 1, marker: "copy edit" });
+    await saveStorageCheck(original, { baseRevision: 1, marker: "original edit" });
+    fs.writeFileSync(path.join(destination, "assets", "a.bin"), "changed copy");
+    expect(getStorageCheck(copy)?.marker).toBe("copy edit");
+    expect(getStorageCheck(original)?.marker).toBe("original edit");
+    expect(fs.readFileSync(path.join(original.profile.assets, "a.bin"), "utf8")).toBe("asset bytes");
+    copy.close();
+    original.close();
+  });
+});
+
+describe("LOCAL-05 failed snapshots", () => {
+  async function withPrior() {
+    const source = await personal("first");
+    const destination = path.join(temporaryRoot(), "snapshot");
+    await cloneLibrary({ source, destination, replace: false });
+    const app = openTestApp(source);
+    await saveStorageCheck(app, { baseRevision: 1, marker: "second" });
+    app.close();
+    return { source, destination, sourceBytes: contents(source), priorBytes: contents(destination) };
+  }
+
+  it.each(["database", "assets", "validate", "activate"] as const)(
+    "keeps the source and prior snapshot when the %s step is interrupted, then retries",
+    async (failing) => {
+      const { source, destination, sourceBytes, priorBytes } = await withPrior();
+      const interrupted = cloneLibrary({
+        source,
+        destination,
+        replace: true,
+        onStep: (step) => {
+          if (step === failing) throw new Error("interrupted");
+        },
+      });
+      await expect(interrupted).rejects.toThrow("interrupted");
+      expect(contents(source)).toEqual(sourceBytes);
+      expect(contents(destination)).toEqual(priorBytes);
+      expect(fs.readdirSync(path.dirname(destination))).toEqual(["snapshot"]);
+
+      await cloneLibrary({ source, destination, replace: true });
+      const copy = openSnapshot(destination);
+      expect(getStorageCheck(copy)?.marker).toBe("second");
+      copy.close();
+    },
+  );
+
+  it("refuses a declined replacement, low space, a busy library and unsafe locations", async () => {
+    const { source, destination, sourceBytes, priorBytes } = await withPrior();
+    const attempt = (change: object) => cloneLibrary({ source, destination, replace: true, ...change });
+    await expect(attempt({ replace: false })).rejects.toMatchObject({ code: "snapshot_exists" });
+    await expect(attempt({ freeBytes: () => 1000 })).rejects.toMatchObject({ code: "no_space" });
+    await expect(attempt({ destination: path.join(source, "inner") })).rejects.toMatchObject({
+      code: "unsafe_destination",
+    });
+    await expect(attempt({ source: temporaryRoot() })).rejects.toMatchObject({ code: "source_missing" });
+    for (const root of [source, destination]) {
+      const release = lockProfile(root);
+      await expect(attempt({})).rejects.toMatchObject({ code: "profile_busy" });
+      release();
+    }
+    const outside = temporaryRoot();
+    fs.writeFileSync(path.join(outside, "secret.txt"), "outside");
+    fs.symlinkSync(outside, path.join(source, "assets", "linked"), "junction");
+    await expect(attempt({})).rejects.toMatchObject({ code: "unsafe_asset" });
+    fs.rmSync(path.join(source, "assets", "linked"));
+    expect(contents(source)).toEqual(sourceBytes);
+    expect(contents(destination)).toEqual(priorBytes);
+  });
+
+  it("restores a prior snapshot that a crash left half replaced", async () => {
+    const { source, destination, priorBytes } = await withPrior();
+    fs.renameSync(destination, `${destination}.previous-crash`);
+    fs.mkdirSync(`${destination}.staging-crash`);
+    await expect(cloneLibrary({ source, destination, replace: false })).rejects.toMatchObject({
+      code: "snapshot_exists",
+    });
+    expect(contents(destination)).toEqual(priorBytes);
+  });
+});
+
+describe("P1A-009 fixtures", () => {
+  it("seeds the same records every time", async () => {
+    const [first, second] = [openTestApp(), openTestApp()];
+    expect(await seed(first)).toBe(true);
+    await seed(second);
+    expect(await seed(first)).toBe(false);
+    expect(getStorageCheck(first)).toEqual(getStorageCheck(second));
+    expect(getStorageCheck(first)).toMatchObject({
+      id: fixtureId("storage-check"),
+      marker: `fixture ${FIXTURE_VERSION}`,
+    });
+    first.close();
+    second.close();
+  });
+
+  it("resets only the chosen disposable profile", async () => {
+    const [target, neighbor] = [openTestApp(), openTestApp()];
+    await saveStorageCheck(target, { baseRevision: 0, marker: "gone" });
+    await saveStorageCheck(neighbor, { baseRevision: 0, marker: "kept" });
+    target.close();
+    neighbor.close();
+    resetProfile("test", { ESSAYNAUTS_TEST_ROOT: target.root });
+    const emptied = openTestApp(target.root);
+    const kept = openTestApp(neighbor.root);
+    expect(getStorageCheck(emptied)).toBeNull();
+    expect(getStorageCheck(kept)?.marker).toBe("kept");
+    emptied.close();
+    kept.close();
+    expect(() =>
+      resetProfile("personal", { ESSAYNAUTS_INSTALLED: "1", ESSAYNAUTS_DATA_ROOT: kept.root }),
+    ).toThrow();
+    expect(() => resetProfile("snapshot", {})).toThrow("private writing");
+    const unrelated = temporaryRoot();
+    fs.writeFileSync(path.join(unrelated, "keep.txt"), "x");
+    expect(() => resetProfile("test", { ESSAYNAUTS_TEST_ROOT: unrelated })).toThrow("left alone");
+    expect(fs.existsSync(path.join(unrelated, "keep.txt"))).toBe(true);
+  });
+});

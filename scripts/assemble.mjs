@@ -1,0 +1,32 @@
+// Collect the production server, static files and migrations into dist/app. Nothing else from the checkout is copied.
+import fs from "node:fs";
+import path from "node:path";
+
+const build = process.env.ESSAYNAUTS_DIST_DIR ?? ".next";
+const target = path.resolve("dist/app");
+fs.rmSync(target, { recursive: true, force: true, maxRetries: 5 });
+fs.mkdirSync(target, { recursive: true });
+const standalone = path.join(build, "standalone");
+for (const entry of ["server.js", "package.json", "node_modules", build]) {
+  fs.cpSync(path.join(standalone, entry), path.join(target, entry), { recursive: true, dereference: true });
+}
+fs.cpSync(path.join(build, "static"), path.join(target, build, "static"), { recursive: true });
+fs.cpSync("drizzle", path.join(target, "drizzle"), { recursive: true });
+if (fs.existsSync("public")) fs.cpSync("public", path.join(target, "public"), { recursive: true });
+
+// Keep only this platform's database binary.
+const prebuilds = path.join(target, "node_modules/better-sqlite3/prebuilds");
+const wanted = `${process.platform}-${process.arch}.node`;
+if (!fs.existsSync(path.join(prebuilds, wanted))) {
+  fs.mkdirSync(prebuilds, { recursive: true });
+  fs.copyFileSync(path.join("node_modules/better-sqlite3/prebuilds", wanted), path.join(prebuilds, wanted));
+}
+for (const file of fs.readdirSync(prebuilds)) if (file !== wanted) fs.rmSync(path.join(prebuilds, file));
+
+const unexpected = fs
+  .readdirSync(target)
+  .filter(
+    (name) => !["server.js", "package.json", "node_modules", "drizzle", "public", build].includes(name),
+  );
+if (unexpected.length) throw new Error(`Unexpected files in the package: ${unexpected.join(", ")}`);
+console.log("Assembled dist/app");

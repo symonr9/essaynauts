@@ -1,0 +1,69 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import type { ReactNode } from "react";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/lora";
+import "@fontsource-variable/lora/wght-italic.css";
+import "./globals.css";
+import { SettingsProvider } from "@/features/settings/client/settings-context";
+import { getSettings } from "@/features/settings/server/settings";
+import { getStartup } from "@/server/platform/app";
+import { Shell } from "./shell/shell";
+
+export const metadata: Metadata = {
+  title: { default: "Essaynauts", template: "%s | Essaynauts" },
+  description: "Read, gather evidence and write on this device.",
+};
+
+export const dynamic = "force-dynamic";
+
+function Gate({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <main className="gate">
+      <h1>{title}</h1>
+      {children}
+    </main>
+  );
+}
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const startup = getStartup();
+  const session = (await cookies()).get(startup.sessions.cookie)?.value;
+  const allowed = startup.sessions.isActive(session);
+  const settings =
+    allowed && startup.status === "ready"
+      ? getSettings(startup.app)
+      : ({ theme: "night", motion: "system", welcomed: false } as const);
+  return (
+    <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>
+      <body>
+        {!allowed ? (
+          <Gate title="Open Essaynauts from its icon">
+            <p>This tab is not connected to your library.</p>
+            <p className="quiet">
+              Use the Start menu shortcut or the tray icon. Your saved work stays on this device.
+            </p>
+          </Gate>
+        ) : startup.status === "failed" ? (
+          <Gate title="Your library did not open">
+            <p>{startup.message}</p>
+            {startup.recoveryCopy && (
+              <p>
+                The checked copy is <strong>{startup.recoveryCopy}</strong>. Find it in the recovery folder
+                inside your data folder. Choose Open data folder from the tray icon.
+              </p>
+            )}
+            <p className="quiet">
+              Nothing was replaced. Quit from the tray, fix the cause, then open Essaynauts again.
+            </p>
+            <p className="small quiet">Reference: {startup.code}</p>
+          </Gate>
+        ) : (
+          <SettingsProvider initial={settings}>
+            <Shell profileLabel={startup.profile.label}>{children}</Shell>
+          </SettingsProvider>
+        )}
+      </body>
+    </html>
+  );
+}

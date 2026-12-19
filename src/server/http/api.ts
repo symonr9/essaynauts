@@ -1,0 +1,175 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import type { z } from "zod";
+import { AppError } from "../errors";
+import { type App, getStartup } from "../platform/app";
+import { report } from "../platform/diagnostics";
+
+export interface RouteContext<Input> {
+  app: App;
+  params: Record<string, string>;
+  query: URLSearchParams;
+  input: Input;
+  request: Request;
+}
+
+export interface Route {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  pattern: string;
+  input?: z.ZodType;
+  maxBytes: number;
+  /** Receives the untouched request body, for example an image. */
+  raw: boolean;
+  handle(context: RouteContext<never>): unknown;
+}
+
+const DEFAULT_MAX_BYTES = 256 * 1024;
+
+/** Declare a route. Validation and access run before the handler for every route. */
+export function route<Schema extends z.ZodType = z.ZodUndefined>(
+  signature: `${Route["method"]} /${string}`,
+  options: { input?: Schema; maxBytes?: number; raw?: boolean },
+  handle: (context: RouteContext<z.output<Schema>>) => unknown,
+): Route {
+  const [method, pattern] = signature.split(" ") as [Route["method"], string];
+  return {
+    method,
+    pattern,
+    input: options.input,
+    maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
+    raw: options.raw ?? false,
+    handle: handle as Route["handle"],
+  };
+}
+
+function matchPattern(pattern: string, path: string): Record<string, string> | null {
+  const expected = pattern.split("/");
+  const actual = path.split("/");
+  if (expected.length !== actual.length) return null;
+  const params: Record<string, string> = {};
+  for (const [index, part] of expected.entries()) {
+    const value = actual[index]!;
+    if (part.startsWith(":")) params[part.slice(1)] = decodeURIComponent(value);
+    else if (part !== value) return null;
+  }
+  return params;
+}
+
+/** The exact origin this server answers to. Anything else may be a rebound or forwarded name. */
+export function expectedHost(env: Record<string, string | undefined> = process.env): string {
+  return `127.0.0.1:${env.PORT ?? "3000"}`;
+}
+
+export function readCookie(header: string | null, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const [key, value] = part.trim().split("=");
+    if (key === name) return value;
+  }
+  return undefined;
+}
+
+export async function readLimited(request: Request, limit: number): Promise<Uint8Array> {
+  const tooLarge = new AppError("too_large", 413, "That is larger than Essaynauts accepts.", { limit });
+  if (Number(request.headers.get("content-length") ?? 0) > limit) throw tooLarge;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of (request.body ?? []) as AsyncIterable<Uint8Array>) {
+    size += chunk.byteLength;
+    if (size > limit) throw tooLarge;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Reject requests from other sites, other instances and unknown hosts before reading the body. */
+export function authorize(request: Request, host: string, sessions: App["sessions"]): void {
+  const denied = (code: string) => new AppError(code, 403, "Open Essaynauts from its shortcut or tray icon.");
+  if (request.headers.get("host") !== host) throw denied("wrong_host");
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") throw denied("wrong_origin");
+  const origin = request.headers.get("origin");
+  const safe = request.method === "GET" || request.method === "HEAD";
+  if (origin ? origin !== `http://${host}` : !safe) throw denied("wrong_origin");
+  if (!sessions.isActive(readCookie(request.headers.get("cookie"), sessions.cookie))) {
+    throw new AppError("no_session", 401, "This tab is no longer connected. Open Essaynauts from the tray.");
+  }
+}
+
+const privateHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
+
+export function errorResponse(error: AppError): Response {
+  return Response.json(
+    { error: { code: error.code, message: error.message, details: error.details } },
+    { status: error.status, headers: privateHeaders },
+  );
+}
+
+export async function dispatch(routes: Route[], request: Request, host = expectedHost()): Promise<Response> {
+  const requestId = randomUUID();
+  const began = performance.now();
+  let pattern: string | undefined;
+  const finish = (response: Response, code?: string) => {
+    report({
+      event: "request",
+      requestId,
+      route: pattern && `${request.method} ${pattern}`,
+      status: response.status,
+      code,
+      ms: Math.round(performance.now() - began),
+    });
+    response.headers.set("x-request-id", requestId);
+    return response;
+  };
+  try {
+    const startup = getStartup();
+    authorize(request, host, startup.sessions);
+    if (startup.status === "failed") throw new AppError(startup.code, 503, startup.message);
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/^\/api/, "");
+    for (const candidate of routes) {
+      if (candidate.method !== request.method) continue;
+      const params = matchPattern(candidate.pattern, path);
+      if (!params) continue;
+      pattern = candidate.pattern;
+      let input: unknown;
+      if (candidate.input) {
+        const bytes = await readLimited(request, candidate.maxBytes);
+        let json: unknown;
+        try {
+          json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+        } catch {
+          throw new AppError("invalid_input", 400, "The request could not be read.");
+        }
+        const parsed = candidate.input.safeParse(json);
+        if (!parsed.success) {
+          // Report which field failed and never echo its value.
+          const fields = parsed.error.issues.map((issue) => issue.path.join("."));
+          throw new AppError("invalid_input", 400, parsed.error.issues[0]?.message ?? "Check the form.", {
+            fields,
+          });
+        }
+        input = parsed.data;
+      }
+      const result = await candidate.handle({
+        app: startup.app,
+        params,
+        query: url.searchParams,
+        input: input as never,
+        request,
+      });
+      if (result instanceof Response) {
+        for (const [name, value] of Object.entries(privateHeaders)) {
+          if (!result.headers.has(name)) result.headers.set(name, value);
+        }
+        return finish(result);
+      }
+      return finish(Response.json(result ?? { ok: true }, { headers: privateHeaders }));
+    }
+    throw new AppError("not_found", 404, "That page or action does not exist.");
+  } catch (error) {
+    if (error instanceof AppError) return finish(errorResponse(error), error.code);
+    const failure = new AppError("unexpected", 500, "Something went wrong. Your saved work is unchanged.");
+    if (process.env.NODE_ENV !== "production") console.error(error);
+    return finish(errorResponse(failure), "unexpected");
+  }
+}
