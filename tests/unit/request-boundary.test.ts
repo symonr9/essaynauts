@@ -163,6 +163,33 @@ describe("launcher control", () => {
     expect((await ask("ready", { host: "localhost:4100" })).status).toBe(403);
   });
 
+  it("DESK-02: finishes a pending save before it lets the process stop, and refuses later ones", async () => {
+    let release = () => {};
+    app.faults.hold = new Promise((resolve) => (release = resolve));
+    const pending = browse("PUT", "/storage-check", { baseRevision: 0, marker: "last words" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const drained = app.drain(5_000);
+    expect(await browse("PATCH", "/settings", { theme: "day" })).toMatchObject({
+      status: 503,
+      body: { error: { code: "closing" } },
+    });
+    release();
+    expect(await pending).toMatchObject({ status: 200, body: { revision: 1 } });
+    expect(await drained).toBe(true);
+  });
+
+  it("DESK-02: accepts saves again when a pending one cannot finish", async () => {
+    let release = () => {};
+    app.faults.hold = new Promise((resolve) => (release = resolve));
+    const pending = browse("PUT", "/storage-check", { baseRevision: 0, marker: "slow" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await app.drain(30)).toBe(false);
+    app.faults.hold = null;
+    release();
+    expect((await pending).status).toBe(200);
+    expect((await browse("PATCH", "/settings", { theme: "day" })).status).toBe(200);
+  });
+
   it("rejects a replay of a signed request", () => {
     const at = Date.now();
     const signature = controlClient(LAUNCHER_KEY, 0).sign(`control POST /x ${at} once`);

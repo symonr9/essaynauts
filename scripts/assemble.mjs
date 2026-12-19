@@ -14,6 +14,11 @@ fs.cpSync(path.join(build, "static"), path.join(target, build, "static"), { recu
 fs.cpSync("drizzle", path.join(target, "drizzle"), { recursive: true });
 if (fs.existsSync("public")) fs.cpSync("public", path.join(target, "public"), { recursive: true });
 
+// Essaynauts never asks Next.js to resize images, so leave its optional image library out.
+for (const name of ["@img", "sharp", "detect-libc", "semver"]) {
+  fs.rmSync(path.join(target, "node_modules", name), { recursive: true, force: true });
+}
+
 // Keep only this platform's database binary.
 const prebuilds = path.join(target, "node_modules/better-sqlite3/prebuilds");
 const wanted = `${process.platform}-${process.arch}.node`;

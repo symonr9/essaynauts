@@ -21,6 +21,8 @@ export interface Faults {
 
 export class App {
   readonly faults: Faults = { abortWrites: false, hold: null, release: null };
+  private readonly pending = new Set<Promise<unknown>>();
+  private closing = false;
 
   constructor(
     readonly profile: Profile,
@@ -44,7 +46,33 @@ export class App {
   }
 
   /** Run one transaction. The caller may confirm a save only after this resolves. */
-  async write<T>(work: (tx: Db) => T): Promise<T> {
+  write<T>(work: (tx: Db) => T): Promise<T> {
+    if (this.closing) {
+      return Promise.reject(
+        new AppError("closing", 503, "Essaynauts is closing. Open it again from its shortcut to save this."),
+      );
+    }
+    const running = this.commit(work);
+    this.pending.add(running);
+    const forget = () => void this.pending.delete(running);
+    running.then(forget, forget);
+    return running;
+  }
+
+  /** Refuse new writes and wait for running ones. Returns false, and accepts writes again, if they take too long. */
+  async drain(timeout: number): Promise<boolean> {
+    this.closing = true;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeout);
+    });
+    const finished = await Promise.race([Promise.allSettled([...this.pending]).then(() => true), late]);
+    clearTimeout(timer);
+    if (!finished) this.closing = false;
+    return finished;
+  }
+
+  private async commit<T>(work: (tx: Db) => T): Promise<T> {
     if (this.faults.hold) await this.faults.hold;
     try {
       return this.db.transaction(

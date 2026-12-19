@@ -31,6 +31,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
+    "innosetup": "6.4.1",
     "jest": "30.5.2",
     "prettier": "3.10.3",
     "tsx": "4.23.16",
@@ -51,6 +52,10 @@
     "test": "jest",
     "db:generate": "drizzle-kit generate",
     "profile": "tsx --conditions=react-server scripts/library.ts",
-    "dev:clone-library": "npm run profile -- clone"
+    "dev:clone-library": "npm run profile -- clone",
+    "package:windows": "npm run build && node packaging/windows/build.mjs",
+    "package:test": "npm run build && node packaging/windows/build.mjs --test && node packaging/windows/build.mjs --test --version 0.1.1 && node packaging/windows/verify.mjs dist/Essaynauts-Test-Setup-0.1.0.exe dist/Essaynauts-Test-Setup-0.1.1.exe",
+    "verify": "node scripts/verify.mjs",
+    "test:browser": "playwright test"
   }
 }

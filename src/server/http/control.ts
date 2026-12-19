@@ -3,6 +3,9 @@ import { type Faults, getStartup, retryStartup } from "../platform/app";
 import { report } from "../platform/diagnostics";
 import { expectedHost } from "./api";
 
+/** How long Quit waits for saves that already reached the server. */
+const DRAIN_MS = 8_000;
+
 const refuse = (status: number) => new Response(null, { status });
 
 function setFault(faults: Faults, kind: string | null): boolean {
@@ -44,7 +47,10 @@ export async function control(request: Request, action: string, host = expectedH
     case "ticket":
       return reply({ ticket: current.sessions.issueTicket() });
     case "stop":
-      if (current.status === "ready") current.app.close();
+      if (current.status === "ready") {
+        if (!(await current.app.drain(DRAIN_MS))) return reply({ stopped: false, reason: "saving" }, 409);
+        current.app.close();
+      }
       report({ event: "stopped" });
       // Leave time for this reply to reach the launcher before the process ends.
       setTimeout(() => process.exit(0), 100);

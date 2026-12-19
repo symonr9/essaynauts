@@ -1,0 +1,121 @@
+// Build the Windows installer from dist/app.
+// Usage: node packaging/windows/build.mjs [--test] [--version 1.2.3]
+// --test uses a separate application identity so a check never replaces the installed copy.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+
+if (process.platform !== "win32" || process.arch !== "x64")
+  throw new Error("Build the installer on 64-bit Windows.");
+const option = (name) => {
+  const index = process.argv.indexOf(name);
+  return index > 0 ? process.argv[index + 1] : undefined;
+};
+const isTest = process.argv.includes("--test");
+const version = option("--version") ?? JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Use a version such as 1.2.3.");
+const wantedNode = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "");
+if (process.versions.node !== wantedNode) throw new Error(`Run this build with Node.js ${wantedNode}.`);
+if (!fs.existsSync("dist/app/server.js")) throw new Error("Run npm run build first.");
+
+const here = path.resolve("packaging/windows");
+const stage = path.resolve("dist/windows");
+const tools = path.resolve("node_modules/innosetup/bin");
+const run = (file, args) =>
+  execFileSync(file, args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
+
+const powershell = path.join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
+const signer = (file) =>
+  run(powershell, [
+    "-NoProfile",
+    "-Command",
+    `$s = Get-AuthenticodeSignature -LiteralPath '${file.replaceAll("'", "''")}'; "$($s.Status)|$($s.SignerCertificate.Subject)"`,
+  ]).trim();
+const compiler = path.join(tools, "ISCC.exe");
+for (const file of [compiler, path.join(tools, "ISCmplr.dll")]) {
+  if (!/^Valid\|.*Martijn Laan/.test(signer(file)))
+    throw new Error("The Inno Setup compiler signature did not verify.");
+}
+if (!/^Valid\|.*OpenJS Foundation/.test(signer(process.execPath))) {
+  throw new Error("This Node.js runtime is not the signed OpenJS Foundation build.");
+}
+
+fs.rmSync(stage, { recursive: true, force: true, maxRetries: 5 });
+fs.mkdirSync(path.join(stage, "runtime"), { recursive: true });
+fs.cpSync("dist/app", path.join(stage, "app"), { recursive: true });
+fs.copyFileSync(process.execPath, path.join(stage, "runtime/node.exe"));
+fs.copyFileSync("LICENSE", path.join(stage, "LICENSE.txt"));
+
+/** Standard terms for packages that name their license without shipping its text. */
+const STANDARD = {
+  "Apache-2.0": () => fs.readFileSync("node_modules/typescript/LICENSE.txt", "utf8"),
+  MIT: () => fs.readFileSync("LICENSE", "utf8").replace(/Copyright.*/g, "Copyright the package's authors"),
+};
+
+/** Collect the license text of every package whose code is in the installer. */
+function notices() {
+  const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8")).packages;
+  const parts = [];
+  // Copied from the Node.js repository at the version in .nvmrc. Replace it when that version changes.
+  parts.push(`Node.js\n\n${fs.readFileSync(path.join(here, "node-license.txt"), "utf8")}`);
+  for (const [location, entry] of Object.entries(lock)) {
+    if (!location || entry.dev || entry.optional || entry.devOptional || !fs.existsSync(location)) continue;
+    const name = location.split("node_modules/").at(-1);
+    const texts = fs.readdirSync(location).filter((file) => /^(licen[cs]e|notice|copying|ofl)/i.test(file));
+    const body = texts.map((file) => fs.readFileSync(path.join(location, file), "utf8").trim()).join("\n\n");
+    const text = body || STANDARD[entry.license]?.();
+    if (!text) throw new Error(`Add the license text for ${name}.`);
+    parts.push(`${name} ${entry.version} (${entry.license ?? "see text"})\n\n${text}`);
+  }
+  return parts.join(`\n\n${"=".repeat(72)}\n\n`);
+}
+fs.writeFileSync(path.join(stage, "THIRD-PARTY-NOTICES.txt"), notices());
+
+const generated = path.resolve("dist/AssemblyVersion.cs");
+fs.writeFileSync(
+  generated,
+  `[assembly: System.Reflection.AssemblyVersion("${version}.0")]\n[assembly: System.Reflection.AssemblyFileVersion("${version}.0")]\n[assembly: System.Reflection.AssemblyInformationalVersion("${version}")]\n`,
+);
+run(path.join(process.env.SystemRoot, "Microsoft.NET/Framework64/v4.0.30319/csc.exe"), [
+  "/nologo",
+  "/target:winexe",
+  "/platform:x64",
+  "/optimize+",
+  "/warnaserror+",
+  "/reference:System.Windows.Forms.dll",
+  "/reference:System.Drawing.dll",
+  `/win32icon:${path.join(here, "essaynauts.ico")}`,
+  `/win32manifest:${path.join(here, "app.manifest")}`,
+  `/out:${path.join(stage, "Essaynauts.exe")}`,
+  path.join(here, "Launcher.cs"),
+  generated,
+]);
+
+const title = isTest ? "Essaynauts Test" : "Essaynauts";
+const outputName = `${isTest ? "Essaynauts-Test" : "Essaynauts"}-Setup-${version}`;
+// A leading brace is written twice because Inno Setup expands single braces.
+const identity = isTest ? "EssaynautsTestInstall" : "{{6E1B8C52-3C0B-4B0E-9E0D-5A1F7B0C6D21}";
+run(compiler, [
+  "/Qp",
+  `/DAppVersion=${version}`,
+  `/DAppTitle=${title}`,
+  `/DAppIdentity=${identity}`,
+  `/DSource=${stage}`,
+  `/DOutput=${path.resolve("dist")}`,
+  `/DOutputName=${outputName}`,
+  path.join(here, "essaynauts.iss"),
+]);
+const setup = path.resolve("dist", `${outputName}.exe`);
+const sha256 = createHash("sha256").update(fs.readFileSync(setup)).digest("hex");
+const record = {
+  file: path.basename(setup),
+  version,
+  bytes: fs.statSync(setup).size,
+  sha256,
+  node: process.versions.node,
+  innoSetup: JSON.parse(fs.readFileSync("node_modules/innosetup/package.json", "utf8")).version,
+  signed: false,
+};
+fs.writeFileSync(`${setup}.json`, JSON.stringify(record, null, 2) + "\n");
+console.log(record);
