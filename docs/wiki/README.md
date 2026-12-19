@@ -10,11 +10,31 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 Yes, in the [planned stage 1F workflow](../decisions/0027-challenge-my-thinking.md). Choose a claim and inspect linked or matching passages within your selection. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
 
+## Can I edit raw Markdown?
+
+Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) will let you switch between Tiptap and editable Markdown, enter focus mode and insert a selected passage from a saved Quote. A footnote can carry a readable citation outside the app. Editing the words requires rechecking the match. [ED-08](../test-suites/01-private-writing.md) will test unfinished source and round trips. The conversion design still needs verification.
+
 ## Book Worlds and prompts
+
+### What happens when I import books I already finished?
+
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [BW-04](../test-suites/05-book-worlds.md) covers this planned behavior.
 
 ### Do two readers get the same planet?
 
-Each reader gets a [personal interpretation](../decisions/0042-personal-worlds.md) shaped by the same book. For example, one reader might see the tree holding up an ocean as a tall crown, another as a low arch. Each keeps their own landscape on reopen. See the [planned gallery study](../phase-1/variety.md).
+Each reader gets a [personal interpretation](../decisions/0042-personal-worlds.md) shaped by the same book. For example, one reader might see the tree holding up an ocean as a tall crown, another as a low arch. Each keeps their own landscape on reopen. The [generator study](../phase-1/generation.md) proposes using a relationship from the book to shape both views. A tidal route might appear as a chain of stepping stones or two ramps meeting at low tide. The [gallery checks](../test-suites/05-book-worlds.md) are planned.
+
+### Can I influence a world or discover the same species twice?
+
+You can [choose an influence or skip it](../decisions/0042-personal-worlds.md#optional-influence-and-unique-species). A reader might focus on the tide in a story about a postal crossing. Another might focus on a letter. Both should still see how the islands connect. Each plant and creature is its own species in your collection. Different species can share features. A walking house, an opinionated chair or a flock that moves as one animal can all be Fauna.
+
+### Will my creature evolve?
+
+[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities). [Phase 2](../roadmap.md#phase-2-discoveries) will explore additional discoveries such as ruins and celestial events.
+
+### How will we check the artwork?
+
+The [planned renderer evaluation](../phase-1/renderer-evaluation.md) compares fixed pixel grids, checks saved individuals after upgrades and asks reviewers to match unlabeled worlds to books. [BW-20 through BW-22](../test-suites/05-book-worlds.md) describe the checks. No renderer has passed them yet.
 
 ### Can my planet change without losing my discoveries?
 

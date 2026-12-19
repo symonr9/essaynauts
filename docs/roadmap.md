@@ -21,7 +21,23 @@ Run the [subject and history checks](test-suites/04-reading-prompts.md#subjects-
 
 Verify keyboard and screen reader access, readability in both themes, and typing performance while search is slow. Test account isolation, interrupted saves, and recovery from backup. See the [pilot checks](test-suites/09-delivery-and-operations.md).
 
+## Phase 2 essay templates
+
+[Reusable essay templates](decisions/0046-essay-templates.md) will let a writer preview an outline and start a fresh, independent draft. Try a comparison of two books and a personal reflection. Preserve the blank page option.
+
+## Phase 2 discoveries
+
+Explore Field Journal entries for artifacts, ruins, minerals, geological formations, celestial events, unusual weather and mysterious structures. Before introducing each category, define what earns an entry, how repeats work and how to distinguish a collectible from ordinary scenery. Preserve existing planets and specimens. Phase 1 can still show these ideas as scenery or as living Flora and Fauna.
+
+## Writing about other media
+
+Expand the library beyond books so one essay can compare a novel, its film adaptation, a TV episode, a podcast and a video game. Keep free-form subjects available for other media. Schedule this after Phase 1. No delivery phase is assigned yet.
+
+Start by exploring manual entries and links from one essay to several works. Distinguish films and cuts, TV shows and episodes, podcasts and episodes, and games and versions. Try timestamps, scenes, quests and level names as optional citation locations. Preserve the source of each passage. Design medium-specific prompts, worlds and milestones separately. Keep book milestones intact. Imports from other services, downloads and playback need separate decisions.
+
 ## Later possibilities
+
+Consider optional Fauna evolution in a later release. Explore whether a reader would want to preserve the original form, compare changes or decline them. No timing or trigger is agreed. Phase 1 keeps [unlocked Fauna stable](decisions/0044-living-worlds.md#what-changes-after-discovery) through interactions and planetary changes.
 
 After v1, explore a Ship Garden where readers can display and interact with selected Flora and Fauna. Independent discoveries live in the Field Journal in v1.
 

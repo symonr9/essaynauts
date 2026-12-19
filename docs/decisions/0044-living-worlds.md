@@ -15,7 +15,13 @@ A reader should recognize a book at a glance and notice something new on returni
 | Finish reading for the first time | Show the consequence of the earlier change. Reveal a new detail visible on the map and in the larger view. Discover the second Flora. | Keep the first specimen and the identity of the planet. |
 | Reread, switch editions or reopen | Show the changes already earned. Edition-specific moons may change. | No reroll, duplicate awards or loss of earned scenery. |
 
-Use recorded milestones rather than elapsed time. A reader can put a book down without the world decaying. Writing can unlock a creature before either reading milestone. Preserve that individual as the habitat develops. Optional page-based transitions cannot be required for the main sequence. Historical import and correction policy stays open in 1C.
+Use recorded milestones rather than elapsed time. A reader can put a book down without the world decaying. Writing can unlock a creature before either reading milestone. Preserve that individual as the habitat develops. Optional page-based transitions cannot be required for the main sequence. An approved [Goodreads import](0005-library-imports.md) immediately records the planet and eligible Flora. A new unread work earns none, a started work one and a finished work both, even without dates. Apply only missing milestones per work. Separate reveal progress from ownership and allow **Reveal all** or individual reveals. Queue art without blocking the library. Rereads earn no duplicates. How to correct an erroneous award remains open.
+
+## What changes after discovery
+
+In Phase 1 the planet evolves and unlocked Fauna keep their original form. The reveal finishes an existing preview. Motion, an encounter or a change of scenery can show another side of an individual. None changes its resting anatomy, species, tier or intrinsic abilities. Preserve nicknames and observations separately. For example, a mouse can cross a newly frozen bridge without growing skates. Check the same individual before, during and after the encounter.
+
+Persistent evolution would require rules for reversibility, earlier portraits and the meaning of a discovery. [Revisit it later](../roadmap.md#later-possibilities). Keep additional collectible categories for [Phase 2](../roadmap.md#phase-2-discoveries). Phase 1 planet features remain part of the landscape and can have discovery details and rarity.
 
 ## One discovery can explain another
 
@@ -61,4 +67,4 @@ The [Fauna interaction study](../phase-1/variety.md#how-many-interactions-should
 
 ## Verification
 
-Use [BW-04 and BW-09 through BW-19](../test-suites/05-book-worlds.md), [TRASH-02](../test-suites/07-files-and-privacy.md#local-trash) and [SCALE-03](../test-suites/10-scalability.md). Compare [worked examples](../phase-1/variety.md) without disclosing tiers to reviewers. These checks are planned.
+Use [BW-04 and BW-09 through BW-22](../test-suites/05-book-worlds.md), [TRASH-02](../test-suites/07-files-and-privacy.md#local-trash) and [SCALE-03](../test-suites/10-scalability.md). Compare [worked examples](../phase-1/variety.md) without disclosing tiers to reviewers. These checks are planned.

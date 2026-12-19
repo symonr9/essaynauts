@@ -46,27 +46,34 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 | ID | Deliverable | Acceptance |
 | --- | --- | --- |
 | B01 | Seed one synthetic book and Quote. Add blank draft creation, one private preview identity and a stable draft route. | ED-01 and ED-02 distinguish two titles, bodies and IDs. |
-| B02 | Render title, body, heading and citation with a versioned document format. | W-07 opens an older fixture and preserves unsupported content. |
+| B02 | Integrate [Tiptap](../decisions/0045-tiptap.md) behind an adapter. Use disposable fixtures to demonstrate source conversion, unfinished edits, restart and citation verification for durable format review. | W-07 opens an older fixture and preserves unsupported content. Check ED-08 attribution before adoption and repeat in B08a. |
 | B03 | Connect the reusable save indicator to committed revisions. | SAVE-01 covers continuous input, a delayed acknowledgment and later edits. |
+| B03a | Coordinate a single writer, read-only second tab and revision checks. | SAVE-02 rejects a forced stale write. |
+| B03b | Verify recovery points, retention and fallback on isolated copies. | SAVE-02, SCALE-08 and SCALE-09 check recovery and protected revisions. |
 | B04 | Reopen the confirmed edit after quit and offline restart. | W-01 checks title, citation, formatting and identity. |
 | B05 | Export open text to Markdown and show recovery after a failed save. | ED-01 and W-02 compare the actual file with the last confirmed record. |
 | B06 | Wire blank writing to onboarding and the tray. Coordinate quit and draft switching. | DESK-02 and ED-02 pause on failure. Undo stays in the correct draft. |
 | B07 | Add the persistent toolbar, selection actions and shortcuts. | ED-03 and AUTO-06 preserve composition, paste and supported formatting. |
-| B08 | Implement tables, code, links, preview and conversion warnings. | Compare Markdown fixtures after agreeing on dialect, unsupported nodes and footnotes. |
+| B08 | Support tables, nested lists, code, links, footnotes, preview and conversion warnings. | ED-03 compares supported constructs and retains unsupported input. |
+| B08a | Toggle editable Markdown and visual writing. Save unfinished source and cancel stale conversions. | ED-08 verifies restart, selection, reference identity and safe fallback. |
+| B08b | Attach local images, set alt text and export with relative paths. | FILE-01 through FILE-03 cover unloaded remote images and missing files. |
+| B08c | Sanitize rich paste, support plain paste and undo. Add focus mode. | ED-08 checks Word and web samples, keyboard exit, save errors and layout restoration. |
 | B09 | Restore each essay's sidebar state and expose accessible status. | ED-06 and O-04 check two essays, keyboard and screen reader behavior. |
-| B10 | Apply the agreed count policy and enable distinct unlock and completion actions at the configured minimum. | ED-05 and ED-07 preserve Draft on unlock and one outcome across retries. Capture context for 1G. |
-| B11 | Add the essay Trash list, restore and permanent deletion confirmation. | TRASH-01 and applicable TRASH-02 cases cover cancellation, stale work and original identity. |
+| B10 | Apply [the count policy](../decisions/0035-essay-completion.md) in both modes, persist last modified time and enable distinct unlock and completion actions at the configured minimum. | ED-05 and ED-07 preserve Draft on unlock and one outcome across retries. Capture context for 1G. |
+| B11 | Separate Archive, unarchive, Trash and restore. Confirm permanent deletion and the keep or remove choice for each creature. | TRASH-01 and applicable TRASH-02 cases cover cancellation, stale work and original identity. |
 
 ## 1C. Library and imports
 
 | ID | Deliverable | Acceptance |
 | --- | --- | --- |
-| C01 | Build empty library, manual entry, work and edition detail. | LIB-01 assigns one planet identity per reader and work. Resolve the sparse-metadata rule before finalizing geography. Keep original references when switching editions. |
+| C01 | Build empty library, manual entry, work and edition detail. | LIB-01 assigns one planet identity per reader and work. Leave missing fields editable. Resolve provisional geography before relying on sparse cues. Keep original references when switching editions. |
 | C02 | Save Notes and exact Quotes with optional locations. | LIB-02 and LIB-05 compare source text, attribution and private observations after restart. |
 | C03 | Add tags, highlights and source corrections. | LIB-03 and HL-01 through HL-02 verify ranges and avoid silent retargeting. |
 | C04 | Parse Goodreads CSV into an offline preview. | I-01 and IMP-01 cover malformed input, conflicts, limits and cancellation. |
 | C05 | Apply approved rows in bounded batches with progress and recovery. | I-02 and I-03 resume after interruption without duplicates. |
-| C06 | Refresh imports and reconcile changed rows. | I-04 preserves local edits. Resolve historical discovery eligibility before awarding imported milestones. |
+| C06 | Refresh imports and reconcile changed rows. | I-04 requires a choice for conflicting ratings or status. |
+| C06a | Review editions, rereads and skipped rows. Apply eligible milestones with approved rows. | I-03 and BW-04 compare an interrupted batch with a clean import. |
+| C06b | Persist a summary and reveal progress. Connect art in 1G. | IMP-01 and BW-04 compare Reveal all, one at a time, restart and reimport. |
 | C07 | Connect book selection to essays and record first start and finish separately from current reading status. | BW-04 and BW-06 retain the original context through edits, edition changes and retries. |
 | C08 | Extend Trash to Notes and finish guided onboarding. | TRASH-01 preserves independent writing. DESK-01 reaches the sample and actual import separately. Repeat LOCAL-04. |
 
@@ -83,7 +90,7 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 | ID | Deliverable | Acceptance |
 | --- | --- | --- |
 | E01 | Add All quotes and scoped exact search with empty results. | PATH-01 works with all models disabled. |
-| E02 | Open the original passage and insert a verified citation. | SIDE-01 distinguishes editions and flags changed ranges. |
+| E02 | Insert a whole Quote or selected range by button, keyboard or drag. Click through to the original. | SIDE-01 distinguishes editions and flags changed ranges. |
 | E03 | Implement offline thesaurus lookup and repetition review. | SIDE-02 uses an approved redistributable word source and preserves typing focus. |
 | E04 | Handle stale results, delays and offline fallback. | S-04 and local SIDE-03 and SIDE-04 checks preserve the caret and send no private text externally. |
 
@@ -110,6 +117,11 @@ Requires 1B and 1C. The artwork work can proceed independently of 1D through 1F.
 | G03b | Draw Common at 78%, Rare at 20% and Mythical at 2%. Preserve the chosen outcome independently of the render cache. | BW-10 and BW-13 separate forced fixtures from frequency measurements. Repeat at 500 books. |
 | G03c | Compose added, reading and finished views of the same book-shaped planet. | BW-15 compares recognizable terrain, milestone changes and a final payoff with no page count or essays. |
 | G03d | Apply only earned scene changes on replay, edition change and reread. | BW-04 and BW-15 compare personal world ID, milestone flags, original traits and the current view after restart. |
+| G03e | Try the [generator study](generation.md) with local cues, a reserved outline and separate landscape layers. | BW-10 through BW-14 compare book fit, sparse cues and repeatability through upgrades. |
+| G03f | Build a development gallery for fixed seeds, silhouette comparisons, interaction poses and fallback review. | Keep forced examples separate from natural tier counts. Compare both themes at 32 × 32 and 8×. |
+| G03g | Freeze the [renderer fixtures](renderer-evaluation.md) and write pixel checks before finalizing the drawing passes. | BW-20 proves the tests catch intentional corruption and allow declared gaps. |
+| G03h | Offer skippable reader input. Handle species collisions without changing a saved discovery. | BW-21 checks sparse imports, concurrency, stable Fauna and fallback limits. |
+| G03i | Run a masked gallery review for planets, Flora and Fauna. | BW-22 records controlled comparisons, calibration and disputed cases before 1G closes. |
 | G04 | Reconcile start and finish Flora from recorded milestones. | BW-04 produces one stable individual per eligible event. |
 | G05 | Render the reserved silhouette at essay creation. Try gradual hints without interrupting writing. | BW-14 verifies a stable outline, accessible progress and no premature journal entry. |
 | G05a | Reveal the creature at explicit unlock or completion. Reconcile prior events using saved context. | ED-07, BW-07, BW-08 and BW-14 preserve one outcome through edits, retries and essays without books. |
@@ -129,5 +141,5 @@ Requires 1B and 1C. The artwork work can proceed independently of 1D through 1F.
 | ID | Deliverable | Acceptance |
 | --- | --- | --- |
 | H01 | Run the [offline journey](examples.md) on an installed build. | Verify every welcome destination and tray action with networking denied. |
-| H02 | Exercise accessibility, motion, visual variety and scale together. | Record typing, saves, exports and relationship checks per discovery with 500 books, 10,000 essays and delayed artwork. Check that unrelated worlds require no pair scans. |
+| H02 | Repeat BW-20 through BW-22 on the installed candidate with held-out examples. Exercise accessibility, motion and scale together. | Record typing, saves, exports and relationship checks per discovery with 500 books, 10,000 essays and delayed artwork. Check that unrelated worlds require no pair scans. |
 | H03 | Verify recovery, isolation, installer upgrade and cumulative review. | Attach evidence for the [release checklist](README.md#release-checklist). Keep blocked outcomes open. |

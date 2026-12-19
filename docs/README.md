@@ -4,7 +4,9 @@ For an overview of the planned reading and writing experience, start with the [p
 
 See [Windows startup and shutdown](architecture.md#windows-startup-and-shutdown), [the local stack decision](decisions/0037-local-nextjs-sqlite.md) and [how local storage works](wiki/local-saves.md). See the [development profiles and snapshot workflow](development.md#development-profiles). Start implementation with the [Phase 1 contract and backlog](phase-1/README.md) and [offline reader journey](phase-1/examples.md).
 
-See [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
+See [Tiptap and editable Markdown](decisions/0045-tiptap.md), [Phase 2 templates](decisions/0046-essay-templates.md) and [implementation checkpoints](phase-1/README.md#agent-authority).
+
+See [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md), [generation study](phase-1/generation.md), [pixel renderer evaluation](phase-1/renderer-evaluation.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
 
 See [evolving planets, interacting specimens and rarity](decisions/0044-living-worlds.md), [personal worlds and Fauna unlocks](decisions/0042-personal-worlds.md) and [model-free writing invitations](decisions/0043-writing-invitations.md).
 

@@ -2,7 +2,7 @@
 
 A reader with years of notes should be able to open a draft, keep typing, and export it while a large import runs. Start by testing a single large library. Then add concurrent readers and background work to find where they compete for resources.
 
-**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below are synthetic workloads and candidate targets. They do not set account limits or release requirements.
+**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below include [Phase 1 planning targets](decisions/0016-performance-budgets.md) and additional experiments. They do not set account limits or release requirements.
 
 ## What grows
 
@@ -65,9 +65,11 @@ Use the typical profile for an initial baseline. Report heavy and stress results
 
 | Operation | Measure from start to finish | Proposed p95 |
 | --- | --- | ---: |
+| Windows cold launch | Start shortcut to usable offline application | Under 3 s |
+| Autosave after a pause | Last edit to confirmed local commit including queue time | Within 1 s |
 | Typing | Input event to the frame showing the edit | Under 50 ms |
 | Local save | Start of the write to confirmed local commit | Under 250 ms |
-| Open local essay | Select draft to editable text with the latest confirmed changes | Under 500 ms |
+| Open local essay | Select draft to editable text with the latest confirmed changes | Under 300 ms |
 | Open library | Navigate to library to first usable page | Under 1 s |
 | Filter collection | Apply filter to correct visible results | Under 300 ms |
 | Keyword search | Submit query to first usable result list | Under 300 ms |

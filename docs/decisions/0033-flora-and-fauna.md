@@ -16,7 +16,7 @@ Reserve planets for books. [0044](0044-living-worlds.md) ties visual growth to r
 - Draw varied pixel art traits at discovery and store the outcome. A redraw must preserve the individual.
 - Preserve the result through retries, edits, changed links, reimports and generator upgrades. When [permanently deleting an essay](0040-trash.md), offer to retain its Fauna without the essay link. Remove private essay references from retained entries.
 
-Generate locally from the essay’s subject and the selected habitat when available. A study of loyalty on a desert planet might yield a sand runner that pauses on each ridge until its companions catch up. Use a general local fallback when the subject is unknown. Keep a permanent species name alongside an optional editable nickname. Record appearance, size, movement, temperament, diet and a distinctive quirk.
+Generate locally from the essay’s subject and the selected habitat when available. A study of loyalty on a desert planet might yield a sand runner that pauses on each ridge until its companions catch up. Use a general local fallback when the subject is unknown. Treat each individual plant and creature as a [unique species](0042-personal-worlds.md#optional-influence-and-unique-species). Keep a permanent species name alongside an optional editable nickname. Record appearance, size, movement, temperament, diet and a distinctive quirk.
 
 In the Field Journal, filter Flora and Fauna by book, kind and discovery date. Include independent entries. Show the habitat, traits and discovery date, allow private observations and link back to the originating essay when available. Flora includes growth habit, light and moisture needs. A reader can use the journal without artwork.
 
@@ -38,4 +38,4 @@ Keep the [versioned recipe approach](0017-world-generation.md) as a proposal. Re
 
 ## Verification
 
-Check the [visual direction](0041-prototype-and-components.md). Plan [BW-04 through BW-19](../test-suites/05-book-worlds.md) and [SCALE-03 and SCALE-05](../test-suites/10-scalability.md) for repeated milestones, concurrent completion, private discoveries and large collections.
+Check the [visual direction](0041-prototype-and-components.md). Plan [BW-04 through BW-22](../test-suites/05-book-worlds.md) and [SCALE-03 and SCALE-05](../test-suites/10-scalability.md) for repeated milestones, concurrent completion, private discoveries and large collections.

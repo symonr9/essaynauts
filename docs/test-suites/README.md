@@ -16,7 +16,7 @@ Use the [Stage 1A backlog and definition of done](../phase-1/stage-1a.md) for th
 | Add or look up a book, save notes and quotations, use tags, preview and refresh Goodreads CSV | [Library, quote bank, and imports](02-library-and-imports.md) | Library milestone |
 | Find, open, or cite a source while writing, look up a word, and spot repetition | [Writing sidebar and word tools](03-writing-sidebar.md) | Sidebar milestone |
 | Open a subject, follow backlinks, challenge an argument, revisit dated reflections or start a draft from a question about selected books | [Challenge my thinking, reading prompts and AI jobs](04-reading-prompts.md) | Library through challenges and prompts |
-| Browse the solar map and card views, discover Flora and Fauna, log an observation, and use the essay book header | [Book Worlds and Field Journal](05-book-worlds.md) | Book Worlds milestone |
+| Browse the solar map and card views, discover Flora and Fauna, log an observation, and use the essay book header | [Book Worlds and Field Journal](05-book-worlds.md) and [renderer evaluation](../phase-1/renderer-evaluation.md) | Book Worlds milestone |
 | Sign in, sync on request, switch accounts, resolve conflicts, and recover a draft | [Accounts, sync, and recovery copies](06-accounts-and-sync.md) | When account or cloud sync ships, before the private pilot |
 | Attach images, export an essay ZIP, export account data, or delete an account | [Images, exports, and deletion](07-files-and-privacy.md) | With each feature, before its applicable release |
 | Approve a public version, publish or withdraw an essay, and handle a public report | [Public sharing and moderation](08-public-sharing.md) | Later public release |

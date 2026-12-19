@@ -6,7 +6,11 @@ Suppose the writer saves "April", changes it to "May" and the write fails. Expor
 
 ## Can I browse every autosave?
 
-Phase 1 keeps internal recovery data without a version history screen. If you type “June” while “May” is being saved, the confirmation for “May” cannot certify “June”. [Decision 0015](../decisions/0015-revision-storage.md) leaves checkpoint timing open. [SAVE-01](../test-suites/01-private-writing.md) is the planned regression check. Use [Trash](../decisions/0040-trash.md) to restore a removed essay or Note.
+Phase 1 keeps internal recovery data without a version history screen. If you type “June” while “May” is being saved, the confirmation for “May” cannot certify “June”. [Decision 0015](../decisions/0015-revision-storage.md) sets a recovery point every five active minutes and before a risky conversion. Keep a rolling 24 hours of recovery points and protect the latest committed draft and required references. The [local recovery plan](../phase-1/README.md#local-recovery) covers tests for interrupted conversions, full disks and overlapping edits. [SAVE-01](../test-suites/01-private-writing.md) is the planned regression check. Use [Trash](../decisions/0040-trash.md) to restore a removed essay or Note.
+
+## What if I open the essay twice?
+
+The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. These are Phase 1 requirements awaiting [SAVE-02](../test-suites/01-private-writing.md).
 
 ## Where does the draft live?
 

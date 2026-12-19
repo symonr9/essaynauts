@@ -4,6 +4,10 @@ The planned editor keeps writing available offline and gives the writer control 
 
 The [scalability plan](scalability.md) describes how to test these guarantees with long drafts, large libraries, and concurrent work.
 
+## Writing surface
+
+[Use Tiptap](decisions/0045-tiptap.md) for visual editing. Treat editable Markdown, focus mode and export as views of the same essay. Keep framework objects inside the editor adapter. The application owns revision checks, citation verification, attachment access and completion eligibility. Validate both editing paths before freezing a storage schema.
+
 ## Module boundaries
 
 Use a [modular monolith](decisions/0012-application-workers.md). Ship one local application. The launcher manages its lifetime. Keep Next.js routes thin and direct dependencies inward toward the feature rules.

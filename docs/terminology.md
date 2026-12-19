@@ -9,8 +9,8 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | Book | A work in the reader’s library. A book can have several editions. |
 | Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
 | Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |
-| Flora | Plants added when a reader starts and finishes a book. |
-| Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each has a species name and an optional nickname. |
+| Flora | Plants discovered when a reader starts and finishes a book. Each represents a unique species in that collection. |
+| Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
 | Field Journal | The reader’s private collection of Flora, Fauna and observations. |
 | Backlink | An incoming link from another record the reader can access. |
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
