@@ -70,3 +70,20 @@ describe("LOCAL-03 profile identity", () => {
     lockProfile(root)();
   });
 });
+
+it("accepts a test root when the temporary directory is written another way", () => {
+  // Windows can report a short name such as RUNNER~1. A link gives the same mismatch on every system.
+  const base = temporaryRoot();
+  const actual = path.join(base, "actual");
+  const alias = path.join(base, "alias");
+  fs.mkdirSync(path.join(actual, "library"), { recursive: true });
+  fs.symlinkSync(actual, alias, "junction");
+  const temporary = jest.spyOn(os, "tmpdir").mockReturnValue(alias);
+  try {
+    const root = path.join(actual, "library");
+    expect(profileRoot("test", { ESSAYNAUTS_TEST_ROOT: root }).root).toBe(root);
+    expect(() => profileRoot("test", { ESSAYNAUTS_TEST_ROOT: base })).toThrow("temporary directory");
+  } finally {
+    temporary.mockRestore();
+  }
+});

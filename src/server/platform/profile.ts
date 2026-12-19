@@ -87,7 +87,13 @@ export function profileRoot(
   }
   if (profile === "test") {
     const root = env.ESSAYNAUTS_TEST_ROOT;
-    if (!root || !path.isAbsolute(root) || !isInside(path.resolve(root), path.resolve(os.tmpdir()))) {
+    // Windows may report a short form of this path, so accept its full form too.
+    const temporary = [path.resolve(os.tmpdir()), fs.realpathSync.native(os.tmpdir())];
+    if (
+      !root ||
+      !path.isAbsolute(root) ||
+      !temporary.some((directory) => isInside(path.resolve(root), directory))
+    ) {
       throw new ProfileError(
         "unsafe_root",
         "Test profiles need ESSAYNAUTS_TEST_ROOT inside the temporary directory.",
