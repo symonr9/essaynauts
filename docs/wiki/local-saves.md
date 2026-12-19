@@ -4,6 +4,24 @@ Show **Saved on this device** only after local storage commits the edit. Once sy
 
 Suppose the writer saves "April", changes it to "May" and the write fails. Export should still contain "May" while reopening the last confirmed save restores "April". The editor must identify which save succeeded.
 
+## Can I browse every autosave?
+
+Phase 1 keeps internal recovery data without a version history screen. If you type “June” while “May” is being saved, the confirmation for “May” cannot certify “June”. [Decision 0015](../decisions/0015-revision-storage.md) sets a recovery point every five active minutes and before a risky conversion. Keep a rolling 24 hours of recovery points and protect the latest committed draft and required references. The [local recovery plan](../phase-1/README.md#local-recovery) covers tests for interrupted conversions, full disks and overlapping edits. [SAVE-01](../test-suites/01-private-writing.md) is the planned regression check. Use [Trash](../decisions/0040-trash.md) to restore a removed essay or Note.
+
+## What if I open the essay twice?
+
+The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. These are Phase 1 requirements awaiting [SAVE-02](../test-suites/01-private-writing.md).
+
+## Where does the draft live?
+
+In Phase 1 the browser talks to Next.js on the same computer. The server uses Drizzle to write a SQLite file in the reader's application data directory. Closing the browser or clearing its data must leave committed drafts intact. Clearing a profile on disk or losing the device can still destroy the only copy.
+
+For example, after a confirmed edit, quit the local server, clear browser data and restart Essaynauts offline. The same document and revision should reopen. An aborted transaction should leave that revision unchanged.
+
+## Could the same editor run on Netlify?
+
+Yes, as a future option. The editor and writing rules can be shared. A hosted edition would need authenticated access, a PostgreSQL adapter and its own migrations. Installing a hosted build would not transfer a local library or provide offline sync.
+
 ## Evidence and status
 
-[Decision 0001](../decisions/0001-local-saves.md) sets the requirement. [ED-01, W-01 and W-02](../test-suites/01-private-writing.md#first-milestone-smoke-test) are planned checks at revision `3251022`. Recheck this example when recovery or export behavior changes. No editor run is claimed.
+[Decision 0001](../decisions/0001-local-saves.md) sets the requirement. [ED-01, W-01 and W-02](../test-suites/01-private-writing.md#first-milestone-smoke-test) are planned checks. [Decision 0034](../decisions/0034-local-desktop.md) requires reopening the installed application independently of browser data. [Decision 0037](../decisions/0037-local-nextjs-sqlite.md) selects the local stack. LOCAL-01 and LOCAL-02 cover access and migration failures. Recheck this page if the storage engine, hosting plan or save acknowledgment changes. No editor run is claimed.

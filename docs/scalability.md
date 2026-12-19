@@ -2,7 +2,7 @@
 
 A reader with years of notes should be able to open a draft, keep typing, and export it while a large import runs. Start by testing a single large library. Then add concurrent readers and background work to find where they compete for resources.
 
-**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below are synthetic workloads and candidate targets. They do not set account limits or release requirements.
+**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below include [Phase 1 planning targets](decisions/0016-performance-budgets.md) and additional experiments. They do not set account limits or release requirements.
 
 ## What grows
 
@@ -32,7 +32,7 @@ Include books with no notes, one heavily annotated book, repeated titles, differ
 
 - **Editor.** Update the visible text immediately. Use stable block IDs to identify changed paragraphs. Schedule word counts, repetition checks, and suggestions separately. Compare editing near the beginning and end of a long essay.
 - **Local storage.** Keep a recoverable draft on the device. Confirm each [local save](decisions/0001-local-saves.md) only after the write succeeds. Show storage failures and keep export available. A slow network or a full search queue must not delay the local write.
-- **History.** Separate undo, local recovery, synchronized revisions, and named versions. Compare full snapshots with incremental changes and checkpoints. Protect the base revisions needed for [conflict recovery](decisions/0002-conflict-recovery.md), citations, and approved publications. See [proposal 0015](decisions/0015-revision-storage.md).
+- **History.** Separate undo, local recovery, synchronized revisions, and named versions. Compare full snapshots with incremental changes and checkpoints. Protect the base revisions needed for [conflict recovery](decisions/0002-conflict-recovery.md), citations, and approved publications. See [Decision 0015 and its proposed storage experiment](decisions/0015-revision-storage.md).
 
 For example, a 100 kB snapshot every five seconds creates 1,440 snapshots in two hours, or 144 MB before compression. Measure the cost of restoring a draft as well as the space saved by compaction.
 
@@ -57,7 +57,7 @@ For Book Worlds, draw visible systems first. Add labels, moons and visible Flora
 | Growing traffic | Scale web instances and workers independently. Batch imports, cap retries and per-account concurrency, and reserve capacity for saves and recovery. | Identify whether compute, connections, reads, or job throughput still limit progress. |
 | Sustained pressure | Evaluate caching, replicas, partitioning, or dedicated search against the measured bottleneck. | Compare latency, correctness, freshness, cost, and restore complexity with the simpler deployment. |
 
-Keep imports, image processing, embedding rebuilds, prompt generation, bulk exports, and deletion jobs out of the typing path. Recheck permissions after a wait. Replay work safely after a worker stops. See [proposal 0012](decisions/0012-application-workers.md).
+Keep imports, image processing, embedding rebuilds, prompt generation, bulk exports, and deletion jobs out of the typing path. Recheck permissions after a wait. Replay work safely after a worker stops. See [Decision 0012 and its proposed workers](decisions/0012-application-workers.md).
 
 ## Candidate performance budgets
 
@@ -65,9 +65,11 @@ Use the typical profile for an initial baseline. Report heavy and stress results
 
 | Operation | Measure from start to finish | Proposed p95 |
 | --- | --- | ---: |
+| Windows cold launch | Start shortcut to usable offline application | Under 3 s |
+| Autosave after a pause | Last edit to confirmed local commit including queue time | Within 1 s |
 | Typing | Input event to the frame showing the edit | Under 50 ms |
 | Local save | Start of the write to confirmed local commit | Under 250 ms |
-| Open local essay | Select draft to editable text with the latest confirmed changes | Under 500 ms |
+| Open local essay | Select draft to editable text with the latest confirmed changes | Under 300 ms |
 | Open library | Navigate to library to first usable page | Under 1 s |
 | Filter collection | Apply filter to correct visible results | Under 300 ms |
 | Keyword search | Submit query to first usable result list | Under 300 ms |

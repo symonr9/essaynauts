@@ -8,19 +8,19 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0002. Conflict recovery](0002-conflict-recovery.md) | Accepted | What happens when two devices edit the same block? |
 | [0003. Optional services](0003-optional-services.md) | Proposed | What can leave the editor when a reader asks for suggestions? |
 | [0004. Published revisions](0004-published-revisions.md) | Accepted | How can a writer keep editing privately after sharing an essay? |
-| [0005. Library imports](0005-library-imports.md) | Accepted | Which values survive a repeat import? |
+| [0005. Library imports](0005-library-imports.md) | Accepted | How do Goodreads conflicts and historical discoveries work? |
 | [0006. Authorship](0006-authorship.md) | Accepted | Where does writing assistance end? |
 | [0007. Public repository](0007-public-repository.md) | Accepted | How can reviewers follow the project without access to private notes? |
 | [0008. Test plans](0008-test-plans.md) | Accepted | What does a passing repository check prove? |
 | [0009. npm](0009-npm.md) | Accepted | Which package manager will the application use locally and in CI? |
 | [0010. Jest](0010-jest.md) | Accepted | Which application tests belong in Jest and which need a browser? |
 | [0011. Optional Docker](0011-optional-docker.md) | Accepted | Can developers run the application locally without Docker? |
-| [0012. Application and workers](0012-application-workers.md) | Proposed | How can saves continue during a large import? |
+| [0012. Application and workers](0012-application-workers.md) | Modular monolith accepted, workers proposed | How can saves continue during a large import? |
 | [0013. Large collections](0013-large-collections.md) | Proposed | How much of a library should the browser fetch and render? |
 | [0014. Retrieval](0014-retrieval.md) | Proposed | When do semantic matches improve on keyword search? |
-| [0015. Revision storage](0015-revision-storage.md) | Proposed | Which history must survive compaction? |
-| [0016. Performance budgets](0016-performance-budgets.md) | Proposed | What evidence would justify a performance target? |
-| [0017. World generation](0017-world-generation.md) | Partly superseded by 0033 | How can a reader’s discoveries survive a cache rebuild? |
+| [0015. Revision storage](0015-revision-storage.md) | Local recovery accepted, encoding proposed | When do drafts save and which recovery points survive? |
+| [0016. Performance budgets](0016-performance-budgets.md) | Planning targets accepted | How will the team measure responsiveness? |
+| [0017. World generation](0017-world-generation.md) | Partly superseded by 0033 and 0042 | How can a reader’s discoveries survive a cache rebuild? |
 | [0018. First-class highlights](0018-highlights.md) | Accepted | How can a reader save one phrase inside a paragraph? |
 | [0019. Structured JSON output](0019-json-output.md) | Accepted | How can software reliably find each quote and its source? |
 | [0020. Hybrid ranking](0020-ranking.md) | Proposed | How should exact phrases compete with remembered ideas? |
@@ -30,13 +30,26 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0024. Retrieval evaluation](0024-evaluation.md) | Proposed | What would justify semantic search? |
 | [0025. Choosing when to use AI](0025-rag.md) | Accepted | When do search, RAG or a maintained wiki justify their cost? |
 | [0026. Reader control and traceability](0026-preferences.md) | Proposed | How can a reader understand and adjust a match? |
-| [0027. Challenge my thinking](0027-challenge-my-thinking.md) | Accepted for v1 | How can readers test an argument and revisit their reasoning? |
+| [0027. Challenge my thinking](0027-challenge-my-thinking.md) | Accepted for Phase 1F | How can readers test an argument and revisit their reasoning? |
 | [0028. Personal wiki](0028-personal-wiki.md) | Superseded by 0032 | How can readers follow backlinks and revisit their intellectual history? |
 | [0029. Copyright](0029-copyright.md) | Accepted for private notebooks and hosting plans | What stays private and what must happen before publishing excerpts? |
 | [0030. Project wiki](0030-project-wiki.md) | Accepted | How do agents maintain reviewed public evidence across tools? |
 | [0031. Main branch protection](0031-main-protection.md) | Accepted | Who can push directly and when does CI gate a change? |
 | [0032. Notes and Essays](0032-notes-and-essays.md) | Accepted | How do readers connect writing without maintaining a separate wiki? |
-| [0033. Flora and Fauna](0033-flora-and-fauna.md) | Accepted | How do reading and essay completion create discoveries? |
+| [0033. Flora and Fauna](0033-flora-and-fauna.md) | Amended by 0042 | How do readers discover Flora and Fauna, and [what should the sprites look like](0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna)? |
+| [0034. Local desktop product](0034-local-desktop.md) | Accepted scope | What must work without a network or account? |
+| [0035. Essay completion](0035-essay-completion.md) | Accepted eligibility and transitions | When can a writer mark an essay complete? |
+| [0036. Agent crew](0036-agent-crew.md) | Accepted | How do assistants share review roles while keeping preferences local? |
+| [0037. Local Next.js, SQLite and Drizzle](0037-local-nextjs-sqlite.md) | Accepted for Phase 1 | How can a local install support a later hosted edition? |
+| [0038. Browser launcher and tray](0038-browser-launcher.md) | Accepted for Windows | How do readers install, open and quit Essaynauts? |
+| [0039. Development profiles](0039-development-profiles.md) | Accepted for Phase 1 | How can development use a private copy without changing the installed library? |
+| [0040. Archive and Trash](0040-trash.md) | Accepted for Phase 1 | How can readers restore deleted writing without losing related work? |
+| [0041. Prototype and reusable components](0041-prototype-and-components.md) | Accepted visual direction | How should writing and varied Book Worlds look and feel? |
+| [0042. Personal worlds and early Fauna](0042-personal-worlds.md) | Accepted for Phase 1 | How do books and optional reader cues shape worlds, unique species and early unlocks? |
+| [0043. Writing invitations](0043-writing-invitations.md) | Accepted for Phase 1 | How can prompts stay fresh offline? |
+| [0044. Living worlds](0044-living-worlds.md) | Accepted for Phase 1 | How do reading, imports, odds and interactions change a world while Fauna stay the same? |
+| [0045. Tiptap and Markdown](0045-tiptap.md) | Accepted for Phase 1 | How do switching modes and pasting preserve text and evidence? |
+| [0046. Essay templates](0046-essay-templates.md) | Planned for Phase 2 | How can writers reuse an outline without copying private evidence? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 

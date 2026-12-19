@@ -6,6 +6,8 @@ The [automation plan](automation.md) maps each case ID to a test method, sample 
 
 Use the [test-driven development and regression procedure](../development.md#change-a-workflow) when implementing a case or fixing a bug. Treat these IDs as coverage targets. One test or parameterized suite can cover several IDs when it proves each applicable outcome.
 
+Use the [Stage 1A backlog and definition of done](../phase-1/stage-1a.md) for the initial run order. Extend the [Trash cases](07-files-and-privacy.md#local-trash) as writing, Notes and discoveries arrive.
+
 ## Workflows and suites
 
 | Workflow | Test suite | Run when |
@@ -14,7 +16,7 @@ Use the [test-driven development and regression procedure](../development.md#cha
 | Add or look up a book, save notes and quotations, use tags, preview and refresh Goodreads CSV | [Library, quote bank, and imports](02-library-and-imports.md) | Library milestone |
 | Find, open, or cite a source while writing, look up a word, and spot repetition | [Writing sidebar and word tools](03-writing-sidebar.md) | Sidebar milestone |
 | Open a subject, follow backlinks, challenge an argument, revisit dated reflections or start a draft from a question about selected books | [Challenge my thinking, reading prompts and AI jobs](04-reading-prompts.md) | Library through challenges and prompts |
-| Browse the solar map and card views, discover Flora and Fauna, log an observation, and use the essay book header | [Book Worlds and Field Journal](05-book-worlds.md) | Book Worlds milestone |
+| Browse the solar map and card views, discover Flora and Fauna, log an observation, and use the essay book header | [Book Worlds and Field Journal](05-book-worlds.md) and [renderer evaluation](../phase-1/renderer-evaluation.md) | Book Worlds milestone |
 | Sign in, sync on request, switch accounts, resolve conflicts, and recover a draft | [Accounts, sync, and recovery copies](06-accounts-and-sync.md) | When account or cloud sync ships, before the private pilot |
 | Attach images, export an essay ZIP, export account data, or delete an account | [Images, exports, and deletion](07-files-and-privacy.md) | With each feature, before its applicable release |
 | Approve a public version, publish or withdraw an essay, and handle a public report | [Public sharing and moderation](08-public-sharing.md) | Later public release |
@@ -29,7 +31,7 @@ Use [Jest](../decisions/0010-jest.md) for application unit and integration tests
 
 - **Unit tests** check rules with small, fixed inputs. Use them for conversions, CSV parsing, moon counts, and merge decisions. Check exact values and run each listed variant independently when it exercises a different rule.
 - **Integration tests** call the real application service or request handler with disposable storage. Use the same database role the app uses and verify stored state, side effects, and retries. Replace external catalog, model, email, storage, and billing services with controlled substitutes where the test does not need the provider itself.
-- **Browser tests** use the screens, with real browser storage for offline cases. Open independent contexts for different accounts and use two tabs in the same context when a test is about a shared session. Drive offline, storage error, and download cases through the app. Inspect downloaded contents as well as visible status.
+- **Browser tests** use the screens, with installed builds and real application storage for desktop offline cases. Open independent contexts for different accounts and use two tabs in the same context when a test is about a shared session. Drive offline, storage error, and download cases through the app. Inspect downloaded contents as well as visible status.
 - **Manual checks and rehearsals** cover screen readers, native input methods, staging deployments, and restore. Record the exact build, device or environment, steps, and what happened.
 - **Evaluation** uses a small, labeled set of writing samples. Track useful sources, unsupported claims, response time, and cost where applicable. Agree on thresholds with the maintainer before using an evaluation as a release gate.
 

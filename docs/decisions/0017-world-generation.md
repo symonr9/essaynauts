@@ -8,7 +8,7 @@ A map with thousands of books cannot assume every world is visible. Generating n
 
 ## Decision
 
-Use a versioned recipe for each book’s shared planet. Keep the reader’s specimen seed and discovered traits private to that account and planet. Reuse the saved version after a reimport. Cache derived artwork with the appropriate ownership scope and generate visible detail on demand. Keep titles available without images.
+The original shared planet proposal is superseded by [0042](0042-personal-worlds.md). Consider a versioned recipe per reader and work. Keep the reader’s specimen seed and discovered traits private to that account and planet. Reuse the saved version after a reimport. Cache derived artwork with the appropriate ownership scope and generate visible detail on demand. Keep titles available without images.
 
 ## Consequences
 

@@ -1,6 +1,6 @@
 # 0016. Measure before enforcing performance budgets
 
-**Status** Proposed
+**Status** Phase 1 targets accepted for planning. Benchmark conditions and enforced release thresholds remain proposed.
 
 ## Context
 
@@ -9,6 +9,8 @@ An idle laptop and a shared CI runner can report different times for identical c
 ## Decision
 
 Use repeatable synthetic profiles and the [candidate budgets](../scalability.md#candidate-performance-budgets). Compare the same operations and report cache state, failures, and per-account results. Use deterministic assertions in routine CI. Measure time separately on a documented environment.
+
+For the installed offline build target a cold start under 3 seconds, typing under 50 ms, confirmation within 1 second of a pause, and local search and draft opening under 300 ms each. The draft goal tightens the earlier 500 ms candidate. Test 500 books and 10,000 essays together. Check the full offline journey and target WCAG 2.2 AA. Measure separately from service workloads.
 
 ## Consequences
 

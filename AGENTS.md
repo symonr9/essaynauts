@@ -8,6 +8,8 @@ In the maintainer checkout, also follow `brainstorming/sdlc/repository-profile/R
 
 ## Shared context and skills
 
+For delegated work use the [crew contract](.agents/crew/README.md) and [role catalog](.agents/crew/roles.json). Offer [optional local setup](.agents/crew/setup.md) on request. Use neutral roles in shared output. Return a brief from each actual participant. Keep the independent review rules below.
+
 Use this file as the common entry point for all assistants. Discover project skills from Git-tracked `.agents/skills/*/SKILL.md` files. Read the relevant file directly if native discovery is unavailable. Resolve resources from its directory. Treat locally installed skills as optional dependencies of the checkout and report any required skill that is missing. Keep provider entry points thin and follow the [skill maintenance guide](docs/development.md#shared-agent-instructions).
 
 ## Git and private material

@@ -12,6 +12,10 @@ Help readers practise independent judgment as they write. Include **Challenge my
 
 General reading prompts help someone begin an essay. A challenge starts from a judgment the reader already holds. Leaving this to a general prompt or a future AI assistant would make that practice easy to miss. A reader can always write without requesting a challenge.
 
+## Phase 1 scope
+
+Deliver a lightweight version in [stage 1F](../phase-1/README.md). Introduce it in the welcome tour. Reuse curated questions, explicit links, keyword search within the selection and optional dated reflections. A general writing prompt alone would miss the chance to examine an existing judgment. Automatic claim detection, semantic counterexample retrieval and generated critiques can wait for a later decision. Keep the reader in control of what counts as evidence.
+
 ## How readers start a challenge
 
 Offer a prominent sidebar action and a shortcut from selected text. Readers can also begin from a highlight, Note or [subject](0032-notes-and-essays.md) without opening a draft. Let the reader initiate each challenge.
@@ -36,4 +40,4 @@ Reuse [source selection and grounding](../ai/README.md) for optional assistance.
 
 ## Verification
 
-Use [CHAL-01 and CHAL-02](../test-suites/04-reading-prompts.md#challenge-my-thinking) for the local release check. In the pilot, ask readers to explain a competing interpretation and point to the words that informed their response. Record where the workflow got in their way. Keeping a well-supported view is a valid outcome.
+Check the updated tour with [DESK-01](../test-suites/01-private-writing.md). Use [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md#challenge-my-thinking) for the local release check. In the pilot, ask readers to explain a competing interpretation and point to the words that informed their response. Record where the workflow got in their way. Keeping a well-supported view is a valid outcome.
