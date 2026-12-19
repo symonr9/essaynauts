@@ -4,9 +4,9 @@ Prove that a reader can install Essaynauts on clean Windows, launch offline, com
 
 ## How to work
 
-All tasks start **Planned**. Start with P1A-001. The Needs column uses numeric suffixes within this stage. Finish prerequisites and the preceding review before starting a group. For each task apply the [definition of done](#definition-of-done), update its status and attach a [handoff](#evidence-and-handoff). Keep blocked work visible. Record decisions that change a durable format or reader experience before implementing them.
+All tasks start **Planned**. See [results so far](#results-so-far). The Needs column uses numeric suffixes within this stage. Finish prerequisites and the preceding review before starting a group. For each task apply the [definition of done](#definition-of-done), update its status and attach a [handoff](#evidence-and-handoff). Keep blocked work visible. Record decisions that change a durable format or reader experience before implementing them.
 
-Use [the phase contract](README.md), [development guide](../development.md) and [test methods](../test-suites/automation.md). Commands described below are deliverables. Do not claim a passing run until the scripts and fixtures exist.
+Use [the phase contract](README.md), [development guide](../development.md) and [test methods](../test-suites/automation.md). Run the commands in the [development guide](../development.md#start-the-application).
 
 Use the [web application tasks](web-app.md) inside each parent task. Record child IDs in its evidence. For example, P1A-011 covers A011a through A011h. Retain the parent review even when all its browser checks pass.
 
@@ -86,4 +86,20 @@ For each task record the ID, state, dependencies, baseline and candidate, change
 
 Use **Needs human** when the automated checks pass and a required observation needs a person, a device or a clean machine. Name the check, the build to use, the steps and the expected result. Independent work may continue. The task and its stage stay open until a person records what happened, and neither can be Verified or released. An assistant's inspection, a simulated reading or silence cannot supply the result.
 
-Keep evidence synthetic and omit credentials and machine paths. Start with P1A-001. No runtime result is recorded yet.
+Keep evidence synthetic and omit credentials and machine paths.
+
+## Results so far
+
+Checked on a Windows 11 development computer with Node.js 24.22.3 and Playwright's Chromium 161. These results do not stand in for a clean computer or a person.
+
+| Task | State | Evidence |
+| --- | --- | --- |
+| P1A-001 to 003 | Verified | `npm run verify` passes. A deliberately broken assertion stopped it. `module-boundaries.test.ts` shows a forbidden import failing lint. |
+| P1A-004 to 008 | Verified | `profiles`, `library-storage` and `request-boundary` tests. They cover LOCAL-01 to LOCAL-03, a forced stop and an interrupted upgrade. See [0048](../decisions/0048-sqlite-driver.md) and [0049](../decisions/0049-local-session.md). |
+| P1A-009, 010 | Verified with synthetic data | `snapshot.test.ts` covers LOCAL-04 and LOCAL-05. Repeat as essays and images arrive. |
+| P1A-011 | Needs human | `foundation.spec.ts` checks keyboard use, contrast, narrow widths and reduced motion in both themes. Open the tour and Settings with a screen reader. Each page and choice should be announced with its state. |
+| P1A-012 | Needs human | [Launcher checks](../decisions/0050-windows-package.md#verification) pass. Reach each tray action with Windows+B, the arrow keys and Enter. |
+| P1A-013, 014 | Needs human | `npm run package:test` passes on the development computer. Repeat the install, save, quit and upgrade on clean Windows with networking off. |
+| P1A-015 | In progress | Independent reviews of security, reliability and the interface. |
+
+New essay is hidden from the tray until 1B. The first 1B task is B01.

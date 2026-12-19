@@ -23,6 +23,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |
 | Search and AI | [Data flow and ranking](ai/README.md), [choosing between search, RAG and a wiki](decisions/0025-rag.md), [settings options](ai/preferences.md), [JSON schemas and examples](ai/contracts.md) |
 | Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
+| Local storage, sessions and packaging | [SQLite driver](decisions/0048-sqlite-driver.md), [local session](decisions/0049-local-session.md) and [Windows package](decisions/0050-windows-package.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
 | Assistant setup | [Shared skills](../.agents/skills/THIRD_PARTY.md) and [hooks](development.md#assistant-hooks) |
@@ -36,7 +37,7 @@ What happens if a writer closes the editor immediately after seeing **Saved on t
 2. Check the [private writing scenarios](test-suites/01-private-writing.md#first-milestone-smoke-test). **ED-01** follows a draft through offline editing and export. **W-01** checks what survives a restart. **W-02** covers a failed write and the writer’s ability to export unsaved text.
 3. Find those IDs in the [automation plan](test-suites/automation.md#private-writing-and-offline-use). It specifies how to tell the latest edit from an older copy and which results to compare.
 
-These scenarios describe the intended behavior. The application tests still need to be implemented.
+Some of these checks run today. See the [stage 1A results](phase-1/stage-1a.md#results-so-far).
 
 ## Explore the design
 
@@ -53,7 +54,7 @@ The [test suite index](test-suites/README.md) lists all ten suites, when each ap
 
 ## Verify the repository
 
-The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [hook tests](../.agents/hooks/test_agent_hooks.py) check the shared assistant hooks. The [CI workflow](../.github/workflows/checks.yml) runs all three groups.
+The [development guide](development.md) explains how to run the application and its checks. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [hook tests](../.agents/hooks/test_agent_hooks.py) check the shared assistant hooks. The [CI workflow](../.github/workflows/checks.yml) runs all three groups.
 
 ## Propose a change
 

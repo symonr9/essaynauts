@@ -1,6 +1,6 @@
 # 0038. Open the installed application in the default browser
 
-**Status** Accepted for Phase 1 on Windows. The launcher language and update source remain open. [Decision 0039](0039-development-profiles.md) settles profile isolation and cloning.
+**Status** Accepted for Phase 1 on Windows. [Proposal 0050](0050-windows-package.md) selects the launcher language. The update source remains open. [Decision 0039](0039-development-profiles.md) settles profile isolation and cloning.
 
 ## Context
 

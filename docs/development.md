@@ -1,48 +1,82 @@
 # Development
 
-The repository contains product specifications and tooling. There is no application server or database to start yet.
+Run Essaynauts from a checkout with synthetic data. Your installed library stays separate.
 
-## Application development
+## Start the application
 
-Start with the [foundation backlog](phase-1/stage-1a.md). Apply its [definition of done](phase-1/stage-1a.md#definition-of-done) at each step. These choices apply once the application is scaffolded.
+Install Node.js 24.22.3 with npm 11 and Git. You need no database server, Docker or cloud account.
 
-- Use Node.js and [npm](decisions/0009-npm.md) for the [local Next.js application](decisions/0037-local-nextjs-sqlite.md). Verify the [installed desktop build](phase-1/README.md) separately. Use `npm install` to add dependencies, `npm ci` for clean installs, and `npm run` for project scripts.
-- Use [Jest](decisions/0010-jest.md) for unit and integration tests and Playwright for browser workflows.
-- Stage 1A must document the supported Node.js version, SQLite driver, local start and stop commands, data directory, Drizzle migration process and synthetic fixture reset. Keep test data separate from reader profiles. See [local foundation](phase-1/README.md#local-foundation).
-- [Docker is optional](decisions/0011-optional-docker.md). The first editor milestone will run without a database server.
+```sh
+npm ci
+npx playwright install chromium
+npm run dev
+```
+
+The terminal prints a link. Open it within a minute. It works once. Press Enter in the terminal for another, or Ctrl+C to stop. If the port is in use, stop the other server or run `node scripts/start.mjs dev development --port 3300`.
+
+To run the production build from the checkout, use `npm run build` and then `npm start`.
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs unit and integration tests against temporary SQLite files. |
+| `npm run test:browser` | Drives the production build in Chromium. Run `npm run build` first. Set `ALL_BROWSERS=1` after installing Firefox and WebKit for Playwright. |
+| `npm run verify` | Runs formatting, lint, types, tests, the build and the browser checks. It stops at the first failure. |
+| `npm run format` | Formats application code. |
+
+The [stage 1A backlog](phase-1/stage-1a.md) defines what a finished task needs. [Docker is optional](decisions/0011-optional-docker.md).
+
+## Change the database
+
+The tables are in `src/server/db/schema.ts`. Each library records the migrations it has applied.
+
+1. Edit the schema and run `npm run db:generate -- --name short-description`.
+2. Read the new SQL file in `drizzle/`. Never edit one that has already shipped.
+3. Add an upgrade test beside `tests/unit/library-storage.test.ts` that starts from the previous version.
+
+The application applies pending migrations when it opens a library. It first [keeps a checked copy](decisions/0048-sqlite-driver.md). To inspect a development library, stop the server and open its `library.sqlite` in a SQLite viewer.
+
+## Build the Windows installer
+
+Use 64-bit Windows and the Node.js version in `.nvmrc`.
+
+| Command | Result |
+| --- | --- |
+| `npm run package:windows` | Writes the installer and a record of its version and checksum to `dist/`. |
+| `npm run package:test` | Builds two test installers, then installs, runs, upgrades, interrupts and removes them in a temporary folder. The results are in `dist/installed-verification.json`. |
+
+The test installer has its own identity and leaves the installed application alone. To upgrade a real installation, run a newer installer. To stop Essaynauts, choose **Quit Essaynauts** from the tray. See [how the package works](decisions/0050-windows-package.md).
 
 ## Switch between installed and development builds
 
-The [Windows launcher](decisions/0038-browser-launcher.md) runs a packaged production build. Editing the checkout does not update that build. Rebuild and reinstall to test a packaged change. [Decision 0039](decisions/0039-development-profiles.md) requires separate profiles in stage 1A. The application scripts and profile settings do not exist yet.
+Editing the checkout does not change the installed build. Rebuild and reinstall to test a packaged change.
 
-| Goal | Proposed workflow |
+| Goal | What to do |
 | --- | --- |
-| Write in your personal library | Launch the installed shortcut. Closing a tab leaves the server running. Reopen from the tray. |
-| Work on code | After scaffolding, install dependencies with `npm ci` and start `npm run dev` from the checkout. Open the URL printed by the dev server. Use a visible development label, separate listener, session and data directory. Stop development with Ctrl+C in its terminal. |
-| Compare versions | Keep both running in separate tabs. Use independent copies of the same synthetic fixture. Confirm the profile before editing or applying migrations. |
-| Reproduce a data-dependent problem | Prefer synthetic data. Where necessary, quit cleanly and create a private, consistent copy of the library and referenced files outside the repository. Test migrations only on the copy. |
-| Run automated tests | Use isolated temporary profiles. Reset commands must reject the installed library and any directory outside the designated test root. |
-
-Two tabs opened against one running instance show that instance's code and library. A development server has its own code and migrations. Avoid pointing both builds at one live data directory, even when switching sequentially. A newer schema can prevent an older build from reopening the file.
+| Write in your personal library | Open the installed shortcut. Closing a tab leaves the server running. Reopen from the tray. |
+| Work on code | Run `npm run dev`. The page shows a **Development** label. |
+| Compare versions | Keep both running in separate tabs. Each has its own library and session. |
+| Reproduce a problem with your data | Prefer synthetic data. Otherwise [copy your library](#reproduce-an-issue-with-your-library) into a private snapshot. |
 
 ## Development profiles
 
-These are planned profiles. The npm script names are proposals. They are not available in this checkout yet.
+Each profile has its own folder, session and port. Only the installed application can open the personal library.
 
-| Profile | Intended entry point | Data |
+| Profile | Start it with | Data |
 | --- | --- | --- |
-| Personal | Installed shortcut | Your everyday library. Development cannot select it as a working directory. |
-| Development | `npm run dev` | Persistent scratch library for ordinary development. |
-| Personal snapshot | `npm run dev:snapshot` | Last verified private clone. If missing, explain how to create one. |
-| Demo | `npm run dev:demo` | Synthetic books and essays for demonstrations. |
-| Empty | `npm run dev:empty` | Fresh temporary profile for onboarding. |
-| Large library | `npm run dev:large` | Reproducible synthetic load of 500 books and 10,000 essays. |
-| Test | Test runner | Disposable directory unique to each run or worker. |
+| Personal | Installed shortcut | Your library in `%LOCALAPPDATA%\Essaynauts\library`. |
+| Development | `npm run dev` | A scratch library that stays between runs. |
+| Personal snapshot | `npm run dev:snapshot` | The last private copy of your library. |
+| Demo | `npm run dev:demo` | Synthetic books and writing. |
+| Empty | `npm run dev:empty` | A new library each time, for trying the welcome pages. |
+| Large library | `npm run dev:large` | Synthetic load. It grows to 500 books and 10,000 essays as those features arrive. |
+| Test | Test runner | A temporary folder for each test. |
+
+Development libraries are in `%LOCALAPPDATA%\Essaynauts Development`. Clear a synthetic one with `npm run profile -- reset demo` and fill it again with `npm run profile -- seed demo`. Reset refuses the personal library and the snapshot.
 
 ### Reproduce an issue with your library
 
 1. Prefer synthetic data. For private debugging, use a trusted checkout. Wait for **Saved on this device**, quit through the tray and stop any running snapshot session.
-2. The proposed `npm run dev:clone-library` makes a one-way copy into a new private snapshot. Check the destination and confirm before replacing any prior snapshot. The ordinary development library stays untouched.
+2. Run `npm run dev:clone-library` and type yes. It makes a one-way copy and checks it before you can open it. To replace an earlier snapshot, run `npm run dev:clone-library -- --replace`. The ordinary development library stays untouched.
 3. Start `npm run dev:snapshot` after verification. Check the profile label. You can now reopen the installed application and compare both builds side by side.
 4. Keep edits in the snapshot. For example, renaming an essay there leaves the installed title unchanged. New personal edits appear only after a fresh clone. Keep private snapshots out of logs, screenshots, demos, test fixtures and external services.
 
@@ -58,7 +92,7 @@ python -B -m unittest discover -s .githooks -p 'test_*.py'
 python -B -m unittest discover -s .agents/hooks -p 'test_*.py'
 ```
 
-The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks on pushes and pull requests.
+The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks and `npm run verify` on pushes and pull requests. A second job builds and checks the Windows test installer.
 
 Before committing, [enable and verify the guard](git-safety.md). Review the staged filenames with `git diff --cached --name-only` and inspect the changes locally. Keep private notes, design drafts, and real environment files out of Git.
 
@@ -70,7 +104,7 @@ The check covers this subset of Markdown. Avoid link titles, reference-style lin
 
 ## Maintenance
 
-Use the [Git conventions](git-conventions.md) for branches and commits. [Dependabot](../.github/dependabot.yml) is configured to check GitHub Actions weekly. Review the upstream change, pinned commit, workflow permissions, and test results before merging an update.
+Use the [Git conventions](git-conventions.md) for branches and commits. [Dependabot](../.github/dependabot.yml) is configured to check GitHub Actions weekly. npm packages are pinned and updated by hand. Review the upstream change, pinned commit, workflow permissions, and test results before merging an update.
 
 ## Change a workflow
 

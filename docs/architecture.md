@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The planned editor keeps writing available offline and gives the writer control over saved work. The [decision records](decisions/README.md) explain the status, trade-offs, and verification plan for each choice.
+Essaynauts keeps writing available offline and gives the writer control over saved work. The [decision records](decisions/README.md) explain the status, trade-offs, and verification plan for each choice.
 
 The [scalability plan](scalability.md) describes how to test these guarantees with long drafts, large libraries, and concurrent work.
 
@@ -23,6 +23,18 @@ Use a [modular monolith](decisions/0012-application-workers.md). Ship one local 
 | Shared UI and platform | Reusable controls, tokens, server-only storage and process adapters | Share controls without importing feature rules. Keep platform adapters out of client bundles. |
 
 A use case coordinates a transaction across public operations where atomicity matters. Never duplicate a domain rule in the UI or let one feature manipulate another's tables. See [efficient autosave](decisions/0015-revision-storage.md), [Trash](decisions/0040-trash.md) and [visual reuse](decisions/0041-prototype-and-components.md).
+
+### Where the code lives
+
+| Folder | Contents |
+| --- | --- |
+| `src/app` | Pages, the shell and thin route files |
+| `src/features/<name>` | One feature. `server` holds its operations, `client` its screens and `shared` its input rules. |
+| `src/server` | Storage, sessions, profiles, the route table and fixtures |
+| `src/ui` | Controls and the browser's API client |
+| `packaging/windows` | Launcher, installer and the installed check |
+
+Every data request goes through one [route table](decisions/0049-local-session.md). Lint stops browser code from importing storage and stops shared controls from importing a feature.
 
 ## Windows startup and shutdown
 

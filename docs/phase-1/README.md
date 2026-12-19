@@ -103,7 +103,7 @@ Internal recovery points share the device's failure risks. Reader-managed librar
 
 | Stage | Status | Evidence or next decision |
 | --- | --- | --- |
-| 1A | Planned | Start [P1A-001](stage-1a.md#a-project-and-checks). Follow the three review groups and cumulative review. |
+| 1A | Needs human | Automated and packaged checks pass on a development computer. See the [results and remaining checks](stage-1a.md#results-so-far). |
 | 1B | Planned | Verify Tiptap round trips and count boundaries at 100 and 500. |
 | 1C | Planned | Test missing book details, conflict choices, historical awards and corrections. |
 | 1D | Planned | Exercise linked writing after a failed save. |
