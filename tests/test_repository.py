@@ -11,6 +11,10 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITES = ROOT / "docs/test-suites"
+THIRD_PARTY = re.compile(
+    r"\.agents/skills/(?:modern-web-guidance|playwright-cli|stride-threat-modelling|"
+    r"supabase-postgres-best-practices|vercel-react-best-practices)/"
+)
 
 
 def markdown_index(path, text):
@@ -115,7 +119,7 @@ class RepositoryTests(unittest.TestCase):
     def test_local_markdown_links_use_tracked_files(self):
         documents = {
             path: (ROOT / path).read_text(encoding="utf-8")
-            for path in sorted(self.tracked) if path.endswith(".md")
+            for path in sorted(self.tracked) if path.endswith(".md") and not THIRD_PARTY.match(path)
         }
         check_markdown(documents, self.tracked)
 
@@ -135,9 +139,25 @@ class RepositoryTests(unittest.TestCase):
                 self.assertTrue(separator and header.startswith("---\n"))
                 self.assertIn(f"name: {Path(path).parent.name}", header.splitlines())
                 self.assertRegex(header, r"(?m)^description: \S")
+                # An upstream skill must not pre-approve tools for everyone who opens the project.
+                header = re.sub(r"(?m)^allowed-tools:.*\n", "", header + "\n").rstrip("\n")
+                self.assertNotIn("allowed-tools", header)
                 self.assertEqual(entry, header + separator + f"\n# {Path(path).parent.name}\n\n"
                                  f"Read and follow the [shared skill](../../../{path}). "
                                  "Resolve its resources from the shared directory.\n")
+
+    def test_third_party_skills_name_source_and_license(self):
+        notice = (ROOT / ".agents/skills/THIRD_PARTY.md").read_text(encoding="utf-8")
+        listed = set(re.findall(r"^\| `([a-z-]+)` \| \[[^]]+\]\(https://github\.com/[^)]+/tree/[0-9a-f]{40}/", notice, re.M))
+        installed = {p.split("/")[2] for p in self.tracked if THIRD_PARTY.match(p)}
+        self.assertEqual(listed, installed)
+        licensed = {p.split("/")[2] for p in self.tracked if THIRD_PARTY.match(p) and p.endswith("/LICENSE")}
+        # Upstream declares MIT for this skill without supplying a license file.
+        self.assertEqual(installed - licensed, {"vercel-react-best-practices"})
+        self.assertIn(".agents/skills/stride-threat-modelling/COPYING", self.tracked)
+        self.assertEqual(
+            {p.split("/")[2] for p in self.tracked if re.fullmatch(r"\.agents/skills/[^/]+/SKILL.md", p)} - installed,
+            {"sdlc-wiki"})
 
     def test_each_case_has_an_automation_plan(self):
         def case_ids(path):

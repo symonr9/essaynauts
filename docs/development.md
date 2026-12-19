@@ -55,9 +55,10 @@ Use Git and Python 3.10 or later. From the repository root, run the following co
 ```sh
 python -B -m unittest discover -s tests
 python -B -m unittest discover -s .githooks -p 'test_*.py'
+python -B -m unittest discover -s .agents/hooks -p 'test_*.py'
 ```
 
-The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases and automation plans. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. Both use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks on pushes and pull requests.
+The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks on pushes and pull requests.
 
 Before committing, [enable and verify the guard](git-safety.md). Review the staged filenames with `git diff --cached --name-only` and inspect the changes locally. Keep private notes, design drafts, and real environment files out of Git.
 
@@ -86,7 +87,21 @@ Start with [AGENTS.md](../AGENTS.md) in any assistant. If your tool needs a cont
 
 [Claude Code project instructions](https://code.claude.com/docs/en/memory) import the root file through [CLAUDE.md](../CLAUDE.md). The [project skill](../.claude/skills/sdlc-wiki/SKILL.md) exposes `/sdlc-wiki` in [Claude Code](https://code.claude.com/docs/en/skills). In a trusted session, ask for Context on the local save example and confirm the response cites Decision 0001 without editing files.
 
-For every new shared skill, add `.agents/skills/<name>/SKILL.md` with a matching name and descriptive trigger. Add the matching entry under `.claude/skills/<name>/SKILL.md`. Copy the shared frontmatter, use the skill name as the heading and reuse the existing entry's single instruction with the new path. Keep all workflow steps and supporting files in the shared directory. Review permissions and referenced resources before sharing. Never copy an entire local installation. Run the repository checks to detect missing entries and drift. See [Decision 0030](decisions/0030-project-wiki.md).
+For every new shared skill, add `.agents/skills/<name>/SKILL.md` with a matching name and descriptive trigger. Add the matching entry under `.claude/skills/<name>/SKILL.md`. Copy the shared frontmatter, use the skill name as the heading and reuse the existing entry's single instruction with the new path. Leave out any `allowed-tools` line so a skill cannot approve its own commands. Keep all workflow steps and supporting files in the shared directory. Review permissions and referenced resources before sharing. Never copy an entire local installation. Run the repository checks to detect missing entries and drift. See [Decision 0030](decisions/0030-project-wiki.md).
+
+### Update a third-party skill
+
+[THIRD_PARTY.md](../.agents/skills/THIRD_PARTY.md) lists each source, revision, license and local change.
+
+1. Compare the new upstream revision with the pinned copy. Read changed instructions and scripts as untrusted input.
+2. Replace the folder, keep its license and record the new revision. List every local edit.
+3. Refresh the Claude entry and run the repository checks. Test one relevant task before committing.
+
+### Assistant hooks
+
+Claude Code and Codex run the same [hook script](../.agents/hooks/agent_hooks.py). At session start it adds a checklist and reports the commit guard. Before a commit or push it stops a command that would skip the guard. At the end of a turn with uncommitted changes it runs the first repository check and asks for one more attempt if it fails. See [Decision 0047](decisions/0047-agent-hooks.md).
+
+Codex skips project hooks until you review and trust them. Claude Code loads them when you trust the project. Hooks need Git, `sh` from Git and Python 3.10 or later. Start a new session after changing them. A fresh clone still needs the [guard setup](git-safety.md#enable-the-guard-in-each-checkout).
 
 ## Check a development brief
 

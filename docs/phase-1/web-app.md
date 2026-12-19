@@ -25,7 +25,7 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 | A006b | Upgrade an older fixture and interrupt migration. | LOCAL-02 preserves a recoverable original. The page shows a safe recovery action. |
 | A007a | Establish the local session and distinguish instance identity from port number. | LOCAL-01 accepts a valid session and rejects the sibling profile. |
 | A007b | Check origin, host, input and ownership before mutations. | Unauthorized writes do not reach storage. Responses and logs omit private markers. |
-| A008a | Commit a synthetic record through the real route and Drizzle adapter. | Compare the returned revision with a fresh read after restart. |
+| A008a | Commit a synthetic record through the real route and Drizzle adapter. | Compare the returned revision with a fresh read after restart. Repeat after a forced stop. |
 | A008b | Hold a write and submit a stale revision. Abort a separate transaction. | A stale or aborted write leaves the last confirmed record intact. |
 | A009a | Add fixture selectors, version markers and a guarded reset. | Two test workers cannot observe or reset each other's records. |
 | A010a | Build and verify a staged snapshot of synthetic records and files. | LOCAL-04 proves independent edits and matching initial IDs. |
@@ -49,8 +49,8 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 | B02 | Integrate [Tiptap](../decisions/0045-tiptap.md) behind an adapter. Use disposable fixtures to demonstrate source conversion, unfinished edits, restart and citation verification for durable format review. | W-07 opens an older fixture and preserves unsupported content. Check ED-08 attribution before adoption and repeat in B08a. |
 | B03 | Connect the reusable save indicator to committed revisions. | SAVE-01 covers continuous input, a delayed acknowledgment and later edits. |
 | B03a | Coordinate a single writer, read-only second tab and revision checks. | SAVE-02 rejects a forced stale write. |
-| B03b | Verify recovery points, retention and fallback on isolated copies. | SAVE-02, SCALE-08 and SCALE-09 check recovery and protected revisions. |
-| B04 | Reopen the confirmed edit after quit and offline restart. | W-01 checks title, citation, formatting and identity. |
+| B03b | Verify recovery points, retention and fallback on isolated copies. | SAVE-02, SCALE-08 and SCALE-09 check recovery and protected revisions. LOCAL-04 repeats the private snapshot with essays. |
+| B04 | Reopen the confirmed edit after quit and offline restart. | W-01 checks title, citation, formatting and identity after a normal quit and a forced stop. |
 | B05 | Export open text to Markdown and show recovery after a failed save. | ED-01 and W-02 compare the actual file with the last confirmed record. |
 | B06 | Wire blank writing to onboarding and the tray. Coordinate quit and draft switching. | DESK-02 and ED-02 pause on failure. Undo stays in the correct draft. |
 | B07 | Add the persistent toolbar, selection actions and shortcuts. | ED-03 and AUTO-06 preserve composition, paste and supported formatting. |
@@ -59,7 +59,8 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 | B08b | Attach local images, set alt text and export with relative paths. | FILE-01 through FILE-03 cover unloaded remote images and missing files. |
 | B08c | Sanitize rich paste, support plain paste and undo. Add focus mode. | ED-08 checks Word and web samples, keyboard exit, save errors and layout restoration. |
 | B09 | Restore each essay's sidebar state and expose accessible status. | ED-06 and O-04 check two essays, keyboard and screen reader behavior. |
-| B10 | Apply [the count policy](../decisions/0035-essay-completion.md) in both modes, persist last modified time and enable distinct unlock and completion actions at the configured minimum. | ED-05 and ED-07 preserve Draft on unlock and one outcome across retries. Capture context for 1G. |
+| B10 | Apply [the count policy](../decisions/0035-essay-completion.md) in both modes, persist last modified time and enable distinct unlock and completion actions at the configured minimum. | ED-07 preserves Draft on unlock and one outcome across retries. Capture context for 1G. |
+| B10a | Offer the [five optional essay types](../decisions/0032-notes-and-essays.md#decision) and the removable 500-word mini-essay target. Keep both separate from the completion minimum. | ED-05 starts blank and with each type, crosses the target offline and expands without changing identity or citations. |
 | B11 | Separate Archive, unarchive, Trash and restore. Confirm permanent deletion and the keep or remove choice for each creature. | TRASH-01 and applicable TRASH-02 cases cover cancellation, stale work and original identity. |
 
 ## 1C. Library and imports

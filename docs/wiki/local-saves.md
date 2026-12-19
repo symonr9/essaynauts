@@ -16,7 +16,7 @@ The second tab opens read-only. While storage is available, the active editor st
 
 In Phase 1 the browser talks to Next.js on the same computer. The server uses Drizzle to write a SQLite file in the reader's application data directory. Closing the browser or clearing its data must leave committed drafts intact. Clearing a profile on disk or losing the device can still destroy the only copy.
 
-For example, after a confirmed edit, quit the local server, clear browser data and restart Essaynauts offline. The same document and revision should reopen. An aborted transaction should leave that revision unchanged.
+For example, after a confirmed edit, quit the local server, clear browser data and restart Essaynauts offline. The same document and revision should reopen. An aborted transaction should leave that revision unchanged. The same revision should also survive if the server is forced to stop right after the confirmation. [W-01](../test-suites/01-private-writing.md#first-milestone-smoke-test) plans both checks. Sudden power loss is a separate risk with no planned check yet.
 
 ## Could the same editor run on Netlify?
 

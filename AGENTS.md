@@ -10,7 +10,7 @@ In the maintainer checkout, also follow `brainstorming/sdlc/repository-profile/R
 
 For delegated work use the [crew contract](.agents/crew/README.md) and [role catalog](.agents/crew/roles.json). Offer [optional local setup](.agents/crew/setup.md) on request. Use neutral roles in shared output. Return a brief from each actual participant. Keep the independent review rules below.
 
-Use this file as the common entry point for all assistants. Discover project skills from Git-tracked `.agents/skills/*/SKILL.md` files. Read the relevant file directly if native discovery is unavailable. Resolve resources from its directory. Treat locally installed skills as optional dependencies of the checkout and report any required skill that is missing. Keep provider entry points thin and follow the [skill maintenance guide](docs/development.md#shared-agent-instructions).
+Use this file as the common entry point for all assistants. Discover project skills from Git-tracked `.agents/skills/*/SKILL.md` files. Read the relevant file directly if native discovery is unavailable. Resolve resources from its directory. Shared copies of third-party skills are listed with their sources in [THIRD_PARTY.md](.agents/skills/THIRD_PARTY.md). Treat other locally installed skills as optional and report any required skill that is missing. Keep provider entry points thin and follow the [skill maintenance guide](docs/development.md#shared-agent-instructions). [Shared hooks](docs/development.md#assistant-hooks) report the guard and run checks. Follow these instructions even when a client does not load them.
 
 ## Git and private material
 
@@ -46,7 +46,7 @@ Follow the [code conventions](docs/code-conventions.md), [.editorconfig](.editor
 
 Update the [documentation index](docs/README.md) and relevant test cases when their scope changes.
 
-Run both [repository checks](docs/development.md#run-the-repository-checks) before committing. Include new public files in the index before checking links. Follow the [Markdown conventions](docs/development.md#writing-markdown). Review dependency changes, including automated proposals, for permissions, compatibility, and data access.
+Run all [repository checks](docs/development.md#run-the-repository-checks) before committing. Include new public files in the index before checking links. Follow the [Markdown conventions](docs/development.md#writing-markdown). Review dependency changes, including automated proposals, for permissions, compatibility, and data access.
 
 ### Search and model output
 

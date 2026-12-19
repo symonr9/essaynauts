@@ -17,3 +17,5 @@ jobs:
         run: python3 -B -m unittest discover -s tests
       - name: Test the pre-commit guard
         run: python3 -B -m unittest discover -s .githooks -p 'test_*.py'
+      - name: Test the assistant hooks
+        run: python3 -B -m unittest discover -s .agents/hooks -p 'test_*.py'

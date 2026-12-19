@@ -1,0 +1,11 @@
+# Third-party skills
+
+These copies let a fresh checkout use the same guidance in every assistant. They guide development only and are not part of the application. The project's MIT license does not replace the license in each folder. Review the [update steps](../../docs/development.md#update-a-third-party-skill) before changing one.
+
+| Skill | Source and revision | License | Local changes |
+| --- | --- | --- | --- |
+| `modern-web-guidance` | [GoogleChrome/modern-web-guidance at 583b65a](https://github.com/GoogleChrome/modern-web-guidance/tree/583b65a74d801452949eee62242c1e432b804b1e/skills/modern-web-guidance) | [Apache-2.0](modern-web-guidance/LICENSE) | Entry file only. Its `npx` command downloads and runs the latest npm release. That code is not pinned. Approve it when it runs and avoid a standing allowance. |
+| `playwright-cli` | [microsoft/playwright-cli at 9d4d8e9](https://github.com/microsoft/playwright-cli/tree/9d4d8e9a9070b2cb3438e64477b2f2674f52bce0/skills/playwright-cli) | [Apache-2.0](playwright-cli/LICENSE) | One sample token in `references/request-mocking.md` became `REPLACE_ME` to pass the commit guard. The Claude entry omits the upstream tool permissions. Use an isolated browser and synthetic accounts, never your everyday browser profile. |
+| `stride-threat-modelling` | [mrwadams/mcp-stride-gpt at 44c5871](https://github.com/mrwadams/mcp-stride-gpt/tree/44c58711881e78665112e655f2aa23ee9c3d4745/skills/stride-threat-modelling) | The skill declares [GPL-3.0-or-later](stride-threat-modelling/COPYING). Its repository declares [MIT](stride-threat-modelling/LICENSE). Follow the GPL terms until upstream clarifies. | None |
+| `supabase-postgres-best-practices` | [supabase/agent-skills at c9be0e9](https://github.com/supabase/agent-skills/tree/c9be0e931b7930f7d02126d04774d904c381e7d7/skills/supabase-postgres-best-practices) | [MIT](supabase-postgres-best-practices/LICENSE) | None. For the later hosted phase. Phase 1 uses SQLite. |
+| `vercel-react-best-practices` | [vercel-labs/agent-skills at 18e8440](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/react-best-practices) | MIT, declared in the skill and repository README. Upstream supplies no license file. | None |

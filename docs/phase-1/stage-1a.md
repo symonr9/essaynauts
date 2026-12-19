@@ -8,7 +8,7 @@ All tasks start **Planned**. Start with P1A-001. The Needs column uses numeric s
 
 Use [the phase contract](README.md), [development guide](../development.md) and [test methods](../test-suites/automation.md). Commands described below are deliverables. Do not claim a passing run until the scripts and fixtures exist.
 
-Use the [web application tasks](web-app.md) inside each parent task. Record child IDs in its evidence. For example, P1A-011 covers A011a through A011g. Retain the parent review even when all its browser checks pass.
+Use the [web application tasks](web-app.md) inside each parent task. Record child IDs in its evidence. For example, P1A-011 covers A011a through A011h. Retain the parent review even when all its browser checks pass.
 
 ## When to use the agent crew
 
@@ -42,7 +42,7 @@ Give each participant the role ID, question, acceptance criteria, baseline, cand
 | P1A-005 SQLite driver | 004 | Compare driver compatibility with Drizzle, Node.js, snapshots and the packaged Windows runtime. Document the selected driver, runtime dependencies and rejected alternative. | Record the clean Windows test build and hardware. Build an isolated production bundle and read back a committed row there. Confirm close, reopen, failed write and snapshot capability. Repeat in the final installer. |
 | P1A-006 Migrations | 005 | Use disposable synthetic profiles to test reviewed SQLite migrations and a minimal owned record with stable UUID, revision and UTC timestamps. Document how to create, apply and inspect migrations. | Exercise the migration portion of LOCAL-02 on empty and prior synthetic databases. Interrupt upgrade, recover the original, retry and verify IDs and schema. Never silently initialize over unreadable data. |
 | P1A-007 Request boundary | 004 | Bind only to loopback. Establish the local session, validate host and origin, protect mutations and isolate profiles. Keep diagnostics free of secrets and writing. | Test the request and session portions of LOCAL-01 and LOCAL-03 against a test handler. Reject unrelated origins, stale sessions and owner or path overrides. Check denied calls never reach the handler and inspect diagnostics. Repeat with real storage in 008. |
-| P1A-008 Save and reopen | 006, 007 | Route a synthetic write through a use case and server-only Drizzle adapter. Return the committed revision. Keep the last confirmed row recoverable. | LOCAL-02 and the storage part of W-02. Commit A, reject stale B, abort C and restart. Only A reopens. Retry a valid edit and verify it survives a second restart. |
+| P1A-008 Save and reopen | 006, 007 | Route a synthetic write through a use case and server-only Drizzle adapter. Return the committed revision. Keep the last confirmed row recoverable. | LOCAL-02 and the storage part of W-02. Commit A, reject stale B, abort C and restart. Only A reopens. Retry a valid edit and verify it survives a second restart. Force the server process to stop immediately after a confirmed write and reopen that revision. |
 | P1A-009 Fixtures | 008 | Provide isolated empty, development, demo, test and large profile entry points, reproducible seeds and a guarded reset. Define fixture versions and expected IDs. | Test LOCAL-03 fixture isolation and reset with temporary profiles. Rerun the seed and compare logical data. Verify an empty profile stays empty and reset affects only its intended disposable root. Populate feature-specific records as their schemas land. |
 | P1A-010 Private snapshot | 009 | Implement explicit [one-way cloning](../development.md#reproduce-an-issue-with-your-library) of committed data and assets. Validate a staged copy before activation. | LOCAL-04 and LOCAL-05 using synthetic personal data. Test independent edits, declined replacement, active destination, bad links, disk exhaustion, interruption and retry. No source writes or reverse sync. |
 
@@ -52,7 +52,7 @@ Give each participant the role ID, question, acceptance criteria, baseline, cand
 
 | Task | Needs | Deliverable | Acceptance evidence |
 | --- | --- | --- | --- |
-| P1A-011 Shared interface | 003, 004 | Implement [prototype styling](../decisions/0041-prototype-and-components.md), Night and Day tokens, navigation, fields, buttons, focus states and status messages. Build welcome navigation and settings with the same components. | UI-01 and the applicable ED-04 and O-04 checks. Compare both themes at narrow widths and zoom, use only the keyboard, and record a screen reader pass or a gap. |
+| P1A-011 Shared interface | 003, 004 | Implement [prototype styling](../decisions/0041-prototype-and-components.md), Night and Day tokens, navigation, fields, buttons, focus states and status messages. Build welcome navigation and settings with the same components. | UI-01 and the applicable ED-04 and O-04 checks. Compare both themes at narrow widths and zoom, use only the keyboard, and complete a screen reader walkthrough. Mark it **Needs human** until someone records the result. |
 | P1A-012 Launcher and tray | 007, 008, 011 | Select a lightweight launcher implementation. Own one verified process per installed profile. Wait for readiness, open the default browser and support the [tray lifecycle](../decisions/0038-browser-launcher.md). | DESK-02 with a busy port, double launch, tab close, restart and failed shutdown. Verify no unrelated process stops. Check implemented tray actions by keyboard. |
 | P1A-013 Offline installer | 005, 006, 010, 012 | Package the production server, runtime, assets, SQLite dependencies, migrations, launcher and shortcut in an Inno Setup EXE. Document reproducible build, install, stop and upgrade procedures. | DESK-01 on clean Windows without developer tools or internet. Install, launch, save, quit and upgrade with the tray active. Interrupt a second upgrade and recover the original data. |
 | P1A-014 Installed verification | 013 | Provide a Windows verification entry point and report. Run the installed build beside development and repeat the offline lifecycle. | DESK-01, DESK-02, LOCAL-01 through LOCAL-05 and UI-01. Record package identity, operating system, browser, fixture and network observations. Compare the committed revision before and after clearing browser data and restarting. |
@@ -68,13 +68,13 @@ Give each participant the role ID, question, acceptance criteria, baseline, cand
 
 ## Definition of done
 
-Apply this checklist to every implementation task in Phase 1. Mark an item inapplicable with the reason. An untested required outcome stays open.
+Apply this checklist to every implementation task in Phase 1. Mark an item inapplicable with the reason. An untested required outcome stays open. Recording a gap explains it and never closes it.
 
 - [ ] Identify the task, prerequisites, accepted decisions, relevant case IDs and exclusions. Record unresolved policy without inventing defaults.
 - [ ] Show the smallest useful failing check before a behavior change where feasible. Record the reason for failure, then demonstrate the passing check and a negative or recovery case.
 - [ ] Keep feature ownership, reusable controls, typing and server boundaries intact. Review new dependencies and data access. Check the diff for unrelated changes and private material.
 - [ ] Run applicable repository checks, lint, type checks, Jest, production build and browser scenarios. Exercise real storage for persistence and an installed build for packaging claims.
-- [ ] For interface changes compare the approved style in both themes. Verify keyboard, focus, announcements, contrast and reflow. Record manual results and gaps.
+- [ ] For interface changes compare the approved style in both themes. Verify keyboard, focus, announcements, contrast and reflow. Record manual results. Mark any check you cannot perform **Needs human**.
 - [ ] For changed boundaries update the STRIDE review, including audit evidence and failure paths. For growing work select [scale cases](../test-suites/10-scalability.md), bound per-action work and report comparable measurements before making performance claims.
 - [ ] Update affected contracts, decisions, cases, wiki and handoff. Record skipped checks, reasons and remaining risks. Resolve blocking findings and rerun checks on the actual candidate.
 
@@ -82,4 +82,8 @@ At each significant phase boundary use a fresh read-only reviewer with the basel
 
 ## Evidence and handoff
 
-For each task record the ID, state, dependencies, baseline and candidate, changed files, decisions, fixture version, environment, commands, observed results, manual evidence, review findings, retests, remaining gaps and next task. Use Planned, In progress, Blocked or Verified. Keep evidence synthetic and omit credentials and machine paths. Start with P1A-001. No runtime result is recorded yet.
+For each task record the ID, state, dependencies, baseline and candidate, changed files, decisions, fixture version, environment, commands, observed results, manual evidence, review findings, retests, remaining gaps and next task. Use Planned, In progress, Blocked, Needs human or Verified.
+
+Use **Needs human** when the automated checks pass and a required observation needs a person, a device or a clean machine. Name the check, the build to use, the steps and the expected result. Independent work may continue. The task and its stage stay open until a person records what happened, and neither can be Verified or released. An assistant's inspection, a simulated reading or silence cannot supply the result.
+
+Keep evidence synthetic and omit credentials and machine paths. Start with P1A-001. No runtime result is recorded yet.

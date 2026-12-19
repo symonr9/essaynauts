@@ -57,9 +57,10 @@ id_ed25519
 *.tsbuildinfo
 next-env.d.ts
 
-# Locally installed agent skills
+# Browser automation output can hold session cookies
+/.playwright-cli/
+auth.json
+*storage-state*.json
+
+# Local crew preferences
 /.agents/local/
-/.agents/skills/playwright-cli/
-/.agents/skills/stride-threat-modelling/
-/.agents/skills/supabase-postgres-best-practices/
-/.agents/skills/vercel-react-best-practices/

@@ -26,7 +26,7 @@ When first staging the hook from Windows, record its executable bit for other pl
 
 Stop and tell the maintainer immediately if the guard reports a finding, cannot inspect the index, or is missing. Share only the safe file location, reason, and whether staging, committing, or pushing already occurred. Keep the guard enabled. Remove the affected file from the index or stage a redacted replacement, preserve the local original, and rerun the check before retrying. If a real credential was already committed or shared, tell the maintainer so they can revoke or rotate it and handle the exposure.
 
-Run `python -B -m unittest discover -s .githooks -p 'test_*.py'` for the hook's disposable-repository checks. CI tests the guard with synthetic data. It does not scan incoming commit history for secrets.
+Run `python -B -m unittest discover -s .githooks -p 'test_*.py'` for the hook's disposable-repository checks. The [assistant hooks](development.md#assistant-hooks) also stop an assistant's commit while the guard is inactive. CI tests the guard with synthetic data. It does not scan incoming commit history for secrets.
 
 The local guard detects common credential patterns and conversation exports. Review existing history, images, archives, and commits made in clients that skip hooks separately. A clean scan cannot rule out every credential or private detail.
 

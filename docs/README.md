@@ -25,6 +25,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
+| Assistant setup | [Shared skills](../.agents/skills/THIRD_PARTY.md) and [hooks](development.md#assistant-hooks) |
 | Review roles | [Agent crew](../.agents/crew/README.md) and [optional local setup](../.agents/crew/setup.md) |
 
 ## Review the first milestone
@@ -52,7 +53,7 @@ The [test suite index](test-suites/README.md) lists all ten suites, when each ap
 
 ## Verify the repository
 
-The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [CI workflow](../.github/workflows/checks.yml) runs both groups.
+The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [hook tests](../.agents/hooks/test_agent_hooks.py) check the shared assistant hooks. The [CI workflow](../.github/workflows/checks.yml) runs all three groups.
 
 ## Propose a change
 

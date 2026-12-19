@@ -50,6 +50,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0044. Living worlds](0044-living-worlds.md) | Accepted for Phase 1 | How do reading, imports, odds and interactions change a world while Fauna stay the same? |
 | [0045. Tiptap and Markdown](0045-tiptap.md) | Accepted for Phase 1 | How do switching modes and pasting preserve text and evidence? |
 | [0046. Essay templates](0046-essay-templates.md) | Planned for Phase 2 | How can writers reuse an outline without copying private evidence? |
+| [0047. Shared skills and hooks](0047-agent-hooks.md) | Accepted | How does a fresh checkout get the same guidance and checks in each assistant? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 

@@ -84,6 +84,14 @@ Yes. Follow [local setup](../../.agents/crew/setup.md) in private chat. Keep the
 
 - [When is a draft saved on this device?](local-saves.md) explains where SQLite stores writing, what survives a failed save and what a hosted edition would need.
 
+### What does an assistant load from a fresh clone?
+
+Claude Code and Codex find the shared instructions, skills, review roles and [hooks](../development.md#assistant-hooks) in the repository. Codex asks you to trust the hooks first. Crew names stay on the device where you set them. The commit guard also needs [one command per checkout](../git-safety.md#enable-the-guard-in-each-checkout). Until then the hook reports it and stops commits made through the assistant. [Decision 0047](../decisions/0047-agent-hooks.md) explains the limits. The [hook tests](../../.agents/hooks/test_agent_hooks.py) run the configured commands. Check loading in your own client. Revisit if either client changes its hook format.
+
+### Can an assistant finish a stage alone?
+
+It can build and run the automated checks. A stage stays open while any required check is marked [**Needs human**](../phase-1/stage-1a.md#evidence-and-handoff), such as a screen reader walkthrough or a clean Windows install. The [plan test](../../tests/test_phase_plan.py) also fails if a stage's exit list omits a case its tasks cite. It cannot tell whether the application passes that case.
+
 ### Can I push straight to main?
 
 For routine work, admins can push after local checks and then check Actions. Other contributors need a passing `verify` result on the commit first. Use a branch and pull request for a major feature. [Decision 0031](../decisions/0031-main-protection.md) records the safeguards and how to verify them.
