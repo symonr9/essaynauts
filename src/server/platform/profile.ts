@@ -138,6 +138,13 @@ function readMarker(marker: string): { profile: ProfileName; id: string } | null
 /** Create or reopen a profile directory, refusing links and directories that belong to another profile. */
 export function openProfile(name: string | undefined, env: Env = process.env): Profile {
   const resolved = profileRoot(name, env);
+  // Only a clone may create this folder. An empty one would look like a snapshot to the next clone.
+  if (resolved.name === "snapshot" && !fs.existsSync(path.join(resolved.root, "library.sqlite"))) {
+    throw new ProfileError(
+      "library_missing",
+      "There is no private snapshot yet. Create one with npm run dev:clone-library.",
+    );
+  }
   fs.mkdirSync(resolved.root, { recursive: true });
   const parent = fs.realpathSync.native(path.dirname(resolved.root));
   const root = fs.realpathSync.native(resolved.root);
@@ -155,12 +162,6 @@ export function openProfile(name: string | undefined, env: Env = process.env): P
     // The library carries its own stamp, so a lost or half-written marker can be rebuilt.
     if (fs.existsSync(database) && readStamp(database) !== profileStamp(resolved.name)) {
       throw new ProfileError("wrong_profile", "This directory holds a library from another profile.");
-    }
-    if (resolved.name === "snapshot") {
-      throw new ProfileError(
-        "library_missing",
-        "There is no private snapshot yet. Create one with npm run dev:clone-library.",
-      );
     }
     identity = { profile: resolved.name, id: randomUUID() };
     writeDurably(marker, JSON.stringify(identity));

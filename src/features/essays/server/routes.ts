@@ -1,0 +1,102 @@
+import "server-only";
+import { z } from "zod";
+import { AppError } from "@/server/errors";
+import { readLimited, route } from "@/server/http/api";
+import { zip, type ZipEntry } from "@/server/zip";
+import { type EssayDocument, imageNames } from "../shared/document";
+import {
+  changeInput,
+  citeInput,
+  createInput,
+  deleteInput,
+  exportInput,
+  MAX_ESSAY_BYTES,
+  presenceInput,
+  saveInput,
+  VIEWS,
+} from "../shared/essays";
+import { exportMarkdown } from "../shared/markdown";
+import {
+  changeEssay,
+  citeQuote,
+  createEssay,
+  deleteEssays,
+  getEssay,
+  listEssays,
+  listQuotes,
+  type Move,
+  moveEssay,
+  reportPresence,
+  saveEssay,
+} from "./essays";
+import { attachImage, imageResponse, MAX_IMAGE_BYTES, readImage } from "./images";
+import type { App } from "@/server/platform/app";
+
+/** Package exactly the text that was sent, with the images it names. Missing images are listed, not hidden. */
+function exportZip(app: App, title: string, document: EssayDocument): Response {
+  const entries: ZipEntry[] = [
+    { name: "essay.md", bytes: Buffer.from(exportMarkdown(title, document), "utf8") },
+  ];
+  const missing: string[] = [];
+  for (const name of imageNames(document)) {
+    const bytes = readImage(app, name);
+    if (bytes) entries.push({ name: `images/${name}`, bytes });
+    else missing.push(name);
+  }
+  if (missing.length) {
+    const list = missing.map((name) => `- images/${name}`).join("\n");
+    entries.push({
+      name: "missing-images.txt",
+      bytes: Buffer.from(`These images were not found on this device. The text is complete.\n\n${list}\n`),
+    });
+  }
+  return new Response(new Uint8Array(zip(entries)), {
+    headers: { "content-type": "application/zip", "x-missing-images": String(missing.length) },
+  });
+}
+
+const MOVES = z.enum(["archive", "unarchive", "trash", "restore"]);
+
+export const essayRoutes = [
+  route("GET /essays", {}, ({ app, query }) =>
+    listEssays(
+      app,
+      z.enum(VIEWS).catch("active").parse(query.get("view")),
+      query.get("after"),
+      (query.get("q") ?? "").slice(0, 200),
+    ),
+  ),
+  route("POST /essays", { input: createInput }, ({ app, input }) => createEssay(app, input)),
+  route("POST /essays/export", { input: exportInput, maxBytes: MAX_ESSAY_BYTES }, ({ app, input }) =>
+    exportZip(app, input.title, input.document),
+  ),
+  route("GET /essays/:id", {}, ({ app, params }) => getEssay(app, params.id!)),
+  route("PUT /essays/:id", { input: saveInput, maxBytes: MAX_ESSAY_BYTES }, ({ app, params, input }) =>
+    saveEssay(app, params.id!, input),
+  ),
+  route("PATCH /essays/:id", { input: changeInput }, ({ app, params, input }) =>
+    changeEssay(app, params.id!, input),
+  ),
+  route("POST /essays/:id/presence", { input: presenceInput }, ({ app, params, input }) =>
+    reportPresence(app, params.id!, input),
+  ),
+  route("POST /essays/:id/citations", { input: citeInput }, ({ app, params, input }) =>
+    citeQuote(app, params.id!, input),
+  ),
+  route("POST /essays/:id/move/:move", {}, ({ app, params }) => {
+    const move = MOVES.safeParse(params.move);
+    if (!move.success) throw new AppError("not_found", 404, "That page or action does not exist.");
+    return moveEssay(app, params.id!, move.data satisfies Move);
+  }),
+  route("POST /essays/:id/images", { raw: true }, async ({ app, params, query, request }) =>
+    attachImage(
+      app,
+      params.id!,
+      query.get("name") ?? "",
+      Buffer.from(await readLimited(request, MAX_IMAGE_BYTES)),
+    ),
+  ),
+  route("GET /images/:name", {}, ({ app, params }) => imageResponse(app, params.name!)),
+  route("POST /trash/delete", { input: deleteInput }, ({ app, input }) => deleteEssays(app, input)),
+  route("GET /quotes", {}, ({ app }) => ({ quotes: listQuotes(app) })),
+];

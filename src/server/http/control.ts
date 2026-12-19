@@ -5,6 +5,8 @@ import { expectedHost } from "./api";
 
 /** How long Quit waits for saves that already reached the server. */
 const DRAIN_MS = 8_000;
+/** How long Quit waits for open editors to send their latest text. */
+const SETTLE_MS = 8_000;
 
 const refuse = (status: number) => new Response(null, { status });
 
@@ -48,7 +50,13 @@ export async function control(request: Request, action: string, host = expectedH
       return reply({ ticket: current.sessions.issueTicket() });
     case "stop":
       if (current.status === "ready") {
-        if (!(await current.app.drain(DRAIN_MS))) return reply({ stopped: false, reason: "saving" }, 409);
+        if (!(await current.app.writers.settle(SETTLE_MS))) {
+          return reply({ stopped: false, reason: "unsaved" }, 409);
+        }
+        if (!(await current.app.drain(DRAIN_MS))) {
+          current.app.writers.resume();
+          return reply({ stopped: false, reason: "saving" }, 409);
+        }
         current.app.close();
       }
       report({ event: "stopped" });

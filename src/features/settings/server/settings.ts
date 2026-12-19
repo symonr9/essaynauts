@@ -12,6 +12,7 @@ const defaults = (app: App): Row => ({
   revision: 0,
   theme: "night",
   motion: "system",
+  completionMinimum: 500,
   welcomedAt: null,
   updatedAt: app.timestamp(),
 });
@@ -22,6 +23,7 @@ const read = (app: App): Row =>
 const present = (row: Row): Settings => ({
   theme: row.theme,
   motion: row.motion,
+  completionMinimum: row.completionMinimum,
   welcomed: row.welcomedAt !== null,
 });
 

@@ -7,6 +7,7 @@ import { report } from "./diagnostics";
 import { lockProfile, ProfileBusyError } from "./lock";
 import { openProfile, type Profile, ProfileError } from "./profile";
 import { Sessions } from "./session";
+import { Writers } from "./writers";
 
 export interface Clock {
   now(): Date;
@@ -21,6 +22,7 @@ export interface Faults {
 
 export class App {
   readonly faults: Faults = { abortWrites: false, hold: null, release: null };
+  readonly writers = new Writers(() => this.clock.now().getTime());
   private readonly pending = new Set<Promise<unknown>>();
   private closing = false;
 

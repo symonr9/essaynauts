@@ -42,7 +42,7 @@ Use 64-bit Windows and the Node.js version in `.nvmrc`.
 | Command | Result |
 | --- | --- |
 | `npm run package:windows` | Writes the installer and a record of its version and checksum to `dist/`. |
-| `npm run package:test` | Builds two test installers, then installs, runs, upgrades, interrupts and removes them in a temporary folder. The results are in `dist/installed-verification.json`. |
+| `npm run package:test` | Builds three test installers, then installs, runs, upgrades, interrupts and removes them in a temporary folder. The results are in `dist/installed-verification.json`. |
 
 The test installer has its own identity and leaves the installed application alone. To upgrade a real installation, run a newer installer. To stop Essaynauts, choose **Quit Essaynauts** from the tray. See [how the package works](decisions/0050-windows-package.md).
 

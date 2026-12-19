@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const settings =
     allowed && startup.status === "ready"
       ? getSettings(startup.app)
-      : ({ theme: "night", motion: "system", welcomed: false } as const);
+      : ({ theme: "night", motion: "system", completionMinimum: 500, welcomed: false } as const);
   return (
     <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>
       <body>

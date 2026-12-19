@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { getStorageCheck, saveStorageCheck } from "@/features/storage-check/server/storage-check";
 import { openLibrary } from "@/server/db/library";
+import { image } from "@/server/db/schema";
 import { FIXTURE_VERSION, fixtureId, resetProfile, seed } from "@/server/fixtures/fixtures";
 import { App } from "@/server/platform/app";
 import { lockProfile } from "@/server/platform/lock";
-import { openProfile } from "@/server/platform/profile";
+import { openProfile, profileRoot } from "@/server/platform/profile";
 import { Sessions } from "@/server/platform/session";
 import { cloneLibrary } from "@/server/snapshot/clone";
 import { openTestApp, removeTemporaryRoots, LAUNCHER_KEY, temporaryRoot } from "./support/library";
@@ -140,6 +141,36 @@ describe("LOCAL-05 failed snapshots", () => {
     expect(() =>
       openProfile("snapshot", { LOCALAPPDATA: temporaryRoot(), XDG_DATA_HOME: temporaryRoot() }),
     ).toThrow("dev:clone-library");
+  });
+
+  it("keeps the prior snapshot when an upgrade fails or an image is missing, then opens as its own profile", async () => {
+    const { source, destination, priorBytes } = await withPrior();
+    const broken = path.join(temporaryRoot(), "drizzle");
+    await expect(cloneLibrary({ source, destination, replace: true, migrations: broken })).rejects.toThrow();
+    expect(contents(destination)).toEqual(priorBytes);
+
+    const app = openTestApp(source);
+    const { ownerId } = app;
+    app.library.db
+      .insert(image)
+      .values({ fileName: "gate-1.png", ownerId, width: 1, height: 1, bytes: 1, createdAt: "now" })
+      .run();
+    app.close();
+    await expect(cloneLibrary({ source, destination, replace: true })).rejects.toMatchObject({
+      code: "copy_invalid",
+    });
+    expect(contents(destination)).toEqual(priorBytes);
+
+    const home = temporaryRoot();
+    const env = { LOCALAPPDATA: home, XDG_DATA_HOME: home };
+    const { root } = profileRoot("snapshot", env);
+    expect(() => openProfile("snapshot", env)).toThrow("dev:clone-library");
+    expect(fs.existsSync(root)).toBe(false);
+    fs.writeFileSync(path.join(source, "assets", "gate-1.png"), "x");
+    await cloneLibrary({ source, destination: root, replace: false });
+    const library = openLibrary(openProfile("snapshot", env));
+    expect(library.ownerId).toBe(ownerId);
+    library.close();
   });
 
   it("refuses a library whose asset folder is a link", async () => {

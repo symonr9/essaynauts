@@ -31,7 +31,7 @@ This protects the library from web pages, other users' processes and mistakes be
 | --- | --- | --- |
 | Spoofing. A page or port pretends to be the reader or the server. | Single-use tickets, a cookie and a separate key, signed replies, exact host and origin | LOCAL-01, DESK-02 |
 | Tampering. A request changes another record or profile. | Server-chosen owner, strict input, expected revisions | LOCAL-02, LOCAL-03 |
-| Repudiation. A destructive action leaves no trace. | Audit rows hold the action, the record ID and the result | LOCAL-04 |
+| Repudiation. A destructive action leaves no trace. | Trash, restore, removal, unlock and completion write an audit row with the action and result. Profile reset and cloning do not yet. | TRASH-02 |
 | Disclosure. Logs or errors repeat writing or keys. | One log function with no field for text. Errors name the field and omit its value. | LOCAL-01 |
 | Denial of service. A large body or a second server blocks saving. | Body limits, one lock per profile, a bounded wait on quit | LOCAL-01, DESK-02 |
 | Elevation. A test control or planted module runs in the installed copy. | Fault controls work only in the test profile. The released launcher has no test settings. The server loads modules only from its own folder. | LOCAL-03, DESK-01 |

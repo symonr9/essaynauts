@@ -1,7 +1,8 @@
 import "server-only";
+import { essayRoutes } from "@/features/essays/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
 import { storageCheckRoutes } from "@/features/storage-check/server/storage-check";
 import type { Route } from "./api";
 
 /** Every browser-facing operation. A route listed here always passes the session and origin checks. */
-export const routes: Route[] = [...settingsRoutes, ...storageCheckRoutes];
+export const routes: Route[] = [...settingsRoutes, ...storageCheckRoutes, ...essayRoutes];

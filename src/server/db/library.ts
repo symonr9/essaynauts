@@ -29,6 +29,8 @@ export interface Library {
   sqlite: Database.Database;
   db: Db;
   ownerId: string;
+  /** Empty the write-ahead log after a permanent removal, so removed text does not linger in it. */
+  forget(): void;
   close(): void;
 }
 
@@ -186,6 +188,8 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
     sqlite.pragma("journal_mode = WAL");
     sqlite.pragma("synchronous = FULL");
     sqlite.pragma("foreign_keys = ON");
+    // Overwrite removed rows instead of leaving their text in unused pages.
+    sqlite.pragma("secure_delete = ON");
     sqlite.prepare("SELECT count(*) FROM sqlite_master").get();
     upgrade(sqlite, location, folder);
     const db = drizzle(sqlite, { schema });
@@ -196,7 +200,13 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
     }
     if (!initialized) fs.writeFileSync(opened, "");
     const connection = sqlite;
-    return { sqlite, db, ownerId: local.id, close: () => connection.close() };
+    return {
+      sqlite,
+      db,
+      ownerId: local.id,
+      forget: () => void connection.pragma("wal_checkpoint(TRUNCATE)"),
+      close: () => connection.close(),
+    };
   } catch (error) {
     sqlite?.close();
     if (error instanceof LibraryError || error instanceof ProfileError) throw error;

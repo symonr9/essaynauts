@@ -33,6 +33,12 @@ function withMigration(sql: string, when = Date.now() + 1e9): string {
   return folder;
 }
 
+/** The start of each shipped migration's SHA-256. Add a line for a new file and never change an old one. */
+const SHIPPED: Record<string, string> = {
+  "0000_foundation.sql": "7435dfb65aeb4815",
+  "0001_writing.sql": "da1efa5f8bc966d5",
+};
+
 describe("LOCAL-02 migrations", () => {
   it("creates an empty library once and keeps its owner and schema", () => {
     const location = place(temporaryRoot());
@@ -229,7 +235,11 @@ describe("LOCAL-02 and W-02 save and reopen", () => {
     for (const file of fs.readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql"))) {
       const bytes = fs.readFileSync(path.join(MIGRATIONS, file));
       expect(bytes.includes("\r\n")).toBe(false);
-      expect(createHash("sha256").update(bytes).digest("hex")).toHaveLength(64);
+      // Libraries record these hashes, so an edited file would lock readers out. Add a new migration instead.
+      expect([file, createHash("sha256").update(bytes).digest("hex").slice(0, 16)]).toEqual([
+        file,
+        SHIPPED[file],
+      ]);
     }
   });
 });

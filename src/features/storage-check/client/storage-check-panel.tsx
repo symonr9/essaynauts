@@ -70,7 +70,10 @@ export function StorageCheckPanel() {
                   {...control}
                   value={marker}
                   maxLength={200}
-                  onChange={(event) => setMarker(event.target.value)}
+                  onChange={(event) => {
+                    setMarker(event.target.value);
+                    setSaved(false);
+                  }}
                 />
               )}
             </Field>

@@ -1,0 +1,132 @@
+import { z } from "zod";
+import type { Citation } from "./citations";
+import { type EssayDocument, isEssayDocument } from "./document";
+
+export const ESSAY_TYPES = [
+  { value: "review", label: "Book review", example: "What stayed with me after rereading a novel?" },
+  { value: "character", label: "Character study", example: "How do two characters respond to betrayal?" },
+  {
+    value: "analysis",
+    label: "Literary analysis",
+    example: "How does one sentence develop a recurring theme?",
+  },
+  { value: "exploratory", label: "Exploratory essay", example: "Can loyalty justify breaking a promise?" },
+  {
+    value: "personal",
+    label: "Personal essay",
+    example: "When did I last change my mind about a friend?",
+  },
+] as const;
+export type EssayType = (typeof ESSAY_TYPES)[number]["value"];
+export const typeLabel = (type: string | null) =>
+  ESSAY_TYPES.find((option) => option.value === type)?.label ?? null;
+
+export const MINI_TARGET = 500;
+/** Enough for a very long essay. Larger requests are refused before they are read. */
+export const MAX_ESSAY_BYTES = 8 * 1024 * 1024;
+
+const essayType = z.enum(ESSAY_TYPES.map((option) => option.value) as [EssayType, ...EssayType[]]);
+const tab = z.string().min(8).max(64);
+
+export const createInput = z.strictObject({
+  title: z.string().max(300).default(""),
+  type: essayType.nullable().default(null),
+  mini: z.boolean().default(false),
+});
+
+export const saveInput = z.strictObject({
+  /** Repeating a save with the same value returns the first result. */
+  operationId: z.string().min(8).max(64),
+  baseRevision: z.int().positive(),
+  tab,
+  title: z.string().max(300),
+  document: z.custom<EssayDocument>(isEssayDocument, "This essay uses a format Essaynauts cannot save."),
+  /** Keep the previous version before a change of editor. */
+  converting: z.boolean().default(false),
+  /** Replace a damaged essay after keeping its bytes. */
+  repair: z.boolean().default(false),
+  action: z.enum(["unlock", "complete", "draft"]).optional(),
+});
+export type SaveInput = z.input<typeof saveInput>;
+
+export const changeInput = z.strictObject({
+  type: essayType.nullable().optional(),
+  mini: z.boolean().optional(),
+  sidebarOpen: z.boolean().optional(),
+});
+
+export const presenceInput = z.strictObject({
+  tab,
+  dirty: z.boolean(),
+  take: z.boolean().default(false),
+  release: z.boolean().default(false),
+});
+export interface Presence {
+  writer: boolean;
+  quitting: boolean;
+  revision: number;
+}
+
+export const citeInput = z.strictObject({
+  noteId: z.string().min(1).max(64),
+  label: z.string().regex(/^[^\s\][^]{1,60}$/),
+  start: z.int().nonnegative().optional(),
+  end: z.int().positive().optional(),
+  /** Point an existing label at a source again. */
+  relink: z.boolean().default(false),
+});
+
+export const deleteInput = z.strictObject({
+  items: z
+    .array(z.strictObject({ id: z.string().max(64), keepCreature: z.boolean() }))
+    .min(1)
+    .max(500),
+});
+
+export const exportInput = z.strictObject({
+  title: z.string().max(300),
+  document: z.custom<EssayDocument>(isEssayDocument, "This essay could not be prepared."),
+});
+
+export const VIEWS = ["active", "archive", "trash"] as const;
+export type EssayView = (typeof VIEWS)[number];
+
+export interface EssaySummary {
+  id: string;
+  title: string;
+  state: "draft" | "complete";
+  type: string | null;
+  wordCount: number;
+  modifiedAt: string;
+  unlocked: boolean;
+}
+
+export interface EssayPage {
+  essays: EssaySummary[];
+  next: string | null;
+}
+
+export interface Essay extends EssaySummary {
+  revision: number;
+  wordTarget: number | null;
+  sidebarOpen: boolean;
+  createdAt: string;
+  place: EssayView;
+  /** The word count needed to unlock or complete now. */
+  minimum: number;
+  citations: Citation[];
+  content:
+    | { status: "ready"; document: EssayDocument }
+    /** Written by a newer version. Readable text is offered and nothing is saved over it. */
+    | { status: "unsupported"; raw: string }
+    | { status: "damaged"; raw: string; fallback: { document: EssayDocument; at: string } | null };
+}
+
+export interface QuoteSummary {
+  id: string;
+  text: string;
+  location: string;
+  book: { id: string; title: string; author: string } | null;
+}
+
+export const displayTitle = (title: string) => title.trim() || "Untitled essay";

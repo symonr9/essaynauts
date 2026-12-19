@@ -127,7 +127,12 @@ describe("LOCAL-03 sessions", () => {
 
   it("stores settings per profile", async () => {
     const other = openTestApp();
-    expect(getSettings(app)).toEqual({ theme: "night", motion: "system", welcomed: false });
+    expect(getSettings(app)).toEqual({
+      theme: "night",
+      motion: "system",
+      completionMinimum: 500,
+      welcomed: false,
+    });
     await browse("PATCH", "/settings", { theme: "day" });
     expect(getSettings(other).theme).toBe("night");
     app.close();
@@ -143,14 +148,14 @@ describe("launcher control", () => {
     (globalThis as { __essaynauts?: Startup }).__essaynauts = startup;
     const path = `/api/control/${action}`;
     const at = Date.now();
-    const nonce = Math.random().toString(16);
+    const nonce = Math.random().toString(16).slice(2);
     const signature = controlClient(LAUNCHER_KEY, 0).sign(`control POST ${path} ${at} ${nonce}`);
     return control(
       new Request(`http://${HOST}${path}`, {
         method: "POST",
         headers: {
           host: HOST,
-          "x-essaynauts-control": `${at}.${nonce.replace(".", "")}.${signature}`,
+          "x-essaynauts-control": `${at}.${nonce}.${signature}`,
           ...headers,
         },
       }),
@@ -159,11 +164,38 @@ describe("launcher control", () => {
     );
   };
 
-  it("refuses unsigned, replayed and browser requests", async () => {
+  it("refuses unsigned and browser requests, and accepts the launcher", async () => {
+    expect((await ask("ready")).status).toBe(200);
     expect((await ask("ready", { "x-essaynauts-control": "1.2.3" })).status).toBe(403);
     expect((await ask("ready", { origin: `http://${HOST}` })).status).toBe(403);
     expect((await ask("ready", { "sec-fetch-site": "same-origin" })).status).toBe(403);
     expect((await ask("ready", { host: "localhost:4100" })).status).toBe(403);
+  });
+
+  it("DESK-02: refuses to stop while a save is held or an editor reports unsaved text", async () => {
+    jest.useFakeTimers({ doNotFake: ["setImmediate", "queueMicrotask"] });
+    try {
+      app.writers.report("essay", "tab-one-1", true);
+      const refused = ask("stop");
+      await jest.advanceTimersByTimeAsync(9_000);
+      expect((await refused).status).toBe(409);
+      expect(await (await refused).json()).toEqual({ stopped: false, reason: "unsaved" });
+      expect(app.writers.quitting).toBe(false);
+
+      app.writers.release("essay", "tab-one-1");
+      let release = () => {};
+      app.faults.hold = new Promise((resolve) => (release = resolve));
+      const held = browse("PUT", "/storage-check", { baseRevision: 0, marker: "held" });
+      await jest.advanceTimersByTimeAsync(10);
+      const busy = ask("stop");
+      await jest.advanceTimersByTimeAsync(9_000);
+      expect(await (await busy).json()).toEqual({ stopped: false, reason: "saving" });
+      app.faults.hold = null;
+      release();
+      expect((await held).status).toBe(200);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("DESK-02: finishes a pending save before it lets the process stop, and refuses later ones", async () => {

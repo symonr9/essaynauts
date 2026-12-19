@@ -432,6 +432,7 @@ namespace Essaynauts
             {
                 busy = false;
                 if (quitWhenStarted) { quitWhenStarted = false; Quit(); return; }
+                if (problem == null && !server.Running) { ServerEnded(); return; }
                 if (problem == null)
                 {
                     ready = true;

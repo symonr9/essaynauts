@@ -1,0 +1,539 @@
+import "server-only";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { gunzipSync, gzipSync } from "node:zlib";
+import type { z } from "zod";
+import { getSettings } from "@/features/settings/server/settings";
+import { effectiveMinimum } from "@/features/settings/shared/settings";
+import type { Db } from "@/server/db/library";
+import {
+  book,
+  creature,
+  essay,
+  essayCitation,
+  essayImage,
+  image,
+  note,
+  recoveryPoint,
+} from "@/server/db/schema";
+import { AppError } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import type { Citation } from "../shared/citations";
+import {
+  countWords,
+  emptyDocument,
+  type EssayDocument,
+  imageNames,
+  isEssayDocument,
+} from "../shared/document";
+import {
+  type changeInput,
+  type citeInput,
+  type createInput,
+  type deleteInput,
+  type Essay,
+  type EssayPage,
+  type EssaySummary,
+  type EssayView,
+  MINI_TARGET,
+  type Presence,
+  type presenceInput,
+  type QuoteSummary,
+  type saveInput,
+} from "../shared/essays";
+import { asDoc } from "../shared/markdown";
+import { removeImageFiles } from "./images";
+
+type Row = typeof essay.$inferSelect;
+
+const PAGE_SIZE = 30;
+const POINT_EVERY_MS = 5 * 60_000;
+const POINT_KEEP_MS = 24 * 60 * 60_000;
+
+const hashOf = (title: string, content: string) =>
+  createHash("sha256").update(title).update("\0").update(content).digest("hex");
+const missing = () => new AppError("not_found", 404, "This essay is not in your library.");
+
+function find(app: App, id: string): Row {
+  const row = app.db
+    .select()
+    .from(essay)
+    .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
+    .get();
+  if (!row) throw missing();
+  return row;
+}
+
+/** An essay in Trash can be restored or removed and nothing else. */
+function findUsable(app: App, id: string): Row {
+  const row = find(app, id);
+  if (row.trashedAt) throw new AppError("in_trash", 409, "This essay is in Trash. Restore it to continue.");
+  return row;
+}
+
+const place = (row: Row): EssayView => (row.trashedAt ? "trash" : row.archivedAt ? "archive" : "active");
+
+function citationsOf(app: App, essayId: string): Citation[] {
+  return app.db
+    .select({
+      id: essayCitation.id,
+      label: essayCitation.label,
+      noteId: essayCitation.noteId,
+      bookId: essayCitation.bookId,
+      text: essayCitation.text,
+      source: essayCitation.source,
+    })
+    .from(essayCitation)
+    .where(eq(essayCitation.essayId, essayId))
+    .all();
+}
+
+function parse(content: string): EssayDocument | null {
+  try {
+    const value: unknown = JSON.parse(content);
+    return isEssayDocument(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function latestFallback(app: App, essayId: string) {
+  const points = app.db
+    .select()
+    .from(recoveryPoint)
+    .where(and(eq(recoveryPoint.essayId, essayId), ne(recoveryPoint.reason, "damaged")))
+    .orderBy(desc(recoveryPoint.revision))
+    .all();
+  for (const point of points) {
+    try {
+      const document = parse(gunzipSync(point.content).toString("utf8"));
+      if (document) return { document, at: point.createdAt };
+    } catch {
+      // An unreadable point is skipped. An older one may still open.
+    }
+  }
+  return null;
+}
+
+function read(app: App, row: Row): Essay["content"] {
+  if (hashOf(row.title, row.content) !== row.contentHash) {
+    return { status: "damaged", raw: row.content, fallback: latestFallback(app, row.id) };
+  }
+  const document = parse(row.content);
+  return document ? { status: "ready", document } : { status: "unsupported", raw: row.content };
+}
+
+const isUnlocked = (app: App, essayId: string) =>
+  app.db
+    .select({ id: creature.id })
+    .from(creature)
+    .where(and(eq(creature.essayId, essayId), isNotNull(creature.unlockedAt)))
+    .get() !== undefined;
+
+function present(app: App, row: Row): Essay {
+  return {
+    id: row.id,
+    title: row.title,
+    state: row.state,
+    type: row.type,
+    wordCount: row.wordCount,
+    modifiedAt: row.modifiedAt,
+    unlocked: isUnlocked(app, row.id),
+    revision: row.revision,
+    wordTarget: row.wordTarget,
+    sidebarOpen: row.sidebarOpen,
+    createdAt: row.createdAt,
+    place: place(row),
+    minimum: effectiveMinimum(getSettings(app).completionMinimum),
+    citations: citationsOf(app, row.id),
+    content: read(app, row),
+  };
+}
+
+export function getEssay(app: App, id: string): Essay {
+  return present(app, findUsable(app, id));
+}
+
+export function listEssays(app: App, view: EssayView, cursor: string | null, search = ""): EssayPage {
+  const [at, id] = cursor?.split("~") ?? [];
+  const inView = {
+    active: and(isNull(essay.trashedAt), isNull(essay.archivedAt)),
+    archive: and(isNull(essay.trashedAt), isNotNull(essay.archivedAt)),
+    trash: isNotNull(essay.trashedAt),
+  }[view];
+  const rows = app.db
+    .select({
+      id: essay.id,
+      title: essay.title,
+      state: essay.state,
+      type: essay.type,
+      wordCount: essay.wordCount,
+      modifiedAt: essay.modifiedAt,
+      unlockedAt: creature.unlockedAt,
+    })
+    .from(essay)
+    .leftJoin(creature, eq(creature.essayId, essay.id))
+    .where(
+      and(
+        eq(essay.ownerId, app.ownerId),
+        inView,
+        search ? sql`instr(lower(${essay.title}), ${search.toLowerCase()}) > 0` : undefined,
+        at && id ? or(lt(essay.modifiedAt, at), and(eq(essay.modifiedAt, at), lt(essay.id, id))) : undefined,
+      ),
+    )
+    .orderBy(desc(essay.modifiedAt), desc(essay.id))
+    .limit(PAGE_SIZE + 1)
+    .all();
+  const essays: EssaySummary[] = rows
+    .slice(0, PAGE_SIZE)
+    .map(({ unlockedAt, ...row }) => ({ ...row, unlocked: unlockedAt !== null }));
+  const last = essays.at(-1);
+  return { essays, next: rows.length > PAGE_SIZE && last ? `${last.modifiedAt}~${last.id}` : null };
+}
+
+/** Create an essay and reserve its one creature in the same commit. */
+export async function createEssay(app: App, input: z.output<typeof createInput>): Promise<Essay> {
+  return app.write((tx) => {
+    const now = app.timestamp();
+    const content = JSON.stringify(emptyDocument());
+    const row: Row = {
+      id: randomUUID(),
+      ownerId: app.ownerId,
+      title: input.title,
+      revision: 1,
+      content,
+      contentHash: hashOf(input.title, content),
+      lastOperation: null,
+      state: "draft",
+      type: input.type,
+      wordTarget: input.mini ? MINI_TARGET : null,
+      wordCount: 0,
+      sidebarOpen: true,
+      createdAt: now,
+      modifiedAt: now,
+      completedAt: null,
+      archivedAt: null,
+      trashedAt: null,
+    };
+    tx.insert(essay).values(row).run();
+    tx.insert(creature)
+      .values({
+        id: randomUUID(),
+        ownerId: app.ownerId,
+        essayId: row.id,
+        seed: randomBytes(16).toString("hex"),
+        reservedAt: now,
+      })
+      .run();
+    return present(app, row);
+  });
+}
+
+function addPoint(app: App, tx: Db, row: Row, reason: "interval" | "conversion" | "damaged") {
+  tx.insert(recoveryPoint)
+    .values({
+      id: randomUUID(),
+      essayId: row.id,
+      revision: row.revision,
+      reason,
+      title: row.title,
+      content: gzipSync(row.content),
+      createdAt: app.timestamp(),
+    })
+    .run();
+}
+
+/** Keep one point per five minutes of writing for a day. The newest point and damaged originals always stay. */
+function maintainPoints(app: App, tx: Db, row: Row) {
+  const now = app.clock.now().getTime();
+  const newest = tx
+    .select({ id: recoveryPoint.id, createdAt: recoveryPoint.createdAt })
+    .from(recoveryPoint)
+    .where(and(eq(recoveryPoint.essayId, row.id), ne(recoveryPoint.reason, "damaged")))
+    .orderBy(desc(recoveryPoint.createdAt), desc(recoveryPoint.revision))
+    .limit(1)
+    .get();
+  if (newest && now - Date.parse(newest.createdAt) < POINT_EVERY_MS) return;
+  addPoint(app, tx, row, "interval");
+  tx.delete(recoveryPoint)
+    .where(
+      and(
+        eq(recoveryPoint.essayId, row.id),
+        ne(recoveryPoint.reason, "damaged"),
+        lt(recoveryPoint.createdAt, new Date(now - POINT_KEEP_MS).toISOString()),
+      ),
+    )
+    .run();
+}
+
+export interface Saved {
+  revision: number;
+  wordCount: number;
+  modifiedAt: string;
+  state: Row["state"];
+  unlocked: boolean;
+}
+
+/**
+ * The only way essay text reaches storage. A requested unlock or completion commits with the text it was
+ * checked against, so neither can refer to words that were not saved.
+ */
+export async function saveEssay(app: App, id: string, input: z.output<typeof saveInput>): Promise<Saved> {
+  const content = JSON.stringify(input.document);
+  const contentHash = hashOf(input.title, content);
+  const images = imageNames(input.document);
+  const doc = asDoc(input.document);
+  return app.write((tx) => {
+    const current = findUsable(app, id);
+    const result = (row: Row): Saved => ({
+      revision: row.revision,
+      wordCount: row.wordCount,
+      modifiedAt: row.modifiedAt,
+      state: row.state,
+      unlocked: isUnlocked(app, id),
+    });
+    if (current.lastOperation === input.operationId) return result(current);
+    if (!app.writers.mayWrite(id, input.tab)) {
+      throw new AppError("not_writer", 409, "This essay is open for writing in another tab.", {
+        revision: current.revision,
+      });
+    }
+    if (current.revision !== input.baseRevision) {
+      throw new AppError("stale_revision", 409, "A newer version of this essay is already saved.", {
+        revision: current.revision,
+      });
+    }
+    const stored = read(app, current);
+    if (stored.status === "unsupported") {
+      throw new AppError(
+        "unsupported_format",
+        409,
+        "A newer version of Essaynauts wrote this essay. It was left unchanged.",
+      );
+    }
+    if (stored.status === "damaged") {
+      if (!input.repair) {
+        throw new AppError("damaged", 409, "The saved copy of this essay is damaged and was left unchanged.");
+      }
+      addPoint(app, tx, current, "damaged");
+    } else if (input.converting) addPoint(app, tx, current, "conversion");
+
+    const now = app.timestamp();
+    const changed = contentHash !== current.contentHash;
+    const labels = new Set(citationsOf(app, id).map((citation) => citation.label.toLowerCase()));
+    const wordCount = countWords(doc, labels);
+    const next: Row = {
+      ...current,
+      title: input.title,
+      content,
+      contentHash,
+      wordCount,
+      lastOperation: input.operationId,
+      revision: current.revision + 1,
+      modifiedAt: changed ? now : current.modifiedAt,
+    };
+    if (input.action === "unlock" || input.action === "complete") {
+      const minimum = effectiveMinimum(getSettings(app).completionMinimum);
+      if (wordCount < minimum) {
+        throw new AppError("below_minimum", 409, `This essay needs ${minimum} words. It has ${wordCount}.`, {
+          wordCount,
+          minimum,
+        });
+      }
+      // The condition makes a repeated request find nothing left to unlock.
+      const bookIds = [
+        ...new Set(citationsOf(app, id).flatMap((citation) => (citation.bookId ? [citation.bookId] : []))),
+      ];
+      const opened = tx
+        .update(creature)
+        .set({ unlockedAt: now, context: JSON.stringify({ v: 1, type: current.type, bookIds, wordCount }) })
+        .where(and(eq(creature.essayId, id), isNull(creature.unlockedAt)))
+        .run();
+      if (opened.changes) app.audit(tx, "creature.unlock", id);
+    }
+    if (input.action === "complete" && current.state !== "complete") {
+      next.state = "complete";
+      next.completedAt = now;
+      app.audit(tx, "essay.complete", id);
+    }
+    if (input.action === "draft" && current.state !== "draft") {
+      next.state = "draft";
+      next.completedAt = null;
+      app.audit(tx, "essay.draft", id);
+    }
+    const { changes } = tx
+      .update(essay)
+      .set(next)
+      .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId), eq(essay.revision, input.baseRevision)))
+      .run();
+    if (changes !== 1) throw missing();
+    if (images.length) {
+      const known = tx
+        .select({ fileName: image.fileName })
+        .from(image)
+        .where(and(eq(image.ownerId, app.ownerId), inArray(image.fileName, images)))
+        .all();
+      for (const { fileName } of known) {
+        tx.insert(essayImage).values({ essayId: id, fileName }).onConflictDoNothing().run();
+      }
+    }
+    if (changed) maintainPoints(app, tx, next);
+    return result(next);
+  });
+}
+
+/** Change an essay's setup. None of these alter its text, revision or last modified time. */
+export async function changeEssay(app: App, id: string, input: z.output<typeof changeInput>) {
+  return app.write((tx) => {
+    const current = findUsable(app, id);
+    const { mini, ...values } = input;
+    tx.update(essay)
+      .set({
+        type: values.type === undefined ? current.type : values.type,
+        sidebarOpen: values.sidebarOpen ?? current.sidebarOpen,
+        wordTarget: mini === undefined ? current.wordTarget : mini ? MINI_TARGET : null,
+      })
+      .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
+      .run();
+    const { type, sidebarOpen, wordTarget } = find(app, id);
+    return { type, sidebarOpen, wordTarget };
+  });
+}
+
+export function reportPresence(app: App, id: string, input: z.output<typeof presenceInput>): Presence {
+  const row = findUsable(app, id);
+  if (input.release) {
+    app.writers.release(id, input.tab);
+    return { writer: false, quitting: app.writers.quitting, revision: row.revision };
+  }
+  const writer = app.writers.report(id, input.tab, input.dirty, input.take);
+  return { writer, quitting: app.writers.quitting, revision: row.revision };
+}
+
+export type Move = "archive" | "unarchive" | "trash" | "restore";
+
+/** Reversible moves. Links, status and the creature stay with the essay. */
+export async function moveEssay(app: App, id: string, move: Move): Promise<{ place: EssayView }> {
+  return app.write((tx) => {
+    const current = move === "restore" ? find(app, id) : findUsable(app, id);
+    const now = app.timestamp();
+    const change = {
+      archive: { archivedAt: current.archivedAt ?? now },
+      unarchive: { archivedAt: null },
+      trash: { trashedAt: now },
+      restore: { trashedAt: null },
+    }[move];
+    tx.update(essay)
+      .set(change)
+      .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
+      .run();
+    app.audit(tx, `essay.${move}`, id);
+    return { place: place({ ...current, ...change }) };
+  });
+}
+
+/** Remove essays from Trash for good. Every listed essay goes, or none do. */
+export async function deleteEssays(app: App, input: z.output<typeof deleteInput>) {
+  const orphans = await app.write((tx) => {
+    for (const { id, keepCreature } of input.items) {
+      const current = find(app, id);
+      if (!current.trashedAt) {
+        throw new AppError("not_in_trash", 409, "Move an essay to Trash before removing it for good.");
+      }
+      const unlocked = isUnlocked(app, id);
+      if (keepCreature && unlocked) {
+        // Keep the day it was found and nothing that points back to the writing.
+        tx.update(creature).set({ essayId: null, context: null }).where(eq(creature.essayId, id)).run();
+      } else tx.delete(creature).where(eq(creature.essayId, id)).run();
+      tx.delete(essay)
+        .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
+        .run();
+      app.audit(tx, "essay.delete", null);
+    }
+    const unused = tx
+      .select({ fileName: image.fileName })
+      .from(image)
+      .leftJoin(essayImage, eq(essayImage.fileName, image.fileName))
+      .where(and(eq(image.ownerId, app.ownerId), isNull(essayImage.essayId)))
+      .all()
+      .map((row) => row.fileName);
+    if (unused.length) tx.delete(image).where(inArray(image.fileName, unused)).run();
+    return unused;
+  });
+  removeImageFiles(app, orphans);
+  app.library.forget();
+  return { removed: input.items.length };
+}
+
+/** "A. Vale, The Orchard Gate, p. 17." Uses only what the reader recorded. */
+export function describeSource(source: { title: string; author: string } | null, location: string): string {
+  const parts = [source?.author, source?.title, location].map((part) => part?.trim()).filter(Boolean);
+  return parts.length ? `${parts.join(", ").replace(/\.$/, "")}.` : "Source not recorded.";
+}
+
+/** Verify the selected words against the saved Quote and remember exactly what was cited. */
+export async function citeQuote(app: App, id: string, input: z.output<typeof citeInput>): Promise<Citation> {
+  return app.write((tx) => {
+    findUsable(app, id);
+    const found = tx
+      .select({ note, book })
+      .from(note)
+      .leftJoin(book, eq(note.bookId, book.id))
+      .where(and(eq(note.id, input.noteId), eq(note.ownerId, app.ownerId), eq(note.kind, "quote")))
+      .get();
+    if (!found) throw new AppError("not_found", 404, "That Quote is not in your library.");
+    const start = input.start ?? 0;
+    const end = input.end ?? found.note.text.length;
+    const text = found.note.text.slice(start, end);
+    if (end > found.note.text.length || !text.trim()) {
+      throw new AppError("invalid_input", 400, "Select some words from the Quote.");
+    }
+    const existing = tx
+      .select()
+      .from(essayCitation)
+      .where(
+        and(eq(essayCitation.essayId, id), eq(sql`lower(${essayCitation.label})`, input.label.toLowerCase())),
+      )
+      .get();
+    if (existing && !input.relink) {
+      throw new AppError("label_taken", 409, "That reference name is already used in this essay.");
+    }
+    const row = {
+      id: existing?.id ?? randomUUID(),
+      essayId: id,
+      label: existing?.label ?? input.label,
+      noteId: found.note.id,
+      noteRevision: found.note.revision,
+      bookId: found.note.bookId,
+      start,
+      end,
+      text,
+      source: describeSource(found.book, found.note.location),
+      createdAt: app.timestamp(),
+    };
+    tx.insert(essayCitation).values(row).onConflictDoUpdate({ target: essayCitation.id, set: row }).run();
+    return {
+      id: row.id,
+      label: row.label,
+      noteId: row.noteId,
+      bookId: row.bookId,
+      text: row.text,
+      source: row.source,
+    };
+  });
+}
+
+export function listQuotes(app: App): QuoteSummary[] {
+  return app.db
+    .select({ id: note.id, text: note.text, location: note.location, book })
+    .from(note)
+    .leftJoin(book, eq(note.bookId, book.id))
+    .where(and(eq(note.ownerId, app.ownerId), eq(note.kind, "quote")))
+    .orderBy(desc(note.updatedAt))
+    .limit(PAGE_SIZE)
+    .all()
+    .map((row) => ({
+      ...row,
+      book: row.book && { id: row.book.id, title: row.book.title, author: row.book.author },
+    }));
+}
