@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { messageOf } from "@/ui/api";
-import { ChoiceGroup, Message } from "@/ui/controls";
-import type { SettingsChange } from "../shared/settings";
+import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
+import { effectiveMinimum, LOWEST_MINIMUM, type SettingsChange } from "../shared/settings";
 import { useSettings } from "./settings-context";
 
 export function SettingsPage() {
   const { settings, change } = useSettings();
   const [result, setResult] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [minimum, setMinimum] = useState(String(settings.completionMinimum));
+  const entered = /^\d{1,6}$/.test(minimum) ? Number(minimum) : null;
   const save = async (next: SettingsChange) => {
     setResult(null);
     try {
@@ -44,8 +46,39 @@ export function SettingsPage() {
             { value: "paused", label: "Paused", hint: "Stops ongoing decoration." },
           ]}
         />
-        {result && <Message tone={result.tone}>{result.text}</Message>}
       </section>
+      <section className="panel stack" aria-labelledby="completion">
+        <h2 id="completion">Finishing an essay</h2>
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (entered !== null) void save({ completionMinimum: entered });
+          }}
+        >
+          <Field
+            label="Words needed to unlock Fauna or mark an essay complete"
+            hint={`The lowest possible is ${LOWEST_MINIMUM}. Essays already complete stay complete.`}
+            error={entered === null ? "Enter a whole number." : null}
+          >
+            {(control) => (
+              <input
+                {...control}
+                inputMode="numeric"
+                value={minimum}
+                onChange={(event) => setMinimum(event.target.value)}
+              />
+            )}
+          </Field>
+          {entered !== null && entered < LOWEST_MINIMUM && (
+            <p className="small">Essaynauts will use {effectiveMinimum(entered)} words.</p>
+          )}
+          <div>
+            <Button type="submit">Save the minimum</Button>
+          </div>
+        </form>
+      </section>
+      {result && <Message tone={result.tone}>{result.text}</Message>}
     </>
   );
 }

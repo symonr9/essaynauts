@@ -22,6 +22,12 @@ export function Home() {
         </h1>
         <p className="quiet">Your library stays on this device and works without a connection.</p>
         <div className="row">
+          <Link className="button" data-kind="primary" href="/essays/new">
+            Start a blank essay
+          </Link>
+          <Link className="button" href="/essays">
+            Open my essays
+          </Link>
           <Link className="button" href="/welcome">
             Take the tour again
           </Link>

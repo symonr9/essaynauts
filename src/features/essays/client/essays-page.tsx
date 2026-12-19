@@ -1,0 +1,307 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { api, messageOf } from "@/ui/api";
+import { Button, Dialog, Message, Tabs } from "@/ui/controls";
+import { Loaded } from "@/ui/loaded";
+import { useResource } from "@/ui/use-resource";
+import {
+  displayTitle,
+  type Essay,
+  type EssayPage,
+  type EssaySummary,
+  type EssayView,
+  ESSAY_TYPES,
+  typeLabel,
+} from "../shared/essays";
+
+const EMPTY: Record<EssayView, string> = {
+  active: "Your essays will appear here. Start with a blank page.",
+  archive: "Archived essays keep their status and links.",
+  trash: "Trash is empty.",
+};
+
+export function EssaysPage() {
+  const [view, setView] = useState<EssayView>("active");
+  const [starting, setStarting] = useState(false);
+  return (
+    <>
+      <div className="row row-between">
+        <h1>My essays</h1>
+        <div className="row">
+          <Button onClick={() => setStarting(true)}>Choose a type</Button>
+          <Link className="button" data-kind="primary" href="/essays/new">
+            New essay
+          </Link>
+        </div>
+      </div>
+      <Tabs
+        label="Essays"
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "active", label: "Essays" },
+          { value: "archive", label: "Archive" },
+          { value: "trash", label: "Trash" },
+        ]}
+      >
+        <EssayList key={view} view={view} />
+      </Tabs>
+      <StartDialog open={starting} onClose={() => setStarting(false)} />
+    </>
+  );
+}
+
+function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [type, setType] = useState("");
+  const [mini, setMini] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const start = async () => {
+    try {
+      const essay = await api<Essay>("POST", "/essays", { type: type || null, mini });
+      router.push(`/essays/${essay.id}`);
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <Dialog title="New essay" open={open} onClose={onClose}>
+      <fieldset className="stack-tight">
+        <legend className="visually-hidden">Essay type</legend>
+        {[{ value: "", label: "No type", example: "Begin with an empty page." }, ...ESSAY_TYPES].map(
+          (option) => (
+            <label key={option.value} className="choice">
+              <input
+                type="radio"
+                name="essay-type"
+                checked={type === option.value}
+                onChange={() => setType(option.value)}
+              />
+              <span>
+                <strong>{option.label}</strong> <span className="small quiet">{option.example}</span>
+              </span>
+            </label>
+          ),
+        )}
+      </fieldset>
+      <label className="choice">
+        <input type="checkbox" checked={mini} onChange={(event) => setMini(event.target.checked)} />
+        <span>
+          <strong>Mini-essay</strong>{" "}
+          <span className="small quiet">Aim for 500 words. You can write more or remove the target.</span>
+        </span>
+      </label>
+      {error && <Message tone="bad">{error}</Message>}
+      <div className="row">
+        <Button kind="primary" onClick={() => void start()}>
+          Start writing
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+function EssayList({ view }: { view: EssayView }) {
+  const [after, setAfter] = useState<string[]>([]);
+  const cursor = after.at(-1);
+  const page = useResource<EssayPage>(
+    `/essays?view=${view}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<EssaySummary[] | null>(null);
+  const move = async (essay: EssaySummary, name: string, done: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await api("POST", `/essays/${essay.id}/move/${name}`);
+      setNotice(`${displayTitle(essay.title)} ${done}`);
+      await page.reload();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  const actions = (essay: EssaySummary) => {
+    const name = displayTitle(essay.title);
+    const button = (label: string, run: () => void, danger = false) => (
+      <Button key={label} kind={danger ? "danger" : undefined} aria-label={`${label}: ${name}`} onClick={run}>
+        {label}
+      </Button>
+    );
+    const trash = () => button("Move to Trash", () => void move(essay, "trash", "is in Trash."));
+    if (view === "active")
+      return [button("Archive", () => void move(essay, "archive", "is archived.")), trash()];
+    if (view === "archive") {
+      return [button("Unarchive", () => void move(essay, "unarchive", "is back with your essays.")), trash()];
+    }
+    return [
+      button("Restore", () => void move(essay, "restore", "is restored.")),
+      button("Delete forever", () => setRemoving([essay]), true),
+    ];
+  };
+  return (
+    <>
+      {error && <Message tone="bad">{error}</Message>}
+      {notice && <Message tone="good">{notice}</Message>}
+      <Loaded resource={page} what="essays">
+        {({ essays, next }) => (
+          <>
+            {essays.length === 0 && <p className="empty quiet">{EMPTY[view]}</p>}
+            {view === "trash" && essays.length > 0 && (
+              <div>
+                <Button kind="danger" onClick={() => setRemoving(essays)}>
+                  Delete all {essays.length} shown
+                </Button>
+              </div>
+            )}
+            <ul className="stack-tight">
+              {essays.map((essay) => (
+                <li key={essay.id} className="card row row-between">
+                  <div className="grow">
+                    <h2 className="serif">
+                      {view === "trash" ? (
+                        displayTitle(essay.title)
+                      ) : (
+                        <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
+                      )}
+                    </h2>
+                    <p className="small quiet">
+                      {[
+                        essay.state === "complete" ? "Complete" : "Draft",
+                        typeLabel(essay.type),
+                        `${essay.wordCount} ${essay.wordCount === 1 ? "word" : "words"}`,
+                        `Changed ${new Date(essay.modifiedAt).toLocaleDateString()}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                  <div className="row">{actions(essay)}</div>
+                </li>
+              ))}
+            </ul>
+            <div className="row">
+              {after.length > 0 && <Button onClick={() => setAfter(after.slice(0, -1))}>Newer</Button>}
+              {next && <Button onClick={() => setAfter([...after, next])}>Older</Button>}
+            </div>
+          </>
+        )}
+      </Loaded>
+      <DeleteDialog
+        essays={removing}
+        onClose={() => setRemoving(null)}
+        onDone={async (count) => {
+          setRemoving(null);
+          setNotice(`${count} ${count === 1 ? "essay was" : "essays were"} deleted.`);
+          await page.reload();
+        }}
+      />
+    </>
+  );
+}
+
+interface DeleteProps {
+  essays: EssaySummary[] | null;
+  onClose: () => void;
+  onDone: (count: number) => Promise<void>;
+}
+
+function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
+  const [keep, setKeep] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
+  const creatures = (essays ?? []).filter((essay) => essay.unlocked);
+  const undecided = creatures.some((essay) => keep[essay.id] === undefined);
+  const remove = async () => {
+    setError(null);
+    try {
+      const items = essays!.map(({ id }) => ({ id, keepCreature: keep[id] ?? false }));
+      await api("POST", "/trash/delete", { items });
+      await onDone(items.length);
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <Dialog title="Delete forever" open={essays !== null} onClose={onClose}>
+      <p>
+        This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
+        uses. Files you downloaded, and library copies made before an upgrade, are not changed.
+      </p>
+      <ul className="stack-tight">
+        {essays?.map((essay) => (
+          <li key={essay.id}>
+            <strong>{displayTitle(essay.title)}</strong>
+            {essay.unlocked && (
+              <fieldset className="row">
+                <legend className="small">Its Fauna</legend>
+                {[true, false].map((value) => (
+                  <label key={String(value)} className="row">
+                    <input
+                      type="radio"
+                      name={`creature-${essay.id}`}
+                      checked={keep[essay.id] === value}
+                      onChange={() => setKeep({ ...keep, [essay.id]: value })}
+                    />
+                    {value ? "Keep in the Field Journal" : "Remove it too"}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+          </li>
+        ))}
+      </ul>
+      {undecided && <p className="small quiet">Choose what happens to each Fauna first.</p>}
+      {error && <Message tone="bad">{error}</Message>}
+      <div className="row">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          kind="danger"
+          aria-disabled={undecided}
+          onClick={() => {
+            if (!undecided) void remove();
+          }}
+        >
+          Delete forever
+        </Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Opens a blank essay at once. Used by the tray, the tour and the New essay button. */
+export function NewEssay() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
+  const start = async () => {
+    setError(null);
+    try {
+      const essay = await api<Essay>("POST", "/essays", {});
+      router.replace(`/essays/${essay.id}`);
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  useEffect(() => {
+    // React may run this twice in development. One visit makes one essay.
+    if (started.current) return;
+    started.current = true;
+    void start();
+  });
+  return error ? (
+    <Message tone="bad">
+      <p>{error}</p>
+      <div>
+        <Button onClick={() => void start()}>Retry</Button>
+      </div>
+    </Message>
+  ) : (
+    <p role="status" className="quiet">
+      Opening a blank page…
+    </p>
+  );
+}

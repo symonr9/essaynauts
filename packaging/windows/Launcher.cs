@@ -398,6 +398,7 @@ namespace Essaynauts
             IntPtr handle = ui.Handle;
             Add("&Open Essaynauts", delegate { Open("/"); }).Font = new Font(menu.Font, FontStyle.Bold);
             Add("Open &data folder", delegate { OpenDataFolder(); });
+            Add("&New essay", delegate { Open("/essays/new"); });
             Add("&Settings", delegate { Open("/settings"); });
             Add("Check for &updates", delegate { ExplainUpdates(); });
             menu.Items.Add(new ToolStripSeparator());

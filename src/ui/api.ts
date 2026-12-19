@@ -22,8 +22,12 @@ const OFFLINE = new ApiError(
   "Essaynauts is not running. Open it again from its shortcut, then retry.",
 );
 
-/** Call the local server. Every failure becomes an ApiError whose message is safe to show. */
-export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request(
+  method: string,
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
   const raw = body instanceof Blob;
   let response: Response;
   try {
@@ -41,19 +45,34 @@ export async function api<T>(method: string, path: string, body?: unknown, signa
     if (signal?.aborted) throw error;
     throw OFFLINE;
   }
+  if (response.ok) return response;
   const data = (await response.json().catch(() => null)) as {
     error?: { code: string; message: string; details?: Record<string, unknown> };
   } | null;
-  if (!response.ok) {
-    const failure = data?.error;
-    throw new ApiError(
-      failure?.code ?? "unexpected",
-      response.status,
-      failure?.message ?? "Something went wrong. Retry.",
-      failure?.details,
-    );
-  }
-  return data as T;
+  throw new ApiError(
+    data?.error?.code ?? "unexpected",
+    response.status,
+    data?.error?.message ?? "Something went wrong. Retry.",
+    data?.error?.details,
+  );
+}
+
+/** Call the local server. Every failure becomes an ApiError whose message is safe to show. */
+export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  return (await (await request(method, path, body, signal)).json()) as T;
+}
+
+export const apiFile = async (method: string, path: string, body?: unknown): Promise<Blob> =>
+  (await request(method, path, body)).blob();
+
+/** Send a last message while the page closes. Nothing waits for the answer. */
+export function apiBeacon(path: string, body: unknown): void {
+  void fetch(`/api${path}`, {
+    method: "POST",
+    keepalive: true,
+    headers: { ...sessionKey(), "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => {});
 }
 
 export const messageOf = (error: unknown): string =>
