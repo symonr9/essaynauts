@@ -14,6 +14,8 @@ Accept formatted paste from Word and websites. Preserve supported structure, str
 
 ## Conversion experiment
 
+A working version runs on synthetic essays. See the [stored format and counting rules](../phase-1/stage-1b.md#stored-format). It awaits maintainer review.
+
 Try a versioned document envelope with a single active representation per revision. In source mode autosave the exact text, including unfinished syntax. Keep the last good parse available for recovery. On switching, verify the latest revision, document structure, references and selection. A delayed parse must never replace later edits. Warn before lossy conversion. Let the writer remain in source, fix the problem or export the original. Do not maintain two independently editable copies.
 
 Try this portable reference in a synthetic essay.

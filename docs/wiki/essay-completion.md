@@ -8,4 +8,4 @@ The silhouette and early unlock are required. Showing the name after the first s
 
 ## Evidence and status
 
-[0035](../decisions/0035-essay-completion.md) sets eligibility. [0042](../decisions/0042-personal-worlds.md) revises the former completion-only rule. [ED-07](../test-suites/01-private-writing.md) and [BW-14](../test-suites/05-book-worlds.md) are planned checks. Recheck if thresholds or discovery timing change.
+[0035](../decisions/0035-essay-completion.md) sets eligibility. [0042](../decisions/0042-personal-worlds.md) revises the former completion-only rule. [ED-07](../test-suites/01-private-writing.md) passes on synthetic essays, including repeated unlocks and the 100-word floor. [BW-14](../test-suites/05-book-worlds.md) is planned. Recheck if thresholds or discovery timing change.

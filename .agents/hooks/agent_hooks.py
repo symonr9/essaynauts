@@ -31,7 +31,7 @@ SKIPS_GUARD = re.compile(r"\s--no-verify\b")
 SHORT_SKIP = re.compile(r"\s-[aeopqsvz]*n")
 
 INSTRUCTIONS = """Essaynauts session checklist. AGENTS.md is the full contract.
-- Phase 1 work starts at docs/phase-1/stage-1a.md. Use its definition of done and status words.
+- Phase 1 work continues at docs/phase-1/stage-1b.md. Use the definition of done and status words in stage-1a.md.
 - Use the matching skill in .agents/skills before starting. modern-web-guidance comes before any HTML, CSS or client code,
   stride-threat-modelling before a trust boundary change, vercel-react-best-practices before React and playwright-cli before
   browser tests.

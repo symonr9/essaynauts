@@ -6,17 +6,17 @@ Suppose the writer saves "April", changes it to "May" and the write fails. Expor
 
 ## Can I browse every autosave?
 
-Phase 1 keeps internal recovery data without a version history screen. If you type “June” while “May” is being saved, the confirmation for “May” cannot certify “June”. [Decision 0015](../decisions/0015-revision-storage.md) sets a recovery point every five active minutes and before a risky conversion. Keep a rolling 24 hours of recovery points and protect the latest committed draft and required references. The [local recovery plan](../phase-1/README.md#local-recovery) covers tests for interrupted conversions, full disks and overlapping edits. [SAVE-01](../test-suites/01-private-writing.md) is the planned regression check. Use [Trash](../decisions/0040-trash.md) to restore a removed essay or Note.
+Phase 1 keeps internal recovery data without a version history screen. If you type “June” while “May” is being saved, the confirmation for “May” cannot certify “June”. [Decision 0015](../decisions/0015-revision-storage.md) sets a recovery point every five active minutes and before a risky conversion. Keep a rolling 24 hours of recovery points and protect the latest committed draft and required references. The [local recovery plan](../phase-1/README.md#local-recovery) covers tests for interrupted conversions, full disks and overlapping edits. [SAVE-01](../test-suites/01-private-writing.md) is checked on synthetic essays. Use [Trash](../decisions/0040-trash.md) to restore a removed essay or Note.
 
 ## What if I open the essay twice?
 
-The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. These are Phase 1 requirements awaiting [SAVE-02](../test-suites/01-private-writing.md).
+The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. [SAVE-02](../test-suites/01-private-writing.md) passes for two tabs, a stale save and a damaged essay. Filling a real disk is untested.
 
 ## Where does the draft live?
 
 In Phase 1 the browser talks to Next.js on the same computer. The server uses Drizzle to write a SQLite file in the reader's application data directory. Closing the browser or clearing its data must leave committed drafts intact. Clearing a profile on disk or losing the device can still destroy the only copy.
 
-For example, after a confirmed edit, quit the local server, clear browser data and restart Essaynauts offline. The same document and revision should reopen. An aborted transaction should leave that revision unchanged. The same revision should also survive if the server is forced to stop right after the confirmation. [W-01](../test-suites/01-private-writing.md#first-milestone-smoke-test) plans both checks. Sudden power loss is a separate risk with no planned check yet.
+For example, after a confirmed edit, quit the local server, clear browser data and restart Essaynauts offline. The same document and revision should reopen. An aborted transaction should leave that revision unchanged. The same revision should also survive if the server is forced to stop right after the confirmation. [W-01](../test-suites/01-private-writing.md#first-milestone-smoke-test) covers both. Forced stops pass on a development computer. Clearing browser data and quitting the installed app have not been repeated with an essay. Sudden power loss is a separate risk with no planned check yet.
 
 ## Could the same editor run on Netlify?
 
@@ -24,4 +24,4 @@ Yes, as a future option. The editor and writing rules can be shared. A hosted ed
 
 ## Evidence and status
 
-[Decision 0001](../decisions/0001-local-saves.md) sets the requirement. [ED-01, W-01 and W-02](../test-suites/01-private-writing.md#first-milestone-smoke-test) are planned checks. [Decision 0034](../decisions/0034-local-desktop.md) requires reopening the installed application independently of browser data. [Decision 0037](../decisions/0037-local-nextjs-sqlite.md) selects the local stack. LOCAL-01 and LOCAL-02 cover access and migration failures. Recheck this page if the storage engine, hosting plan or save acknowledgment changes. No editor run is claimed.
+[Decision 0001](../decisions/0001-local-saves.md) sets the requirement. [ED-01, W-01 and W-02](../test-suites/01-private-writing.md#first-milestone-smoke-test) have automated checks in `tests/browser/writing.spec.ts` and `tests/unit/essays.test.ts`. The citation part of ED-01 is still open. [Decision 0034](../decisions/0034-local-desktop.md) requires reopening the installed application independently of browser data. [Decision 0037](../decisions/0037-local-nextjs-sqlite.md) selects the local stack. LOCAL-01 and LOCAL-02 cover access and migration failures. Recheck this page if the storage engine, hosting plan or save acknowledgment changes. See the [current results](../phase-1/stage-1b.md#state-of-each-task).
