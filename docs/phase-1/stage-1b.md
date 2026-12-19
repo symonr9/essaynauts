@@ -55,4 +55,4 @@ Both views use the same count. Quotations, headings, tables, code and footnotes 
 - Permanent deletion overwrites the text in the library file. Copies made before an upgrade and files already downloaded are not changed.
 - A remote image is never requested. The writer attaches a file to replace it.
 - Safari takes focus in the middle of an editor command. Changing the document at that moment crashes the page. The footnote cases in `writing.spec.ts` cover this, so run them in WebKit after changing the editor.
-- Results come from one Windows 11 development computer. The writing checks pass there in Chromium and WebKit. Firefox does not start on it, so Firefox results come only from CI. Two WebKit keyboard checks for the skip link fail on Windows.
+- Results come from one Windows 11 development computer. The writing checks pass there in Chromium and WebKit. Firefox does not start on it, so Firefox results come only from CI. The paste check supplies its own clipboard data, so also paste from a real page in Firefox. Two WebKit keyboard checks for the skip link fail on Windows.

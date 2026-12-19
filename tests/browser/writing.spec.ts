@@ -53,7 +53,15 @@ test("W-02 and SAVE-01: a failed save keeps the text open, downloadable and unco
   await expect(body(page)).toContainText("April May");
   expect((await server.control("stop")).status).toBe(409);
   await server.fault("clear");
-  await page.getByRole("button", { name: "Retry" }).click();
+  // The refused Quit asks the tab to save once more. That save may succeed before Retry is needed.
+  const status = page.locator(".save-status");
+  await expect(status).toHaveText(/^(Not saved|Saved on this device)$/);
+  if ((await status.innerText()) === "Not saved") {
+    await page
+      .getByRole("button", { name: "Retry" })
+      .click({ timeout: 3000 })
+      .catch(() => {});
+  }
   await saved(page);
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   await page.getByRole("link", { name: "April" }).click();
@@ -168,10 +176,13 @@ test("AUTO-06 and ED-08: pasted pages keep structure and lose scripts and tracke
       `<h2>Títle</h2><p onclick="x()">שלום <b>bold</b> <a href="https://example.test/a?utm_source=x&id=1">link</a></p>
        <script>window.ran = true</script><img src="https://example.test/pixel.gif" width="1" height="1">`,
     );
-    element.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-    );
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+    // Firefox ignores clipboard data given to the constructor.
+    Object.defineProperty(event, "clipboardData", { value: data });
+    element.dispatchEvent(event);
   });
+  await saved(page);
+  await expect(body(page).getByRole("heading", { name: "Títle" })).toBeVisible();
   await saved(page);
   const { text } = await downloaded(page);
   expect(text).toContain("## Títle");
