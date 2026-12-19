@@ -17,6 +17,7 @@ For an overview of the planned reading and writing experience, start with the [p
 | Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
+| Review roles | [Agent crew](../.agents/crew/README.md) and [optional local setup](../.agents/crew/setup.md) |
 
 ## Review the first milestone
 

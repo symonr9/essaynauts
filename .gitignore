@@ -58,6 +58,7 @@ id_ed25519
 next-env.d.ts
 
 # Locally installed agent skills
+/.agents/local/
 /.agents/skills/playwright-cli/
 /.agents/skills/stride-threat-modelling/
 /.agents/skills/supabase-postgres-best-practices/

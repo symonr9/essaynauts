@@ -8,6 +8,10 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 ## Engineering
 
+### Can I personalize a reviewer without sharing the name?
+
+Yes. Follow [local setup](../../.agents/crew/setup.md) in private chat. Keep the profile out of Git and write shared reports from the neutral evidence. [Decision 0036](../decisions/0036-agent-crew.md) explains the limits. The [crew tests](../../tests/test_crew.py) check the ignore rule and provider entries. They cannot check what a model sends or repeats. Recheck before sharing and when provider settings change.
+
 - [When is a draft saved on this device?](local-saves.md) explains why export and reopen can differ after a failed save.
 
 ### Can I push straight to main?

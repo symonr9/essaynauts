@@ -37,6 +37,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0031. Main branch protection](0031-main-protection.md) | Accepted | Who can push directly and when does CI gate a change? |
 | [0032. Notes and Essays](0032-notes-and-essays.md) | Accepted | How do readers connect writing without maintaining a separate wiki? |
 | [0033. Flora and Fauna](0033-flora-and-fauna.md) | Accepted | How do reading and essay completion create discoveries? |
+| [0036. Agent crew](0036-agent-crew.md) | Accepted | How do assistants share review roles while keeping preferences local? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
 
