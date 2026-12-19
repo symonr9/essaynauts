@@ -57,7 +57,7 @@ function ThemeButton() {
 export function Shell({ profileLabel, children }: { profileLabel: string | null; children: ReactNode }) {
   return (
     <div className="shell">
-      <a className="button visually-hidden" href="#content">
+      <a className="button skip" href="#content">
         Skip to content
       </a>
       <header className="rail">

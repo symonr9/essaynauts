@@ -90,7 +90,8 @@ export function authorize(request: Request, host: string, sessions: App["session
   const origin = request.headers.get("origin");
   const safe = request.method === "GET" || request.method === "HEAD";
   if (origin ? origin !== `http://${host}` : !safe) throw denied("wrong_origin");
-  if (!sessions.isActive(readCookie(request.headers.get("cookie"), sessions.cookie))) {
+  const session = readCookie(request.headers.get("cookie"), sessions.cookie);
+  if (!sessions.allowsData(session, request.headers.get("x-essaynauts-key"))) {
     throw new AppError("no_session", 401, "This tab is no longer connected. Open Essaynauts from the tray.");
   }
 }

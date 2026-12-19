@@ -100,6 +100,6 @@ Checked on a Windows 11 development computer with Node.js 24.22.3 and Playwright
 | P1A-011 | Needs human | `foundation.spec.ts` checks keyboard use, contrast, narrow widths and reduced motion in both themes. Open the tour and Settings with a screen reader. Each page and choice should be announced with its state. |
 | P1A-012 | Needs human | [Launcher checks](../decisions/0050-windows-package.md#verification) pass. Reach each tray action with Windows+B, the arrow keys and Enter. |
 | P1A-013, 014 | Needs human | `npm run package:test` passes on the development computer. Repeat the install, save, quit and upgrade on clean Windows with networking off. |
-| P1A-015 | In progress | Independent reviews of security, reliability and the interface. |
+| P1A-015 | In progress | Separate security, reliability and interface reviews of `b7734ff` found 27 issues. Those that could expose or lose work now have regression checks. A fresh review of the fixes follows. |
 
 New essay is hidden from the tray until 1B. The first 1B task is B01.

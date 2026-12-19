@@ -30,7 +30,7 @@ namespace Essaynauts
         {
             bool quit = Array.IndexOf(args, "--quit") >= 0;
             string install = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            string data = Environment.GetEnvironmentVariable("ESSAYNAUTS_DATA_ROOT");
+            string data = Checks.DataRoot;
             if (string.IsNullOrEmpty(data))
                 data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Essaynauts", "library");
 
@@ -59,12 +59,19 @@ namespace Essaynauts
                     if (quit) return 0;
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
+                    bool reopen;
                     using (Tray tray = new Tray(new Server(install, data, PreferredPort), data, openAgain, quitRequest))
+                    {
                         Application.Run(tray);
-                    return 0;
+                        reopen = tray.OpenRequested || openAgain.WaitOne(0);
+                    }
+                    if (!reopen) return 0;
                 }
                 finally { running.ReleaseMutex(); }
             }
+            // The reader opened Essaynauts again while it was closing.
+            Process.Start(Assembly.GetExecutingAssembly().Location);
+            return 0;
         }
     }
 
@@ -88,12 +95,24 @@ namespace Essaynauts
         }
     }
 
+    /// <summary>Settings for the separate test installer. The released launcher is compiled without them.</summary>
+    static class Checks
+    {
+#if CHECKS
+        public static readonly string DataRoot = Environment.GetEnvironmentVariable("ESSAYNAUTS_DATA_ROOT");
+        public static readonly string TraceFile = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_TRACE");
+#else
+        public static readonly string DataRoot = null;
+        public static readonly string TraceFile = null;
+#endif
+    }
+
     /// <summary>
     /// Replaces the browser and message boxes with a text file while an automated check drives the launcher.
     /// </summary>
     static class Trace
     {
-        static readonly string Target = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_TRACE");
+        static readonly string Target = Checks.TraceFile;
         public static bool Active { get { return !string.IsNullOrEmpty(Target); } }
         public static void Write(string kind, string text)
         {
@@ -130,8 +149,10 @@ namespace Essaynauts
         /// <summary>Start and wait until the listener proves it is this server. Returns null, or what went wrong.</summary>
         public string Start()
         {
-            string node = Path.Combine(install, "runtime", "node.exe");
-            string script = Path.Combine(install, "app", "server.js");
+            // Each version has its own folder, so an interrupted upgrade leaves the earlier one able to run.
+            string program = Path.Combine(install, "versions", Application.ProductVersion);
+            string node = Path.Combine(program, "runtime", "node.exe");
+            string script = Path.Combine(program, "app", "start.cjs");
             if (!File.Exists(node) || !File.Exists(script))
                 return "Some application files are missing. Run the Essaynauts installer again. Your library is kept.";
             for (int attempt = 0; attempt < 3; attempt++)
@@ -161,7 +182,7 @@ namespace Essaynauts
         Process Launch(string node, string script)
         {
             ProcessStartInfo info = new ProcessStartInfo(node, "\"" + script + "\"");
-            info.WorkingDirectory = Path.Combine(install, "app");
+            info.WorkingDirectory = Path.GetDirectoryName(script);
             info.UseShellExecute = false;
             info.CreateNoWindow = true;
             info.RedirectStandardOutput = true;
@@ -210,6 +231,11 @@ namespace Essaynauts
             listener.Start();
             try { return ((IPEndPoint)listener.LocalEndpoint).Port; }
             finally { listener.Stop(); }
+        }
+
+        public bool Running
+        {
+            get { lock (gate) return process != null && !process.HasExited; }
         }
 
         public StopResult Stop()
@@ -359,6 +385,10 @@ namespace Essaynauts
         readonly RegisteredWaitHandle quitWait;
         bool ready;
         bool busy;
+        bool quitWhenStarted;
+
+        /// <summary>Someone asked for a page while the server was starting or stopping.</summary>
+        public bool OpenRequested { get; private set; }
 
         public Tray(Server server, string data, WaitHandle openAgain, WaitHandle quitRequest)
         {
@@ -401,6 +431,7 @@ namespace Essaynauts
             Background(server.Start, delegate(string problem)
             {
                 busy = false;
+                if (quitWhenStarted) { quitWhenStarted = false; Quit(); return; }
                 if (problem == null)
                 {
                     ready = true;
@@ -424,8 +455,12 @@ namespace Essaynauts
 
         void Open(string page)
         {
-            // A request that arrives during start is answered when the server is ready.
-            if (!ready) return;
+            if (!ready)
+            {
+                OpenRequested = true;
+                return;
+            }
+            OpenRequested = false;
             Show(server.Address(page), "browser");
         }
 
@@ -467,8 +502,11 @@ namespace Essaynauts
 
         void Quit()
         {
-            if (busy) return;
+            // Stopping a server that is still opening its library could interrupt an upgrade, so wait for it.
+            if (busy) { quitWhenStarted = true; return; }
             busy = true;
+            ready = false;
+            OpenRequested = false;
             icon.Text = "Essaynauts is closing";
             Background(server.Stop, delegate(StopResult result)
             {
@@ -478,6 +516,9 @@ namespace Essaynauts
                     : "Essaynauts is not answering.";
                 DialogResult answer = AskBeforeLosing(problem);
                 busy = false;
+                quitWhenStarted = false;
+                if (!server.Running) { ServerEnded(); return; }
+                ready = true;
                 icon.Text = "Essaynauts";
                 if (answer == DialogResult.Retry) Quit();
                 else if (answer == DialogResult.Ignore) { server.Kill(); Leave(); }
@@ -485,9 +526,15 @@ namespace Essaynauts
             });
         }
 
+        /// <summary>Another program can still cancel sign-out, so report the stop if this launcher is still here.</summary>
         void WindowsIsClosing(object sender, SessionEndingEventArgs e)
         {
-            server.Stop();
+            if (server.Stop() != StopResult.Stopped) return;
+            System.Windows.Forms.Timer later = new System.Windows.Forms.Timer();
+            later.Interval = 30000;
+            later.Tick += delegate { later.Dispose(); if (!busy) { icon.Text = "Essaynauts"; StartServer(false); } };
+            later.Start();
+            ready = false;
         }
 
         DialogResult Ask(string text, string title, MessageBoxButtons buttons)

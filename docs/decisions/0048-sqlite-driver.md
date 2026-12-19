@@ -10,7 +10,9 @@ The server needs one SQLite driver that works with Drizzle, the pinned Node.js r
 
 Use `better-sqlite3`. Open every library in write-ahead mode with `synchronous = FULL` so a confirmed save has reached the disk. Run one server process per library and hold an exclusive lock on the profile. The operating system releases that lock when the process ends, so a crash leaves nothing to clean up.
 
-Before a schema change, copy the library into its `recovery` folder, check the copy and then apply every pending migration in one transaction. Keep those copies. Refuse a library written by a newer version.
+Before a schema change, copy the library into its `recovery` folder, check the copy and then apply every pending migration in one transaction. Keep the latest copy for each version. Refuse a library written by a newer version.
+
+Never treat an emptied or missing file as a new library. SQLite would create a fresh one and discard its log. Each library also carries a profile number in its header, so a damaged `profile.json` can be rebuilt without opening the wrong profile.
 
 ## Alternatives
 

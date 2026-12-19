@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, messageOf } from "@/ui/api";
+import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { useResource } from "@/ui/use-resource";
@@ -31,6 +31,8 @@ export function StorageCheckPanel() {
       setSaved(true);
     } catch (reason) {
       setError(messageOf(reason));
+      // Show the newer word and keep what was typed, so the next press is an informed choice.
+      if (reason instanceof ApiError && reason.status === 409) resource.reload();
     } finally {
       setBusy(false);
     }
@@ -73,7 +75,7 @@ export function StorageCheckPanel() {
               )}
             </Field>
             <div className="row">
-              <Button type="submit" aria-disabled={busy || undefined}>
+              <Button type="submit" busy={busy}>
                 {busy ? "Saving…" : "Save the word"}
               </Button>
             </div>

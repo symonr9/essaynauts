@@ -168,6 +168,15 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .skip {
+    position: fixed;
+    inset-block-start: var(--gap-3);
+    inset-inline-start: var(--gap-3);
+    z-index: 10;
+    &:not(:focus) {
+      clip-path: inset(50%);
+    }
+  }
   .quiet {
     color: var(--quiet);
   }
@@ -219,9 +228,6 @@
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition:
-      background-color var(--quick),
-      border-color var(--quick);
     &:hover {
       background: var(--selected);
     }
@@ -577,7 +583,7 @@
     .rail-link[aria-current="page"],
     .choice:has(:checked),
     .button[aria-pressed="true"] {
-      outline: 2px solid Highlight;
+      border: 2px solid Highlight;
     }
   }
 }
@@ -594,6 +600,11 @@
     justify-self: center;
     inline-size: min(100%, 18rem);
     color: var(--accent);
+    & .icon {
+      inline-size: 100%;
+      block-size: auto;
+      stroke-width: 0.6;
+    }
   }
   .steps {
     display: flex;

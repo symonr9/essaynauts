@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { checkIntegrity, openLibrary } from "../db/library";
 import { lockProfile } from "../platform/lock";
+import { profileStamp } from "../platform/profile";
 
 export class CloneError extends Error {
   constructor(
@@ -44,6 +45,9 @@ const hash = (file: string) => createHash("sha256").update(fs.readFileSync(file)
 /** List regular files below a directory. A link could pull in files from outside the library. */
 function listFiles(root: string, directory = root): string[] {
   if (!fs.existsSync(directory)) return [];
+  if (fs.lstatSync(directory).isSymbolicLink()) {
+    throw new CloneError("unsafe_asset", "The library contains a link, so nothing was copied.");
+  }
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(directory, entry.name);
     if (entry.isDirectory() && real(full) === path.join(real(directory), entry.name))
@@ -60,6 +64,9 @@ export function referencedAssets(sqlite: Database.Database): string[] {
   return known ? (sqlite.prepare("SELECT file_name FROM image").pluck().all() as string[]) : [];
 }
 
+/** Written last, so its presence proves that a clone finished. */
+const VERIFIED = "snapshot.json";
+
 /** Put back a snapshot that an earlier run had moved aside, and drop its unfinished staging copies. */
 function recover(destination: string): void {
   const parent = path.dirname(destination);
@@ -67,8 +74,15 @@ function recover(destination: string): void {
   for (const entry of fs.readdirSync(parent)) {
     if (entry.startsWith(`${name}.previous-`)) {
       const previous = path.join(parent, entry);
-      if (fs.existsSync(destination)) fs.rmSync(previous, { recursive: true, force: true });
-      else fs.renameSync(previous, destination);
+      if (!fs.existsSync(destination)) fs.renameSync(previous, destination);
+      else if (fs.existsSync(path.join(destination, VERIFIED)))
+        fs.rmSync(previous, { recursive: true, force: true });
+      else {
+        throw new CloneError(
+          "unsafe_destination",
+          "An unfinished refresh left your earlier snapshot beside a folder Essaynauts did not create. Move that folder away, then retry.",
+        );
+      }
     }
     if (entry.startsWith(`${name}.staging-`))
       fs.rmSync(path.join(parent, entry), { recursive: true, force: true });
@@ -80,13 +94,11 @@ function recover(destination: string): void {
  * staging directory first, so a failure leaves both the source and the previous snapshot as they were.
  */
 export async function cloneLibrary(options: CloneOptions): Promise<{ replaced: boolean; assets: number }> {
-  const step = options.onStep ?? (() => {});
   const { source, destination } = options;
   if (!fs.existsSync(path.join(source, "library.sqlite"))) {
     throw new CloneError("source_missing", "There is no library to copy.");
   }
   fs.mkdirSync(path.dirname(destination), { recursive: true });
-  recover(destination);
   const target = path.join(real(path.dirname(destination)), path.basename(destination));
   const origin = real(source);
   const overlaps = (a: string, b: string) =>
@@ -94,6 +106,19 @@ export async function cloneLibrary(options: CloneOptions): Promise<{ replaced: b
   if (overlaps(origin, target) || overlaps(target, origin)) {
     throw new CloneError("unsafe_destination", "The snapshot must live outside the personal library.");
   }
+  // Holding the source also keeps a second clone from touching this one's staging copy.
+  const releaseSource = lockProfile(source);
+  try {
+    recover(destination);
+    return await copy(options, target);
+  } finally {
+    releaseSource();
+  }
+}
+
+async function copy(options: CloneOptions, target: string): Promise<{ replaced: boolean; assets: number }> {
+  const step = options.onStep ?? (() => {});
+  const { source, destination } = options;
   const exists = fs.existsSync(destination);
   if (exists && real(destination) !== target) {
     throw new CloneError("unsafe_destination", "The snapshot directory is a link to another location.");
@@ -102,7 +127,6 @@ export async function cloneLibrary(options: CloneOptions): Promise<{ replaced: b
     throw new CloneError("snapshot_exists", "A snapshot already exists. Confirm that it may be replaced.");
   }
 
-  const releaseSource = lockProfile(source);
   const staging = `${destination}.staging-${randomUUID()}`;
   try {
     // An open snapshot session holds this lock, so replacing it is refused.
@@ -141,6 +165,7 @@ export async function cloneLibrary(options: CloneOptions): Promise<{ replaced: b
       new CloneError("copy_invalid", "The copy did not match the library, so it was discarded.");
     const copied = new Database(copyPath);
     const healthy = checkIntegrity(copied);
+    copied.pragma(`application_id = ${profileStamp("snapshot")}`);
     copied.close();
     if (!healthy) throw invalid();
     for (const file of files) {
@@ -154,7 +179,7 @@ export async function cloneLibrary(options: CloneOptions): Promise<{ replaced: b
       JSON.stringify({ profile: "snapshot", id: randomUUID() }),
     );
     fs.writeFileSync(
-      path.join(staging, "snapshot.json"),
+      path.join(staging, VERIFIED),
       JSON.stringify({ copiedAt: new Date().toISOString(), outcome: "verified", assets: files.length }),
     );
 
@@ -171,6 +196,5 @@ export async function cloneLibrary(options: CloneOptions): Promise<{ replaced: b
     return { replaced: exists, assets: files.length };
   } finally {
     fs.rmSync(staging, { recursive: true, force: true, maxRetries: 5 });
-    releaseSource();
   }
 }

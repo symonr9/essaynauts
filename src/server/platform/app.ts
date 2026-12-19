@@ -138,7 +138,17 @@ export function start(env: Record<string, string | undefined> = process.env): St
         profile,
       };
     }
-    throw error;
+    // A folder that cannot be created or read still deserves a page that explains it.
+    const code = storageCode(error);
+    report({ event: "library_failed", code });
+    return {
+      status: "failed",
+      code: "data_folder_unavailable",
+      message:
+        "Essaynauts could not use its data folder. Check that the disk has space and that you can open the folder.",
+      sessions: new Sessions(secret, profile?.id ?? "unavailable"),
+      profile,
+    };
   }
 }
 

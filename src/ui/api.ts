@@ -10,6 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The half of the session that browsers keep apart for each port. See src/server/platform/session.ts. */
+const sessionKey = (): Record<string, string> => {
+  const key = localStorage.getItem("essaynauts-key");
+  return key ? { "x-essaynauts-key": key } : {};
+};
+
 const OFFLINE = new ApiError(
   "unreachable",
   0,
@@ -25,7 +31,10 @@ export async function api<T>(method: string, path: string, body?: unknown, signa
       method,
       signal,
       cache: "no-store",
-      headers: raw || body === undefined ? undefined : { "content-type": "application/json" },
+      headers: {
+        ...sessionKey(),
+        ...(raw || body === undefined ? {} : { "content-type": "application/json" }),
+      },
       body: raw ? body : body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {

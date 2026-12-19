@@ -1,16 +1,17 @@
 import "server-only";
 import Database from "better-sqlite3";
 import { type BetterSQLite3Database, drizzle } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { storageCode } from "../errors";
 import { ProfileError } from "../platform/profile";
 import * as schema from "./schema";
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
-export type LibraryErrorCode = "library_unreadable" | "library_newer" | "upgrade_failed" | "upgrade_no_space";
+export type LibraryErrorCode =
+  "library_unreadable" | "library_newer" | "upgrade_failed" | "upgrade_no_space" | "storage_full";
 
 export class LibraryError extends Error {
   constructor(
@@ -34,6 +35,8 @@ export interface Library {
 interface Location {
   database: string;
   recovery: string;
+  /** The profile's mark in the file header. See profileStamp. */
+  stamp?: number;
 }
 
 export const MIGRATIONS = path.resolve(
@@ -70,7 +73,7 @@ export function checkIntegrity(sqlite: Database.Database): boolean {
   );
 }
 
-/** Copy the library before changing its schema and prove the copy opens. */
+/** Copy the library before changing its schema and prove the copy opens. Replaces copies from the same version. */
 function copyBeforeUpgrade(sqlite: Database.Database, location: Location, from: string): string {
   const size = fs.statSync(location.database).size;
   const free = fs.statfsSync(location.recovery);
@@ -81,20 +84,28 @@ function copyBeforeUpgrade(sqlite: Database.Database, location: Location, from: 
       "There is not enough free space to copy your library before upgrading it.",
     );
   }
-  const name = `before-upgrade-${from}-${new Date().toISOString().replace(/[:.]/g, "-")}.sqlite`;
+  const prefix = `before-upgrade-${from}-`;
+  const name = `${prefix}${new Date().toISOString().replace(/[:.]/g, "-")}.sqlite`;
   const target = path.join(location.recovery, name);
   const partial = `${target}.partial`;
-  sqlite.prepare("VACUUM INTO ?").run(partial);
-  const copy = new Database(partial, { readonly: true });
-  const healthy = checkIntegrity(copy);
-  copy.close();
-  if (!healthy) {
-    throw new LibraryError(
-      "library_unreadable",
-      "Your library did not pass its check, so it was not upgraded.",
-    );
+  try {
+    sqlite.prepare("VACUUM INTO ?").run(partial);
+    const copy = new Database(partial);
+    const healthy = checkIntegrity(copy);
+    copy.close();
+    if (!healthy) {
+      throw new LibraryError(
+        "library_unreadable",
+        "Your library did not pass its check, so it was not upgraded.",
+      );
+    }
+    fs.renameSync(partial, target);
+  } finally {
+    fs.rmSync(partial, { force: true });
   }
-  fs.renameSync(partial, target);
+  for (const earlier of fs.readdirSync(location.recovery)) {
+    if (earlier.startsWith(prefix) && earlier !== name) fs.rmSync(path.join(location.recovery, earlier));
+  }
   return name;
 }
 
@@ -110,19 +121,42 @@ function upgrade(sqlite: Database.Database, location: Location, folder: string):
   if (applied.length === known.length) return;
   const last = known[applied.length - 1];
   const recoveryCopy = last ? copyBeforeUpgrade(sqlite, location, last.tag) : undefined;
+  // SQLite ignores this setting inside a transaction. The check below covers the gap before anything commits.
   sqlite.pragma("foreign_keys = OFF");
   try {
-    // Drizzle runs every pending file in one transaction, so a failure leaves the original schema in place.
-    migrate(drizzle(sqlite), { migrationsFolder: folder });
+    // Every pending file runs in one transaction, so a failure leaves the original schema in place.
+    // Drizzle's own runner skips a file whose date is older than the last one, so this follows the list instead.
+    sqlite
+      .transaction(() => {
+        sqlite.exec(
+          "CREATE TABLE IF NOT EXISTS __drizzle_migrations (id INTEGER PRIMARY KEY, hash text NOT NULL, created_at numeric)",
+        );
+        const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
+        for (const { tag, hash } of known.slice(applied.length)) {
+          sqlite.exec(fs.readFileSync(path.join(folder, `${tag}.sql`), "utf8"));
+          record.run(hash, Date.now());
+        }
+        if ((sqlite.pragma("foreign_key_check") as unknown[]).length) throw new Error("Broken references");
+      })
+      .immediate();
   } catch {
     throw new LibraryError(
       "upgrade_failed",
-      "The upgrade did not finish. Your library is unchanged and a checked copy was kept.",
+      recoveryCopy
+        ? "The upgrade did not finish. Your library is unchanged and a checked copy was kept."
+        : "Essaynauts could not create your library. Nothing was saved yet.",
       recoveryCopy,
     );
   } finally {
     sqlite.pragma("foreign_keys = ON");
   }
+}
+
+function emptied(): LibraryError {
+  return new LibraryError(
+    "library_unreadable",
+    "Your library file is empty. Nothing was changed. Keep the data folder as it is and look in its recovery folder.",
+  );
 }
 
 /** Open a library, upgrading it if needed. Never replaces a library it cannot read. */
@@ -135,9 +169,19 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
       "The library file is missing from its data folder. Put it back before opening Essaynauts.",
     );
   }
+  const initialized = fs.existsSync(opened);
+  // SQLite treats an empty file as a new database and deletes the log that might still hold commits.
+  if (exists && fs.statSync(location.database).size === 0) {
+    if (initialized || fs.existsSync(`${location.database}-wal`)) throw emptied();
+  }
   let sqlite: Database.Database | undefined;
   try {
     sqlite = new Database(location.database);
+    const stamp = sqlite.pragma("application_id", { simple: true });
+    if (location.stamp !== undefined && stamp !== location.stamp) {
+      if (stamp !== 0) throw new ProfileError("wrong_profile", "This library belongs to another profile.");
+      sqlite.pragma(`application_id = ${location.stamp}`);
+    }
     // FULL waits for the write-ahead log to reach the disk before a commit returns.
     sqlite.pragma("journal_mode = WAL");
     sqlite.pragma("synchronous = FULL");
@@ -150,15 +194,21 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
       local = { id: randomUUID(), createdAt: new Date().toISOString() };
       db.insert(schema.owner).values(local).run();
     }
-    if (!fs.existsSync(opened)) fs.writeFileSync(opened, "");
+    if (!initialized) fs.writeFileSync(opened, "");
     const connection = sqlite;
     return { sqlite, db, ownerId: local.id, close: () => connection.close() };
   } catch (error) {
     sqlite?.close();
-    if (error instanceof LibraryError) throw error;
+    if (error instanceof LibraryError || error instanceof ProfileError) throw error;
+    if (["SQLITE_FULL", "ENOSPC"].includes(storageCode(error))) {
+      throw new LibraryError(
+        "storage_full",
+        "This device is out of space. Free some space, then open Essaynauts again. Your library was not replaced.",
+      );
+    }
     throw new LibraryError(
       "library_unreadable",
-      "Essaynauts could not read this library. Nothing was changed. Keep the data folder as it is.",
+      "Essaynauts could not open this library. It was not replaced. Keep the data folder as it is.",
     );
   }
 }

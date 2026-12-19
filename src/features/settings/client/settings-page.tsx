@@ -10,6 +10,7 @@ export function SettingsPage() {
   const { settings, change } = useSettings();
   const [result, setResult] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const save = async (next: SettingsChange) => {
+    setResult(null);
     try {
       await change(next);
       setResult({ tone: "good", text: "Saved on this device." });

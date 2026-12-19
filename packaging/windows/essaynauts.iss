@@ -32,7 +32,10 @@ RestartApplications=no
 Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 
 [Files]
-Source: "{#Source}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+; The launcher comes last. Until it is replaced, the earlier launcher still starts the earlier version.
+Source: "{#Source}\versions\*"; DestDir: "{app}\versions"; Flags: recursesubdirs ignoreversion
+Source: "{#Source}\*.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Source}\Essaynauts.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\Essaynauts.exe"; Comment: "Read, gather evidence and write on this device"
@@ -62,13 +65,24 @@ begin
   end;
 end;
 
-{ Program files from the earlier version must not mix with this one. }
+{ Once this version is in place, remove the program files of earlier ones. Touch only folders Essaynauts made. }
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Found: TFindRec;
+  Versions, Folder: String;
 begin
-  if CurStep = ssInstall then
-  begin
-    DelTree(ExpandConstant('{app}\app'), True, True, True);
-    DelTree(ExpandConstant('{app}\runtime'), True, True, True);
+  if CurStep <> ssPostInstall then exit;
+  Versions := ExpandConstant('{app}\versions\');
+  if FindFirst(Versions + '*', Found) then
+  try
+    repeat
+      Folder := Versions + Found.Name;
+      if (Found.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and (Found.Name <> '.') and (Found.Name <> '..')
+        and (Found.Name <> '{#AppVersion}') and FileExists(Folder + '\app\start.cjs') then
+        DelTree(Folder, True, True, True);
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
   end;
 end;
 

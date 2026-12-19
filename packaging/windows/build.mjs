@@ -26,6 +26,7 @@ const run = (file, args) =>
   execFileSync(file, args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
 
 const powershell = path.join(process.env.SystemRoot, "System32/WindowsPowerShell/v1.0/powershell.exe");
+const digest = (file) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 const signer = (file) =>
   run(powershell, [
     "-NoProfile",
@@ -37,14 +38,23 @@ for (const file of [compiler, path.join(tools, "ISCmplr.dll")]) {
   if (!/^Valid\|.*Martijn Laan/.test(signer(file)))
     throw new Error("The Inno Setup compiler signature did not verify.");
 }
+// Inno Setup ships these parts of every installer unsigned, so compare them with the reviewed 6.4.1 files.
+const REVIEWED = {
+  "Setup.e32": "90aac9e0cdbe2b4e10b38169c7559f28fc039544ea9c77f0aeb28ad99b067e14",
+  "SetupLdr.e32": "71fbd8bc7db321b9683d111c0391db25fcedc63add0ebd3fef532963a4b67a1e",
+};
+for (const [name, expected] of Object.entries(REVIEWED)) {
+  if (digest(path.join(tools, name)) !== expected) throw new Error(`${name} differs from the reviewed file.`);
+}
 if (!/^Valid\|.*OpenJS Foundation/.test(signer(process.execPath))) {
   throw new Error("This Node.js runtime is not the signed OpenJS Foundation build.");
 }
 
 fs.rmSync(stage, { recursive: true, force: true, maxRetries: 5 });
-fs.mkdirSync(path.join(stage, "runtime"), { recursive: true });
-fs.cpSync("dist/app", path.join(stage, "app"), { recursive: true });
-fs.copyFileSync(process.execPath, path.join(stage, "runtime/node.exe"));
+const program = path.join(stage, "versions", version);
+fs.mkdirSync(path.join(program, "runtime"), { recursive: true });
+fs.cpSync("dist/app", path.join(program, "app"), { recursive: true });
+fs.copyFileSync(process.execPath, path.join(program, "runtime/node.exe"));
 fs.copyFileSync("LICENSE", path.join(stage, "LICENSE.txt"));
 
 /** Standard terms for packages that name their license without shipping its text. */
@@ -83,6 +93,7 @@ run(path.join(process.env.SystemRoot, "Microsoft.NET/Framework64/v4.0.30319/csc.
   "/platform:x64",
   "/optimize+",
   "/warnaserror+",
+  ...(isTest ? ["/define:CHECKS"] : []),
   "/reference:System.Windows.Forms.dll",
   "/reference:System.Drawing.dll",
   `/win32icon:${path.join(here, "essaynauts.ico")}`,
@@ -107,12 +118,11 @@ run(compiler, [
   path.join(here, "essaynauts.iss"),
 ]);
 const setup = path.resolve("dist", `${outputName}.exe`);
-const sha256 = createHash("sha256").update(fs.readFileSync(setup)).digest("hex");
 const record = {
   file: path.basename(setup),
   version,
   bytes: fs.statSync(setup).size,
-  sha256,
+  sha256: digest(setup),
   node: process.versions.node,
   innoSetup: JSON.parse(fs.readFileSync("node_modules/innosetup/package.json", "utf8")).version,
   signed: false,

@@ -31,6 +31,8 @@ export interface Profile {
   label: string | null;
   /** Stable identity of this data directory. It names the session cookie, so ports alone never separate profiles. */
   id: string;
+  /** Written into the library file so it can be recognized without its marker. */
+  stamp: number;
   root: string;
   database: string;
   assets: string;
@@ -96,6 +98,43 @@ export function profileRoot(
   return { name: profile, root: path.join(applicationData(env), "Essaynauts Development", profile) };
 }
 
+/** SQLite keeps one application number in the file header. "ESN" followed by the profile's position. */
+export const profileStamp = (name: ProfileName): number => 0x45534e00 + PROFILE_NAMES.indexOf(name);
+
+function readStamp(database: string): number {
+  const header = Buffer.alloc(4);
+  const file = fs.openSync(database, "r");
+  try {
+    fs.readSync(file, header, 0, 4, 68);
+  } finally {
+    fs.closeSync(file);
+  }
+  return header.readUInt32BE();
+}
+
+/** Replace a small file in one step, after its bytes have reached the disk. */
+export function writeDurably(target: string, text: string): void {
+  const partial = `${target}.partial`;
+  const file = fs.openSync(partial, "w");
+  try {
+    fs.writeSync(file, text);
+    fs.fsyncSync(file);
+  } finally {
+    fs.closeSync(file);
+  }
+  fs.renameSync(partial, target);
+}
+
+function readMarker(marker: string): { profile: ProfileName; id: string } | null {
+  try {
+    const value = JSON.parse(fs.readFileSync(marker, "utf8")) as { profile?: ProfileName; id?: unknown };
+    return value.profile && typeof value.id === "string" ? { profile: value.profile, id: value.id } : null;
+  } catch (error) {
+    if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
 /** Create or reopen a profile directory, refusing links and directories that belong to another profile. */
 export function openProfile(name: string | undefined, env: Env = process.env): Profile {
   const resolved = profileRoot(name, env);
@@ -107,23 +146,30 @@ export function openProfile(name: string | undefined, env: Env = process.env): P
   }
   const marker = path.join(root, "profile.json");
   const database = path.join(root, "library.sqlite");
-  let identity: { profile: ProfileName; id: string };
-  if (fs.existsSync(marker)) {
-    identity = JSON.parse(fs.readFileSync(marker, "utf8")) as typeof identity;
+  let identity = readMarker(marker);
+  if (identity) {
     if (identity.profile !== resolved.name) {
       throw new ProfileError("wrong_profile", "This directory belongs to a different profile.");
     }
   } else {
-    if (fs.existsSync(database)) {
-      throw new ProfileError("wrong_profile", "This directory holds a library without its profile marker.");
+    // The library carries its own stamp, so a lost or half-written marker can be rebuilt.
+    if (fs.existsSync(database) && readStamp(database) !== profileStamp(resolved.name)) {
+      throw new ProfileError("wrong_profile", "This directory holds a library from another profile.");
+    }
+    if (resolved.name === "snapshot") {
+      throw new ProfileError(
+        "library_missing",
+        "There is no private snapshot yet. Create one with npm run dev:clone-library.",
+      );
     }
     identity = { profile: resolved.name, id: randomUUID() };
-    fs.writeFileSync(marker, JSON.stringify(identity), { flag: "wx" });
+    writeDurably(marker, JSON.stringify(identity));
   }
   const profile: Profile = {
     name: resolved.name,
     label: LABELS[resolved.name],
     id: identity.id,
+    stamp: profileStamp(resolved.name),
     root,
     database,
     assets: path.join(root, "assets"),
@@ -132,6 +178,9 @@ export function openProfile(name: string | undefined, env: Env = process.env): P
   };
   for (const directory of [profile.assets, profile.caches, profile.recovery]) {
     fs.mkdirSync(directory, { recursive: true });
+    if (!same(fs.realpathSync.native(directory), directory)) {
+      throw new ProfileError("unsafe_root", "A folder inside the profile is a link to another location.");
+    }
   }
   return profile;
 }

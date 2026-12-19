@@ -44,7 +44,7 @@ const command =
         "--port",
         String(port),
       ]
-    : [path.resolve("dist/app/server.js")];
+    : [path.resolve("dist/app/start.cjs")];
 const child = spawn(process.execPath, command, {
   stdio: "inherit",
   env: {

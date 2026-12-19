@@ -42,7 +42,7 @@ export type TestApp = ReturnType<typeof openTestApp>;
 
 /** Send a request through the real access checks and route table, as the browser does. */
 export function browserFor(app: TestApp) {
-  const session = app.sessions.redeem(app.sessions.issueTicket())!;
+  const { session, key } = app.sessions.redeem(app.sessions.issueTicket())!;
   const startup: Startup = { status: "ready", app, sessions: app.sessions, profile: app.profile };
   return async (method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => {
     (globalThis as { __essaynauts?: Startup }).__essaynauts = startup;
@@ -55,6 +55,7 @@ export function browserFor(app: TestApp) {
           host: HOST,
           origin: `http://${HOST}`,
           cookie: `${app.sessions.cookie}=${session}`,
+          "x-essaynauts-key": key,
           ...headers,
         },
         body: payload as BodyInit | undefined,

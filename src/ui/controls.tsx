@@ -10,9 +10,11 @@ interface ButtonProps extends ComponentProps<"button"> {
   icon?: IconName;
   /** Show only the icon. The label stays available to assistive technology and as a tooltip. */
   iconOnly?: string;
+  /** Keep focus and refuse another press while the action runs. */
+  busy?: boolean;
 }
 
-export function Button({ kind, icon, iconOnly, children, className, ...props }: ButtonProps) {
+export function Button({ kind, icon, iconOnly, busy, children, className, ...props }: ButtonProps) {
   return (
     <button
       type="button"
@@ -22,6 +24,8 @@ export function Button({ kind, icon, iconOnly, children, className, ...props }: 
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
       title={iconOnly ?? props.title}
+      aria-disabled={busy || props["aria-disabled"]}
+      onClick={busy ? (event) => event.preventDefault() : props.onClick}
     >
       {icon && <Icon name={icon} />}
       {children}
@@ -50,7 +54,7 @@ export function Field({ label, hint, error, children }: FieldProps) {
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="field-error">
+        <p id={`${id}-error`} className="field-error" role="alert">
           {error}
         </p>
       )}

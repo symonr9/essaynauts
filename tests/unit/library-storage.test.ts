@@ -16,7 +16,7 @@ const place = (root: string) => {
 };
 
 /** Copy the shipped migrations and append one more, so upgrades can be exercised before the next release. */
-function withMigration(sql: string): string {
+function withMigration(sql: string, when = Date.now() + 1e9): string {
   const folder = path.join(temporaryRoot(), "drizzle");
   fs.cpSync(MIGRATIONS, folder, { recursive: true });
   const journal = path.join(folder, "meta", "_journal.json");
@@ -24,7 +24,7 @@ function withMigration(sql: string): string {
   entries.entries.push({
     idx: 999,
     version: "6",
-    when: Date.now() + 1e9,
+    when,
     tag: "0999_next",
     breakpoints: true,
   });
@@ -97,6 +97,72 @@ describe("LOCAL-02 migrations", () => {
     fs.rmSync(location.database);
     expect(() => openLibrary(location)).toThrow(expect.objectContaining({ code: "library_missing" }));
     expect(fs.existsSync(location.database)).toBe(false);
+  });
+});
+
+describe("LOCAL-02 damaged and unfinished files", () => {
+  it("never replaces a library that was emptied, and keeps its write-ahead log", async () => {
+    const app = openTestApp();
+    await saveStorageCheck(app, { baseRevision: 0, marker: "kept" });
+    app.close();
+    const file = path.join(app.root, "library.sqlite");
+    fs.truncateSync(file, 0);
+    fs.writeFileSync(`${file}-wal`, "possible commits");
+    expect(() => openTestApp(app.root)).toThrow(expect.objectContaining({ code: "library_unreadable" }));
+    expect(fs.statSync(file).size).toBe(0);
+    expect(fs.readFileSync(`${file}-wal`, "utf8")).toBe("possible commits");
+  });
+
+  it.each([
+    ["empty", ""],
+    ["missing", null],
+  ])("rebuilds an %s profile marker", async (_, text) => {
+    const app = openTestApp();
+    await saveStorageCheck(app, { baseRevision: 0, marker: "kept" });
+    app.close();
+    const marker = path.join(app.root, "profile.json");
+    if (text === null) fs.rmSync(marker);
+    else fs.writeFileSync(marker, text);
+    const again = openTestApp(app.root);
+    expect(getStorageCheck(again)?.marker).toBe("kept");
+    again.close();
+  });
+
+  it("refuses a library that belongs to another profile even without its marker", () => {
+    const app = openTestApp();
+    app.library.sqlite.pragma("application_id = 1");
+    app.close();
+    fs.rmSync(path.join(app.root, "profile.json"));
+    expect(() => openTestApp(app.root)).toThrow(expect.objectContaining({ code: "wrong_profile" }));
+  });
+
+  it("waits for a full write to reach the disk", () => {
+    const app = openTestApp();
+    expect(app.library.sqlite.pragma("synchronous", { simple: true })).toBe(2);
+    expect(app.library.sqlite.pragma("journal_mode", { simple: true })).toBe("wal");
+    expect(app.library.sqlite.pragma("foreign_keys", { simple: true })).toBe(1);
+    app.close();
+  });
+
+  it("applies every migration whatever its date, rejects broken references and keeps one copy", async () => {
+    const app = openTestApp();
+    await saveStorageCheck(app, { baseRevision: 0, marker: "kept" });
+    app.close();
+    const location = place(app.root);
+    const orphan = withMigration("UPDATE storage_check SET owner_id = 'nobody';");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      expect(() => openLibrary(location, orphan)).toThrow(
+        expect.objectContaining({ code: "upgrade_failed" }),
+      );
+    }
+    expect(fs.readdirSync(location.recovery)).toHaveLength(1);
+    const early = withMigration("ALTER TABLE storage_check ADD extra text;", 1);
+    const upgraded = openLibrary(location, early);
+    expect(upgraded.sqlite.prepare("SELECT marker, extra FROM storage_check").get()).toEqual({
+      marker: "kept",
+      extra: null,
+    });
+    upgraded.close();
   });
 });
 

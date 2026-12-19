@@ -10,6 +10,7 @@ const config = [
   { ignores: [".next*/**", "dist/**", "brainstorming/**", "prototype/**", ".agents/**", "next-env.d.ts"] },
   ...next,
   ...typescript,
+  { files: ["**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
   {
     files: ["src/**/*.tsx", "src/ui/**", "src/features/*/client/**", "src/features/*/shared/**"],
     ignores: ["src/app/layout.tsx"],

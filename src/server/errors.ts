@@ -30,5 +30,9 @@ export function storageError(error: unknown): AppError {
   const code = storageCode(error);
   return code === "SQLITE_FULL" || code === "ENOSPC"
     ? new AppError("storage_full", 507, "This device is out of space. Free some space, then retry.")
-    : new AppError("storage_failed", 500, "The change was not saved. Retry, or export a copy first.");
+    : new AppError(
+        "storage_failed",
+        500,
+        "The change was not saved. Your last save is unchanged. Try again.",
+      );
 }

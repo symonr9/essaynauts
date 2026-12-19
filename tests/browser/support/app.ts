@@ -32,7 +32,7 @@ export class TestServer {
 
   async start() {
     this.port ||= await freePort();
-    const child = spawn(process.execPath, [path.resolve("dist/app/server.js")], {
+    const child = spawn(process.execPath, [path.resolve("dist/app/start.cjs")], {
       env: {
         ...process.env,
         NODE_ENV: "production",
@@ -115,12 +115,20 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
+/** Change settings as the open tab would, with both halves of its session. */
+export async function changeSettings(server: TestServer, page: Page, data: Record<string, unknown>) {
+  await page.waitForURL((url) => url.pathname !== "/open");
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  const reply = await page.request.patch(`${server.url}/api/settings`, {
+    data,
+    headers: { origin: server.url, "x-essaynauts-key": key },
+  });
+  expect(reply.status()).toBe(200);
+}
+
 /** Skip the tour when a test is about something else. */
 export async function openReady(server: TestServer, page: Page, next = "/") {
   await server.open(page);
-  await page.request.patch(`${server.url}/api/settings`, {
-    data: { welcomed: true },
-    headers: { origin: server.url },
-  });
+  await changeSettings(server, page, { welcomed: true });
   await page.goto(server.url + next);
 }

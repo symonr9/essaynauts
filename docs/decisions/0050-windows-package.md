@@ -14,12 +14,13 @@ Write the launcher in C# and compile it with the .NET Framework compiler include
 - Prefer one port and choose another when it is taken. Open a page only after the server proves its identity.
 - Tie the server to the launcher, so ending the launcher cannot leave a hidden server.
 - Before replacing files, setup asks the running copy to quit. It stops if writing is unsaved.
+- Install each version in its own folder and replace the launcher last. An interrupted upgrade leaves the earlier version able to start. Remove it once the new one is in place.
 - Uninstalling keeps the library.
 - **Check for updates** explains how to install a newer version. It makes no network request.
 
 ## Build tool source
 
-Inno Setup comes from the pinned `innosetup` npm package, a community copy of version 6.4.1. The build checks the maintainer's signature on the compiler. The setup loader files inside it are unsigned. Before a public release, build with the official Inno Setup download and compare the results.
+Inno Setup comes from the pinned `innosetup` npm package, a community copy of version 6.4.1. The build checks the maintainer's signature on the compiler. The setup loader files inside it are unsigned, so the build compares them with fixed checksums. Before a public release, build with the official Inno Setup download and compare the results.
 
 ## Alternatives
 

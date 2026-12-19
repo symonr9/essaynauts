@@ -25,9 +25,12 @@ class UsedOnce {
  * Local access for one running instance. The launcher and this server share a secret that never reaches the
  * browser. The launcher signs a short-lived ticket, the browser trades it for a cookie, and the cookie's name
  * carries the profile identity because cookies ignore port numbers.
+ *
+ * Browsers send cookies to every port on this address, so another local program could receive one. Data requests
+ * therefore also need a key that the page keeps in storage, which browsers do separate by port.
  */
 export class Sessions {
-  private readonly active = new Set<string>();
+  private readonly active = new Map<string, string>();
   private readonly used = new UsedOnce();
   readonly cookie: string;
 
@@ -51,18 +54,25 @@ export class Sessions {
   }
 
   /** Trade a ticket for a session, or return null when it is forged, expired or already used. */
-  redeem(ticket: string): string | null {
+  redeem(ticket: string): { session: string; key: string } | null {
     const [expires = "", nonce = "", signature = ""] = ticket.split(".");
     if (!matches(signature, this.sign(`ticket ${expires} ${nonce}`))) return null;
     const expiry = Number(expires);
     if (!(expiry > this.now()) || !this.used.claim(nonce, expiry, this.now())) return null;
     const session = randomBytes(32).toString("hex");
-    this.active.add(session);
-    return session;
+    const key = randomBytes(32).toString("hex");
+    this.active.set(session, key);
+    return { session, key };
   }
 
-  isActive(value: string | undefined): boolean {
-    return value !== undefined && this.active.has(value);
+  /** Enough to show a page frame. Pages carry no writing until a data request succeeds. */
+  isActive(session: string | undefined): boolean {
+    return session !== undefined && this.active.has(session);
+  }
+
+  allowsData(session: string | undefined, key: string | null): boolean {
+    const expected = session === undefined ? undefined : this.active.get(session);
+    return expected !== undefined && matches(expected, key ?? "");
   }
 
   /** Check a launcher request. Returns the proof that tells the launcher it reached this server. */

@@ -42,6 +42,8 @@ describe("LOCAL-01 request boundary", () => {
   it.each([
     ["no session", { cookie: "" }, 401],
     ["a forged session", { cookie: "essaynauts-x=abc" }, 401],
+    ["a replayed cookie without this origin's key", { "x-essaynauts-key": "" }, 401],
+    ["a replayed cookie with a guessed key", { "x-essaynauts-key": "0".repeat(64) }, 401],
     ["an unexpected host", { host: "evil.example:4100" }, 403],
     ["localhost, which other pages can share", { host: "localhost:4100" }, 403],
     ["an unrelated origin", { origin: "http://evil.example" }, 403],
@@ -98,10 +100,11 @@ describe("LOCAL-01 request boundary", () => {
 describe("LOCAL-03 sessions", () => {
   it("rejects a session from a sibling profile", async () => {
     const other = openTestApp();
-    const session = other.sessions.redeem(other.sessions.issueTicket())!;
+    const { session, key } = other.sessions.redeem(other.sessions.issueTicket())!;
     expect(other.sessions.cookie).not.toBe(app.sessions.cookie);
     const response = await browse("GET", "/settings", undefined, {
       cookie: `${other.sessions.cookie}=${session}; ${app.sessions.cookie}=${session}`,
+      "x-essaynauts-key": key,
     });
     expect(response.status).toBe(401);
     other.close();

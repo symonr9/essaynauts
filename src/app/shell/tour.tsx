@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
@@ -103,7 +102,6 @@ export function Tour() {
               Skip the tour
             </Button>
           )}
-          <Link href="/settings">Change how this looks</Link>
         </div>
       </div>
       <div className="welcome-art settle" key={page.icon} aria-hidden="true">

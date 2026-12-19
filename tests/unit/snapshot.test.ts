@@ -128,6 +128,31 @@ describe("LOCAL-05 failed snapshots", () => {
     expect(contents(destination)).toEqual(priorBytes);
   });
 
+  it("never drops a prior snapshot for a directory that no clone created", async () => {
+    const { source, destination, priorBytes } = await withPrior();
+    const previous = `${destination}.previous-crash`;
+    fs.renameSync(destination, previous);
+    fs.mkdirSync(destination);
+    await expect(cloneLibrary({ source, destination, replace: true })).rejects.toMatchObject({
+      code: "unsafe_destination",
+    });
+    expect(contents(previous)).toEqual(priorBytes);
+    expect(() =>
+      openProfile("snapshot", { LOCALAPPDATA: temporaryRoot(), XDG_DATA_HOME: temporaryRoot() }),
+    ).toThrow("dev:clone-library");
+  });
+
+  it("refuses a library whose asset folder is a link", async () => {
+    const source = await personal();
+    const assets = path.join(source, "assets");
+    fs.rmSync(assets, { recursive: true });
+    fs.symlinkSync(temporaryRoot(), assets, "junction");
+    await expect(
+      cloneLibrary({ source, destination: path.join(temporaryRoot(), "snapshot"), replace: false }),
+    ).rejects.toMatchObject({ code: "unsafe_asset" });
+    expect(() => openTestApp(source)).toThrow(expect.objectContaining({ code: "unsafe_root" }));
+  });
+
   it("restores a prior snapshot that a crash left half replaced", async () => {
     const { source, destination, priorBytes } = await withPrior();
     fs.renameSync(destination, `${destination}.previous-crash`);

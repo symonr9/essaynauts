@@ -14,6 +14,23 @@ fs.cpSync(path.join(build, "static"), path.join(target, build, "static"), { recu
 fs.cpSync("drizzle", path.join(target, "drizzle"), { recursive: true });
 if (fs.existsSync("public")) fs.cpSync("public", path.join(target, "public"), { recursive: true });
 
+fs.copyFileSync("packaging/start.cjs", path.join(target, "start.cjs"));
+
+// Next.js records the checkout's location. The package does not need it and it can contain an account name.
+const here = process.cwd();
+const spellings = [here.replaceAll("\\", "\\\\"), here, here.replaceAll("\\", "/")];
+for (const entry of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || entry.name.endsWith(".node")) continue;
+  const file = path.join(entry.parentPath, entry.name);
+  const text = fs.readFileSync(file, "latin1");
+  if (!spellings.some((place) => text.includes(place))) continue;
+  fs.writeFileSync(
+    file,
+    spellings.reduce((result, place) => result.replaceAll(place, "."), text),
+    "latin1",
+  );
+}
+
 // Essaynauts never asks Next.js to resize images, so leave its optional image library out.
 for (const name of ["@img", "sharp", "detect-libc", "semver"]) {
   fs.rmSync(path.join(target, "node_modules", name), { recursive: true, force: true });
@@ -31,7 +48,8 @@ for (const file of fs.readdirSync(prebuilds)) if (file !== wanted) fs.rmSync(pat
 const unexpected = fs
   .readdirSync(target)
   .filter(
-    (name) => !["server.js", "package.json", "node_modules", "drizzle", "public", build].includes(name),
+    (name) =>
+      !["start.cjs", "server.js", "package.json", "node_modules", "drizzle", "public", build].includes(name),
   );
 if (unexpected.length) throw new Error(`Unexpected files in the package: ${unexpected.join(", ")}`);
 console.log("Assembled dist/app");

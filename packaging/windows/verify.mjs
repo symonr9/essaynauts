@@ -1,6 +1,6 @@
 // Check the packaged application on this computer, using its separate test identity and temporary folders.
 // Build first: npm run build, then node packaging/windows/build.mjs --test [--version 0.1.1]
-// Usage: node packaging/windows/verify.mjs <setup.exe> <newer-setup.exe>
+// Usage: node packaging/windows/verify.mjs <setup.exe> <newer-setup.exe> <setup-9.9.9.exe>
 import { chromium } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -10,13 +10,14 @@ import os from "node:os";
 import path from "node:path";
 import { controlClient, waitReady } from "../../scripts/lib.mjs";
 
-const [setup, newer] = process.argv.slice(2).map((file) => file && path.resolve(file));
+const [setup, newer, interrupting] = process.argv.slice(2).map((file) => file && path.resolve(file));
 if (
-  !setup ||
-  !newer ||
-  ![setup, newer].every((file) => path.basename(file).startsWith("Essaynauts-Test-Setup-"))
+  !interrupting ||
+  ![setup, newer, interrupting].every((file) => path.basename(file).startsWith("Essaynauts-Test-Setup-"))
 ) {
-  throw new Error("Pass two test installers. This check never installs over the real application.");
+  throw new Error(
+    "Pass three test installers, the last with version 9.9.9. This check never installs over the real application.",
+  );
 }
 const root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "essaynauts-install-"));
 const install = path.join(root, "app folder");
@@ -25,6 +26,20 @@ const trace = path.join(root, "trace.txt");
 const launcherFile = path.join(install, "Essaynauts.exe");
 const env = { ...process.env, ESSAYNAUTS_DATA_ROOT: data, ESSAYNAUTS_LAUNCHER_TRACE: trace };
 const results = [];
+
+// Things a careless package would damage or load.
+const unrelatedFolder = path.join(install, "app");
+fs.mkdirSync(unrelatedFolder, { recursive: true });
+fs.writeFileSync(path.join(unrelatedFolder, "keep.txt"), "keep");
+const planted = path.join(root, "planted.txt");
+for (const name of ["@opentelemetry/api", "sharp"]) {
+  const folder = path.join(root, "node_modules", name);
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(
+    path.join(folder, "index.js"),
+    `require("node:fs").writeFileSync(${JSON.stringify(planted)}, "loaded");`,
+  );
+}
 const connections = new Set();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -60,9 +75,16 @@ const powershell = (script) =>
 const owned = () =>
   JSON.parse(
     powershell(
-      `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith('${install.replaceAll("'", "''")}\\') } | ForEach-Object { @{ id = $_.ProcessId; name = $_.Name } })`,
+      `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith('${install.replaceAll("'", "''")}\\') } | ForEach-Object { @{ id = $_.ProcessId; name = $_.Name; file = $_.ExecutablePath } })`,
     ) || "[]",
   );
+const versionOf = (file) => path.basename(file).match(/-(\d+\.\d+\.\d+)\.exe$/)[1];
+const newVersion = versionOf(newer);
+const runningVersion = () =>
+  owned()
+    .find((item) => item.name === "node.exe")
+    .file.split(path.sep)
+    .at(-3);
 const observe = () => {
   const ids = owned().map((item) => item.id);
   if (!ids.length) return;
@@ -128,6 +150,10 @@ try {
   await step("DESK-01", "installs for this user without a prompt", async () => {
     must((await run(setup, silent)) === 0, "Setup failed");
     must(fs.existsSync(launcherFile), "The launcher is missing");
+    must(
+      fs.readFileSync(path.join(unrelatedFolder, "keep.txt"), "utf8") === "keep",
+      "Setup removed a folder it does not own",
+    );
     must(!fs.existsSync(data), "Setup must not create a library");
   });
   await step("DESK-02", "starts one verified server and leaves a busy port alone", async () => {
@@ -175,7 +201,7 @@ try {
   await step("LOCAL-03", "runs beside a checkout profile in the same browser", async () => {
     const key = randomBytes(32).toString("hex");
     const port = 3299;
-    const other = spawn(process.execPath, [path.resolve("dist/app/server.js")], {
+    const other = spawn(process.execPath, [path.resolve("dist/app/start.cjs")], {
       env: {
         ...process.env,
         NODE_ENV: "production",
@@ -225,11 +251,23 @@ try {
     await until(() => owned().length === 0, "every process to leave");
     must(!fs.existsSync(path.join(data, "library.sqlite-wal")), "The library was not closed cleanly");
   });
+  await step("DESK-02", "opening again while it closes starts a new copy", async () => {
+    current = await launch();
+    const before = lines().length;
+    const quitting = run(launcherFile, ["--quit"]);
+    await sleep(60);
+    await run(launcherFile, []);
+    await quitting;
+    const line = await until(() => lines()[before], "a page after closing");
+    must(line.startsWith("browser"), line);
+    must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
+  });
   await step("DESK-01", "upgrades while the tray is running", async () => {
     current = await launch();
     must((await run(newer, silent)) === 0, "The upgrade failed");
     must(owned().length === 0, "The earlier version is still running");
     current = await launch();
+    must(runningVersion() === newVersion, "The new version did not start");
     must((await readWord(current.address)).includes("harbor"), "The word is missing");
   });
   await step("DESK-01", "recovers after an upgrade is interrupted", async () => {
@@ -239,22 +277,21 @@ try {
         .update(fs.readFileSync(path.join(data, "library.sqlite")))
         .digest("hex");
     const before = hash();
-    const marker = path.join(install, "runtime", "node.exe");
-    const upgrade = spawn(newer, silent, { env, stdio: "ignore" });
-    await until(() => !fs.existsSync(marker), "the upgrade to begin replacing files", 60_000);
+    const incoming = path.join(install, "versions", "9.9.9", "app");
+    const upgrade = spawn(interrupting, silent, { env, stdio: "ignore" });
+    await until(() => fs.existsSync(incoming), "the upgrade to begin copying files", 60_000);
     // Setup runs its work in a child process. Stop only that family.
     execFileSync("taskkill.exe", ["/PID", String(upgrade.pid), "/T", "/F"], { stdio: "ignore" });
     await sleep(500);
-    must(!fs.existsSync(marker), "The upgrade finished before it could be interrupted");
     must(hash() === before, "The library changed");
-    const line = lines().length;
-    const broken = spawn(launcherFile, [], { env, stdio: "ignore" });
-    const message = await until(() => lines()[line], "guidance");
-    must(/Run the Essaynauts installer again/.test(message), message);
-    await until(() => broken.exitCode !== null, "the launcher to leave");
-    must((await run(newer, silent)) === 0, "The repeated upgrade failed");
     current = await launch();
+    must(runningVersion() === newVersion, "The earlier version did not start again");
     must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await run(interrupting, silent)) === 0, "The repeated upgrade failed");
+    current = await launch();
+    must(runningVersion() === "9.9.9", "The repeated upgrade did not take effect");
+    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must(fs.readdirSync(path.join(install, "versions")).join() === "9.9.9", "Old program files remain");
     observe();
   });
   await step("DESK-01", "uninstalls the program and keeps the library", async () => {
@@ -264,6 +301,9 @@ try {
     );
     await until(() => !fs.existsSync(launcherFile), "the program files to go");
     must(fs.existsSync(path.join(data, "library.sqlite")), "The library is gone");
+  });
+  await step("DESK-01", "loads only its own code", async () => {
+    must(!fs.existsSync(planted), "The server loaded a module from outside its folder");
   });
   await step("O-04", "stays on this device", async () => {
     must(external.length === 0, `The page asked for ${external}`);
@@ -289,7 +329,7 @@ try {
   });
   const report = {
     at: new Date().toISOString(),
-    packages: [describe(setup), describe(newer)],
+    packages: [setup, newer, interrupting].map(describe),
     windows: `${os.version()} ${os.release()}`,
     browser: `Chromium ${browser.version()}`,
     note: "A development computer, not a clean Windows system.",
