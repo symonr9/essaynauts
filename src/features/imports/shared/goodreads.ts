@@ -40,7 +40,14 @@ export interface ParsedRow {
   problem: string | null;
 }
 
-const text = (value: string, limit: number) => value.trim().slice(0, limit) || null;
+/** Drop characters that cannot be shown, such as a bell, and keep the words on one line. */
+const text = (value: string, limit: number) =>
+  value
+    .replace(/\s+/g, " ")
+    .replace(/\p{Cc}/gu, "")
+    .trim()
+    .slice(0, limit) || null;
+const canBeSeen = (value: string) => /[\p{L}\p{N}\p{P}\p{S}]/u.test(value);
 
 function whole(value: string, min: number, max: number): number | null {
   const number = Number(value.trim());
@@ -81,7 +88,7 @@ export function readGoodreads(rows: CsvRow[]): ParsedRow[] {
     }
     const cell = (column: Column) => (position[column] === -1 ? "" : cells[position[column]]!);
     const title = text(cell("title"), 500);
-    if (!title) return { line, incoming: null, problem: "The Title column is empty." };
+    if (!title || !canBeSeen(title)) return { line, incoming: null, problem: "The Title column is empty." };
     const author = text(cell("author"), 300) ?? "";
     const id = cell("id").trim();
     const isbns = [isbnOf(cell("isbn13")), isbnOf(cell("isbn"))].filter((isbn) => isbn !== null);
@@ -99,7 +106,7 @@ export function readGoodreads(rows: CsvRow[]): ParsedRow[] {
         title,
         author,
         shelf,
-        status: shelf ? (SHELF_STATUS[shelf] ?? null) : null,
+        status: shelf && Object.hasOwn(SHELF_STATUS, shelf) ? SHELF_STATUS[shelf]! : null,
         // Goodreads writes 0 for a book without a rating.
         rating: whole(cell("rating"), 1, 5),
         finishedOn: dateOf(cell("dateRead")),

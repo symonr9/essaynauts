@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Message } from "@/ui/controls";
+import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { focusRow } from "@/ui/paged";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import type { Discovery, DiscoveryPage } from "../shared/library";
 
@@ -25,6 +26,7 @@ export function DiscoveriesPage() {
   const [revealed, setRevealed] = useState<Discovery[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const reveal = async (one: Discovery | null, position: number) => {
     setError(null);
@@ -41,7 +43,8 @@ export function DiscoveriesPage() {
           ? `${FOUND[one.kind]} ${one.title}.`
           : `You revealed ${things(before.planets, before.flora)}. Each one is on its book’s page.`,
       );
-      focusRow(list.current, position);
+      if (next.planets + next.flora) focusRow(list.current, position);
+      else rescueFocus(() => heading.current);
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -51,9 +54,11 @@ export function DiscoveriesPage() {
       <p className="small">
         <Link href="/library">Library</Link>
       </p>
-      <h1>Discoveries</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        Discoveries
+      </h1>
       {error && <Message tone="bad">{error}</Message>}
-      {notice && <Message tone="good">{notice}</Message>}
+      <Notice>{notice}</Notice>
       <Loaded resource={resource} what="discoveries">
         {({ discoveries, planets, flora }) =>
           planets + flora ? (

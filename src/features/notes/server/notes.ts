@@ -32,6 +32,7 @@ import {
   type noteInput,
   type NoteKind,
   type NotePage,
+  type NoteSort,
   type NoteView,
   type QuotePage,
 } from "../shared/notes";
@@ -195,6 +196,7 @@ export function getNote(app: App, id: string): Note {
 }
 
 export interface NoteQuery {
+  sort: NoteSort;
   search: string;
   kind: NoteKind | null;
   tagId: string | null;
@@ -210,6 +212,21 @@ const PREVIEW = 1200;
 export function listNotes(app: App, query: NoteQuery): NotePage {
   const { bookId, search } = query;
   const searched = [note.text, note.commentary, note.attribution, note.url, book.title, book.author];
+  const down = query.sort !== "oldest";
+  const by = down ? note.updatedAt : note.createdAt;
+  const matching = and(
+    eq(note.ownerId, app.ownerId),
+    query.view === "trash" ? isNotNull(note.trashedAt) : isNull(note.trashedAt),
+    query.kind ? eq(note.kind, query.kind) : undefined,
+    query.tagId ? hasTag("notes", note.id, query.tagId) : undefined,
+    bookId
+      ? or(
+          eq(note.bookId, bookId),
+          sql`exists (select 1 from ${noteBook} where ${noteBook.noteId} = ${note.id} and ${noteBook.bookId} = ${bookId})`,
+        )
+      : undefined,
+    search ? or(...searched.map((column) => contains(column, search))) : undefined,
+  );
   const rows = app.db
     .select({
       id: note.id,
@@ -222,27 +239,12 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
       attribution: note.attribution,
       url: note.url,
       updatedAt: note.updatedAt,
-      key: sql`${note.updatedAt}`,
+      key: sql`${by}`,
     })
     .from(note)
     .leftJoin(book, eq(book.id, note.bookId))
-    .where(
-      and(
-        eq(note.ownerId, app.ownerId),
-        query.view === "trash" ? isNotNull(note.trashedAt) : isNull(note.trashedAt),
-        query.kind ? eq(note.kind, query.kind) : undefined,
-        query.tagId ? hasTag("notes", note.id, query.tagId) : undefined,
-        bookId
-          ? or(
-              eq(note.bookId, bookId),
-              sql`exists (select 1 from ${noteBook} where ${noteBook.noteId} = ${note.id} and ${noteBook.bookId} = ${bookId})`,
-            )
-          : undefined,
-        search ? or(...searched.map((column) => contains(column, search))) : undefined,
-        readCursor(query.after, note.updatedAt, note.id, true),
-      ),
-    )
-    .orderBy(desc(note.updatedAt), desc(note.id))
+    .where(and(matching, readCursor(query.after, by, note.id, down)))
+    .orderBy(down ? desc(by) : asc(by), down ? desc(note.id) : asc(note.id))
     .limit(PAGE_SIZE + 1)
     .all();
   const { items, next } = pageOf(rows, PAGE_SIZE);
@@ -253,6 +255,12 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
       place: describePlace(chapter, page),
     })),
     next,
+    total: app.db
+      .select({ count: sql<number>`count(*)` })
+      .from(note)
+      .leftJoin(book, eq(book.id, note.bookId))
+      .where(matching)
+      .get()!.count,
   };
 }
 
@@ -277,6 +285,18 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
           ),
         )
       : undefined;
+  const inPassages = and(eligible, matching(note.text, note.commentary));
+  const inMarked = and(eligible, eq(highlight.unplaced, false), matching(highlight.text, highlight.comment));
+  const count = { count: sql<number>`count(*)` };
+  const total =
+    app.db.select(count).from(note).leftJoin(book, eq(book.id, note.bookId)).where(inPassages).get()!.count +
+    app.db
+      .select(count)
+      .from(highlight)
+      .innerJoin(note, eq(note.id, highlight.noteId))
+      .leftJoin(book, eq(book.id, note.bookId))
+      .where(inMarked)
+      .get()!.count;
   const passages = app.db
     .select({
       ...shared,
@@ -289,9 +309,7 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
     })
     .from(note)
     .leftJoin(book, eq(book.id, note.bookId))
-    .where(
-      and(eligible, matching(note.text, note.commentary), readCursor(after, note.createdAt, note.id, true)),
-    )
+    .where(and(inPassages, readCursor(after, note.createdAt, note.id, true)))
     .orderBy(desc(note.createdAt), desc(note.id))
     .limit(PAGE_SIZE + 1)
     .all();
@@ -308,14 +326,7 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
     .from(highlight)
     .innerJoin(note, eq(note.id, highlight.noteId))
     .leftJoin(book, eq(book.id, note.bookId))
-    .where(
-      and(
-        eligible,
-        eq(highlight.unplaced, false),
-        matching(highlight.text, highlight.comment),
-        readCursor(after, highlight.createdAt, highlight.id, true),
-      ),
-    )
+    .where(and(inMarked, readCursor(after, highlight.createdAt, highlight.id, true)))
     .orderBy(desc(highlight.createdAt), desc(highlight.id))
     .limit(PAGE_SIZE + 1)
     .all();
@@ -330,6 +341,7 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
       place: describePlace(chapter, page),
     })),
     next,
+    total,
   };
 }
 
@@ -380,6 +392,7 @@ export async function changeHighlight(
   const noteId = await app.write((tx) => {
     const item = findHighlight(app, tx, id);
     const row = findUsableNote(app, tx, item.noteId);
+    if (input.baseComment !== undefined && input.baseComment !== item.comment) throw stale();
     const place = input.place ? { ...checkedRange(row, input.place), unplaced: false } : {};
     tx.update(highlight)
       .set({ comment: input.comment ?? item.comment, ...place })
@@ -396,6 +409,7 @@ export async function removeHighlight(app: App, id: string): Promise<Note> {
     tx.delete(highlight).where(eq(highlight.id, id)).run();
     return item.noteId;
   });
+  app.library.forget();
   return getNote(app, noteId);
 }
 

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Field } from "@/ui/controls";
+import { Button, Confirm, Field } from "@/ui/controls";
+import { focusRow } from "@/ui/paged";
 import { useResource } from "@/ui/use-resource";
 import type { Tag, Tagged } from "../shared/library";
 
@@ -128,6 +129,8 @@ export function TagManager() {
   const known = useResource<TagList>("/tags");
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
+  const [removing, setRemoving] = useState<TagList["tags"][number] | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const run = async (work: Promise<unknown>, done: string) => {
     setError(null);
     try {
@@ -152,7 +155,7 @@ export function TagManager() {
             ? "Changes apply to every book, Note and essay with the tag."
             : "You have no tags yet.")}
       </p>
-      <ul className="stack-tight">
+      <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Your tags">
         {tags.map((tag) => (
           <li key={tag.id} className="card">
             <form
@@ -163,7 +166,7 @@ export function TagManager() {
                 void run(api("PATCH", `/tags/${tag.id}`, { name }), `Renamed to ${name.trim()}.`);
               }}
             >
-              <Field label={`Name, used ${tag.uses} ${tag.uses === 1 ? "time" : "times"}`}>
+              <Field label={`Name of ${tag.name}, used ${tag.uses} ${tag.uses === 1 ? "time" : "times"}`}>
                 {(control) => (
                   <input
                     {...control}
@@ -178,22 +181,31 @@ export function TagManager() {
               <Button type="submit" aria-label={`Rename ${tag.name}`}>
                 Rename
               </Button>
-              <Button
-                kind="danger"
-                aria-label={`Delete tag ${tag.name}`}
-                onClick={() =>
-                  void run(
-                    api("DELETE", `/tags/${tag.id}`),
-                    `Deleted ${tag.name}. Everything it was on stays.`,
-                  )
-                }
-              >
+              <Button kind="danger" aria-label={`Delete tag ${tag.name}`} onClick={() => setRemoving(tag)}>
                 Delete
               </Button>
             </form>
           </li>
         ))}
       </ul>
+      <Confirm
+        title="Delete tag"
+        open={removing !== null}
+        action="Delete tag"
+        onClose={() => setRemoving(null)}
+        onConfirm={() => {
+          const { id, name } = removing!;
+          const position = tags.findIndex((tag) => tag.id === id);
+          void run(api("DELETE", `/tags/${id}`), `Deleted ${name}. Everything it was on stays.`).then(() =>
+            focusRow(list.current, position),
+          );
+        }}
+      >
+        <p>
+          {removing?.name} is on {removing?.uses} {removing?.uses === 1 ? "item" : "items"}. Deleting the tag
+          removes it from all of them. The books, Notes and essays stay. This cannot be undone.
+        </p>
+      </Confirm>
     </div>
   );
 }

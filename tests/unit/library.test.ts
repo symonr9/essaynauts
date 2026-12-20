@@ -171,6 +171,56 @@ describe("LIB-02 exact words and locations", () => {
   });
 });
 
+describe("1C review: changes made in another tab", () => {
+  it("cites only the words the reader saw, and names the edition they came from", async () => {
+    const item: Book = await ok("POST", "/books", {
+      title: "The Orchard Gate",
+      author: "A. Vale",
+      edition: { binding: "Paperback", year: 2001 },
+    });
+    const quote = await addNote({ kind: "quote", text: "The gate stood open.", bookId: item.id, page: "3" });
+    const { id } = await ok("POST", "/essays", {});
+    const words = { noteId: quote.id, start: 4, end: 8, words: "gate" };
+    const first = await ok("POST", `/essays/${id}/citations`, { ...words, label: "a" });
+    expect(first.source).toBe("A. Vale, The Orchard Gate (Paperback, 2001), p. 3.");
+    await ok("PATCH", `/notes/${quote.id}`, { baseRevision: 1, text: "Now the gate stood open." });
+    expect((await browse("POST", `/essays/${id}/citations`, { ...words, label: "b" })).status).toBe(409);
+  });
+
+  it("refuses thoughts and edition details based on an older version", async () => {
+    const item = await addBook();
+    const quote = await addNote({ kind: "quote", text: "The gate" });
+    const marked: Note = await ok("POST", `/notes/${quote.id}/highlights`, {
+      revision: 1,
+      start: 4,
+      end: 8,
+      comment: "One",
+    });
+    const path = `/highlights/${marked.highlights[0]!.id}`;
+    await ok("PATCH", path, { comment: "Two", baseComment: "One" });
+    expect((await browse("PATCH", path, { comment: "Three", baseComment: "One" })).status).toBe(409);
+    expect((await browse("PATCH", path, { comment: "Three" })).status).toBe(400);
+
+    const edition = `/editions/${item.editions[0]!.id}`;
+    await ok("PUT", edition, { binding: "Paperback", base: {} });
+    expect((await browse("PUT", edition, { binding: "Hardcover", base: {} })).status).toBe(409);
+  });
+
+  it("sorts Notes and essays, and says how many match", async () => {
+    for (const title of ["Zeal", "apple", "Émile"]) await ok("POST", "/essays", { title });
+    const { essays } = await ok("GET", "/essays?sort=title");
+    expect(essays.map((item: { title: string }) => item.title)).toEqual(["apple", "Émile", "Zeal"]);
+    const first = await addNote({ kind: "thought", text: "First" });
+    await addNote({ kind: "quote", text: "Second" });
+    await ok("PATCH", `/notes/${first.id}`, { baseRevision: 1, text: "First, changed" });
+    const oldest: NotePage = await ok("GET", "/notes?sort=oldest");
+    expect(oldest.notes.map((item) => item.text)).toEqual(["First, changed", "Second"]);
+    expect(oldest.total).toBe(2);
+    expect((await ok("GET", "/quotes")).total).toBe(1);
+    expect((await ok("GET", "/books?q=nothing")).total).toBe(0);
+  });
+});
+
 describe("LIB-03 tags", () => {
   it("filters, renames everywhere and detaches from one item only", async () => {
     const item = await addBook();

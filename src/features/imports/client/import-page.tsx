@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { statusLabel, type Status } from "@/features/library/shared/library";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
 import { useResource } from "@/ui/use-resource";
@@ -163,6 +164,8 @@ function Review({ batch, onChange }: ReviewProps) {
 
   /** Quick choices wait for each other, because each one needs the generation the one before it made. */
   const queue = useRef<Promise<void>>(Promise.resolve());
+  /** A choice failed while the reader was already approving. Stop, because the approval included it. */
+  const missed = useRef(false);
   const latest = useRef(batch);
   useEffect(() => {
     latest.current = batch;
@@ -171,17 +174,17 @@ function Review({ batch, onChange }: ReviewProps) {
     latest.current = next;
     onChange(next);
   };
+  const refresh = () => api<ImportSummary>("GET", `/imports/${latest.current.id}`).then(accept, () => {});
   const choose = (body: object) => {
+    setError(null);
     queue.current = queue.current.then(async () => {
-      setError(null);
       const { id, generation } = latest.current;
       try {
         accept(await api<ImportSummary>("POST", `/imports/${id}/choices`, { generation, ...body }));
       } catch (reason) {
-        setError(messageOf(reason));
-        if (reason instanceof ApiError && reason.status === 409) {
-          await api<ImportSummary>("GET", `/imports/${id}`).then(accept, () => {});
-        }
+        missed.current = true;
+        setError(`${messageOf(reason)} Your last choice was not saved, so make it again.`);
+        if (reason instanceof ApiError && reason.status === 409) await refresh();
       }
     });
     return queue.current;
@@ -193,7 +196,12 @@ function Review({ batch, onChange }: ReviewProps) {
     setError(null);
     try {
       // Approve what the reader sees, including a choice that is still being sent.
+      missed.current = false;
       await queue.current;
+      if (missed.current) {
+        setRunning(false);
+        return;
+      }
       const { generation } = latest.current;
       let next = latest.current;
       do {
@@ -201,13 +209,17 @@ function Review({ batch, onChange }: ReviewProps) {
           generation,
         });
         if (stop.current) return;
-        onChange(next);
+        accept(next);
       } while (next.state === "applying");
     } catch (reason) {
       setError(messageOf(reason));
+      // Some rows may be saved already, so show where the import really is.
+      await refresh();
     }
     setRunning(false);
+    rescueFocus(() => heading.current);
   };
+  const answerAll = (all: Decision) => void choose({ all }).then(() => rescueFocus(() => heading.current));
   const end = async () => {
     setError(null);
     try {
@@ -226,9 +238,9 @@ function Review({ batch, onChange }: ReviewProps) {
         </h2>
         {batch.state === "applying" ? (
           <>
-            <progress max={total} value={batch.applied} aria-label="Rows applied" />
+            <progress max={total} value={batch.applied} aria-label="Books saved" />
             <p role="status">
-              {batch.applied} of {total} rows are saved.
+              {batch.applied} of {total} books are saved.
               {paused && " The import paused. Continue from here, or stop and keep what was added."}
             </p>
           </>
@@ -236,7 +248,7 @@ function Review({ batch, onChange }: ReviewProps) {
           <>
             {batch.conflicts > 0 && (
               <Message tone="warn">
-                {batch.applied} rows were applied. {batch.conflicts}{" "}
+                {batch.applied} {batch.applied === 1 ? "book was" : "books were"} saved. {batch.conflicts}{" "}
                 {batch.conflicts === 1 ? "book changed" : "books changed"} after the preview, so look at{" "}
                 {batch.conflicts === 1 ? "it" : "them"} again below.
               </Message>
@@ -249,20 +261,21 @@ function Review({ batch, onChange }: ReviewProps) {
               </Message>
             )}
             <p>
-              The file has {batch.total} {batch.total === 1 ? "row" : "rows"}. {batch.selected} selected.
+              The file lists {batch.total} {batch.total === 1 ? "book" : "books"}. {batch.selected} selected.
               {batch.missing > 0 &&
                 ` ${batch.missing} ${batch.missing === 1 ? "book" : "books"} from earlier imports ${batch.missing === 1 ? "is" : "are"} not in it and will stay as ${batch.missing === 1 ? "it is" : "they are"}.`}
             </p>
-            <Shelves key={batch.generation} batch={batch} onChoose={choose} />
+            <Shelves batch={batch} onChoose={choose} />
             {batch.undecided > 0 && (
               <div className="stack-tight">
                 <p>
-                  {batch.undecided} selected {batch.undecided === 1 ? "row has" : "rows have"} an open
-                  question. Anything you leave open is not changed, and the next import asks again.
+                  {batch.undecided} selected {batch.undecided === 1 ? "book has" : "books have"} an open
+                  question. Anything you leave open is not changed, and the next import asks again. These
+                  buttons answer only the open ones.
                 </p>
                 <div className="row">
-                  <Button onClick={() => void choose({ all: "keep" })}>Keep all of mine</Button>
-                  <Button onClick={() => void choose({ all: "use" })}>Use all from the file</Button>
+                  <Button onClick={() => answerAll("keep")}>Keep mine for the rest</Button>
+                  <Button onClick={() => answerAll("use")}>Use the file’s for the rest</Button>
                 </div>
               </div>
             )}
@@ -278,7 +291,7 @@ function Review({ batch, onChange }: ReviewProps) {
             >
               {batch.state === "applying"
                 ? "Continue"
-                : `Apply ${batch.pending} ${batch.pending === 1 ? "row" : "rows"}`}
+                : `Import ${batch.pending} ${batch.pending === 1 ? "book" : "books"}`}
             </Button>
           )}
           {!running && (
@@ -289,8 +302,8 @@ function Review({ batch, onChange }: ReviewProps) {
         </div>
       </section>
       {batch.state === "preview" && (
-        <section className="stack" aria-label="Rows in the file">
-          <div className="row" role="group" aria-label="Show rows">
+        <section className="stack" aria-label="Books in the file">
+          <div className="row" role="group" aria-label="Show books">
             {(Object.keys(KINDS_IN) as View[]).map((option) => (
               <Button key={option} aria-pressed={view === option} onClick={() => setView(option)}>
                 {VIEW_LABEL[option]} ({count(option)})
@@ -304,40 +317,38 @@ function Review({ batch, onChange }: ReviewProps) {
   );
 }
 
+/** Each tick selects or clears one shelf at once. Choices made on single books elsewhere stay. */
 function Shelves({ batch, onChoose }: { batch: ImportSummary; onChoose: (body: object) => Promise<void> }) {
-  const [chosen, setChosen] = useState(
-    () => new Set(batch.shelves.filter((shelf) => shelf.selected > 0).map((shelf) => shelf.name)),
-  );
+  /** Show a tick at once. The saved count takes over when it arrives. */
+  const [early, setEarly] = useState<Record<string, boolean>>({});
   if (batch.shelves.length === 0) return null;
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        void onChoose({ shelves: [...chosen] });
-      }}
-    >
-      <fieldset className="row">
-        <legend className="small">
-          <strong>Shelves to import</strong>
-        </legend>
-        {batch.shelves.map((shelf) => (
-          <label key={shelf.name} className="row">
-            <input
-              type="checkbox"
-              checked={chosen.has(shelf.name)}
-              onChange={(event) => {
-                const next = new Set(chosen);
-                if (event.target.checked) next.add(shelf.name);
-                else next.delete(shelf.name);
-                setChosen(next);
-              }}
-            />
-            {shelfLabel(shelf.name)} ({shelf.selected} of {shelf.rows} selected)
-          </label>
-        ))}
-        <Button type="submit">Select these shelves</Button>
-      </fieldset>
-    </form>
+    <fieldset className="row">
+      <legend className="small">
+        <strong>Shelves to import</strong>
+      </legend>
+      {batch.shelves.map(({ name, rows, selected }) => (
+        <label key={name} className="row">
+          <input
+            type="checkbox"
+            ref={(box) => {
+              if (box) box.indeterminate = early[name] === undefined && selected > 0 && selected < rows;
+            }}
+            checked={early[name] ?? selected === rows}
+            onChange={(event) => {
+              const ticked = event.target.checked;
+              setEarly((before) => ({ ...before, [name]: ticked }));
+              void onChoose({ shelves: [{ name, selected: ticked }] }).then(() =>
+                setEarly(({ [name]: done, ...others }) => (void done, others)),
+              );
+            }}
+          />
+          <span>
+            <bdi>{shelfLabel(name)}</bdi> ({selected} of {rows} selected)
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -350,7 +361,7 @@ interface RowsProps {
 function Rows({ batch, view, onChoose }: RowsProps) {
   const query = new URLSearchParams(KINDS_IN[view].map((kind) => ["kind", kind]));
   return (
-    <Paged<ImportRowPage> path={`/imports/${batch.id}/rows?${query}`} what="rows">
+    <Paged<ImportRowPage> path={`/imports/${batch.id}/rows?${query}`} what="books in the file">
       {({ rows }, { reload }) =>
         rows.length ? (
           <ul className="stack-tight">
@@ -368,7 +379,7 @@ function Rows({ batch, view, onChoose }: RowsProps) {
             <Refresh key={batch.generation} first={batch.generation} reload={reload} />
           </ul>
         ) : (
-          <p className="quiet">No rows here.</p>
+          <p className="quiet">No books here.</p>
         )
       }
     </Paged>
@@ -426,7 +437,9 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
   const name = incoming
     ? `${incoming.title}${incoming.author ? `, ${incoming.author}` : ""}`
     : `Line ${row.line}`;
-  const selectable = KINDS_IN.review.includes(proposal.kind) || KINDS_IN.ready.includes(proposal.kind);
+  const selectable =
+    row.result !== "applied" &&
+    (KINDS_IN.review.includes(proposal.kind) || KINDS_IN.ready.includes(proposal.kind));
   const details = [
     row.shelf && shelfLabel(row.shelf),
     incoming?.rating && `${incoming.rating} of 5`,
@@ -440,7 +453,7 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
           <h3 className="serif">{incoming?.title ?? `Line ${row.line}`}</h3>
           <p className="small quiet">{[incoming?.author, ...details].filter(Boolean).join(" · ")}</p>
         </div>
-        <span className="badge">{ROW_KINDS[proposal.kind]}</span>
+        <span className="badge">{row.result === "applied" ? "Saved" : ROW_KINDS[proposal.kind]}</span>
         {selectable && (proposal.kind !== "choose" || choice.target) && (
           <label className="row">
             <input
@@ -469,9 +482,15 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
                   checked={sameTarget(choice.target, target)}
                   onChange={() => void onChoose({ target })}
                 />
-                Another edition of {candidate.title}
-                {candidate.author && `, ${candidate.author}`}
-                {candidate.in === "file" && ` (line ${candidate.line} of this file)`}
+                <span>
+                  Another edition of <bdi>{candidate.title}</bdi>
+                  {candidate.author && (
+                    <>
+                      , <bdi>{candidate.author}</bdi>
+                    </>
+                  )}
+                  {candidate.in === "file" && ` (line ${candidate.line} of this file)`}
+                </span>
               </label>
             );
           })}
@@ -490,8 +509,8 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
         change.ask ? (
           <fieldset key={change.field} className="row">
             <legend className="small">
-              <strong>{FIELD_LABEL[change.field]}</strong>: yours is {show(change, change.local)}, the file
-              says {show(change, change.incoming)}
+              <strong>{FIELD_LABEL[change.field]}</strong>: yours is <bdi>{show(change, change.local)}</bdi>,
+              the file says <bdi>{show(change, change.incoming)}</bdi>
             </legend>
             {DECISIONS.map((decision) => (
               <label key={decision} className="row">
@@ -507,8 +526,8 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
           </fieldset>
         ) : (
           <p key={change.field} className="small">
-            {FIELD_LABEL[change.field]} changes from {show(change, change.local)} to{" "}
-            {show(change, change.incoming)}.
+            {FIELD_LABEL[change.field]} changes from <bdi>{show(change, change.local)}</bdi> to{" "}
+            <bdi>{show(change, change.incoming)}</bdi>.
           </p>
         ),
       )}
@@ -525,10 +544,10 @@ function Result({ batch, onAgain }: { batch: ImportSummary; onAgain: () => void 
         {batch.applied ? "Your books are in the library" : "Nothing was imported"}
       </h2>
       <p>
-        {batch.applied} {batch.applied === 1 ? "row was" : "rows were"} applied.
+        {batch.applied} {batch.applied === 1 ? "book was" : "books were"} saved.
         {batch.conflicts > 0 && ` ${batch.conflicts} changed meanwhile and stayed as you had them.`}
-        {batch.failed > 0 && ` ${batch.failed} could not be used.`} Essaynauts did not keep a copy of the
-        file.
+        {batch.failed > 0 && ` ${batch.failed} could not be used.`} Essaynauts removed the file’s contents. It
+        remembers only the values you used or turned down, to compare with your next file.
       </p>
       {batch.gained > 0 && (
         <p>

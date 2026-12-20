@@ -7,9 +7,11 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
 import type { Book } from "@/features/library/shared/library";
-import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { api, ApiError, messageOf } from "@/ui/api";
+import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
 import { sourceLine } from "./note-card";
@@ -82,10 +84,12 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const form = useRef<HTMLDivElement>(null);
   const edited = useRef(false);
   useEffect(() => {
     // The form that held focus is gone, so continue from the top of the Note.
     if (edited.current && !editing) heading.current?.focus();
+    if (editing) form.current?.querySelector<HTMLElement>("textarea")?.focus();
     edited.current = editing;
   }, [editing]);
   const run = async (work: () => Promise<Note>, done: string) => {
@@ -97,6 +101,8 @@ function Detail({ note, onChange, onReload }: DetailProps) {
       return true;
     } catch (reason) {
       setError(messageOf(reason));
+      // Show the newer version beside what the reader typed, which stays in its form.
+      if (reason instanceof ApiError && reason.code === "stale_revision") await onReload();
       return false;
     }
   };
@@ -115,7 +121,14 @@ function Detail({ note, onChange, onReload }: DetailProps) {
               <Button onClick={() => void move("restore", "This Note is restored.")}>Restore</Button>
             ) : (
               <>
-                <Button onClick={() => setEditing(true)}>Edit</Button>
+                <Button
+                  onClick={() => {
+                    setNotice(null);
+                    setEditing(true);
+                  }}
+                >
+                  Edit
+                </Button>
                 <Link className="button" href={`/essays/new?note=${note.id}`}>
                   Start an essay from this
                 </Link>
@@ -126,29 +139,31 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         )}
       </div>
       {note.trashed && <Message tone="warn">This Note is in Trash.</Message>}
-      {notice && <Message tone="good">{notice}</Message>}
+      <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
       {editing ? (
-        <NoteForm
-          draftKey={`note:${note.id}`}
-          initial={noteValues(note)}
-          note={note}
-          onSaved={(next) => {
-            onChange(next);
-            setEditing(false);
-            const moved = next.highlights.some((item) => item.unplaced);
-            setNotice(
-              moved ? "Saved on this device. Some highlights need a new place." : "Saved on this device.",
-            );
-          }}
-          onCancel={() => setEditing(false)}
-          onReload={onReload}
-        />
+        <div ref={form}>
+          <NoteForm
+            draftKey={`note:${note.id}`}
+            initial={noteValues(note)}
+            note={note}
+            onSaved={(next) => {
+              onChange(next);
+              setEditing(false);
+              const moved = next.highlights.some((item) => item.unplaced);
+              setNotice(
+                moved ? "Saved on this device. Some highlights need a new place." : "Saved on this device.",
+              );
+            }}
+            onCancel={() => setEditing(false)}
+            onReload={onReload}
+          />
+        </div>
       ) : (
         <article className="panel stack" aria-label={kindLabel(note.kind)}>
           {note.kind === "link" && (
             <p>
-              <a href={note.url!} target="_blank" rel="noreferrer">
+              <a className="address" href={note.url!} target="_blank" rel="noreferrer">
                 {note.url}
               </a>{" "}
               <span className="small quiet">Opens a website</span>
@@ -270,15 +285,18 @@ interface HighlightsProps {
   run: (work: () => Promise<Note>, done: string) => Promise<boolean>;
 }
 
+const refuse = (event: Event) => event.preventDefault();
+
 function Highlights({ note, unplaced, run }: HighlightsProps) {
   /** What the next selection is for: a new highlight, or an existing one that needs a place. */
   const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
-  const [comment, setComment] = useState("");
+  const draft = useDraft(`highlight:new:${note.id}`, { comment: "" });
+  const { comment } = draft.value;
+  const heading = useRef<HTMLHeadingElement>(null);
   const [missing, setMissing] = useState(false);
   const passage = useRef<HTMLTextAreaElement>(null);
   const open = (target: "new" | Highlight) => {
     setSelecting(target);
-    setComment("");
     setMissing(false);
   };
   const confirm = async () => {
@@ -299,12 +317,16 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
             () => api<Note>("PATCH", `/highlights/${(selecting as Highlight).id}`, { place }),
             "Highlight placed.",
           );
-    if (saved) setSelecting(null);
+    if (!saved) return;
+    if (selecting === "new") draft.clear();
+    setSelecting(null);
   };
   return (
     <section className="stack" aria-labelledby="highlights-title">
       <div className="row row-between">
-        <h2 id="highlights-title">Highlights</h2>
+        <h2 id="highlights-title" ref={heading} tabIndex={-1}>
+          Highlights
+        </h2>
         {!note.trashed && (
           <Button icon="plus" onClick={() => open("new")}>
             Highlight words
@@ -322,7 +344,7 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
           {note.highlights.map((item) => (
             <li key={item.id} className="card">
               <blockquote className="serif prose">{item.text}</blockquote>
-              <HighlightComment key={item.comment} item={item} readOnly={note.trashed} run={run} />
+              <HighlightComment item={item} readOnly={note.trashed} run={run} />
               {!note.trashed && (
                 <div className="row">
                   {item.unplaced && (
@@ -340,7 +362,7 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
                       void run(
                         () => api<Note>("DELETE", `/highlights/${item.id}`),
                         "Highlight removed. The Quote is unchanged.",
-                      )
+                      ).then(() => rescueFocus(() => heading.current))
                     }
                   >
                     Remove
@@ -379,11 +401,18 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
             {(control) => (
               <textarea
                 {...control}
-                ref={passage}
+                ref={(box) => {
+                  passage.current = box;
+                  box?.addEventListener("beforeinput", refuse);
+                  return () => box?.removeEventListener("beforeinput", refuse);
+                }}
                 className="serif note-text"
                 dir="auto"
-                readOnly
+                // Safari cannot select with the keyboard in a box marked read-only, so edits are refused instead.
+                aria-readonly
+                inputMode="none"
                 value={note.text}
+                onChange={() => {}}
                 onSelect={() => setMissing(false)}
               />
             )}
@@ -396,7 +425,7 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
                   dir="auto"
                   maxLength={50_000}
                   value={comment}
-                  onChange={(event) => setComment(event.target.value)}
+                  onChange={(event) => draft.set({ comment: event.target.value })}
                 />
               )}
             </Field>
@@ -405,7 +434,14 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
             <Button type="submit" kind="primary">
               {selecting === "new" ? "Save highlight" : "Use these words"}
             </Button>
-            <Button onClick={() => setSelecting(null)}>Cancel</Button>
+            <Button
+              onClick={() => {
+                if (selecting === "new") draft.clear();
+                setSelecting(null);
+              }}
+            >
+              {selecting === "new" && draft.dirty ? "Discard" : "Cancel"}
+            </Button>
           </div>
         </form>
       </Dialog>
@@ -415,14 +451,23 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
 
 function HighlightComment(props: { item: Highlight; readOnly: boolean; run: HighlightsProps["run"] }) {
   const { item, readOnly, run } = props;
-  const [comment, setComment] = useState(item.comment);
+  const draft = useDraft(`highlight:${item.id}`, { comment: item.comment });
+  const { comment } = draft.value;
   if (readOnly) return item.comment ? <p className="small prose">{item.comment}</p> : null;
   return (
     <form
       className="stack-tight"
       onSubmit={(event) => {
         event.preventDefault();
-        void run(() => api<Note>("PATCH", `/highlights/${item.id}`, { comment }), "Saved on this device.");
+        const box = event.currentTarget.querySelector("textarea");
+        void run(
+          () => api<Note>("PATCH", `/highlights/${item.id}`, { comment, baseComment: item.comment }),
+          "Saved on this device.",
+        ).then((ok) => {
+          if (!ok) return;
+          draft.clear({ comment });
+          rescueFocus(() => box);
+        });
       }}
     >
       <Field label="Your thoughts about it">
@@ -433,13 +478,19 @@ function HighlightComment(props: { item: Highlight; readOnly: boolean; run: High
             rows={2}
             maxLength={50_000}
             value={comment}
-            onChange={(event) => setComment(event.target.value)}
+            onChange={(event) => draft.set({ comment: event.target.value })}
           />
         )}
       </Field>
-      {comment !== item.comment && (
-        <div>
+      {draft.outdated && (
+        <p className="small" role="status">
+          The saved thoughts changed elsewhere to: <q>{item.comment}</q> Saving replaces them.
+        </p>
+      )}
+      {draft.dirty && (
+        <div className="row">
           <Button type="submit">Save thoughts</Button>
+          <span className="small quiet">Not saved yet</span>
         </div>
       )}
     </form>

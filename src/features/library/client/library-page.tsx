@@ -7,6 +7,8 @@ import type { ImportSummary } from "@/features/imports/shared/imports";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
+import { useDraft } from "@/ui/use-draft";
+import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import {
   type Book,
@@ -18,14 +20,15 @@ import {
   statusLabel,
   STATUSES,
 } from "../shared/library";
-import { EditionFields, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
+import { EditionFields, editionValues, NO_EDITION } from "./edition-fields";
 import { TagManager, TagSelect } from "./tags";
 
 const START = { q: "", status: "" as Status | "", tag: "", sort: "recent" as Sort, hidden: false };
 
 export function LibraryPage() {
-  const [filters, setFilters] = useState(START);
-  const [shown, setShown] = useState(START);
+  const [shown, setShown] = useKept("library", START);
+  const [filters, setFilters] = useState(shown);
+  const [tagVersion, setTagVersion] = useState(0);
   const [adding, setAdding] = useState(false);
   const [tagging, setTagging] = useState(false);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
@@ -86,7 +89,7 @@ export function LibraryPage() {
               </select>
             )}
           </Field>
-          <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
+          <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
           <Field label="Sort by">
             {(control) => (
               <select
@@ -109,11 +112,22 @@ export function LibraryPage() {
                 checked={filters.hidden}
                 onChange={(event) => change({ hidden: event.target.checked })}
               />
-              Hidden books
+              Only hidden books
             </label>
             <Button type="submit" icon="search">
               Show books
             </Button>
+            {filtered && (
+              <Button
+                onClick={(event) => {
+                  event.currentTarget.form?.querySelector("input")?.focus();
+                  setFilters(START);
+                  setShown(START);
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
             <Button kind="quiet" onClick={() => setTagging(true)}>
               Edit tags
             </Button>
@@ -147,7 +161,14 @@ export function LibraryPage() {
         }
       </Paged>
       <AddBook open={adding} onClose={() => setAdding(false)} />
-      <Dialog title="Tags" open={tagging} onClose={() => setTagging(false)}>
+      <Dialog
+        title="Tags"
+        open={tagging}
+        onClose={() => {
+          setTagging(false);
+          setTagVersion((version) => version + 1);
+        }}
+      >
         <TagManager />
       </Dialog>
     </>
@@ -209,24 +230,21 @@ function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+const NEW_BOOK = { title: "", author: "", status: "unread" as Status, edition: NO_EDITION };
+
 function AddBookForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [author, setAuthor] = useState("");
-  const [status, setStatus] = useState<Status>("unread");
-  const [edition, setEdition] = useState<EditionValues>(NO_EDITION);
+  const draft = useDraft("book:new", NEW_BOOK);
+  const { title, author, status, edition } = draft.value;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const set = (change: Partial<typeof NEW_BOOK>) => !busy && draft.set(change);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const book = await api<Book>("POST", "/books", {
-        title,
-        author,
-        status,
-        edition: editionValues(edition),
-      });
+      const book = await api<Book>("POST", "/books", { ...draft.value, edition: editionValues(edition) });
+      draft.clear();
       router.push(`/library/${book.id}`);
     } catch (reason) {
       setError(messageOf(reason));
@@ -241,6 +259,7 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
         if (!busy) void save();
       }}
     >
+      {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
       <Field label="Title (required)">
         {(control) => (
           <input
@@ -249,7 +268,7 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
             maxLength={500}
             autoComplete="off"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => set({ title: event.target.value })}
           />
         )}
       </Field>
@@ -260,13 +279,17 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
             maxLength={300}
             autoComplete="off"
             value={author}
-            onChange={(event) => setAuthor(event.target.value)}
+            onChange={(event) => set({ author: event.target.value })}
           />
         )}
       </Field>
       <Field label="Reading status">
         {(control) => (
-          <select {...control} value={status} onChange={(event) => setStatus(event.target.value as Status)}>
+          <select
+            {...control}
+            value={status}
+            onChange={(event) => set({ status: event.target.value as Status })}
+          >
             {STATUSES.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -277,7 +300,7 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
       </Field>
       <details>
         <summary>Edition details</summary>
-        <EditionFields value={edition} onChange={setEdition} />
+        <EditionFields value={edition} onChange={(next) => set({ edition: next })} />
       </details>
       <p className="small quiet">Only the title is needed. You can fill in the rest at any time.</p>
       {error && <Message tone="bad">{error}</Message>}
@@ -285,7 +308,14 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
         <Button type="submit" kind="primary" busy={busy}>
           Add book
         </Button>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          onClick={() => {
+            draft.clear();
+            onClose();
+          }}
+        >
+          {draft.dirty ? "Discard" : "Cancel"}
+        </Button>
       </div>
     </form>
   );

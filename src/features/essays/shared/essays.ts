@@ -79,6 +79,8 @@ export const citeInput = z.strictObject({
   label: z.string().regex(/^[^\s\][^]{1,60}$/),
   start: z.int().nonnegative().optional(),
   end: z.int().positive().optional(),
+  /** The words the reader saw. A Quote that changed since is not cited by mistake. */
+  words: z.string().max(500_000).optional(),
   /** Point an existing label at a source again. */
   relink: z.boolean().default(false),
 });
@@ -107,6 +109,12 @@ export interface EssaySummary {
   modifiedAt: string;
   unlocked: boolean;
 }
+
+export const ESSAY_SORTS = [
+  { value: "recent", label: "Recently changed" },
+  { value: "title", label: "Title" },
+] as const;
+export type EssaySort = (typeof ESSAY_SORTS)[number]["value"];
 
 export interface EssayPage {
   essays: EssaySummary[];

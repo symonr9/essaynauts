@@ -54,6 +54,8 @@ export interface LooseReference {
   noteId: string;
   start: number;
   end: number;
+  /** The words in the Quote, so a later change to it is noticed. */
+  text: string;
 }
 
 /**
@@ -80,12 +82,8 @@ export function findLooseReferences(
       const whole = normal(text) === words;
       const start = whole ? 0 : text.indexOf(words);
       if (start < 0) continue;
-      found.set(label.toLowerCase(), {
-        label,
-        noteId,
-        start,
-        end: whole ? text.length : start + words.length,
-      });
+      const end = whole ? text.length : start + words.length;
+      found.set(label.toLowerCase(), { label, noteId, start, end, text: text.slice(start, end) });
       return;
     }
   });

@@ -41,6 +41,10 @@ function watch() {
   }
 }
 
+const NONE: Edits = { changed: {}, began: {} };
+const pick = (values: Record<string, unknown>, names: string[]) =>
+  Object.fromEntries(names.filter((name) => name in values).map((name) => [name, values[name]]));
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export interface Draft<T> {
@@ -52,8 +56,8 @@ export interface Draft<T> {
   restored: boolean;
   /** A field the reader changed here was also changed somewhere else since. */
   outdated: boolean;
-  /** Forget the changes after saving them, or when the reader discards them. */
-  clear: () => void;
+  /** Forget the changes. After a save, pass what was sent so that anything typed meanwhile stays. */
+  clear: (sent?: T) => void;
 }
 
 /**
@@ -62,7 +66,7 @@ export interface Draft<T> {
  */
 export function useDraft<T extends object>(key: string, saved: T): Draft<T> {
   const [restored, setRestored] = useState(() => drafts.has(key));
-  const [edits, setEdits] = useState<Edits>(() => drafts.get(key) ?? { changed: {}, began: {} });
+  const [edits, setEdits] = useState<Edits>(() => drafts.get(key) ?? NONE);
   const stored = saved as Record<string, unknown>;
   const changed = Object.keys(edits.changed).filter((name) => !same(edits.changed[name], stored[name]));
   const dirty = changed.length > 0;
@@ -76,16 +80,24 @@ export function useDraft<T extends object>(key: string, saved: T): Draft<T> {
     set: (change) =>
       setEdits(({ changed: before, began }) => {
         const start = Object.fromEntries(Object.keys(change).map((name) => [name, stored[name]]));
-        return { changed: { ...before, ...change }, began: { ...start, ...began } };
+        const after = { changed: { ...before, ...change }, began: { ...start, ...began } };
+        // A field typed back to its saved value is not a change any more.
+        const left = Object.keys(after.changed).filter((name) => !same(after.changed[name], stored[name]));
+        return { changed: pick(after.changed, left), began: pick(after.began, left) };
       }),
     dirty,
     restored: restored && dirty,
-    outdated: changed.some((name) => !same(edits.began[name], stored[name])),
-    clear: () => {
-      drafts.delete(key);
+    outdated: changed.some((name) => name in edits.began && !same(edits.began[name], stored[name])),
+    clear: (sent) => {
+      const held = drafts.get(key)?.changed ?? {};
+      const typed = sent as Record<string, unknown> | undefined;
+      const left = typed ? Object.keys(held).filter((name) => !same(held[name], typed[name])) : [];
+      const next = { changed: pick(held, left), began: {} };
+      if (left.length) drafts.set(key, next);
+      else drafts.delete(key);
       watch();
       setRestored(false);
-      setEdits({ changed: {}, began: {} });
+      setEdits(next);
     },
   };
 }

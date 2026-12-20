@@ -22,6 +22,7 @@ import type {
   bookInput,
   BookPage,
   DiscoveryPage,
+  editionChange,
   editionInput,
   Sort,
 } from "../shared/library";
@@ -131,10 +132,12 @@ export function getBook(app: App, id: string): Book {
       publisher: edition.publisher,
       year: edition.year,
       pages: edition.pages,
-      source: importLink.sourceKey,
+      // Two entries of a file can name the same edition.
+      source: sql<
+        string | null
+      >`(select min(${importLink.sourceKey}) from ${importLink} where ${importLink.editionId} = "edition"."id")`,
     })
     .from(edition)
-    .leftJoin(importLink, eq(importLink.editionId, edition.id))
     .where(eq(edition.bookId, id))
     .orderBy(asc(edition.createdAt), asc(edition.id))
     .all();
@@ -203,6 +206,19 @@ export interface BookQuery {
 
 export function listBooks(app: App, query: BookQuery): BookPage {
   const { by, down } = ORDER[query.sort];
+  const matching = and(
+    eq(book.ownerId, app.ownerId),
+    query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),
+    query.status ? eq(book.status, query.status) : undefined,
+    query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
+    query.search
+      ? or(
+          contains(book.title, query.search),
+          contains(book.author, query.search),
+          sql`exists (select 1 from ${edition} where ${edition.bookId} = ${book.id} and ${edition.isbn} = ${query.search.replace(/[\s-]/g, "").toUpperCase()})`,
+        )
+      : undefined,
+  );
   const rows = app.db
     .select({
       id: book.id,
@@ -214,27 +230,17 @@ export function listBooks(app: App, query: BookQuery): BookPage {
       key: by,
     })
     .from(book)
-    .where(
-      and(
-        eq(book.ownerId, app.ownerId),
-        query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),
-        query.status ? eq(book.status, query.status) : undefined,
-        query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
-        query.search
-          ? or(
-              contains(book.title, query.search),
-              contains(book.author, query.search),
-              sql`exists (select 1 from ${edition} where ${edition.bookId} = ${book.id} and ${edition.isbn} = ${query.search.replace(/[\s-]/g, "").toUpperCase()})`,
-            )
-          : undefined,
-        readCursor(query.after, by, book.id, down),
-      ),
-    )
+    .where(and(matching, readCursor(query.after, by, book.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(book.id) : asc(book.id))
     .limit(PAGE_SIZE + 1)
     .all();
   const { items, next } = pageOf(rows, PAGE_SIZE);
-  return { books: items, next };
+  const { total } = app.db
+    .select({ total: sql<number>`count(*)` })
+    .from(book)
+    .where(matching)
+    .get()!;
+  return { books: items, next, total };
 }
 
 const stale = () =>
@@ -301,12 +307,14 @@ export async function addEdition(
 export async function changeEdition(
   app: App,
   id: string,
-  input: z.output<typeof editionInput>,
+  { base, ...input }: z.output<typeof editionChange>,
 ): Promise<Book> {
   const bookId = await app.write((tx) => {
     const mine = and(eq(edition.id, id), eq(edition.ownerId, app.ownerId));
     const found = tx.select().from(edition).where(mine).get();
     if (!found) throw notFound("edition");
+    const names = Object.keys(base) as (keyof typeof base)[];
+    if (names.some((name) => base[name] !== found[name])) throw stale();
     tx.update(edition).set(input).where(mine).run();
     return found.bookId;
   });

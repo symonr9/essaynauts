@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteCard } from "@/features/notes/client/note-card";
 import type { NotePage } from "@/features/notes/shared/notes";
-import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Field, Message, Tabs } from "@/ui/controls";
+import { api, ApiError, messageOf } from "@/ui/api";
+import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
-import { useDraft } from "@/ui/use-draft";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import {
   type Book,
@@ -92,7 +93,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         </div>
         {book.hidden && <Message>This book is hidden from your library.</Message>}
       </header>
-      {notice && <Message tone="good">{notice}</Message>}
+      <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
       <Tabs
         label="About this book"
@@ -105,13 +106,11 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         ]}
       >
         {view === "notes" && <BookNotes book={book} />}
-        {view === "reading" && (
-          <Reading key={book.id} book={book} onSaved={onChange} onNotice={setNotice} onReload={onReload} />
-        )}
+        {view === "reading" && <Reading key={book.id} book={book} onSaved={onChange} onReload={onReload} />}
         {view === "details" && (
           <>
-            <About key={book.id} book={book} onSaved={onChange} onNotice={setNotice} onReload={onReload} />
-            <Editions book={book} onChange={onChange} onNotice={setNotice} />
+            <About key={book.id} book={book} onSaved={onChange} onReload={onReload} />
+            <Editions book={book} onChange={onChange} onNotice={setNotice} onReload={onReload} />
             <TagEditor
               key={book.id}
               kind="books"
@@ -174,26 +173,27 @@ function BookNotes({ book }: { book: Book }) {
 interface FormProps {
   book: Book;
   onSaved: (book: Book) => void;
-  onNotice: (text: string | null) => void;
   onReload: () => Promise<void>;
 }
 
 /** Save a group of fields. A newer version elsewhere is never overwritten. */
-function useSave({ book, onSaved, onNotice, onReload }: FormProps) {
-  const [error, setError] = useState<string | null>(null);
+function useSave({ book, onSaved, onReload }: FormProps) {
+  const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const save = async (values: object, done: string) => {
+  const [done, setDone] = useState("");
+  const save = async (values: object, describe: (next: Book) => string = () => "") => {
     setBusy(true);
     setError(null);
-    onNotice(null);
+    setDone("");
     try {
       const next = await api<Book>("PATCH", `/books/${book.id}`, { baseRevision: book.revision, ...values });
       onSaved(next);
-      onNotice(done);
-      return next;
+      setDone(`Saved on this device. ${describe(next)}`.trim());
+      return true;
     } catch (reason) {
-      setError(messageOf(reason));
-      return null;
+      const stale = reason instanceof ApiError && reason.code === "stale_revision";
+      setError({ text: messageOf(reason), stale });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -202,41 +202,53 @@ function useSave({ book, onSaved, onNotice, onReload }: FormProps) {
     await onReload();
     setError(null);
   };
-  return { error, busy, save, reload };
+  return { error, busy, done, save, reload };
 }
 
-function FormActions(props: {
-  busy: boolean;
-  error: string | null;
-  restored: boolean;
-  dirty: boolean;
-  outdated: boolean;
-  onDiscard: () => void;
-  onReload: () => Promise<void>;
-}) {
+interface FormActionsProps<T> {
+  draft: Draft<T>;
+  form: Omit<ReturnType<typeof useSave>, "save">;
+}
+
+/** The end of every form: what went wrong, Save, and whether the words here are saved. */
+function FormActions<T>({ draft, form }: FormActionsProps<T>) {
+  const { error, busy, done, reload } = form;
+  const save = useRef<HTMLDivElement>(null);
+  const toSave = () => rescueFocus(() => save.current?.querySelector("button"));
   return (
     <>
-      {props.restored && <Message>These changes are from your earlier visit and are not saved yet.</Message>}
-      {props.outdated && (
+      {draft.restored && <Message>These changes are from your earlier visit and are not saved yet.</Message>}
+      {draft.outdated && (
         <Message tone="warn">
           Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
         </Message>
       )}
-      {props.error && (
+      {error && (
         <Message tone="bad">
-          <p>{props.error} What you typed is still here.</p>
-          <div>
-            <Button onClick={() => void props.onReload()}>Reload the saved version</Button>
-          </div>
+          <p>{error.text} What you typed is still here.</p>
+          {error.stale && (
+            <div>
+              <Button onClick={() => void reload().then(toSave)}>Load the newer version</Button>
+            </div>
+          )}
         </Message>
       )}
-      <div className="row">
-        <Button type="submit" kind="primary" busy={props.busy}>
+      <div className="row" ref={save}>
+        <Button type="submit" kind="primary" busy={busy}>
           Save
         </Button>
-        {props.dirty && <Button onClick={props.onDiscard}>Discard changes</Button>}
+        {draft.dirty && (
+          <Button
+            onClick={() => {
+              draft.clear();
+              toSave();
+            }}
+          >
+            Discard changes
+          </Button>
+        )}
         <span className="small quiet" role="status">
-          {props.dirty ? "Not saved yet" : ""}
+          {draft.dirty ? "Not saved yet" : done}
         </span>
       </div>
     </>
@@ -254,35 +266,30 @@ const readingOf = (book: Book) => ({
 function Reading(props: FormProps) {
   const { book } = props;
   const draft = useDraft(`reading:${book.id}`, readingOf(book));
-  const { error, busy, save, reload } = useSave(props);
+  const { save, ...form } = useSave(props);
   const { value, set } = draft;
   const submit = async () => {
-    const before = book.discoveries;
-    const next = await save(
-      {
-        ...value,
-        rating: value.rating ? Number(value.rating) : null,
-        startedOn: value.startedOn || null,
-        finishedOn: value.finishedOn || null,
-      },
-      "Saved on this device.",
-    );
-    if (!next) return;
-    draft.clear();
-    const found = Number(next.discoveries.started) + Number(next.discoveries.finished);
-    const gained = found - Number(before.started) - Number(before.finished);
-    if (gained) {
-      props.onNotice(
-        `Saved on this device. Your reading grew ${gained === 1 ? "a new Flora" : "two new Flora"} in this book’s world.`,
-      );
-    }
+    const values = {
+      ...value,
+      rating: value.rating ? Number(value.rating) : null,
+      startedOn: value.startedOn || null,
+      finishedOn: value.finishedOn || null,
+    };
+    const found = ({ discoveries }: Book) => Number(discoveries.started) + Number(discoveries.finished);
+    const saved = await save(values, (next) => {
+      const gained = found(next) - found(book);
+      return gained
+        ? `Your reading grew ${gained === 1 ? "a new Flora" : "two new Flora"} in this book’s world.`
+        : "";
+    });
+    if (saved) draft.clear(value);
   };
   return (
     <form
       className="panel stack"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy) void submit();
+        if (!form.busy) void submit();
       }}
     >
       <div className="grid">
@@ -352,7 +359,7 @@ function Reading(props: FormProps) {
           />
         )}
       </Field>
-      <FormActions {...draft} error={error} busy={busy} onDiscard={draft.clear} onReload={reload} />
+      <FormActions draft={draft} form={form} />
     </form>
   );
 }
@@ -367,18 +374,17 @@ const aboutOf = (book: Book) => ({
 function About(props: FormProps) {
   const { book } = props;
   const draft = useDraft(`about:${book.id}`, aboutOf(book));
-  const { error, busy, save, reload } = useSave(props);
+  const { save, ...form } = useSave(props);
   const { value, set } = draft;
   const submit = async () => {
-    const next = await save(value, "Saved on this device.");
-    if (next) draft.clear();
+    if (await save(value)) draft.clear(value);
   };
   return (
     <form
       className="panel stack"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!busy) void submit();
+        if (!form.busy) void submit();
       }}
     >
       <div className="grid">
@@ -425,18 +431,19 @@ function About(props: FormProps) {
           />
         )}
       </Field>
-      <FormActions {...draft} error={error} busy={busy} onDiscard={draft.clear} onReload={reload} />
+      <FormActions draft={draft} form={form} />
     </form>
   );
 }
 
 interface EditionsProps {
+  onReload: () => Promise<void>;
   book: Book;
   onChange: (book: Book) => void;
   onNotice: (text: string | null) => void;
 }
 
-function Editions({ book, onChange, onNotice }: EditionsProps) {
+function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
   const [editing, setEditing] = useState<Edition | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const prefer = async (edition: Edition) => {
@@ -509,7 +516,9 @@ function Editions({ book, onChange, onNotice }: EditionsProps) {
         {editing && (
           <EditionForm
             bookId={book.id}
-            edition={editing === "new" ? null : editing}
+            edition={book.editions.find((item) => editing !== "new" && item.id === editing.id) ?? null}
+            onReload={onReload}
+            onClose={() => setEditing(null)}
             onSaved={(next) => {
               onChange(next);
               setEditing(null);
@@ -522,19 +531,33 @@ function Editions({ book, onChange, onNotice }: EditionsProps) {
   );
 }
 
-function EditionForm(props: { bookId: string; edition: Edition | null; onSaved: (book: Book) => void }) {
-  const { bookId, edition, onSaved } = props;
-  const [value, setValue] = useState<EditionValues>(edition ? editionText(edition) : NO_EDITION);
-  const [error, setError] = useState<string | null>(null);
+interface EditionFormProps {
+  bookId: string;
+  edition: Edition | null;
+  onSaved: (book: Book) => void;
+  onReload: () => Promise<void>;
+  onClose: () => void;
+}
+
+function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFormProps) {
+  const saved = edition ? editionText(edition) : NO_EDITION;
+  const draft = useDraft<EditionValues>(`edition:${edition?.id ?? `new:${bookId}`}`, saved);
+  const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
   const save = async () => {
+    setBusy(true);
     setError(null);
     try {
-      const [method, path] = edition
-        ? ["PUT", `/editions/${edition.id}`]
-        : ["POST", `/books/${bookId}/editions`];
-      onSaved(await api<Book>(method!, path!, editionValues(value)));
+      const values = editionValues(draft.value);
+      const next = edition
+        ? await api<Book>("PUT", `/editions/${edition.id}`, { ...values, base: editionValues(saved) })
+        : await api<Book>("POST", `/books/${bookId}/editions`, values);
+      draft.clear();
+      onSaved(next);
     } catch (reason) {
-      setError(messageOf(reason));
+      const stale = reason instanceof ApiError && reason.code === "stale_revision";
+      setError({ text: messageOf(reason), stale });
+      setBusy(false);
     }
   };
   return (
@@ -542,14 +565,39 @@ function EditionForm(props: { bookId: string; edition: Edition | null; onSaved: 
       className="stack"
       onSubmit={(event) => {
         event.preventDefault();
-        void save();
+        if (!busy) void save();
       }}
     >
-      <EditionFields value={value} onChange={setValue} />
-      {error && <Message tone="bad">{error}</Message>}
-      <div>
-        <Button type="submit" kind="primary">
+      {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
+      {draft.outdated && (
+        <Message tone="warn">
+          Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
+        </Message>
+      )}
+      <EditionFields value={draft.value} onChange={(next) => !busy && draft.set(next)} />
+      {error && (
+        <Message tone="bad">
+          <p>{error.text} What you typed is still here.</p>
+          {error.stale && (
+            <div>
+              <Button onClick={() => void onReload().then(() => setError(null))}>
+                Load the newer version
+              </Button>
+            </div>
+          )}
+        </Message>
+      )}
+      <div className="row">
+        <Button type="submit" kind="primary" busy={busy}>
           Save edition
+        </Button>
+        <Button
+          onClick={() => {
+            draft.clear();
+            onClose();
+          }}
+        >
+          {draft.dirty ? "Discard changes" : "Cancel"}
         </Button>
       </div>
     </form>

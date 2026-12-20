@@ -14,7 +14,9 @@ import {
   APPLICABLE,
   type Choice,
   type choiceInput,
+  FIELDS,
   type FieldName,
+  MAX_SHELVES,
   type ImportRow,
   type ImportRowPage,
   type ImportSummary,
@@ -23,7 +25,16 @@ import {
   type Proposal,
   type RowKind,
 } from "../shared/imports";
-import { LibraryIndex, proposeAll, proposeFor, proposeWithTarget, readValues } from "./matching";
+import {
+  compare,
+  isbnKey,
+  LibraryIndex,
+  proposeAgain,
+  proposeAll,
+  proposeFor,
+  proposeWithTarget,
+  readValues,
+} from "./matching";
 
 type Batch = typeof importBatch.$inferSelect;
 type Row = typeof importRow.$inferSelect;
@@ -107,6 +118,9 @@ export async function previewImport(
   exportedOn: string | null,
 ): Promise<ImportSummary> {
   const rows = parse(bytes);
+  if (new Set(rows.map((row) => row.incoming?.shelf)).size > MAX_SHELVES) {
+    throw new AppError("invalid_file", 400, `This file names more than ${MAX_SHELVES} different shelves.`);
+  }
   const id = await app.write((tx) => {
     for (const open of tx
       .select()
@@ -304,6 +318,13 @@ function findOpen(app: App, tx: Db, id: string, generation: number): Batch {
   return batch;
 }
 
+const lineOf = (db: Db, batchId: string, line: number) =>
+  db
+    .select()
+    .from(importRow)
+    .where(and(eq(importRow.batchId, batchId), eq(importRow.line, line)))
+    .get();
+
 /** Record choices. Every change makes a new generation, so an approval of older choices cannot be used. */
 export async function chooseRows(
   app: App,
@@ -320,18 +341,12 @@ export async function chooseRows(
       or(isNull(importRow.result), eq(importRow.result, "conflict")),
     );
     const canApply = inArray(kindOf, APPLICABLE);
-    if (input.shelves) {
-      const named = input.shelves.filter((shelf) => shelf !== NO_SHELF);
-      const onShelf = or(
-        named.length ? inArray(importRow.shelf, named) : undefined,
-        input.shelves.includes(NO_SHELF) ? isNull(importRow.shelf) : undefined,
-      );
-      tx.update(importRow).set({ selected: false }).where(open).run();
-      if (onShelf)
-        tx.update(importRow)
-          .set({ selected: true })
-          .where(and(open, canApply, onShelf))
-          .run();
+    for (const { name, selected } of input.shelves ?? []) {
+      const onShelf = name === NO_SHELF ? isNull(importRow.shelf) : eq(importRow.shelf, name);
+      tx.update(importRow)
+        .set({ selected })
+        .where(and(open, canApply, onShelf))
+        .run();
     }
     if (input.rows?.length) {
       const index = new LibraryIndex(app, tx);
@@ -344,10 +359,27 @@ export async function chooseRows(
         if (!row) throw notFound("row");
         const { proposal, choice, incoming } = present(row);
         let next = proposal;
+        // The revision belongs to the comparison the reader saw. Only a new comparison may move it.
+        let { targetRevision } = row;
         if (target) {
-          const read = proposeWithTarget(incoming!, proposal, target, index, batch.careful);
+          const read = proposeWithTarget(
+            incoming!,
+            proposal,
+            target,
+            index,
+            batch.careful,
+            (line) => lineOf(tx, id, line)?.bookId ?? null,
+          );
           if (proposal.kind !== "choose" || !read) throw notFound("match");
           next = read;
+          targetRevision = read.bookId ? index.books.get(read.bookId)!.revision : null;
+          // Joining a row that adds a book needs that row too.
+          if (target !== "new" && "line" in target && !read.bookId) {
+            tx.update(importRow)
+              .set({ selected: true })
+              .where(and(open, canApply, eq(importRow.line, target.line)))
+              .run();
+          }
         }
         tx.update(importRow)
           .set({
@@ -358,7 +390,7 @@ export async function chooseRows(
               fields: target ? {} : { ...choice.fields, ...fields },
             }),
             bookId: next.bookId,
-            targetRevision: next.bookId ? index.books.get(next.bookId)!.revision : null,
+            targetRevision,
           })
           .where(eq(importRow.id, row.id))
           .run();
@@ -374,7 +406,7 @@ export async function chooseRows(
         const asked = proposal.changes.filter((change) => change.ask).map((change) => change.field);
         const fields = Object.fromEntries(asked.map((field) => [field, input.all]));
         tx.update(importRow)
-          .set({ choice: JSON.stringify({ ...choice, fields }) })
+          .set({ choice: JSON.stringify({ ...choice, fields: { ...fields, ...choice.fields } }) })
           .where(eq(importRow.id, row.id))
           .run();
       }
@@ -395,7 +427,7 @@ function addEdition(app: App, tx: Db, bookId: string, incoming: Incoming): strin
     year: incoming.year,
     pages: incoming.pages,
   };
-  const isbns = [incoming.isbn, incoming.otherIsbn].filter((isbn) => isbn !== null);
+  const isbns = [incoming.isbn, incoming.otherIsbn].filter((isbn) => isbn !== null).map(isbnKey);
   const known = tx
     .select()
     .from(edition)
@@ -410,10 +442,16 @@ function addEdition(app: App, tx: Db, bookId: string, incoming: Incoming): strin
       .all()
       .map((item) => item.id),
   );
-  // Use the matching edition, or the blank one that a hand-added book starts with.
+  // Use the edition with this ISBN, or one the reader left blank. An edition they described differently stays theirs.
   const match =
-    known.find((item) => item.isbn && isbns.includes(item.isbn)) ??
-    known.find((item) => !item.isbn && !linked.has(item.id));
+    known.find((item) => item.isbn && isbns.includes(isbnKey(item.isbn))) ??
+    known.find(
+      (item) =>
+        !linked.has(item.id) &&
+        Object.entries(details).every(([field, value]) =>
+          [null, value].includes(item[field as keyof typeof details]),
+        ),
+    );
   if (!match) {
     const id = randomUUID();
     tx.insert(edition)
@@ -444,11 +482,13 @@ function saveLink(
     exportedOn: batch.exportedOn,
     updatedAt: app.timestamp(),
   };
+  // An older file never hides that a newer one was used.
+  const newest = sql`nullif(max(coalesce(${importLink.exportedOn}, ''), ${batch.exportedOn ?? ""}), '')`;
   tx.insert(importLink)
     .values({ ...values, id: randomUUID(), ownerId: app.ownerId, sourceKey: incoming.sourceKey })
     .onConflictDoUpdate({
       target: [importLink.ownerId, importLink.sourceKey],
-      set: { ...values, exportedOn: batch.exportedOn ?? sql`${importLink.exportedOn}` },
+      set: { ...values, exportedOn: newest },
     })
     .run();
 }
@@ -460,15 +500,12 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   let bookId = proposal.bookId;
   let fromFile = false;
   const { target } = choice;
-  if (proposal.kind === "choose") {
+  if (proposal.kind === "choose" && !bookId) {
     if (!target) return { ...none, result: "failed" };
     if (target !== "new" && "line" in target) {
-      const twin = tx
-        .select()
-        .from(importRow)
-        .where(and(eq(importRow.batchId, batch.id), eq(importRow.line, target.line)))
-        .get();
-      if (twin?.result !== "applied" || !twin.bookId) return { ...none, result: "failed" };
+      const twin = lineOf(tx, batch.id, target.line);
+      // Without the earlier row there is nothing to join yet, so this row is asked about again.
+      if (twin?.result !== "applied" || !twin.bookId) return { ...none, result: "conflict" };
       bookId = twin.bookId;
       fromFile = true;
     }
@@ -494,8 +531,11 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     const { isbn, binding, publisher, year, pages } = incoming;
     const added = insertBook(app, tx, values, { isbn, binding, publisher, year, pages }, "import");
     const { title, author, status, rating, finishedOn } = incoming;
+    const { readCount } = incoming;
     const applied = Object.fromEntries(
-      Object.entries({ title, author, status, rating, finishedOn }).filter(([, value]) => value !== null),
+      Object.entries({ title, author, status, rating, finishedOn, readCount }).filter(
+        ([, value]) => value !== null,
+      ),
     );
     saveLink(app, tx, batch, incoming, added, applied, {});
     return { result: "applied", bookId: added.bookId, gained: added.gained };
@@ -512,7 +552,10 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   const applied = link ? readValues(link.applied) : {};
   const declined = link ? readValues(link.declined) : {};
   const updates: Partial<Record<FieldName, unknown>> = {};
-  for (const { field, incoming: value, ask } of proposal.changes) {
+  // The earlier row of the file has only now added the book, so this is the first chance to compare.
+  const changes = fromFile ? compare(incoming, current, link, batch.careful) : proposal.changes;
+  if (fromFile && changes.some((change) => change.ask)) return { bookId, gained: 0, result: "conflict" };
+  for (const { field, incoming: value, ask } of changes) {
     const decision = ask ? (choice.fields?.[field] ?? "later") : "use";
     if (decision === "use") {
       updates[field] = value;
@@ -521,7 +564,7 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     }
     if (decision === "keep") declined[field] = value;
   }
-  for (const field of ["title", "author", "status", "rating", "finishedOn"] as const) {
+  for (const field of FIELDS) {
     // Values that already agree become the point that later files are compared with.
     if (incoming[field] !== null && incoming[field] === (updates[field] ?? current[field])) {
       applied[field] = incoming[field];
@@ -593,10 +636,10 @@ export async function applyImport(
         .all()) {
         const row = present(stored);
         const link = fresh.links.get(row.incoming!.sourceKey);
-        const known = link?.bookId ?? row.proposal.bookId ?? fresh.withWork(row.incoming!)[0]?.id;
+        const known = link?.bookId ?? stored.bookId;
         const proposal = known
           ? proposeFor(row.incoming!, fresh.books.get(known)!, fresh, batch.careful)
-          : { ...row.proposal, kind: "new" as const };
+          : proposeAgain(row.incoming!, row.line, fresh, batch.careful);
         const settled = !APPLICABLE.includes(proposal.kind);
         if (!settled) conflicts++;
         tx.update(importRow)

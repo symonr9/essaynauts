@@ -470,6 +470,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       label,
       start: quote.start,
       end: quote.end,
+      words: quote.text,
     });
     citations.current = [...citations.current, citation];
     if (quote.book) {
@@ -484,12 +485,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     const { quote: block, entry } = citationBlocks(citation.text, citation.label, citation.source);
     insert(block, toMarkdown({ type: "doc", content: [block] }), entry);
   };
-  const relink = async ({ label, noteId, start, end }: LooseReference) => {
+  const relink = async ({ label, noteId, start, end, text }: LooseReference) => {
     const citation = await api<Citation>("POST", `/essays/${essay.id}/citations`, {
       noteId,
       label,
       start,
       end,
+      words: text,
       relink: true,
     });
     citations.current = [...citations.current.filter((item) => item.id !== citation.id), citation];

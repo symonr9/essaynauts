@@ -247,11 +247,11 @@ describe("ED-08 finding the source of a renamed reference", () => {
 
   it("offers a source only when the words match exactly", () => {
     expect(loose("> I left the gate open.[^renamed]\n\n[^renamed]: Vale.")).toEqual([
-      { label: "renamed", noteId: "quote", start: 0, end: 21 },
+      { label: "renamed", noteId: "quote", start: 0, end: 21, text: "I left the gate open." },
     ]);
     expect(loose("She wrote “the gate”.[^part]\n\n[^part]: Vale.")).toEqual([]);
     expect(loose("She wrote “the gate”[^part].\n\n[^part]: Vale.")).toEqual([
-      { label: "part", noteId: "quote", start: 7, end: 15 },
+      { label: "part", noteId: "quote", start: 7, end: 15, text: "the gate" },
     ]);
     expect(loose("> I shut the gate.[^renamed]\n\n[^renamed]: Vale.")).toEqual([]);
     expect(loose("My own thought.[^1]\n\n[^1]: Mine.")).toEqual([]);

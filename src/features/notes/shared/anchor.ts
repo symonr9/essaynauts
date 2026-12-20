@@ -25,6 +25,7 @@ const isOnlyOnce = (text: string, part: string) => {
  * moves silently to a different occurrence.
  */
 export function follow(before: string, after: string, range: Range): Range | null {
+  const words = before.slice(range.start, range.end);
   const shorter = Math.min(before.length, after.length);
   let head = 0;
   while (head < shorter && before[head] === after[head]) head++;
@@ -32,12 +33,14 @@ export function follow(before: string, after: string, range: Range): Range | nul
   while (tail < shorter && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
   // Matching ends can overlap, for example when one "gate" leaves "gate gate". The edit could then be anywhere in the
   // overlap, so only words outside it are certain to be the same ones.
+  // An edit that adds or removes a copy of the words leaves it unclear which copy the reader meant.
+  const copies = (text: string) => text.split(words).length;
+  if (copies(before) !== copies(after)) return null;
   const surelyBefore = Math.min(head, shorter - tail);
   const surelyAfter = Math.max(before.length - tail, before.length - shorter + head);
   if (range.end <= surelyBefore) return { start: range.start, end: range.end };
   const shift = after.length - before.length;
   if (range.start >= surelyAfter) return { start: range.start + shift, end: range.end + shift };
-  const words = before.slice(range.start, range.end);
   if (!isOnlyOnce(before, words) || !isOnlyOnce(after, words)) return null;
   const start = after.indexOf(words);
   return { start, end: start + words.length };

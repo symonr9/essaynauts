@@ -83,10 +83,15 @@ export interface Choice {
   fields?: Partial<Record<FieldName, Decision>>;
 }
 
+export const MAX_SHELVES = 200;
+
 export const choiceInput = z.strictObject({
   generation: z.int().positive(),
-  /** Select every row that can be applied on these shelves, and no others. */
-  shelves: z.array(z.string().max(200)).max(500).optional(),
+  /** Select or clear every row that can be applied on these shelves. Other shelves stay as they are. */
+  shelves: z
+    .array(z.strictObject({ name: z.string().max(200), selected: z.boolean() }))
+    .max(MAX_SHELVES)
+    .optional(),
   rows: z
     .array(
       z.strictObject({
@@ -98,7 +103,7 @@ export const choiceInput = z.strictObject({
     )
     .max(100)
     .optional(),
-  /** Give every selected row's open questions the same answer. */
+  /** Answer every open question on the selected rows. Answers already given stay. */
   all: z.enum(DECISIONS).optional(),
 });
 export const approveInput = z.strictObject({ generation: z.int().positive() });
@@ -140,5 +145,9 @@ export interface ImportSummary {
 }
 
 export const NO_SHELF = "No shelf";
-export const shelfLabel = (shelf: string) =>
-  ({ read: "Read", "currently-reading": "Currently reading", "to-read": "Want to read" })[shelf] ?? shelf;
+const SHELF_LABEL = new Map([
+  ["read", "Read"],
+  ["currently-reading", "Currently reading"],
+  ["to-read", "Want to read"],
+]);
+export const shelfLabel = (shelf: string) => SHELF_LABEL.get(shelf) ?? shelf;

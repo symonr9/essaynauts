@@ -71,13 +71,13 @@ const MOVES = z.enum(["archive", "unarchive", "trash", "restore"]);
 
 export const essayRoutes = [
   route("GET /essays", {}, ({ app, query }) =>
-    listEssays(
-      app,
-      z.enum(VIEWS).catch("active").parse(query.get("view")),
-      query.get("after"),
-      (query.get("q") ?? "").slice(0, 200),
-      query.get("tag"),
-    ),
+    listEssays(app, {
+      view: z.enum(VIEWS).catch("active").parse(query.get("view")),
+      after: query.get("after"),
+      search: (query.get("q") ?? "").slice(0, 200),
+      tagId: query.get("tag"),
+      sort: query.get("sort") === "title" ? "title" : "recent",
+    }),
   ),
   route("POST /essays", { input: createInput }, ({ app, input }) => createEssay(app, input)),
   route("POST /essays/export", { input: exportInput, maxBytes: MAX_ESSAY_BYTES }, ({ app, input }) =>

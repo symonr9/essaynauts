@@ -1,10 +1,17 @@
 "use client";
 
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "./controls";
 import { Loaded } from "./loaded";
 import { rescueFocus } from "./rescue-focus";
+import { useKept } from "./use-kept";
 import { type Resource, useResource } from "./use-resource";
+
+interface ListPage {
+  next: string | number | null;
+  /** How many items match in all. */
+  total?: number;
+}
 
 interface PagedProps<T> {
   /** The list's address, with any filters. */
@@ -14,18 +21,35 @@ interface PagedProps<T> {
 }
 
 /** A list that loads one page at a time, with the same buttons and focus everywhere. */
-export function Paged<T extends { next: string | number | null }>(props: PagedProps<T>) {
-  // A new filter starts again at the first page.
-  return <Pages key={props.path} {...props} />;
+export function Paged<T extends ListPage>(props: PagedProps<T>) {
+  const [total, setTotal] = useState<number | undefined>();
+  const { path, what } = props;
+  return (
+    <>
+      <p role="status" className="small quiet">
+        {total !== undefined && `${total} ${total === 1 ? what.replace(/s(?= |$)/, "") : what}`}
+      </p>
+      {/* A new filter starts again at the first page. */}
+      <Pages key={path} {...props} onTotal={setTotal} />
+    </>
+  );
 }
 
-function Pages<T extends { next: string | number | null }>({ path, what, children }: PagedProps<T>) {
-  const [trail, setTrail] = useState<(string | number)[]>([]);
+interface PagesProps<T> extends PagedProps<T> {
+  onTotal: (total: number | undefined) => void;
+}
+
+function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps<T>) {
+  const [trail, setTrail] = useKept<(string | number)[]>(`pages:${path}`, []);
   const after = trail.at(-1);
   const join = path.includes("?") ? "&" : "?";
   const resource = useResource<T>(
     after === undefined ? path : `${path}${join}after=${encodeURIComponent(after)}`,
   );
+  const total = resource.data?.total;
+  useEffect(() => {
+    if (total !== undefined) onTotal(total);
+  }, [total, onTotal]);
   const top = useRef<HTMLDivElement>(null);
   const go = (next: (string | number)[]) => {
     setTrail(next);
@@ -45,7 +69,7 @@ function Pages<T extends { next: string | number | null }>({ path, what, childre
                   </Button>
                 )}
                 {data.next !== null && (
-                  <Button icon="next" onClick={() => go([...trail, data.next!])}>
+                  <Button icon="next" busy={resource.loading} onClick={() => go([...trail, data.next!])}>
                     Next page
                   </Button>
                 )}

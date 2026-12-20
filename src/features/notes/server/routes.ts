@@ -32,6 +32,7 @@ export const noteRoutes = [
       kind: KINDS.find((kind) => kind.value === query.get("kind"))?.value ?? null,
       tagId: query.get("tag"),
       bookId: query.get("book"),
+      sort: query.get("sort") === "oldest" ? "oldest" : "recent",
       view: query.get("view") === "trash" ? "trash" : "active",
       after: query.get("after"),
     }),

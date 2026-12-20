@@ -5,14 +5,17 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Message, Tabs } from "@/ui/controls";
+import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
+import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import {
   displayTitle,
   type Essay,
+  ESSAY_SORTS,
   type EssayPage,
+  type EssaySort,
   type EssaySummary,
   type EssayView,
   ESSAY_TYPES,
@@ -26,7 +29,7 @@ const EMPTY: Record<EssayView, string> = {
 };
 
 export function EssaysPage() {
-  const [view, setView] = useState<EssayView>("active");
+  const [view, setView] = useKept<EssayView>("essays:view", "active");
   const [starting, setStarting] = useState(false);
   return (
     <>
@@ -116,11 +119,12 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 function EssayList({ view }: { view: EssayView }) {
-  const [tag, setTag] = useState("");
+  const [tag, setTag] = useKept(`essays:${view}:tag`, "");
+  const [sort, setSort] = useKept<EssaySort>("essays:sort", "recent");
   const [after, setAfter] = useState<string[]>([]);
   const cursor = after.at(-1);
   const page = useResource<EssayPage>(
-    `/essays?view=${view}${tag ? `&tag=${tag}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
+    `/essays?view=${view}&sort=${sort}${tag ? `&tag=${tag}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
   );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -168,7 +172,7 @@ function EssayList({ view }: { view: EssayView }) {
   return (
     <>
       {error && <Message tone="bad">{error}</Message>}
-      {notice && <Message tone="good">{notice}</Message>}
+      <Notice>{notice}</Notice>
       {view !== "trash" && (
         <div className="filters">
           <TagSelect
@@ -178,6 +182,24 @@ function EssayList({ view }: { view: EssayView }) {
               setAfter([]);
             }}
           />
+          <Field label="Sort by">
+            {(control) => (
+              <select
+                {...control}
+                value={sort}
+                onChange={(event) => {
+                  setSort(event.target.value as EssaySort);
+                  setAfter([]);
+                }}
+              >
+                {ESSAY_SORTS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </div>
       )}
       <Loaded resource={page} what="essays">
@@ -186,7 +208,7 @@ function EssayList({ view }: { view: EssayView }) {
             {essays.length === 0 && (
               <p className="empty quiet">
                 {after.length
-                  ? "Nothing is left on this page. Choose Newer to go back."
+                  ? "Nothing is left on this page. Choose Previous page to go back."
                   : tag
                     ? "No essay here has that tag."
                     : EMPTY[view]}
@@ -226,8 +248,10 @@ function EssayList({ view }: { view: EssayView }) {
               ))}
             </ul>
             <div className="row">
-              {after.length > 0 && <Button onClick={() => setAfter(after.slice(0, -1))}>Newer</Button>}
-              {next && <Button onClick={() => setAfter([...after, next])}>Older</Button>}
+              {after.length > 0 && (
+                <Button onClick={() => setAfter(after.slice(0, -1))}>Previous page</Button>
+              )}
+              {next && <Button onClick={() => setAfter([...after, next])}>Next page</Button>}
             </div>
           </div>
         )}

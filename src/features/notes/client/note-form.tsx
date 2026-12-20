@@ -4,7 +4,8 @@ import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { type Book, cleanTag, describeEdition } from "@/features/library/shared/library";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
+import { Button, ChoiceGroup, Confirm, Field, Message } from "@/ui/controls";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { KINDS, type Note, type NoteKind } from "../shared/notes";
@@ -90,11 +91,22 @@ interface NoteFormProps {
 
 export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload }: NoteFormProps) {
   const draft = useDraft<NoteValues>(draftKey, initial);
-  const { value, set } = draft;
+  const { value } = draft;
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState<"source" | "books" | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  // Nothing typed during a save can be lost, because the form takes no changes until it ends.
+  const set: typeof draft.set = (change) => !busy && draft.set(change);
+  const own = value.kind === "thought" || value.kind === "anecdote";
+  const leavesOut =
+    (own && value.commentary.trim() && "Your thoughts about it") ||
+    (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the Quote is from");
+  const discard = () => {
+    draft.clear();
+    onCancel?.();
+  };
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -116,157 +128,179 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
     }
   };
   return (
-    <form
-      className="panel stack"
-      aria-label={note ? "Edit Note" : "New Note"}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!busy) void save();
-      }}
-    >
-      {draft.restored && <Message>This is what you typed earlier in this tab. It is not saved yet.</Message>}
-      {draft.outdated && (
-        <Message tone="warn">
-          Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
-        </Message>
-      )}
-      {!note && (
-        <ChoiceGroup
-          legend="Kind of Note"
-          name="kind"
-          value={value.kind}
-          options={[...KINDS]}
-          onChange={(kind) => set({ kind })}
-        />
-      )}
-      {value.kind === "link" && (
-        <Field label="Address (required)" hint="Essaynauts does not open or copy the page.">
-          {(control) => (
-            <input
-              {...control}
-              type="url"
-              required
-              maxLength={2000}
-              autoComplete="off"
-              spellCheck={false}
-              value={value.url}
-              onChange={(event) => set({ url: event.target.value })}
-            />
-          )}
-        </Field>
-      )}
-      <Field
-        label={TEXT_LABEL[value.kind]}
-        hint={value.kind === "quote" ? "Only the source’s words. Put your own thoughts below." : undefined}
+    <>
+      <form
+        className="panel stack"
+        aria-label={note ? "Edit Note" : "New Note"}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void save();
+        }}
       >
-        {(control) => (
-          <textarea
-            {...control}
-            className={value.kind === "quote" ? "serif note-text" : "note-text"}
-            dir="auto"
-            required={value.kind !== "link"}
-            maxLength={500_000}
-            value={value.text}
-            onChange={(event) => set({ text: event.target.value })}
+        {draft.restored && (
+          <Message>This is what you typed earlier in this tab. It is not saved yet.</Message>
+        )}
+        {draft.outdated && (
+          <Message tone="warn">
+            Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
+          </Message>
+        )}
+        {!note && (
+          <ChoiceGroup
+            legend="Kind of Note"
+            name="kind"
+            value={value.kind}
+            options={[...KINDS]}
+            onChange={(kind) => set({ kind })}
           />
         )}
-      </Field>
-      {value.kind === "quote" && <Source draft={draft} onPick={() => setPicking("source")} />}
-      {value.kind === "anecdote" && (
-        <Field label="When it happened" hint="Leave this empty if you are not sure. Anecdotes stay private.">
-          {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={value.happenedOn}
-              onChange={(event) => set({ happenedOn: event.target.value })}
-            />
-          )}
-        </Field>
-      )}
-      {value.kind === "link" && (
-        <Field label="Author or site">
-          {(control) => (
-            <input
-              {...control}
-              maxLength={200}
-              value={value.attribution}
-              onChange={(event) => set({ attribution: event.target.value })}
-            />
-          )}
-        </Field>
-      )}
-      {(value.kind === "quote" || value.kind === "link") && (
+        {leavesOut && (
+          <Message tone="warn">
+            {leavesOut} is not part of this kind of Note, so it will not be saved. Choose{" "}
+            {own && value.commentary.trim() ? "Quote or Link" : "Quote"} to keep it.
+          </Message>
+        )}
+        {value.kind === "link" && (
+          <Field label="Address (required)" hint="Essaynauts does not open or copy the page.">
+            {(control) => (
+              <input
+                {...control}
+                type="url"
+                required
+                maxLength={2000}
+                autoComplete="off"
+                spellCheck={false}
+                value={value.url}
+                onChange={(event) => set({ url: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
         <Field
-          label="Your thoughts about it"
-          hint="Kept apart from the source. Never included when you cite it."
+          label={TEXT_LABEL[value.kind]}
+          hint={value.kind === "quote" ? "Only the source’s words. Put your own thoughts below." : undefined}
         >
           {(control) => (
             <textarea
               {...control}
+              className={value.kind === "quote" ? "serif note-text" : "note-text"}
               dir="auto"
+              required={value.kind !== "link"}
               maxLength={500_000}
-              value={value.commentary}
-              onChange={(event) => set({ commentary: event.target.value })}
+              value={value.text}
+              onChange={(event) => set({ text: event.target.value })}
             />
           )}
         </Field>
-      )}
-      <section className="stack-tight" aria-label="Linked books">
-        <h2 className="small">Also about</h2>
-        {value.books.length > 0 && (
-          <ul className="stack-tight">
-            {value.books.map((book) => (
-              <li key={book.id}>{bookLabel(book)}</li>
-            ))}
-          </ul>
-        )}
-        <div>
-          <Button icon="library" onClick={() => setPicking("books")}>
-            {value.books.length ? "Change books" : "Link books"}
-          </Button>
-        </div>
-      </section>
-      {!note && (
-        <Field label="Tags" hint="Separate tags with commas.">
-          {(control) => (
-            <input
-              {...control}
-              maxLength={600}
-              autoComplete="off"
-              value={value.tags}
-              onChange={(event) => set({ tags: event.target.value })}
-            />
-          )}
-        </Field>
-      )}
-      {error && (
-        <Message tone="bad">
-          <p>{error} What you typed is still here.</p>
-          {stale && onReload && (
-            <div>
-              <Button onClick={() => void onReload().then(() => setError(null))}>
-                Load the newer version
-              </Button>
-            </div>
-          )}
-        </Message>
-      )}
-      <div className="row">
-        <Button type="submit" kind="primary" busy={busy}>
-          Save
-        </Button>
-        {(onCancel || draft.dirty) && (
-          <Button
-            onClick={() => {
-              draft.clear();
-              onCancel?.();
-            }}
+        {value.kind === "quote" && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
+        {value.kind === "anecdote" && (
+          <Field
+            label="When it happened"
+            hint="Leave this empty if you are not sure. Anecdotes stay private."
           >
-            {onCancel ? "Cancel" : "Clear"}
-          </Button>
+            {(control) => (
+              <input
+                {...control}
+                type="date"
+                value={value.happenedOn}
+                onChange={(event) => set({ happenedOn: event.target.value })}
+              />
+            )}
+          </Field>
         )}
-      </div>
+        {value.kind === "link" && (
+          <Field label="Author or site">
+            {(control) => (
+              <input
+                {...control}
+                maxLength={200}
+                value={value.attribution}
+                onChange={(event) => set({ attribution: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
+        {(value.kind === "quote" || value.kind === "link") && (
+          <Field
+            label="Your thoughts about it"
+            hint="Kept apart from the source. Never included when you cite it."
+          >
+            {(control) => (
+              <textarea
+                {...control}
+                dir="auto"
+                maxLength={500_000}
+                value={value.commentary}
+                onChange={(event) => set({ commentary: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
+        <section className="stack-tight" aria-label="Linked books">
+          <h2 className="small">Also about</h2>
+          {value.books.length > 0 && (
+            <ul className="stack-tight">
+              {value.books.map((book) => (
+                <li key={book.id}>{bookLabel(book)}</li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <Button icon="library" onClick={() => setPicking("books")}>
+              {value.books.length ? "Change books" : "Link books"}
+            </Button>
+          </div>
+        </section>
+        {!note && (
+          <Field label="Tags" hint="Separate tags with commas.">
+            {(control) => (
+              <input
+                {...control}
+                maxLength={600}
+                autoComplete="off"
+                value={value.tags}
+                onChange={(event) => set({ tags: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
+        {error && (
+          <Message tone="bad">
+            <p>{error} What you typed is still here.</p>
+            {stale && onReload && (
+              <div>
+                <Button onClick={() => void onReload().then(() => setError(null))}>
+                  Load the newer version
+                </Button>
+              </div>
+            )}
+          </Message>
+        )}
+        <div className="row">
+          <Button type="submit" kind="primary" busy={busy}>
+            Save
+          </Button>
+          {(onCancel || draft.dirty) && (
+            <Button onClick={() => (draft.dirty ? setDiscarding(true) : discard())}>
+              {onCancel ? "Cancel" : "Clear"}
+            </Button>
+          )}
+          <span className="small quiet" role="status">
+            {draft.dirty ? "Not saved yet" : ""}
+          </span>
+        </div>
+      </form>
+      <Confirm
+        title="Discard what you typed?"
+        open={discarding}
+        action="Discard"
+        onClose={() => setDiscarding(false)}
+        onConfirm={discard}
+      >
+        <p>
+          {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be undone.
+        </p>
+      </Confirm>
       <BookPicker
         title={picking === "source" ? "Where is this Quote from?" : "Which books is this about?"}
         open={picking !== null}
@@ -277,7 +311,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
           set(picking === "source" ? { source: books[0] ?? null, editionId: "" } : { books })
         }
       />
-    </form>
+    </>
   );
 }
 
@@ -308,7 +342,15 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
           <>
             <span>{bookLabel(value.source)}</span>
             <Button onClick={onPick}>Change book</Button>
-            <Button onClick={() => set({ source: null, editionId: "" })}>Not from a book</Button>
+            <Button
+              onClick={(event) => {
+                const row = event.currentTarget.parentElement;
+                set({ source: null, editionId: "" });
+                rescueFocus(() => row?.querySelector("button"));
+              }}
+            >
+              Not from a book
+            </Button>
           </>
         ) : (
           <Button icon="library" onClick={onPick}>

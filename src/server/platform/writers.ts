@@ -10,6 +10,8 @@ interface Writer {
 const TURN_MS = 8_000;
 /** A hidden tab may report only once a minute. Remember its unsaved text for longer than that. */
 const UNSAVED_MS = 90_000;
+/** Far more tabs than anyone uses. Keeps a runaway page from filling memory. */
+const MAX_OPEN = 500;
 
 /**
  * Which tab may write to each open essay, and whether it holds text that is not saved yet. This lives in memory
@@ -32,6 +34,10 @@ export class Writers {
     if (current && current.tab !== tab) {
       const lapsed = now - current.seen > TURN_MS;
       if (!(lapsed || (take && !current.dirty))) return false;
+    }
+    if (!current) {
+      for (const [key, { seen }] of this.open) if (now - seen > UNSAVED_MS) this.open.delete(key);
+      if (this.open.size >= MAX_OPEN) return false;
     }
     this.open.set(essayId, { tab, dirty, seen: now });
     return true;

@@ -111,6 +111,20 @@ export function Message({ tone = "info", children }: { tone?: Tone; children: Re
   );
 }
 
+/** What an action did. The live region is always there, so screen readers announce each new text. */
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div role="status">
+      {children && (
+        <div className="message" data-tone="good">
+          <Icon name="check" />
+          <div>{children}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface DialogProps {
   title: string;
   open: boolean;
@@ -126,7 +140,11 @@ export function Dialog({ title, open, onClose, wide, children }: DialogProps) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // Start in the form. Without one, the browser starts at the first button.
+      dialog.querySelector<HTMLElement>("form :is(input, textarea, select)")?.focus();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
   return (
@@ -135,7 +153,10 @@ export function Dialog({ title, open, onClose, wide, children }: DialogProps) {
       className="dialog"
       data-wide={wide ? "" : undefined}
       aria-labelledby={id}
-      onClose={onClose}
+      onClose={(event) => {
+        // React passes on the closing of a dialog inside this one.
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       {open && (
         <div className="stack">
@@ -147,6 +168,37 @@ export function Dialog({ title, open, onClose, wide, children }: DialogProps) {
         </div>
       )}
     </dialog>
+  );
+}
+
+interface ConfirmProps {
+  title: string;
+  open: boolean;
+  /** Names what happens, such as "Delete tag". */
+  action: string;
+  onClose: () => void;
+  onConfirm: () => void;
+  children: ReactNode;
+}
+
+/** Ask before something is lost. Focus starts on the safe choice. */
+export function Confirm({ title, open, action, onClose, onConfirm, children }: ConfirmProps) {
+  return (
+    <Dialog title={title} open={open} onClose={onClose}>
+      {children}
+      <div className="row">
+        <Button onClick={onClose}>Cancel</Button>
+        <Button
+          kind="danger"
+          onClick={() => {
+            onClose();
+            onConfirm();
+          }}
+        >
+          {action}
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 

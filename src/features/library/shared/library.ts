@@ -56,6 +56,8 @@ const editionFields = {
   pages: z.int().min(1).max(100_000).nullable().default(null),
 };
 export const editionInput = z.strictObject(editionFields);
+/** New details with the ones they replace, so a change made elsewhere is never lost. */
+export const editionChange = z.strictObject({ ...editionFields, base: editionInput });
 
 const title = required(500, "Add a title.");
 const author = z.string().trim().max(300);
@@ -108,6 +110,7 @@ export interface BookSummary {
 }
 
 export interface BookPage {
+  total: number;
   books: BookSummary[];
   next: string | null;
 }

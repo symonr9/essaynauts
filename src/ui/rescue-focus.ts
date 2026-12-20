@@ -5,8 +5,11 @@
 export function rescueFocus(find: () => HTMLElement | null | undefined, frames = 10): void {
   requestAnimationFrame(() => {
     const held = document.activeElement;
+    const target = find();
+    // Safari does not focus a clicked button. Focus then sits on whatever surrounds it, such as the page.
+    const isLost = !held || held === document.body || (target && held !== target && held.contains(target));
     // The control may disappear a few frames after the action finishes.
-    if (!held || held === document.body) find()?.focus();
+    if (isLost) target?.focus();
     else if (frames > 0) rescueFocus(find, frames - 1);
   });
 }

@@ -25,6 +25,10 @@ describe("HL-02 highlights after a correction", () => {
     expect(follow(before, after, at(before, "The gate", 5))).toEqual(at(after, "The gate", 5));
   });
 
+  it("asks when a correction adds another copy of the words", () => {
+    expect(follow("gate one.", "gate two gate one!", { start: 0, end: 4 })).toBeNull();
+  });
+
   it("asks when the highlighted words themselves changed", () => {
     expect(
       follow("I left the gate open.", "I left the door open.", at("I left the gate open.", "the gate")),

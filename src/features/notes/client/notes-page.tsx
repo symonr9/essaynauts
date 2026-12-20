@@ -4,14 +4,17 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Field, Message, Tabs } from "@/ui/controls";
+import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
+import { useKept } from "@/ui/use-kept";
 import type { Resource } from "@/ui/use-resource";
 import {
   kindLabel,
   KINDS,
+  NOTE_SORTS,
   type NoteKind,
   type NotePage,
+  type NoteSort,
   type NoteSummary,
   type QuotePage,
 } from "../shared/notes";
@@ -20,7 +23,7 @@ import { NoteCard, sourceLine } from "./note-card";
 type View = "all" | "quotes" | "trash";
 
 export function NotesPage() {
-  const [view, setView] = useState<View>("all");
+  const [view, setView] = useKept<View>("notes:view", "all");
   return (
     <>
       <div className="row row-between">
@@ -47,11 +50,11 @@ export function NotesPage() {
   );
 }
 
-const START = { q: "", kind: "" as NoteKind | "", tag: "" };
+const START = { q: "", kind: "" as NoteKind | "", tag: "", sort: "recent" as NoteSort };
 
 function AllNotes() {
-  const [filters, setFilters] = useState(START);
-  const [shown, setShown] = useState(START);
+  const [shown, setShown] = useKept("notes", START);
+  const [filters, setFilters] = useState(shown);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   return (
     <>
@@ -91,6 +94,21 @@ function AllNotes() {
             )}
           </Field>
           <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
+          <Field label="Sort by">
+            {(control) => (
+              <select
+                {...control}
+                value={filters.sort}
+                onChange={(event) => change({ sort: event.target.value as NoteSort })}
+              >
+                {NOTE_SORTS.map((sort) => (
+                  <option key={sort.value} value={sort.value}>
+                    {sort.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
           <div className="row">
             <Button type="submit" icon="search">
               Show Notes
@@ -122,8 +140,8 @@ function AllNotes() {
 }
 
 function AllQuotes() {
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useKept("quotes", "");
+  const [search, setSearch] = useState(query);
   return (
     <>
       <search>
@@ -213,7 +231,7 @@ function TrashedNotes() {
   return (
     <>
       {error && <Message tone="bad">{error}</Message>}
-      {notice && <Message tone="good">{notice}</Message>}
+      <Notice>{notice}</Notice>
       <Paged<NotePage> path="/notes?view=trash" what="Notes in Trash">
         {({ notes }, { reload }: Resource<NotePage>) => (
           <>

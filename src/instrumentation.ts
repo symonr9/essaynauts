@@ -9,5 +9,7 @@ export async function register() {
     // This is cleanup only. If it fails, the library still opens and the next start tries again.
     await tidyImages(startup.app).catch(() => {});
     await expireImports(startup.app).catch(() => {});
+    // The app can stay open for weeks, so do not wait for the next start to forget an old file.
+    setInterval(() => void expireImports(startup.app).catch(() => {}), 24 * 60 * 60_000).unref();
   }
 }

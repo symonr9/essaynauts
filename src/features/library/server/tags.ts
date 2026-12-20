@@ -107,8 +107,9 @@ export async function renameTag(app: App, id: string, name: string): Promise<Tag
 
 /** Remove a tag everywhere. The books, Notes and essays that used it stay. */
 export async function deleteTag(app: App, id: string): Promise<{ id: string }> {
-  return app.write((tx) => {
+  await app.write((tx) => {
     if (!tx.delete(tag).where(ownTag(app, id)).run().changes) throw notFound("tag");
-    return { id };
   });
+  app.library.forget();
+  return { id };
 }

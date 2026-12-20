@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { z } from "zod";
@@ -10,11 +10,12 @@ import { describePlace } from "@/features/notes/shared/notes";
 import { getSettings } from "@/features/settings/server/settings";
 import { effectiveMinimum } from "@/features/settings/shared/settings";
 import type { Db } from "@/server/db/library";
-import { contains } from "@/server/db/query";
+import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
   auditEvent,
   book,
   creature,
+  edition,
   essay,
   essayBook,
   essayCitation,
@@ -42,7 +43,7 @@ import {
   type Essay,
   type EssayBook,
   type EssayPage,
-  type EssaySummary,
+  type EssaySort,
   type EssayView,
   MINI_TARGET,
   type Presence,
@@ -170,14 +171,18 @@ export function getEssay(app: App, id: string): Essay {
   return present(app, findUsable(app, id));
 }
 
-export function listEssays(
-  app: App,
-  view: EssayView,
-  cursor: string | null,
-  search = "",
-  tagId: string | null = null,
-): EssayPage {
-  const [at, id] = cursor?.split("~") ?? [];
+interface EssayQuery {
+  view: EssayView;
+  after: string | null;
+  search?: string;
+  tagId?: string | null;
+  sort?: EssaySort;
+}
+
+export function listEssays(app: App, query: EssayQuery): EssayPage {
+  const { view, search, tagId } = query;
+  const down = query.sort !== "title";
+  const by = down ? sql`${essay.modifiedAt}` : sql`fold(${essay.title})`;
   const inView = {
     active: and(isNull(essay.trashedAt), isNull(essay.archivedAt)),
     archive: and(isNull(essay.trashedAt), isNotNull(essay.archivedAt)),
@@ -192,6 +197,7 @@ export function listEssays(
       wordCount: essay.wordCount,
       modifiedAt: essay.modifiedAt,
       unlockedAt: creature.unlockedAt,
+      key: by,
     })
     .from(essay)
     .leftJoin(creature, eq(creature.essayId, essay.id))
@@ -201,17 +207,17 @@ export function listEssays(
         inView,
         search ? contains(essay.title, search) : undefined,
         tagId ? hasTag("essays", essay.id, tagId) : undefined,
-        at && id ? or(lt(essay.modifiedAt, at), and(eq(essay.modifiedAt, at), lt(essay.id, id))) : undefined,
+        readCursor(query.after, by, essay.id, down),
       ),
     )
-    .orderBy(desc(essay.modifiedAt), desc(essay.id))
+    .orderBy(down ? desc(by) : asc(by), down ? desc(essay.id) : asc(essay.id))
     .limit(PAGE_SIZE + 1)
     .all();
-  const essays: EssaySummary[] = rows
-    .slice(0, PAGE_SIZE)
-    .map(({ unlockedAt, ...row }) => ({ ...row, unlocked: unlockedAt !== null }));
-  const last = essays.at(-1);
-  return { essays, next: rows.length > PAGE_SIZE && last ? `${last.modifiedAt}~${last.id}` : null };
+  const { items, next } = pageOf(rows, PAGE_SIZE);
+  return {
+    essays: items.map(({ unlockedAt, ...row }) => ({ ...row, unlocked: unlockedAt !== null })),
+    next,
+  };
 }
 
 /** Create an essay and reserve its one creature in the same commit. */
@@ -491,14 +497,21 @@ export function describeSource(source: { title: string; author: string } | null,
   return parts.length ? `${parts.join(", ").replace(/\.$/, "")}.` : "Source not recorded.";
 }
 
+/** "The Orchard Gate (Paperback, 2001)". Tells two editions of one work apart. */
+function withEdition(title: string, details: typeof edition.$inferSelect | null): string {
+  const known = [details?.binding, details?.year].filter(Boolean).join(", ");
+  return known ? `${title} (${known})` : title;
+}
+
 /** Verify the selected words against the saved Quote and remember exactly what was cited. */
 export async function citeQuote(app: App, id: string, input: z.output<typeof citeInput>): Promise<Citation> {
   return app.write((tx) => {
     findUsable(app, id);
     const found = tx
-      .select({ note, book })
+      .select({ note, book, edition })
       .from(note)
       .leftJoin(book, eq(note.bookId, book.id))
+      .leftJoin(edition, eq(note.editionId, edition.id))
       .where(
         and(
           eq(note.id, input.noteId),
@@ -514,6 +527,9 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
     const text = found.note.text.slice(start, end);
     if (end > found.note.text.length || !text.trim()) {
       throw new AppError("invalid_input", 400, "Select some words from the Quote.");
+    }
+    if (input.words !== undefined && input.words !== text) {
+      throw new AppError("stale_revision", 409, "This Quote changed. Find it again, then add it.");
     }
     const existing = tx
       .select()
@@ -536,7 +552,9 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       end,
       text,
       source: describeSource(
-        found.book ?? { title: "", author: found.note.attribution },
+        found.book
+          ? { author: found.book.author, title: withEdition(found.book.title, found.edition) }
+          : { title: "", author: found.note.attribution },
         describePlace(found.note.chapter, found.note.page),
       ),
       createdAt: app.timestamp(),

@@ -5,6 +5,7 @@ import { route } from "@/server/http/api";
 import {
   bookChange,
   bookInput,
+  editionChange,
   editionInput,
   SORTS,
   type Sort,
@@ -57,7 +58,7 @@ export const libraryRoutes = [
   route("POST /books/:id/editions", { input: editionInput }, ({ app, params, input }) =>
     addEdition(app, params.id!, input),
   ),
-  route("PUT /editions/:id", { input: editionInput }, ({ app, params, input }) =>
+  route("PUT /editions/:id", { input: editionChange }, ({ app, params, input }) =>
     changeEdition(app, params.id!, input),
   ),
   route("GET /discoveries", {}, ({ app }) => listDiscoveries(app)),

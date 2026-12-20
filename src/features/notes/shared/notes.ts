@@ -73,12 +73,16 @@ export const highlightInput = z.strictObject({
 });
 
 /** Change the comment, or confirm where the words are now. */
-export const highlightChange = z.strictObject({
-  comment: z.string().max(50_000).optional(),
-  place: z
-    .strictObject({ revision: z.int().positive(), start: z.int().nonnegative(), end: z.int().positive() })
-    .optional(),
-});
+export const highlightChange = z
+  .strictObject({
+    comment: z.string().max(50_000).optional(),
+    /** The thoughts this change began from, so newer ones are never replaced unseen. */
+    baseComment: z.string().max(50_000).optional(),
+    place: z
+      .strictObject({ revision: z.int().positive(), start: z.int().nonnegative(), end: z.int().positive() })
+      .optional(),
+  })
+  .refine((change) => (change.comment === undefined) === (change.baseComment === undefined));
 export const noteDeleteInput = z.strictObject({ ids: z.array(id).min(1).max(500) });
 
 export type NoteView = "active" | "trash";
@@ -101,7 +105,14 @@ export interface NoteSummary {
   updatedAt: string;
 }
 
+export const NOTE_SORTS = [
+  { value: "recent", label: "Recently changed" },
+  { value: "oldest", label: "Oldest first" },
+] as const;
+export type NoteSort = (typeof NOTE_SORTS)[number]["value"];
+
 export interface NotePage {
+  total: number;
   notes: NoteSummary[];
   next: string | null;
 }
@@ -147,6 +158,7 @@ export interface QuoteItem {
 }
 
 export interface QuotePage {
+  total: number;
   quotes: QuoteItem[];
   next: string | null;
 }
