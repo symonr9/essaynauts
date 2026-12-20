@@ -8,6 +8,10 @@ Suppose the writer saves "April", changes it to "May" and the write fails. Expor
 
 Phase 1 keeps internal recovery data without a version history screen. If you type “June” while “May” is being saved, the confirmation for “May” cannot certify “June”. [Decision 0015](../decisions/0015-revision-storage.md) sets a recovery point every five active minutes and before a risky conversion. Keep a rolling 24 hours of recovery points and protect the latest committed draft and required references. The [local recovery plan](../phase-1/README.md#local-recovery) covers tests for interrupted conversions, full disks and overlapping edits. [SAVE-01](../test-suites/01-private-writing.md) is checked on synthetic essays. Use [Trash](../decisions/0040-trash.md) to restore a removed essay or Note.
 
+## What if I leave while a save is running?
+
+The text is captured when its page closes and the tab finishes the save. If that fails, the tab keeps trying and Quit waits. If another tab saved something newer, that version opens and the older text is offered as a download. A late save once replaced an essay with the version from when it was opened. The checks in `tests/browser/leaving.spec.ts` prevent that. [0051](../decisions/0051-essay-content.md) explains the rules.
+
 ## What if I open the essay twice?
 
 The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. [SAVE-02](../test-suites/01-private-writing.md) passes for two tabs, a stale save and a damaged essay. Filling a real disk is untested.

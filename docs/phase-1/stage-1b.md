@@ -13,21 +13,21 @@ A writer can start an essay, format it or edit its Markdown, quit, reopen it off
 
 | Task | State | Evidence and remaining work |
 | --- | --- | --- |
-| B01, B04 | In progress | Essays, stable routes and one reserved creature survive restarts and a forced stop. Add a browser check that inserts the seeded Quote, restarts and finds the citation intact. |
-| B02, B08a | In progress | `essay-format.test.ts` covers conversion both ways, unfinished source, unknown formats and citations. The [stored format](#stored-format) needs the maintainer's approval. Relinking a renamed reference works in the API and has no control yet. |
-| B03, B03a | In progress | `save-queue.test.ts`, `essays.test.ts` and `writing.spec.ts` cover SAVE-01 and SAVE-02. Measure bytes written with a long essay. |
+| B01, B04 | Verified | Essays, stable routes and one reserved creature survive restarts and a forced stop. An inserted Quote keeps its source. |
+| B02, B08a | Needs human | Conversion, unfinished source, unknown formats, citations and relinking pass. Switching warns before anything is dropped. The [stored format](#stored-format) needs the maintainer's approval. |
+| B03, B03a | In progress | `save-queue.test.ts`, `essays.test.ts`, `writing.spec.ts` and `leaving.spec.ts` cover SAVE-01 and SAVE-02, including text that outlives its page. Measure bytes written with a long essay. |
 | B03b | In progress | Recovery points, retention, damaged essays and repair pass on synthetic copies. Repeat LOCAL-04 with essays and images. Interrupt a conversion. |
-| B05, B06 | In progress | Failed saves stay open and downloadable. Leaving and Quit are refused until text is safe. Offer a blank essay from the last tour page. |
-| B07, B08, B08c | In progress | Toolbar, shortcuts, tables, lists, footnotes, preview, pasting and focus mode exist. Add actions beside a selection. Add browser checks for focus mode, tables and keyboard use of the toolbar. |
-| B08b | In progress | The server cleans, limits and serves images and builds the ZIP. Add a browser check that attaches one, sets its description and opens the export. |
-| B09 | In progress | Each essay keeps its sidebar state. Check the editor and essay list in both themes, at zoom and at 320 pixels. |
+| B05, B06 | In progress | Failed saves stay open and downloadable. Leaving and Quit wait until text is safe. Offer a blank essay from the last tour page. |
+| B07, B08, B08c | Verified | Toolbar, selection actions, shortcuts, tables, lists, footnotes, preview, pasting and focus mode pass in Chromium and WebKit. |
+| B08b | Verified | `writing-tools.spec.ts` attaches an image, sets its description and opens the ZIP. `essays.test.ts` covers hidden details, interrupted writes and locked files. |
+| B09 | Needs human | Sidebar state, both themes and widths down to 320 pixels pass. `writing-focus.spec.ts` covers focus and announcements. A screen reader is untested. |
 | B10, B10a | In progress | Unlock, completion, the 100-word floor, types and the 500-word target pass. The maintainer should confirm [what counts](#word-count). |
 | B11 | In progress | Archive, Trash, restore and deletion with a choice for each Fauna pass. Emptying works one page at a time. |
 
+Separate reliability, security and interface reviews of `5216442` found 23 issues, including two ways for a closing tab to replace saved text. All but the accepted limits in [0051](../decisions/0051-essay-content.md#limits) are fixed, and the text-loss cases have failing-first checks. Threats are listed in the same record.
+
 Also open for the stage:
 
-- A fresh independent review of everything after `09c7b11`. None has run on this stage.
-- STRIDE updates for pasted content, image files and ZIP export.
 - **Needs human:** writing with a native input method, and using the editor and save status with a screen reader.
 
 ## Stored format
@@ -51,7 +51,7 @@ Both views use the same count. Quotations, headings, tables, code and footnotes 
 
 ## Limits to know
 
-- Text typed just before using the browser's Back button is saved in the background. If that save fails, the text waits in the tab until the essay opens again. Closing the tab loses it.
+- Text typed just before using the browser's Back button is saved in the background. If that save fails, the tab keeps trying and Quit waits. Closing the tab loses it after a warning.
 - Permanent deletion overwrites the text in the library file. Copies made before an upgrade and files already downloaded are not changed.
 - A remote image is never requested. The writer attaches a file to replace it.
 - Safari takes focus in the middle of an editor command. Changing the document at that moment crashes the page. The footnote cases in `writing.spec.ts` cover this, so run them in WebKit after changing the editor.

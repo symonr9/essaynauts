@@ -54,6 +54,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0048. SQLite driver](0048-sqlite-driver.md) | Proposed, in use | Which driver keeps a confirmed save and works offline on Windows? |
 | [0049. Local session](0049-local-session.md) | Proposed, in use | How does one browser tab reach the library while other pages cannot? |
 | [0050. Windows package](0050-windows-package.md) | Proposed, in use | How are the launcher, tray and installer built? |
+| [0051. Essay content](0051-essay-content.md) | Proposed, in use | How does essay text stay safe from paste to deletion? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 
