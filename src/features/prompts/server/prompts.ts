@@ -43,6 +43,7 @@ function inSelection(app: App, { books, period }: Selection) {
   if (period) return and(visible, gte(readOn, period.from), lte(readOn, period.to));
   // Readers save words from books they never marked as begun.
   const quoted = sql`exists (select 1 from ${note} as saved where saved.book_id = ${book.id}
+    and saved.owner_id = ${app.ownerId}
     and saved.kind = 'quote' and saved.trashed_at is null)`;
   return and(visible, or(ne(book.status, "unread"), quoted));
 }
@@ -53,18 +54,21 @@ const quotesOf = (app: App, selection: Selection) => {
     eq(note.ownerId, app.ownerId),
     eq(note.kind, "quote"),
     isNull(note.trashedAt),
-    sql`length(${note.text}) between 1 and ${MAX_QUOTE}`,
     // With no selection, Quotes that are not from a library book count as well.
     or(inSelection(app, selection), isChosen ? undefined : isNull(note.bookId)),
   );
 };
+
+/** Short enough to show. The size in bytes comes first, because SQLite knows it without reading a long text. */
+const isShort = sql`octet_length(${note.text}) between 1 and ${MAX_QUOTE * 4} and length(${note.text}) <= ${MAX_QUOTE}`;
 
 /** More than one sentence, judged by the marks that end one. */
 const hasSentences = (text: string) => (text.match(/[.!?…]["'”’)]*(?=\s+\S)/g) ?? []).length > 0;
 
 const quoteFields = {
   noteId: note.id,
-  text: note.text,
+  // One character more than the limit shows that the Quote grew too long.
+  text: sql<string>`substr(${note.text}, 1, ${MAX_QUOTE + 1})`,
   title: book.title,
   attribution: note.attribution,
   chapter: note.chapter,
@@ -77,7 +81,7 @@ const asQuote = (row: QuoteRow | null): PromptQuote | null =>
   row?.noteId
     ? {
         noteId: row.noteId,
-        text: row.text!,
+        text: row.text!.length > MAX_QUOTE ? `${row.text!.slice(0, MAX_QUOTE)}…` : row.text!,
         source: [row.title ?? row.attribution, describePlace(row.chapter!, row.page!)]
           .filter(Boolean)
           .join(", "),
@@ -105,108 +109,117 @@ export async function offerPrompt(
   app: App,
   { selection, again }: z.output<typeof offerInput>,
 ): Promise<Offer> {
-  return app.write((tx) => {
-    const chosen = inSelection(app, selection);
-    const books = tx
-      .select(listed)
+  // Only the last step writes, so a large library never holds up a save.
+  const chosen = inSelection(app, selection);
+  const books = app.db
+    .select(listed)
+    .from(book)
+    .where(chosen)
+    .orderBy(desc(readOn), asc(book.title), asc(book.id))
+    .limit(MAX_BOOKS)
+    .all();
+  const countBooks = (where: ReturnType<typeof and>) =>
+    app.db
+      .select({ total: sql<number>`count(*)` })
       .from(book)
-      .where(chosen)
-      .orderBy(desc(readOn), asc(book.title), asc(book.id))
-      .limit(MAX_BOOKS)
-      .all();
-    const count = (table: typeof book | typeof note, where: ReturnType<typeof and>) =>
-      table === book
-        ? tx
-            .select({ total: sql<number>`count(*)` })
-            .from(book)
-            .where(where)
-            .get()!.total
-        : tx
-            .select({ total: sql<number>`count(*)` })
-            .from(note)
-            .leftJoin(book, eq(book.id, note.bookId))
-            .where(where)
-            .get()!.total;
-    const quoteFilter = quotesOf(app, selection);
-    const summary = {
-      books: count(book, chosen),
-      undated: selection.period
-        ? count(
-            book,
-            and(
-              eq(book.ownerId, app.ownerId),
-              isNull(book.hiddenAt),
-              ne(book.status, "unread"),
-              isNull(readOn),
-            ),
-          )
-        : 0,
-      quotes: count(note, quoteFilter),
-    };
-    // A few Quotes are enough to choose from, however large the library is.
-    const quotes = summary.quotes
-      ? tx
-          .select(quoteFields)
-          .from(note)
-          .leftJoin(book, eq(book.id, note.bookId))
-          .where(quoteFilter)
-          .orderBy(sql`random()`)
-          .limit(12)
-          .all()
-      : [];
-    const long = quotes.find(({ text }) => hasSentences(text));
-    const has: Record<Needs, boolean> = {
-      nothing: true,
-      book: books.length > 0,
-      books: books.length > 1,
-      quote: quotes.length > 0,
-      sentences: long !== undefined,
-    };
-    const states = new Map(
-      tx
-        .select()
-        .from(promptState)
-        .where(eq(promptState.ownerId, app.ownerId))
+      .where(where)
+      .get()!.total;
+  const quoteFilter = quotesOf(app, selection);
+  const isUndated = and(
+    eq(book.ownerId, app.ownerId),
+    isNull(book.hiddenAt),
+    ne(book.status, "unread"),
+    isNull(readOn),
+  );
+  const summary = {
+    books: countBooks(chosen),
+    undated: selection.period ? countBooks(isUndated) : 0,
+    quotes: app.db
+      .select({ total: sql<number>`count(*)` })
+      .from(note)
+      .leftJoin(book, eq(book.id, note.bookId))
+      .where(quoteFilter)
+      .get()!.total,
+  };
+  // A few Quotes are enough to choose from. Their words are read only after the draw.
+  const drawn = summary.quotes
+    ? app.db
+        .select({ id: note.id })
+        .from(note)
+        .leftJoin(book, eq(book.id, note.bookId))
+        .where(and(quoteFilter, isShort))
+        .orderBy(sql`random()`)
+        .limit(12)
         .all()
-        .map((state) => [state.promptKey, state]),
+        .map(({ id }) => id)
+    : [];
+  const quotes = drawn.length
+    ? app.db
+        .select(quoteFields)
+        .from(note)
+        .leftJoin(book, eq(book.id, note.bookId))
+        .where(inArray(note.id, drawn))
+        .all()
+    : [];
+  const long = quotes.find(({ text }) => hasSentences(text));
+  const has: Record<Needs, boolean> = {
+    nothing: true,
+    book: books.length > 0,
+    books: books.length > 1,
+    quote: quotes.length > 0,
+    sentences: long !== undefined,
+  };
+  const states = new Map(
+    app.db
+      .select()
+      .from(promptState)
+      .where(eq(promptState.ownerId, app.ownerId))
+      .all()
+      .map((state) => [state.promptKey, state]),
+  );
+  const suitable = CATALOG.filter((prompt) => has[prompt.needs] && !states.get(prompt.key)?.dismissed);
+  const unseen = suitable.filter((prompt) => !states.get(prompt.key));
+  const history = [...states.values()]
+    .sort((one, two) => two.turn - one.turn)
+    .flatMap((state) => findPrompt(state.promptKey) ?? []);
+  const recent = history.slice(0, RECENT);
+  /** Lower is better. A repeated kind of thinking matters more than a repeated form. */
+  const closeness = (prompt: CatalogPrompt) =>
+    recent.reduce(
+      (total, earlier, age) =>
+        total +
+        (RECENT - age) * ((earlier.move === prompt.move ? 4 : 0) + (earlier.needs === prompt.needs ? 1 : 0)) +
+        (age === 0 && earlier.form === prompt.form ? 1 : 0),
+      0,
     );
-    const suitable = CATALOG.filter((prompt) => has[prompt.needs] && !states.get(prompt.key)?.dismissed);
-    const unseen = suitable.filter((prompt) => !states.get(prompt.key));
-    const history = [...states.values()]
-      .sort((one, two) => two.turn - one.turn)
-      .flatMap((state) => findPrompt(state.promptKey) ?? []);
-    const recent = history.slice(0, RECENT);
-    /** Lower is better. A repeated kind of thinking matters more than a repeated form. */
-    const closeness = (prompt: CatalogPrompt) =>
-      recent.reduce(
-        (total, earlier, age) =>
-          total +
-          (RECENT - age) *
-            ((earlier.move === prompt.move ? 4 : 0) + (earlier.needs === prompt.needs ? 1 : 0)) +
-          (age === 0 && earlier.form === prompt.form ? 1 : 0),
-        0,
-      );
-    // Choosing again starts with the prompts seen longest ago.
-    const pool = unseen.length
-      ? unseen
-      : again
-        ? suitable
-            .sort((one, two) => states.get(one.key)!.turn - states.get(two.key)!.turn)
-            .slice(0, Math.max(1, Math.ceil(suitable.length / 2)))
-        : [];
-    const [next] = pool
-      .map((prompt) => ({ prompt, close: closeness(prompt), order: shuffled(app.ownerId, prompt.key) }))
-      .sort((one, two) => one.close - two.close || (one.order < two.order ? -1 : 1));
-    if (!next) return { prompt: null, canRepeat: suitable.length > 0, ...summary };
-    const { prompt } = next;
-    const turn = Math.max(0, ...[...states.values()].map((state) => state.turn)) + 1;
+  // Choosing again starts with the prompts seen longest ago.
+  const pool = unseen.length
+    ? unseen
+    : again
+      ? suitable
+          .sort((one, two) => states.get(one.key)!.turn - states.get(two.key)!.turn)
+          .slice(0, Math.max(1, Math.ceil(suitable.length / 2)))
+      : [];
+  const [next] = pool
+    .map((prompt) => ({ prompt, close: closeness(prompt), order: shuffled(app.ownerId, prompt.key) }))
+    .sort((one, two) => one.close - two.close || (one.order < two.order ? -1 : 1));
+  const aside = [...states.values()].filter((state) => state.dismissed).length;
+  if (!next) return { prompt: null, canRepeat: suitable.length > 0, aside, ...summary };
+  const { prompt } = next;
+  await app.write((tx) => {
+    const last = tx
+      .select({ turn: sql<number>`coalesce(max(${promptState.turn}), 0)` })
+      .from(promptState)
+      .where(eq(promptState.ownerId, app.ownerId))
+      .get()!;
+    const turn = last.turn + 1;
     tx.insert(promptState)
       .values({ ownerId: app.ownerId, promptKey: prompt.key, turn, dismissed: false })
       .onConflictDoUpdate({ target: [promptState.ownerId, promptState.promptKey], set: { turn } })
       .run();
-    const quote = prompt.needs === "quote" ? quotes[0] : prompt.needs === "sentences" ? long : undefined;
-    return { prompt: present(prompt, books, asQuote(quote ?? null)), canRepeat: true, ...summary };
   });
+  const quote = prompt.needs === "quote" ? quotes[0] : prompt.needs === "sentences" ? long : undefined;
+  return { prompt: present(prompt, books, asQuote(quote ?? null)), canRepeat: true, aside, ...summary };
 }
 
 const known = (key: string): CatalogPrompt => {
@@ -224,6 +237,18 @@ export async function setAside(app: App, key: string, dismissed: boolean) {
       .onConflictDoUpdate({ target: [promptState.ownerId, promptState.promptKey], set: { dismissed } })
       .run();
     return { dismissed };
+  });
+}
+
+/** Allow every prompt again. */
+export async function restoreAside(app: App) {
+  return app.write((tx) => {
+    const { changes } = tx
+      .update(promptState)
+      .set({ dismissed: false })
+      .where(and(eq(promptState.ownerId, app.ownerId), eq(promptState.dismissed, true)))
+      .run();
+    return { restored: changes };
   });
 }
 
@@ -257,6 +282,33 @@ export async function savePrompt(app: App, input: z.output<typeof saveInput>) {
     if (books.length !== new Set(input.books).size) throw notFound("book");
     const quote = usableQuote(app, tx, input.noteId);
     if (input.noteId && !quote) throw new AppError("quote_gone", 409, "That Quote is in Trash or deleted.");
+    // Saving the same prompt again, or after a lost reply, keeps the one already there.
+    const chosen = [...new Set(input.books)].sort();
+    const same = tx
+      .select({ id: savedPrompt.id })
+      .from(savedPrompt)
+      .where(
+        and(
+          eq(savedPrompt.ownerId, app.ownerId),
+          eq(savedPrompt.promptKey, prompt.key),
+          quote ? eq(savedPrompt.noteId, quote.id) : isNull(savedPrompt.noteId),
+        ),
+      )
+      .all()
+      .find(({ id }) => {
+        const linked = tx
+          .select({ id: savedPromptBook.bookId })
+          .from(savedPromptBook)
+          .where(eq(savedPromptBook.promptId, id))
+          .all();
+        return (
+          linked
+            .map((item) => item.id)
+            .sort()
+            .join() === chosen.join()
+        );
+      });
+    if (same) return same;
     const id = randomUUID();
     tx.insert(savedPrompt)
       .values({
@@ -280,6 +332,7 @@ export async function removeSavedPrompt(app: App, id: string) {
       .where(and(eq(savedPrompt.id, id), eq(savedPrompt.ownerId, app.ownerId)))
       .run();
     if (!changes) throw notFound("prompt");
+    app.audit(tx, "prompt.remove", null);
     return { removed: true };
   });
 }
@@ -296,7 +349,10 @@ export function listSavedPrompts(app: App, after: string | null): SavedPromptPag
       quote: quoteFields,
     })
     .from(savedPrompt)
-    .leftJoin(note, and(eq(note.id, savedPrompt.noteId), isNull(note.trashedAt)))
+    .leftJoin(
+      note,
+      and(eq(note.id, savedPrompt.noteId), eq(note.ownerId, app.ownerId), isNull(note.trashedAt)),
+    )
     .leftJoin(book, eq(book.id, note.bookId))
     .where(and(mine, readCursor(after, savedPrompt.createdAt, savedPrompt.id, true)))
     .orderBy(desc(savedPrompt.createdAt), desc(savedPrompt.id))
@@ -310,6 +366,7 @@ export function listSavedPrompts(app: App, after: string | null): SavedPromptPag
         .innerJoin(book, eq(book.id, savedPromptBook.bookId))
         .where(
           and(
+            eq(book.ownerId, app.ownerId),
             isNull(book.hiddenAt),
             inArray(
               savedPromptBook.promptId,

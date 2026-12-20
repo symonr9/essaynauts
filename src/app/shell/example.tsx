@@ -16,10 +16,11 @@ const STEPS = [
   "Test a claim",
   "Write with the source beside you",
 ];
-const CLAIM = "The brother believed it was the wind.";
+const CLAIM = "Keeping quiet about the gate was a kindness.";
 const ANSWERS = [
   { value: "keep", label: "I keep the claim" },
   { value: "qualify", label: "It needs a qualification" },
+  { value: "revise", label: "I would change it" },
   { value: "open", label: "I leave it open" },
 ] as const;
 
@@ -95,7 +96,9 @@ export function ExamplePage() {
           <p>
             Someone claims: <strong>{CLAIM}</strong>
           </p>
-          <p className="serif">Does the passage show this, or did you bring it with you?</p>
+          <p className="serif">
+            What is the best reason to keep this claim, and what would change your mind?
+          </p>
           <fieldset className="stack-tight">
             <legend>Where that leaves the claim</legend>
             {ANSWERS.map(({ value, label }) => (
@@ -112,7 +115,7 @@ export function ExamplePage() {
           </fieldset>
           <p className="small quiet">
             There is no right answer here. In your own library, Challenge my thinking keeps your conclusion
-            with its date and the words it rests on.
+            with its date and the passages you weighed.
           </p>
         </section>
       )}

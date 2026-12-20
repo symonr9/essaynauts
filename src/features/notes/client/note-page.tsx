@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
-import { MAX_CLAIM } from "@/features/connections/shared/connections";
+import { asClaim } from "@/features/connections/shared/connections";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
@@ -88,7 +88,7 @@ interface DetailProps {
 const startOf = (note: Note): Start =>
   note.kind === "quote"
     ? { evidence: [{ id: note.id, noteId: note.id, start: 0, end: note.text.length, text: note.text }] }
-    : { claim: note.text.trim().slice(0, MAX_CLAIM) };
+    : { claim: asClaim(note.text) };
 
 function Detail({ note, onChange, onReload }: DetailProps) {
   const [reflecting, setReflecting] = useState<Start | null>(null);
@@ -221,7 +221,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           error={error}
           onChallenge={({ id, start, end, text }) =>
             setReflecting({
-              question: nextChallenge(""),
+              question: nextChallenge(),
               evidence: [{ id, noteId: note.id, start, end, text }],
             })
           }

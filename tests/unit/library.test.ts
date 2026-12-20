@@ -320,12 +320,14 @@ describe("LIB-04 another reader's records", () => {
       .values([
         { ...shared, id: "one", pair: "one", essayId: "their-essay", noteId: quoted.id },
         { ...shared, id: "two", pair: "two", subjectId: "their-subject", noteId: quoted.id },
+        { ...shared, id: "three", pair: "three", noteId: "their-note", otherNoteId: quoted.id },
       ])
       .run();
     for (const scope of [
       "essay=their-essay&from=books",
       "essay=their-essay&from=links",
       "subject=their-subject",
+      "note=their-note",
     ]) {
       expect([scope, await ok("GET", `/quotes?${scope}`)]).toMatchObject([scope, { quotes: [], total: 0 }]);
     }
@@ -449,7 +451,15 @@ describe("HL-01 and HL-02 highlights and All quotes", () => {
     const second: QuotePage = await ok("GET", `/quotes?after=${encodeURIComponent(first.next!)}`);
     const ids = [...first.quotes, ...second.quotes].map((item) => item.id);
     expect([ids.length, new Set(ids).size, second.next]).toEqual([80, 80, null]);
-    for (const wrong of ["after=nonsense", "from=nowhere", `essay=${"x".repeat(65)}`]) {
+    for (const wrong of [
+      "after=nonsense",
+      "from=nowhere",
+      "from=links",
+      "note=",
+      "essay=one",
+      "essay=one&from=links&subject=two",
+      `note=${"x".repeat(65)}`,
+    ]) {
       expect([wrong, (await browse("GET", `/quotes?${wrong}`)).status]).toEqual([wrong, 400]);
     }
   });

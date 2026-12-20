@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
-import { nextChallenge } from "@/features/connections/shared/challenges";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
 import { messageOf } from "@/ui/api";
@@ -255,31 +254,24 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
 
 /** Test a claim beside the essay. Nothing here changes the essay. */
 function Challenge({ essay, text, reflecting, onReflect }: SidebarProps) {
-  const [missing, setMissing] = useState(false);
   return (
     <section className="stack-tight" aria-label="Challenge my thinking">
       <h2 className="small">Challenge my thinking</h2>
       <p className="small quiet">
-        Take one claim, look at what you saved and decide what you still think. Your essay stays as it is.
+        Select a claim in your essay first, or write one in the form. Look at what you saved and decide what
+        you think. Your essay stays as it is.
       </p>
-      {!reflecting && (
-        <div>
-          <Button
-            icon="quote"
-            onClick={() => {
-              const claim = text.passage();
-              setMissing(!claim);
-              if (claim) onReflect({ claim, question: nextChallenge("") });
-            }}
-          >
-            Challenge the selected words
-          </Button>
-        </div>
-      )}
-      {missing && !reflecting && (
-        <Message>Select a claim in your essay first, or choose Challenge my thinking and write one.</Message>
-      )}
-      <Reflections from={{ kind: "essay", id: essay.id }} form={[reflecting, onReflect]} />
+      <Reflections
+        from={{ kind: "essay", id: essay.id }}
+        form={[
+          reflecting,
+          (start) => {
+            // Selected words become the claim.
+            const claim = start?.question && !start.claim ? text.passage() : "";
+            onReflect(claim ? { ...start, claim } : start);
+          },
+        ]}
+      />
     </section>
   );
 }

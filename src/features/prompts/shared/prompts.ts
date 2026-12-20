@@ -56,6 +56,8 @@ export interface Offer {
   prompt: Prompt | null;
   /** Prompts seen before could be offered again. */
   canRepeat: boolean;
+  /** Prompts the reader asked not to see. */
+  aside: number;
   /** All books in the selection, which can be more than the prompt lists. */
   books: number;
   /** Books a period leaves out because they have no reading dates. */

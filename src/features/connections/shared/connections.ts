@@ -62,6 +62,11 @@ const decision = z.enum(["keep", "qualify", "revise"]).nullable();
 export const MAX_EVIDENCE = 20;
 const words = z.string().max(500_000);
 export const MAX_CLAIM = 2000;
+/** Words from elsewhere as a claim. Longer ones end at a whole word and an ellipsis, so the cut shows. */
+export const asClaim = (words: string): string => {
+  const claim = words.trim();
+  return claim.length <= MAX_CLAIM ? claim : `${claim.slice(0, MAX_CLAIM - 1).replace(/\s+\S*$/, "")}…`;
+};
 const claim = z.string().trim().min(1, "Write the claim.").max(MAX_CLAIM);
 const text = z
   .string()

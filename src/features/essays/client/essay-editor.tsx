@@ -29,7 +29,7 @@ import { asDoc, quotationPoint, type Switched, switchMode, toMarkdown } from "..
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import type { Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
-import { MAX_CLAIM } from "@/features/connections/shared/connections";
+import { asClaim } from "@/features/connections/shared/connections";
 import { EssayBooks } from "./essay-books";
 import { EssaySidebar, type SidebarTab } from "./essay-sidebar";
 import {
@@ -610,11 +610,16 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     },
     passage: () => {
       const box = source.current;
-      const place =
-        open.current.document.mode === "source"
-          ? { from: box?.selectionStart ?? 0, to: box?.selectionEnd ?? 0 }
-          : (editor?.state.selection ?? { from: 0, to: 0 });
-      return textAt(place.from, place.to).replaceAll(LEAF, "").trim().slice(0, MAX_CLAIM);
+      if (open.current.document.mode === "source") {
+        return asClaim(box ? box.value.slice(box.selectionStart, box.selectionEnd) : "");
+      }
+      if (!editor) return "";
+      const { doc, selection } = editor.state;
+      // Selected table cells are several ranges.
+      const parts = selection.ranges.map(({ $from, $to }) =>
+        doc.textBetween($from.pos, $to.pos, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : "")),
+      );
+      return asClaim(parts.join("\n"));
     },
     blocks: () => {
       const last = open.current.document;
@@ -737,9 +742,15 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
                 onClick={() => {
                   // Selected words become the claim. With nothing selected, the reader writes one.
                   const claim = essayText.passage();
-                  const fresh = { question: nextChallenge("") };
+                  const fresh = { question: nextChallenge() };
                   setReflecting((before) => (claim ? { ...fresh, claim } : (before ?? fresh)));
                   setTab("challenge");
+                  // A form that is already open does not take focus by itself.
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLElement>('.essay-sidebar form[aria-label="New reflection"] textarea')
+                      ?.focus(),
+                  );
                   if (!essay.sidebarOpen) {
                     setup({ sidebarOpen: true }).catch((error) => setNotice(messageOf(error)));
                   }

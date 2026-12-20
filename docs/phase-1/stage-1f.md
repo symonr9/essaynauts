@@ -18,6 +18,13 @@ A reader can find a prompt for any book, chosen books or a reading period, start
 | F04 | Verified | CHAL-01, CHAL-02 and WIKI-03 in `prompts.spec.ts`. |
 | F05 | Verified | Reflections reopen with their question and words. DESK-01 in `foundation.spec.ts` covers the tour. |
 
+Separate code, security and interface reviews found no way to reach another reader's records. Their main findings are fixed, and each has a check:
+
+- A Quote moved to Trash could still show on the Prompts page.
+- A claim taken from two lines joined their words together.
+- Challenging other words while a reflection was being saved could lose the new one.
+- The guided example asked readers to test a claim its own passage disproved.
+
 Also open for the stage:
 
 - **Needs human:** read ten prompts in a row and mark any two that would get the same answer.

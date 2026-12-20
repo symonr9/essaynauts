@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
@@ -47,12 +47,19 @@ export function Reflections({ from, form }: ReflectionsProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const section = useRef<HTMLDivElement>(null);
+  /** The reflection being saved. Until the answer comes, its form stays, even if other words are challenged. */
+  const [saving, setSaving] = useState<Start | null>(null);
+  const shown = saving ?? writing;
+  const latest = useRef(writing);
+  useEffect(() => {
+    latest.current = writing;
+  });
   const toWrite = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-write]"));
   return (
     <div className="stack" ref={section}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
       <p className="small quiet">
-        A reflection keeps what you thought on one day, with the words it rests on. Nothing is saved here
+        A reflection keeps what you thought on one day, with the passages you weighed. Nothing is saved here
         unless you choose to.
       </p>
       <Notice>{notice}</Notice>
@@ -80,7 +87,7 @@ export function Reflections({ from, form }: ReflectionsProps) {
                 ))}
               </ul>
             )}
-            {from && !writing && (
+            {from && !shown && (
               <div className="row">
                 {hasDraft(newKey(from)) ? (
                   <Button icon="plus" data-write onClick={() => setWriting({})}>
@@ -88,7 +95,7 @@ export function Reflections({ from, form }: ReflectionsProps) {
                   </Button>
                 ) : (
                   <>
-                    <Button data-write onClick={() => setWriting({ question: nextChallenge("") })}>
+                    <Button data-write onClick={() => setWriting({ question: nextChallenge() })}>
                       Challenge my thinking
                     </Button>
                     <Button icon="plus" onClick={() => setWriting({})}>
@@ -98,21 +105,29 @@ export function Reflections({ from, form }: ReflectionsProps) {
                 )}
               </div>
             )}
-            {from && writing && (
+            {from && shown && (
               <NewReflection
                 // Challenging other words opens the form again. A draft already begun is kept.
-                key={`${writing.evidence?.[0]?.id}:${writing.claim}`}
+                key={`${shown.evidence?.[0]?.id}:${shown.claim}`}
                 from={from}
-                start={writing}
+                start={shown}
+                onSaving={setSaving}
+                onFailed={() => {
+                  // Back to this form, so the reader sees why it was not saved.
+                  setWriting(shown);
+                  setSaving(null);
+                }}
                 onClose={() => {
                   setWriting(null);
                   toWrite();
                 }}
                 onSaved={async () => {
-                  setWriting(null);
+                  const another = latest.current !== shown;
+                  if (!another) setWriting(null);
+                  setSaving(null);
                   await first();
                   setNotice("Reflection saved with today’s date.");
-                  toWrite();
+                  if (!another) toWrite();
                 }}
               />
             )}
@@ -189,8 +204,8 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
         <details>
           <summary>
             {item.evidence.length === 1
-              ? "The words it rests on"
-              : `${item.evidence.length} passages it rests on`}
+              ? "The passage you weighed"
+              : `${item.evidence.length} passages you weighed`}
           </summary>
           <ul className="stack-tight">
             {item.evidence.map((part) => (
@@ -243,13 +258,16 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
 }
 
 interface WordsProps {
+  /** A question shown between the claim and the answer. */
+  children?: ReactNode;
+  describedBy?: string;
   claim: string;
   text: string;
   onChange: (change: { claim?: string; text?: string }) => void;
 }
 
 /** The form replaces the button that opened it, so it starts at the claim. */
-function Words({ claim, text, onChange }: WordsProps) {
+function Words({ claim, text, onChange, describedBy, children }: WordsProps) {
   const start = useRef<HTMLDivElement>(null);
   useEffect(() => start.current?.querySelector("textarea")?.focus(), []);
   return (
@@ -267,10 +285,12 @@ function Words({ claim, text, onChange }: WordsProps) {
           />
         )}
       </Field>
+      {children}
       <Field label="What you think (required)">
         {(control) => (
           <textarea
             {...control}
+            aria-describedby={describedBy}
             required
             dir="auto"
             maxLength={50_000}
@@ -360,6 +380,8 @@ interface NewReflectionProps {
   from: Picked;
   start: Start;
   onClose: () => void;
+  onSaving: (start: Start) => void;
+  onFailed: () => void;
   onSaved: () => Promise<void>;
 }
 
@@ -372,7 +394,7 @@ const EMPTY = {
   id: "",
 };
 
-function NewReflection({ from, start, onClose, onSaved }: NewReflectionProps) {
+function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: NewReflectionProps) {
   const draft = useDraft(newKey(from), EMPTY);
   // Words that came from elsewhere become a draft with the first change, so closing an untouched form leaves nothing.
   const [touched, setTouched] = useState(draft.dirty);
@@ -394,6 +416,7 @@ function NewReflection({ from, start, onClose, onSaved }: NewReflectionProps) {
   };
   const save = async () => {
     setBusy(true);
+    onSaving(start);
     setError(null);
     try {
       const id = value.id || crypto.randomUUID();
@@ -413,8 +436,11 @@ function NewReflection({ from, start, onClose, onSaved }: NewReflectionProps) {
     } catch (reason) {
       setError(messageOf(reason));
       setBusy(false);
+      onFailed();
     }
   };
+  const asking = useRef<HTMLDivElement>(null);
+  const question = useId();
   return (
     <>
       <form
@@ -430,16 +456,28 @@ function NewReflection({ from, start, onClose, onSaved }: NewReflectionProps) {
             You began this reflection earlier. Save or discard it first, then challenge the new words.
           </Message>
         )}
-        <section className="stack-tight" aria-label="A question to test it">
-          <div aria-live="polite">{value.question && <p className="serif">{value.question}</p>}</div>
-          <div className="row">
-            <Button onClick={() => set({ question: nextChallenge(value.question) })}>
-              {value.question ? "Ask another question" : "Add a question to test it"}
-            </Button>
-            {value.question && <Button onClick={() => set({ question: "" })}>Leave the question out</Button>}
-          </div>
-        </section>
-        <Words claim={value.claim} text={value.text} onChange={set} />
+        <Words claim={value.claim} text={value.text} onChange={set} describedBy={question}>
+          <section className="stack-tight" aria-label="A question about the claim">
+            <div aria-live="polite" id={question}>
+              {value.question && <p className="serif">{value.question}</p>}
+            </div>
+            <div className="row" ref={asking}>
+              <Button onClick={() => set({ question: nextChallenge(value.question) })}>
+                {value.question ? "Ask another question" : "Add a question about the claim"}
+              </Button>
+              {value.question && (
+                <Button
+                  onClick={() => {
+                    set({ question: "" });
+                    rescueFocus(() => asking.current?.querySelector("button"));
+                  }}
+                >
+                  Leave the question out
+                </Button>
+              )}
+            </div>
+          </section>
+        </Words>
         <ChoiceGroup<Decision | "">
           legend="Where that leaves the claim"
           name="decision"
@@ -448,7 +486,7 @@ function NewReflection({ from, start, onClose, onSaved }: NewReflectionProps) {
           options={[{ value: "", label: "Leave it open" }, ...DECISIONS]}
         />
         <section className="stack-tight" aria-label="Evidence">
-          <h3>The words it rests on</h3>
+          <h3>Passages to weigh</h3>
           <p className="small quiet">
             Add passages that support the claim and passages that do not. You decide what they show.
           </p>

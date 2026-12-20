@@ -220,6 +220,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
         .filter((linked) => linked.chosen || citations.some((citation) => citation.bookId === linked.id))
         .map((linked) => linked.id),
       startedFrom: item.startedFrom.map((from) => from.id),
+      prompt: item.prompt && { text: item.prompt.text, note: item.prompt.quote?.noteId ?? null },
       citations: citations.map(({ label, noteId, text: words, source }) => ({
         label,
         note: places.has(`note:${noteId}`) ? noteId : null,

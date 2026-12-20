@@ -47,7 +47,12 @@ function Find() {
   const [books, setBooks] = useKept<PickedBook[]>("prompts:books", []);
   const [from, setFrom] = useKept("prompts:from", "");
   const [to, setTo] = useKept("prompts:to", "");
-  const [offer, setOffer] = useKept<(Offer & { linked: PickedBook[] }) | null>("prompts:offer", null);
+  // Never kept after leaving the page, because its Quote could be moved to Trash meanwhile.
+  const [offer, setOffer] = useState<(Offer & { linked: PickedBook[] }) | null>(null);
+  const [again, setAgain] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const submit = useRef<HTMLDivElement>(null);
+  const undo = useRef<HTMLDivElement>(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +61,6 @@ function Find() {
   const card = useRef<HTMLElement>(null);
   const arrived = useRef(false);
   useEffect(() => {
-    // Move to a prompt the reader just asked for, never to one kept from an earlier visit.
     if (arrived.current) card.current?.focus();
     arrived.current = false;
   }, [offer]);
@@ -68,18 +72,23 @@ function Find() {
   /** A new selection makes the prompt on screen about something else. */
   const reset = () => {
     setOffer(null);
+    setAgain(false);
+    setAside(null);
     setNotice(null);
     setError(null);
   };
-  const ask = async (again = false) => {
+  const ask = async (repeat = again) => {
     setError(null);
     setNotice(null);
+    setAside(null);
     if (scope === "books" && !books.length) return setError("Choose at least one book first.");
     if (scope === "period" && !(from && to)) return setError("Choose the first and last day of the period.");
     setBusy(true);
     try {
-      const next = await api<Offer>("POST", "/prompts/next", { selection, again });
+      const next = await api<Offer>("POST", "/prompts/next", { selection, again: repeat });
       setOffer({ ...next, linked: scope === "any" ? [] : (next.prompt?.books ?? []) });
+      setAgain(repeat);
+      setSaved(false);
       arrived.current = true;
     } catch (reason) {
       setError(messageOf(reason));
@@ -89,6 +98,7 @@ function Find() {
   const attempt = async (work: () => Promise<void>) => {
     setError(null);
     setNotice(null);
+    setAside(null);
     try {
       await work();
     } catch (reason) {
@@ -173,11 +183,13 @@ function Find() {
             </div>
           </fieldset>
         )}
-        <div>
-          <Button type="submit" kind={prompt ? undefined : "primary"} busy={busy}>
-            {prompt ? "Show another" : "Show a prompt"}
-          </Button>
-        </div>
+        {!prompt && (
+          <div ref={submit}>
+            <Button type="submit" kind="primary" busy={busy}>
+              Show a prompt
+            </Button>
+          </div>
+        )}
       </form>
       <BookPicker
         title="Choose books"
@@ -189,28 +201,34 @@ function Find() {
           reset();
         }}
       />
-      {error && <Message tone="bad">{error}</Message>}
-      <Notice>{notice}</Notice>
-      {aside && notice && (
-        <div>
+      {!prompt && error && <Message tone="bad">{error}</Message>}
+      {!prompt && <Notice>{notice}</Notice>}
+      {aside && (
+        <div ref={undo}>
           <Button
             onClick={() =>
               void attempt(async () => {
                 await api("PATCH", `/prompts/${aside}`, { dismissed: false });
-                setAside(null);
                 setNotice("It can come up again.");
+                rescueFocus(() => submit.current?.querySelector("button"));
               })
             }
           >
-            Undo
+            Undo: allow that prompt again
           </Button>
         </div>
       )}
       {offer && (
-        <section className="panel stack focus-target" aria-label="Your prompt" ref={card} tabIndex={-1}>
+        <section
+          className="panel stack focus-target"
+          aria-label="Your prompt"
+          aria-describedby="prompt-words"
+          ref={card}
+          tabIndex={-1}
+        >
           {prompt ? (
             <>
-              <PromptWords prompt={prompt} />
+              <PromptWords prompt={prompt} id="prompt-words" />
               <p className="small quiet">{describe(offer, scope)}</p>
               {linked.length > 0 && (
                 <p className="small quiet">
@@ -219,9 +237,15 @@ function Find() {
                     : `Your draft will be linked to ${toLink.length === 1 ? "this book" : "these books"}: ${toLink.map((book) => book.title).join(", ")}.`}
                 </p>
               )}
+              {error && <Message tone="bad">{error}</Message>}
+              <Notice>{notice}</Notice>
               <div className="row">
                 <StartButton prompt={prompt} books={toLink} onError={setError} />
+                <Button busy={busy} onClick={() => void ask()}>
+                  Show another
+                </Button>
                 <Button
+                  aria-disabled={saved || undefined}
                   onClick={() =>
                     void attempt(async () => {
                       await api("POST", "/prompts/saved", {
@@ -229,11 +253,12 @@ function Find() {
                         noteId: prompt.quote?.noteId ?? null,
                         books: toLink.map((book) => book.id),
                       });
+                      setSaved(true);
                       setNotice("Saved. Find it under Saved.");
                     })
                   }
                 >
-                  Save for later
+                  {saved ? "Saved" : "Save for later"}
                 </Button>
                 <Button
                   onClick={() =>
@@ -242,6 +267,7 @@ function Find() {
                       setOffer(null);
                       setAside(prompt.key);
                       setNotice("That prompt will not come up again.");
+                      rescueFocus(() => undo.current?.querySelector("button"));
                     })
                   }
                 >
@@ -251,7 +277,7 @@ function Find() {
             </>
           ) : (
             <>
-              <p>
+              <p id="prompt-words">
                 {offer.canRepeat
                   ? "You have seen every prompt that fits. You can go through them again, choose other books or start with a blank page."
                   : "No prompt fits this choice. Choose other books or start with a blank page."}
@@ -260,6 +286,20 @@ function Find() {
                 {offer.canRepeat && (
                   <Button busy={busy} onClick={() => void ask(true)}>
                     Go through them again
+                  </Button>
+                )}
+                {offer.aside > 0 && (
+                  <Button
+                    onClick={() =>
+                      void attempt(async () => {
+                        await api("DELETE", "/prompts/aside");
+                        setOffer(null);
+                        setNotice("Every prompt can come up again.");
+                        rescueFocus(() => submit.current?.querySelector("button"));
+                      })
+                    }
+                  >
+                    Allow the {count(offer.aside, "prompt")} I set aside
                   </Button>
                 )}
                 <Link className="button" data-kind="primary" href="/essays/new">
@@ -292,14 +332,16 @@ function describe({ books, quotes, undated }: Offer, scope: Scope): string {
   return parts.join(" ");
 }
 
-function PromptWords({ prompt }: { prompt: Prompt }) {
+function PromptWords({ prompt, id }: { prompt: Prompt; id?: string }) {
   return (
     <>
       <p className="row">
         <span className="badge">{prompt.form}</span>
         {prompt.invented && <span className="small quiet">You make this one up</span>}
       </p>
-      <p className="serif prose quote-text">{prompt.text}</p>
+      <p id={id} className="serif prose quote-text">
+        {prompt.text}
+      </p>
       {prompt.quote && (
         <figure className="card">
           <blockquote className="serif prose" dir="auto">
@@ -316,13 +358,15 @@ function PromptWords({ prompt }: { prompt: Prompt }) {
 }
 
 interface StartProps {
+  /** Tells one Start a draft from another in a list. */
+  label?: string;
   prompt: Prompt;
   books: PickedBook[];
   onError: (message: string | null) => void;
 }
 
 /** Begin an essay with no text in it. The prompt stays beside the essay. */
-function StartButton({ prompt, books, onError }: StartProps) {
+function StartButton({ prompt, books, label, onError }: StartProps) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const start = async () => {
@@ -340,7 +384,7 @@ function StartButton({ prompt, books, onError }: StartProps) {
     }
   };
   return (
-    <Button kind="primary" busy={busy} onClick={() => void start()}>
+    <Button kind="primary" busy={busy} aria-label={label} onClick={() => void start()}>
       Start a draft
     </Button>
   );
@@ -366,7 +410,12 @@ function Saved() {
                     <p className="small quiet">About {prompt.books.map((book) => book.title).join(", ")}</p>
                   )}
                   <div className="row">
-                    <StartButton prompt={prompt} books={prompt.books} onError={setError} />
+                    <StartButton
+                      prompt={prompt}
+                      books={prompt.books}
+                      label={`Start a draft: ${prompt.text}`}
+                      onError={setError}
+                    />
                     <Button
                       aria-label={`Remove: ${prompt.text}`}
                       onClick={() =>

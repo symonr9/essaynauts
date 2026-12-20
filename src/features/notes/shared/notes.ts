@@ -160,13 +160,18 @@ export interface QuoteItem {
 }
 
 /** Where to look. Without a scope, every Quote counts. */
-export const quoteScope = z.object({
-  essay: z.string().max(64).optional(),
-  from: z.enum(["books", "links"]).optional(),
-  subject: z.string().max(64).optional(),
-  /** Quotes linked to this Note, from either end. */
-  note: z.string().max(64).optional(),
-});
+const scopeId = z.string().min(1).max(64).optional();
+export const quoteScope = z
+  .object({
+    essay: scopeId,
+    from: z.enum(["books", "links"]).optional(),
+    subject: scopeId,
+    /** Quotes linked to this Note, from either end. */
+    note: scopeId,
+  })
+  // Half a scope must never turn into every Quote.
+  .refine(({ essay, from }) => !essay === !from)
+  .refine(({ essay, subject, note }) => [essay, subject, note].filter(Boolean).length <= 1);
 
 export interface QuotePage {
   total: number;

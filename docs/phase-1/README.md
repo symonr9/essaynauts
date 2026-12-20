@@ -108,7 +108,7 @@ Internal recovery points share the device's failure risks. Reader-managed librar
 | 1C | Needs human | Books, Notes, highlights, tags and Goodreads import work. Check them with a screen reader and one real export. See the [results](stage-1c.md#state-of-each-task). |
 | 1D | Needs human | Linked writing works and its automated checks pass. Approve the records and export format, and try it with a screen reader. See the [handoff](stage-1d.md). |
 | 1E | Needs human | The sidebar works and its automated checks pass. Approve the word source and try it with a screen reader and a touch screen. See the [handoff](stage-1e.md). |
-| 1F | In progress | The prompts and challenges work. Independent reviews are next, then readers check the prompts for repetition. |
+| 1F | Needs human | Prompts and challenges work and their automated checks pass. Readers must judge whether the prompts feel different. See the [handoff](stage-1f.md). |
 | 1G | Planned | Check 78% Common, 20% Rare and 2% Mythical. Review the [interaction proposal](variety.md#how-many-interactions-should-we-build), sampling tolerances and preview milestones. Compare stills across reading states and both discovery orders. Review surprise within one habitat and across a 500-book map. Compare map and list navigation. |
 | 1H | Planned | Confirm platforms, viewports and [benchmark conditions](../decisions/0016-performance-budgets.md). |
 

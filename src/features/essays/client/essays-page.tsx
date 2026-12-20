@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
+import { newKey } from "@/features/connections/client/reflections";
+import { forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -299,6 +301,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
     try {
       const items = essays!.map(({ id }) => ({ id, keepCreature: keep[id] ?? false }));
       const { pendingImages } = await api<{ pendingImages: number }>("POST", "/trash/delete", { items });
+      for (const { id } of items) forgetDraft(newKey({ kind: "essay", id }));
       await onDone(items.length, pendingImages);
     } catch (reason) {
       setError(messageOf(reason));
@@ -310,6 +313,9 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
         This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
         uses. Files you downloaded, and library copies made before an upgrade, are not changed.
       </p>
+      {essays?.some(({ id }) => hasDraft(newKey({ kind: "essay", id }))) && (
+        <p>A reflection you began on one of these essays was not saved. It goes too.</p>
+      )}
       <ul className="stack-tight">
         {essays?.map((essay) => (
           <li key={essay.id}>

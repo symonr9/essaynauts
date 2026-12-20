@@ -29,7 +29,7 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
     title: "Test what you think",
     body: [
       "Take a claim such as “Breaking a promise always shows disloyalty” and look at it beside your own saved passages.",
-      "Keep it, qualify it or leave it open. Essaynauts never tells you which, and your essay stays as it is.",
+      "Keep it, qualify it, change it or leave it open. Essaynauts never tells you which, and your essay stays as it is.",
     ],
   },
   {
