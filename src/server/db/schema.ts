@@ -465,3 +465,99 @@ export const importLink = sqliteTable(
     index("import_link_book").on(table.bookId),
   ],
 );
+
+/** A topic that brings linked Notes and essays together. */
+export const subject = sqliteTable(
+  "subject",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    name: text("name").notNull(),
+    /** The name without differences of case or spacing. */
+    key: text("key").notNull(),
+    mainEssayId: text("main_essay_id").references(() => essay.id, { onDelete: "set null" }),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [uniqueIndex("subject_key").on(table.ownerId, table.key)],
+);
+
+/**
+ * A link the reader made between two records. It reads the same from both ends. Exactly two of the ends are filled, and
+ * removing either record removes the link and nothing else.
+ */
+export const connection = sqliteTable(
+  "connection",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    /** Both ends in a fixed order, so one pair is never linked twice. */
+    pair: text("pair").notNull(),
+    noteId: text("note_id").references(() => note.id, { onDelete: "cascade" }),
+    otherNoteId: text("other_note_id").references(() => note.id, { onDelete: "cascade" }),
+    essayId: text("essay_id").references(() => essay.id, { onDelete: "cascade" }),
+    otherEssayId: text("other_essay_id").references(() => essay.id, { onDelete: "cascade" }),
+    subjectId: text("subject_id").references(() => subject.id, { onDelete: "cascade" }),
+    otherSubjectId: text("other_subject_id").references(() => subject.id, { onDelete: "cascade" }),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("connection_pair").on(table.ownerId, table.pair),
+    index("connection_note").on(table.noteId),
+    index("connection_other_note").on(table.otherNoteId),
+    index("connection_essay").on(table.essayId),
+    index("connection_other_essay").on(table.otherEssayId),
+    index("connection_subject").on(table.subjectId),
+    index("connection_other_subject").on(table.otherSubjectId),
+  ],
+);
+
+/** A judgment the reader saved on purpose. Editing an essay or Note never creates one. */
+export const reflection = sqliteTable(
+  "reflection",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    revision: integer("revision").notNull(),
+    claim: text("claim").notNull(),
+    /** The question that led to it, when there was one. */
+    question: text("question").notNull().default(""),
+    /** What the reader decided about the claim. Null means they left it open. */
+    decision: text("decision", { enum: ["keep", "qualify", "revise"] }),
+    text: text("text").notNull(),
+    /** Where the reader started from. It may be removed later, and the reflection stays. */
+    subjectId: text("subject_id").references(() => subject.id, { onDelete: "set null" }),
+    noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
+    essayId: text("essay_id").references(() => essay.id, { onDelete: "set null" }),
+    createdAt: text("created_at").notNull(),
+    /** Set when the reader corrects the wording. The date of the judgment does not move. */
+    correctedAt: text("corrected_at"),
+  },
+  (table) => [
+    index("reflection_recent").on(table.ownerId, table.createdAt),
+    index("reflection_subject").on(table.subjectId),
+    index("reflection_note").on(table.noteId),
+    index("reflection_essay").on(table.essayId),
+  ],
+);
+
+/** The words a reflection rests on, copied so that a later change to the Note is visible. */
+export const reflectionEvidence = sqliteTable(
+  "reflection_evidence",
+  {
+    id: text("id").primaryKey(),
+    reflectionId: text("reflection_id")
+      .notNull()
+      .references(() => reflection.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
+    noteRevision: integer("note_revision").notNull(),
+    start: integer("start").notNull(),
+    end: integer("end").notNull(),
+    text: text("text").notNull(),
+    source: text("source").notNull(),
+  },
+  (table) => [
+    index("reflection_evidence_owner").on(table.reflectionId, table.position),
+    index("reflection_evidence_note").on(table.noteId),
+  ],
+);

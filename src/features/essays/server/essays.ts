@@ -503,34 +503,62 @@ function withEdition(title: string, details: typeof edition.$inferSelect | null)
   return known ? `${title} (${known})` : title;
 }
 
+interface WordsInput {
+  noteId: string;
+  start?: number;
+  end?: number;
+  /** The words the reader saw. */
+  words?: string;
+}
+
+/** Find exact words in a saved Quote with their source. Refuses words that the Quote no longer holds. */
+export function findWords(app: App, tx: Db, input: WordsInput) {
+  const found = tx
+    .select({ note, book, edition })
+    .from(note)
+    .leftJoin(book, eq(note.bookId, book.id))
+    .leftJoin(edition, eq(note.editionId, edition.id))
+    .where(
+      and(
+        eq(note.id, input.noteId),
+        eq(note.ownerId, app.ownerId),
+        eq(note.kind, "quote"),
+        isNull(note.trashedAt),
+      ),
+    )
+    .get();
+  if (!found) throw new AppError("not_found", 404, "That Quote is not in your library.");
+  const start = input.start ?? 0;
+  const end = input.end ?? found.note.text.length;
+  const text = found.note.text.slice(start, end);
+  if (input.words !== undefined && input.words !== text) {
+    throw new AppError("stale_revision", 409, "This Quote changed. Find it again, then add it.");
+  }
+  if (end > found.note.text.length || !text.trim()) {
+    throw new AppError("invalid_input", 400, "Select some words from the Quote.");
+  }
+  const source = describeSource(
+    found.book
+      ? { author: found.book.author, title: withEdition(found.book.title, found.edition) }
+      : { title: "", author: found.note.attribution },
+    describePlace(found.note.chapter, found.note.page),
+  );
+  return {
+    noteId: found.note.id,
+    noteRevision: found.note.revision,
+    bookId: found.note.bookId,
+    start,
+    end,
+    text,
+    source,
+  };
+}
+
 /** Verify the selected words against the saved Quote and remember exactly what was cited. */
 export async function citeQuote(app: App, id: string, input: z.output<typeof citeInput>): Promise<Citation> {
   return app.write((tx) => {
     findUsable(app, id);
-    const found = tx
-      .select({ note, book, edition })
-      .from(note)
-      .leftJoin(book, eq(note.bookId, book.id))
-      .leftJoin(edition, eq(note.editionId, edition.id))
-      .where(
-        and(
-          eq(note.id, input.noteId),
-          eq(note.ownerId, app.ownerId),
-          eq(note.kind, "quote"),
-          isNull(note.trashedAt),
-        ),
-      )
-      .get();
-    if (!found) throw new AppError("not_found", 404, "That Quote is not in your library.");
-    const start = input.start ?? 0;
-    const end = input.end ?? found.note.text.length;
-    const text = found.note.text.slice(start, end);
-    if (end > found.note.text.length || !text.trim()) {
-      throw new AppError("invalid_input", 400, "Select some words from the Quote.");
-    }
-    if (input.words !== undefined && input.words !== text) {
-      throw new AppError("stale_revision", 409, "This Quote changed. Find it again, then add it.");
-    }
+    const words = findWords(app, tx, input);
     const existing = tx
       .select()
       .from(essayCitation)
@@ -545,18 +573,7 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       id: existing?.id ?? randomUUID(),
       essayId: id,
       label: existing?.label ?? input.label,
-      noteId: found.note.id,
-      noteRevision: found.note.revision,
-      bookId: found.note.bookId,
-      start,
-      end,
-      text,
-      source: describeSource(
-        found.book
-          ? { author: found.book.author, title: withEdition(found.book.title, found.edition) }
-          : { title: "", author: found.note.attribution },
-        describePlace(found.note.chapter, found.note.page),
-      ),
+      ...words,
       createdAt: app.timestamp(),
     };
     tx.insert(essayCitation).values(row).onConflictDoUpdate({ target: essayCitation.id, set: row }).run();

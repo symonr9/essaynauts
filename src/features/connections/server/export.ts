@@ -1,0 +1,298 @@
+import "server-only";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { readImage } from "@/features/essays/server/images";
+import { getEssay } from "@/features/essays/server/essays";
+import { type DocNode, imageNames } from "@/features/essays/shared/document";
+import { displayTitle } from "@/features/essays/shared/essays";
+import { exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
+import { getNote } from "@/features/notes/server/notes";
+import { kindLabel, type Note } from "@/features/notes/shared/notes";
+import { book, connection, essay, note, subject } from "@/server/db/schema";
+import { AppError } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import { zip, type ZipEntry } from "@/server/zip";
+import { DECISIONS, type Linkable, type Reflection } from "../shared/connections";
+import { listReflections } from "./reflections";
+
+/** The ZIP is built in memory, so bound it. A larger library needs a backup, which is a later feature. */
+const MAX_BYTES = 200 * 1024 * 1024;
+const FORMAT = { format: "essaynauts-writing", version: 1 };
+
+const text = (value: string): DocNode[] =>
+  value
+    .split("\n")
+    .flatMap((line, index): DocNode[] => [
+      ...(index ? [{ type: "hardBreak" }] : []),
+      ...(line ? [{ type: "text", text: line }] : []),
+    ]);
+const paragraphs = (value: string): DocNode[] =>
+  value
+    .split(/\n{2,}/)
+    .filter((part) => part.trim())
+    .map((part) => ({ type: "paragraph", content: text(part) }));
+const heading = (level: number, value: string): DocNode => ({
+  type: "heading",
+  attrs: { level },
+  content: [{ type: "text", text: value.replace(/\s+/g, " ").trim() }],
+});
+const quote = (value: string): DocNode => ({ type: "blockquote", content: paragraphs(value) });
+const markdown = (...content: DocNode[]) => toMarkdown({ type: "doc", content });
+
+/** "trust-1a2b3c4d.md". Readable, and unique even when two records share a title. */
+function fileName(title: string, id: string): string {
+  const slug = title
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${[...slug].slice(0, 40).join("") || "untitled"}-${id.slice(0, 8)}.md`;
+}
+
+const titleOfNote = (item: Pick<Note, "kind" | "text" | "url">) =>
+  `${kindLabel(item.kind)}: ${(item.text || item.url || "").replace(/\s+/g, " ").slice(0, 60)}`;
+
+/**
+ * Write everything outside Trash as Markdown, with one file that says how it is connected. Private records such as
+ * Anecdotes are included because this copy is for the reader alone.
+ */
+export function exportWriting(app: App): Response {
+  const entries: ZipEntry[] = [];
+  let bytes = 0;
+  const add = (name: string, content: string | Buffer) => {
+    const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
+    bytes += data.length;
+    if (bytes > MAX_BYTES) {
+      throw new AppError("too_large", 413, "Your writing and images are too large for one ZIP.");
+    }
+    entries.push({ name, bytes: data });
+  };
+  const problems: string[] = [];
+  const places = new Map<string, { path: string; title: string }>();
+
+  const notes = app.db
+    .select({ id: note.id, kind: note.kind, text: note.text, url: note.url })
+    .from(note)
+    .where(and(eq(note.ownerId, app.ownerId), isNull(note.trashedAt)))
+    .orderBy(asc(note.createdAt), asc(note.id))
+    .all();
+  const essays = app.db
+    .select({ id: essay.id, title: essay.title })
+    .from(essay)
+    .where(and(eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
+    .orderBy(asc(essay.createdAt), asc(essay.id))
+    .all();
+  const subjects = app.db
+    .select()
+    .from(subject)
+    .where(eq(subject.ownerId, app.ownerId))
+    .orderBy(asc(subject.key))
+    .all();
+  for (const item of notes) {
+    const title = titleOfNote(item);
+    places.set(`note:${item.id}`, { title, path: `notes/${fileName(title, item.id)}` });
+  }
+  for (const item of essays) {
+    const title = displayTitle(item.title);
+    places.set(`essay:${item.id}`, { title, path: `essays/${fileName(title, item.id)}` });
+  }
+  for (const item of subjects) {
+    places.set(`subject:${item.id}`, { title: item.name, path: `subjects/${fileName(item.name, item.id)}` });
+  }
+
+  // Both ends must be exported, so a link never names something in Trash.
+  const links = app.db
+    .select()
+    .from(connection)
+    .where(eq(connection.ownerId, app.ownerId))
+    .orderBy(asc(connection.createdAt), asc(connection.id))
+    .all()
+    .map(({ pair }) => pair.split(" ") as [string, string])
+    .filter((ends) => ends.every((end) => places.has(end)));
+  const linksOf = new Map<string, string[]>();
+  for (const [one, two] of links) {
+    linksOf.set(one, [...(linksOf.get(one) ?? []), two]);
+    linksOf.set(two, [...(linksOf.get(two) ?? []), one]);
+  }
+  const linkList = (key: string): DocNode[] => {
+    const linked = linksOf.get(key) ?? [];
+    if (!linked.length) return [];
+    const item = (other: string): DocNode => {
+      const { title, path } = places.get(other)!;
+      const marks = [{ type: "link", attrs: { href: `../${encodeURI(path)}` } }];
+      return {
+        type: "listItem",
+        content: [{ type: "paragraph", content: [{ type: "text", text: title, marks }] }],
+      };
+    };
+    return [heading(2, "Linked writing"), { type: "bulletList", content: linked.map(item) }];
+  };
+
+  const noteRecords = notes.map(({ id }) => {
+    const item = getNote(app, id);
+    const key = `note:${id}`;
+    const { path, title } = places.get(key)!;
+    const source = [
+      item.source?.author,
+      item.source?.title,
+      item.edition?.label,
+      item.place,
+      item.attribution,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const facts = [
+      source && `Source: ${source}`,
+      item.url && `Address: ${item.url}`,
+      item.happenedOn && `Happened: ${item.happenedOn}`,
+      `Recorded: ${item.createdAt}`,
+      item.tags.length > 0 && `Tags: ${item.tags.map((tag) => tag.name).join(", ")}`,
+    ].filter((fact) => typeof fact === "string");
+    add(
+      path,
+      markdown(
+        heading(1, kindLabel(item.kind)),
+        ...(item.kind === "quote" ? [quote(item.text)] : paragraphs(item.text)),
+        ...(item.commentary ? [heading(2, "Your thoughts"), ...paragraphs(item.commentary)] : []),
+        ...(item.highlights.length ? [heading(2, "Highlights")] : []),
+        ...item.highlights.flatMap((mark) => [quote(mark.text), ...paragraphs(mark.comment)]),
+        ...paragraphs(facts.join("\n")),
+        ...linkList(key),
+      ),
+    );
+    return {
+      id,
+      kind: item.kind,
+      file: path,
+      title,
+      sourceBook: item.source?.id ?? null,
+      edition: item.edition?.id ?? null,
+      books: item.books.map((linked) => linked.id),
+      tags: item.tags.map((tag) => tag.name),
+      highlights: item.highlights.map(({ id: markId, start, end, unplaced }) => ({
+        id: markId,
+        start,
+        end,
+        unplaced,
+      })),
+    };
+  });
+
+  const images = new Set<string>();
+  const essayRecords = essays.map(({ id }) => {
+    const item = getEssay(app, id);
+    const key = `essay:${id}`;
+    const { path, title } = places.get(key)!;
+    if (item.content.status === "ready") {
+      const { document } = item.content;
+      add(
+        path,
+        [exportMarkdown(item.title, document), markdown(...linkList(key))].filter(Boolean).join("\n"),
+      );
+      for (const name of imageNames(document)) {
+        if (images.has(name)) continue;
+        images.add(name);
+        const image = readImage(app, name);
+        if (image) add(`essays/images/${name}`, image);
+        else problems.push(`The image essays/images/${name} was not found on this device.`);
+      }
+    } else {
+      add(path.replace(/\.md$/, ".stored.json"), item.content.raw);
+      problems.push(`${path} could not be read, so its stored form is included instead.`);
+    }
+    return {
+      id,
+      file: item.content.status === "ready" ? path : path.replace(/\.md$/, ".stored.json"),
+      title,
+      state: item.state,
+      type: item.type,
+      tags: item.tags.map((tag) => tag.name),
+      books: item.books.map((linked) => linked.id),
+      startedFrom: item.startedFrom.map((from) => from.id),
+      citations: item.citations.map(({ label, noteId, text: words, source }) => ({
+        label,
+        note: places.has(`note:${noteId}`) ? noteId : null,
+        text: words,
+        source,
+      })),
+    };
+  });
+
+  const reflections: Reflection[] = [];
+  for (let after: string | null = null; ;) {
+    const page = listReflections(app, null, after);
+    reflections.push(...page.reflections);
+    if (!page.next) break;
+    after = page.next;
+  }
+  // Oldest first, so the file reads as a history.
+  reflections.reverse();
+  for (const item of reflections) {
+    const day = item.createdAt.slice(0, 10);
+    const decided = DECISIONS.find((option) => option.value === item.decision)?.label;
+    const origin = item.from && places.get(`${item.from.kind}:${item.from.id}`);
+    add(
+      `reflections/${day}-${fileName(item.claim, item.id)}`,
+      markdown(
+        heading(1, item.claim),
+        ...paragraphs(
+          [`Saved: ${item.createdAt}`, origin && `Began from: ${origin.title}`].filter(Boolean).join("\n"),
+        ),
+        ...(item.question ? [heading(2, "Question"), ...paragraphs(item.question)] : []),
+        heading(2, "What you thought"),
+        ...paragraphs([decided && `${decided}.`, item.text].filter(Boolean).join("\n\n")),
+        ...(item.evidence.length ? [heading(2, "Evidence")] : []),
+        ...item.evidence.flatMap((part) => [quote(part.text), ...paragraphs(part.source)]),
+      ),
+    );
+  }
+
+  for (const item of subjects) {
+    const key = `subject:${item.id}`;
+    const main = item.mainEssayId && places.get(`essay:${item.mainEssayId}`);
+    add(
+      places.get(key)!.path,
+      markdown(
+        heading(1, item.name),
+        ...(main ? paragraphs(`Main essay: ${main.title}`) : []),
+        ...linkList(key),
+      ),
+    );
+  }
+
+  const reference = (key: string) => {
+    const [kind, id] = key.split(":") as [Linkable, string];
+    return { kind, id };
+  };
+  const relationships = {
+    ...FORMAT,
+    books: app.db
+      .select({ id: book.id, title: book.title, author: book.author })
+      .from(book)
+      .where(eq(book.ownerId, app.ownerId))
+      .orderBy(asc(book.createdAt), asc(book.id))
+      .all(),
+    notes: noteRecords,
+    essays: essayRecords,
+    subjects: subjects.map(({ id, name, mainEssayId }) => ({
+      id,
+      name,
+      file: places.get(`subject:${id}`)!.path,
+      mainEssay: mainEssayId && places.has(`essay:${mainEssayId}`) ? mainEssayId : null,
+    })),
+    links: links.map(([one, two]) => [reference(one), reference(two)]),
+    reflections: reflections.map((item) => ({
+      id: item.id,
+      file: `reflections/${item.createdAt.slice(0, 10)}-${fileName(item.claim, item.id)}`,
+      savedAt: item.createdAt,
+      correctedAt: item.correctedAt,
+      decision: item.decision,
+      from: item.from && { kind: item.from.kind, id: item.from.id },
+      evidence: item.evidence.map((part) => ({ note: part.noteId, text: part.text, source: part.source })),
+    })),
+  };
+  add("relationships.json", `${JSON.stringify(relationships, null, 2)}\n`);
+  if (problems.length) add("problems.txt", `${problems.join("\n")}\n`);
+  return new Response(new Uint8Array(zip(entries)), {
+    headers: { "content-type": "application/zip", "x-export-problems": String(problems.length) },
+  });
+}
