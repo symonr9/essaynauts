@@ -10,13 +10,25 @@ const SENTENCES = [
   "When my brother asked, I told him the wind had done it.",
   "He nodded, and went out with a rope to tie it shut against a wind we both knew was not blowing.",
 ];
-const STEPS = ["Keep the exact words", "Add what you think", "Write with the source beside you"];
+const STEPS = [
+  "Keep the exact words",
+  "Add what you think",
+  "Test a claim",
+  "Write with the source beside you",
+];
+const CLAIM = "The brother believed it was the wind.";
+const ANSWERS = [
+  { value: "keep", label: "I keep the claim" },
+  { value: "qualify", label: "It needs a qualification" },
+  { value: "open", label: "I leave it open" },
+] as const;
 
 /** A made-up book and essay to try. Everything stays in this component, so nothing reaches the library. */
 export function ExamplePage() {
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState(2);
   const [thought, setThought] = useState("");
+  const [answer, setAnswer] = useState<(typeof ANSWERS)[number]["value"] | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   useEffect(() => {
@@ -79,6 +91,32 @@ export function ExamplePage() {
         </Field>
       )}
       {step === 2 && (
+        <section className="stack-tight" aria-label="Challenge my thinking">
+          <p>
+            Someone claims: <strong>{CLAIM}</strong>
+          </p>
+          <p className="serif">Does the passage show this, or did you bring it with you?</p>
+          <fieldset className="stack-tight">
+            <legend>Where that leaves the claim</legend>
+            {ANSWERS.map(({ value, label }) => (
+              <label key={value} className="choice">
+                <input
+                  type="radio"
+                  name="example-claim"
+                  checked={answer === value}
+                  onChange={() => setAnswer(value)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </fieldset>
+          <p className="small quiet">
+            There is no right answer here. In your own library, Challenge my thinking keeps your conclusion
+            with its date and the words it rests on.
+          </p>
+        </section>
+      )}
+      {step === 3 && (
         <article className="card" aria-label="Example essay">
           <h2 className="serif">What the brother knew</h2>
           <p className="prose">

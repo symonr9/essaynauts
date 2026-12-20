@@ -19,6 +19,8 @@ export interface EssayText {
   view: "visual" | "source";
   /** The selected words, or the word at the cursor. Null when there is none in a single paragraph. */
   selected: () => TextPlace | null;
+  /** Everything selected, or nothing. */
+  passage: () => string;
   blocks: () => TextBlock[];
   /** Select words in the essay. False when the text there has changed. */
   show: (place: TextPlace) => boolean;

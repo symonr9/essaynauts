@@ -130,7 +130,7 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
     await form.getByLabel("What you think (required)").fill(text);
     await form.getByLabel(decision).check();
     await form.getByRole("button", { name: "Add a Quote" }).click();
-    await pick(page, "Add a Quote", "She broke her word");
+    await pick(page, "Add a Quote", "She broke her word", "All quotes");
     await form.getByRole("button", { name: "Save reflection" }).click();
     await expect(page.getByText("Reflection saved with today’s date.")).toBeVisible();
   };

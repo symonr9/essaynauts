@@ -25,6 +25,9 @@ export function Home() {
           <Link className="button" data-kind="primary" href="/essays/new">
             Start a blank essay
           </Link>
+          <Link className="button" href="/prompts">
+            Find a prompt
+          </Link>
           <Link className="button" href="/library">
             Open my library
           </Link>

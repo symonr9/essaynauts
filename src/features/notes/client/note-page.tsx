@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
-import { Reflections } from "@/features/connections/client/reflections";
+import { Reflections, type Start } from "@/features/connections/client/reflections";
+import { nextChallenge } from "@/features/connections/shared/challenges";
+import { MAX_CLAIM } from "@/features/connections/shared/connections";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
@@ -82,7 +84,14 @@ interface DetailProps {
   onReload: () => Promise<void>;
 }
 
+/** A Quote is evidence. The reader's own words are a claim. */
+const startOf = (note: Note): Start =>
+  note.kind === "quote"
+    ? { evidence: [{ id: note.id, noteId: note.id, start: 0, end: note.text.length, text: note.text }] }
+    : { claim: note.text.trim().slice(0, MAX_CLAIM) };
+
 function Detail({ note, onChange, onReload }: DetailProps) {
+  const [reflecting, setReflecting] = useState<Start | null>(null);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [trashing, setTrashing] = useState(false);
@@ -205,7 +214,18 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         </article>
       )}
       {!editing && note.kind === "quote" && (
-        <Highlights note={note} unplaced={unplaced} run={run} error={error} />
+        <Highlights
+          note={note}
+          unplaced={unplaced}
+          run={run}
+          error={error}
+          onChallenge={({ id, start, end, text }) =>
+            setReflecting({
+              question: nextChallenge(""),
+              evidence: [{ id, noteId: note.id, start, end, text }],
+            })
+          }
+        />
       )}
       {!editing && (
         <div className="grid">
@@ -257,7 +277,15 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           </section>
           <section className="stack-tight" aria-labelledby="reflections">
             <h2 id="reflections">Reflections</h2>
-            <Reflections from={{ kind: "note", id: note.id }} />
+            <Reflections
+              from={{ kind: "note", id: note.id }}
+              form={[
+                reflecting,
+                (start) =>
+                  // The Note itself is the claim or the first evidence, unless the reader chose a highlight.
+                  setReflecting(start?.question && !start.evidence ? { ...startOf(note), ...start } : start),
+              ]}
+            />
           </section>
         </>
       )}
@@ -309,9 +337,11 @@ interface HighlightsProps {
   note: Note;
   unplaced: number;
   run: (work: () => Promise<Note>, done: string) => Promise<boolean>;
+  error: string | null;
+  onChallenge: (highlight: Highlight) => void;
 }
 
-function Highlights({ note, unplaced, run, error }: HighlightsProps & { error: string | null }) {
+function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps) {
   /** What the next selection is for: a new highlight, or an existing one that needs a place. */
   const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
   const draft = useDraft(`highlight:new:${note.id}`, { comment: "" });
@@ -385,6 +415,14 @@ function Highlights({ note, unplaced, run, error }: HighlightsProps & { error: s
                       onClick={() => open(item)}
                     >
                       Choose its place
+                    </Button>
+                  )}
+                  {!item.unplaced && (
+                    <Button
+                      aria-label={`Challenge my thinking about: ${item.text.slice(0, 60)}`}
+                      onClick={() => onChallenge(item)}
+                    >
+                      Challenge my thinking
                     </Button>
                   )}
                   <Button

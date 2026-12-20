@@ -8,7 +8,7 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 ## Can I challenge a claim without AI?
 
-Yes, in the [planned stage 1F workflow](../decisions/0027-challenge-my-thinking.md). Choose a claim and inspect linked or matching passages within your selection. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
+Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts from selected essay text, a highlight, a Note or a subject. It asks a question, then shows your linked passages. You choose whether to look further. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
 
 ## Can I edit raw Markdown?
 
@@ -58,7 +58,7 @@ Compatible discovered creatures can interact. The [design study](../phase-1/vari
 
 ### Must a writing prompt be a question?
 
-No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” Review a sequence for different kinds of thinking in [PRM-04](../test-suites/04-reading-prompts.md).
+No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” The next prompt asks for a different kind of thinking from the last few. [Decision 0055](../decisions/0055-prompts-and-challenges.md) explains the choice and [PRM-04](../test-suites/04-reading-prompts.md) checks it.
 
 ## Engineering
 

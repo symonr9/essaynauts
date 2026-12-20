@@ -2,7 +2,7 @@
 
 A reader can install Essaynauts offline, bring in a book, save evidence, write an essay from a question, find it again and keep a discovery. The first editor milestone proves saving and export. Phase 1 covers the full journey.
 
-To continue current work, open the [Stage 1E handoff](stage-1e.md). The order began at [P1A-001](stage-1a.md#a-project-and-checks). Use the [web application tasks](web-app.md) for the individual changes and [agent crew guidance](stage-1a.md#when-to-use-the-agent-crew) for focused help. Apply the [definition of done](stage-1a.md#definition-of-done) throughout 1A through 1H.
+To continue current work, open the [Stage 1F handoff](stage-1f.md). The order began at [P1A-001](stage-1a.md#a-project-and-checks). Use the [web application tasks](web-app.md) for the individual changes and [agent crew guidance](stage-1a.md#when-to-use-the-agent-crew) for focused help. Apply the [definition of done](stage-1a.md#definition-of-done) throughout 1A through 1H.
 
 ## Scope and authority
 
@@ -108,7 +108,7 @@ Internal recovery points share the device's failure risks. Reader-managed librar
 | 1C | Needs human | Books, Notes, highlights, tags and Goodreads import work. Check them with a screen reader and one real export. See the [results](stage-1c.md#state-of-each-task). |
 | 1D | Needs human | Linked writing works and its automated checks pass. Approve the records and export format, and try it with a screen reader. See the [handoff](stage-1d.md). |
 | 1E | Needs human | The sidebar works and its automated checks pass. Approve the word source and try it with a screen reader and a touch screen. See the [handoff](stage-1e.md). |
-| 1F | Planned | Review successive invitations for repetition. Verify the tour, a supported judgment and an unanswered question. |
+| 1F | In progress | The prompts and challenges work. Independent reviews are next, then readers check the prompts for repetition. |
 | 1G | Planned | Check 78% Common, 20% Rare and 2% Mythical. Review the [interaction proposal](variety.md#how-many-interactions-should-we-build), sampling tolerances and preview milestones. Compare stills across reading states and both discovery orders. Review surprise within one habitat and across a 500-book map. Compare map and list navigation. |
 | 1H | Planned | Confirm platforms, viewports and [benchmark conditions](../decisions/0016-performance-budgets.md). |
 

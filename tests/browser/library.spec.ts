@@ -468,10 +468,13 @@ test("DESK-01: the guided example saves nothing and leads to a real start", asyn
   await server.open(page);
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Try an example" }).click();
   await page.getByLabel(/told him the wind/).check();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByLabel("Your thought").fill("A kind lie.");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("radio", { name: "It needs a qualification" }).check();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
   await page.getByRole("link", { name: "Add my first book" }).click();

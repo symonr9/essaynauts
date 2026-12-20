@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { Reflections, type Start } from "@/features/connections/client/reflections";
+import { nextChallenge } from "@/features/connections/shared/challenges";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
 import { messageOf } from "@/ui/api";
@@ -17,6 +19,11 @@ import { type EssayText, WordTools } from "./word-tools";
 
 interface SidebarProps {
   essay: Essay;
+  tab: SidebarTab;
+  onTab: (tab: SidebarTab) => void;
+  /** The open reflection, kept by the editor so selected words can start one. */
+  reflecting: Start | null;
+  onReflect: (start: Start | null) => void;
   wordCount: number;
   citations: CitationState[];
   readOnly: boolean;
@@ -31,8 +38,10 @@ interface SidebarProps {
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
 }
 
+export type SidebarTab = "sources" | "words" | "challenge" | "essay";
+
 export function EssaySidebar(props: SidebarProps) {
-  const [tab, setTab] = useState<"sources" | "words" | "essay">("sources");
+  const { tab, onTab } = props;
   const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const message = useRef<HTMLDivElement>(null);
   const attempt = async (work: () => Promise<void>, done?: string) => {
@@ -60,10 +69,11 @@ export function EssaySidebar(props: SidebarProps) {
       <Tabs
         label="Writing sidebar"
         value={tab}
-        onChange={setTab}
+        onChange={onTab}
         options={[
           { value: "sources", label: "Sources" },
           { value: "words", label: "Words" },
+          { value: "challenge", label: "Challenge" },
           { value: "essay", label: "This essay" },
         ]}
       >
@@ -73,6 +83,7 @@ export function EssaySidebar(props: SidebarProps) {
         </div>
         {tab === "sources" && <Sources {...props} attempt={attempt} />}
         {tab === "words" && <WordTools essay={props.text} readOnly={props.readOnly} />}
+        {tab === "challenge" && <Challenge {...props} />}
         {tab === "essay" && <Details {...props} attempt={attempt} />}
       </Tabs>
     </aside>
@@ -239,6 +250,37 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
         </Paged>
       </section>
     </>
+  );
+}
+
+/** Test a claim beside the essay. Nothing here changes the essay. */
+function Challenge({ essay, text, reflecting, onReflect }: SidebarProps) {
+  const [missing, setMissing] = useState(false);
+  return (
+    <section className="stack-tight" aria-label="Challenge my thinking">
+      <h2 className="small">Challenge my thinking</h2>
+      <p className="small quiet">
+        Take one claim, look at what you saved and decide what you still think. Your essay stays as it is.
+      </p>
+      {!reflecting && (
+        <div>
+          <Button
+            icon="quote"
+            onClick={() => {
+              const claim = text.passage();
+              setMissing(!claim);
+              if (claim) onReflect({ claim, question: nextChallenge("") });
+            }}
+          >
+            Challenge the selected words
+          </Button>
+        </div>
+      )}
+      {missing && !reflecting && (
+        <Message>Select a claim in your essay first, or choose Challenge my thinking and write one.</Message>
+      )}
+      <Reflections from={{ kind: "essay", id: essay.id }} form={[reflecting, onReflect]} />
+    </section>
   );
 }
 

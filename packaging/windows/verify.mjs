@@ -172,7 +172,7 @@ try {
   await step("DESK-01", "shows the welcome tour and saves a word offline", async () => {
     const page = await newPage();
     await page.goto(current.address);
-    for (const name of ["Next", "Next", "Finish"])
+    for (const name of ["Next", "Next", "Next", "Finish"])
       await page.getByRole("button", { name, exact: true }).click();
     must(
       (await page.locator(".profile-label").count()) === 0,

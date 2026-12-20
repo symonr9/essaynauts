@@ -164,6 +164,8 @@ export const quoteScope = z.object({
   essay: z.string().max(64).optional(),
   from: z.enum(["books", "links"]).optional(),
   subject: z.string().max(64).optional(),
+  /** Quotes linked to this Note, from either end. */
+  note: z.string().max(64).optional(),
 });
 
 export interface QuotePage {

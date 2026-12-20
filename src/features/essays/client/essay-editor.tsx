@@ -27,8 +27,11 @@ import { displayTitle, type Essay, type Presence, type SaveInput } from "../shar
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { asDoc, quotationPoint, type Switched, switchMode, toMarkdown } from "../shared/markdown";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
+import type { Start } from "@/features/connections/client/reflections";
+import { nextChallenge } from "@/features/connections/shared/challenges";
+import { MAX_CLAIM } from "@/features/connections/shared/connections";
 import { EssayBooks } from "./essay-books";
-import { EssaySidebar } from "./essay-sidebar";
+import { EssaySidebar, type SidebarTab } from "./essay-sidebar";
 import {
   claim,
   discardOvertaken,
@@ -222,6 +225,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const citing = useRef<Promise<void>>(Promise.resolve());
   /** Goes up when links change, so the sidebar looks again. */
   const [linked, setLinked] = useState(0);
+  const [tab, setTab] = useState<SidebarTab>("sources");
+  const [reflecting, setReflecting] = useState<Start | null>(null);
 
   /** The open text right now, including edits that React has not rendered. */
   const current = useCallback((): EssayDocument => {
@@ -472,12 +477,17 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     show({ v: 1, mode: "source", content: value.slice(0, start) + text + value.slice(end) });
     changed();
   };
+  /** The current view is on the page. A new one needs a moment after a switch. */
+  const isOpen = () => {
+    const { document: last, editor: live } = open.current;
+    return last.mode === "source" ? source.current !== null : live !== null && !live.isDestroyed;
+  };
   const insert = (visual: DocNode, entry: DocNode) => {
     // The reply can arrive after the writer changed views or another tab took over.
     const { document: last, editor: live } = open.current;
     const box = source.current;
     if (!mayWrite.current) throw new ApiError("not_writer", 0, "Another tab is writing this essay now.");
-    if (last.mode === "source" ? !box : !live || live.isDestroyed) {
+    if (!isOpen()) {
       throw new ApiError("moved", 0, "The view changed before the Quote arrived. Insert it again.");
     }
     if (last.mode === "visual") {
@@ -539,6 +549,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       }));
     }
     const { quote: block, entry } = citationBlocks(citation.text, citation.label, citation.source);
+    for (let wait = 0; wait < 40 && !isOpen(); wait++) await new Promise((done) => setTimeout(done, 50));
     insert(block, entry);
   };
   /** One at a time, so two quick presses never choose the same reference name. */
@@ -596,6 +607,14 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       while (isLetter(textAt(start - 1, start))) start--;
       while (isLetter(textAt(end, end + 1))) end++;
       return end > start ? { start, end, text: textAt(start, end) } : null;
+    },
+    passage: () => {
+      const box = source.current;
+      const place =
+        open.current.document.mode === "source"
+          ? { from: box?.selectionStart ?? 0, to: box?.selectionEnd ?? 0 }
+          : (editor?.state.selection ?? { from: 0, to: 0 });
+      return textAt(place.from, place.to).replaceAll(LEAF, "").trim().slice(0, MAX_CLAIM);
     },
     blocks: () => {
       const last = open.current.document;
@@ -713,6 +732,22 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             <Button icon="download" onClick={() => void download()}>
               Download
             </Button>
+            {!focus && (
+              <Button
+                onClick={() => {
+                  // Selected words become the claim. With nothing selected, the reader writes one.
+                  const claim = essayText.passage();
+                  const fresh = { question: nextChallenge("") };
+                  setReflecting((before) => (claim ? { ...fresh, claim } : (before ?? fresh)));
+                  setTab("challenge");
+                  if (!essay.sidebarOpen) {
+                    setup({ sidebarOpen: true }).catch((error) => setNotice(messageOf(error)));
+                  }
+                }}
+              >
+                Challenge my thinking
+              </Button>
+            )}
             <Button icon="focus" onClick={() => setFocus(!focus)}>
               {focus ? "Leave focus" : "Focus"}
             </Button>
@@ -783,6 +818,19 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           readOnly={readOnly}
           onChange={(books) => setEssay((before) => ({ ...before, books }))}
         />
+        {essay.prompt && (
+          <aside className="card stack-tight" aria-label="Your prompt">
+            <p className="serif prose">{essay.prompt.text}</p>
+            {essay.prompt.quote && (
+              <p className="small">
+                About{" "}
+                <Link href={`/notes/${essay.prompt.quote.noteId}`}>
+                  <q dir="auto">{essay.prompt.quote.text.slice(0, 120)}</q>
+                </Link>
+              </p>
+            )}
+          </aside>
+        )}
         <details className="card essay-books">
           <summary>
             <strong>Linked writing</strong>
@@ -866,6 +914,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           readOnly={readOnly}
           text={essayText}
           onCite={cite}
+          tab={tab}
+          onTab={setTab}
+          reflecting={reflecting}
+          onReflect={setReflecting}
           findLoose={findLoose}
           linked={linked}
           onRelink={relink}

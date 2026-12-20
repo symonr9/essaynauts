@@ -12,22 +12,38 @@ import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import {
   type Decision,
   DECISIONS,
+  MAX_CLAIM,
   MAX_EVIDENCE,
   type Reflection,
   type ReflectionPage,
 } from "../shared/connections";
+import { nextChallenge } from "../shared/challenges";
 import { ADDRESS } from "./linked-writing";
 import type { Picked } from "./writing-picker";
 
 export const newKey = ({ kind, id }: Picked) => `reflection:new:${kind}:${id}`;
 const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
 
+/** What a new reflection begins with. An empty one is a plain reflection. */
+export interface Start {
+  claim?: string;
+  question?: string;
+  evidence?: Passage[];
+}
+
+interface ReflectionsProps {
+  from?: Picked;
+  /** Lets the page open the form with words the reader selected. */
+  form?: [Start | null, (start: Start | null) => void];
+}
+
 /**
  * Judgments the reader saved, newest first. Side by side they show how a view changed. Leave out the record to show all
  * of them.
  */
-export function Reflections({ from }: { from?: Picked }) {
-  const [writing, setWriting] = useState(false);
+export function Reflections({ from, form }: ReflectionsProps) {
+  const own = useState<Start | null>(null);
+  const [writing, setWriting] = form ?? own;
   const [notice, setNotice] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const section = useRef<HTMLDivElement>(null);
@@ -65,21 +81,35 @@ export function Reflections({ from }: { from?: Picked }) {
               </ul>
             )}
             {from && !writing && (
-              <div>
-                <Button icon="plus" data-write onClick={() => setWriting(true)}>
-                  {hasDraft(newKey(from)) ? "Continue your reflection" : "Write a reflection"}
-                </Button>
+              <div className="row">
+                {hasDraft(newKey(from)) ? (
+                  <Button icon="plus" data-write onClick={() => setWriting({})}>
+                    Continue your reflection
+                  </Button>
+                ) : (
+                  <>
+                    <Button data-write onClick={() => setWriting({ question: nextChallenge("") })}>
+                      Challenge my thinking
+                    </Button>
+                    <Button icon="plus" onClick={() => setWriting({})}>
+                      Write a reflection
+                    </Button>
+                  </>
+                )}
               </div>
             )}
             {from && writing && (
               <NewReflection
+                // Challenging other words opens the form again. A draft already begun is kept.
+                key={`${writing.evidence?.[0]?.id}:${writing.claim}`}
                 from={from}
+                start={writing}
                 onClose={() => {
-                  setWriting(false);
+                  setWriting(null);
                   toWrite();
                 }}
                 onSaved={async () => {
-                  setWriting(false);
+                  setWriting(null);
                   await first();
                   setNotice("Reflection saved with today’s date.");
                   toWrite();
@@ -231,7 +261,7 @@ function Words({ claim, text, onChange }: WordsProps) {
             required
             dir="auto"
             rows={2}
-            maxLength={2000}
+            maxLength={MAX_CLAIM}
             value={claim}
             onChange={(event) => onChange({ claim: event.target.value })}
           />
@@ -324,23 +354,32 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
   );
 }
 
-type Passage = Pick<QuoteItem, "id" | "noteId" | "start" | "end" | "text">;
+export type Passage = Pick<QuoteItem, "id" | "noteId" | "start" | "end" | "text">;
 
 interface NewReflectionProps {
   from: Picked;
+  start: Start;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }
 
-function NewReflection({ from, onClose, onSaved }: NewReflectionProps) {
-  const draft = useDraft(newKey(from), {
-    claim: "",
-    text: "",
-    decision: "" as Decision | "",
-    evidence: [] as Passage[],
-    id: "",
-  });
-  const { value } = draft;
+const EMPTY = {
+  claim: "",
+  question: "",
+  text: "",
+  decision: "" as Decision | "",
+  evidence: [] as Passage[],
+  id: "",
+};
+
+function NewReflection({ from, start, onClose, onSaved }: NewReflectionProps) {
+  const draft = useDraft(newKey(from), EMPTY);
+  // Words that came from elsewhere become a draft with the first change, so closing an untouched form leaves nothing.
+  const [touched, setTouched] = useState(draft.dirty);
+  const value = touched ? draft.value : { ...EMPTY, ...start };
+  /** An earlier draft stays until the reader saves or discards it. */
+  const isEarlier =
+    draft.restored && Boolean(start.claim || start.evidence) && draft.value.claim !== start.claim;
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [discarding, setDiscarding] = useState(false);
@@ -348,16 +387,22 @@ function NewReflection({ from, onClose, onSaved }: NewReflectionProps) {
   const add = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   // Other words make another reflection, so they need another ID.
-  const set: typeof draft.set = (change) => !busy && draft.set({ ...change, id: "" });
+  const set: typeof draft.set = (change) => {
+    if (busy) return;
+    draft.set({ ...value, ...change, id: "" });
+    setTouched(true);
+  };
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
       const id = value.id || crypto.randomUUID();
-      draft.set({ id });
+      draft.set({ ...value, id });
+      setTouched(true);
       await api("POST", "/reflections", {
         id,
         claim: value.claim,
+        question: value.question,
         text: value.text,
         decision: value.decision || null,
         from,
@@ -380,6 +425,20 @@ function NewReflection({ from, onClose, onSaved }: NewReflectionProps) {
           if (!busy) void save();
         }}
       >
+        {isEarlier && (
+          <Message>
+            You began this reflection earlier. Save or discard it first, then challenge the new words.
+          </Message>
+        )}
+        <section className="stack-tight" aria-label="A question to test it">
+          <div aria-live="polite">{value.question && <p className="serif">{value.question}</p>}</div>
+          <div className="row">
+            <Button onClick={() => set({ question: nextChallenge(value.question) })}>
+              {value.question ? "Ask another question" : "Add a question to test it"}
+            </Button>
+            {value.question && <Button onClick={() => set({ question: "" })}>Leave the question out</Button>}
+          </div>
+        </section>
         <Words claim={value.claim} text={value.text} onChange={set} />
         <ChoiceGroup<Decision | "">
           legend="Where that leaves the claim"
@@ -390,6 +449,9 @@ function NewReflection({ from, onClose, onSaved }: NewReflectionProps) {
         />
         <section className="stack-tight" aria-label="Evidence">
           <h3>The words it rests on</h3>
+          <p className="small quiet">
+            Add passages that support the claim and passages that do not. You decide what they show.
+          </p>
           {value.evidence.length > 0 && (
             <ul className="stack-tight" ref={evidence}>
               {value.evidence.map((part, position) => (
@@ -444,6 +506,7 @@ function NewReflection({ from, onClose, onSaved }: NewReflectionProps) {
       </Confirm>
       <Dialog title="Add a Quote" open={picking} onClose={() => setPicking(false)}>
         <QuotePicker
+          from={from}
           onPick={({ id, noteId, start, end, text }) => {
             // Choosing a Quote again brings in its current words.
             const others = value.evidence.filter((part) => part.id !== id);
@@ -456,9 +519,36 @@ function NewReflection({ from, onClose, onSaved }: NewReflectionProps) {
   );
 }
 
-function QuotePicker({ onPick }: { onPick: (quote: QuoteItem) => void }) {
+/** Places to look, narrowest first. Looking wider is always the reader's choice. */
+const PLACES: Record<Picked["kind"], { value: string; label: string; empty: string }[]> = {
+  note: [
+    { value: "note", label: "Quotes linked to this Note", empty: "No Quote is linked to this Note yet." },
+  ],
+  subject: [
+    {
+      value: "subject",
+      label: "Quotes linked to this subject",
+      empty: "No Quote is linked to this subject yet.",
+    },
+  ],
+  essay: [
+    { value: "links", label: "Quotes linked to this essay", empty: "No Quote is linked to this essay yet." },
+    {
+      value: "books",
+      label: "Books in this essay",
+      empty: "No saved Quote comes from this essay’s books yet.",
+    },
+  ],
+};
+const scopeOf = ({ kind, id }: Picked, place: string): Record<string, string> =>
+  !place ? {} : kind === "essay" ? { essay: id, from: place } : { [kind]: id };
+
+function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem) => void }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const places = PLACES[from.kind];
+  const [place, setPlace] = useState(places[0]!.value);
+  const chosen = places.find((option) => option.value === place);
   return (
     <>
       <form
@@ -483,7 +573,22 @@ function QuotePicker({ onPick }: { onPick: (quote: QuoteItem) => void }) {
           Search
         </Button>
       </form>
-      <Paged<QuotePage> path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
+      <Field label="Look in">
+        {(control) => (
+          <select {...control} value={place} onChange={(event) => setPlace(event.target.value)}>
+            {places.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+            <option value="">All quotes</option>
+          </select>
+        )}
+      </Field>
+      <Paged<QuotePage>
+        path={`/quotes?${new URLSearchParams({ q: query, ...scopeOf(from, place) })}`}
+        what="Quotes"
+      >
         {({ quotes }) =>
           quotes.length ? (
             <ul className="stack-tight">
@@ -506,7 +611,11 @@ function QuotePicker({ onPick }: { onPick: (quote: QuoteItem) => void }) {
             </ul>
           ) : (
             <p className="quiet">
-              {query ? "No Quote matches that." : "Save a Quote first. It will appear here."}
+              {chosen
+                ? `${query ? "No Quote matches that here." : chosen.empty} Choose All quotes to look further.`
+                : query
+                  ? "No Quote matches that."
+                  : "Save a Quote first. It will appear here."}
             </p>
           )
         }

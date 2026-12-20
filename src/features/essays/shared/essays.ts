@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type PromptQuote, promptRef } from "@/features/prompts/shared/prompts";
 import type { Tag } from "@/features/library/shared/library";
 import type { Citation } from "./citations";
 import { type EssayDocument, isEssayDocument } from "./document";
@@ -39,6 +40,8 @@ export const createInput = z.strictObject({
   books: bookIds.default([]),
   /** The Note this essay grows from. The Note stays as it is. */
   noteId: z.string().min(1).max(64).nullable().default(null),
+  /** The prompt this essay answers. It shows beside the essay and never in it. */
+  prompt: promptRef.nullable().default(null),
 });
 
 export const saveInput = z.strictObject({
@@ -134,6 +137,8 @@ export interface Essay extends EssaySummary {
   tags: Tag[];
   /** Notes this essay began from. */
   startedFrom: { id: string; text: string }[];
+  /** The prompt this essay began from. Its Quote is missing once that is in Trash or deleted. */
+  prompt: { text: string; quote: PromptQuote | null } | null;
   content:
     | { status: "ready"; document: EssayDocument }
     /** Written by a newer version. Readable text is offered and nothing is saved over it. */

@@ -10,6 +10,7 @@ import { describePlace } from "@/features/notes/shared/notes";
 import { getSettings } from "@/features/settings/server/settings";
 import { effectiveMinimum } from "@/features/settings/shared/settings";
 import { isRange } from "@/features/notes/shared/anchor";
+import { linkPrompt, promptOf } from "@/features/prompts/server/prompts";
 import type { Db } from "@/server/db/library";
 import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
@@ -184,6 +185,7 @@ function present(app: App, row: Row): Essay {
       .innerJoin(note, eq(note.id, essayNote.noteId))
       .where(and(eq(essayNote.essayId, row.id), isNull(note.trashedAt)))
       .all(),
+    prompt: promptOf(app, row.id),
     content: read(app, row),
   };
 }
@@ -271,6 +273,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       findUsableNote(app, tx, input.noteId);
       tx.insert(essayNote).values({ essayId: row.id, noteId: input.noteId }).run();
     }
+    if (input.prompt) linkPrompt(app, tx, row.id, input.prompt);
     tx.insert(creature)
       .values({
         id: randomUUID(),

@@ -561,3 +561,63 @@ export const reflectionEvidence = sqliteTable(
     index("reflection_evidence_note").on(table.noteId),
   ],
 );
+
+/** Which prompts a reader has seen or set aside. One row for each, so it never outgrows the catalog. */
+export const promptState = sqliteTable(
+  "prompt_state",
+  {
+    ownerId: ownerId(),
+    promptKey: text("prompt_key").notNull(),
+    /** Counts up with every offer, so the newest is the highest. */
+    turn: integer("turn").notNull(),
+    dismissed: integer("dismissed", { mode: "boolean" }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerId, table.promptKey] })],
+);
+
+/** A prompt kept for later, with its words as they were. */
+export const savedPrompt = sqliteTable(
+  "saved_prompt",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    promptKey: text("prompt_key").notNull(),
+    text: text("text").notNull(),
+    noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("saved_prompt_recent").on(table.ownerId, table.createdAt),
+    index("saved_prompt_note").on(table.noteId),
+  ],
+);
+
+export const savedPromptBook = sqliteTable(
+  "saved_prompt_book",
+  {
+    promptId: text("prompt_id")
+      .notNull()
+      .references(() => savedPrompt.id, { onDelete: "cascade" }),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.promptId, table.bookId] }),
+    index("saved_prompt_book_book").on(table.bookId),
+  ],
+);
+
+/** The prompt an essay began from. It sits beside the essay and is never part of its text. */
+export const essayPrompt = sqliteTable(
+  "essay_prompt",
+  {
+    essayId: text("essay_id")
+      .primaryKey()
+      .references(() => essay.id, { onDelete: "cascade" }),
+    promptKey: text("prompt_key").notNull(),
+    text: text("text").notNull(),
+    noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
+  },
+  (table) => [index("essay_prompt_note").on(table.noteId)],
+);

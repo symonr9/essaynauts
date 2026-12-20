@@ -36,6 +36,9 @@ export function EssaysPage() {
       <div className="row row-between">
         <h1>My essays</h1>
         <div className="row">
+          <Link className="button" href="/prompts">
+            Find a prompt
+          </Link>
           <Button onClick={() => setStarting(true)}>Choose a type</Button>
           <Link className="button" data-kind="primary" href="/essays/new">
             New essay

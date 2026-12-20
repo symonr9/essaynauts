@@ -61,7 +61,8 @@ const decision = z.enum(["keep", "qualify", "revise"]).nullable();
 
 export const MAX_EVIDENCE = 20;
 const words = z.string().max(500_000);
-const claim = z.string().trim().min(1, "Write the claim.").max(2000);
+export const MAX_CLAIM = 2000;
+const claim = z.string().trim().min(1, "Write the claim.").max(MAX_CLAIM);
 const text = z
   .string()
   .max(50_000)

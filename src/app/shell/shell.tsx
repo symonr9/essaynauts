@@ -22,6 +22,7 @@ const DESTINATIONS: Destination[] = [
   { href: "/notes", label: "Notes", icon: "quote" },
   { href: "/essays", label: "Essays", icon: "essay" },
   { href: "/subjects", label: "Subjects", icon: "subject" },
+  { href: "/prompts", label: "Prompts", icon: "prompt" },
 ];
 const SETTINGS: Destination = { href: "/settings", label: "Settings", icon: "settings" };
 
