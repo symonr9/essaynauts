@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { crc32, deflateSync } from "node:zlib";
+import { crc32, deflateSync, gunzipSync } from "node:zlib";
 import { cleanImage, tidyImages } from "@/features/essays/server/images";
 import type { Essay } from "@/features/essays/shared/essays";
 import { auditEvent, creature, essay, image as imageRow, recoveryPoint } from "@/server/db/schema";
@@ -173,6 +173,35 @@ describe("SAVE-01 and SAVE-02", () => {
     expect((await open(id)).content).toEqual({ status: "unsupported", raw: content });
     expect((await save(id, 1, source("x"))).body.error.code).toBe("unsupported_format");
     expect(app.db.select().from(essay).get()!.content).toBe(content);
+  });
+});
+
+describe("SAVE-02 and SCALE-08 conversion and long essays", () => {
+  it("keeps the text from before a conversion, even when the conversion is interrupted", async () => {
+    const { id } = await create();
+    await save(id, 1, source("before"));
+    app.faults.abortWrites = true;
+    expect((await save(id, 2, source("after"), { converting: true })).status).toBe(507);
+    reopen();
+    expect((await open(id)).content).toMatchObject({ document: { content: "before" } });
+    await save(id, 2, source("after"), { converting: true });
+    const points = app.db.select().from(recoveryPoint).all();
+    const kept = points.find((point) => point.reason === "conversion")!;
+    expect(gunzipSync(kept.content).toString()).toContain("before");
+  });
+
+  it("writes a bounded amount for each save of a long essay", async () => {
+    const { id } = await create();
+    const text = Array.from({ length: 50_000 }, (_, index) => `word${index}`).join(" ");
+    await save(id, 1, source(text));
+    const log = path.join(app.root, "library.sqlite-wal");
+    // SQLite reuses its log file, so empty it and measure one save at a time.
+    app.library.forget();
+    expect((await save(id, 2, source(`${text} more`))).status).toBe(200);
+    const perSave = fs.statSync(log).size;
+    // Each save rewrites the whole essay and overwrites the pages that held the previous text.
+    expect(perSave / text.length).toBeLessThan(2.5);
+    expect(perSave / text.length).toBeGreaterThan(1);
   });
 });
 

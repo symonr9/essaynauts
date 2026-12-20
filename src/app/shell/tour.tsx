@@ -54,11 +54,11 @@ export function Tour() {
     moved.current = true;
     setIndex(next);
   };
-  const finish = async () => {
+  const finish = async (next = "/") => {
     setError(null);
     try {
       if (!settings.welcomed) await change({ welcomed: true });
-      router.push("/");
+      router.push(next);
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -97,7 +97,11 @@ export function Tour() {
               Next
             </Button>
           )}
-          {!last && (
+          {last ? (
+            <Button icon="essay" onClick={() => void finish("/essays/new")}>
+              Start a blank essay
+            </Button>
+          ) : (
             <Button kind="quiet" onClick={() => void finish()}>
               Skip the tour
             </Button>

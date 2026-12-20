@@ -41,7 +41,7 @@ export function openTestApp(root = temporaryRoot(), clock = new FakeClock()) {
 export type TestApp = ReturnType<typeof openTestApp>;
 
 /** Send a request through the real access checks and route table, as the browser does. */
-export function browserFor(app: TestApp) {
+export function browserFor(app: App) {
   const { session, key } = app.sessions.redeem(app.sessions.issueTicket())!;
   const startup: Startup = { status: "ready", app, sessions: app.sessions, profile: app.profile };
   return async (method: string, url: string, body?: unknown, headers: Record<string, string> = {}) => {

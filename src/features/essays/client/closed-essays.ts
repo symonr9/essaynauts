@@ -1,6 +1,6 @@
 import type { EssayDocument } from "../shared/document";
 
-/** Text that outlived its editor, with the saved revision it was written on. */
+/** Text that is not saved, with the saved revision it was written on. */
 export interface Unsaved {
   title: string;
   document: EssayDocument;
@@ -12,34 +12,8 @@ interface Saver {
   flush: () => Promise<boolean>;
   /** Start no more saves, and wait for one that is already running. */
   stop: () => Promise<void>;
+  resume: () => void;
 }
-
-interface Closed {
-  read: () => Unsaved;
-  saver?: Saver;
-  timer?: ReturnType<typeof setTimeout>;
-}
-
-const closed = new Map<string, Closed>();
-
-const warn = (event: BeforeUnloadEvent) => {
-  if (closed.size) event.preventDefault();
-};
-
-function hold(id: string, entry: Closed) {
-  closed.set(id, entry);
-  window.addEventListener("beforeunload", warn);
-}
-
-/** Forget this text because it is saved, open again or discarded by the writer. */
-export function forget(id: string): void {
-  clearTimeout(closed.get(id)?.timer);
-  closed.delete(id);
-  if (!closed.size) window.removeEventListener("beforeunload", warn);
-}
-
-/** Keep text that can no longer be saved over the current essay. */
-export const keep = (id: string, text: Unsaved) => hold(id, { read: () => text });
 
 interface Watch {
   read: () => Unsaved;
@@ -48,37 +22,96 @@ interface Watch {
   onSaved: () => void;
 }
 
-/** Finish saving an essay whose page closed. Tries until it succeeds or the essay opens again. */
-export function finishSaving(id: string, saver: Saver, { read, onWaiting, onSaved }: Watch): void {
-  const entry: Closed = { read, saver };
-  let pause = 1000;
-  const attempt = async () => {
-    onWaiting();
-    const saved = await saver.flush();
-    if (closed.get(id) !== entry) return;
-    if (saved) {
-      forget(id);
-      onSaved();
-      return;
-    }
-    onWaiting();
-    pause = Math.min(pause * 2, 20_000);
-    entry.timer = setTimeout(() => void attempt(), pause);
-  };
-  hold(id, entry);
-  // Waiting a moment lets an editor that is only being replaced claim its text first.
-  entry.timer = setTimeout(() => void attempt(), 0);
+interface Closed extends Watch {
+  saver: Saver;
+  timer?: ReturnType<typeof setTimeout>;
+  /** Only the newest run of attempts may continue. */
+  run: number;
+  pause: number;
 }
 
-/** Text still waiting for this essay. Background saving stops first, so it cannot race the new editor. */
+/** Essays whose page closed before their text was saved. Their saves continue in the background. */
+const closed = new Map<string, Closed>();
+/** Older text that a newer saved version overtook. Only the writer can discard it. */
+const overtaken = new Map<string, Unsaved[]>();
+
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+
+function watchTab() {
+  if (closed.size || overtaken.size) window.addEventListener("beforeunload", warn);
+  else window.removeEventListener("beforeunload", warn);
+}
+
+export const overtakenText = (id: string): Unsaved[] => overtaken.get(id) ?? [];
+
+export function keepOvertaken(id: string, text: Unsaved): void {
+  const kept = overtakenText(id);
+  if (!kept.includes(text)) overtaken.set(id, [...kept, text]);
+  watchTab();
+}
+
+export function discardOvertaken(id: string, text: Unsaved): void {
+  const left = overtakenText(id).filter((item) => item !== text);
+  if (left.length) overtaken.set(id, left);
+  else overtaken.delete(id);
+  watchTab();
+}
+
+/** An open editor has this text now, or it is saved. */
+export function claim(id: string): void {
+  clearTimeout(closed.get(id)?.timer);
+  closed.delete(id);
+  watchTab();
+}
+
+function attemptSoon(id: string, entry: Closed, delay: number) {
+  clearTimeout(entry.timer);
+  const run = ++entry.run;
+  const isCurrent = () => closed.get(id) === entry && entry.run === run;
+  entry.timer = setTimeout(async () => {
+    entry.onWaiting();
+    const saved = await entry.saver.flush();
+    if (!isCurrent()) return;
+    if (saved) {
+      claim(id);
+      entry.onSaved();
+      return;
+    }
+    entry.onWaiting();
+    entry.pause = Math.min(entry.pause * 2, 20_000);
+    attemptSoon(id, entry, entry.pause);
+  }, delay);
+}
+
+/** Finish saving an essay whose page closed. Tries until it succeeds or an editor claims the text. */
+export function finishSaving(id: string, saver: Saver, watch: Watch): void {
+  const entry: Closed = { ...watch, saver, run: 0, pause: 1000 };
+  closed.set(id, entry);
+  watchTab();
+  // Waiting a moment lets an editor that is only being replaced claim its text first.
+  attemptSoon(id, entry, 0);
+}
+
+/**
+ * Text still waiting for this essay. Background saving pauses, so it cannot race the editor about to open. Follow
+ * this with claim once the editor has the text, or with resumeSaving if no editor opened.
+ */
 export async function waitingText(id: string): Promise<Unsaved | null> {
   const entry = closed.get(id);
   if (!entry) return null;
   clearTimeout(entry.timer);
-  await entry.saver?.stop();
-  if (entry.saver && !entry.saver.dirty) {
-    forget(id);
-    return null;
-  }
-  return entry.read();
+  entry.run++;
+  await entry.saver.stop();
+  if (closed.get(id) !== entry) return null;
+  if (entry.saver.dirty) return entry.read();
+  claim(id);
+  return null;
+}
+
+/** The reader left again before an editor claimed the text, so carry on saving it. */
+export function resumeSaving(id: string): void {
+  const entry = closed.get(id);
+  if (!entry) return;
+  entry.saver.resume();
+  attemptSoon(id, entry, 0);
 }

@@ -81,9 +81,59 @@ test("SAVE-02: text from a tab that lost its turn never replaces newer text", as
   let text = "";
   for await (const chunk of stream) text += String(chunk);
   expect(text).toContain("First. Old tab.");
+  // Editing the newer version and leaving at once must not push the older text out.
+  await body(page).press("Control+End");
+  await page.keyboard.type(" More.");
+  await page.goBack();
+  await page.getByRole("link", { name: "Gate" }).click();
+  await expect(body(page)).toHaveText("First. New tab. More.");
+  await expect(page.getByText("A newer version was saved")).toBeVisible();
   await page.getByRole("button", { name: "Discard it" }).click();
+  await saved(page);
   await page.reload();
-  await expect(body(page)).toHaveText("First. New tab.");
+  await expect(body(page)).toHaveText("First. New tab. More.");
+});
+
+test("SAVE-02: a reading tab loads the newest text before its turn begins", async ({
+  server,
+  page,
+  context,
+}) => {
+  await write(server, page, "First.");
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(second.getByText("Another tab is writing")).toBeVisible();
+  await page.keyboard.type(" Second.");
+  await saved(page);
+  await page.close();
+  await expect(second.getByText("Another tab is writing")).toBeHidden({ timeout: 15_000 });
+  await expect(body(second)).toHaveText("First. Second.");
+  await body(second).press("Control+End");
+  await second.keyboard.type(" Third.");
+  await saved(second);
+  await second.reload();
+  await expect(body(second)).toHaveText("First. Second. Third.");
+});
+
+test("SAVE-01: leaving again before the essay reopens does not stop its save", async ({ server, page }) => {
+  await write(server, page, "A");
+  await server.fault("hold");
+  await page.keyboard.type("B");
+  await expect(page.locator(".save-status")).toHaveText("Saving…");
+  await page.keyboard.type("C");
+  await page.goBack();
+  await page.getByRole("link", { name: "Gate" }).click();
+  await page.waitForURL(/\/essays\/[0-9a-f-]{36}$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  await server.fault("clear");
+  await page.waitForTimeout(2500);
+  // A forced stop proves that the server had the text, not only the tab.
+  await server.kill();
+  await server.start();
+  await openReady(server, page, "/essays");
+  await page.getByRole("link", { name: "Gate" }).click();
+  await expect(body(page)).toHaveText("ABC");
 });
 
 test("SAVE-02: a reading tab cannot change the essay", async ({ server, page, context }) => {

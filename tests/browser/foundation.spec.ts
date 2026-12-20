@@ -50,7 +50,11 @@ test("DESK-01 and UI-01: the tour works by keyboard and remembers that it finish
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Make something");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.reload();
-  await expect(page.getByRole("link", { name: "Take the tour again" })).toBeVisible();
+  await page.getByRole("link", { name: "Take the tour again" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Start a blank essay" }).click();
+  await expect(page.getByLabel("Essay title")).toBeVisible();
   expect(external).toEqual([]);
 });
 

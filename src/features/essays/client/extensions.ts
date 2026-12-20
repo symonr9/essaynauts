@@ -55,6 +55,13 @@ const raw = (name: string, inline: boolean) =>
     inline,
     atom: true,
     addAttributes: () => ({ value: { default: "", rendered: false } }),
+    parseHTML: () => [
+      {
+        tag: inline ? "code[data-raw]" : "pre[data-raw]",
+        priority: 100,
+        getAttrs: (element) => ({ value: element.textContent }),
+      },
+    ],
     renderHTML: ({ node }) => [
       inline ? "code" : "pre",
       { "data-raw": "", title: "Kept as written. This editor does not format it." },
@@ -154,7 +161,10 @@ export function cleanPaste(html: string): string {
   const page = new DOMParser().parseFromString(html, "text/html");
   for (const element of page.querySelectorAll("script, style, iframe, object, meta, link, title"))
     element.remove();
+  // The editor marks what it copied itself. An attached image may move within or between essays.
+  const isOwn = page.querySelector("[data-pm-slice]") !== null;
   for (const picture of page.querySelectorAll("img")) {
+    if (isOwn && LOCAL_IMAGE.test(picture.getAttribute("src") ?? "")) continue;
     const tiny = [picture.getAttribute("width"), picture.getAttribute("height")].some((size) =>
       /^[01]$/.test(size ?? ""),
     );

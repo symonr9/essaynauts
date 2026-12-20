@@ -31,6 +31,11 @@ export class SaveQueue<Payload> {
     return this.edit !== this.savedEdit;
   }
 
+  /** True when no reply is outstanding, so the last known revision is this queue's own. */
+  get settled(): boolean {
+    return !this.running && !this.uncertain;
+  }
+
   changed(): void {
     this.edit++;
     this.firstUnsaved ??= Date.now();
@@ -82,5 +87,9 @@ export class SaveQueue<Payload> {
     this.stopped = true;
     clearTimeout(this.timer);
     while (this.running) await this.running;
+  }
+
+  resume(): void {
+    this.stopped = false;
   }
 }

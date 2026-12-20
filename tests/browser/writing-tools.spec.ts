@@ -63,6 +63,7 @@ test("ED-01 and ED-08: a Quote stays linked after a restart, and a renamed one c
 test("FILE-01 and FILE-03: an attached image keeps its description and opens from the ZIP", async ({
   server,
   page,
+  browserName,
 }) => {
   await openReady(server, page, "/essays/new");
   await page.getByLabel("Essay title").fill("Picture");
@@ -93,6 +94,23 @@ test("FILE-01 and FILE-03: an attached image keeps its description and opens fro
   await saved(page);
   await page.reload();
   await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
+  // Moving an image inside the essay uses the same paste path as a web page.
+  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await source(page).press("Control+End");
+  await page.keyboard.type("\n\n<aside>kept</aside>");
+  await saved(page);
+  await page.getByRole("button", { name: "Edit visually" }).click();
+  await expect(body(page).locator("[data-raw]")).toHaveText("<aside>kept</aside>");
+  // The Windows build of this test browser returns an empty clipboard, even for plain text.
+  if (browserName !== "webkit") {
+    await body(page).press("Control+a");
+    await page.keyboard.press("Control+x");
+    await expect(body(page)).toHaveText("");
+    await page.keyboard.press("Control+v");
+    await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
+    await expect(body(page).locator("[data-raw]")).toHaveText("<aside>kept</aside>");
+  }
+  await saved(page);
   const file = await download(page);
   expect(file.name).toBe("Picture.zip");
   const entries = unzip(file.bytes);

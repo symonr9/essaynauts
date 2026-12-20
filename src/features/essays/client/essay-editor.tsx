@@ -23,7 +23,16 @@ import { countWords, type DocNode, type EssayDocument, walk } from "../shared/do
 import { displayTitle, type Essay, type Presence, type QuoteSummary, type SaveInput } from "../shared/essays";
 import { asDoc, type Switched, switchMode, toMarkdown } from "../shared/markdown";
 import { EssaySidebar } from "./essay-sidebar";
-import { finishSaving, forget, keep, type Unsaved, waitingText } from "./closed-essays";
+import {
+  claim,
+  discardOvertaken,
+  finishSaving,
+  keepOvertaken,
+  overtakenText,
+  resumeSaving,
+  type Unsaved,
+  waitingText,
+} from "./closed-essays";
 import { cleanPaste, essayExtensions } from "./extensions";
 import { attachImage, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
@@ -55,6 +64,7 @@ export function EssayEditor({ id }: { id: string }) {
     void waitingText(id).then((waiting) => live && setOpened({ waiting }));
     return () => {
       live = false;
+      resumeSaving(id);
     };
   }, [id]);
   return opened && <OpenedEssay id={id} first={opened.waiting} />;
@@ -158,7 +168,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const [essay, setEssay] = useState(loaded);
   // Continue text that was never saved only if nothing newer was saved since. Otherwise offer it separately.
   const [restored] = useState(() => (waiting?.revision === loaded.revision ? waiting : null));
-  const [overtaken, setOvertaken] = useState(() => (restored ? null : waiting));
+  const [overtaken, setOvertaken] = useState(() => {
+    const kept = overtakenText(loaded.id);
+    return waiting && !restored && !kept.includes(waiting) ? [...kept, waiting] : kept;
+  });
   const [title, setTitle] = useState(restored?.title ?? loaded.title);
   const [document_, setDocument] = useState<EssayDocument>(restored?.document ?? initial);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -216,6 +229,22 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     open.current.editor = editor;
   }, [editor]);
 
+  const reload = useRef(onReload);
+  useEffect(() => {
+    reload.current = onReload;
+  });
+  /** Open the newer saved version. Text that this tab could not save is set aside for the writer. */
+  const overtake = useCallback(async () => {
+    const saver = queue.current!;
+    await saver.stop();
+    if (saver.dirty) {
+      handedOver.current = true;
+      const { title: unsavedTitle } = open.current;
+      keepOvertaken(loaded.id, { title: unsavedTitle, document: current(), revision: revision.current });
+    }
+    await reload.current();
+  }, [loaded.id, current]);
+
   // The queue and presence reports live as long as this essay is open.
   useEffect(() => {
     const path = `/essays/${loaded.id}`;
@@ -242,28 +271,30 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       isUncertain,
     });
     queue.current = saver;
-    if (restored) {
-      forget(loaded.id);
-      saver.changed();
-    }
+    claim(loaded.id);
+    if (restored) saver.changed();
+    else if (waiting) keepOvertaken(loaded.id, waiting);
     let ended = false;
     let timer: ReturnType<typeof setTimeout>;
-    const report = async (take = false): Promise<void> => {
+    let turn = 0;
+    const report = async (): Promise<void> => {
       clearTimeout(timer);
+      const mine = ++turn;
       try {
         const answer = await api<Presence>("POST", `${path}/presence`, {
           tab: TAB,
           dirty: saver.dirty,
-          take,
         });
-        if (ended) return;
+        if (ended || mine !== turn) return;
+        // Another tab saved since this one read the essay. Read it again before anyone types here.
+        if (answer.writer && saver.settled && answer.revision > revision.current) return await overtake();
         setWriter(answer.writer);
         setClosing(answer.quitting);
         if (answer.quitting && saver.dirty && (await saver.flush())) return await report();
       } catch {
         // Saving reports its own failure. The next report tries again.
       }
-      if (!ended) timer = setTimeout(() => void report(), PRESENCE_MS);
+      if (!ended && mine === turn) timer = setTimeout(() => void report(), PRESENCE_MS);
     };
     void report();
     const hide = () => {
@@ -300,7 +331,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         });
       }
     };
-  }, [loaded.id, payload, accept, current, restored]);
+  }, [loaded.id, payload, accept, current, restored, waiting, overtake]);
 
   // Counting and checking read the whole essay, so they wait for a pause.
   const review = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -476,12 +507,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       setWriter(true);
       return;
     }
-    if (saver.dirty) {
-      await saver.stop();
-      handedOver.current = true;
-      keep(essay.id, { title: open.current.title, document: current(), revision: revision.current });
-    }
-    await onReload();
+    await overtake();
   };
   const shown: SaveState = problem && status !== "saved" ? "failed" : status;
   const retry = async () => {
@@ -532,27 +558,27 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         {restored && status !== "saved" && (
           <Message tone="warn">This text was not saved when you left. It is open here again.</Message>
         )}
-        {overtaken && (
-          <Message tone="warn">
+        {overtaken.map((text, index) => (
+          <Message key={index} tone="warn">
             <p>
               A newer version was saved while this tab held text that was not. The newer version is open here.
               Your unsaved text stays in this tab until you decide.
             </p>
             <div className="row">
-              <Button onClick={() => void downloadEssay(overtaken.title, overtaken.document).then(setNotice)}>
+              <Button onClick={() => void downloadEssay(text.title, text.document).then(setNotice)}>
                 Download the unsaved text
               </Button>
               <Button
                 onClick={() => {
-                  forget(essay.id);
-                  setOvertaken(null);
+                  discardOvertaken(essay.id, text);
+                  setOvertaken(overtakenText(essay.id));
                 }}
               >
                 Discard it
               </Button>
             </div>
           </Message>
-        )}
+        ))}
         {!writer && (
           <Message tone="warn">
             <p>Another tab is writing this essay, so this one is for reading.</p>

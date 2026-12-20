@@ -1,15 +1,22 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getStorageCheck, saveStorageCheck } from "@/features/storage-check/server/storage-check";
 import { openLibrary } from "@/server/db/library";
-import { image } from "@/server/db/schema";
+import { essayImage, image } from "@/server/db/schema";
 import { FIXTURE_VERSION, fixtureId, resetProfile, seed } from "@/server/fixtures/fixtures";
 import { App } from "@/server/platform/app";
 import { lockProfile } from "@/server/platform/lock";
 import { openProfile, profileRoot } from "@/server/platform/profile";
 import { Sessions } from "@/server/platform/session";
 import { cloneLibrary } from "@/server/snapshot/clone";
-import { openTestApp, removeTemporaryRoots, LAUNCHER_KEY, temporaryRoot } from "./support/library";
+import {
+  browserFor,
+  openTestApp,
+  removeTemporaryRoots,
+  LAUNCHER_KEY,
+  temporaryRoot,
+} from "./support/library";
 
 afterEach(removeTemporaryRoots);
 
@@ -66,6 +73,58 @@ describe("LOCAL-04 private snapshot", () => {
     expect(getStorageCheck(copy)?.marker).toBe("copy edit");
     expect(getStorageCheck(original)?.marker).toBe("original edit");
     expect(fs.readFileSync(path.join(original.profile.assets, "a.bin"), "utf8")).toBe("asset bytes");
+    copy.close();
+    original.close();
+  });
+});
+
+describe("LOCAL-04 private snapshot with writing", () => {
+  it("copies essays, citations and images, then keeps edits separate", async () => {
+    const app = openTestApp();
+    seed(app);
+    const browse = browserFor(app);
+    const { id } = (await browse("POST", "/essays", { title: "Trust" })).body;
+    const cited = await browse("POST", `/essays/${id}/citations`, {
+      noteId: fixtureId("quote"),
+      label: "gate",
+    });
+    expect(cited.status).toBe(200);
+    fs.writeFileSync(path.join(app.profile.assets, "gate-00000000.png"), "pixels");
+    app.db
+      .insert(image)
+      .values({
+        fileName: "gate-00000000.png",
+        ownerId: app.ownerId,
+        width: 1,
+        height: 1,
+        bytes: 6,
+        createdAt: app.timestamp(),
+      })
+      .run();
+    app.db.insert(essayImage).values({ essayId: id, fileName: "gate-00000000.png" }).run();
+    const write = (target: typeof browse, baseRevision: number, text: string) =>
+      target("PUT", `/essays/${id}`, {
+        operationId: randomUUID(),
+        tab: "tab-first",
+        title: "Trust",
+        baseRevision,
+        document: { v: 1, mode: "source", content: text },
+      });
+    await write(browse, 1, "Shared ![gate](images/gate-00000000.png)");
+    const before = (await browse("GET", `/essays/${id}`)).body;
+    app.close();
+
+    const destination = path.join(temporaryRoot(), "snapshot");
+    expect(await cloneLibrary({ source: app.root, destination, replace: false })).toMatchObject({
+      assets: 1,
+    });
+    const copy = openSnapshot(destination);
+    const original = openTestApp(app.root);
+    const [inCopy, inOriginal] = [browserFor(copy), browserFor(original)];
+    expect((await inCopy("GET", `/essays/${id}`)).body).toEqual(before);
+    expect((await write(inCopy, 2, "Copy only")).status).toBe(200);
+    expect((await inOriginal("GET", `/essays/${id}`)).body).toEqual(before);
+    expect((await inOriginal("GET", "/images/gate-00000000.png")).status).toBe(200);
     copy.close();
     original.close();
   });
