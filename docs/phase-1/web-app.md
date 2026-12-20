@@ -1,6 +1,6 @@
 # Web application backlog
 
-Start with [P1A-001](stage-1a.md#a-project-and-checks). Use the rows below to implement one observable outcome at a time. All rows are planned. Record the ID, state and evidence in the [handoff](stage-1a.md#evidence-and-handoff). A browser task does not close its parent until the remaining installer, storage and review checks pass.
+Each row is one observable outcome. The [stage handoffs](README.md#stage-handoff) say which are done. Record the ID, state and evidence in the [handoff](stage-1a.md#evidence-and-handoff). A browser task does not close its parent until the remaining installer, storage and review checks pass.
 
 The [phase plan](README.md#implementation-backlog) sets dependencies between stages. Within a stage follow table order unless independent work is identified. The case IDs refer to the [automation plan](../test-suites/automation.md). Run the applicable parts as each control appears and repeat those parts at stage exit. Carry deferred assertions forward to the [named later stages](stage-1a.md#what-carries-forward). For example, 1B checks ED-06 formatting and sidebar state, and 1D adds backlink navigation. Verify the full local release in 1H. Treat [creative experiments](variety.md) as proposals.
 

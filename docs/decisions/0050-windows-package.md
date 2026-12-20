@@ -14,7 +14,7 @@ Write the launcher in C# and compile it with the .NET Framework compiler include
 - Prefer one port and choose another when it is taken. Open a page only after the server proves its identity.
 - Tie the server to the launcher, so ending the launcher cannot leave a hidden server.
 - Before replacing files, setup asks the running copy to quit. It stops if writing is unsaved.
-- Install each version in its own folder and replace the launcher last. An interrupted upgrade leaves the earlier version able to start. Remove it once the new one is in place.
+- Install each version in its own folder and replace the launcher last. An interrupted upgrade leaves the earlier version able to start. Remove it once the new one is in place. If the new version cannot upgrade the library, it leaves the library unchanged and asks the reader to install the version they used before.
 - Uninstalling keeps the library.
 - **Check for updates** explains how to install a newer version. It makes no network request.
 
@@ -36,4 +36,4 @@ The installer is unsigned, so Windows will warn readers until the project has a 
 
 ## Verification
 
-`npm run package:test` installs a separate test application and runs DESK-01, DESK-02 and LOCAL-03. It leaves the installed copy alone. The run covers a busy port, a second start, a forced stop, an upgrade while running, an interrupted upgrade and removal. A clean Windows computer and keyboard use of the real tray still [need a person](../phase-1/stage-1a.md#results-so-far).
+`npm run package:test` installs a separate test application and runs DESK-01, DESK-02 and LOCAL-03. It leaves the installed copy alone. The run covers a busy port, a second start, a forced stop, an upgrade while running, an interrupted upgrade, a return to the earlier version and removal. The [reader journey](../phase-1/examples.md), worlds and recovery checks also run on the installed files. A clean Windows computer and keyboard use of the real tray still [need a person](../phase-1/stage-1a.md#results-so-far).

@@ -19,7 +19,7 @@ Use synthetic books until the maintainer approves the [stored records](../decisi
 | C03 | Verified | `anchor.test.ts`, LIB-03 and HL-01 cover tags, highlights chosen by keyboard, corrections and confirming a highlight's place. |
 | C04, C05 | Verified | `imports.test.ts` covers damaged files, limits, cancelling, interruption and stale approval. A preview and import of 3,000 synthetic rows took about 10 seconds on the development computer. |
 | C06, C06a | Verified | A later export asks about values both sides changed. Old and undated files ask about every change. |
-| C06b | Verified | Discoveries can be revealed one at a time or together, and wait until then. Their art arrives in 1G. |
+| C06b | Verified | Discoveries can be revealed one at a time or together, and wait until then. Their art arrived in [1G](stage-1g.md). |
 | C07 | Verified | An essay shows each chosen or cited book once. First start and finish are recorded once. |
 | C08 | Verified | Notes move to Trash, return with their links or are deleted. The guided example saves nothing. LOCAL-04 repeats with a library and an open import. |
 

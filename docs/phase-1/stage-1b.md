@@ -1,6 +1,6 @@
 # Stage 1B handoff
 
-A writer can start an essay, format it or edit its Markdown, quit, reopen it offline and download it. The stage is **In progress**. Finish the open work below before starting [1C](web-app.md#1c-library-and-imports).
+A writer can start an essay, format it or edit its Markdown, quit, reopen it offline and download it. The stage is **In progress**. Later stages are built on it. The [current handoff](README.md#stage-handoff) lists them.
 
 ## Continue from here
 

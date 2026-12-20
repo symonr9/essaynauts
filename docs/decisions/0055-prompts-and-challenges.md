@@ -34,7 +34,7 @@ Scope covers choosing and saving prompts, the prompt kept with an essay and the 
 | P2 | Disclosure. A prompt still shows a Quote that was moved to Trash or deleted. | 20 | The Quote is read again each time. The page forgets it when the reader leaves. | PRM-02 in `prompts.test.ts` and `prompts.spec.ts` |
 | P3 | Tampering. A challenge changes the draft. | 22 | A reflection is a separate record with no way to write to an essay | CHAL-01 in `prompts.spec.ts` |
 | P4 | Repudiation. A reader cannot tell what a past judgment rested on. | 18 | The claim, question, date and exact words are kept together | CHAL-01 in `prompts.spec.ts` and WIKI-03 in `connections.test.ts` |
-| P5 | Denial of service. A large library makes each prompt slow or holds up a save. | 10 | Quotes are counted and drawn without reading their words, then at most 12 are read. Only the last step writes. | None yet. 1H measures the populated library. |
+| P5 | Denial of service. A large library makes each prompt slow or holds up a save. | 10 | Quotes are counted and drawn without reading their words, then at most 12 are read. Only the last step writes. | [1H](../phase-1/stage-1h.md#large-library) measures this with 2,000 Quotes. |
 
 ## Limits
 

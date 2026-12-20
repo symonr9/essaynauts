@@ -6,7 +6,7 @@ A reader can visit a world for each book, watch it change as they read, find pla
 
 1. Check out `feat/phase-1` and run `npm ci`. Verify the [commit guard](../git-safety.md).
 2. Run `npx playwright install chromium` on a new machine, then `npm run verify`.
-3. Take the first open row below, then continue with [1H](README.md#release-checklist). Commit and push after each logical piece.
+3. Take the first open row below, then continue with [1H](stage-1h.md). Commit and push after each logical piece.
 
 ## State of each task
 
@@ -21,7 +21,7 @@ A reader can visit a world for each book, watch it change as they read, find pla
 | G04, G05, G05a | Verified | BW-04, BW-07, BW-08 and BW-14 in `worlds.test.ts` and `worlds.spec.ts` |
 | G06, G06a, G06b, G06c | Verified | BW-09, BW-16 and BW-17 in the three files |
 | G07, G07a, G07b, G07c, G07d | Needs human | BW-05, BW-18 and BW-19 pass in `worlds.spec.ts`. Try the pages with a screen reader. |
-| G08 | Verified | BW-06 in `worlds.spec.ts` and TRASH-02 in `worlds.test.ts` |
+| G08 | Verified | BW-06 in `worlds.spec.ts`, TRASH-02 in `worlds.test.ts` and LOCAL-04 in `snapshot.test.ts` |
 
 Separate code, security, interface and test reviews found no way to reach another reader's records, and nothing that loses a discovery. Their main findings are fixed, and each has a check:
 
@@ -35,7 +35,6 @@ Separate code, security, interface and test reviews found no way to reach anothe
 Also open for the stage:
 
 - **Maintainer:** approve the saved recipes and the new tables before using them with a real library. Review [Decision 0056](../decisions/0056-drawn-worlds.md).
-- **1H:** measure the map and typing with 500 books and 10,000 essays.
 
 ## Run the blind review
 

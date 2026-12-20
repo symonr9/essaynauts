@@ -67,4 +67,4 @@ The [Fauna interaction study](../phase-1/variety.md#how-many-interactions-should
 
 ## Verification
 
-Use [BW-04 and BW-09 through BW-22](../test-suites/05-book-worlds.md), [TRASH-02](../test-suites/07-files-and-privacy.md#local-trash) and [SCALE-03](../test-suites/10-scalability.md). Compare [worked examples](../phase-1/variety.md) without disclosing tiers to reviewers. These checks are planned.
+Use [BW-04 and BW-09 through BW-22](../test-suites/05-book-worlds.md), [TRASH-02](../test-suites/07-files-and-privacy.md#local-trash) and [SCALE-03](../test-suites/10-scalability.md). Compare [worked examples](../phase-1/variety.md) without disclosing tiers to reviewers. [Stage 1G](../phase-1/stage-1g.md#state-of-each-task) records the results. The comparison by reviewers is still open.

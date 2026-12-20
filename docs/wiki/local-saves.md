@@ -26,6 +26,10 @@ For example, after a confirmed edit, quit the local server, clear browser data a
 
 Yes, as a future option. The editor and writing rules can be shared. A hosted edition would need authenticated access, a PostgreSQL adapter and its own migrations. Installing a hosted build would not transfer a local library or provide offline sync.
 
+## What if a reply is lost?
+
+The page repeats the same request with the same identity, and the server recognizes it. One book stays one book. If another program has taken Essaynauts' port, the tab [checks first](../decisions/0049-local-session.md#when-another-program-takes-the-port) and sends nothing. `tests/browser/recovery.spec.ts` covers both.
+
 ## Evidence and status
 
-[Decision 0001](../decisions/0001-local-saves.md) sets the requirement. [ED-01, W-01 and W-02](../test-suites/01-private-writing.md#first-milestone-smoke-test) have automated checks in `tests/browser/writing.spec.ts` and `tests/unit/essays.test.ts`. The citation part of ED-01 is still open. [Decision 0034](../decisions/0034-local-desktop.md) requires reopening the installed application independently of browser data. [Decision 0037](../decisions/0037-local-nextjs-sqlite.md) selects the local stack. LOCAL-01 and LOCAL-02 cover access and migration failures. Recheck this page if the storage engine, hosting plan or save acknowledgment changes. See the [current results](../phase-1/stage-1b.md#state-of-each-task).
+[Decision 0001](../decisions/0001-local-saves.md) sets the requirement. [ED-01, W-01 and W-02](../test-suites/01-private-writing.md#first-milestone-smoke-test) have automated checks in `tests/browser/writing.spec.ts` and `tests/unit/essays.test.ts`. `tests/browser/writing-tools.spec.ts` covers its citation. [Decision 0034](../decisions/0034-local-desktop.md) requires reopening the installed application independently of browser data. [Decision 0037](../decisions/0037-local-nextjs-sqlite.md) selects the local stack. LOCAL-01 and LOCAL-02 cover access and migration failures. Recheck this page if the storage engine, hosting plan or save acknowledgment changes. See the [current results](../phase-1/stage-1b.md#state-of-each-task).

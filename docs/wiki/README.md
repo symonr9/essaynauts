@@ -22,7 +22,7 @@ No. The words come from a WordNet file on your device, and a lookup is never rec
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. The records and choices work on synthetic files, and the artwork is still planned. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
 
 ### Do two readers get the same planet?
 
@@ -46,7 +46,7 @@ Yes. [Reading milestones](../decisions/0044-living-worlds.md) change the scenery
 
 ### How can I tell whether a discovery is unusual?
 
-After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. The locked silhouette keeps the surprise. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. [BW-13 and BW-18](../test-suites/05-book-worlds.md) are planned checks.
+After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. The locked silhouette keeps the surprise. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. BW-13 in `tests/unit/worlds-art.test.ts` and BW-18 in `tests/browser/worlds.spec.ts` check this.
 
 ### Will the map move while I write?
 
@@ -64,7 +64,7 @@ No. [Writing invitations](../decisions/0043-writing-invitations.md) include offl
 
 ### Where should an implementation start?
 
-Start at [P1A-001](../phase-1/stage-1a.md#a-project-and-checks). Choose the matching [web task](../phase-1/web-app.md) and use the [crew](../phase-1/stage-1a.md#when-to-use-the-agent-crew) for focused independent questions. A route calls a feature operation in the [modular monolith](../architecture.md#module-boundaries). Shared controls follow the [approved prototype style](../decisions/0041-prototype-and-components.md). The [definition of done](../phase-1/stage-1a.md#definition-of-done) explains what evidence to keep. All foundation work is planned.
+Open the [stage status](../phase-1/README.md#stage-handoff) and take the first open item. Choose the matching [web task](../phase-1/web-app.md) and use the [crew](../phase-1/stage-1a.md#when-to-use-the-agent-crew) for focused independent questions. A route calls a feature operation in the [modular monolith](../architecture.md#module-boundaries). Shared controls follow the [approved prototype style](../decisions/0041-prototype-and-components.md). The [definition of done](../phase-1/stage-1a.md#definition-of-done) explains what evidence to keep.
 
 ### Does an essay need artwork before it can be saved?
 
@@ -72,13 +72,13 @@ No. The essay is saved first and its picture is made afterward. If the picture f
 
 ### Can I switch between the installed app and my development build?
 
-The [planned Windows launcher](../decisions/0038-browser-launcher.md) opens Essaynauts in your default browser. Closing the tab leaves the installed server running. Use **Open Essaynauts** to return or **Quit Essaynauts** to stop it from the tray.
+The [Windows launcher](../decisions/0038-browser-launcher.md) opens Essaynauts in your default browser. Closing the tab leaves the installed server running. Use **Open Essaynauts** to return or **Quit Essaynauts** to stop it from the tray.
 
 Yes. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two tabs using the same installed server still show one build. To compare different builds, check the development profile label.
 
 ### Can I try a change on a copy of my library?
 
-The [planned clone workflow](../development.md#reproduce-an-issue-with-your-library) gives you a private snapshot alongside your ordinary development library. For example, rename a book in the snapshot and reopen the installed app. The original title should remain. New personal edits reach development only when you explicitly clone again. Keep snapshots private and use synthetic profiles for tests and demos. [LOCAL-03 through LOCAL-05](../test-suites/01-private-writing.md) are planned checks. Revisit this answer if profile ownership or refresh behavior changes.
+The [clone workflow](../development.md#reproduce-an-issue-with-your-library) gives you a private snapshot alongside your ordinary development library. For example, rename a book in the snapshot and reopen the installed app. The original title should remain. New personal edits reach development only when you explicitly clone again. Keep snapshots private and use synthetic profiles for tests and demos. `tests/unit/profiles.test.ts` and `tests/unit/snapshot.test.ts` check this with synthetic libraries. Revisit this answer if profile ownership or refresh behavior changes.
 
 ### Can I personalize a reviewer without sharing the name?
 

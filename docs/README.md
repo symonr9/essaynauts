@@ -1,12 +1,12 @@
 # Essaynauts documentation
 
-For an overview of the planned reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
+For an overview of the reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
 
 See [Windows startup and shutdown](architecture.md#windows-startup-and-shutdown), [the local stack decision](decisions/0037-local-nextjs-sqlite.md) and [how local storage works](wiki/local-saves.md). See the [development profiles and snapshot workflow](development.md#development-profiles). Start implementation with the [Phase 1 contract and backlog](phase-1/README.md) and [offline reader journey](phase-1/examples.md).
 
 See [Tiptap and editable Markdown](decisions/0045-tiptap.md), [Phase 2 templates](decisions/0046-essay-templates.md) and [implementation checkpoints](phase-1/README.md#agent-authority).
 
-See the [current handoff](phase-1/stage-1g.md), [1F results](phase-1/stage-1f.md), [1E results](phase-1/stage-1e.md), [1D results](phase-1/stage-1d.md), [1C results](phase-1/stage-1c.md), [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md), [generation study](phase-1/generation.md), [pixel renderer evaluation](phase-1/renderer-evaluation.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
+See the [current handoff](phase-1/stage-1h.md), [1G results](phase-1/stage-1g.md), [1F results](phase-1/stage-1f.md), [1E results](phase-1/stage-1e.md), [1D results](phase-1/stage-1d.md), [1C results](phase-1/stage-1c.md), [1B results](phase-1/stage-1b.md), [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md), [generation study](phase-1/generation.md), [pixel renderer evaluation](phase-1/renderer-evaluation.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
 
 See [evolving planets, interacting specimens and rarity](decisions/0044-living-worlds.md), [personal worlds and Fauna unlocks](decisions/0042-personal-worlds.md) and [model-free writing invitations](decisions/0043-writing-invitations.md).
 
@@ -37,7 +37,7 @@ What happens if a writer closes the editor immediately after seeing **Saved on t
 2. Check the [private writing scenarios](test-suites/01-private-writing.md#first-milestone-smoke-test). **ED-01** follows a draft through offline editing and export. **W-01** checks what survives a restart. **W-02** covers a failed write and the writer’s ability to export unsaved text.
 3. Find those IDs in the [automation plan](test-suites/automation.md#private-writing-and-offline-use). It specifies how to tell the latest edit from an older copy and which results to compare.
 
-Some of these checks run today. See the [stage 1A results](phase-1/stage-1a.md#results-so-far).
+These checks run today. See the [stage 1B results](phase-1/stage-1b.md#state-of-each-task).
 
 ## Explore the design
 

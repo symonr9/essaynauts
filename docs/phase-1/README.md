@@ -2,7 +2,7 @@
 
 A reader can install Essaynauts offline, bring in a book, save evidence, write an essay from a question, find it again and keep a discovery. The first editor milestone proves saving and export. Phase 1 covers the full journey.
 
-To continue current work, open the [Stage 1G handoff](stage-1g.md). The order began at [P1A-001](stage-1a.md#a-project-and-checks). Use the [web application tasks](web-app.md) for the individual changes and [agent crew guidance](stage-1a.md#when-to-use-the-agent-crew) for focused help. Apply the [definition of done](stage-1a.md#definition-of-done) throughout 1A through 1H.
+To continue current work, open the [Stage 1H handoff](stage-1h.md). The order began at [P1A-001](stage-1a.md#a-project-and-checks). Use the [web application tasks](web-app.md) for the individual changes and [agent crew guidance](stage-1a.md#when-to-use-the-agent-crew) for focused help. Apply the [definition of done](stage-1a.md#definition-of-done) throughout 1A through 1H.
 
 ## Scope and authority
 
@@ -70,7 +70,7 @@ Use disposable synthetic profiles for the 1A migration experiment. Bring the dur
 
 ## Decisions before implementation
 
-The foundation can start at [P1A-001](stage-1a.md#a-project-and-checks) once the maintainer authorizes implementation. The following questions remain open. Record the answer in the owning decision before relying on it. Continue unrelated tasks while a question is open.
+The foundation can start at [P1A-001](stage-1a.md#a-project-and-checks) once the maintainer authorizes implementation. The maintainer has not settled these questions. Some have an answer in use with synthetic data, awaiting approval: [counting](stage-1b.md), a [wrong imported finish](../decisions/0052-library-records.md) and [binding a creature to a book](../decisions/0056-drawn-worlds.md#discoveries). Record the answer in the owning decision.
 
 | When | Reader decision | Proposed starting point |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ Internal recovery points share the device's failure risks. Reader-managed librar
 | 1E | Needs human | The sidebar works and its automated checks pass. Approve the word source and try it with a screen reader and a touch screen. See the [handoff](stage-1e.md). |
 | 1F | Needs human | Prompts and challenges work and their automated checks pass. Readers must judge whether the prompts feel different. See the [handoff](stage-1f.md). |
 | 1G | Needs human | Worlds, discoveries and the Field Journal work and their automated checks pass. Approve the saved recipes, run the blind review and try the pages with a screen reader. See the [handoff](stage-1g.md). |
-| 1H | Planned | Confirm platforms, viewports and [benchmark conditions](../decisions/0016-performance-budgets.md). |
+| 1H | Needs human | The package, the installed journey and the large library pass on a development computer. People still need to try a clean computer. See the [handoff](stage-1h.md). |
 
 For each stage record status, baseline and candidate, dependencies, accepted decisions, open questions, changed files, failing reproduction, passing checks, fixture version, build and platform, manual observations, skipped checks and next task. Follow [AGENTS.md](../../AGENTS.md) for independent phase and final reviews. Review installer, local file, import, renderer and optional model boundaries as they change. Keep sensitive data out of evidence.
 

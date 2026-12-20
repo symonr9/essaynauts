@@ -21,6 +21,7 @@ To run the production build from the checkout, use `npm run build` and then `npm
 | `npm test` | Runs unit and integration tests against temporary SQLite files. |
 | `npm run test:browser` | Drives the production build in Chromium. Run `npm run build` first. Set `ALL_BROWSERS=1` after installing Firefox and WebKit for Playwright. |
 | `npm run verify` | Runs formatting, lint, types, tests, the build and the browser checks. It stops at the first failure. |
+| `npm run test:scale` | Fills a disposable library with 500 books and 10,000 essays and [measures it](test-suites/10-scalability.md#measure-a-large-library). Run `npm run build` first. |
 | `npm run format` | Formats application code. |
 
 The [stage 1A backlog](phase-1/stage-1a.md) defines what a finished task needs. [Docker is optional](decisions/0011-optional-docker.md).
@@ -66,9 +67,9 @@ Each profile has its own folder, session and port. Only the installed applicatio
 | Personal | Installed shortcut | Your library in `%LOCALAPPDATA%\Essaynauts\library`. |
 | Development | `npm run dev` | A scratch library that stays between runs. |
 | Personal snapshot | `npm run dev:snapshot` | The last private copy of your library. |
-| Demo | `npm run dev:demo` | Synthetic books and writing. |
+| Demo | `npm run dev:demo` | A few synthetic books, Quotes and essays. |
 | Empty | `npm run dev:empty` | A new library each time, for trying the welcome pages. |
-| Large library | `npm run dev:large` | Synthetic load. It grows to 500 books and 10,000 essays as those features arrive. |
+| Large library | `npm run dev:large` | 500 synthetic books and 10,000 essays. The first start takes several minutes. |
 | Test | Test runner | A temporary folder for each test. |
 
 Development libraries are in `%LOCALAPPDATA%\Essaynauts Development`. Clear a synthetic one with `npm run profile -- reset demo` and fill it again with `npm run profile -- seed demo`. Reset refuses the personal library and the snapshot.
@@ -149,6 +150,6 @@ Keep recurring answers short. Use the original contracts and test cases in indep
 
 ## Review the first editor milestone
 
-The first acceptance test will use a sample book and passage. Write a paragraph, disconnect, edit again, and wait for local confirmation. Reopen the draft offline and compare the exported Markdown with the final text. Repeat with a failed write to check that the writer can still export unsaved text.
+Use a sample book and passage. Write a paragraph, disconnect, edit again, and wait for local confirmation. Reopen the draft offline and compare the exported Markdown with the final text. Repeat with a failed write to check that the writer can still export unsaved text.
 
 See the [first milestone smoke test](test-suites/01-private-writing.md#first-milestone-smoke-test) for the full procedure.

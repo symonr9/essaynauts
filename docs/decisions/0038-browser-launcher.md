@@ -35,4 +35,4 @@ A dedicated desktop window would give more control over closing and focus. A ter
 
 ## Verification
 
-Run [DESK-01, DESK-02, LOCAL-01 and LOCAL-03](../test-suites/01-private-writing.md) on clean Windows. Repeat shutdown with W-02 after editing exists. Check keyboard access to each tray action. Record installer, browser and observed results. These are planned checks.
+Run [DESK-01, DESK-02, LOCAL-01 and LOCAL-03](../test-suites/01-private-writing.md) on clean Windows. Repeat shutdown with W-02 after editing exists. Check keyboard access to each tray action. Record installer, browser and observed results. [Stage 1A](../phase-1/stage-1a.md#results-so-far) records what has run. Clean Windows is still open.

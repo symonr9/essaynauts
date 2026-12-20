@@ -2,7 +2,7 @@
 
 A reader with years of notes should be able to open a draft, keep typing, and export it while a large import runs. Start by testing a single large library. Then add concurrent readers and background work to find where they compete for resources.
 
-**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below include [Phase 1 planning targets](decisions/0016-performance-budgets.md) and additional experiments. They do not set account limits or release requirements.
+**Status** Proposed design and test plan. The application has one measured library on [one development computer](phase-1/stage-1h.md#large-library). The figures below include [Phase 1 planning targets](decisions/0016-performance-budgets.md) and additional experiments. They do not set account limits or release requirements.
 
 ## What grows
 

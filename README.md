@@ -2,13 +2,13 @@
 
 Essaynauts is an open-source writing application for readers who want to turn their notes and saved passages into essays. Its goal is to help readers think critically, test their arguments against what they’ve read and develop their own judgment over time.
 
-**In development.** [Phase 1](docs/phase-1/README.md) is an offline desktop product starting on Windows. [Next.js runs locally with SQLite and Drizzle](docs/decisions/0037-local-nextjs-sqlite.md). The first editor milestone is a private editor that saves drafts on the device, reopens them offline, and exports Markdown. The [local foundation](docs/phase-1/stage-1a.md#results-so-far) runs today. Follow the [development guide](docs/development.md#start-the-application) to try it.
+**In development.** [Phase 1](docs/phase-1/README.md) is an offline desktop product starting on Windows. [Next.js runs locally with SQLite and Drizzle](docs/decisions/0037-local-nextjs-sqlite.md). The first editor milestone is a private editor that saves drafts on the device, reopens them offline, and exports Markdown. The whole reader journey now runs from a checkout. The [stage status](docs/phase-1/README.md#stage-handoff) lists what people still need to check before a release. Follow the [development guide](docs/development.md#start-the-application) to try it.
 
 In v1, connect [Notes and Essays](docs/decisions/0032-notes-and-essays.md) around a subject, follow backlinks and compare dated reflections. In [Book Worlds](docs/decisions/0033-flora-and-fauna.md), reading adds Flora and each essay starts with a silhouette. [Unlock its Fauna](docs/decisions/0042-personal-worlds.md) at your writing minimum, even before marking the essay complete.
 
 ## From reading to writing
 
-Suppose you’re comparing loyalty in two novels. You remember a character breaking a promise to protect a friend, but you can’t recall the exact words. The writing sidebar is designed to find the passage you saved, even if it never mentions loyalty. You could then check the wording, confirm the edition and page, and cite it in your draft.
+Suppose you’re comparing loyalty in two novels. You remember a character breaking a promise to protect a friend, but you can’t recall the exact words. The writing sidebar finds the passage by any words you remember or through the subjects you linked to it. You can then check the wording, confirm the edition and page, and cite it in your draft.
 
 1. **Build a library.** Add books individually or import a Goodreads CSV. Save quotations, [highlight a sentence in a scanned paragraph](docs/ai/README.md), and keep your own observations alongside the source.
 2. **Find a starting point.** Start with a blank page or try an [offline question or writing exercise](docs/decisions/0043-writing-invitations.md). Inspect the selected titles or saved passages behind the invitation.
@@ -18,7 +18,7 @@ Suppose you’re comparing loyalty in two novels. You remember a character break
 
 ## Book Worlds and the Field Journal
 
-Book Worlds is a planned way to explore your library as a map, a grid, or a set of cards. On the map, each book appears as a planet. Books in a series orbit the same star in volume order.
+Book Worlds lets you explore your library as a map, a grid, cards or a list. On the map, each book appears as a planet. Books in a series orbit the same star in volume order.
 
 Each reader discovers a different planet shaped by the book. Its [landscape changes as you read](docs/decisions/0044-living-worlds.md). A flower you discovered earlier might become a shelter for a creature you meet while writing. The Field Journal gives you a private place to record observations. A collapsible header above each draft shows the planets for the books you’re writing about.
 
