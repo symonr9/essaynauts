@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Message, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import {
   displayTitle,
@@ -60,6 +61,7 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   const [mini, setMini] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const start = async () => {
+    setError(null);
     try {
       const essay = await api<Essay>("POST", "/essays", { type: type || null, mini });
       router.push(`/essays/${essay.id}`);
@@ -68,7 +70,14 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
     }
   };
   return (
-    <Dialog title="New essay" open={open} onClose={onClose}>
+    <Dialog
+      title="New essay"
+      open={open}
+      onClose={() => {
+        setError(null);
+        onClose();
+      }}
+    >
       <fieldset className="stack-tight">
         <legend className="visually-hidden">Essay type</legend>
         {[{ value: "", label: "No type", example: "Begin with an empty page." }, ...ESSAY_TYPES].map(
@@ -114,13 +123,24 @@ function EssayList({ view }: { view: EssayView }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<EssaySummary[] | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  /** Read the list again and move focus to whatever took the removed essay's place. */
+  const reload = async (position: number) => {
+    await page.reload();
+    rescueFocus(() => {
+      const rows = list.current?.querySelectorAll("li") ?? [];
+      const row = rows[Math.min(position, rows.length - 1)];
+      return row?.querySelector<HTMLElement>("a, button") ?? list.current;
+    });
+  };
   const move = async (essay: EssaySummary, name: string, done: string) => {
     setError(null);
     setNotice(null);
+    const position = page.data?.essays.findIndex((item) => item.id === essay.id) ?? 0;
     try {
       await api("POST", `/essays/${essay.id}/move/${name}`);
       setNotice(`${displayTitle(essay.title)} ${done}`);
-      await page.reload();
+      await reload(position);
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -149,8 +169,12 @@ function EssayList({ view }: { view: EssayView }) {
       {notice && <Message tone="good">{notice}</Message>}
       <Loaded resource={page} what="essays">
         {({ essays, next }) => (
-          <>
-            {essays.length === 0 && <p className="empty quiet">{EMPTY[view]}</p>}
+          <div ref={list} tabIndex={-1} className="stack focus-target">
+            {essays.length === 0 && (
+              <p className="empty quiet">
+                {after.length ? "Nothing is left on this page. Choose Newer to go back." : EMPTY[view]}
+              </p>
+            )}
             {view === "trash" && essays.length > 0 && (
               <div>
                 <Button kind="danger" onClick={() => setRemoving(essays)}>
@@ -188,16 +212,22 @@ function EssayList({ view }: { view: EssayView }) {
               {after.length > 0 && <Button onClick={() => setAfter(after.slice(0, -1))}>Newer</Button>}
               {next && <Button onClick={() => setAfter([...after, next])}>Older</Button>}
             </div>
-          </>
+          </div>
         )}
       </Loaded>
       <DeleteDialog
         essays={removing}
         onClose={() => setRemoving(null)}
-        onDone={async (count) => {
+        onDone={async (count, pendingImages) => {
+          const position = page.data?.essays.findIndex((item) => item.id === removing?.[0]?.id) ?? 0;
           setRemoving(null);
-          setNotice(`${count} ${count === 1 ? "essay was" : "essays were"} deleted.`);
-          await page.reload();
+          const done = `${count} ${count === 1 ? "essay was" : "essays were"} deleted.`;
+          setNotice(
+            pendingImages
+              ? `${done} Another program is using an image from it. Essaynauts will remove that file at the next start.`
+              : done,
+          );
+          await reload(position);
         }}
       />
     </>
@@ -207,7 +237,7 @@ function EssayList({ view }: { view: EssayView }) {
 interface DeleteProps {
   essays: EssaySummary[] | null;
   onClose: () => void;
-  onDone: (count: number) => Promise<void>;
+  onDone: (count: number, pendingImages: number) => Promise<void>;
 }
 
 function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
@@ -215,18 +245,23 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
   const [error, setError] = useState<string | null>(null);
   const creatures = (essays ?? []).filter((essay) => essay.unlocked);
   const undecided = creatures.some((essay) => keep[essay.id] === undefined);
+  const close = () => {
+    setError(null);
+    setKeep({});
+    onClose();
+  };
   const remove = async () => {
     setError(null);
     try {
       const items = essays!.map(({ id }) => ({ id, keepCreature: keep[id] ?? false }));
-      await api("POST", "/trash/delete", { items });
-      await onDone(items.length);
+      const { pendingImages } = await api<{ pendingImages: number }>("POST", "/trash/delete", { items });
+      await onDone(items.length, pendingImages);
     } catch (reason) {
       setError(messageOf(reason));
     }
   };
   return (
-    <Dialog title="Delete forever" open={essays !== null} onClose={onClose}>
+    <Dialog title="Delete forever" open={essays !== null} onClose={close}>
       <p>
         This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
         uses. Files you downloaded, and library copies made before an upgrade, are not changed.
@@ -257,7 +292,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
       {undecided && <p className="small quiet">Choose what happens to each Fauna first.</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={close}>Cancel</Button>
         <Button
           kind="danger"
           aria-disabled={undecided}

@@ -49,6 +49,49 @@ export function checkCitations(doc: DocNode, citations: Citation[]): CitationSta
   return result;
 }
 
+export interface LooseReference {
+  label: string;
+  noteId: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * References whose words come from a saved Quote but are not linked to it, such as after a rename. The words must
+ * appear in the Quote exactly, so a name alone never earns a source.
+ */
+export function findLooseReferences(
+  doc: DocNode,
+  citations: Citation[],
+  quotes: { id: string; text: string }[],
+): LooseReference[] {
+  const linked = new Set(
+    checkCitations(doc, citations)
+      .filter((item) => item.state === "verified")
+      .map((item) => item.label.toLowerCase()),
+  );
+  const found = new Map<string, LooseReference>();
+  walk(doc, (node, parents) => {
+    if (node.type !== "footnoteReference") return;
+    const label = String(node.attrs?.label);
+    const words = citedText(node, parents);
+    if (!words || linked.has(label.toLowerCase()) || found.has(label.toLowerCase())) return;
+    for (const { id: noteId, text } of quotes) {
+      const whole = normal(text) === words;
+      const start = whole ? 0 : text.indexOf(words);
+      if (start < 0) continue;
+      found.set(label.toLowerCase(), {
+        label,
+        noteId,
+        start,
+        end: whole ? text.length : start + words.length,
+      });
+      return;
+    }
+  });
+  return [...found.values()];
+}
+
 /** A short readable label that the essay does not use yet. */
 export function freeLabel(title: string, taken: Iterable<string>): string {
   const used = new Set([...taken].map((label) => label.toLowerCase()));

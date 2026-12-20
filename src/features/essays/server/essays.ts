@@ -7,6 +7,7 @@ import { getSettings } from "@/features/settings/server/settings";
 import { effectiveMinimum } from "@/features/settings/shared/settings";
 import type { Db } from "@/server/db/library";
 import {
+  auditEvent,
   book,
   creature,
   essay,
@@ -42,7 +43,7 @@ import {
   type saveInput,
 } from "../shared/essays";
 import { asDoc } from "../shared/markdown";
-import { removeImageFiles } from "./images";
+import { removeUnusedImages } from "./images";
 
 type Row = typeof essay.$inferSelect;
 
@@ -434,7 +435,7 @@ export async function moveEssay(app: App, id: string, move: Move): Promise<{ pla
 
 /** Remove essays from Trash for good. Every listed essay goes, or none do. */
 export async function deleteEssays(app: App, input: z.output<typeof deleteInput>) {
-  const orphans = await app.write((tx) => {
+  await app.write((tx) => {
     for (const { id, keepCreature } of input.items) {
       const current = find(app, id);
       if (!current.trashedAt) {
@@ -448,21 +449,15 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
       tx.delete(essay)
         .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
         .run();
-      app.audit(tx, "essay.delete", null);
+      // Earlier entries named this essay. Keep what happened and when, without the identity that was removed.
+      tx.update(auditEvent).set({ objectId: null }).where(eq(auditEvent.objectId, id)).run();
+      app.audit(tx, "essay.delete", null, keepCreature && unlocked ? "fauna_kept" : "done");
     }
-    const unused = tx
-      .select({ fileName: image.fileName })
-      .from(image)
-      .leftJoin(essayImage, eq(essayImage.fileName, image.fileName))
-      .where(and(eq(image.ownerId, app.ownerId), isNull(essayImage.essayId)))
-      .all()
-      .map((row) => row.fileName);
-    if (unused.length) tx.delete(image).where(inArray(image.fileName, unused)).run();
-    return unused;
   });
-  removeImageFiles(app, orphans);
+  // The essays are gone from here on, so a file that will not go yet must not look like a failed deletion.
+  const pendingImages = await removeUnusedImages(app).catch(() => 1);
   app.library.forget();
-  return { removed: input.items.length };
+  return { removed: input.items.length, pendingImages };
 }
 
 /** "A. Vale, The Orchard Gate, p. 17." Uses only what the reader recorded. */

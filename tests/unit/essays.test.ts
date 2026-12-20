@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { crc32, deflateSync } from "node:zlib";
+import { cleanImage, tidyImages } from "@/features/essays/server/images";
 import type { Essay } from "@/features/essays/shared/essays";
-import { creature, essay, recoveryPoint } from "@/server/db/schema";
+import { auditEvent, creature, essay, image as imageRow, recoveryPoint } from "@/server/db/schema";
 import { seed } from "@/server/fixtures/fixtures";
 import { browserFor, FakeClock, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
@@ -268,6 +269,71 @@ describe("FILE-01 to FILE-03 images", () => {
   });
 });
 
+describe("FILE-01 hidden details in a JPEG", () => {
+  const segment = (marker: number, body: Buffer) => {
+    const size = Buffer.alloc(2);
+    size.writeUInt16BE(body.length + 2);
+    return Buffer.concat([Buffer.from([0xff, marker]), size, body]);
+  };
+  const frame = segment(0xc2, Buffer.from([8, 0, 2, 0, 3, 1, 1, 0x11, 0]));
+  const hidden = segment(0xe1, Buffer.from("synthetic-location"));
+  const scan = (...pixels: number[]) => [segment(0xda, Buffer.from([1, 1, 0, 0, 0, 0])), Buffer.from(pixels)];
+  const start = Buffer.from([0xff, 0xd8]);
+  const end = Buffer.from([0xff, 0xd9]);
+
+  it("keeps every scan and drops details between scans and after the picture", () => {
+    const pixels = [1, 0xff, 0x00, 2, 0xff, 0xd0, 3];
+    const second = Buffer.concat([start, hidden, frame, ...scan(9), end]);
+    const picture = Buffer.concat([
+      start,
+      hidden,
+      frame,
+      ...scan(...pixels),
+      hidden,
+      ...scan(4, 5),
+      end,
+      second,
+    ]);
+    const clean = cleanImage(picture);
+    expect(clean.bytes.includes("synthetic-location")).toBe(false);
+    expect(clean.bytes).toEqual(Buffer.concat([start, frame, ...scan(...pixels), ...scan(4, 5), end]));
+    expect([clean.width, clean.height]).toEqual([3, 2]);
+  });
+});
+
+describe("TRASH-02 interrupted cleanup", () => {
+  it("reports a locked image honestly and removes it at the next start", async () => {
+    const { id } = await create();
+    const { body } = await browse("POST", `/essays/${id}/images?name=a.png`, png());
+    await browse("POST", `/essays/${id}/move/trash`);
+    const locked = jest.spyOn(fs, "rmSync").mockImplementationOnce(() => {
+      throw Object.assign(new Error("busy"), { code: "EBUSY" });
+    });
+    const reply = await browse("POST", "/trash/delete", { items: [{ id, keepCreature: false }] });
+    locked.mockRestore();
+    expect([reply.status, reply.body]).toEqual([200, { removed: 1, pendingImages: 1 }]);
+    expect((await browse("GET", `/${body.src}`)).status).toBe(404);
+    expect(fs.readdirSync(app.profile.assets)).toHaveLength(1);
+    reopen();
+    await tidyImages(app);
+    expect(fs.readdirSync(app.profile.assets)).toEqual([]);
+    expect(app.db.select().from(imageRow).all()).toEqual([]);
+  });
+
+  it("drops a half-written attachment but keeps a missing one that the essay mentions", async () => {
+    const { id } = await create();
+    const attach = async () =>
+      (await browse("POST", `/essays/${id}/images?name=a.png`, png())).body.src as string;
+    const [mentioned, unfinished, unused] = [await attach(), await attach(), await attach()];
+    await save(id, 1, source(`![a](${mentioned})`));
+    fs.rmSync(path.join(app.profile.assets, mentioned.slice(7)));
+    fs.writeFileSync(path.join(app.profile.assets, unfinished.slice(7)), "half");
+    await tidyImages(app);
+    expect(fs.readdirSync(app.profile.assets)).toEqual([unused.slice(7)]);
+    expect(app.db.select().from(imageRow).all()).toHaveLength(2);
+  });
+});
+
 describe("TRASH-01 and TRASH-02", () => {
   it("archives, trashes and restores without changing the essay", async () => {
     const { id } = await create();
@@ -305,9 +371,18 @@ describe("TRASH-01 and TRASH-02", () => {
     app.faults.abortWrites = true;
     expect((await remove([ids[0]!, true], [ids[1]!, false])).status).toBe(507);
     app.faults.abortWrites = false;
-    expect((await remove([ids[0]!, true], [ids[1]!, false])).body).toEqual({ removed: 2 });
+    expect((await remove([ids[0]!, true], [ids[1]!, false])).body).toEqual({
+      removed: 2,
+      pendingImages: 0,
+    });
     expect((await browse("GET", `/${image.body.src}`)).status).toBe(404);
     expect(fs.readdirSync(app.profile.assets)).toEqual([]);
+    const trail = app.db.select().from(auditEvent).all();
+    expect(trail.some((row) => row.objectId === ids[0] || row.objectId === ids[1])).toBe(false);
+    expect(trail.filter((row) => row.action === "essay.delete").map((row) => row.outcome)).toEqual([
+      "fauna_kept",
+      "done",
+    ]);
     const kept = app.db.select().from(creature).all();
     expect(kept).toHaveLength(2);
     expect(kept.find((row) => row.essayId === null)).toMatchObject({ context: null });

@@ -1,6 +1,8 @@
 "use client";
 
 import { type Editor, useEditorState } from "@tiptap/react";
+import { isTextSelection } from "@tiptap/core";
+import { BubbleMenu } from "@tiptap/react/menus";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button, Dialog, Field } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
@@ -18,9 +20,9 @@ function Bar({ label, children }: { label: string; children: ReactNode }) {
   const items = () => [...(bar.current?.querySelectorAll<HTMLElement>("button, select") ?? [])];
   useEffect(() => {
     const all = items();
-    if (!all.some((item) => item.tabIndex === 0 && item.dataset.stop)) {
-      all.forEach((item, index) => (item.tabIndex = index ? -1 : 0));
-    }
+    // Controls come and go with the selection, so settle on one stop every time.
+    const stop = all.find((item) => item.dataset.stop !== undefined) ?? all[0];
+    for (const item of all) item.tabIndex = item === stop ? 0 : -1;
   });
   const onKeyDown = (event: KeyboardEvent) => {
     const all = items();
@@ -86,13 +88,20 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
   const toggle = (icon: IconName, name: string, key: keyof typeof on, action: () => void) => (
     <Button kind="quiet" icon={icon} iconOnly={name} aria-pressed={Boolean(on[key])} onClick={action} />
   );
+  const usedKeys = useRef(false);
   const setBlock = (value: string) => {
+    // Arrow keys change a closed menu one step at a time, so focus must stay on it until the writer moves on.
+    const run = () => (usedKeys.current ? editor.chain() : editor.chain().focus());
     if (value === "codeBlock") run().setCodeBlock().run();
     else if (value === "paragraph") run().setParagraph().run();
     else
       run()
         .setHeading({ level: Number(value[1]) as 1 })
         .run();
+  };
+  const openLink = () => {
+    setError(null);
+    setPanel({ kind: "link", href: (editor.getAttributes("link").href as string) ?? "" });
   };
   const addFootnote = () => {
     const used = new Set<string>();
@@ -159,6 +168,8 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
       <Bar label="Formatting">
         <select
           aria-label="Text style"
+          onKeyDown={() => (usedKeys.current = true)}
+          onPointerDown={() => (usedKeys.current = false)}
           value={String(on.block)}
           onChange={(event) => setBlock(event.target.value)}
         >
@@ -176,10 +187,7 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
         {toggle("list", "Bulleted list", "bulletList", () => run().toggleBulletList().run())}
         {toggle("ordered", "Numbered list", "orderedList", () => run().toggleOrderedList().run())}
         {toggle("task", "Task list", "taskList", () => run().toggleTaskList().run())}
-        {toggle("link", "Link", "link", () => {
-          setError(null);
-          setPanel({ kind: "link", href: (editor.getAttributes("link").href as string) ?? "" });
-        })}
+        {toggle("link", "Link", "link", openLink)}
         {on.table ? (
           <>
             <Button kind="quiet" onClick={() => run().addRowAfter().run()}>
@@ -210,6 +218,21 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
         <Button kind="quiet" icon="footnote" iconOnly="Footnote" onClick={addFootnote} />
         {children}
       </Bar>
+      <BubbleMenu
+        editor={editor}
+        className="selection-tools"
+        options={{ placement: "bottom" }}
+        shouldShow={({ state }) =>
+          isTextSelection(state.selection) && !state.selection.empty && editor.isEditable
+        }
+      >
+        <Bar label="Selected text">
+          {toggle("bold", "Bold", "bold", () => run().toggleBold().run())}
+          {toggle("italic", "Italic", "italic", () => run().toggleItalic().run())}
+          {toggle("quote", "Block quotation", "blockquote", () => run().toggleBlockquote().run())}
+          {toggle("link", "Link", "link", openLink)}
+        </Bar>
+      </BubbleMenu>
       <Dialog
         title={panel?.kind === "image" ? "Image" : "Link"}
         open={panel !== null}

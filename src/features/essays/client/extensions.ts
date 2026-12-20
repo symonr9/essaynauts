@@ -4,7 +4,7 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
-import { LOCAL_IMAGE } from "../shared/document";
+import { ALIGNMENTS, LOCAL_IMAGE, MAX_SPAN } from "../shared/document";
 import { loadImage } from "./files";
 
 /** Links a writer can keep. Script and data addresses never become clickable. */
@@ -65,7 +65,10 @@ const raw = (name: string, inline: boolean) =>
 const align = {
   align: {
     default: null,
-    parseHTML: (element: HTMLElement) => element.style.textAlign || element.getAttribute("align") || null,
+    parseHTML: (element: HTMLElement) => {
+      const value = (element.style.textAlign || element.getAttribute("align") || "").toLowerCase();
+      return ALIGNMENTS.includes(value) ? value : null;
+    },
     renderHTML: ({ align: value }: Record<string, unknown>) =>
       value ? { style: `text-align: ${String(value)}` } : {},
   },
@@ -156,6 +159,12 @@ export function cleanPaste(html: string): string {
       /^[01]$/.test(size ?? ""),
     );
     if (tiny || !/^https?:/i.test(picture.getAttribute("src") ?? "")) picture.remove();
+  }
+  for (const cell of page.querySelectorAll("td, th")) {
+    for (const name of ["colspan", "rowspan"]) {
+      const span = Number(cell.getAttribute(name) ?? 1);
+      if (!Number.isInteger(span) || span < 1 || span > MAX_SPAN) cell.removeAttribute(name);
+    }
   }
   for (const link of page.querySelectorAll("a[href]")) {
     try {

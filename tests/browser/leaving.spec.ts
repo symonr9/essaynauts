@@ -1,0 +1,130 @@
+import type { Page } from "@playwright/test";
+import { expect, openReady, test, type TestServer } from "./support/app";
+
+// Text must survive an essay closing while its save is late, refused or overtaken by another tab.
+
+const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
+const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+
+/** Start from the list, so Back stays inside the application and skips the link guard. */
+async function write(server: TestServer, page: Page, text: string) {
+  await openReady(server, page, "/essays");
+  await page.getByRole("link", { name: "New essay" }).click();
+  await page.getByLabel("Essay title").fill("Gate");
+  await body(page).click();
+  await page.keyboard.type(text);
+  await saved(page);
+}
+
+test("SAVE-01: going Back during a save keeps what was typed after it", async ({ server, page }) => {
+  await write(server, page, "A");
+  await server.fault("hold");
+  await page.keyboard.type("B");
+  await expect(page.locator(".save-status")).toHaveText("Saving…");
+  await page.keyboard.type("C");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  await page.waitForTimeout(300);
+  await server.fault("clear");
+  await page.getByRole("link", { name: "Gate" }).click();
+  await expect(body(page)).toHaveText("ABC");
+  await saved(page);
+  await page.reload();
+  await expect(body(page)).toHaveText("ABC");
+});
+
+test("DESK-02: Quit waits for text that failed to save before its essay closed", async ({ server, page }) => {
+  await write(server, page, "April");
+  await server.fault("abort");
+  await page.keyboard.type(" May");
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect((await server.control("stop")).status).toBe(409);
+  await server.fault("clear");
+  // The tab keeps trying, so nobody has to find the essay again.
+  await expect.poll(async () => (await server.control("stop")).status, { timeout: 30_000 }).toBe(200);
+  await server.kill();
+  await server.start();
+  await openReady(server, page, "/essays");
+  await page.getByRole("link", { name: "Gate" }).click();
+  await expect(body(page)).toHaveText("April May");
+});
+
+test("SAVE-02: text from a tab that lost its turn never replaces newer text", async ({
+  server,
+  page,
+  context,
+}) => {
+  await write(server, page, "First.");
+  // This tab goes silent with unsaved text, as a sleeping computer would.
+  await page.route("**/api/**", (route) => route.abort());
+  await page.keyboard.type(" Old tab.");
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(second.getByText("Another tab is writing")).toBeVisible();
+  await expect(second.getByText("Another tab is writing")).toBeHidden({ timeout: 15_000 });
+  await body(second).press("Control+End");
+  await second.keyboard.type(" New tab.");
+  await saved(second);
+  await page.unroute("**/api/**");
+  await page.getByRole("button", { name: "Write here instead" }).click();
+  await expect(page.getByText("A newer version was saved")).toBeVisible();
+  await expect(body(page)).toHaveText("First. New tab.");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download the unsaved text" }).click(),
+  ]);
+  const stream = await file.createReadStream();
+  let text = "";
+  for await (const chunk of stream) text += String(chunk);
+  expect(text).toContain("First. Old tab.");
+  await page.getByRole("button", { name: "Discard it" }).click();
+  await page.reload();
+  await expect(body(page)).toHaveText("First. New tab.");
+});
+
+test("SAVE-02: a reading tab cannot change the essay", async ({ server, page, context }) => {
+  await write(server, page, "First.");
+  const second = await context.newPage();
+  const writes: string[] = [];
+  second.on("request", (request) => {
+    if (["PUT", "PATCH"].includes(request.method())) writes.push(request.method());
+  });
+  await second.goto(page.url());
+  await expect(second.getByText("Another tab is writing")).toBeVisible();
+  await second.getByRole("button", { name: "Edit Markdown" }).click({ force: true });
+  await second.getByRole("tab", { name: "This essay" }).click();
+  await second.getByRole("button", { name: "Set a 500-word target" }).click({ force: true });
+  await second.waitForTimeout(800);
+  await expect(second.getByLabel("Essay text in Markdown")).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test("ED-07: a lost reply to Mark complete can be retried and writing continues", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/essays/new");
+  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  const source = page.getByLabel("Essay text in Markdown");
+  await source.fill("gate ".repeat(500));
+  await saved(page);
+  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.route("**/api/essays/*", async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByRole("button", { name: "Mark complete" }).click();
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await page.unroute("**/api/essays/*");
+  await page.getByRole("button", { name: "Retry" }).click();
+  await saved(page);
+  await expect(page.getByRole("button", { name: "Return to Draft" })).toBeVisible();
+  await source.press("Control+End");
+  await page.keyboard.type("more");
+  await saved(page);
+});

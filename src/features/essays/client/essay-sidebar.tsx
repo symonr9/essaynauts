@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { messageOf } from "@/ui/api";
 import { Button, Message, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
-import type { CitationState } from "../shared/citations";
+import type { CitationState, LooseReference } from "../shared/citations";
 import { type Essay, ESSAY_TYPES, type QuoteSummary } from "../shared/essays";
 
 interface SidebarProps {
@@ -14,6 +15,8 @@ interface SidebarProps {
   citations: CitationState[];
   readOnly: boolean;
   onCite: (quote: QuoteSummary) => Promise<void>;
+  findLoose: (quotes: QuoteSummary[]) => LooseReference[];
+  onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
 }
@@ -21,6 +24,7 @@ interface SidebarProps {
 export function EssaySidebar(props: SidebarProps) {
   const [tab, setTab] = useState<"sources" | "essay">("sources");
   const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const message = useRef<HTMLDivElement>(null);
   const attempt = async (work: () => Promise<void>, done?: string) => {
     setNotice(null);
     try {
@@ -29,6 +33,7 @@ export function EssaySidebar(props: SidebarProps) {
     } catch (error) {
       setNotice({ tone: "bad", text: messageOf(error) });
     }
+    rescueFocus(() => message.current);
   };
   return (
     <aside className="panel stack essay-sidebar" aria-label="Writing sidebar">
@@ -41,7 +46,9 @@ export function EssaySidebar(props: SidebarProps) {
           { value: "essay", label: "This essay" },
         ]}
       >
-        {notice && <Message tone={notice.tone}>{notice.text}</Message>}
+        <div ref={message} tabIndex={-1} className="focus-target">
+          {notice && <Message tone={notice.tone}>{notice.text}</Message>}
+        </div>
         {tab === "sources" ? (
           <Sources {...props} attempt={attempt} />
         ) : (
@@ -54,8 +61,10 @@ export function EssaySidebar(props: SidebarProps) {
 
 type Attempt = (work: () => Promise<void>, done?: string) => Promise<void>;
 
-function Sources({ citations, readOnly, onCite, attempt }: SidebarProps & { attempt: Attempt }) {
+function Sources(props: SidebarProps & { attempt: Attempt }) {
+  const { citations, readOnly, onCite, findLoose, onRelink, attempt } = props;
   const quotes = useResource<{ quotes: QuoteSummary[] }>("/quotes");
+  const loose = quotes.data ? findLoose(quotes.data.quotes) : [];
   return (
     <>
       {citations.length > 0 && (
@@ -71,6 +80,33 @@ function Sources({ citations, readOnly, onCite, attempt }: SidebarProps & { atte
                     The essay no longer quotes the saved words: <q>{citation.text}</q>
                   </p>
                 )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {loose.length > 0 && (
+        <section className="stack-tight" aria-label="Quotations without a source link">
+          <h2 className="small">Not linked to a source</h2>
+          <ul className="stack-tight">
+            {loose.map((reference) => (
+              <li key={reference.label} className="card small">
+                <p>
+                  The words at [{reference.label}] match a saved Quote:{" "}
+                  <q>{quotes.data!.quotes.find((quote) => quote.id === reference.noteId)?.text}</q>
+                </p>
+                <div>
+                  <Button
+                    icon="link"
+                    aria-label={`Link ${reference.label} to its source`}
+                    aria-disabled={readOnly}
+                    onClick={() =>
+                      !readOnly && void attempt(() => onRelink(reference), "Linked to its source.")
+                    }
+                  >
+                    Link to its source
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

@@ -20,6 +20,7 @@ export class SaveQueue<Payload> {
   private savedEdit = 0;
   private firstUnsaved: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private stopped = false;
   private running: Promise<boolean> | null = null;
   /** Repeat exactly this after an uncertain failure, so the server can recognize a save it already stored. */
   private uncertain: { payload: Payload; edit: number } | null = null;
@@ -39,6 +40,7 @@ export class SaveQueue<Payload> {
 
   private schedule(): void {
     clearTimeout(this.timer);
+    if (this.stopped) return;
     const { idle = 400, longest = 2000 } = this.options;
     const left = (this.firstUnsaved ?? Date.now()) + longest - Date.now();
     this.timer = setTimeout(() => void this.flush(), Math.max(0, Math.min(idle, left)));
@@ -49,6 +51,7 @@ export class SaveQueue<Payload> {
     clearTimeout(this.timer);
     while (this.running) await this.running;
     while (this.dirty) {
+      if (this.stopped) return false;
       this.running = this.attempt();
       const saved = await this.running;
       this.running = null;
@@ -74,7 +77,10 @@ export class SaveQueue<Payload> {
     return true;
   }
 
-  stop(): void {
+  /** Start no more saves, and wait for one that is already running. */
+  async stop(): Promise<void> {
+    this.stopped = true;
     clearTimeout(this.timer);
+    while (this.running) await this.running;
   }
 }

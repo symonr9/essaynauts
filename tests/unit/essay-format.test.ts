@@ -1,4 +1,10 @@
-import { checkCitations, type Citation, citationBlocks, freeLabel } from "@/features/essays/shared/citations";
+import {
+  checkCitations,
+  type Citation,
+  citationBlocks,
+  findLooseReferences,
+  freeLabel,
+} from "@/features/essays/shared/citations";
 import {
   countWords,
   type DocNode,
@@ -232,5 +238,22 @@ describe("ED-08 citations", () => {
 
   it("finds attachments in unfinished source", () => {
     expect(imageNames({ v: 1, mode: "source", content: "![a](images/gate-1.png" })).toEqual(["gate-1.png"]);
+  });
+});
+
+describe("ED-08 finding the source of a renamed reference", () => {
+  const quotes = [{ id: "quote", text: "I left the gate open." }];
+  const loose = (source: string) => findLooseReferences(fromSource(source).doc, [], quotes);
+
+  it("offers a source only when the words match exactly", () => {
+    expect(loose("> I left the gate open.[^renamed]\n\n[^renamed]: Vale.")).toEqual([
+      { label: "renamed", noteId: "quote", start: 0, end: 21 },
+    ]);
+    expect(loose("She wrote “the gate”.[^part]\n\n[^part]: Vale.")).toEqual([]);
+    expect(loose("She wrote “the gate”[^part].\n\n[^part]: Vale.")).toEqual([
+      { label: "part", noteId: "quote", start: 7, end: 15 },
+    ]);
+    expect(loose("> I shut the gate.[^renamed]\n\n[^renamed]: Vale.")).toEqual([]);
+    expect(loose("My own thought.[^1]\n\n[^1]: Mine.")).toEqual([]);
   });
 });

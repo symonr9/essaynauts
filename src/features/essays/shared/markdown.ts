@@ -9,7 +9,7 @@ import { gfmFootnote } from "micromark-extension-gfm-footnote";
 import { gfmStrikethrough } from "micromark-extension-gfm-strikethrough";
 import { gfmTable } from "micromark-extension-gfm-table";
 import { gfmTaskListItem } from "micromark-extension-gfm-task-list-item";
-import { type DocNode, type EssayDocument, plainText, walk } from "./document";
+import { type DocNode, type EssayDocument, isEssayDocument, MAX_SPAN, plainText, walk } from "./document";
 
 // Visual to Markdown
 
@@ -81,7 +81,9 @@ function tableToMdast(node: DocNode): Table {
     // Markdown has no merged cells. Keep the text in the first one and leave the others empty.
     (row.content ?? []).flatMap((cell) => [
       cell,
-      ...Array.from({ length: Number(cell.attrs?.colspan ?? 1) - 1 }, (): DocNode => ({ type: "tableCell" })),
+      ...Array.from({ length: Math.min(Number(cell.attrs?.colspan) || 1, MAX_SPAN) - 1 }, (): DocNode => ({
+        type: "tableCell",
+      })),
     ]),
   );
   const align = (rows[0] ?? []).map(
@@ -171,13 +173,16 @@ export function toMarkdown(doc: DocNode): string {
 
 /** Something a writer should know before leaving the current view. */
 export interface ConversionIssue {
-  kind: "unfinished" | "changes";
+  /** A blocked document cannot be shown in the other view at all. */
+  kind: "unfinished" | "changes" | "blocked";
   message: string;
 }
 
 interface Context {
   source: string;
   definitions: Map<string, Definition>;
+  /** Definitions that some link or image uses. The rest have no visual form. */
+  used: Set<string>;
   issues: ConversionIssue[];
 }
 
@@ -207,12 +212,14 @@ function inlineToDoc(nodes: Nodes[], context: Context, inCell = false): DocNode[
         return link(node.url, node.title);
       case "linkReference": {
         const target = context.definitions.get(node.identifier);
+        context.used.add(node.identifier);
         return target ? link(target.url, target.title) : children();
       }
       case "image":
         return image(node.url, node.alt, node.title);
       case "imageReference": {
         const target = context.definitions.get(node.identifier);
+        context.used.add(node.identifier);
         return target ? image(target.url, node.alt, target.title) : [];
       }
       case "break":
@@ -285,6 +292,12 @@ function blocksToDoc(nodes: Nodes[], context: Context): DocNode[] {
         ];
       }
       case "table":
+        if (node.children.some((row) => row.children.length > node.children[0]!.children.length)) {
+          context.issues.push({
+            kind: "changes",
+            message: "A table row has more cells than its heading row. The extra cells will be removed.",
+          });
+        }
         return [
           {
             type: "table",
@@ -367,13 +380,27 @@ export function fromSource(source: string): { doc: DocNode; issues: ConversionIs
       gfmFootnoteFromMarkdown(),
     ],
   });
-  const context: Context = { source, definitions: new Map(), issues: [] };
-  for (const node of tree.children) {
-    if (node.type === "definition" && !context.definitions.has(node.identifier)) {
-      context.definitions.set(node.identifier, node);
-    }
-  }
+  const context: Context = { source, definitions: new Map(), used: new Set(), issues: [] };
+  const collect = (node: Nodes) => {
+    if (node.type === "definition") {
+      if (!context.definitions.has(node.identifier)) context.definitions.set(node.identifier, node);
+      else {
+        context.issues.push({
+          kind: "changes",
+          message: `The address [${node.label ?? node.identifier}] is written twice. Only the first will be kept.`,
+        });
+      }
+    } else if ("children" in node) node.children.forEach(collect);
+  };
+  collect(tree);
   const content = blocksToDoc(tree.children, context);
+  for (const [identifier, { label }] of context.definitions) {
+    if (context.used.has(identifier)) continue;
+    context.issues.push({
+      kind: "changes",
+      message: `Nothing links to the address [${label ?? identifier}], so it will be removed.`,
+    });
+  }
   const doc: DocNode = { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
   const labels = new Map<string, number>();
   walk(doc, (node) => {
@@ -382,7 +409,7 @@ export function fromSource(source: string): { doc: DocNode; issues: ConversionIs
       labels.set(label, (labels.get(label) ?? 0) + 1);
     }
     if (node.type !== "text" || node.marks?.some((mark) => mark.type === "code")) return;
-    for (const match of node.text!.matchAll(/(?<!\\)\[\^([^\]\s]+)\]/g)) {
+    for (const match of node.text!.matchAll(/(?<!\\)\[\^([^[\]\s]+)\]/g)) {
       context.issues.push({ kind: "unfinished", message: `Footnote ${match[1]} has no text yet.` });
     }
   });
@@ -401,6 +428,22 @@ export interface Switched {
   issues: ConversionIssue[];
 }
 
+const TOO_DEEP: ConversionIssue = {
+  kind: "blocked",
+  message: "This text is nested too deeply to show visually. It stays safe as Markdown.",
+};
+
+/** Text nested beyond what can be read keeps its words, so saving and counting still work. */
+function readSource(source: string): { doc: DocNode; issues: ConversionIssue[] } {
+  try {
+    return fromSource(source);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    const content = [{ type: "paragraph", content: [{ type: "text", text: source }] }];
+    return { doc: { type: "doc", content }, issues: [TOO_DEEP] };
+  }
+}
+
 export function switchMode(document: EssayDocument): Switched {
   if (document.mode === "visual") {
     const content = toMarkdown(document.content);
@@ -410,15 +453,17 @@ export function switchMode(document: EssayDocument): Switched {
       issues: exact ? [] : [{ kind: "changes", message: "Some formatting has no exact Markdown form." }],
     };
   }
-  const { doc, issues } = fromSource(document.content);
+  const { doc, issues } = readSource(document.content);
+  const visual: EssayDocument = { v: 1, mode: "visual", content: doc };
+  if (issues.includes(TOO_DEEP) || !isEssayDocument(visual)) return { document, issues: [TOO_DEEP] };
   if (!issues.length && !sameContent(fromSource(toMarkdown(doc)).doc, doc)) {
     issues.push({ kind: "changes", message: "Some Markdown will be rewritten in an equivalent form." });
   }
-  return { document: { v: 1, mode: "visual", content: doc }, issues };
+  return { document: visual, issues };
 }
 
 export const asDoc = (document: EssayDocument): DocNode =>
-  document.mode === "visual" ? document.content : fromSource(document.content).doc;
+  document.mode === "visual" ? document.content : readSource(document.content).doc;
 
 /** Readable Markdown for a download. Source mode gives back exactly what the writer typed. */
 export function exportMarkdown(title: string, document: EssayDocument): string {

@@ -672,9 +672,6 @@
     }
   }
   .toolbar {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     gap: var(--gap-1);
@@ -691,6 +688,30 @@
       color: var(--ink);
       box-shadow: inset 0 0 0 2px var(--accent);
     }
+  }
+  /* A short window needs its height for the text, so the toolbar scrolls away there. */
+  @media (min-height: 32rem) {
+    .toolbar[aria-label="Formatting"] {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+    }
+  }
+  .selection-tools {
+    z-index: 3;
+  }
+  .save-problem {
+    position: sticky;
+    inset-block-end: var(--gap-3);
+    z-index: 3;
+  }
+  .focus-target:focus {
+    outline: none;
+  }
+  .toolbar[aria-label="Selected text"] {
+    padding: var(--gap-1);
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
   }
   .essay-text {
     position: relative;

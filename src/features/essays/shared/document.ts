@@ -47,10 +47,26 @@ export const emptyDocument = (): EssayDocument => ({
   content: { type: "doc", content: [{ type: "paragraph" }] },
 });
 
+export const ALIGNMENTS = ["left", "center", "right"];
+/** More merged cells than any readable table needs, and few enough to copy safely. */
+export const MAX_SPAN = 100;
+
+/** Values that reach a style or a loop must be ones this application could have written. */
+function hasSafeAttributes({ attrs }: DocNode): boolean {
+  if (!attrs) return true;
+  const { align, colspan, rowspan } = attrs;
+  const isSpan = (value: unknown) =>
+    value === undefined ||
+    value === null ||
+    (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MAX_SPAN);
+  const isAligned = align === undefined || align === null || ALIGNMENTS.includes(align as string);
+  return isAligned && isSpan(colspan) && isSpan(rowspan);
+}
+
 function isNode(value: unknown, depth = 0): value is DocNode {
   if (depth > MAX_DEPTH || typeof value !== "object" || value === null) return false;
   const node = value as DocNode;
-  if (!NODES.has(node.type)) return false;
+  if (!NODES.has(node.type) || !hasSafeAttributes(node)) return false;
   if (node.type === "text" && typeof node.text !== "string") return false;
   if (node.marks && !(Array.isArray(node.marks) && node.marks.every((mark) => MARKS.has(mark?.type)))) {
     return false;

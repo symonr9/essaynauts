@@ -2,6 +2,10 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { getStartup } = await import("./server/platform/app");
-    getStartup();
+    const startup = getStartup();
+    if (startup.status !== "ready") return;
+    const { tidyImages } = await import("./features/essays/server/images");
+    // This is cleanup only. If it fails, the library still opens and the next start tries again.
+    await tidyImages(startup.app).catch(() => {});
   }
 }

@@ -15,6 +15,8 @@ interface ButtonProps extends ComponentProps<"button"> {
 }
 
 export function Button({ kind, icon, iconOnly, busy, children, className, ...props }: ButtonProps) {
+  // An unavailable button keeps its place in the tab order and does nothing.
+  const unavailable = busy || props["aria-disabled"] === true || undefined;
   return (
     <button
       type="button"
@@ -24,8 +26,8 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
       title={iconOnly ?? props.title}
-      aria-disabled={busy || props["aria-disabled"]}
-      onClick={busy ? (event) => event.preventDefault() : props.onClick}
+      aria-disabled={unavailable}
+      onClick={unavailable ? (event) => event.preventDefault() : props.onClick}
     >
       {icon && <Icon name={icon} />}
       {children}

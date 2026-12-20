@@ -8,25 +8,26 @@ import { Button, Dialog, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { guardLeaving } from "@/ui/leave-guard";
 import { Loaded } from "@/ui/loaded";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import {
   checkCitations,
   type Citation,
   citationBlocks,
   type CitationState,
+  findLooseReferences,
   freeLabel,
+  type LooseReference,
 } from "../shared/citations";
 import { countWords, type DocNode, type EssayDocument, walk } from "../shared/document";
 import { displayTitle, type Essay, type Presence, type QuoteSummary, type SaveInput } from "../shared/essays";
 import { asDoc, type Switched, switchMode, toMarkdown } from "../shared/markdown";
 import { EssaySidebar } from "./essay-sidebar";
+import { finishSaving, forget, keep, type Unsaved, waitingText } from "./closed-essays";
 import { cleanPaste, essayExtensions } from "./extensions";
 import { attachImage, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar } from "./toolbar";
-
-/** Text that could not be saved before its page closed. It waits here until the essay opens again. */
-const unsaved = new Map<string, { title: string; document: EssayDocument }>();
 
 /** One name per browser tab, so reopening an essay here never looks like a second writer. */
 const TAB = globalThis.crypto?.randomUUID?.() ?? "unnamed-tab";
@@ -34,6 +35,8 @@ const TAB = globalThis.crypto?.randomUUID?.() ?? "unnamed-tab";
 const mounted = new Map<string, number>();
 
 const PRESENCE_MS = 2000;
+/** The reply was lost, so the save may have been stored. */
+const isUncertain = (error: unknown) => error instanceof ApiError && error.status === 0;
 const MARKER = "\uE000";
 
 interface Saved {
@@ -45,10 +48,25 @@ interface Saved {
 }
 
 export function EssayEditor({ id }: { id: string }) {
+  const [opened, setOpened] = useState<{ waiting: Unsaved | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Finish or collect an earlier save before reading the essay, so the revision read here is the last one.
+    void waitingText(id).then((waiting) => live && setOpened({ waiting }));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return opened && <OpenedEssay id={id} first={opened.waiting} />;
+}
+
+function OpenedEssay({ id, first }: { id: string; first: Unsaved | null }) {
   const essay = useResource<Essay>(`/essays/${id}`);
   const [version, setVersion] = useState(0);
+  const [waiting, setWaiting] = useState(first);
   const reload = async () => {
     await essay.reload();
+    setWaiting(await waitingText(id));
     setVersion((current) => current + 1);
   };
   return (
@@ -59,6 +77,7 @@ export function EssayEditor({ id }: { id: string }) {
             key={`${data.id}-${version}`}
             essay={data}
             initial={data.content.document}
+            waiting={waiting}
             onReload={reload}
           />
         ) : (
@@ -131,16 +150,21 @@ const STATUS: Record<SaveState, string> = {
 interface WorkspaceProps {
   essay: Essay;
   initial: EssayDocument;
+  waiting: Unsaved | null;
   onReload: () => Promise<void>;
 }
 
-function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
+function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps) {
   const [essay, setEssay] = useState(loaded);
-  const [restored] = useState(() => unsaved.get(loaded.id));
+  // Continue text that was never saved only if nothing newer was saved since. Otherwise offer it separately.
+  const [restored] = useState(() => (waiting?.revision === loaded.revision ? waiting : null));
+  const [overtaken, setOvertaken] = useState(() => (restored ? null : waiting));
   const [title, setTitle] = useState(restored?.title ?? loaded.title);
   const [document_, setDocument] = useState<EssayDocument>(restored?.document ?? initial);
   const [editor, setEditor] = useState<Editor | null>(null);
-  const [status, setStatus] = useState<{ state: SaveState; error?: string }>({ state: "saved" });
+  const [status, setStatus] = useState<SaveState>("saved");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [recovered, setRecovered] = useState(false);
   const [writer, setWriter] = useState(true);
   const [closing, setClosing] = useState(false);
   const [words, setWords] = useState(loaded.wordCount);
@@ -156,6 +180,7 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
   const caret = useRef<number | null>(null);
   const open = useRef({ title, document: document_, editor });
   const queue = useRef<SaveQueue<SaveInput> | null>(null);
+  const handedOver = useRef(false);
   const readOnly = !writer || closing;
 
   /** The open text right now, including edits that React has not rendered. */
@@ -165,6 +190,8 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
       ? { v: 1, mode: "visual", content: live.getJSON() as DocNode }
       : last;
   }, []);
+  const action = useRef<SaveInput["action"]>(undefined);
+  const refusal = useRef<unknown>(null);
   const payload = useCallback(
     (): SaveInput => ({
       operationId: crypto.randomUUID(),
@@ -173,12 +200,14 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
       title: open.current.title,
       document: current(),
       converting: converting.current,
+      action: action.current,
     }),
     [current],
   );
   const accept = useCallback((saved: Saved) => {
     revision.current = saved.revision;
     converting.current = false;
+    action.current = undefined;
     setWords(saved.wordCount);
     setEssay((before) => ({ ...before, ...saved }));
   }, []);
@@ -194,12 +223,29 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
     const text = open.current;
     const saver = new SaveQueue<SaveInput>({
       read: payload,
-      send: async (input) => accept(await api<Saved>("PUT", path, input)),
-      onState: (state, error) => setStatus({ state, error: error ? messageOf(error) : undefined }),
-      isUncertain: (error) => error instanceof ApiError && error.status === 0,
+      send: async (input) => {
+        try {
+          accept(await api<Saved>("PUT", path, input));
+        } catch (error) {
+          refusal.current = error;
+          // A refused unlock or completion must not hold back the next save of the text.
+          if (!isUncertain(error)) action.current = undefined;
+          throw error;
+        }
+      },
+      onState: (state, error) => {
+        setStatus(state);
+        // The problem stays visible through later attempts, so it does not flicker while the writer types.
+        if (state === "failed") setProblem(messageOf(error));
+        if (state === "saved") setProblem(null);
+      },
+      isUncertain,
     });
     queue.current = saver;
-    if (restored) saver.changed();
+    if (restored) {
+      forget(loaded.id);
+      saver.changed();
+    }
     let ended = false;
     let timer: ReturnType<typeof setTimeout>;
     const report = async (take = false): Promise<void> => {
@@ -239,12 +285,20 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
       window.removeEventListener("beforeunload", warn);
       window.removeEventListener("pagehide", release);
       mounted.set(loaded.id, mounted.get(loaded.id)! - 1);
-      const last = saver.dirty ? { title: text.title, document: current() } : null;
-      if (last) unsaved.set(loaded.id, last);
-      void saver.flush().then((saved) => {
-        if (saved && unsaved.get(loaded.id) === last) unsaved.delete(loaded.id);
+      // The visual editor is about to be destroyed. Keep its text where a late save will read it.
+      text.document = current();
+      text.editor = null;
+      const onSaved = () => {
         if (!mounted.get(loaded.id)) release();
-      });
+      };
+      if (!saver.dirty) setTimeout(onSaved, 0);
+      else if (!handedOver.current) {
+        finishSaving(loaded.id, saver, {
+          read: () => ({ title: text.title, document: text.document, revision: revision.current }),
+          onWaiting: () => apiBeacon(`${path}/presence`, { tab: TAB, dirty: true }),
+          onSaved,
+        });
+      }
     };
   }, [loaded.id, payload, accept, current, restored]);
 
@@ -296,7 +350,7 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
   }, [document_, editor]);
 
   const askSwitch = async () => {
-    if (!(await queue.current!.flush())) return;
+    if (readOnly || !(await queue.current!.flush())) return;
     const next = switchMode(current());
     if (next.issues.length) setSwitching(next);
     else applySwitch(next);
@@ -372,6 +426,17 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
     const { quote: block, entry } = citationBlocks(citation.text, citation.label, citation.source);
     insert(block, toMarkdown({ type: "doc", content: [block] }), entry);
   };
+  const relink = async ({ label, noteId, start, end }: LooseReference) => {
+    const citation = await api<Citation>("POST", `/essays/${essay.id}/citations`, {
+      noteId,
+      label,
+      start,
+      end,
+      relink: true,
+    });
+    citations.current = [...citations.current.filter((item) => item.id !== citation.id), citation];
+    setChecked(checkCitations(asDoc(current()), citations.current));
+  };
   const attach = async (file: File) => {
     try {
       return (await attachImage(essay.id, file)).src;
@@ -380,10 +445,16 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
       return null;
     }
   };
-  const act = async (action: "unlock" | "complete" | "draft") => {
-    if (!(await queue.current!.flush()))
-      throw new ApiError("unsaved", 0, "Save your text first, then retry.");
-    accept(await api<Saved>("PUT", `/essays/${essay.id}`, { ...payload(), action }));
+  const act = async (wanted: "unlock" | "complete" | "draft") => {
+    const saver = queue.current!;
+    if (!(await saver.flush())) throw new ApiError("unsaved", 0, "Save your text first, then retry.");
+    // The request goes through the queue, so a lost reply is repeated and recognized like any other save.
+    action.current = wanted;
+    saver.changed();
+    if (await saver.flush()) return;
+    const reason = refusal.current;
+    if (!isUncertain(reason)) await saver.flush();
+    throw reason;
   };
   const setup = async (change: { type?: string | null; mini?: boolean; sidebarOpen?: boolean }) => {
     const next = await api<Partial<Essay>>("PATCH", `/essays/${essay.id}`, change);
@@ -395,8 +466,28 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
       dirty: false,
       take: true,
     }).catch(() => null);
-    if (!answer?.writer) setNotice("The other tab still has unsaved text. Return to it to finish saving.");
-    else await onReload();
+    if (!answer?.writer) {
+      setNotice("The other tab still has unsaved text. Return to it to finish saving.");
+      return;
+    }
+    const saver = queue.current!;
+    // Nothing else was saved meanwhile, so this tab can simply continue.
+    if (saver.dirty && (await saver.flush())) {
+      setWriter(true);
+      return;
+    }
+    if (saver.dirty) {
+      await saver.stop();
+      handedOver.current = true;
+      keep(essay.id, { title: open.current.title, document: current(), revision: revision.current });
+    }
+    await onReload();
+  };
+  const shown: SaveState = problem && status !== "saved" ? "failed" : status;
+  const retry = async () => {
+    if (!(await queue.current!.flush())) return;
+    setRecovered(true);
+    rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source"));
   };
   const download = async () => setNotice(await downloadEssay(open.current.title, current()));
 
@@ -405,9 +496,13 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
       <div className="stack essay-main">
         <div className="row row-between">
           <h1 className="visually-hidden">{displayTitle(title)}</h1>
-          <span className="save-status" data-state={status.state} role="status">
-            <Icon name={status.state === "failed" ? "warn" : status.state === "saved" ? "check" : "info"} />
-            {STATUS[status.state]}
+          <span className="save-status" data-state={shown}>
+            <Icon name={shown === "failed" ? "warn" : shown === "saved" ? "check" : "info"} />
+            {STATUS[shown]}
+          </span>
+          {/* Every autosave would be too much to hear. Announce only that a problem is over. */}
+          <span className="visually-hidden" role="status">
+            {recovered && !problem ? "Your text is saved again." : ""}
           </span>
           <div className="row">
             <Button onClick={() => void askSwitch()} aria-disabled={readOnly}>
@@ -417,30 +512,46 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
             <Button icon="download" onClick={() => void download()}>
               Download
             </Button>
-            <Button icon="focus" aria-pressed={focus} onClick={() => setFocus(!focus)}>
+            <Button icon="focus" onClick={() => setFocus(!focus)}>
               {focus ? "Leave focus" : "Focus"}
             </Button>
-            <Button
-              icon="panel"
-              iconOnly={essay.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-              aria-expanded={essay.sidebarOpen}
-              onClick={() =>
-                void setup({ sidebarOpen: !essay.sidebarOpen }).catch((error) => setNotice(messageOf(error)))
-              }
-            />
+            {!focus && (
+              <Button
+                icon="panel"
+                iconOnly={essay.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+                aria-expanded={essay.sidebarOpen}
+                onClick={() =>
+                  void setup({ sidebarOpen: !essay.sidebarOpen }).catch((error) =>
+                    setNotice(messageOf(error)),
+                  )
+                }
+              />
+            )}
           </div>
         </div>
-        {status.state === "failed" && (
-          <Message tone="bad">
-            <p>{status.error} This tab still has your text.</p>
+        {restored && status !== "saved" && (
+          <Message tone="warn">This text was not saved when you left. It is open here again.</Message>
+        )}
+        {overtaken && (
+          <Message tone="warn">
+            <p>
+              A newer version was saved while this tab held text that was not. The newer version is open here.
+              Your unsaved text stays in this tab until you decide.
+            </p>
             <div className="row">
-              <Button onClick={() => void queue.current?.flush()}>Retry</Button>
-              <Button onClick={() => void download()}>Download this text</Button>
+              <Button onClick={() => void downloadEssay(overtaken.title, overtaken.document).then(setNotice)}>
+                Download the unsaved text
+              </Button>
+              <Button
+                onClick={() => {
+                  forget(essay.id);
+                  setOvertaken(null);
+                }}
+              >
+                Discard it
+              </Button>
             </div>
           </Message>
-        )}
-        {restored && status.state !== "saved" && (
-          <Message tone="warn">This text was not saved when you left. It is open here again.</Message>
         )}
         {!writer && (
           <Message tone="warn">
@@ -493,6 +604,17 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
             {words} {words === 1 ? "word" : "words"}
           </p>
         </section>
+        {problem && (
+          <div className="save-problem">
+            <Message tone="bad">
+              <p>{problem} This tab still has your text.</p>
+              <div className="row">
+                <Button onClick={() => void retry()}>Retry</Button>
+                <Button onClick={() => void download()}>Download this text</Button>
+              </div>
+            </Message>
+          </div>
+        )}
       </div>
       {essay.sidebarOpen && (
         <EssaySidebar
@@ -501,6 +623,8 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
           citations={checked}
           readOnly={readOnly}
           onCite={cite}
+          findLoose={(quotes) => findLooseReferences(asDoc(current()), citations.current, quotes)}
+          onRelink={relink}
           onChange={setup}
           onAction={act}
         />
@@ -516,7 +640,9 @@ function Workspace({ essay: loaded, initial, onReload }: WorkspaceProps) {
           <Button kind="primary" onClick={() => setSwitching(null)}>
             Stay here
           </Button>
-          <Button onClick={() => switching && applySwitch(switching)}>Switch anyway</Button>
+          {!switching?.issues.some((issue) => issue.kind === "blocked") && (
+            <Button onClick={() => switching && applySwitch(switching)}>Switch anyway</Button>
+          )}
           <Button onClick={() => void download()}>Download</Button>
         </div>
       </Dialog>
@@ -575,6 +701,9 @@ function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach }:
         "aria-label": preview ? "Preview" : "Essay text",
         dir: "auto",
       },
+      // Keep the caret clear of the toolbar that stays at the top.
+      scrollThreshold: { top: 96, right: 0, bottom: 96, left: 0 },
+      scrollMargin: { top: 112, right: 5, bottom: 112, left: 5 },
       transformPastedHTML: cleanPaste,
       handlePaste: (_, event) => attachFiles(event.clipboardData?.files),
       handleDrop: (_, event) => attachFiles((event as DragEvent).dataTransfer?.files),

@@ -174,7 +174,8 @@ test("AUTO-06 and ED-08: pasted pages keep structure and lose scripts and tracke
     data.setData(
       "text/html",
       `<h2>Títle</h2><p onclick="x()">שלום <b>bold</b> <a href="https://example.test/a?utm_source=x&id=1">link</a></p>
-       <script>window.ran = true</script><img src="https://example.test/pixel.gif" width="1" height="1">`,
+       <script>window.ran = true</script><img src="https://example.test/pixel.gif" width="1" height="1">
+       <table><tr><td align="left;position:fixed;inset:0" colspan="5000000">cell</td></tr></table>`,
     );
     const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
     // Firefox ignores clipboard data given to the constructor.
@@ -183,6 +184,7 @@ test("AUTO-06 and ED-08: pasted pages keep structure and lose scripts and tracke
   });
   await saved(page);
   await expect(body(page).getByRole("heading", { name: "Títle" })).toBeVisible();
+  await expect(body(page).locator("td")).toHaveCSS("position", "static");
   await saved(page);
   const { text } = await downloaded(page);
   expect(text).toContain("## Títle");

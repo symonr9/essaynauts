@@ -1,5 +1,5 @@
 import { type BrowserContext, expect, type Page, test as base } from "@playwright/test";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
@@ -47,6 +47,20 @@ export class TestServer {
     child.stdout.on("data", (chunk) => (this.output += chunk));
     child.stderr.on("data", (chunk) => (this.output += chunk));
     return waitReady(this.client, () => child.exitCode === null);
+  }
+
+  /** Add the synthetic book and Quote. Call this while the server is stopped. */
+  seed() {
+    const tsx = path.resolve("node_modules/tsx/dist/cli.mjs");
+    const run = spawnSync(
+      process.execPath,
+      [tsx, "--conditions=react-server", "scripts/library.ts", "seed", "test"],
+      {
+        env: { ...process.env, ESSAYNAUTS_TEST_ROOT: this.root, ESSAYNAUTS_INSTALLED: "" },
+        encoding: "utf8",
+      },
+    );
+    if (run.status !== 0) throw new Error(run.stderr);
   }
 
   /** End the process without its shutdown path. */

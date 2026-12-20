@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -73,11 +73,23 @@ function cleanJpeg(input: Buffer): CleanImage {
     if (!isMetadata) parts.push(input.subarray(at, end));
     at = end;
     if (marker === 0xda) {
-      // Compressed pixels follow. Keep them to the end marker and drop anything hidden after it.
-      const last = input.lastIndexOf(Buffer.from([0xff, 0xd9]));
-      if (last < at) throw broken();
-      parts.push(input.subarray(at, last + 2));
-      break;
+      // Compressed pixels follow, up to the next real marker. A progressive picture has more segments after them.
+      const begin = at;
+      for (;;) {
+        at = input.indexOf(0xff, at);
+        if (at < 0 || at + 1 >= input.length) throw broken();
+        const next = input[at + 1]!;
+        // A stuffed zero and the restart markers belong to the pixels. Repeated 0xff bytes are padding.
+        if (next === 0x00 || (next >= 0xd0 && next <= 0xd7)) at += 2;
+        else if (next === 0xff) at++;
+        else break;
+      }
+      parts.push(input.subarray(begin, at));
+      if (input[at + 1] === 0xd9) {
+        // Anything after the end marker is hidden data, such as a second picture with its own location.
+        parts.push(input.subarray(at, at + 2));
+        break;
+      }
     }
   }
   return { bytes: Buffer.concat(parts), extension: "jpg", width, height };
@@ -148,48 +160,38 @@ const slug = (name: string) =>
 const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
 export async function attachImage(app: App, essayId: string, name: string, input: Buffer) {
-  const clean = cleanImage(input);
-  const fileName = `${slug(name)}-${randomBytes(4).toString("hex")}.${clean.extension}`;
-  const target = path.join(app.profile.assets, fileName);
+  const { bytes, extension, width, height } = cleanImage(input);
+  const fileName = `${slug(name)}-${randomBytes(4).toString("hex")}.${extension}`;
+  // Record the file before writing it. If the application stops in between, deleting the essay still finds it.
+  await app.write((tx) => {
+    const owned = tx
+      .select({ id: essay.id })
+      .from(essay)
+      .where(and(eq(essay.id, essayId), eq(essay.ownerId, app.ownerId)))
+      .get();
+    if (!owned) throw new AppError("not_found", 404, "This essay is not in your library.");
+    const createdAt = app.timestamp();
+    tx.insert(image)
+      .values({ fileName, ownerId: app.ownerId, width, height, bytes: bytes.length, createdAt })
+      .run();
+    tx.insert(essayImage).values({ essayId, fileName }).run();
+  });
   try {
-    const file = fs.openSync(target, "wx");
+    const file = fs.openSync(path.join(app.profile.assets, fileName), "wx");
     try {
-      fs.writeSync(file, clean.bytes);
+      fs.writeSync(file, bytes);
       fs.fsyncSync(file);
     } finally {
       fs.closeSync(file);
     }
   } catch (error) {
-    fs.rmSync(target, { force: true });
+    await app
+      .write((tx) => void tx.delete(essayImage).where(eq(essayImage.fileName, fileName)).run())
+      .then(() => removeUnusedImages(app))
+      .catch(() => {});
     throw storageError(error);
   }
-  try {
-    return await app.write((tx) => {
-      const owned = tx
-        .select({ id: essay.id })
-        .from(essay)
-        .where(and(eq(essay.id, essayId), eq(essay.ownerId, app.ownerId)))
-        .get();
-      if (!owned) throw new AppError("not_found", 404, "This essay is not in your library.");
-      const { width, height } = clean;
-      tx.insert(image)
-        .values({
-          fileName,
-          ownerId: app.ownerId,
-          width,
-          height,
-          bytes: clean.bytes.length,
-          createdAt: app.timestamp(),
-        })
-        .run();
-      tx.insert(essayImage).values({ essayId, fileName }).run();
-      return { src: `images/${fileName}`, width, height };
-    });
-  } catch (error) {
-    // Without its record the file would never be found again.
-    fs.rmSync(target, { force: true });
-    throw error;
-  }
+  return { src: `images/${fileName}`, width, height };
 }
 
 /** The bytes of an attached image, or null when its file is gone. */
@@ -197,6 +199,7 @@ export function readImage(app: App, fileName: string): Buffer | null {
   const known = app.db
     .select({ fileName: image.fileName })
     .from(image)
+    .innerJoin(essayImage, eq(essayImage.fileName, image.fileName))
     .where(and(eq(image.fileName, fileName), eq(image.ownerId, app.ownerId)))
     .get();
   if (!known) return null;
@@ -215,6 +218,53 @@ export function imageResponse(app: App, fileName: string): Response {
   return new Response(new Uint8Array(bytes), { headers: { "content-type": type } });
 }
 
-export function removeImageFiles(app: App, names: string[]): void {
-  for (const name of names) fs.rmSync(path.join(app.profile.assets, name), { force: true, maxRetries: 3 });
+/**
+ * Remove images that no essay uses. A record stays until its file is really gone, so a file that another program
+ * holds open is tried again after the next deletion and at the next start. Returns how many are still waiting.
+ */
+export async function removeUnusedImages(app: App): Promise<number> {
+  const unused = app.db
+    .select({ fileName: image.fileName })
+    .from(image)
+    .leftJoin(essayImage, eq(essayImage.fileName, image.fileName))
+    .where(and(eq(image.ownerId, app.ownerId), isNull(essayImage.essayId)))
+    .all()
+    .map((row) => row.fileName);
+  const gone = unused.filter((fileName) => {
+    try {
+      fs.rmSync(path.join(app.profile.assets, fileName), { force: true });
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (gone.length) {
+    await app.write((tx) => void tx.delete(image).where(inArray(image.fileName, gone)).run());
+  }
+  return unused.length - gone.length;
+}
+
+/**
+ * Finish image work that a sudden stop interrupted. An attachment that was never completely written, and that the
+ * essay does not mention, is dropped. A missing image that the essay does mention stays listed as missing.
+ */
+export async function tidyImages(app: App): Promise<void> {
+  const linked = app.db
+    .select({ fileName: image.fileName, bytes: image.bytes, content: essay.content })
+    .from(image)
+    .innerJoin(essayImage, eq(essayImage.fileName, image.fileName))
+    .innerJoin(essay, eq(essay.id, essayImage.essayId))
+    .where(eq(image.ownerId, app.ownerId))
+    .all();
+  const unfinished = linked
+    .filter(({ fileName, content }) => !content.includes(fileName))
+    .filter(({ fileName, bytes }) => {
+      const file = fs.statSync(path.join(app.profile.assets, fileName), { throwIfNoEntry: false });
+      return file?.size !== bytes;
+    })
+    .map(({ fileName }) => fileName);
+  if (unfinished.length) {
+    await app.write((tx) => void tx.delete(essayImage).where(inArray(essayImage.fileName, unfinished)).run());
+  }
+  await removeUnusedImages(app);
 }

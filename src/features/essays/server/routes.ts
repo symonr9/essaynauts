@@ -32,16 +32,27 @@ import {
 import { attachImage, imageResponse, MAX_IMAGE_BYTES, readImage } from "./images";
 import type { App } from "@/server/platform/app";
 
+/** The ZIP is built in memory, so bound it well below what would disturb open essays. */
+const MAX_EXPORT_BYTES = 200 * 1024 * 1024;
+
 /** Package exactly the text that was sent, with the images it names. Missing images are listed, not hidden. */
 function exportZip(app: App, title: string, document: EssayDocument): Response {
   const entries: ZipEntry[] = [
     { name: "essay.md", bytes: Buffer.from(exportMarkdown(title, document), "utf8") },
   ];
   const missing: string[] = [];
+  let total = 0;
   for (const name of imageNames(document)) {
     const bytes = readImage(app, name);
-    if (bytes) entries.push({ name: `images/${name}`, bytes });
-    else missing.push(name);
+    if (!bytes) {
+      missing.push(name);
+      continue;
+    }
+    total += bytes.length;
+    if (total > MAX_EXPORT_BYTES) {
+      throw new AppError("too_large", 413, "The images in this essay are too large for one ZIP.");
+    }
+    entries.push({ name: `images/${name}`, bytes });
   }
   if (missing.length) {
     const list = missing.map((name) => `- images/${name}`).join("\n");
