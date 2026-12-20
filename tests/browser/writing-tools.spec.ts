@@ -173,7 +173,13 @@ test("ED-03 and AUTO-06: formatting works from the toolbar, a selection and the 
   await toolbar.getByRole("button", { name: "Table" }).click();
   await toolbar.getByRole("button", { name: "Add row" }).click();
   await expect(body(page).locator("tr")).toHaveCount(4);
-  await toolbar.getByRole("button", { name: "Footnote" }).click();
+  // A fast writer types before the next frame, so the text must have focus as soon as the button acts.
+  const focused = await toolbar.getByRole("button", { name: "Footnote" }).evaluate((button: HTMLElement) => {
+    button.focus();
+    button.click();
+    return document.activeElement?.getAttribute("aria-label");
+  });
+  expect(focused).toBe("Essay text");
   await page.keyboard.type("Who waits?");
   await saved(page);
   const text = (await download(page)).bytes.toString("utf8");

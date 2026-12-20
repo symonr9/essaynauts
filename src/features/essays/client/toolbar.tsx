@@ -84,7 +84,11 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
           "paragraph",
     }),
   });
-  const run = () => editor.chain().focus();
+  const run = () => {
+    // Tiptap focuses on the next frame. Focus now, so the first words typed after a tool are kept.
+    editor.view.focus();
+    return editor.chain().focus();
+  };
   const toggle = (icon: IconName, name: string, key: keyof typeof on, action: () => void) => (
     <Button kind="quiet" icon={icon} iconOnly={name} aria-pressed={Boolean(on[key])} onClick={action} />
   );
