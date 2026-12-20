@@ -18,7 +18,7 @@ Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) will let you switch betwe
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [BW-04](../test-suites/05-book-worlds.md) covers this planned behavior.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. The records and choices work on synthetic files, and the artwork is still planned. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
 
 ### Do two readers get the same planet?
 

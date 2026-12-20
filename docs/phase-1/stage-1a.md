@@ -102,4 +102,4 @@ Checked on a Windows 11 development computer with Node.js 24.22.3 and Playwright
 | P1A-013, 014 | Needs human | `npm run package:test` passes on the development computer. Repeat the install, save, quit and upgrade on clean Windows with networking off. |
 | P1A-015 | In progress | Separate security, reliability and interface reviews of `b7734ff` found 27 issues. A fresh review of `09c7b11` found nine more and no lost saves or mixed profiles. All are fixed. The [1B review](stage-1b.md#state-of-each-task) should confirm the nine. |
 
-Later work continues in the [Stage 1B handoff](stage-1b.md).
+Later work continues in the [Stage 1C handoff](stage-1c.md).

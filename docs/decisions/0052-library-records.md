@@ -1,0 +1,49 @@
+# 0052. Keep a reader's words through imports and corrections
+
+**Status** Proposed. In use since stage 1C, awaiting maintainer review. Implements [0005](0005-library-imports.md), [0018](0018-highlights.md), [0032](0032-notes-and-essays.md), [0040](0040-trash.md) and [0042](0042-personal-worlds.md). The stored records need their own approval before use with a real library.
+
+## Context
+
+A reader rates a book, saves a passage and highlights one sentence in it. Later they import a Goodreads export from before that rating, correct the passage and change the preferred edition. Each step could replace their words or point a highlight at the wrong ones.
+
+## Decision
+
+1. **The preview is the approval.** An import shows every change first. Any choice makes a new version of the preview, and an approval of an earlier one applies nothing.
+2. **A question needs an answer.** If the reader and the file both changed a value, the row asks. An open question changes nothing and returns with the next import. A value the reader declined is not offered again until the file changes.
+3. **Absence means nothing.** A blank cell or a missing row never erases a value or a book. An old or undated file asks before every change. So does the first file after an undated one.
+4. **Rows are saved in groups of 50.** An interruption keeps the finished groups and continues from the next one. A book edited after the preview returns to the reader as a conflict.
+5. **Highlights follow their words or ask.** Each highlight names the revision it was made on. When a correction makes its place unclear, it leaves search and citation until the reader confirms it.
+6. **Discoveries are earned once.** A book has one planet. The first start and first finish are recorded separately from the current status and never repeat.
+7. **Books can be hidden, not deleted.** Hiding keeps Notes, essays and discoveries, and a later import does not bring the book back. The rules for putting a book in Trash are still open.
+8. **Unsaved form text stays in the tab.** It survives moving between pages, warns before the tab closes and makes Quit wait. If the same field changed elsewhere, the form says so before replacing it.
+
+## Threats and checks
+
+Scope covers the CSV file, the preview, the new records and the unsaved form report. Sessions and requests are covered in [0049](0049-local-session.md) and essay text in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.
+
+| ID | Threat | Score | Control | Check |
+| --- | --- | --- | --- | --- |
+| L1 | Spoofing. Another website sends a file or an approval. | 20 | Host, origin, cookie and key checks from 0049 | LOCAL-01 |
+| L2 | Tampering. An approval covers an older preview or a book edited since. | 32 | Preview version and the book revision the reader saw | I-03 and the 1C review cases in `imports.test.ts` |
+| L3 | Tampering. A request links a row, Note or tag to a record it does not own. | 24 | Only listed matches are accepted and every record is checked for its owner | I-02, LIB-03 |
+| L4 | Tampering. A Quote corrected in another tab is cited with the wrong words. | 26 | The request carries the words the reader saw | The 1C review cases in `library.test.ts` |
+| L5 | Repudiation. Nobody can tell what an import did. | 12 | Recorded outcomes and counts, without titles or text | IMP-01 |
+| L6 | Disclosure. The file's contents outlast the import. | 27 | Rows cleared at the end or after seven days, overwritten pages and a truncated log | IMP-01 |
+| L7 | Disclosure. An error or address repeats private text. | 20 | Errors name a line or column. Filters stay out of page addresses. | I-01 |
+| L8 | Denial of service. A crafted file stops the application. | 24 | Limits on size, rows, shelves and repeated titles. Rows are saved in small groups. | I-01, SCALE in `imports.test.ts` |
+| L9 | Elevation. A cell or Link runs code. | 30 | Text is never treated as HTML, only web addresses open and the content policy applies | LIB-05 |
+
+## Limits
+
+- Goodreads reviews and custom shelves are not imported. The import page says so.
+- Correcting a wrongly imported finish does not take back its discoveries.
+- The file's rows stay in the library for up to seven days while an import waits. They are removed when it ends.
+- Values used or turned down in an import are kept with the book, so the next file can be compared with them.
+- More than 20 rows for one book, or more than 200 shelves in one file, are refused.
+- A form keeps its text only in the open tab. Reloading or closing it loses the text after a warning.
+
+## Alternatives
+
+Applying safe rows without a preview is faster but hides what changed. Merging highlights by similarity could quote the wrong words. Saving every keystroke of a form would create revisions nobody asked for.
+
+Revisit when another source, such as a catalog or a second import format, needs the same review.
