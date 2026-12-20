@@ -1,4 +1,5 @@
 import { api, apiFile } from "@/ui/api";
+import { download } from "@/ui/download";
 import { type EssayDocument, imageNames } from "../shared/document";
 import { displayTitle } from "../shared/essays";
 import { exportMarkdown } from "../shared/markdown";
@@ -23,14 +24,6 @@ export async function attachImage(essayId: string, file: File): Promise<{ src: s
   // The server reports an unreadable or oversized picture, so send the original when it cannot be redrawn.
   const blob = file.size > 10 * 1024 * 1024 ? file : await redraw(file).catch(() => file);
   return api("POST", `/essays/${essayId}/images?name=${encodeURIComponent(file.name)}`, blob);
-}
-
-function download(blob: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
 const fileName = (title: string) =>

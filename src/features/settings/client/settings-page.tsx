@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
 import { effectiveMinimum, LOWEST_MINIMUM, type SettingsChange } from "../shared/settings";
@@ -78,6 +79,7 @@ export function SettingsPage() {
           </div>
         </form>
       </section>
+      <ExportWriting />
       {result && <Message tone={result.tone}>{result.text}</Message>}
     </>
   );

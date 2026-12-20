@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LinkedWriting } from "@/features/connections/client/linked-writing";
+import { Reflections } from "@/features/connections/client/reflections";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
@@ -243,6 +245,18 @@ function Detail({ note, onChange, onReload }: DetailProps) {
             onChange={(tags) => onChange({ ...note, tags })}
           />
         </div>
+      )}
+      {!editing && !note.trashed && (
+        <>
+          <section className="stack-tight" aria-labelledby="linked-writing">
+            <h2 id="linked-writing">Linked writing</h2>
+            <LinkedWriting kind="note" id={note.id} />
+          </section>
+          <section className="stack-tight" aria-labelledby="reflections">
+            <h2 id="reflections">Reflections</h2>
+            <Reflections from={{ kind: "note", id: note.id }} />
+          </section>
+        </>
       )}
       <Dialog title="Move to Trash" open={trashing} onClose={() => setTrashing(false)}>
         <p>You can restore this Note from Trash. Its tags, highlights and links stay with it.</p>

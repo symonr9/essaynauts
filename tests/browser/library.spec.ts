@@ -495,6 +495,7 @@ for (const theme of ["night", "day"]) {
       "/library/import",
       "/notes",
       "/notes/new?kind=quote",
+      "/subjects",
       "/example",
     ]) {
       await page.goto(server.url + path);

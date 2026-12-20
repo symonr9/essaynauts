@@ -23,6 +23,7 @@ import { countWords, type DocNode, type EssayDocument, walk } from "../shared/do
 import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { asDoc, type Switched, switchMode, toMarkdown } from "../shared/markdown";
+import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { EssayBooks } from "./essay-books";
 import { EssaySidebar } from "./essay-sidebar";
 import {
@@ -625,6 +626,12 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           readOnly={readOnly}
           onChange={(books) => setEssay((before) => ({ ...before, books }))}
         />
+        <details className="card essay-books">
+          <summary>
+            <strong>Linked writing</strong>
+          </summary>
+          <LinkedWriting kind="essay" id={essay.id} readOnly={readOnly} />
+        </details>
         <section className="panel essay-paper" aria-label="Essay">
           <input
             className="essay-title serif"
