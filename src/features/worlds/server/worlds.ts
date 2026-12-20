@@ -1,0 +1,491 @@
+import "server-only";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { findBook } from "@/features/library/server/books";
+import type { Status } from "@/features/library/shared/library";
+import { contains, pageOf, readCursor } from "@/server/db/query";
+import {
+  book,
+  creature,
+  edition,
+  essay,
+  essayBook,
+  essayCitation,
+  milestone,
+  planet,
+  specimen,
+} from "@/server/db/schema";
+import { AppError, notFound } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import { outlineOf } from "../shared/fauna";
+import { makePlanet, moonsFor, type Stage } from "../shared/planet";
+import { encounter, type Offer } from "../shared/specimens";
+import type {
+  BookWorld,
+  EssayWorlds,
+  influenceInput,
+  JournalPage,
+  JournalSort,
+  observationInput,
+  Slot,
+  Specimen,
+  SpecimenPage,
+  System,
+  World,
+  WorldKind,
+  WorldPage,
+  WorldSort,
+} from "../shared/worlds";
+import { readMotif, readPlanet, readSpecimen } from "./settle";
+
+const PAGE_SIZE = 48;
+const PREVIEWS = 3;
+/** A system shows this many places, so one typing mistake cannot ask for thousands. */
+const PLACES = 60;
+
+const lines = (contents: string | null) =>
+  (contents ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, PLACES);
+
+/** Scenery the reader has both earned and revealed. */
+const reached = (kind: "started" | "finished") =>
+  sql<number>`exists (select 1 from ${milestone} where ${milestone.bookId} = ${book.id} and ${milestone.kind} = ${kind} and ${milestone.revealedAt} is not null)`;
+const worldColumns = {
+  id: book.id,
+  bookId: book.id,
+  title: book.title,
+  author: book.author,
+  status: book.status,
+  series: book.series,
+  seriesPlace: book.seriesPlace,
+  contents: edition.contents,
+  pages: edition.pages,
+  recipe: planet.recipe,
+  influence: planet.influence,
+  started: reached("started"),
+  finished: reached("finished"),
+  residents: sql<number>`(select count(*) from ${specimen} where ${specimen.bookId} = ${book.id})`,
+};
+interface WorldRow {
+  bookId: string;
+  title: string;
+  author: string;
+  status: Status;
+  series: string | null;
+  seriesPlace: number | null;
+  contents: string | null;
+  pages: number | null;
+  recipe: string | null;
+  influence: string | null;
+  started: number;
+  finished: number;
+  residents: number;
+}
+
+const stageOf = (row: Pick<WorldRow, "started" | "finished">): Stage =>
+  row.finished ? 2 : row.started ? 1 : 0;
+
+const specimenColumns = {
+  id: specimen.id,
+  kind: specimen.kind,
+  name: specimen.name,
+  nickname: specimen.nickname,
+  tier: specimen.tier,
+  foundAt: specimen.foundAt,
+  bookId: specimen.bookId,
+  bookTitle: book.title,
+  recipe: specimen.recipe,
+};
+type SpecimenRow = Pick<
+  typeof specimen.$inferSelect,
+  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe"
+> & { bookTitle: string | null };
+
+const present = (row: SpecimenRow): Specimen => ({
+  id: row.id,
+  kind: row.kind,
+  name: row.name,
+  nickname: row.nickname,
+  tier: row.tier,
+  foundAt: row.foundAt,
+  book: row.bookId ? { id: row.bookId, title: row.bookTitle ?? "" } : null,
+  recipe: readSpecimen(row.recipe),
+});
+
+/** The first few residents of each world, found in one query. */
+function previewsOf(app: App, bookIds: string[]): Map<string, Specimen[]> {
+  const found = new Map<string, Specimen[]>();
+  if (!bookIds.length) return found;
+  const place = sql<number>`row_number() over (partition by ${specimen.bookId} order by ${specimen.foundAt}, ${specimen.id})`;
+  const ranked = app.db
+    .select({ rankedId: sql<string>`${specimen.id}`.as("ranked_id"), place: place.as("place") })
+    .from(specimen)
+    .where(and(eq(specimen.ownerId, app.ownerId), inArray(specimen.bookId, bookIds)))
+    .as("ranked");
+  const rows = app.db
+    .select(specimenColumns)
+    .from(ranked)
+    .innerJoin(specimen, eq(specimen.id, ranked.rankedId))
+    .innerJoin(book, eq(book.id, specimen.bookId))
+    .where(sql`${ranked.place} <= ${PREVIEWS}`)
+    .orderBy(asc(ranked.place))
+    .all();
+  for (const row of rows) found.set(row.bookId!, [...(found.get(row.bookId!) ?? []), present(row)]);
+  return found;
+}
+
+function presentWorlds(app: App, rows: WorldRow[]): World[] {
+  const previews = previewsOf(
+    app,
+    rows.filter((row) => row.residents).map((row) => row.bookId),
+  );
+  return rows.map((row) => ({
+    bookId: row.bookId,
+    title: row.title,
+    author: row.author,
+    status: row.status,
+    series: row.series,
+    seriesPlace: row.seriesPlace,
+    works: lines(row.contents).length,
+    recipe: readPlanet(row.recipe),
+    influence: readMotif(row.influence),
+    stage: stageOf(row),
+    moons: moonsFor(row.pages),
+    residents: row.residents,
+    previews: previews.get(row.bookId) ?? [],
+  }));
+}
+
+/** Worlds the reader owns, has revealed and that have a design. */
+const ready = (app: App) =>
+  and(eq(book.ownerId, app.ownerId), isNotNull(planet.revealedAt), isNotNull(planet.recipe));
+const selectWorlds = (app: App, where: SQL | undefined) =>
+  app.db
+    .select(worldColumns)
+    .from(book)
+    .innerJoin(planet, eq(planet.bookId, book.id))
+    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
+    .where(and(ready(app), where));
+
+export interface WorldQuery {
+  search: string;
+  status: Status | null;
+  kind: WorldKind;
+  sort: WorldSort;
+  after: string | null;
+}
+
+export function listWorlds(app: App, query: WorldQuery): WorldPage {
+  const down = query.sort === "added";
+  const by = down ? sql`${book.createdAt}` : sql`fold(${book.title})`;
+  const isSystem = sql`(${book.series} is not null or ${edition.contents} is not null)`;
+  const kind = { all: undefined, system: isSystem, planet: sql`not ${isSystem}` }[query.kind];
+  const matching = and(
+    ready(app),
+    isNull(book.hiddenAt),
+    query.status ? eq(book.status, query.status) : undefined,
+    kind,
+    query.search
+      ? or(
+          contains(book.title, query.search),
+          contains(book.author, query.search),
+          contains(sql`coalesce(${book.series}, '')`, query.search),
+        )
+      : undefined,
+  );
+  const rows = app.db
+    .select({ ...worldColumns, key: by })
+    .from(book)
+    .innerJoin(planet, eq(planet.bookId, book.id))
+    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
+    .where(and(matching, readCursor(query.after, by, book.id, down)))
+    .orderBy(down ? desc(by) : asc(by), down ? desc(book.id) : asc(book.id))
+    .limit(PAGE_SIZE + 1)
+    .all();
+  const { items, next } = pageOf(rows, PAGE_SIZE);
+  const { total } = app.db
+    .select({ total: sql<number>`count(*)` })
+    .from(book)
+    .innerJoin(planet, eq(planet.bookId, book.id))
+    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
+    .where(matching)
+    .get()!;
+  return { worlds: presentWorlds(app, items), total, next };
+}
+
+export function getWorld(app: App, bookId: string): BookWorld {
+  findBook(app, app.db, bookId);
+  const row = selectWorlds(app, eq(book.id, bookId)).get();
+  const unopened = (table: typeof planet | typeof milestone) =>
+    app.db
+      .select({ total: sql<number>`count(*)` })
+      .from(table)
+      .where(and(eq(table.bookId, bookId), isNull(table.revealedAt)))
+      .get()!.total;
+  return {
+    world: row ? presentWorlds(app, [row])[0]! : null,
+    waiting: unopened(planet) + unopened(milestone),
+  };
+}
+
+/** Save the one thing that stayed with the reader. It adds to a world and never replaces what is there. */
+export async function chooseInfluence(
+  app: App,
+  bookId: string,
+  { motif }: z.output<typeof influenceInput>,
+): Promise<BookWorld> {
+  await app.write((tx) => {
+    findBook(app, tx, bookId);
+    const row = tx.select().from(planet).where(eq(planet.bookId, bookId)).get();
+    if (!row?.recipe || !row.revealedAt) throw notFound("world");
+    if (row.influence === motif) return;
+    if (row.influence) {
+      throw new AppError("already_chosen", 409, "You already chose something for this world. It keeps that.");
+    }
+    if (readPlanet(row.recipe)?.motif === motif) {
+      throw new AppError("already_there", 409, "This world already grew around that. Choose something else.");
+    }
+    tx.update(planet).set({ influence: motif }).where(eq(planet.id, row.id)).run();
+  });
+  return getWorld(app, bookId);
+}
+
+/** Order a series from the star outward and keep a place open for each volume that is missing. */
+function seriesOf(app: App, bookId: string, name: string): Slot[] {
+  const volumes = app.db
+    .select({ ...worldColumns, revealedAt: planet.revealedAt })
+    .from(book)
+    .innerJoin(planet, eq(planet.bookId, book.id))
+    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
+    .where(
+      and(
+        eq(book.ownerId, app.ownerId),
+        or(isNull(book.hiddenAt), eq(book.id, bookId)),
+        sql`fold(${book.series}) = fold(${name})`,
+      ),
+    )
+    .orderBy(sql`${book.seriesPlace} is null`, asc(book.seriesPlace), asc(book.createdAt), asc(book.id))
+    .limit(PLACES)
+    .all();
+  const slots: Slot[] = [];
+  let expected = 1;
+  for (const row of volumes) {
+    const at = row.seriesPlace;
+    while (at !== null && expected < at && slots.length < PLACES) {
+      slots.push({
+        place: expected++,
+        title: null,
+        bookId: null,
+        recipe: null,
+        influence: null,
+        stage: 0,
+      });
+    }
+    if (at !== null) expected = Math.max(expected, Math.floor(at) + 1);
+    slots.push({
+      place: at,
+      title: row.title,
+      bookId: row.bookId,
+      recipe: row.revealedAt ? readPlanet(row.recipe) : null,
+      influence: readMotif(row.influence),
+      stage: stageOf(row),
+    });
+  }
+  return slots;
+}
+
+export function getSystem(app: App, bookId: string): System {
+  const own = findBook(app, app.db, bookId);
+  const world = selectWorlds(app, eq(book.id, bookId)).get();
+  const works = world ? lines(world.contents) : [];
+  return {
+    series: own.series ? { name: own.series, slots: seriesOf(app, bookId, own.series) } : null,
+    contents: works.length
+      ? {
+          title: own.title,
+          slots: works.map((title, at) => ({
+            place: at + 1,
+            title,
+            bookId: null,
+            // Small pictures for the works inside. They are scenery, so they have no rarity of their own.
+            recipe: {
+              ...makePlanet(`${bookId}:${title}`, { title, genre: null, description: null, tags: [] }),
+              tier: "common",
+              feature: "dust",
+            },
+            influence: null,
+            stage: stageOf(world!),
+          })),
+        }
+      : null,
+  };
+}
+
+export interface JournalQuery {
+  search: string;
+  kind: Specimen["kind"] | null;
+  /** A book's ID, or "none" for creatures that belong to no book. */
+  bookId: string | null;
+  sort: JournalSort;
+  after: string | null;
+}
+
+export function listJournal(app: App, query: JournalQuery): JournalPage {
+  const down = query.sort === "found";
+  const by = {
+    found: sql`${specimen.foundAt}`,
+    name: sql`fold(case when ${specimen.nickname} = '' then ${specimen.name} else ${specimen.nickname} end)`,
+    book: sql`fold(coalesce(${book.title}, ''))`,
+  }[query.sort];
+  const atBook = query.bookId === "none" ? isNull(specimen.bookId) : eq(specimen.bookId, query.bookId ?? "");
+  const matching = and(
+    eq(specimen.ownerId, app.ownerId),
+    query.kind ? eq(specimen.kind, query.kind) : undefined,
+    query.bookId ? atBook : undefined,
+    query.search
+      ? or(
+          contains(specimen.name, query.search),
+          contains(specimen.nickname, query.search),
+          contains(specimen.observation, query.search),
+          contains(sql`coalesce(${book.title}, '')`, query.search),
+        )
+      : undefined,
+  );
+  const rows = app.db
+    .select({ ...specimenColumns, key: by })
+    .from(specimen)
+    .leftJoin(book, eq(book.id, specimen.bookId))
+    .where(and(matching, readCursor(query.after, by, specimen.id, down)))
+    .orderBy(down ? desc(by) : asc(by), down ? desc(specimen.id) : asc(specimen.id))
+    .limit(PAGE_SIZE + 1)
+    .all();
+  const { items, next } = pageOf(rows, PAGE_SIZE);
+  const { total } = app.db
+    .select({ total: sql<number>`count(*)` })
+    .from(specimen)
+    .leftJoin(book, eq(book.id, specimen.bookId))
+    .where(matching)
+    .get()!;
+  return { specimens: items.map(present), total, next };
+}
+
+/** How many neighbors one giver can have scenes with. */
+const GUESTS = 3;
+
+/**
+ * Who shares something with this resident. The giver is the first by ID that offers what another needs, so both entries
+ * name the same pair whichever came first. Only indexed lookups in one world are used, however crowded it is.
+ */
+function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage["encounters"] {
+  if (!own.bookId) return [];
+  const here = and(eq(specimen.ownerId, app.ownerId), eq(specimen.bookId, own.bookId));
+  const pick = (where: SQL, limit: number) =>
+    app.db
+      .select({ ...specimenColumns, offers: specimen.offers })
+      .from(specimen)
+      .innerJoin(book, eq(book.id, specimen.bookId))
+      .where(and(here, where))
+      .orderBy(asc(specimen.id))
+      .limit(limit)
+      .all();
+  const giverOf = (need: string) => pick(eq(specimen.offers, need), 1)[0];
+  const guestsOf = (offer: string) => pick(eq(specimen.needs, offer), GUESTS);
+  const found: SpecimenPage["encounters"] = [];
+  const giver = giverOf(own.needs);
+  if (giver && guestsOf(own.needs).some((guest) => guest.id === own.id)) {
+    found.push({
+      text: encounter({ ...giver, offers: giver.offers as Offer }, own),
+      partner: present(giver),
+    });
+  }
+  if (giverOf(own.offers)?.id === own.id) {
+    for (const guest of guestsOf(own.offers)) {
+      found.push({
+        text: encounter({ ...own, offers: own.offers as Offer }, guest),
+        partner: present(guest),
+      });
+    }
+  }
+  return found;
+}
+
+function findSpecimen(app: App, id: string) {
+  const row = app.db
+    .select()
+    .from(specimen)
+    .where(and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId)))
+    .get();
+  if (!row) throw notFound("discovery");
+  return row;
+}
+
+export function getSpecimen(app: App, id: string): SpecimenPage {
+  const row = findSpecimen(app, id);
+  const world = row.bookId ? selectWorlds(app, eq(book.id, row.bookId)).get() : undefined;
+  const recipe = world ? readPlanet(world.recipe) : null;
+  const from = app.db
+    .select({ id: essay.id, title: essay.title })
+    .from(creature)
+    .innerJoin(essay, eq(essay.id, creature.essayId))
+    .where(and(eq(creature.id, id), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
+    .get();
+  return {
+    ...present({ ...row, bookTitle: world?.title ?? null }),
+    revision: row.revision,
+    observation: row.observation,
+    essay: from ?? null,
+    home: world && recipe ? { recipe, influence: readMotif(world.influence), stage: stageOf(world) } : null,
+    encounters: encountersOf(app, row),
+  };
+}
+
+export async function observe(
+  app: App,
+  id: string,
+  { baseRevision, ...values }: z.output<typeof observationInput>,
+): Promise<SpecimenPage> {
+  await app.write((tx) => {
+    const { revision } = findSpecimen(app, id);
+    if (revision !== baseRevision) {
+      throw new AppError(
+        "stale_revision",
+        409,
+        "This changed somewhere else. Reload to see the newer version.",
+      );
+    }
+    tx.update(specimen)
+      .set({ ...values, revision: revision + 1 })
+      .where(and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId)))
+      .run();
+  });
+  return getSpecimen(app, id);
+}
+
+/** What the writer sees above an essay. A creature that is still hidden shares its outline and nothing else. */
+export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
+  const own = app.db
+    .select({ id: essay.id })
+    .from(essay)
+    .where(and(eq(essay.id, essayId), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
+    .get();
+  if (!own) throw notFound("essay");
+  const reserved = app.db.select().from(creature).where(eq(creature.essayId, essayId)).get();
+  const found = reserved?.unlockedAt
+    ? app.db
+        .select(specimenColumns)
+        .from(specimen)
+        .leftJoin(book, eq(book.id, specimen.bookId))
+        .where(eq(specimen.id, reserved.id))
+        .get()
+    : undefined;
+  const linked = sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${book.id})
+    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id}))`;
+  const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
+  return {
+    creature: reserved ? { outline: outlineOf(reserved.seed), found: found ? present(found) : null } : null,
+    worlds: presentWorlds(app, rows),
+  };
+}

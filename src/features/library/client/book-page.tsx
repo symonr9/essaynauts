@@ -369,6 +369,8 @@ const aboutOf = (book: Book) => ({
   author: book.author,
   genre: book.genre ?? "",
   description: book.description ?? "",
+  series: book.series ?? "",
+  seriesPlace: book.seriesPlace?.toString() ?? "",
 });
 
 function About(props: FormProps) {
@@ -377,7 +379,8 @@ function About(props: FormProps) {
   const { save, ...form } = useSave(props);
   const { value, set } = draft;
   const submit = async () => {
-    if (await save(value)) draft.clear(value);
+    const seriesPlace = value.series.trim() && value.seriesPlace.trim() ? Number(value.seriesPlace) : null;
+    if (await save({ ...value, seriesPlace })) draft.clear(value);
   };
   return (
     <form
@@ -416,6 +419,29 @@ function About(props: FormProps) {
               maxLength={200}
               value={value.genre}
               onChange={(event) => set({ genre: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Series">
+          {(control) => (
+            <input
+              {...control}
+              maxLength={200}
+              value={value.series}
+              onChange={(event) => set({ series: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Number in the series">
+          {(control) => (
+            <input
+              {...control}
+              inputMode="decimal"
+              pattern="[0-9]{1,3}([.][0-9]{1,2})?"
+              title="Use a number, such as 2 or 2.5."
+              autoComplete="off"
+              value={value.seriesPlace}
+              onChange={(event) => set({ seriesPlace: event.target.value })}
             />
           )}
         </Field>

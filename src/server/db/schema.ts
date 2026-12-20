@@ -1,4 +1,13 @@
-import { blob, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  blob,
+  index,
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 /** The trusted local identity. Every private record belongs to an owner. */
 export const owner = sqliteTable("owner", {
@@ -60,6 +69,9 @@ export const book = sqliteTable(
     finishedOn: text("finished_on"),
     readCount: integer("read_count").notNull().default(0),
     genre: text("genre"),
+    /** The series this book belongs to and its number there, such as 1 or 2.5. */
+    series: text("series"),
+    seriesPlace: real("series_place"),
     description: text("description"),
     reflection: text("reflection"),
     preferredEditionId: text("preferred_edition_id"),
@@ -68,7 +80,10 @@ export const book = sqliteTable(
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
-  (table) => [index("book_title").on(table.ownerId, table.title)],
+  (table) => [
+    index("book_title").on(table.ownerId, table.title),
+    index("book_series").on(table.ownerId, table.series, table.seriesPlace),
+  ],
 );
 
 /** One publication of a book. Page numbers and ISBNs belong here. */
@@ -85,6 +100,8 @@ export const edition = sqliteTable(
     publisher: text("publisher"),
     year: integer("year"),
     pages: integer("pages"),
+    /** The works in an anthology, one per line, in the order this edition prints them. */
+    contents: text("contents"),
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("edition_book").on(table.bookId), index("edition_isbn").on(table.ownerId, table.isbn)],
@@ -102,6 +119,10 @@ export const planet = sqliteTable(
     seed: text("seed").notNull(),
     createdAt: text("created_at").notNull(),
     revealedAt: text("revealed_at"),
+    /** The finished design, saved the first time it is needed. Later rules never redraw it. */
+    recipe: text("recipe"),
+    /** What the reader said stayed with them. Chosen once and free to skip. */
+    influence: text("influence"),
   },
   (table) => [uniqueIndex("planet_book").on(table.bookId)],
 );
@@ -346,6 +367,38 @@ export const creature = sqliteTable(
     context: text("context"),
   },
   (table) => [uniqueIndex("creature_essay").on(table.essayId)],
+);
+
+/**
+ * One discovered plant or creature. It shares its ID with the milestone or the creature that earned it, so an event can
+ * never produce two. No seed is kept here, because pages receive these records.
+ */
+export const specimen = sqliteTable(
+  "specimen",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    kind: text("kind", { enum: ["flora", "fauna"] }).notNull(),
+    /** The world it lives on. A creature from an essay with no books has none. */
+    bookId: text("book_id").references(() => book.id),
+    tier: text("tier", { enum: ["common", "rare", "mythical"] }).notNull(),
+    name: text("name").notNull(),
+    signature: text("signature").notNull(),
+    offers: text("offers").notNull(),
+    needs: text("needs").notNull(),
+    recipe: text("recipe").notNull(),
+    revision: integer("revision").notNull().default(1),
+    nickname: text("nickname").notNull().default(""),
+    observation: text("observation").notNull().default(""),
+    foundAt: text("found_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("specimen_signature").on(table.ownerId, table.signature),
+    uniqueIndex("specimen_name").on(table.ownerId, table.name),
+    index("specimen_found").on(table.ownerId, table.foundAt),
+    index("specimen_offer").on(table.bookId, table.offers, table.id),
+    index("specimen_need").on(table.bookId, table.needs, table.id),
+  ],
 );
 
 export const essayTag = sqliteTable(

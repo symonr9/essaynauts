@@ -8,7 +8,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
 import { getNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
-import { book, connection, essay, note, subject } from "@/server/db/schema";
+import { book, connection, essay, note, specimen, subject } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { zip, type ZipEntry } from "@/server/zip";
@@ -287,7 +287,13 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   const relationships = {
     ...FORMAT,
     books: app.db
-      .select({ id: book.id, title: book.title, author: book.author })
+      .select({
+        id: book.id,
+        title: book.title,
+        author: book.author,
+        series: book.series,
+        seriesPlace: book.seriesPlace,
+      })
       .from(book)
       .where(eq(book.ownerId, app.ownerId))
       .orderBy(asc(book.createdAt), asc(book.id))
@@ -302,6 +308,21 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     })),
     links: links.map(([one, two]) => [reference(one), reference(two)]),
     reflections: reflectionRecords,
+    journal: app.db
+      .select({
+        id: specimen.id,
+        kind: specimen.kind,
+        name: specimen.name,
+        nickname: specimen.nickname,
+        tier: specimen.tier,
+        book: specimen.bookId,
+        foundAt: specimen.foundAt,
+        observation: specimen.observation,
+      })
+      .from(specimen)
+      .where(eq(specimen.ownerId, app.ownerId))
+      .orderBy(asc(specimen.foundAt), asc(specimen.id))
+      .all(),
   };
   add("relationships.json", `${JSON.stringify(relationships, null, 2)}\n`);
   if (problems.length) add("problems.txt", `${problems.join("\n")}\n`);

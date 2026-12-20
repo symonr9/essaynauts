@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
@@ -11,6 +11,7 @@ import { getSettings } from "@/features/settings/server/settings";
 import { effectiveMinimum } from "@/features/settings/shared/settings";
 import { isRange } from "@/features/notes/shared/anchor";
 import { linkPrompt, promptOf } from "@/features/prompts/server/prompts";
+import { freshSeed, settleCreature } from "@/features/worlds/server/settle";
 import type { Db } from "@/server/db/library";
 import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
@@ -26,6 +27,7 @@ import {
   image,
   note,
   recoveryPoint,
+  specimen,
 } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -279,7 +281,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
         id: randomUUID(),
         ownerId: app.ownerId,
         essayId: row.id,
-        seed: randomBytes(16).toString("hex"),
+        seed: freshSeed(app, tx),
         reservedAt: now,
       })
       .run();
@@ -505,9 +507,15 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
       }
       const unlocked = isUnlocked(app, id);
       if (keepCreature && unlocked) {
+        // Choose its home while its books are still known.
+        settleCreature(app, tx, id);
         // Keep the day it was found and nothing that points back to the writing.
         tx.update(creature).set({ essayId: null, context: null }).where(eq(creature.essayId, id)).run();
-      } else tx.delete(creature).where(eq(creature.essayId, id)).run();
+      } else {
+        const own = tx.select({ id: creature.id }).from(creature).where(eq(creature.essayId, id));
+        tx.delete(specimen).where(inArray(specimen.id, own)).run();
+        tx.delete(creature).where(eq(creature.essayId, id)).run();
+      }
       tx.delete(essay)
         .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
         .run();

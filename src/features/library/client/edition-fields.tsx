@@ -10,9 +10,17 @@ export interface EditionValues {
   publisher: string;
   year: string;
   pages: string;
+  contents: string;
 }
 
-export const NO_EDITION: EditionValues = { isbn: "", binding: "", publisher: "", year: "", pages: "" };
+export const NO_EDITION: EditionValues = {
+  isbn: "",
+  binding: "",
+  publisher: "",
+  year: "",
+  pages: "",
+  contents: "",
+};
 
 export const editionText = (edition: Edition): EditionValues => ({
   isbn: edition.isbn ?? "",
@@ -20,6 +28,7 @@ export const editionText = (edition: Edition): EditionValues => ({
   publisher: edition.publisher ?? "",
   year: edition.year?.toString() ?? "",
   pages: edition.pages?.toString() ?? "",
+  contents: edition.contents ?? "",
 });
 
 const number = (value: string) => (value.trim() ? Number(value) : null);
@@ -29,7 +38,12 @@ export const editionValues = (value: EditionValues) => ({
   pages: number(value.pages),
 });
 
-const FIELDS: { name: keyof EditionValues; label: string; hint?: string; numeric?: boolean }[] = [
+const FIELDS: {
+  name: Exclude<keyof EditionValues, "contents">;
+  label: string;
+  hint?: string;
+  numeric?: boolean;
+}[] = [
   { name: "isbn", label: "ISBN", hint: "10 or 13 digits. Leading zeros are kept." },
   { name: "binding", label: "Format", hint: "For example Paperback or E-book." },
   { name: "publisher", label: "Publisher" },
@@ -57,6 +71,18 @@ export function EditionFields(props: { value: EditionValues; onChange: (value: E
           )}
         </Field>
       ))}
+      <Field label="Works in this edition" hint="For an anthology. One title on each line, in order.">
+        {(control) => (
+          <textarea
+            {...control}
+            dir="auto"
+            rows={3}
+            maxLength={10_000}
+            value={props.value.contents}
+            onChange={(event) => props.onChange({ ...props.value, contents: event.target.value })}
+          />
+        )}
+      </Field>
     </div>
   );
 }

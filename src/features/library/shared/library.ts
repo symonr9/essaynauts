@@ -54,6 +54,8 @@ const editionFields = {
   publisher: optional(200).default(null),
   year: z.int().min(0).max(9999).nullable().default(null),
   pages: z.int().min(1).max(100_000).nullable().default(null),
+  /** The works inside an anthology, one per line and in order. */
+  contents: optional(10_000).default(null),
 };
 export const editionInput = z.strictObject(editionFields);
 /** New details with the ones they replace, so a change made elsewhere is never lost. */
@@ -81,6 +83,8 @@ export const bookChange = z.strictObject({
   finishedOn: calendarDate.nullable().optional(),
   readCount: z.int().min(0).max(999).optional(),
   genre: optional(200).optional(),
+  series: optional(200).optional(),
+  seriesPlace: z.number().min(0).max(999).nullable().optional(),
   description: optional(5000).optional(),
   reflection: optional(50_000).optional(),
   preferredEditionId: z.string().max(64).optional(),
@@ -93,6 +97,7 @@ export interface Edition {
   publisher: string | null;
   year: number | null;
   pages: number | null;
+  contents: string | null;
 }
 
 export interface Tag {
@@ -120,6 +125,8 @@ export interface Book extends BookSummary {
   startedOn: string | null;
   readCount: number;
   genre: string | null;
+  series: string | null;
+  seriesPlace: number | null;
   description: string | null;
   reflection: string | null;
   preferredEditionId: string | null;

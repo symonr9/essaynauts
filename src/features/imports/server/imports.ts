@@ -529,7 +529,13 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       readCount: incoming.readCount ?? undefined,
     };
     const { isbn, binding, publisher, year, pages } = incoming;
-    const added = insertBook(app, tx, values, { isbn, binding, publisher, year, pages }, "import");
+    const added = insertBook(
+      app,
+      tx,
+      values,
+      { isbn, binding, publisher, year, pages, contents: null },
+      "import",
+    );
     // Later rows of this group must find the book too.
     index.addBook(tx.select().from(book).where(eq(book.id, added.bookId)).get()!);
     index.addEdition(added.bookId, isbn);

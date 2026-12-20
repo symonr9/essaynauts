@@ -43,6 +43,13 @@
       "when": 1797752605361,
       "tag": "0005_prompts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797757541974,
+      "tag": "0006_worlds",
+      "breakpoints": true
     }
   ]
 }

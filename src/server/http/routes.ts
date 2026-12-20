@@ -8,6 +8,7 @@ import { promptRoutes } from "@/features/prompts/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
 import { storageCheckRoutes } from "@/features/storage-check/server/storage-check";
 import { wordRoutes } from "@/features/words/server/routes";
+import { worldRoutes } from "@/features/worlds/server/routes";
 import type { Route } from "./api";
 import { unsavedRoutes } from "./unsaved";
 
@@ -22,5 +23,6 @@ export const routes: Route[] = [
   ...connectionRoutes,
   ...wordRoutes,
   ...promptRoutes,
+  ...worldRoutes,
   ...unsavedRoutes,
 ];

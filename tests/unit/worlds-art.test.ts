@@ -1,0 +1,389 @@
+import { createHash } from "node:crypto";
+import {
+  DETACHED,
+  drawFauna,
+  FAUNA_PLANS,
+  MARKINGS,
+  type Outline,
+  outlineOf,
+  SPRITE,
+  STRANGE,
+} from "@/features/worlds/shared/fauna";
+import { BLOOMS, drawFlora, FLORA_PLANS, type Growth } from "@/features/worlds/shared/flora";
+import { landmark, WONDERS } from "@/features/worlds/shared/landmarks";
+import { CHANGES, MOTIF_KEYS, motifOf, readCues } from "@/features/worlds/shared/motifs";
+import {
+  describePlanet,
+  drawGlobe,
+  FEATURES,
+  makePlanet,
+  moonsFor,
+  planetColors,
+  type PlanetRecipe,
+} from "@/features/worlds/shared/planet";
+import { drawTier, random, tierOf } from "@/features/worlds/shared/random";
+import { Canvas, enlarge, INK, type Raster, silhouette, toRgba } from "@/features/worlds/shared/raster";
+import { drawScene, nowhere } from "@/features/worlds/shared/scene";
+import {
+  drawSpecimen,
+  makeFauna,
+  makeFlora,
+  shapeKey,
+  signatureOf,
+  specimenRecipe,
+} from "@/features/worlds/shared/specimens";
+
+const details = (title: string, more: object = {}) => ({
+  title,
+  genre: null,
+  description: null,
+  tags: [] as string[],
+  ...more,
+});
+const home = { motif: "tide" as const, influence: null, settled: true, plants: [] };
+const digest = (raster: Raster) => createHash("sha256").update(raster.data).digest("hex").slice(0, 12);
+const spread = (low: number, high: number) => Array.from({ length: high - low + 1 }, (_, at) => low + at);
+
+/** Separate clusters of drawn pixels. Corners touching count as joined. */
+function pieces({ width, height, data }: Raster): number[] {
+  const seen = new Uint8Array(data.length);
+  const sizes: number[] = [];
+  for (let start = 0; start < data.length; start++) {
+    if (!data[start] || seen[start]) continue;
+    const queue = [start];
+    seen[start] = 1;
+    for (let at = 0; at < queue.length; at++) {
+      const [x, y] = [queue[at]! % width, Math.floor(queue[at]! / width)];
+      for (const dx of [-1, 0, 1]) {
+        for (const dy of [-1, 0, 1]) {
+          const [nx, ny] = [x + dx, y + dy];
+          const next = ny * width + nx;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height || !data[next] || seen[next]) continue;
+          seen[next] = 1;
+          queue.push(next);
+        }
+      }
+    }
+    sizes.push(queue.length);
+  }
+  return sizes;
+}
+
+/** The rules every specimen follows. Returns what is wrong, so a test can also prove that faults are caught. */
+function faults(raster: Raster, rgba: Uint8ClampedArray, scale = 1): string[] {
+  const wrong: string[] = [];
+  if (raster.width !== SPRITE || raster.height !== SPRITE) wrong.push("size");
+  if (raster.data.filter(Boolean).length < 60) wrong.push("empty");
+  if (raster.data.filter(Boolean).length > 700) wrong.push("background");
+  const wide = SPRITE * scale;
+  for (let at = 0; at < rgba.length; at += 4) {
+    const x = Math.floor(((at / 4) % wide) / scale);
+    const y = Math.floor(at / 4 / wide / scale);
+    const ink = raster.data[y * SPRITE + x];
+    if (rgba[at + 3] !== (ink ? 255 : 0)) return [...wrong, `alpha at ${x},${y}`];
+  }
+  return wrong;
+}
+
+describe("BW-20 pixels", () => {
+  const COLORS = Array.from({ length: 11 }, (_, at) => `#${(at + 1).toString(16).repeat(6)}`);
+
+  it("enlarges one pixel into exactly one block", () => {
+    for (const [x, y] of [
+      [3, 5],
+      [0, 0],
+      [31, 0],
+      [0, 31],
+      [31, 31],
+    ] as const) {
+      const grid = new Canvas(SPRITE, SPRITE);
+      grid.put(x, y, 1);
+      const big = enlarge(grid, 8);
+      const on = [...big.data.entries()]
+        .filter(([, ink]) => ink)
+        .map(([at]) => [at % 256, Math.floor(at / 256)]);
+      expect(on).toHaveLength(64);
+      expect([Math.min(...on.map(([left]) => left!)), Math.max(...on.map(([left]) => left!))]).toEqual([
+        x * 8,
+        x * 8 + 7,
+      ]);
+      expect([Math.min(...on.map(([, top]) => top!)), Math.max(...on.map(([, top]) => top!))]).toEqual([
+        y * 8,
+        y * 8 + 7,
+      ]);
+    }
+  });
+
+  it("draws every creature whole, hard-edged and clear around it, in both poses", () => {
+    for (const plan of FAUNA_PLANS) {
+      for (const copy of spread(1, 40)) {
+        const outline: Outline = { ...outlineOf(`${plan}/${copy}`), plan };
+        for (const pose of [0, 1] as const) {
+          const raster = drawFauna(outline, MARKINGS[copy % MARKINGS.length], pose);
+          expect({ plan, copy, pose, wrong: faults(raster, toRgba(raster, COLORS)) }).toMatchObject({
+            wrong: [],
+          });
+          const parts = pieces(raster);
+          // Declared gaps are part of the animal. Anything else in two pieces lost a limb.
+          if (DETACHED.includes(plan)) expect(parts.length).toBeGreaterThan(plan === "school" ? 7 : 1);
+          else expect({ plan, copy, pose, parts: parts.length }).toMatchObject({ parts: 1 });
+        }
+      }
+    }
+  });
+
+  it("draws every plant whole, in both poses", () => {
+    for (const plan of FLORA_PLANS) {
+      for (const bloom of BLOOMS) {
+        for (const count of spread(2, 5)) {
+          const growth: Growth = { v: 1, plan, bloom, count, height: 17 + count, lean: count - 3 };
+          for (const pose of [0, 1] as const) {
+            const raster = drawFlora(growth, pose);
+            expect({ growth, wrong: faults(raster, toRgba(raster, COLORS)) }).toMatchObject({ wrong: [] });
+          }
+        }
+      }
+    }
+  });
+
+  it("catches a shift, a soft edge, a filled background and a missing part", () => {
+    const outline: Outline = { ...outlineOf("reference"), plan: "walker", crest: "antlers" };
+    const good = drawFauna(outline);
+    const rgba = toRgba(good, COLORS);
+    expect(faults(good, rgba)).toEqual([]);
+    const shifted = { ...good, width: 32, height: 32, data: new Uint8Array(good.data) };
+    shifted.data.copyWithin(1, 0);
+    expect(digest(shifted)).not.toBe(digest(good));
+    expect(faults(good, toRgba(shifted, COLORS))).not.toEqual([]);
+    const soft = new Uint8ClampedArray(rgba);
+    soft[soft.findIndex((_, at) => at % 4 === 3 && soft[at] === 255)] = 128;
+    expect(faults(good, soft)).not.toEqual([]);
+    const filled = { width: 32, height: 32, data: good.data.map((ink) => ink || 2) };
+    expect(faults(filled, toRgba(filled, COLORS))).toContain("background");
+    const blurred = toRgba(enlarge(good, 2), COLORS);
+    expect(faults(good, blurred, 2)).toEqual([]);
+    blurred[blurred.findIndex((value, at) => at % 4 === 3 && value === 0)] = 90;
+    expect(faults(good, blurred, 2)).not.toEqual([]);
+    // Antlers are part of the promised outline, so a drawing without them is a different animal.
+    expect(shapeKey(drawFauna({ ...outline, crest: "none" }))).not.toBe(shapeKey(good));
+  });
+
+  it("keeps drawing version 1 exactly as saved worlds expect", () => {
+    const samples = {
+      fauna: FAUNA_PLANS.map((plan) => digest(drawFauna({ ...outlineOf("pinned"), plan }, "spots"))),
+      flora: FLORA_PLANS.map((plan) =>
+        digest(drawFlora({ v: 1, plan, bloom: "cup", count: 4, height: 20, lean: 1 })),
+      ),
+      globes: MOTIF_KEYS.map((motif, at) =>
+        digest(
+          drawGlobe(
+            {
+              ...makePlanet("pinned", details("")),
+              motif,
+              feature: FEATURES[at % FEATURES.length]!,
+              change: CHANGES[at % 5]!,
+            },
+            2,
+            at % 7,
+          ),
+        ),
+      ),
+      outline: outlineOf("pinned"),
+    };
+    // A changed drawing needs a new recipe version. Update this only for art that no library holds yet.
+    expect(samples).toMatchSnapshot();
+  });
+});
+
+describe("BW-11, BW-12 and BW-15 planets", () => {
+  it("reads places and objects from what the reader recorded, most deliberate first", () => {
+    expect(readCues(details("The Light Argument"))).toEqual([]);
+    expect(readCues(details("The Lighthouse Keeper"))[0]).toMatchObject({ motif: "beacon", from: "title" });
+    const cues = readCues(
+      details("The Bell", {
+        description: "Two towns share an orchard. The orchard is dying.",
+        tags: ["winter"],
+      }),
+    );
+    expect(cues.map((cue) => [cue.motif, cue.from])).toEqual([
+      ["orchard", "description"],
+      ["city", "description"],
+      ["winter", "tags"],
+      ["bell", "title"],
+    ]);
+  });
+
+  it("gives two readers different worlds around the same landmark", () => {
+    const book = details("The Orchard Below High Water");
+    const worlds = spread(1, 30).map((reader) => makePlanet(`reader ${reader}`, book));
+    expect(new Set(worlds.map((world) => world.motif))).toEqual(new Set(["orchard"]));
+    const shapes = worlds.map((world) => shapeKey(silhouette(drawGlobe(world, 0))));
+    expect(new Set(shapes).size).toBeGreaterThan(20);
+    const other = makePlanet("reader 1", details("A Winter Crossing"));
+    expect(other.motif).toBe("winter");
+    expect(makePlanet("reader 1", book)).toEqual(worlds[0]);
+  });
+
+  it("says when nothing in the book shaped a world, and never claims a plot", () => {
+    const sparse = makePlanet("sparse", details("9781234567897"));
+    expect(sparse.cue).toBeNull();
+    expect(describePlanet(sparse, 0).why).toMatch(/^Imagined freely/);
+    expect(describePlanet(makePlanet("x", details("Winter")), 0).why).toBe(
+      "Imagined from the word “winter” in the title.",
+    );
+  });
+
+  it("shows each landmark above the rim and both reading steps, even at map size", () => {
+    for (const motif of MOTIF_KEYS) {
+      for (const change of motifOf(motif).changes) {
+        const recipe: PlanetRecipe = {
+          ...makePlanet(`${motif}${change}`, details("")),
+          motif,
+          change,
+          feature: "mist",
+        };
+        const views = ([0, 1, 2] as const).map((stage) => drawGlobe(recipe, stage));
+        const above = (raster: Raster) => raster.data.subarray(0, 80 * 22).filter(Boolean).length;
+        expect({ motif, above: above(views[0]!) > 25 }).toEqual({ motif, above: true });
+        const changed = (a: Raster, b: Raster) => a.data.filter((ink, at) => ink !== b.data[at]).length;
+        expect({
+          motif,
+          change,
+          first: changed(views[0]!, views[1]!) > 12,
+          last: changed(views[1]!, views[2]!) > 25,
+        }).toEqual({
+          motif,
+          change,
+          first: true,
+          last: true,
+        });
+        // The landmark itself stays as it was.
+        const art = landmark(motif).data.filter(Boolean).length;
+        expect(art).toBeGreaterThan(80);
+        const texts = ([0, 1, 2] as const).map((stage) => describePlanet(recipe, stage));
+        expect(new Set(texts.map((text) => text.change)).size).toBe(3);
+        expect(new Set(texts.map((text) => text.landscape)).size).toBe(1);
+      }
+    }
+  });
+
+  it("BW-02: counts one moon for every 250 pages and six at most", () => {
+    expect([null, 1, 250, 251, 1500, 1501].map(moonsFor)).toEqual([0, 1, 1, 2, 6, 6]);
+    const recipe = makePlanet("moons", details("Sea"));
+    const count = (moons: number) => drawGlobe(recipe, 0, moons).data.filter((ink) => ink === 14).length;
+    const steps = spread(0, 6).map(count);
+    expect(steps.every((value, at) => !at || value > steps[at - 1]!)).toBe(true);
+  });
+
+  it("adds what the reader chose without moving anything else", () => {
+    const recipe = makePlanet("choice", details("Sea"));
+    const [plain, chosen] = [drawGlobe(recipe, 1), drawGlobe(recipe, 1, 0, "letter")];
+    expect(plain.data).not.toEqual(chosen.data);
+    expect(describePlanet(recipe, 1, "letter").influence).toMatch(/post tower/);
+    expect(describePlanet(recipe, 1).influence).toBeNull();
+  });
+});
+
+describe("BW-13 rarity", () => {
+  it("maps every number to its tier", () => {
+    const counts = { common: 0, rare: 0, mythical: 0 };
+    for (const draw of spread(0, 99)) counts[tierOf(draw)]++;
+    expect(counts).toEqual({ common: 78, rare: 20, mythical: 2 });
+    expect([77, 78, 97, 98].map(tierOf)).toEqual(["common", "rare", "rare", "mythical"]);
+  });
+
+  it("draws 78, 20 and 2 in a hundred for planets, plants and creatures", () => {
+    const size = 20_000;
+    for (const kind of ["planet", "flora", "fauna"]) {
+      const counts = { common: 0, rare: 0, mythical: 0 };
+      for (let at = 0; at < size; at++) counts[drawTier(`${kind}:${at}`)]++;
+      // About four standard deviations either way.
+      expect(Math.abs(counts.common / size - 0.78)).toBeLessThan(0.012);
+      expect(Math.abs(counts.rare / size - 0.2)).toBeLessThan(0.012);
+      expect(Math.abs(counts.mythical / size - 0.02)).toBeLessThan(0.004);
+    }
+  });
+
+  it("keeps the tier whatever else is tried, and gives each tier what it promises", () => {
+    for (let at = 0; at < 400; at++) {
+      const seed = `tier ${at}`;
+      const tier = drawTier(seed);
+      for (const attempt of [0, 3, 40]) {
+        for (const recipe of [
+          makeFauna(seed, attempt, home, outlineOf(seed)),
+          makeFlora(seed, attempt, home),
+        ]) {
+          expect(recipe.tier).toBe(tier);
+          expect([recipe.adaptation !== null, recipe.wonder !== null]).toEqual([
+            tier === "rare",
+            tier === "mythical",
+          ]);
+          expect(recipe.power === null).toBe(tier === "common");
+          expect(specimenRecipe.safeParse(recipe).error).toBeUndefined();
+        }
+      }
+    }
+  });
+});
+
+describe("BW-14 and BW-21 identity", () => {
+  it("fixes an outline before anything else is known and keeps it in every design", () => {
+    const outline = outlineOf("promise");
+    const promised = shapeKey(drawFauna(outline));
+    for (const attempt of [0, 1, 9]) {
+      const recipe = makeFauna("promise", attempt, { ...home, motif: "bell" }, outline);
+      expect(shapeKey(drawSpecimen(recipe))).toBe(promised);
+    }
+    expect(outline).not.toHaveProperty("tier");
+  });
+
+  it("reaches every body, including those no animal has", () => {
+    const plans = new Set(spread(1, 800).map((at) => outlineOf(`s${at}`).plan));
+    expect(plans).toEqual(new Set(FAUNA_PLANS));
+    expect(STRANGE).toHaveLength(7);
+  });
+
+  it("treats a new name, a new color or a mirror image as the same species", () => {
+    const recipe = makeFauna("twin", 0, home, outlineOf("twin"));
+    const copy = { ...recipe, name: "Other Name", colors: [...recipe.colors].reverse() };
+    expect(signatureOf(copy)).toBe(signatureOf(recipe));
+    const art = drawFauna(recipe.outline);
+    const mirrored = new Canvas(SPRITE, SPRITE);
+    for (let y = 0; y < SPRITE; y++) {
+      for (let x = 0; x < SPRITE; x++) mirrored.put(SPRITE - 1 - x, y, art.data[y * SPRITE + x]!);
+    }
+    expect(shapeKey(mirrored)).toBe(shapeKey(art));
+    expect(signatureOf({ ...recipe, marking: recipe.marking === "seam" ? "spots" : "seam" })).not.toBe(
+      signatureOf(recipe),
+    );
+  });
+
+  it("keeps separate choices separate", () => {
+    const first = random("seed", "clouds").next();
+    random("seed", "mountains").next();
+    expect(random("seed", "clouds").next()).toBe(first);
+    expect(random("seed", "mountains").next()).not.toBe(first);
+  });
+});
+
+describe("BW-17 scenes", () => {
+  it("shows each wonder and adaptation around a resident", () => {
+    const world = makePlanet("scene", details("Sea"));
+    const recipe = makeFauna("scene", 0, home, outlineOf("scene"));
+    const plain = drawScene(world, 1, [{ ...recipe, adaptation: null, wonder: null }]);
+    expect(Math.max(...plain.raster.data)).toBeLessThanOrEqual(plain.palette.length);
+    expect(plain.raster.data.every(Boolean)).toBe(true);
+    const others = [
+      ...WONDERS.map((wonder) => ({ ...recipe, wonder, adaptation: null })),
+      ...(["glow", "mirror", "float", "trail", "carry"] as const).map((adaptation) => ({
+        ...recipe,
+        wonder: null,
+        adaptation,
+      })),
+    ].map((variant) => digest(drawScene(world, 1, [variant]).raster));
+    expect(new Set([digest(plain.raster), ...others]).size).toBe(WONDERS.length + 6);
+    expect(drawScene(nowhere("star", "x"), 0, [recipe]).raster.data.every(Boolean)).toBe(true);
+    expect(planetColors(world)).toHaveLength(18);
+    expect(INK.extraShade).toBe(11);
+  });
+});

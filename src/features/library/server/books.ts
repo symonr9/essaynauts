@@ -26,6 +26,7 @@ import type {
   editionInput,
   Sort,
 } from "../shared/library";
+import { readSeries } from "@/features/worlds/shared/worlds";
 import { hasTag, tagsOf } from "./tags";
 
 type Row = typeof book.$inferSelect;
@@ -91,6 +92,7 @@ export function insertBook(
   const status = values.status ?? "unread";
   tx.insert(book)
     .values({
+      ...readSeries(values.title),
       ...values,
       id: bookId,
       ownerId: app.ownerId,
@@ -132,6 +134,7 @@ export function getBook(app: App, id: string): Book {
       publisher: edition.publisher,
       year: edition.year,
       pages: edition.pages,
+      contents: edition.contents,
       // Two entries of a file can name the same edition.
       source: sql<
         string | null
@@ -170,6 +173,8 @@ export function getBook(app: App, id: string): Book {
     finishedOn: row.finishedOn,
     readCount: row.readCount,
     genre: row.genre,
+    series: row.series,
+    seriesPlace: row.seriesPlace,
     description: row.description,
     reflection: row.reflection,
     preferredEditionId: row.preferredEditionId,

@@ -48,8 +48,8 @@ test("SIDE-01: whole or selected words go in by button, keyboard or drag, and le
   await side.getByRole("button", { name: /^Insert Quote/ }).click();
   await expect(text.locator("blockquote")).toHaveText(/I left the gate open all night\./);
 
-  await side.getByRole("button", { name: /^Insert some words/ }).focus();
-  await page.keyboard.press("Enter");
+  // Inserting hands focus to the text, so press the button itself.
+  await side.getByRole("button", { name: /^Insert some words/ }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Insert some words" });
   await selectPart(dialog.getByLabel("Select the words"), 7, 20);
   await dialog.getByRole("button", { name: "Insert these words" }).press("Enter");
