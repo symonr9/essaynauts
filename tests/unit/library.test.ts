@@ -434,3 +434,29 @@ describe("TRASH-01 Notes", () => {
     expect((await ok("GET", `/books/${item.id}`)).title).toBe("The Orchard Gate");
   });
 });
+
+describe("E01 scoped exact search", () => {
+  it("keeps to an essay's books, its links or one subject", async () => {
+    const [near, far] = [await addBook({ title: "Near" }), await addBook({ title: "Far" })];
+    const quote = (text: string, bookId: string | null) =>
+      ok("POST", "/notes", { kind: "quote", text, bookId });
+    await quote("from the near book", near.id);
+    await quote("from the far book", far.id);
+    const loose = await quote("from nowhere", null);
+    const essay = await ok("POST", "/essays", { title: "One" });
+    const subject = await ok("POST", "/subjects", { name: "Trust" });
+    await ok("PUT", `/essays/${essay.id}/books`, { books: [near.id] });
+    await ok("POST", `/linked/essay/${essay.id}`, { kind: "note", id: loose.id });
+    await ok("POST", `/linked/note/${loose.id}`, { kind: "subject", id: subject.id });
+    const texts = async (query: string) => {
+      const page = await ok("GET", `/quotes?${query}`);
+      expect(page.total).toBe(page.quotes.length);
+      return page.quotes.map((item: { text: string }) => item.text);
+    };
+    expect(await texts("q=from")).toHaveLength(3);
+    expect(await texts(`q=from&from=books&essay=${essay.id}`)).toEqual(["from the near book"]);
+    expect(await texts(`from=links&essay=${essay.id}`)).toEqual(["from nowhere"]);
+    expect(await texts(`subject=${subject.id}`)).toEqual(["from nowhere"]);
+    expect(await texts(`q=near&subject=${subject.id}`)).toEqual([]);
+  });
+});

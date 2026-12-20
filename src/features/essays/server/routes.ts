@@ -62,7 +62,7 @@ function exportZip(app: App, title: string, document: EssayDocument): Response {
       bytes: Buffer.from(`These images were not found on this device. The text is complete.\n\n${list}\n`),
     });
   }
-  return new Response(new Uint8Array(zip(entries)), {
+  return new Response(zip(entries), {
     headers: { "content-type": "application/zip", "x-missing-images": String(missing.length) },
   });
 }

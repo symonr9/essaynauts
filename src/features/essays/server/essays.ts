@@ -91,10 +91,19 @@ function citationsOf(app: App, essayId: string): Citation[] {
       bookId: essayCitation.bookId,
       text: essayCitation.text,
       source: essayCitation.source,
+      // SQLite counts characters and JavaScript counts code units, so compare the words here instead.
+      start: essayCitation.start,
+      end: essayCitation.end,
+      now: sql<string | null>`case when ${note.trashedAt} is null then ${note.text} end`,
     })
     .from(essayCitation)
+    .leftJoin(note, eq(note.id, essayCitation.noteId))
     .where(eq(essayCitation.essayId, essayId))
-    .all();
+    .all()
+    .map(({ now, start, end, ...citation }) => ({
+      ...citation,
+      saved: now === null ? "gone" : now.slice(start, end) === citation.text ? "same" : "changed",
+    }));
 }
 
 function parse(content: string): EssayDocument | null {
@@ -584,6 +593,7 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       bookId: row.bookId,
       text: row.text,
       source: row.source,
+      saved: "same" as const,
     };
   });
 }

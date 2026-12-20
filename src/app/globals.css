@@ -450,6 +450,7 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 6;
     line-clamp: 6;
+    overflow-wrap: anywhere;
   }
   .stars {
     color: var(--warn);
@@ -734,6 +735,19 @@
   }
   .note-card {
     block-size: 100%;
+  }
+  .drag-handle {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    cursor: grab;
+  }
+  .quote-words::before {
+    content: "“";
+  }
+  .quote-words::after {
+    content: "”";
   }
   .quote-text {
     font-size: var(--text-large);

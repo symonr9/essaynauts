@@ -6,6 +6,7 @@ import { libraryRoutes } from "@/features/library/server/routes";
 import { noteRoutes } from "@/features/notes/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
 import { storageCheckRoutes } from "@/features/storage-check/server/storage-check";
+import { wordRoutes } from "@/features/words/server/routes";
 import type { Route } from "./api";
 import { unsavedRoutes } from "./unsaved";
 
@@ -18,5 +19,6 @@ export const routes: Route[] = [
   ...noteRoutes,
   ...importRoutes,
   ...connectionRoutes,
+  ...wordRoutes,
   ...unsavedRoutes,
 ];

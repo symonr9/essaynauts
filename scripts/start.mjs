@@ -2,8 +2,10 @@
 // Usage: node scripts/start.mjs <dev|prod> <profile> [--port N]
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { controlClient, portFree, waitReady } from "./lib.mjs";
+import { writeWords } from "./words.mjs";
 
 const PORTS = { development: 3210, snapshot: 3211, demo: 3212, empty: 3213, large: 3214, test: 3215 };
 const [mode, profile, flag, value] = process.argv.slice(2);
@@ -31,6 +33,7 @@ const prepare = (command) => {
   );
   if (run.status !== 0) process.exit(run.status ?? 1);
 };
+if (mode === "dev" && !existsSync("words/thesaurus.txt")) writeWords("words");
 if (profile === "empty") prepare("reset");
 if (["demo", "large", "test"].includes(profile)) prepare("seed");
 const secret = process.env.ESSAYNAUTS_CONTROL_SECRET ?? randomBytes(32).toString("hex");

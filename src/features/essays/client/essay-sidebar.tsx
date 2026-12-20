@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
+import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
 import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Tabs } from "@/ui/controls";
@@ -10,12 +12,15 @@ import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, ESSAY_TYPES } from "../shared/essays";
+import { SourceCard } from "./source-card";
+import { type EssayText, WordTools } from "./word-tools";
 
 interface SidebarProps {
   essay: Essay;
   wordCount: number;
   citations: CitationState[];
   readOnly: boolean;
+  text: EssayText;
   onCite: (quote: QuoteItem) => Promise<void>;
   findLoose: (quotes: QuoteItem[]) => LooseReference[];
   onRelink: (reference: LooseReference) => Promise<void>;
@@ -25,7 +30,7 @@ interface SidebarProps {
 }
 
 export function EssaySidebar(props: SidebarProps) {
-  const [tab, setTab] = useState<"sources" | "essay">("sources");
+  const [tab, setTab] = useState<"sources" | "words" | "essay">("sources");
   const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const message = useRef<HTMLDivElement>(null);
   const attempt = async (work: () => Promise<void>, done?: string) => {
@@ -46,17 +51,16 @@ export function EssaySidebar(props: SidebarProps) {
         onChange={setTab}
         options={[
           { value: "sources", label: "Sources" },
+          { value: "words", label: "Words" },
           { value: "essay", label: "This essay" },
         ]}
       >
         <div ref={message} tabIndex={-1} className="focus-target">
           {notice && <Message tone={notice.tone}>{notice.text}</Message>}
         </div>
-        {tab === "sources" ? (
-          <Sources {...props} attempt={attempt} />
-        ) : (
-          <Details {...props} attempt={attempt} />
-        )}
+        {tab === "sources" && <Sources {...props} attempt={attempt} />}
+        {tab === "words" && <WordTools essay={props.text} readOnly={props.readOnly} />}
+        {tab === "essay" && <Details {...props} attempt={attempt} />}
       </Tabs>
     </aside>
   );
@@ -68,6 +72,15 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   const { citations, readOnly, onCite, findLoose, onRelink, attempt } = props;
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<string>("");
+  // Subjects the writer linked to this essay are places to look as well.
+  const links = useResource<LinkedPage>(`/linked/essay/${props.essay.id}`);
+  const subjects = links.data?.links.filter((item) => item.kind === "subject") ?? [];
+  const where: Record<string, Record<string, string>> = {
+    books: { essay: props.essay.id, from: "books" },
+    links: { essay: props.essay.id, from: "links" },
+  };
+  const filters = new URLSearchParams({ q: query, ...(scope && (where[scope] ?? { subject: scope })) });
   const quotes = useResource<QuotePage>("/quotes");
   const loose = quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : [];
   return (
@@ -83,6 +96,18 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                 {state === "changed" && (
                   <p>
                     The essay no longer quotes the saved words: <q>{citation.text}</q>
+                  </p>
+                )}
+                {citation.saved === "changed" && (
+                  <p>You changed the saved Quote after citing it. Open it to compare.</p>
+                )}
+                {citation.saved === "gone" ? (
+                  <p className="quiet">The saved Quote is in Trash or deleted.</p>
+                ) : (
+                  <p>
+                    <Link href={`/notes/${citation.noteId}`} aria-label={`Open the Quote behind ${label}`}>
+                      Open the Quote
+                    </Link>
                   </p>
                 )}
               </li>
@@ -141,35 +166,43 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
             Search
           </Button>
         </form>
-        <Paged<QuotePage> path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
+        <Field label="Look in">
+          {(control) => (
+            <select {...control} value={scope} onChange={(event) => setScope(event.target.value)}>
+              <option value="">All quotes</option>
+              <option value="books">Books in this essay</option>
+              <option value="links">Quotes linked to this essay</option>
+              {subjects.map((item) => (
+                <option key={item.id} value={item.recordId}>
+                  Subject: {item.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Paged<QuotePage> path={`/quotes?${filters}`} what="Quotes">
           {(data) =>
             data.quotes.length ? (
               <ul className="stack-tight">
                 {data.quotes.map((quote) => (
                   <li key={quote.id} className="card">
-                    <blockquote className="serif">“{quote.text}”</blockquote>
-                    <p className="small quiet">
-                      {[quote.book?.title ?? quote.attribution, quote.place].filter(Boolean).join(", ") ||
-                        "Source not recorded"}
-                      {quote.highlighted && " · Highlight"}
-                    </p>
-                    <div>
-                      <Button
-                        icon="quote"
-                        aria-disabled={readOnly}
-                        onClick={() =>
-                          !readOnly && void attempt(() => onCite(quote), "Quote added with its source.")
-                        }
-                      >
-                        Insert Quote
-                      </Button>
-                    </div>
+                    <SourceCard
+                      quote={quote}
+                      readOnly={readOnly}
+                      onInsert={(part) => void attempt(() => onCite(part), "Quote added with its source.")}
+                    />
                   </li>
                 ))}
               </ul>
             ) : (
               <p className="quiet">
-                {query ? "No Quote matches that." : "Quotes you save from your books appear here."}
+                {query
+                  ? scope
+                    ? "No Quote matches that here. Try All quotes."
+                    : "No Quote matches that."
+                  : scope
+                    ? "No saved Quote is linked here yet."
+                    : "Quotes you save from your books appear here."}
               </p>
             )
           }

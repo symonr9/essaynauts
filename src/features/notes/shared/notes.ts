@@ -154,8 +154,17 @@ export interface QuoteItem {
   highlighted: boolean;
   place: string;
   book: BookLabel | null;
+  /** Which edition the words are from, when it is known. */
+  edition: string | null;
   attribution: string;
 }
+
+/** Where to look. Without a scope, every Quote counts. */
+export const quoteScope = z.object({
+  essay: z.string().max(64).optional(),
+  from: z.enum(["books", "links"]).optional(),
+  subject: z.string().max(64).optional(),
+});
 
 export interface QuotePage {
   total: number;

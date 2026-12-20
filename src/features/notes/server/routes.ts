@@ -7,6 +7,7 @@ import {
   noteChange,
   noteDeleteInput,
   noteInput,
+  quoteScope,
 } from "../shared/notes";
 import {
   addHighlight,
@@ -52,5 +53,7 @@ export const noteRoutes = [
     changeHighlight(app, params.id!, input),
   ),
   route("DELETE /highlights/:id", {}, ({ app, params }) => removeHighlight(app, params.id!)),
-  route("GET /quotes", {}, ({ app, query }) => listQuotes(app, searchOf(query), query.get("after"))),
+  route("GET /quotes", {}, ({ app, query }) =>
+    listQuotes(app, searchOf(query), query.get("after"), quoteScope.parse(Object.fromEntries(query))),
+  ),
 ];

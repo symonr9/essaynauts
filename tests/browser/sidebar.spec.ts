@@ -1,0 +1,198 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, openReady, test } from "./support/app";
+
+/** Save a Quote through the form, then open a new essay with its sidebar showing. */
+async function begin(page: Page, base: string, quote: string, chapter = "") {
+  await page.goto(`${base}/notes/new?kind=quote`);
+  await page.getByLabel("Exact words (required)").fill(quote);
+  await page.getByLabel("Who said it").fill("A. Vale");
+  await page.getByLabel("Chapter").fill(chapter);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  const note = new URL(page.url()).pathname;
+  await page.goto(`${base}/essays/new`);
+  await page.getByLabel("Essay title").fill("Gates");
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  return note;
+}
+const textOf = (page: Page) => page.getByRole("textbox", { name: "Essay text" });
+const sidebar = (page: Page) => page.getByRole("complementary", { name: "Writing sidebar" });
+
+async function selectPart(box: Locator, start: number, end: number) {
+  await box.focus();
+  await box.press("ControlOrMeta+Home");
+  for (let index = 0; index < start; index++) await box.press("ArrowRight");
+  for (let index = start; index < end; index++) await box.press("Shift+ArrowRight");
+}
+
+/** Drag as a hand does. A browser starts a drag only when the first small moves stay on what is dragged. */
+async function drag(page: Page, from: { x: number; y: number }, to: Locator) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let step = 1; step <= 6; step++) await page.mouse.move(from.x - step * 2, from.y);
+  const end = (await to.boundingBox())!;
+  await page.mouse.move(end.x + 20, end.y + 5, { steps: 5 });
+  await page.mouse.move(end.x + 22, end.y + 6);
+  await page.mouse.up();
+}
+
+test("SIDE-01: whole or selected words go in by button, keyboard or drag, and lead back to the source", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const note = await begin(page, server.url, "I left the gate open all night.", "3");
+  const side = sidebar(page);
+  const text = textOf(page);
+  await expect(side.getByText("A. Vale, Chapter 3")).toBeVisible();
+  await side.getByRole("button", { name: /^Insert Quote/ }).click();
+  await expect(text.locator("blockquote")).toHaveText(/I left the gate open all night\./);
+
+  await side.getByRole("button", { name: /^Insert some words/ }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Insert some words" });
+  await selectPart(dialog.getByLabel("Select the words"), 7, 20);
+  await dialog.getByRole("button", { name: "Insert these words" }).press("Enter");
+  await expect(text.locator("blockquote").nth(1)).toHaveText(/^the gate open/);
+
+  const quotes = text.locator("blockquote");
+  const handle = side.locator(".drag-handle");
+  // The list of citations grows above the handle, so let it settle before aiming.
+  await expect(side.getByText("Matches its source")).toHaveCount(2);
+  await handle.hover();
+  const grip = (await handle.boundingBox())!;
+  await drag(page, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 }, quotes.first());
+  await expect(quotes).toHaveCount(3);
+  await expect(side.getByText("Matches its source")).toHaveCount(3);
+  await side.locator(".quote-words").hover();
+  // Dragging a selection carries only those words.
+  await side.locator(".quote-words span").evaluate((span) => {
+    getSelection()!.setBaseAndExtent(span.firstChild!, 21, span.firstChild!, 30);
+  });
+  const box = await side.locator(".quote-words span").evaluate(() => {
+    const { x, y, width, height } = getSelection()!.getRangeAt(0).getClientRects()[0]!;
+    return { x: x + width / 2, y: y + height / 2 };
+  });
+  await drag(page, box, quotes.first());
+  await expect(quotes).toHaveCount(4);
+  await expect(quotes.filter({ hasText: /^all night/ })).toHaveCount(1);
+  await expect(side.getByText("Matches its source")).toHaveCount(4);
+
+  // Changing the cited words is noticed. So is a later change to the saved Quote.
+  await quotes.first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("Perhaps ");
+  await expect(side.getByText("Words changed")).toHaveCount(1);
+  await side
+    .getByRole("link", { name: /^Open the Quote behind/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(server.url + note);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Exact words (required)").fill("I shut the gate.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Gates" }).click();
+  await expect(side.getByText("You changed the saved Quote after citing it.").first()).toBeVisible();
+});
+
+test("SIDE-02: word tools leave the draft alone until the writer chooses a word", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  await begin(page, server.url, "Any words.");
+  const text = textOf(page);
+  const side = sidebar(page);
+  await text.click();
+  const draft = "Her tenderness was the the reason. Nobody else saw tenderness.";
+  await page.keyboard.type(draft);
+  await text.getByText("Her tenderness").dblclick({ position: { x: 60, y: 12 } });
+  expect(await page.evaluate(() => getSelection()!.toString().trim())).toBe("tenderness");
+  await side.getByRole("tab", { name: "Words" }).click();
+  await side.getByRole("button", { name: "Look up the selected word" }).click();
+  await expect(side.getByText("Showing “tenderness”.")).toBeVisible();
+  await expect(text).toHaveText(draft);
+  await side.getByRole("button", { name: "Use affection", exact: true }).first().click();
+  await expect(text).toHaveText(draft.replace("tenderness", "affection"));
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text).toHaveText(draft);
+
+  await side.getByRole("button", { name: "Check this essay" }).click();
+  await expect(side.getByText("2 to look at.")).toBeVisible();
+  await side.getByRole("button", { name: "Show the in the essay" }).click();
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("the");
+  await side.getByRole("button", { name: "Show tenderness in the essay" }).click();
+  await side.getByRole("button", { name: "Show tenderness in the essay" }).click();
+  await page.keyboard.type("it");
+  await expect(text).toHaveText(draft.replace("saw tenderness", "saw it"));
+  await side.getByRole("button", { name: "Show tenderness in the essay" }).click();
+  await side.getByRole("button", { name: "Show tenderness in the essay" }).click();
+  await expect(side.getByText("The essay changed there. Look again.")).toBeVisible();
+
+  await side.getByLabel("Or type a word").fill("qqzzqq");
+  await side.getByRole("button", { name: "Look up", exact: true }).click();
+  await expect(side.getByText("Nothing for “qqzzqq”.", { exact: false })).toBeVisible();
+  await page.route("**/api/words", (route) => route.abort());
+  await side.getByLabel("Or type a word").fill("gate");
+  await side.getByRole("button", { name: "Look up", exact: true }).click();
+  await expect(side.getByRole("alert")).toBeVisible();
+});
+
+test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scopes follow links", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  await begin(page, server.url, "The lantern went out.");
+  const side = sidebar(page);
+  const text = textOf(page);
+  const release: (() => void)[] = [];
+  await page.route("**/api/quotes?*", async (route) => {
+    if (route.request().url().includes("lantern"))
+      await new Promise<void>((resolve) => release.push(resolve));
+    await route.continue();
+  });
+  await side.getByLabel("Find a Quote").fill("lantern");
+  await side.getByRole("button", { name: "Search" }).click();
+  await text.click();
+  await page.keyboard.type("I keep typing");
+  release.forEach((run) => run());
+  await expect(side.getByText("The lantern went out.")).toBeVisible();
+  await page.keyboard.type(" through it.");
+  await expect(text).toHaveText("I keep typing through it.");
+  await expect(text).toBeFocused();
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+
+  await page.unroute("**/api/quotes?*");
+  await side.getByLabel("Find a Quote").fill("harbor");
+  await side.getByRole("button", { name: "Search" }).click();
+  await expect(side.getByText("No Quote matches that.")).toBeVisible();
+  await side.getByLabel("Find a Quote").fill("");
+  await side.getByRole("button", { name: "Search" }).click();
+  await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
+  await expect(side.getByText("No saved Quote is linked here yet.")).toBeVisible();
+  await page.locator("summary", { hasText: "Linked writing" }).click();
+  await page.getByRole("button", { name: "Link writing" }).click();
+  const picker = page.getByRole("dialog", { name: "Link writing" });
+  await picker.getByLabel("Look in").selectOption({ label: "Notes" });
+  await picker.getByRole("button", { name: "The lantern went out." }).click();
+  await expect(page.getByText("Linked. It shows on both.")).toBeVisible();
+  await side.getByLabel("Look in").selectOption({ label: "All quotes" });
+  await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
+  await expect(side.getByText("The lantern went out.")).toBeVisible();
+  await page.route("**/api/quotes?*", (route) => route.abort());
+  await side.getByLabel("Find a Quote").fill("rope");
+  await side.getByRole("button", { name: "Search" }).click();
+  await expect(side.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(text).toHaveText("I keep typing through it.");
+});
+
+test("NOTE-01: a new Note offers its boxes only once they can keep what is typed", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const html = await (await page.request.get(`${server.url}/notes/new?kind=quote`)).text();
+  expect(html).toContain("New Note");
+  expect(html).not.toContain("<textarea");
+});

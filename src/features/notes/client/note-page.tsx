@@ -14,12 +14,15 @@ import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
+import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
 import { type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
 import { sourceLine } from "./note-card";
 import { EMPTY_NOTE, NoteForm, noteValues } from "./note-form";
+import { Passage } from "./passage";
 
 export function NewNotePage() {
+  const ready = useReady();
   const router = useRouter();
   const search = useSearchParams();
   const bookId = search.get("book");
@@ -53,7 +56,7 @@ export function NewNotePage() {
           {() => form}
         </Loaded>
       ) : (
-        form
+        ready && form
       )}
     </>
   );
@@ -308,8 +311,6 @@ interface HighlightsProps {
   run: (work: () => Promise<Note>, done: string) => Promise<boolean>;
 }
 
-const refuse = (event: Event) => event.preventDefault();
-
 function Highlights({ note, unplaced, run, error }: HighlightsProps & { error: string | null }) {
   /** What the next selection is for: a new highlight, or an existing one that needs a place. */
   const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
@@ -429,22 +430,7 @@ function Highlights({ note, unplaced, run, error }: HighlightsProps & { error: s
             error={missing ? "Select some words first." : null}
           >
             {(control) => (
-              <textarea
-                {...control}
-                ref={(box) => {
-                  passage.current = box;
-                  box?.addEventListener("beforeinput", refuse);
-                  return () => box?.removeEventListener("beforeinput", refuse);
-                }}
-                className="serif note-text"
-                dir="auto"
-                // Safari cannot select with the keyboard in a box marked read-only, so edits are refused instead.
-                aria-readonly
-                inputMode="none"
-                value={note.text}
-                onChange={() => {}}
-                onSelect={() => setMissing(false)}
-              />
+              <Passage {...control} boxRef={passage} text={note.text} onSelect={() => setMissing(false)} />
             )}
           </Field>
           {selecting === "new" && (

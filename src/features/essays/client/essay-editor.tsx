@@ -1,5 +1,8 @@
 "use client";
 
+import type { TextBlock } from "@/features/words/shared/repetition";
+import { cleanWord } from "@/features/words/shared/words";
+import { Selection } from "@tiptap/pm/state";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -37,6 +40,8 @@ import {
   waitingText,
 } from "./closed-essays";
 import { cleanPaste, essayExtensions } from "./extensions";
+import { droppedQuote, isQuoteDrag } from "./quote-drag";
+import type { EssayText, TextPlace } from "./word-tools";
 import { attachImage, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar } from "./toolbar";
@@ -152,6 +157,9 @@ function Unreadable(props: {
     </section>
   );
 }
+
+/** Stands for an image or reference inside a paragraph, so positions still match the document. */
+const LEAF = "\ufffc";
 
 const STATUS: Record<SaveState, string> = {
   saved: "Saved on this device",
@@ -442,6 +450,21 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       editor
         .chain()
         .focus()
+        .command(({ tr }) => {
+          // A quotation stands on its own, so it goes after a list, table or quotation and before the references.
+          const { $from } = tr.selection;
+          if ($from.depth < 2) return true;
+          let at = $from.after(1);
+          if ($from.node(1).type.name === "footnoteDefinition") {
+            at = tr.doc.content.size;
+            tr.doc.forEach((node, offset) => {
+              if (node.type.name === "footnoteDefinition") at = Math.min(at, offset);
+            });
+          }
+          tr.insert(at, tr.doc.type.schema.nodes.paragraph!.create());
+          tr.setSelection(Selection.near(tr.doc.resolve(at + 1)));
+          return true;
+        })
         .insertContent([visual, { type: "paragraph" }])
         .command(({ tr, state }) => {
           if (entry) tr.insert(tr.doc.content.size, state.schema.nodeFromJSON(entry));
@@ -497,6 +520,87 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     });
     citations.current = [...citations.current.filter((item) => item.id !== citation.id), citation];
     setChecked(checkCitations(asDoc(current()), citations.current));
+  };
+  const dropQuote = () => {
+    const quote = droppedQuote();
+    if (quote && !readOnly) cite(quote).catch((error) => setNotice(messageOf(error)));
+  };
+  // What the word tools read and change. A place is used only while the same words are still there.
+  const textAt = (start: number, end: number): string => {
+    if (open.current.document.mode === "source") return open.current.document.content.slice(start, end);
+    const size = editor?.state.doc.content.size ?? 0;
+    return start <= end && end <= size ? editor!.state.doc.textBetween(start, end, "\n", LEAF) : "";
+  };
+  const isStill = ({ start, end, text }: TextPlace) => cleanWord(textAt(start, end)) === cleanWord(text);
+  const essayText: EssayText = {
+    selected: () => {
+      const box = source.current;
+      const isSource = open.current.document.mode === "source";
+      if (isSource ? !box : !editor) return null;
+      let start = isSource ? box!.selectionStart : editor!.state.selection.from;
+      let end = isSource ? box!.selectionEnd : editor!.state.selection.to;
+      const isLetter = (text: string) => /^[\p{L}\p{N}\p{M}'’-]$/u.test(text);
+      if (start === end) {
+        while (isLetter(textAt(start - 1, start))) start--;
+        while (isLetter(textAt(end, end + 1))) end++;
+      }
+      const text = textAt(start, end);
+      // Spaces and punctuation around the word stay in the essay.
+      const before = /^[^\p{L}\p{N}]*/u.exec(text)![0].length;
+      const after = /[^\p{L}\p{N}]*$/u.exec(text.slice(before))![0].length;
+      const word = text.slice(before, text.length - after);
+      return word ? { start: start + before, end: end - after, text: word } : null;
+    },
+    blocks: () => {
+      const last = open.current.document;
+      const blocks: TextBlock[] = [];
+      if (last.mode === "source") {
+        for (const part of last.content.matchAll(/(?:.+(?:\n|$))+/g)) {
+          blocks.push({ text: part[0], start: part.index });
+        }
+      } else {
+        editor?.state.doc.descendants((node, at) => {
+          if (!node.isTextblock) return true;
+          const text = node.textBetween(0, node.content.size, "\n", LEAF);
+          if (!node.type.spec.code) blocks.push({ text, start: at + 1 });
+          return false;
+        });
+      }
+      return blocks;
+    },
+    show: (place) => {
+      if (!isStill(place)) return false;
+      if (open.current.document.mode === "source") {
+        source.current?.focus();
+        source.current?.setSelectionRange(place.start, place.end);
+      } else {
+        editor!.chain().focus().setTextSelection({ from: place.start, to: place.end }).scrollIntoView().run();
+      }
+      return true;
+    },
+    replace: (place, text) => {
+      if (readOnly || !isStill(place)) return false;
+      const end = place.start + text.length;
+      if (open.current.document.mode === "source") {
+        const value = open.current.document.content;
+        show({ v: 1, mode: "source", content: value.slice(0, place.start) + text + value.slice(place.end) });
+        changed();
+        requestAnimationFrame(() => {
+          source.current?.focus();
+          source.current?.setSelectionRange(place.start, end);
+        });
+        return true;
+      }
+      return editor!
+        .chain()
+        .focus()
+        .command(({ tr }) => {
+          tr.insertText(text, place.start, place.end);
+          return true;
+        })
+        .setTextSelection({ from: place.start, to: end })
+        .run();
+    },
   };
   const attach = async (file: File) => {
     try {
@@ -653,6 +757,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
               onReady={ready}
               onEdit={changed}
               onAttach={attach}
+              onDropQuote={dropQuote}
             />
           ) : (
             <textarea
@@ -663,6 +768,15 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
               spellCheck
               value={document_.content}
               readOnly={readOnly}
+              onDragOver={(event) => isQuoteDrag(event.dataTransfer) && event.preventDefault()}
+              onDrop={(event) => {
+                if (!isQuoteDrag(event.dataTransfer)) return;
+                event.preventDefault();
+                const box = event.currentTarget;
+                const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+                if (at?.offsetNode === box) box.setSelectionRange(at.offset, at.offset);
+                dropQuote();
+              }}
               onChange={(event) => {
                 show({ v: 1, mode: "source", content: event.target.value });
                 changed();
@@ -691,6 +805,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           wordCount={words}
           citations={checked}
           readOnly={readOnly}
+          text={essayText}
           onCite={cite}
           findLoose={(quotes) => findLooseReferences(asDoc(current()), citations.current, quotes)}
           onRelink={relink}
@@ -748,12 +863,14 @@ interface VisualProps {
   onReady?: (editor: Editor | null) => void;
   onEdit?: () => void;
   onAttach?: (file: File) => Promise<string | null>;
+  /** A Quote from the sidebar was dropped, and the cursor is where it landed. */
+  onDropQuote?: () => void;
 }
 
-function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach }: VisualProps) {
-  const handlers = useRef({ onEdit, onAttach });
+function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach, onDropQuote }: VisualProps) {
+  const handlers = useRef({ onEdit, onAttach, onDropQuote });
   useEffect(() => {
-    handlers.current = { onEdit, onAttach };
+    handlers.current = { onEdit, onAttach, onDropQuote };
   });
   const editor = useEditor({
     extensions: essayExtensions(),
@@ -776,7 +893,18 @@ function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach }:
       scrollMargin: { top: 112, right: 5, bottom: 112, left: 5 },
       transformPastedHTML: cleanPaste,
       handlePaste: (_, event) => attachFiles(event.clipboardData?.files),
-      handleDrop: (_, event) => attachFiles((event as DragEvent).dataTransfer?.files),
+      handleDrop: (view, event) => {
+        const { dataTransfer, clientX, clientY } = event as DragEvent;
+        if (!isQuoteDrag(dataTransfer)) return attachFiles(dataTransfer?.files);
+        event.preventDefault();
+        const at = view.posAtCoords({ left: clientX, top: clientY });
+        if (at) {
+          const { tr } = view.state;
+          view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(at.pos))));
+        }
+        handlers.current.onDropQuote?.();
+        return true;
+      },
     },
   });
   const live = useRef<Editor | null>(null);

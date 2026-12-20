@@ -1,6 +1,7 @@
 // Collect the production server, static files and migrations into dist/app. Nothing else from the checkout is copied.
 import fs from "node:fs";
 import path from "node:path";
+import { writeWords } from "./words.mjs";
 
 const build = process.env.ESSAYNAUTS_DIST_DIR ?? ".next";
 const target = path.resolve("dist/app");
@@ -12,6 +13,7 @@ for (const entry of ["server.js", "package.json", "node_modules", build]) {
 }
 fs.cpSync(path.join(build, "static"), path.join(target, build, "static"), { recursive: true });
 fs.cpSync("drizzle", path.join(target, "drizzle"), { recursive: true });
+writeWords(path.join(target, "words"));
 if (fs.existsSync("public")) fs.cpSync("public", path.join(target, "public"), { recursive: true });
 
 fs.copyFileSync("packaging/start.cjs", path.join(target, "start.cjs"));
@@ -49,7 +51,16 @@ const unexpected = fs
   .readdirSync(target)
   .filter(
     (name) =>
-      !["start.cjs", "server.js", "package.json", "node_modules", "drizzle", "public", build].includes(name),
+      ![
+        "start.cjs",
+        "server.js",
+        "package.json",
+        "node_modules",
+        "drizzle",
+        "words",
+        "public",
+        build,
+      ].includes(name),
   );
 if (unexpected.length) throw new Error(`Unexpected files in the package: ${unexpected.join(", ")}`);
 console.log("Assembled dist/app");

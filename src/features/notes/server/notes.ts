@@ -10,8 +10,10 @@ import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
   auditEvent,
   book,
+  connection,
   edition,
   essay,
+  essayBook,
   essayCitation,
   essayNote,
   highlight,
@@ -35,6 +37,7 @@ import {
   type NoteSort,
   type NoteView,
   type QuotePage,
+  type quoteScope,
 } from "../shared/notes";
 
 type Row = typeof note.$inferSelect;
@@ -266,19 +269,41 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
   };
 }
 
+/** Keep to the Quotes the writer asked for. Only links the reader made count. */
+function inScope(app: App, { essay: essayId, subject: subjectId, from }: z.output<typeof quoteScope>) {
+  const joins = (column: typeof connection.essayId | typeof connection.subjectId, id: string) =>
+    sql`exists (select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId} and ${column} = ${id} and ${connection.noteId} = ${note.id})`;
+  if (subjectId) return joins(connection.subjectId, subjectId);
+  if (!essayId) return undefined;
+  if (from === "links") return joins(connection.essayId, essayId);
+  return sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${note.bookId})
+    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${note.bookId}))`;
+}
+
 /**
  * Page through every Quote and highlight once. The order uses the moment each was saved, which never changes, so an
  * edit while the reader pages cannot repeat or hide an entry.
  */
-export function listQuotes(app: App, search: string, after: string | null): QuotePage {
+export function listQuotes(
+  app: App,
+  search: string,
+  after: string | null,
+  scope: z.output<typeof quoteScope> = {},
+): QuotePage {
   const shared = {
     noteId: note.id,
     chapter: note.chapter,
     page: note.page,
     book: sourceBook,
     attribution: note.attribution,
+    edition,
   };
-  const eligible = and(eq(note.ownerId, app.ownerId), eq(note.kind, "quote"), isNull(note.trashedAt));
+  const eligible = and(
+    eq(note.ownerId, app.ownerId),
+    eq(note.kind, "quote"),
+    isNull(note.trashedAt),
+    inScope(app, scope),
+  );
   const matching = (...columns: Parameters<typeof contains>[0][]) =>
     search
       ? or(
@@ -311,6 +336,7 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
     })
     .from(note)
     .leftJoin(book, eq(book.id, note.bookId))
+    .leftJoin(edition, eq(edition.id, note.editionId))
     .where(and(inPassages, readCursor(after, note.createdAt, note.id, true)))
     .orderBy(desc(note.createdAt), desc(note.id))
     .limit(PAGE_SIZE + 1)
@@ -328,6 +354,7 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
     .from(highlight)
     .innerJoin(note, eq(note.id, highlight.noteId))
     .leftJoin(book, eq(book.id, note.bookId))
+    .leftJoin(edition, eq(edition.id, note.editionId))
     .where(and(inMarked, readCursor(after, highlight.createdAt, highlight.id, true)))
     .orderBy(desc(highlight.createdAt), desc(highlight.id))
     .limit(PAGE_SIZE + 1)
@@ -336,8 +363,9 @@ export function listQuotes(app: App, search: string, after: string | null): Quot
   const merged = [...passages, ...marked].sort((a, b) => (rank(a) < rank(b) ? 1 : -1));
   const { items, next } = pageOf(merged, PAGE_SIZE);
   return {
-    quotes: items.map(({ chapter, page, ...item }) => ({
+    quotes: items.map(({ chapter, page, edition: from, ...item }) => ({
       ...item,
+      edition: from && describeEdition(from),
       end: item.end ?? item.text.length,
       highlighted: item.end !== null,
       place: describePlace(chapter, page),

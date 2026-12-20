@@ -9,6 +9,8 @@ export interface Citation {
   /** The exact words that were verified when the link was made. */
   text: string;
   source: string;
+  /** Whether the saved Quote still says this. "gone" means it is in Trash or deleted. */
+  saved: "same" | "changed" | "gone";
 }
 
 export interface CitationState {

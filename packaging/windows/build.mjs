@@ -69,6 +69,7 @@ function notices() {
   const parts = [];
   // Copied from the Node.js repository at the version in .nvmrc. Replace it when that version changes.
   parts.push(`Node.js\n\n${fs.readFileSync(path.join(here, "node-license.txt"), "utf8")}`);
+  parts.push(`WordNet, the source of the thesaurus\n\n${wordnetLicense()}`);
   for (const [location, entry] of Object.entries(lock)) {
     if (!location || entry.dev || entry.optional || entry.devOptional || !fs.existsSync(location)) continue;
     const name = location.split("node_modules/").at(-1);
