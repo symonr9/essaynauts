@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Passage } from "@/features/notes/client/passage";
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { Button, Dialog, Field } from "@/ui/controls";
@@ -21,6 +21,7 @@ export function SourceCard({ quote, readOnly, onInsert }: SourceCardProps) {
   const words = useRef<HTMLSpanElement>(null);
   const passage = useRef<HTMLTextAreaElement>(null);
   const name = quote.text.slice(0, 60);
+  const source = [quote.book?.title ?? quote.attribution, quote.edition, quote.place].filter(Boolean);
   const insertPart = () => {
     const { selectionStart, selectionEnd } = passage.current!;
     const part = partOf(quote, selectionStart, selectionEnd);
@@ -38,12 +39,18 @@ export function SourceCard({ quote, readOnly, onInsert }: SourceCardProps) {
       onDragStart={(event) => startQuoteDrag(event, quote, words.current?.firstChild as Text | null)}
       onDragEnd={endQuoteDrag}
     >
-      <blockquote className="serif quote-words">
+      <blockquote className="serif quote-words clamp" dir="auto">
         <span ref={words}>{quote.text}</span>
       </blockquote>
       <p className="small quiet">
-        {[quote.book?.title ?? quote.attribution, quote.edition, quote.place].filter(Boolean).join(", ") ||
-          "Source not recorded"}
+        {source.length
+          ? source.map((part, index) => (
+              <Fragment key={index}>
+                {index > 0 && ", "}
+                <bdi>{part}</bdi>
+              </Fragment>
+            ))
+          : "Source not recorded"}
         {quote.highlighted && " · Highlight"}
       </p>
       <div className="row">

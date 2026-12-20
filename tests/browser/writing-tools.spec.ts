@@ -39,7 +39,7 @@ test("ED-01 and ED-08: a Quote stays linked after a restart, and a renamed one c
   await page.getByLabel("Essay title").fill("Gate");
   await body(page).click();
   await page.getByRole("button", { name: "Insert Quote" }).click();
-  const linked = page.getByRole("region", { name: "Quotations in this essay" });
+  const linked = page.locator("details", { hasText: "Quotations in this essay" });
   await expect(linked).toContainText("Matches its source");
   await saved(page);
   const path = new URL(page.url()).pathname;

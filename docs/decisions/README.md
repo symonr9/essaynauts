@@ -57,6 +57,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0051. Essay content](0051-essay-content.md) | Proposed, in use | How does essay text stay safe from paste to deletion? |
 | [0052. Library records](0052-library-records.md) | Proposed, in use | How do a reader's words survive imports and corrections? |
 | [0053. Linked writing](0053-linked-writing.md) | Proposed, in use | How do links and dated judgments survive renames and removals? |
+| [0054. Writing sidebar](0054-writing-sidebar.md) | Proposed, in use | How can word and Quote lookup stay private and leave the draft alone? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

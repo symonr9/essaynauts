@@ -276,7 +276,7 @@ function inScope(app: App, { essay: essayId, subject: subjectId, from }: z.outpu
   if (subjectId) return joins(connection.subjectId, subjectId);
   if (!essayId) return undefined;
   if (from === "links") return joins(connection.essayId, essayId);
-  return sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${note.bookId})
+  return sql`exists (select 1 from ${essay} where ${essay.id} = ${essayId} and ${essay.ownerId} = ${app.ownerId}) and (exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${note.bookId})
     or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${note.bookId}))`;
 }
 

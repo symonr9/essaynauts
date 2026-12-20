@@ -370,8 +370,8 @@ function canonical(node: DocNode): DocNode {
 export const sameContent = (a: DocNode, b: DocNode) =>
   JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
-export function fromSource(source: string): { doc: DocNode; issues: ConversionIssue[] } {
-  const tree = fromMarkdown(source, {
+const parse = (source: string): Root =>
+  fromMarkdown(source, {
     extensions: [gfmTable(), gfmStrikethrough({ singleTilde: false }), gfmTaskListItem(), gfmFootnote()],
     mdastExtensions: [
       gfmTableFromMarkdown(),
@@ -380,6 +380,25 @@ export function fromSource(source: string): { doc: DocNode; issues: ConversionIs
       gfmFootnoteFromMarkdown(),
     ],
   });
+
+/**
+ * Where a quotation can go near the cursor. It may split a paragraph. It goes after a code block, list, table or other
+ * block it would break, and before the references.
+ */
+export function quotationPoint(source: string, cursor: number): number {
+  const blocks = parse(source).children.map((node) => ({
+    type: node.type,
+    start: node.position!.start.offset!,
+    end: node.position!.end.offset!,
+  }));
+  const inside = blocks.find(({ start, end }) => start < cursor && cursor < end);
+  const after = !inside || inside.type === "paragraph" ? cursor : inside.end;
+  const references = blocks.find(({ type }) => type === "footnoteDefinition")?.start ?? source.length;
+  return Math.min(after, references);
+}
+
+export function fromSource(source: string): { doc: DocNode; issues: ConversionIssue[] } {
+  const tree = parse(source);
   const context: Context = { source, definitions: new Map(), used: new Set(), issues: [] };
   const collect = (node: Nodes) => {
     if (node.type === "definition") {

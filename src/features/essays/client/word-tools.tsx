@@ -15,7 +15,9 @@ export interface TextPlace {
 
 /** What the word tools may do with the essay. Nothing changes until the writer chooses a word. */
 export interface EssayText {
-  /** The selected words, or the word at the cursor. */
+  /** Positions mean something else in the other view. */
+  view: "visual" | "source";
+  /** The selected words, or the word at the cursor. Null when there is none in a single paragraph. */
   selected: () => TextPlace | null;
   blocks: () => TextBlock[];
   /** Select words in the essay. False when the text there has changed. */
@@ -25,12 +27,14 @@ export interface EssayText {
 
 const MOVED = "The essay changed there. Look again.";
 const MAX_SHOWN = 30;
+/** Longer selections are not words. */
+export const MAX_WORD = 80;
 
 export function WordTools({ essay, readOnly }: { essay: EssayText; readOnly: boolean }) {
   return (
     <>
-      <Thesaurus essay={essay} readOnly={readOnly} />
-      <Repetition essay={essay} />
+      <Thesaurus key={`words-${essay.view}`} essay={essay} readOnly={readOnly} />
+      <Repetition key={`repeated-${essay.view}`} essay={essay} />
     </>
   );
 }
@@ -54,15 +58,20 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
     const mine = new AbortController();
     turn.current = mine;
     setError(null);
-    if (!cleanWord(asked)) {
+    const isLong = asked.length > MAX_WORD;
+    if (isLong || !cleanWord(asked)) {
       setBusy(false);
       setAnswer(null);
-      setError("Select a word in your essay, or type one here.");
+      setError(
+        isLong
+          ? "That is too long to look up. Select one word or a short phrase."
+          : "Select a word in your essay, or type one here.",
+      );
       return;
     }
     setBusy(true);
     try {
-      const entry = await api<WordEntry>("POST", "/words", { word: asked.slice(0, 80) }, mine.signal);
+      const entry = await api<WordEntry>("POST", "/words", { word: asked }, mine.signal);
       if (!mine.signal.aborted) setAnswer({ ...entry, asked: cleanWord(asked), place });
     } catch (reason) {
       if (mine.signal.aborted) return;
@@ -87,7 +96,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           icon="search"
           onClick={() => {
             const place = essay.selected();
-            setWord(place?.text.trim() ?? "");
+            setWord(place && place.text.length <= MAX_WORD ? place.text : "");
             void look(place?.text ?? "", place);
           }}
         >
@@ -133,7 +142,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
                 <span className="quiet">{sense.part}</span> {sense.meaning}
               </p>
               <Choices label="Same meaning" words={sense.same} onUse={canUse ? use : null} />
-              <Choices label="Close" words={sense.near} onUse={canUse ? use : null} />
+              <Choices label="Similar meaning" words={sense.near} onUse={canUse ? use : null} />
               <Choices label="Opposite" words={sense.opposite} onUse={null} />
             </li>
           ))}
@@ -162,10 +171,10 @@ function Choices({ label, words, onUse }: ChoicesProps) {
   return (
     <div className="stack-tight">
       <span className="quiet">{label}</span>
-      <ul className="row">
+      <ul className="row" aria-label={label}>
         {words.map((word) => (
           <li key={word}>
-            <Button aria-label={`Use ${word}`} onClick={() => onUse(word)}>
+            <Button aria-label={`Replace with “${word}”`} onClick={() => onUse(word)}>
               {word}
             </Button>
           </li>
@@ -185,9 +194,12 @@ function Repetition({ essay }: { essay: EssayText }) {
     setSeen({});
     setFound(findRepeated(essay.blocks()));
   };
+  const keyOf = (item: Repeated) => `${item.kind}:${item.word}`;
+  /** Which use the button shows next, counted from one. */
+  const nextOf = (item: Repeated) => (((seen[keyOf(item)] ?? -1) + 1) % item.places.length) + 1;
   const next = (item: Repeated) => {
-    const key = `${item.kind}:${item.word}`;
-    const at = ((seen[key] ?? -1) + 1) % item.places.length;
+    const key = keyOf(item);
+    const at = nextOf(item) - 1;
     const place = item.places[at]!;
     setMoved(!essay.show({ ...place, text: item.word }));
     setSeen({ ...seen, [key]: at });
@@ -204,7 +216,10 @@ function Repetition({ essay }: { essay: EssayText }) {
       <p className="small" role="status">
         {moved
           ? MOVED
-          : found && (found.length ? `${found.length} to look at.` : "No word comes back too soon.")}
+          : found &&
+            (found.length
+              ? `${found.length} repeated ${found.length === 1 ? "word" : "words"} found.`
+              : "No words repeated close together.")}
       </p>
       {found && found.length > 0 && (
         <ul className="stack-tight">
@@ -216,8 +231,11 @@ function Repetition({ essay }: { essay: EssayText }) {
                   {item.kind === "double" ? "twice in a row" : `${item.places.length} times close together`}
                 </span>
               </span>
-              <Button aria-label={`Show ${item.word} in the essay`} onClick={() => next(item)}>
-                Show
+              <Button
+                aria-label={`Show ${nextOf(item)} of ${item.places.length}: “${item.word}” in the essay`}
+                onClick={() => next(item)}
+              >
+                Show {nextOf(item)} of {item.places.length}
               </Button>
             </li>
           ))}

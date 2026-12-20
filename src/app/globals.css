@@ -736,6 +736,18 @@
   .note-card {
     block-size: 100%;
   }
+  .narrow-only {
+    display: none;
+  }
+  .essay-sidebar {
+    overflow-wrap: anywhere;
+  }
+  /* Stays in view beside whichever card was used. */
+  .sidebar-notice {
+    position: sticky;
+    inset-block-start: 0.5rem;
+    z-index: 1;
+  }
   .drag-handle {
     display: inline-grid;
     place-items: center;
@@ -946,6 +958,9 @@
     }
   }
   @media (max-width: 70rem) {
+    .narrow-only {
+      display: inline-flex;
+    }
     .essay-layout[data-sidebar] {
       grid-template-columns: minmax(0, 1fr);
     }

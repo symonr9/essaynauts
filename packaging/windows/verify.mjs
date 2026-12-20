@@ -155,6 +155,10 @@ try {
       "Setup removed a folder it does not own",
     );
     must(!fs.existsSync(data), "Setup must not create a library");
+    for (const file of ["THIRD-PARTY-NOTICES.txt", "app/words/LICENSE.txt"]) {
+      const terms = fs.readFileSync(path.join(install, file), "utf8");
+      must(terms.includes("Princeton University"), `${file} lacks the WordNet terms`);
+    }
   });
   await step("DESK-02", "starts one verified server and leaves a busy port alone", async () => {
     current = await launch();

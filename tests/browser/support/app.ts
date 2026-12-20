@@ -120,11 +120,15 @@ export const test = base.extend<Fixtures>({
       await server.dispose();
     }
   },
-  external: async ({ context, server }, provide) => {
-    const external = await denyNetwork(context, server);
-    await provide(external);
-    expect(external, "requests that left this device").toEqual([]);
-  },
+  // Runs for every test, so no feature can start calling out unnoticed.
+  external: [
+    async ({ context, server }, provide) => {
+      const external = await denyNetwork(context, server);
+      await provide(external);
+      expect(external, "requests that left this device").toEqual([]);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

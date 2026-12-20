@@ -9,6 +9,7 @@ import { findUsableNote } from "@/features/notes/server/notes";
 import { describePlace } from "@/features/notes/shared/notes";
 import { getSettings } from "@/features/settings/server/settings";
 import { effectiveMinimum } from "@/features/settings/shared/settings";
+import { isRange } from "@/features/notes/shared/anchor";
 import type { Db } from "@/server/db/library";
 import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
@@ -83,7 +84,7 @@ function findUsable(app: App, id: string): Row {
 const place = (row: Row): EssayView => (row.trashedAt ? "trash" : row.archivedAt ? "archive" : "active");
 
 function citationsOf(app: App, essayId: string): Citation[] {
-  return app.db
+  const rows = app.db
     .select({
       id: essayCitation.id,
       label: essayCitation.label,
@@ -91,19 +92,30 @@ function citationsOf(app: App, essayId: string): Citation[] {
       bookId: essayCitation.bookId,
       text: essayCitation.text,
       source: essayCitation.source,
-      // SQLite counts characters and JavaScript counts code units, so compare the words here instead.
       start: essayCitation.start,
       end: essayCitation.end,
-      now: sql<string | null>`case when ${note.trashedAt} is null then ${note.text} end`,
     })
     .from(essayCitation)
-    .leftJoin(note, eq(note.id, essayCitation.noteId))
     .where(eq(essayCitation.essayId, essayId))
-    .all()
-    .map(({ now, start, end, ...citation }) => ({
-      ...citation,
-      saved: now === null ? "gone" : now.slice(start, end) === citation.text ? "same" : "changed",
-    }));
+    .all();
+  // Many citations can come from one long Quote, so each Quote is read once.
+  const texts = new Map<string, string | undefined>();
+  const textOf = (noteId: string) => {
+    if (!texts.has(noteId)) {
+      const found = app.db
+        .select({ text: note.text })
+        .from(note)
+        .where(and(eq(note.id, noteId), eq(note.ownerId, app.ownerId), isNull(note.trashedAt)))
+        .get();
+      texts.set(noteId, found?.text);
+    }
+    return texts.get(noteId);
+  };
+  return rows.map(({ start, end, ...citation }) => {
+    const now = textOf(citation.noteId);
+    const saved = now === undefined ? "gone" : now.slice(start, end) === citation.text ? "same" : "changed";
+    return { ...citation, saved };
+  });
 }
 
 function parse(content: string): EssayDocument | null {
@@ -363,7 +375,14 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
 
     const now = app.timestamp();
     const changed = contentHash !== current.contentHash;
-    const labels = new Set(citationsOf(app, id).map((citation) => citation.label.toLowerCase()));
+    const labels = new Set(
+      tx
+        .select({ label: essayCitation.label })
+        .from(essayCitation)
+        .where(eq(essayCitation.essayId, id))
+        .all()
+        .map((citation) => citation.label.toLowerCase()),
+    );
     const wordCount = countWords(doc, labels);
     const next: Row = {
       ...current,
@@ -543,7 +562,7 @@ export function findWords(app: App, tx: Db, input: WordsInput) {
   if (input.words !== undefined && input.words !== text) {
     throw new AppError("stale_revision", 409, "This Quote changed. Find it again, then add it.");
   }
-  if (end > found.note.text.length || !text.trim()) {
+  if (!isRange(found.note.text, { start, end }) || !text.trim()) {
     throw new AppError("invalid_input", 400, "Select some words from the Quote.");
   }
   const source = describeSource(

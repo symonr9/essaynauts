@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
 import { messageOf } from "@/ui/api";
-import { Button, Field, Message, Tabs } from "@/ui/controls";
+import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
@@ -23,6 +23,8 @@ interface SidebarProps {
   text: EssayText;
   onCite: (quote: QuoteItem) => Promise<void>;
   findLoose: (quotes: QuoteItem[]) => LooseReference[];
+  /** Goes up when the links of this essay change. */
+  linked: number;
   onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
   onTags: (tags: Essay["tags"]) => void;
@@ -45,6 +47,16 @@ export function EssaySidebar(props: SidebarProps) {
   };
   return (
     <aside className="panel stack essay-sidebar" aria-label="Writing sidebar">
+      <div className="narrow-only">
+        <Button
+          icon="back"
+          onClick={() =>
+            document.querySelector<HTMLElement>(".essay-source, .essay-paper .essay-text")?.focus()
+          }
+        >
+          Back to essay
+        </Button>
+      </div>
       <Tabs
         label="Writing sidebar"
         value={tab}
@@ -55,8 +67,9 @@ export function EssaySidebar(props: SidebarProps) {
           { value: "essay", label: "This essay" },
         ]}
       >
-        <div ref={message} tabIndex={-1} className="focus-target">
-          {notice && <Message tone={notice.tone}>{notice.text}</Message>}
+        <div ref={message} tabIndex={-1} className="focus-target sidebar-notice">
+          <Notice>{notice?.tone === "good" && notice.text}</Notice>
+          {notice?.tone === "bad" && <Message tone="bad">{notice.text}</Message>}
         </div>
         {tab === "sources" && <Sources {...props} attempt={attempt} />}
         {tab === "words" && <WordTools essay={props.text} readOnly={props.readOnly} />}
@@ -74,36 +87,59 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState<string>("");
   // Subjects the writer linked to this essay are places to look as well.
-  const links = useResource<LinkedPage>(`/linked/essay/${props.essay.id}`);
+  const links = useResource<LinkedPage>(`/linked/essay/${props.essay.id}?seen=${props.linked}`);
   const subjects = links.data?.links.filter((item) => item.kind === "subject") ?? [];
   const where: Record<string, Record<string, string>> = {
     books: { essay: props.essay.id, from: "books" },
     links: { essay: props.essay.id, from: "links" },
   };
-  const filters = new URLSearchParams({ q: query, ...(scope && (where[scope] ?? { subject: scope })) });
+  const filters = new URLSearchParams({ q: query });
+  if (scope) {
+    for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
+    // The server ignores this. A new address makes the list load again when what the scope rests on changes.
+    filters.set("seen", `${props.linked}-${props.essay.books.length}`);
+  }
   const quotes = useResource<QuotePage>("/quotes");
-  const loose = quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : [];
+  const loose = useMemo(
+    () => (quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : []),
+    [quotes.data, findLoose],
+  );
+  const toCheck = citations.filter(
+    ({ state, citation }) => state === "changed" || citation.saved !== "same",
+  ).length;
   return (
     <>
       {citations.length > 0 && (
-        <section className="stack-tight" aria-label="Quotations in this essay">
-          <h2 className="small">In this essay</h2>
+        <details className="card">
+          <summary>
+            Quotations in this essay: {citations.length}
+            {toCheck > 0 && `, ${toCheck} to check`}
+          </summary>
           <ul className="stack-tight">
             {citations.map(({ label, state, citation }, index) => (
               <li key={`${label}-${index}`} className="card small">
-                <span className="badge">{state === "verified" ? "Matches its source" : "Words changed"}</span>
-                <p>{citation.source}</p>
+                <span className="badge">
+                  {state === "changed"
+                    ? "Words changed"
+                    : citation.saved === "same"
+                      ? "Matches its source"
+                      : "Matches what you cited"}
+                </span>
+                <p dir="auto">{citation.source}</p>
                 {state === "changed" && (
                   <p>
-                    The essay no longer quotes the saved words: <q>{citation.text}</q>
+                    The essay no longer quotes the saved words: <q dir="auto">{citation.text}</q>
                   </p>
                 )}
-                {citation.saved === "changed" && (
-                  <p>You changed the saved Quote after citing it. Open it to compare.</p>
+                {citation.saved !== "same" && (
+                  <p>
+                    {citation.saved === "gone"
+                      ? "The saved Quote is in Trash or was deleted."
+                      : "The saved Quote has changed since you cited it."}
+                    {state === "verified" && " Your essay keeps the words you cited."}
+                  </p>
                 )}
-                {citation.saved === "gone" ? (
-                  <p className="quiet">The saved Quote is in Trash or deleted.</p>
-                ) : (
+                {citation.saved !== "gone" && (
                   <p>
                     <Link href={`/notes/${citation.noteId}`} aria-label={`Open the Quote behind ${label}`}>
                       Open the Quote
@@ -113,7 +149,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
       {loose.length > 0 && (
         <section className="stack-tight" aria-label="Quotations without a source link">
@@ -123,7 +159,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
               <li key={reference.label} className="card small">
                 <p>
                   The words at [{reference.label}] match a saved Quote:{" "}
-                  <q>{quotes.data!.quotes.find((quote) => quote.id === reference.noteId)?.text}</q>
+                  <q dir="auto">{quotes.data!.quotes.find((quote) => quote.id === reference.noteId)?.text}</q>
                 </p>
                 <div>
                   <Button
@@ -189,27 +225,31 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                     <SourceCard
                       quote={quote}
                       readOnly={readOnly}
-                      onInsert={(part) => void attempt(() => onCite(part), "Quote added with its source.")}
+                      onInsert={(part) =>
+                        void attempt(() => onCite(part), "Quote added to your essay with its source.")
+                      }
                     />
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="quiet">
-                {query
-                  ? scope
-                    ? "No Quote matches that here. Try All quotes."
-                    : "No Quote matches that."
-                  : scope
-                    ? "No saved Quote is linked here yet."
-                    : "Quotes you save from your books appear here."}
-              </p>
+              <p className="quiet">{emptyText(query, scope)}</p>
             )
           }
         </Paged>
       </section>
     </>
   );
+}
+
+function emptyText(query: string, scope: string): string {
+  if (query) return scope ? "No Quote matches that here. Try All quotes." : "No Quote matches that.";
+  if (!scope) return "Quotes you save from your books appear here.";
+  if (scope === "books") {
+    return "No saved Quote comes from this essay’s books yet. Add a book to the essay, or choose All quotes.";
+  }
+  if (scope === "links") return "No Quote is linked to this essay yet. Use Linked writing to add one.";
+  return "No Quote is linked to this subject yet.";
 }
 
 function Details(props: SidebarProps & { attempt: Attempt }) {

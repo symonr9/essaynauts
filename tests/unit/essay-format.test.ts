@@ -18,6 +18,7 @@ import {
   sameContent,
   switchMode,
   toMarkdown,
+  quotationPoint,
 } from "@/features/essays/shared/markdown";
 
 const text = (value: string, ...marks: string[]): DocNode => ({
@@ -256,5 +257,27 @@ describe("ED-08 finding the source of a renamed reference", () => {
     ]);
     expect(loose("> I shut the gate.[^renamed]\n\n[^renamed]: Vale.")).toEqual([]);
     expect(loose("My own thought.[^1]\n\n[^1]: Mine.")).toEqual([]);
+  });
+});
+
+describe("SIDE-01 where a quotation goes in Markdown", () => {
+  const at = (marked: string) => {
+    const cursor = marked.indexOf("|");
+    const source = marked.replace("|", "");
+    const point = quotationPoint(source, cursor);
+    return `${source.slice(0, point)}|${source.slice(point)}`;
+  };
+  it.each([
+    ["a paragraph it may split", "one |two", "one |two"],
+    ["a code block", "```\nco|de\n```\n\nend", "```\ncode\n```|\n\nend"],
+    ["a list", "- a\n- |b\n\nend", "- a\n- b|\n\nend"],
+    ["the references", "a[^1]\n\n[^1]: No|te.", "a[^1]\n\n|[^1]: Note."],
+    ["an empty essay", "|", "|"],
+  ])("keeps %s whole", (_, marked, expected) => {
+    expect(at(marked)).toBe(expected);
+  });
+  it("goes after a table", () => {
+    const table = "| a | b |\n| - | - |\n| 1 | 2 |";
+    expect(quotationPoint(`${table}\n\nend`, table.length - 4)).toBe(table.length);
   });
 });

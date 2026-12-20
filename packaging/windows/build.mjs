@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { wordnetLicense } from "../../scripts/words.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64")
   throw new Error("Build the installer on 64-bit Windows.");

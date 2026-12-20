@@ -1,7 +1,18 @@
 import { eq } from "drizzle-orm";
 import type { Book, BookPage } from "@/features/library/shared/library";
 import type { Note, NotePage, QuotePage } from "@/features/notes/shared/notes";
-import { book, milestone, note, owner, planet, tag } from "@/server/db/schema";
+import {
+  book,
+  connection,
+  essay as essayTable,
+  essayBook,
+  milestone,
+  note,
+  owner,
+  planet,
+  subject,
+  tag,
+} from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
 
 let app: ReturnType<typeof openTestApp>;
@@ -277,6 +288,47 @@ describe("LIB-04 another reader's records", () => {
     ];
     for (const list of lists)
       expect(JSON.stringify(await ok("GET", list))).not.toMatch(/Secret|marker|their-/);
+    // Their essay and subject reach a Quote and a book of mine, as a damaged library might.
+    const shared = { ownerId: "stranger", createdAt: "2026-01-01" };
+    const about = await addBook({ title: "Shared" });
+    const quoted = await addNote({ kind: "quote", text: "Reached", bookId: about.id });
+    app.db
+      .insert(essayTable)
+      .values({
+        ...shared,
+        id: "their-essay",
+        title: "",
+        revision: 1,
+        content: "{}",
+        contentHash: "",
+        state: "draft",
+        wordCount: 0,
+        sidebarOpen: true,
+        modifiedAt: "2026-01-01",
+      })
+      .run();
+    app.db
+      .insert(subject)
+      .values({ ...shared, id: "their-subject", name: "S", key: "s" })
+      .run();
+    app.db
+      .insert(essayBook)
+      .values({ essayId: "their-essay", bookId: about.id, addedAt: "2026-01-01" })
+      .run();
+    app.db
+      .insert(connection)
+      .values([
+        { ...shared, id: "one", pair: "one", essayId: "their-essay", noteId: quoted.id },
+        { ...shared, id: "two", pair: "two", subjectId: "their-subject", noteId: quoted.id },
+      ])
+      .run();
+    for (const scope of [
+      "essay=their-essay&from=books",
+      "essay=their-essay&from=links",
+      "subject=their-subject",
+    ]) {
+      expect([scope, await ok("GET", `/quotes?${scope}`)]).toMatchObject([scope, { quotes: [], total: 0 }]);
+    }
     const attempts: [string, string, unknown?][] = [
       ["GET", "/books/their-book"],
       ["PATCH", "/books/their-book", { baseRevision: 1, rating: 1 }],
@@ -397,7 +449,9 @@ describe("HL-01 and HL-02 highlights and All quotes", () => {
     const second: QuotePage = await ok("GET", `/quotes?after=${encodeURIComponent(first.next!)}`);
     const ids = [...first.quotes, ...second.quotes].map((item) => item.id);
     expect([ids.length, new Set(ids).size, second.next]).toEqual([80, 80, null]);
-    expect((await browse("GET", "/quotes?after=nonsense")).status).toBe(400);
+    for (const wrong of ["after=nonsense", "from=nowhere", `essay=${"x".repeat(65)}`]) {
+      expect([wrong, (await browse("GET", `/quotes?${wrong}`)).status]).toEqual([wrong, 400]);
+    }
   });
 });
 

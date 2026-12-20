@@ -1,4 +1,5 @@
 import "server-only";
+import { AppError } from "@/server/errors";
 import { route } from "@/server/http/api";
 import {
   highlightChange,
@@ -53,7 +54,9 @@ export const noteRoutes = [
     changeHighlight(app, params.id!, input),
   ),
   route("DELETE /highlights/:id", {}, ({ app, params }) => removeHighlight(app, params.id!)),
-  route("GET /quotes", {}, ({ app, query }) =>
-    listQuotes(app, searchOf(query), query.get("after"), quoteScope.parse(Object.fromEntries(query))),
-  ),
+  route("GET /quotes", {}, ({ app, query }) => {
+    const scope = quoteScope.safeParse(Object.fromEntries(query));
+    if (!scope.success) throw new AppError("invalid_input", 400, "That place to look does not exist.");
+    return listQuotes(app, searchOf(query), query.get("after"), scope.data);
+  }),
 ];

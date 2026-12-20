@@ -12,7 +12,11 @@ Yes, in the [planned stage 1F workflow](../decisions/0027-challenge-my-thinking.
 
 ## Can I edit raw Markdown?
 
-Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) will let you switch between Tiptap and editable Markdown, enter focus mode and insert a selected passage from a saved Quote. A footnote can carry a readable citation outside the app. Editing the words requires rechecking the match. [ED-08](../test-suites/01-private-writing.md) will test unfinished source and round trips. The conversion design still needs verification.
+Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown, and inserts all or part of a saved Quote in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
+
+## Does looking up a word send my draft anywhere?
+
+No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.
 
 ## Book Worlds and prompts
 

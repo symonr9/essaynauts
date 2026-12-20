@@ -21,11 +21,17 @@ export const endQuoteDrag = () => {
   carried = null;
 };
 
+const lines = (text: string) => text.replace(/\r\n?/g, "\n");
 export const isQuoteDrag = (data: DataTransfer | null) => carried !== null && !data?.types.includes("Files");
-export function droppedQuote(): QuoteItem | null {
+
+/**
+ * The Quote this drop carries. An earlier drag may have ended without saying so, for example when its card left the
+ * page, so the dropped words must be the Quote's own.
+ */
+export function droppedQuote(data: DataTransfer | null): QuoteItem | null {
   const quote = carried;
   carried = null;
-  return quote;
+  return quote && data && lines(data.getData("text/plain")) === lines(quote.text) ? quote : null;
 }
 
 /** The same Quote narrowed to some of its words. */

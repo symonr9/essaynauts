@@ -10,7 +10,16 @@ let folder: string;
 beforeEach(() => {
   app = openTestApp();
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "essaynauts-words-"));
-  const words = { gate: "entrance", go: "move", run: "sprint", stop: "halt", été: "summer", zeal: "ardor" };
+  const words = {
+    gate: "entrance",
+    go: "move",
+    run: "sprint",
+    stop: "halt",
+    // Longer than two reads of the file.
+    open: "unshut ".repeat(3000).trim(),
+    été: "summer",
+    zeal: "ardor",
+  };
   const lines = Object.entries(words)
     .map(([word, same]) => [Buffer.from(word), JSON.stringify([["v", "A meaning", [same], [], []]])] as const)
     .sort(([one], [two]) => Buffer.compare(one, two));
@@ -32,6 +41,7 @@ describe("SIDE-02 looking a word up", () => {
 
   it.each([
     ["gate", "gate"],
+    ["open", "open"],
     ["Gates,", "gate"],
     ["“Running”", "run"],
     ["stopped", "stop"],

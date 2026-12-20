@@ -31,7 +31,8 @@ export function Passage({ text, boxRef, onSelect, ...control }: PassageProps) {
       inputMode="none"
       value={text}
       onChange={() => {}}
-      onSelect={onSelect}
+      // A key released here can report an empty selection, which is not a choice.
+      onSelect={({ currentTarget: box }) => box.selectionStart !== box.selectionEnd && onSelect?.()}
     />
   );
 }
