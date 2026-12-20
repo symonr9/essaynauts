@@ -84,6 +84,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     }
   }
   let last = { id: "", revision: 0 };
+  let open = "";
   const saves: number[] = [];
   for (let at = 0; at < ESSAYS; at++) {
     const { id } = await call<{ id: string }>("POST", "/essays", {
@@ -107,6 +108,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
       }),
     );
     if (at >= ESSAYS - 400) saves.push(save);
+    open = last.id;
     last = { id, revision: 2 };
   }
   const { cpus, totalmem } = os;
@@ -123,6 +125,8 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
   // Designs are made in the background while someone saves an essay in another tab.
   const batches: number[] = [];
   const during: number[] = [];
+  await page.goto(`${server.url}/essays/${open}`);
+  await page.locator(".ProseMirror").waitFor();
   let isSettling = true;
   const settling = (async () => {
     for (;;) {
@@ -134,6 +138,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     }
     isSettling = false;
   })();
+  const typing = typeLetters(page);
   for (let one = 0; isSettling && one < 200; one++) {
     const text = paragraph(one, 520);
     during.push(
@@ -156,6 +161,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
   await settling;
   summarize("Design one batch of 40", batches);
   summarize("Save while designs are made", during, 250);
+  summarize("Type one letter while designs are made", await typing, 50);
 
   const repeat = async (name: string, target: number | undefined, run: (at: number) => Promise<unknown>) => {
     const times: number[] = [];
@@ -166,12 +172,43 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
   await repeat("Find Quotes by words", 300, (at) => call("GET", `/quotes?q=marker${at * 11}x2`));
   await repeat("Find Quotes with no match", 300, () => call("GET", "/quotes?q=nothing-like-this"));
   await repeat("List books", 300, () => call("GET", "/books"));
-  await repeat("List worlds", 300, (at) => call("GET", `/worlds?sort=${at % 2 ? "title" : "recent"}`));
+  await repeat("List worlds", 300, (at) => call("GET", `/worlds?sort=${at % 2 ? "title" : "added"}`));
   await repeat("Open the crowded world", 300, () => call("GET", `/worlds/${books[0]}`));
   await repeat("List the Field Journal", 300, () => call("GET", "/journal"));
   await repeat("Offer a prompt", 300, () => call("POST", "/prompts/next", { selection: {} }));
 
   await measurePages(page, last.id, server.url);
+
+  // An export of the same size, through the same steps as the import page.
+  const csv = [
+    "Book Id,Title,Author,Exclusive Shelf",
+    ...Array.from({ length: BOOKS }, (_, at) => `${at},Imported volume ${at},R. Moss,read`),
+  ].join("\n");
+  let batch = { id: "", generation: 0 };
+  const preview = await timed(async () => {
+    const reply = await fetch(`${server.url}/api/imports`, {
+      method: "POST",
+      body: csv,
+      headers: { cookie, origin: server.url, "x-essaynauts-key": key },
+    });
+    if (!reply.ok) throw new Error(`Import: ${reply.status}`);
+    batch = (await reply.json()) as typeof batch;
+  });
+  summarize(`Preview a Goodreads file of ${BOOKS} rows`, [preview]);
+  const applies: number[] = [];
+  for (let done = false; !done;) {
+    applies.push(
+      await timed(async () => {
+        const { state } = await call<{ state: string }>("POST", `/imports/${batch.id}/apply`, {
+          generation: batch.generation,
+        });
+        done = state !== "applying";
+      }),
+    );
+  }
+  summarize("Import one batch of rows", applies);
+  const all = Array.from({ length: 20 }, (_, at) => timed(() => call("GET", `/essays?q=Essay+${at}`)));
+  summarize("Find essays, 20 requests at once", await Promise.all(all), 300);
 
   const size = (name: string) =>
     fs
@@ -221,6 +258,12 @@ async function measurePages(page: Page, essayId: string, url: string) {
   summarize("Open a draft from the list", opening, 300);
   await page.goto(`${url}/essays/${essayId}`);
 
+  summarize("Type one letter", await typeLetters(page), 50);
+  await expect(page.getByText("Saved on this device").first()).toBeVisible();
+}
+
+/** The time from each key to the next frame that shows it, in the essay that is open. */
+async function typeLetters(page: Page): Promise<number[]> {
   const editor = page.locator(".ProseMirror");
   await editor.click();
   await page.keyboard.press("Control+End");
@@ -239,7 +282,5 @@ async function measurePages(page: Page, essayId: string, url: string) {
   await page.keyboard.type("A lamp that nobody asked about says more than the letter did. ".repeat(4), {
     delay: 40,
   });
-  const typing = await page.evaluate(() => (window as unknown as { keys: number[] }).keys);
-  summarize("Type one letter", typing, 50);
-  await expect(page.getByText("Saved on this device").first()).toBeVisible();
+  return page.evaluate(() => (window as unknown as { keys: number[] }).keys);
 }
