@@ -26,7 +26,7 @@ Inno Setup comes from the pinned `innosetup` npm package, a community copy of ve
 
 | Option | Reason against it now |
 | --- | --- |
-| Electron or Tauri | Adds another rendering engine or toolchain. [0038](0038-browser-launcher.md) uses the reader's browser. |
+| Electron or Tauri | Adds another rendering engine or toolchain. [0057](0057-desktop-window.md) uses the engine in Windows. |
 | Go or Rust launcher | Small and fast, but needs a separate compiler and tray library. |
 | Node.js launcher with a script | No tray icon without another native package. |
 

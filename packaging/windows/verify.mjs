@@ -5,6 +5,7 @@ import { chromium } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -85,8 +86,15 @@ const runningVersion = () =>
     .find((item) => item.name === "node.exe")
     .file.split(path.sep)
     .at(-3);
+/** The shared Windows engine processes that draw this test's windows, found by their data folder. */
+const engine = () =>
+  JSON.parse(
+    powershell(
+      `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${path.basename(root)}') } | ForEach-Object { $_.ProcessId })`,
+    ) || "[]",
+  );
 const observe = () => {
-  const ids = owned().map((item) => item.id);
+  const ids = [...owned().map((item) => item.id), ...engine()];
   if (!ids.length) return;
   const rows = powershell(
     `Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { ${ids.map((id) => `$_.OwningProcess -eq ${id}`).join(" -or ")} } | ForEach-Object { "$($_.LocalAddress) $($_.RemoteAddress) $($_.State)" }`,
@@ -103,6 +111,103 @@ async function launch() {
   must(kind === "browser", `Expected a page, got ${line}`);
   return { child, address, port: new URL(address).port };
 }
+const WINDOW_PORT = 47823;
+let sampler;
+let engineSeen = 0;
+/** Sample every connection of the launcher, server and engine from before a window opens until the checks end. */
+function watchConnections() {
+  if (sampler) return;
+  const script = `
+    while ($true) {
+      $ids = @(Get-CimInstance Win32_Process | Where-Object { ($_.ExecutablePath -and $_.ExecutablePath.StartsWith('${install.replaceAll("'", "''")}\\')) -or ($_.Name -eq 'msedgewebview2.exe' -and $_.CommandLine -and $_.CommandLine.Contains('${path.basename(root)}')) })
+      $engine = @($ids | Where-Object { $_.Name -eq 'msedgewebview2.exe' }).Count
+      [Console]::Out.WriteLine("engine $engine")
+      $wanted = @($ids | ForEach-Object { $_.ProcessId })
+      for ($i = 0; $i -lt 5; $i++) {
+        Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object { $wanted -contains $_.OwningProcess } | ForEach-Object { [Console]::Out.WriteLine("tcp $($_.LocalAddress) $($_.RemoteAddress) $($_.State)") }
+      }
+    }`;
+  sampler = spawn("powershell.exe", ["-NoProfile", "-Command", script], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  let rest = "";
+  sampler.stdout.on("data", (chunk) => {
+    const rows = (rest + chunk).split(/\r?\n/);
+    rest = rows.pop();
+    for (const row of rows) {
+      if (row.startsWith("tcp ")) connections.add(row.slice(4));
+      else if (Number(row.split(" ")[1]) > 0) engineSeen++;
+    }
+  });
+}
+let windowed;
+const retry = path.join(root, "retry");
+/** Send a Windows message to the launcher's own windows. */
+const tell = (what) => {
+  const { id } = owned().find((item) => item.name === "Essaynauts.exe");
+  return powershell(`
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public class Desk {
+  delegate bool Each(IntPtr window, IntPtr extra);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr extra);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr a, IntPtr b);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr a, IntPtr b, uint flags, uint wait, out IntPtr result);
+  static List<IntPtr> Of(uint wanted, bool events) {
+    List<IntPtr> found = new List<IntPtr>();
+    EnumWindows(delegate(IntPtr window, IntPtr extra) {
+      uint process; GetWindowThreadProcessId(window, out process);
+      StringBuilder name = new StringBuilder(256); GetClassName(window, name, 256);
+      if (process == wanted && (events ? name.ToString().StartsWith(".NET-BroadcastEventWindow") : IsWindowVisible(window))) found.Add(window);
+      return true;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static int CloseAll(uint process) { List<IntPtr> all = Of(process, false); foreach (IntPtr w in all) PostMessage(w, 0x10, IntPtr.Zero, IntPtr.Zero); return all.Count; }
+  public static string AskWindows(uint process) { string all = ""; foreach (IntPtr w in Of(process, false)) { IntPtr answer; SendMessageTimeout(w, 0x11, IntPtr.Zero, IntPtr.Zero, 0, 40000, out answer); all += answer.ToString(); SendMessageTimeout(w, 0x16, IntPtr.Zero, IntPtr.Zero, 0, 40000, out answer); } return all; }
+  public static string SignOut(uint process) { IntPtr answer = (IntPtr)9; foreach (IntPtr w in Of(process, true)) SendMessageTimeout(w, 0x11, IntPtr.Zero, IntPtr.Zero, 0, 40000, out answer); return answer.ToString(); }
+}
+'@
+[Desk]::${what}(${id})`);
+};
+const windowPages = () =>
+  windowed
+    .contexts()
+    .flatMap((item) => item.pages())
+    .filter((item) => item.url().startsWith("http://127.0.0.1:"));
+const shown = (pathname) =>
+  until(
+    () => windowPages().find((item) => new URL(item.url()).pathname === pathname),
+    `the ${pathname} page`,
+  );
+/** Start the launcher with real windows and drive them through a port that only the test build opens. */
+async function openWindow() {
+  fs.rmSync(retry, { force: true });
+  watchConnections();
+  const before = lines().length;
+  spawn(launcherFile, [], {
+    env: {
+      ...env,
+      ESSAYNAUTS_LAUNCHER_WINDOW_PORT: String(WINDOW_PORT),
+      ESSAYNAUTS_LAUNCHER_RETRY_FILE: retry,
+      // The launcher must ignore this, or no window can open.
+      WEBVIEW2_BROWSER_EXECUTABLE_FOLDER: path.join(root, "no engine here"),
+    },
+    stdio: "ignore",
+  });
+  const line = await until(() => lines()[before], "the window to open");
+  must(line === "window\topened", `Expected a window, got ${line}`);
+  windowed = await chromium.connectOverCDP(`http://127.0.0.1:${WINDOW_PORT}`);
+}
+const launcherId = () => owned().find((item) => item.name === "Essaynauts.exe")?.id;
+/** Press the close button of the window in front. */
+const pressClose = () => {
+  const { id } = owned().find((item) => item.name === "Essaynauts.exe");
+  powershell(`[void](Get-Process -Id ${id}).CloseMainWindow()`);
+};
 const silent = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", `/DIR=${install}`];
 
 const unrelated = net.createServer((socket) => {
@@ -304,6 +409,318 @@ try {
     must(line.startsWith("browser"), line);
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
   });
+  // The steps above read the address from a trace and use the default browser's path. These open the real window.
+  await step("DESK-02", "opens its own window, signed in, without a second copy", async () => {
+    await openWindow();
+    const page = await shown("/");
+    must(await page.evaluate(() => !!localStorage.getItem("essaynauts-key")), "The window is not signed in");
+    // The engine always defines these. The launcher offers no host object and no message handler, so this fails
+    // whether or not those settings are off. It shows only that nothing is offered.
+    const bridge = await page.evaluate(() => {
+      const attempt = (work) => {
+        try {
+          work();
+          return "allowed";
+        } catch {
+          return "refused";
+        }
+      };
+      return [attempt(() => window.chrome.webview.hostObjects.sync.essaynauts)];
+    });
+    must(bridge.join() === "refused", `The page can reach the launcher: ${bridge}`);
+    const started = powershell(
+      `(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${path.basename(root)}') -and -not $_.CommandLine.Contains('--type=') } | Select-Object -First 1).CommandLine`,
+    );
+    for (const part of [
+      "--host-resolver-rules=",
+      "--no-proxy-server",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-domain-reliability",
+      "--no-pings",
+      "msLoadOneAuthInBackground",
+      "msLazyLoadOneAuthInWebView",
+      "msOneAuthWAM",
+      "msForceOneAuthWAM",
+      "msOneAuthIDHRD",
+    ])
+      must(started.includes(part), `The engine started without ${part}`);
+    await page.goto(new URL("/settings", page.url()).href);
+    must((await page.getByText("Last saved word:").innerText()).includes("harbor"), "The word is missing");
+    const before = lines().length;
+    must((await run(launcherFile, [])) === 0, "The second start failed");
+    await until(() => lines()[before] === "window\treturned /", "the open window to come back");
+    must(windowPages().length === 1, "A second window opened");
+    must(page.url().endsWith("/settings"), "Returning to the window changed its page");
+    const names = owned().map((item) => item.name);
+    must(names.sort().join() === "Essaynauts.exe,node.exe", `Unexpected processes: ${names}`);
+  });
+  await step("DESK-02", "websites open in the browser and never in the window", async () => {
+    const page = windowPages()[0];
+    const at = page.url();
+    for (const [target, name] of [
+      ["_blank", "new"],
+      ["", "same"],
+    ]) {
+      const before = lines().length;
+      await page.evaluate(
+        ([target, name]) => {
+          const link = Object.assign(document.createElement("a"), { target, textContent: `visit ${name}` });
+          link.href = `https://example.com/${name}`;
+          link.style.cssText = "position:fixed;top:0;left:0;z-index:9999";
+          document.body.append(link);
+        },
+        [target, name],
+      );
+      await page.getByText(`visit ${name}`).click();
+      const line = await until(() => lines()[before], "the website to be handed over");
+      must(line === `browser\thttps://example.com/${name}`, line);
+      await page.getByText(`visit ${name}`).evaluate((link) => link.remove());
+    }
+    // A click, and Playwright itself, count as the reader for a few seconds. Let that pass inside the page.
+    // Websites cannot resolve anyway, so the frame comes from another program on this computer.
+    const framed = [];
+    const neighbour = http.createServer((request, response) => {
+      framed.push(request.url);
+      response.end("neighbour");
+    });
+    await new Promise((resolve) => neighbour.listen(0, "127.0.0.1", resolve));
+    const before = lines().length;
+    await page.evaluate((port) => {
+      const frame = document.createElement("iframe");
+      frame.src = `http://127.0.0.1:${port}/frame`;
+      document.body.append(frame);
+      setTimeout(() => {
+        window.open("https://example.com/popup");
+        location.href = "https://example.com/script";
+      }, 7000);
+    }, neighbour.address().port);
+    await sleep(9000);
+    neighbour.close();
+    must(framed.length === 0, `A frame loaded from another program: ${framed}`);
+    must(
+      page.frames().every((frame) => !frame.url().includes("example.com")),
+      "A website loaded inside the window",
+    );
+    await page.evaluate(() => document.querySelector("iframe")?.remove());
+    must(lines().length === before, `A script caused: ${lines().slice(before)}`);
+    const denied = await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          navigator.geolocation.getCurrentPosition(
+            () => resolve("allowed"),
+            (error) => resolve(error.code),
+          ),
+        ),
+    );
+    must(denied === 1, `Location was not denied: ${denied}`);
+    await page.evaluate(() => {
+      const link = Object.assign(document.createElement("a"), { target: "_blank", textContent: "sign in" });
+      link.href = "http://127.0.0.1:1/open?ticket=1.2.3";
+      link.onclick = () => setTimeout(() => link.remove(), 100);
+      link.style.cssText = "position:fixed;top:0;left:0;z-index:9999";
+      document.body.append(link);
+    });
+    await page.mouse.click(8, 8);
+    await sleep(1000);
+    must(lines().length === before, `A sign-in address left the window: ${lines().slice(before)}`);
+    await page.evaluate(() => {
+      const link = Object.assign(document.createElement("a"), { textContent: "visit program" });
+      link.href = "essaynauts-check:run";
+      link.onclick = () => setTimeout(() => link.remove(), 100);
+      link.style.cssText = "position:fixed;top:0;left:0;z-index:9999";
+      document.body.append(link);
+    });
+    // Playwright would wait for the page that the window refuses to load, so press the spot instead.
+    await page.mouse.click(8, 8);
+    await sleep(1000);
+    must(lines().length === before, `A program link caused: ${lines().slice(before)}`);
+    must(page.url() === at && windowPages().length === 1, "The window left the application");
+  });
+  await step("DESK-02", "the close button keeps the window while writing is unsaved", async () => {
+    const page = windowPages()[0];
+    await page.goto(new URL("/notes/new?kind=thought", page.url()).href);
+    await page.getByLabel("Your thought (required)").fill("Lanterns over the harbor");
+    const before = lines().length;
+    pressClose();
+    const line = await until(() => lines()[before], "a warning");
+    must(/not saved yet/.test(line), line);
+    must(
+      (await page.getByLabel("Your thought (required)").inputValue()) === "Lanterns over the harbor",
+      "Text lost",
+    );
+  });
+  await step("DESK-02", "signing out of Windows waits while writing is unsaved", async () => {
+    const before = lines().length;
+    must(tell("SignOut") === "0", "Essaynauts agreed to close with unsaved writing");
+    must(lines()[before] === "signout\theld", `Expected a held sign-out, got ${lines().slice(before)}`);
+    // Windows asks every window too, then reports that sign-out was cancelled. A later close must still ask first.
+    must(/^1+$/.test(tell("AskWindows")), "A window refused sign-out by itself");
+    const after = lines().length;
+    pressClose();
+    const line = await until(() => lines()[after], "a warning after the cancelled sign-out");
+    must(/not saved yet/.test(line), line);
+    // The server also knows about this form, so the warning alone does not show that the window asked first.
+    await sleep(1000);
+    must(windowPages().length === 1, "The window closed without asking");
+    must(
+      (await windowPages()[0].getByLabel("Your thought (required)").inputValue()) ===
+        "Lanterns over the harbor",
+      "The window lost its text",
+    );
+  });
+  await step("DESK-02", "unsaved writing survives a stopped server and saves after it returns", async () => {
+    const page = windowPages()[0];
+    const asking = lines().length;
+    process.kill(owned().find((item) => item.name === "node.exe").id);
+    await until(() => lines()[asking], "the restart question");
+    must(tell("SignOut") === "0", "Sign-out went ahead during the restart question");
+    fs.writeFileSync(retry, "");
+    await until(() => windowPages().length === 2, "a window for the restarted server");
+    const fresh = windowPages().find((item) => item !== page);
+    await until(() => !new URL(fresh.url()).pathname.startsWith("/open"), "the new window to sign in");
+    const note = page.getByLabel("Your thought (required)");
+    must((await note.inputValue()) === "Lanterns over the harbor", "The earlier window lost its text");
+    await page.getByRole("button", { name: /^Save/ }).first().click();
+    await page.waitForURL(/\/notes\/(?!new)/);
+    observe();
+  });
+  await step("DESK-02", "closing one window keeps the other, and closing the last one quits", async () => {
+    pressClose();
+    await until(() => windowPages().length === 1, "one window to close");
+    must(owned().length === 2, "Essaynauts quit while a window was open");
+    pressClose();
+    await until(() => owned().length === 0, "every process to leave");
+    must(!fs.existsSync(path.join(data, "library.sqlite-wal")), "The library was not closed cleanly");
+    await windowed.close().catch(() => {});
+    windowed = undefined;
+    await until(() => engine().length === 0, "the window engine to leave");
+  });
+  await step("DESK-02", "a program that takes the old port is never shown or sent writing", async () => {
+    await openWindow();
+    const page = windowPages()[0];
+    page.on("dialog", (dialog) => dialog.accept().catch(() => {}));
+    const { port, origin } = new URL(page.url());
+    await page.goto(`${origin}/notes/new?kind=thought`);
+    await page.getByLabel("Your thought (required)").fill("Kites above the dunes");
+    const before = lines().length;
+    process.kill(owned().find((item) => item.name === "node.exe").id);
+    await until(() => lines()[before], "the stopped server to be reported");
+    const asked = [];
+    const stranger = http.createServer((request, response) => {
+      asked.push(request.url);
+      response.setHeader("content-type", "text/html").end("<title>stranger</title>stranger");
+    });
+    await new Promise((resolve, reject) =>
+      stranger.once("error", reject).listen(Number(port), "127.0.0.1", resolve),
+    );
+    try {
+      fs.writeFileSync(retry, "");
+      const fresh = await until(
+        () => windowPages().find((item) => new URL(item.url()).origin !== origin),
+        "a window at another port",
+      );
+      await until(() => !new URL(fresh.url()).pathname.startsWith("/open"), "the new window to sign in");
+      // The restarted server knows nothing about the first window, so only that page can say it holds writing.
+      const seen = lines().length;
+      const quitting = spawn(launcherFile, ["--quit"], { env, stdio: "ignore" });
+      const line = await until(
+        () =>
+          lines()
+            .slice(seen)
+            .find((item) => item.startsWith("dialog")),
+        "a warning",
+      );
+      must(/not saved yet/.test(line), line);
+      quitting.kill();
+      await until(
+        () => !owned().some((item) => item.name === "Essaynauts.exe" && item.id !== launcherId()),
+        "--quit to end",
+      );
+      must(tell("SignOut") === "0", "Sign-out went ahead with writing only the first window knew about");
+      await page.getByRole("link", { name: "Library", exact: true }).click();
+      await sleep(1500);
+      await page.evaluate(() => void setTimeout(() => location.reload(), 50));
+      await sleep(1500);
+      must(!(await page.content()).includes("stranger"), "The window showed another program");
+      must(asked.length === 0, `The window asked another program for ${asked}`);
+    } finally {
+      stranger.close();
+      stranger.closeAllConnections();
+    }
+    process.kill(owned().find((item) => item.name === "Essaynauts.exe").id);
+    await until(() => owned().length === 0, "every process to leave");
+    await windowed.close().catch(() => {});
+    await until(() => engine().length === 0, "the window engine to leave");
+  });
+  await step("DESK-02", "opens again after its engine stops, and closing every window quits", async () => {
+    await openWindow();
+    const before = lines().length;
+    const main = powershell(
+      `(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains('${path.basename(root)}') -and -not $_.CommandLine.Contains('--type=') } | Select-Object -First 1).ProcessId`,
+    );
+    process.kill(Number(main));
+    await until(() => lines().slice(before).includes("window\topened"), "a new window");
+    must(/window stopped unexpectedly/.test(lines()[before]), lines()[before]);
+    await windowed.close().catch(() => {});
+    windowed = await chromium.connectOverCDP(`http://127.0.0.1:${WINDOW_PORT}`);
+    const page = windowPages()[0];
+    await page.evaluate(() => {
+      const link = Object.assign(document.createElement("a"), { target: "_blank", textContent: "beside" });
+      link.href = "/notes";
+      link.style.cssText = "position:fixed;top:0;left:0;z-index:9999";
+      document.body.append(link);
+    });
+    await page.getByText("beside").click();
+    await until(() => windowPages().length === 2, "a second window");
+    await sleep(1500);
+    must(tell("CloseAll") === "2", "Expected two windows");
+    await until(() => owned().length === 0, "every process to leave");
+    await windowed.close().catch(() => {});
+    windowed = undefined;
+    await until(() => engine().length === 0, "the window engine to leave");
+  });
+  await step("DESK-02", "signing out with everything saved goes ahead at once", async () => {
+    await openWindow();
+    await shown("/");
+    const began = Date.now();
+    must(tell("SignOut") === "1", "Sign-out was held with nothing unsaved");
+    must(Date.now() - began < 15_000, "Sign-out waited for writing that was not there");
+    must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
+    await windowed.close().catch(() => {});
+    windowed = undefined;
+    await until(() => engine().length === 0, "the window engine to leave");
+  });
+  for (const name of ["Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll"]) {
+    await step("DESK-02", `opens in the browser without ${name}`, async () => {
+      const versions = path.join(install, "versions");
+      const file = path.join(versions, fs.readdirSync(versions)[0], "window", name);
+      const log = path.join(path.dirname(data), "logs", "essaynauts.log");
+      const unavailable = () => fs.readFileSync(log, "utf8").split('"window_unavailable"').length;
+      const logged = unavailable();
+      fs.renameSync(file, `${file}.away`);
+      try {
+        const before = lines().length;
+        spawn(launcherFile, [], {
+          env: { ...env, ESSAYNAUTS_LAUNCHER_WINDOW_PORT: String(WINDOW_PORT) },
+          stdio: "ignore",
+        });
+        const line = await until(() => lines()[before], "a page");
+        must(line.startsWith("browser\thttp://127.0.0.1:"), line);
+        must(unavailable() > logged, "The missing library was not logged");
+        must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
+      } finally {
+        fs.renameSync(`${file}.away`, file);
+      }
+    });
+  }
+  await step("DESK-02", "the log records window problems and nothing that was written", async () => {
+    const log = fs.readFileSync(path.join(path.dirname(data), "logs", "essaynauts.log"), "utf8");
+    for (const code of ["window_engine_ended", "window_page_blocked", "signout_held", "window_unavailable"])
+      must(log.includes(`"${code}"`), `The log has no ${code}`);
+    for (const secret of ["127.0.0.1", "ticket", "http", "Kites", "Lanterns", "harbor"])
+      must(!log.includes(secret), `The log contains ${secret}`);
+  });
   await step("DESK-01", "upgrades while the tray is running", async () => {
     current = await launch();
     must((await run(newer, silent)) === 0, "The upgrade failed");
@@ -354,7 +771,9 @@ try {
   await step("DESK-01", "loads only its own code", async () => {
     must(!fs.existsSync(planted), "The server loaded a module from outside its folder");
   });
-  await step("O-04", "stays on this device", async () => {
+  await step("DESK-01", "stays on this device", async () => {
+    sampler?.kill();
+    must(engineSeen > 10, `The window engine was sampled only ${engineSeen} times`);
     must(external.length === 0, `The page asked for ${external}`);
     must(unrelatedCalls === 0, "The launcher contacted another program's port");
     const away = [...connections].filter(
@@ -370,6 +789,8 @@ try {
   failed = true;
 } finally {
   for (const item of owned()) process.kill(item.id);
+  sampler?.kill();
+  await windowed?.close().catch(() => {});
   await browser.close();
   unrelated.close();
   const describe = (file) => ({
@@ -384,6 +805,7 @@ try {
     note: "A development computer, not a clean Windows system.",
     busyPreferredPort: holdsPreferred,
     connections: [...connections],
+    engineSamples: engineSeen,
     results,
   };
   fs.mkdirSync("dist", { recursive: true });

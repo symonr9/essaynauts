@@ -1,4 +1,4 @@
-// Essaynauts for Windows: starts the bundled local server, opens the browser and owns the tray icon.
+// Essaynauts for Windows: starts the bundled local server, opens its window and owns the tray icon.
 // Written for the C# 5 compiler that ships with Windows, so building needs no extra toolchain.
 using System;
 using System.Collections.Generic;
@@ -8,11 +8,13 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -28,8 +30,15 @@ namespace Essaynauts
         [STAThread]
         static int Main(string[] args)
         {
-            bool quit = Array.IndexOf(args, "--quit") >= 0;
             string install = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            Engine.Locate(install);
+            return Run(install, Array.IndexOf(args, "--quit") >= 0);
+        }
+
+        /// <summary>Separate from Main, so nothing here loads before the engine's folder is known.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static int Run(string install, bool quit)
+        {
             string data = Checks.DataRoot;
             if (string.IsNullOrEmpty(data))
                 data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Essaynauts", "library");
@@ -45,6 +54,8 @@ namespace Essaynauts
                 {
                     if (!quit)
                     {
+                        // Windows lets only the program the reader just used bring a window forward.
+                        AllowSetForegroundWindow(-1);
                         openAgain.Set();
                         return 0;
                     }
@@ -73,6 +84,9 @@ namespace Essaynauts
             Process.Start(Assembly.GetExecutingAssembly().Location);
             return 0;
         }
+
+        [DllImport("user32.dll")]
+        static extern bool AllowSetForegroundWindow(int process);
     }
 
     static class Hash
@@ -101,9 +115,15 @@ namespace Essaynauts
 #if CHECKS
         public static readonly string DataRoot = Environment.GetEnvironmentVariable("ESSAYNAUTS_DATA_ROOT");
         public static readonly string TraceFile = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_TRACE");
+        /// <summary>Open real windows during a check and let it drive them through this port.</summary>
+        public static readonly string WindowPort = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_WINDOW_PORT");
+        /// <summary>Hold a retry question until this file appears, then choose Retry.</summary>
+        public static readonly string RetryFile = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_RETRY_FILE");
 #else
         public static readonly string DataRoot = null;
         public static readonly string TraceFile = null;
+        public static readonly string WindowPort = null;
+        public static readonly string RetryFile = null;
 #endif
     }
 
@@ -134,6 +154,7 @@ namespace Essaynauts
         readonly ProcessJob job = new ProcessJob();
         Process process;
         volatile bool stopping;
+        volatile bool proven;
 
         public int Port { get; private set; }
         public event Action Ended;
@@ -157,7 +178,7 @@ namespace Essaynauts
                 return "Some application files are missing. Run the Essaynauts installer again. Your library is kept.";
             for (int attempt = 0; attempt < 3; attempt++)
             {
-                stopping = false;
+                stopping = proven = false;
                 Port = FindPort(attempt == 0 && Port != 0 ? Port : preferredPort, attempt > 0);
                 Process started = Launch(node, script);
                 for (int waited = 0; waited < 60000 && !started.HasExited; waited += 150)
@@ -165,6 +186,7 @@ namespace Essaynauts
                     Reply reply = Call("ready", 5000);
                     if (reply != null && reply.Status == 200)
                     {
+                        proven = true;
                         log.Write("launcher_ready");
                         started.EnableRaisingEvents = true;
                         started.Exited += delegate { if (!stopping && Ended != null) Ended(); };
@@ -231,6 +253,17 @@ namespace Essaynauts
             listener.Start();
             try { return ((IPEndPoint)listener.LocalEndpoint).Port; }
             finally { listener.Stop(); }
+        }
+
+        public void Note(string code)
+        {
+            log.Write(code);
+        }
+
+        /// <summary>True while the server that proved itself is running at this port.</summary>
+        public bool Serves(int port)
+        {
+            return proven && port == Port && Running;
         }
 
         public bool Running
@@ -373,8 +406,8 @@ namespace Essaynauts
         }
     }
 
-    /// <summary>The tray icon, its menu and the conversation with the reader.</summary>
-    sealed class Tray : ApplicationContext
+    /// <summary>The tray icon, its menu, the windows and the conversation with the reader.</summary>
+    sealed class Tray : ApplicationContext, IWindowOwner
     {
         readonly Server server;
         readonly string data;
@@ -386,6 +419,11 @@ namespace Essaynauts
         bool ready;
         bool busy;
         bool quitWhenStarted;
+        readonly List<Window> windows = new List<Window>();
+        /// <summary>False when this computer cannot show a window, so pages open in the default browser.</summary>
+        bool useWindow;
+        /// <summary>Counts server starts. Each start forgets every earlier sign-in.</summary>
+        int session;
 
         /// <summary>Someone asked for a page while the server was starting or stopping.</summary>
         public bool OpenRequested { get; private set; }
@@ -394,6 +432,8 @@ namespace Essaynauts
         {
             this.server = server;
             this.data = data;
+            useWindow = (!Trace.Active || Checks.WindowPort != null) && Engine.Available();
+            if (!useWindow) server.Note("window_unavailable");
             ui.CreateControl();
             IntPtr handle = ui.Handle;
             Add("&Open Essaynauts", delegate { Open("/"); }).Font = new Font(menu.Font, FontStyle.Bold);
@@ -437,11 +477,12 @@ namespace Essaynauts
                 if (problem == null)
                 {
                     ready = true;
+                    session++;
                     icon.Text = "Essaynauts";
                     if (openWhenReady) Open("/");
                 }
                 else if (Ask(problem + "\n\nTry again?", "Essaynauts did not start", MessageBoxButtons.RetryCancel) == DialogResult.Retry) StartServer(openWhenReady);
-                else Leave();
+                else LeaveUnlessHeld();
             });
         }
 
@@ -457,13 +498,108 @@ namespace Essaynauts
 
         void Open(string page)
         {
+            if (!ready && !busy && !server.Running)
+            {
+                // The reader kept the window open after the server stopped.
+                StartServer(true);
+                return;
+            }
             if (!ready)
             {
                 OpenRequested = true;
                 return;
             }
             OpenRequested = false;
-            Show(server.Address(page), "browser");
+            if (!useWindow) { Show(server.Address(page), "browser"); return; }
+            Window open = windows.FindLast(delegate(Window window) { return window.Session == session; });
+            if (open == null) OpenWindow(page, delegate { return server.Address(page); });
+            else if (page == "/") open.Return();
+            else open.Follow(page, delegate { if (ready) OpenWindow(page, delegate { return server.Address(page); }); });
+            if (open != null && Trace.Active) Trace.Write("window", "returned " + page);
+        }
+
+        /// <summary>
+        /// Windows from before a restart stay open. They may hold unsaved text, and they reconnect when a new window
+        /// signs in at the same address.
+        /// </summary>
+        void OpenWindow(string page, Func<string> address)
+        {
+            Window window = new Window(this, icon.Icon, session, server.Port, page);
+            windows.Add(window);
+            // Keep the window the reader used last at the end, so the tray returns to it.
+            window.Activated += delegate { if (windows.Remove(window)) windows.Add(window); };
+            window.FormClosed += delegate
+            {
+                windows.Remove(window);
+                // Two windows can close together, each expecting the other to stay.
+                if (windows.Count == 0 && !window.Finished) Quit();
+            };
+            window.Begin(Path.Combine(Path.GetDirectoryName(data), "window"), address);
+        }
+
+        public bool Serves(int port)
+        {
+            return server.Serves(port);
+        }
+
+        public void Note(string code)
+        {
+            server.Note(code);
+        }
+
+        public bool MayCloseAlone(Window window)
+        {
+            return windows.Exists(delegate(Window other) { return other != window && !other.Leaving; });
+        }
+
+        public void QuitFromWindow()
+        {
+            Quit();
+        }
+
+        public void OpenWebsite(string address)
+        {
+            Show(address, "browser");
+        }
+
+        public void OpenBeside(Window window, string address)
+        {
+            if (ready && window.Session == session) OpenWindow("/", delegate { return address; });
+        }
+
+        public void WindowReady(Window window)
+        {
+            if (Trace.Active) Trace.Write("window", "opened");
+        }
+
+        public void WindowFailed(Window window, string page)
+        {
+            server.Note("window_failed");
+            useWindow = false;
+            window.Finish();
+            if (ready) Open(page);
+        }
+
+        public void WindowLate(Window window, string page)
+        {
+            server.Note("window_late");
+            window.Finish();
+            // A server that is still starting opens its own window.
+            if (ready) Open(page);
+        }
+
+        /// <summary>The page is gone, with anything it had not saved. Offer a fresh one.</summary>
+        public void PageStopped(Window window, bool engineEnded)
+        {
+            if (!windows.Contains(window)) return;
+            server.Note(engineEnded ? "window_engine_ended" : "window_page_ended");
+            List<Window> lost = engineEnded ? new List<Window>(windows) : new List<Window> { window };
+            if (engineEnded) Engine.Reset();
+            foreach (Window item in lost) item.Finish();
+            Ask("The Essaynauts window stopped unexpectedly. Saves that were confirmed are still on this device.\n\nEssaynauts will open it again.",
+                "Essaynauts", MessageBoxButtons.OK);
+            // The reader or an installer may have asked to quit while the message was open.
+            if (ready) Open("/");
         }
 
         void OpenDataFolder()
@@ -498,11 +634,12 @@ namespace Essaynauts
             DialogResult answer = Ask("Essaynauts stopped unexpectedly. Saves that were confirmed are still on this device.\n\nStart it again?",
                 "Essaynauts stopped", MessageBoxButtons.RetryCancel);
             busy = false;
+            quitWhenStarted = false;
             if (answer == DialogResult.Retry) StartServer(true);
-            else Leave();
+            else LeaveUnlessHeld();
         }
 
-        void Quit()
+        async void Quit()
         {
             // Stopping a server that is still opening its library could interrupt an upgrade, so wait for it.
             if (busy) { quitWhenStarted = true; return; }
@@ -510,33 +647,111 @@ namespace Essaynauts
             ready = false;
             OpenRequested = false;
             icon.Text = "Essaynauts is closing";
-            Background(server.Stop, delegate(StopResult result)
-            {
-                if (result == StopResult.Stopped) { Leave(); return; }
-                string problem = result == StopResult.Busy
-                    ? "Some writing is not saved yet. Return to Essaynauts to finish or export it."
-                    : "Essaynauts is not answering.";
-                DialogResult answer = AskBeforeLosing(problem);
-                busy = false;
-                quitWhenStarted = false;
-                if (!server.Running) { ServerEnded(); return; }
-                ready = true;
-                icon.Text = "Essaynauts";
-                if (answer == DialogResult.Retry) Quit();
-                else if (answer == DialogResult.Ignore) { server.Kill(); Leave(); }
-                else Open("/");
-            });
+            Window held = await FindUnsaved();
+            if (held != null) { Refuse(held, StopResult.Busy); return; }
+            StopResult result = await Task.Run(new Func<StopResult>(server.Stop));
+            if (result != StopResult.Stopped) { Refuse(null, result); return; }
+            // The windows stayed usable while the server stopped. Ask again, without waiting for saves that can no longer happen.
+            held = await FindUnsaved(false);
+            if (held != null) Refuse(held, StopResult.Busy);
+            else Leave();
         }
 
-        /// <summary>Another program can still cancel sign-out, so report the stop if this launcher is still here.</summary>
+        /// <summary>
+        /// Ask every page itself. A restarted server knows nothing about writing in the windows that were already open.
+        /// Essays save on their own, so allow them a moment.
+        /// </summary>
+        async Task<Window> FindUnsaved(bool wait = true)
+        {
+            for (DateTime end = DateTime.UtcNow.AddSeconds(wait ? 8 : 0); ; await Task.Delay(200))
+            {
+                Window held = null;
+                foreach (Window window in new List<Window>(windows))
+                    if (await window.HoldsWriting()) held = window;
+                if (held == null || !server.Running || DateTime.UtcNow > end) return held;
+            }
+        }
+
+        /// <summary>Leave after the server has stopped, unless a window still holds writing.</summary>
+        async void LeaveUnlessHeld()
+        {
+            busy = true;
+            Window held = await FindUnsaved();
+            if (held == null) Leave();
+            else Refuse(held, StopResult.Busy);
+        }
+
+        /// <summary>Let the reader return to writing that is not saved, try again or give it up.</summary>
+        void Refuse(Window held, StopResult reason)
+        {
+            bool wasRunning = server.Running;
+            string problem = reason != StopResult.Busy ? "Essaynauts is not answering."
+                : wasRunning ? "Some writing is not saved yet. Return to Essaynauts to finish or export it."
+                : "Essaynauts has stopped, and some writing in its window is not saved. Try again to start it, or return to copy your writing.";
+            DialogResult answer = AskBeforeLosing(problem);
+            busy = false;
+            quitWhenStarted = false;
+            if (answer == DialogResult.Ignore) { server.Kill(); Leave(); return; }
+            if (!server.Running)
+            {
+                icon.Text = "Essaynauts has stopped";
+                if (answer == DialogResult.Retry) StartServer(true);
+                else if (wasRunning) ServerEnded();
+                else if (held != null && windows.Contains(held)) held.Return();
+                return;
+            }
+            ready = true;
+            icon.Text = "Essaynauts";
+            if (answer == DialogResult.Retry) Quit();
+            else if (held != null && windows.Contains(held)) held.Return();
+            else Open("/");
+        }
+
+        /// <summary>
+        /// Hold sign-out while writing is unsaved. Windows then names Essaynauts and lets the reader sign out anyway.
+        /// Another program can also cancel sign-out, so report the stop if this launcher is still here.
+        /// </summary>
         void WindowsIsClosing(object sender, SessionEndingEventArgs e)
         {
-            if (server.Stop() != StopResult.Stopped) return;
+            if (busy)
+            {
+                // A question or a restart is under way. Leave the server to it and protect the windows.
+                Window waiting = Await(FindUnsaved(false));
+                if (waiting == null) return;
+                e.Cancel = true;
+                server.Note("signout_held");
+                if (Trace.Active) Trace.Write("signout", "held");
+                return;
+            }
+            busy = true;
+            ready = false;
+            // Pages need this thread to finish their saves, so keep it working while waiting.
+            Window held = Await(FindUnsaved());
+            StopResult result = held != null ? StopResult.Busy : Await(Task.Run(new Func<StopResult>(server.Stop)));
+            // Writing typed while the server stopped is not known to anyone else.
+            if (result == StopResult.Stopped) held = Await(FindUnsaved(false));
+            busy = false;
+            if (result != StopResult.Stopped || held != null)
+            {
+                ready = server.Running;
+                if (!ready && result != StopResult.Stopped) OnUi(ServerEnded);
+                if (result == StopResult.NoAnswer) return;
+                e.Cancel = true;
+                server.Note("signout_held");
+                if (Trace.Active) Trace.Write("signout", "held");
+                if (held != null && windows.Contains(held)) held.Return();
+                if (result != StopResult.Stopped) return;
+            }
             System.Windows.Forms.Timer later = new System.Windows.Forms.Timer();
             later.Interval = 30000;
-            later.Tick += delegate { later.Dispose(); if (!busy) { icon.Text = "Essaynauts"; StartServer(false); } };
+            later.Tick += delegate { later.Dispose(); if (!busy && !server.Running) { icon.Text = "Essaynauts"; StartServer(windows.Count > 0); } };
             later.Start();
-            ready = false;
+        }
+
+        static T Await<T>(Task<T> work)
+        {
+            while (!work.IsCompleted) { Application.DoEvents(); Thread.Sleep(10); }
+            return work.Result;
         }
 
         DialogResult Ask(string text, string title, MessageBoxButtons buttons)
@@ -544,7 +759,11 @@ namespace Essaynauts
             if (Trace.Active)
             {
                 Trace.Write("dialog", title + ": " + text);
-                return buttons == MessageBoxButtons.OK ? DialogResult.OK : DialogResult.Cancel;
+                if (buttons == MessageBoxButtons.OK) return DialogResult.OK;
+                if (Checks.RetryFile == null) return DialogResult.Cancel;
+                while (!File.Exists(Checks.RetryFile)) { Application.DoEvents(); Thread.Sleep(20); }
+                File.Delete(Checks.RetryFile);
+                return DialogResult.Retry;
             }
             return MessageBox.Show(text, title, buttons, MessageBoxIcon.Information, MessageBoxDefaultButton.Button1);
         }
@@ -608,6 +827,7 @@ namespace Essaynauts
             SystemEvents.SessionEnding -= WindowsIsClosing;
             openWait.Unregister(null);
             quitWait.Unregister(null);
+            foreach (Window window in new List<Window>(windows)) window.Finish();
             icon.Visible = false;
             icon.Dispose();
             ExitThread();

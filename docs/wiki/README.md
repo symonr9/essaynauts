@@ -72,9 +72,11 @@ No. The essay is saved first and its picture is made afterward. If the picture f
 
 ### Can I switch between the installed app and my development build?
 
-The [Windows launcher](../decisions/0038-browser-launcher.md) opens Essaynauts in your default browser. Closing the tab leaves the installed server running. Use **Open Essaynauts** to return or **Quit Essaynauts** to stop it from the tray.
+Yes. The installed app opens in [its own window](../decisions/0057-desktop-window.md), and the checkout opens in your browser. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two windows using the same installed server still show one build. To compare different builds, check the development profile label.
 
-Yes. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two tabs using the same installed server still show one build. To compare different builds, check the development profile label.
+### Can I run Essaynauts on macOS or Linux?
+
+Only from the source, in your browser. Follow the [development guide](../development.md#start-the-application). It uses a development library, because only the installed Windows app opens the personal one. CI runs the application checks on Linux. Nobody has recorded a run on macOS. [Decision 0057](../decisions/0057-desktop-window.md) explains why only Windows has an installer.
 
 ### Can I try a change on a copy of my library?
 

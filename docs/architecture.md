@@ -38,7 +38,7 @@ Every data request goes through one [route table](decisions/0049-local-session.m
 
 ## Windows startup and shutdown
 
-[Decision 0038](decisions/0038-browser-launcher.md) uses an offline Inno Setup executable. The lightweight launcher supervises the bundled Next.js server. Only open the default browser after verifying the instance and its readiness. A second launch reuses the same profile's server. Closing a browser tab leaves the tray running.
+[Decision 0038](decisions/0038-browser-launcher.md) uses an offline Inno Setup executable. The lightweight launcher supervises the bundled Next.js server. It opens [its own window](decisions/0057-desktop-window.md) after verifying the instance and its readiness. A second launch returns to that window. Closing the last window quits. Without WebView2 the launcher uses the default browser, and closing a tab leaves the tray running.
 
 **Quit Essaynauts** coordinates saves, closes the database and stops only the owned server. A failed write keeps recovery available. Keep session authority separate across instances. Different ports alone cannot isolate [cookies on the same host](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5). Test the [launcher and profile boundaries](test-suites/01-private-writing.md) with DESK-02 and LOCAL-03.
 

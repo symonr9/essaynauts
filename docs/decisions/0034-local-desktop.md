@@ -1,6 +1,6 @@
 # 0034. Deliver a complete local desktop product first
 
-**Status** Accepted for product direction and scope. [Decision 0037](0037-local-nextjs-sqlite.md) selects local Next.js, SQLite and Drizzle. [Decision 0038](0038-browser-launcher.md) selects Inno Setup, a lightweight tray launcher and the default browser. Platform order after Windows remains open.
+**Status** Accepted for product direction and scope. [Decision 0037](0037-local-nextjs-sqlite.md) selects local Next.js, SQLite and Drizzle. [Decision 0038](0038-browser-launcher.md) selects Inno Setup, a lightweight tray launcher. [Decision 0057](0057-desktop-window.md) opens it in its own window. Platform order after Windows remains open.
 
 ## Context
 

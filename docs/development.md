@@ -45,6 +45,8 @@ Use 64-bit Windows and the Node.js version in `.nvmrc`.
 | `npm run package:windows` | Writes the installer and a record of its version and checksum to `dist/`. |
 | `npm run package:test` | Builds three test installers, then installs, runs, upgrades, interrupts and removes them in a temporary folder. The results are in `dist/installed-verification.json`. |
 
+The first build downloads the pinned WebView2 SDK and checks it. Later builds work offline. The checks open Essaynauts windows for a few minutes, so leave those alone.
+
 The test installer has its own identity and leaves the installed application alone. To upgrade a real installation, run a newer installer. To stop Essaynauts, choose **Quit Essaynauts** from the tray. See [how the package works](decisions/0050-windows-package.md).
 
 ## Switch between installed and development builds
@@ -53,7 +55,7 @@ Editing the checkout does not change the installed build. Rebuild and reinstall 
 
 | Goal | What to do |
 | --- | --- |
-| Write in your personal library | Open the installed shortcut. Closing a tab leaves the server running. Reopen from the tray. |
+| Write in your personal library | Open the installed shortcut. Closing the last window saves and quits. |
 | Work on code | Run `npm run dev`. The page shows a **Development** label. |
 | Compare versions | Keep both running in separate tabs. Each has its own library and session. |
 | Reproduce a problem with your data | Prefer synthetic data. Otherwise [copy your library](#reproduce-an-issue-with-your-library) into a private snapshot. |

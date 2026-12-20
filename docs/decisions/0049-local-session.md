@@ -10,7 +10,7 @@ Any web page or program on the computer can reach a loopback port. Cookies ignor
 
 The launcher creates a random key at each start and gives it only to the server it starts. The key never reaches the browser.
 
-1. The launcher signs a ticket that works once within a minute and opens it in the default browser.
+1. The launcher signs a ticket that works once within a minute and opens it in [its window](0057-desktop-window.md), or in the default browser if there is none.
 2. The server trades the ticket for three random values. One is an HttpOnly, SameSite=Strict cookie whose name carries the profile's identity. The second is a key kept in the page's local storage. Data requests need both. The third also stays in local storage, and the page never sends it. The ticket leaves the address at once.
 3. Every data route passes through one table that checks the exact host, the origin, the session and the input before its handler runs. The server supplies the owner. A request cannot name an owner or a file path.
 4. Launcher commands are signed, expire and cannot be replayed. The server signs its reply, so the launcher never trusts another program on the same port. Commands that carry browser headers are refused.
@@ -53,4 +53,4 @@ This protects the library from web pages, mistakes between profiles and, with th
 
 A fixed port with no session would expose the library to other pages. A long-lived token in the address would stay in browser history. Operating system pipes are unavailable to a normal browser tab.
 
-Revisit if the interface moves to a dedicated window or a hosted edition adds accounts.
+The installed Windows app now uses a [dedicated window](0057-desktop-window.md), which loads pages only from its own running server. The risks above still apply when pages open in a browser. Revisit if a hosted edition adds accounts.

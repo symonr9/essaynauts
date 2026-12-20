@@ -123,6 +123,7 @@ The [other open decisions](../decisions/README.md) are marked as proposed.
 
 - Install and remove Essaynauts on a clean Windows computer with no developer tools.
 - Use every tray action with the keyboard.
+- Use [the window](../decisions/0057-desktop-window.md) on two screens with different scaling, and start Essaynauts on a computer without WebView2.
 - Use each page with a screen reader.
 - Write with an input method editor, and paste from Firefox.
 - Import one real Goodreads export.

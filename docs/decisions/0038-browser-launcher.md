@@ -1,6 +1,6 @@
 # 0038. Open the installed application in the default browser
 
-**Status** Accepted for Phase 1 on Windows. [Proposal 0050](0050-windows-package.md) selects the launcher language. The update source remains open. [Decision 0039](0039-development-profiles.md) settles profile isolation and cloning.
+**Status** Accepted for Phase 1 on Windows. [Decision 0057](0057-desktop-window.md) replaces the default browser with a window. The installer, tray and shutdown rules below still apply. [Proposal 0050](0050-windows-package.md) selects the launcher language. The update source remains open. [Decision 0039](0039-development-profiles.md) settles profile isolation and cloning.
 
 ## Context
 

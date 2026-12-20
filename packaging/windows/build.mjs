@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { wordnetLicense } from "../../scripts/words.mjs";
+import { WEBVIEW2_VERSION, webview2 } from "./webview2.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64")
   throw new Error("Build the installer on 64-bit Windows.");
@@ -56,6 +57,13 @@ const program = path.join(stage, "versions", version);
 fs.mkdirSync(path.join(program, "runtime"), { recursive: true });
 fs.cpSync("dist/app", path.join(program, "app"), { recursive: true });
 fs.copyFileSync(process.execPath, path.join(program, "runtime/node.exe"));
+const sdk = await webview2();
+fs.mkdirSync(path.join(program, "window"));
+for (const file of sdk.files) {
+  if (!/^Valid\|.*O=Microsoft Corporation/.test(signer(file)))
+    throw new Error(`${path.basename(file)} is not signed by Microsoft.`);
+  fs.copyFileSync(file, path.join(program, "window", path.basename(file)));
+}
 fs.copyFileSync("LICENSE", path.join(stage, "LICENSE.txt"));
 
 /** Standard terms for packages that name their license without shipping its text. */
@@ -71,6 +79,7 @@ function notices() {
   // Copied from the Node.js repository at the version in .nvmrc. Replace it when that version changes.
   parts.push(`Node.js\n\n${fs.readFileSync(path.join(here, "node-license.txt"), "utf8")}`);
   parts.push(`WordNet, the source of the thesaurus\n\n${wordnetLicense()}`);
+  parts.push(`Microsoft.Web.WebView2 ${WEBVIEW2_VERSION}\n\n${sdk.terms}`);
   for (const [location, entry] of Object.entries(lock)) {
     if (!location || entry.dev || entry.optional || entry.devOptional || !fs.existsSync(location)) continue;
     const name = location.split("node_modules/").at(-1);
@@ -98,12 +107,21 @@ run(path.join(process.env.SystemRoot, "Microsoft.NET/Framework64/v4.0.30319/csc.
   ...(isTest ? ["/define:CHECKS"] : []),
   "/reference:System.Windows.Forms.dll",
   "/reference:System.Drawing.dll",
+  ...sdk.files.filter((file) => !file.endsWith("Loader.dll")).map((file) => `/reference:${file}`),
   `/win32icon:${path.join(here, "essaynauts.ico")}`,
   `/win32manifest:${path.join(here, "app.manifest")}`,
   `/out:${path.join(stage, "Essaynauts.exe")}`,
   path.join(here, "Launcher.cs"),
+  path.join(here, "Window.cs"),
   generated,
 ]);
+
+// The test switches name these variables. A released launcher must not contain them.
+const switches = fs
+  .readFileSync(path.join(stage, "Essaynauts.exe"))
+  .includes(Buffer.from("ESSAYNAUTS_LAUNCHER_", "utf16le"));
+if (switches !== isTest)
+  throw new Error(isTest ? "The test launcher lacks its switches." : "The launcher contains test switches.");
 
 const title = isTest ? "Essaynauts Test" : "Essaynauts";
 const outputName = `${isTest ? "Essaynauts-Test" : "Essaynauts"}-Setup-${version}`;
@@ -127,6 +145,7 @@ const record = {
   sha256: digest(setup),
   node: process.versions.node,
   innoSetup: JSON.parse(fs.readFileSync("node_modules/innosetup/package.json", "utf8")).version,
+  webView2: WEBVIEW2_VERSION,
   signed: false,
 };
 fs.writeFileSync(`${setup}.json`, JSON.stringify(record, null, 2) + "\n");

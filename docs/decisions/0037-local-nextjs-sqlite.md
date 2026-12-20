@@ -1,6 +1,6 @@
 # 0037. Run Next.js locally with SQLite and Drizzle
 
-**Status** Accepted for Phase 1. Netlify with PostgreSQL is a future option. [Decision 0038](0038-browser-launcher.md) selects Inno Setup and a tray launcher for the default browser. [Proposal 0048](0048-sqlite-driver.md) selects the SQLite driver.
+**Status** Accepted for Phase 1. Netlify with PostgreSQL is a future option. [Decision 0038](0038-browser-launcher.md) selects Inno Setup and a tray launcher. [Decision 0057](0057-desktop-window.md) gives it a window. [Proposal 0048](0048-sqlite-driver.md) selects the SQLite driver.
 
 ## Context
 
