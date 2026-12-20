@@ -575,9 +575,10 @@ interface EditionFormProps {
 }
 
 function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFormProps) {
-  const create = useCreate();
   const saved = edition ? editionText(edition) : NO_EDITION;
-  const draft = useDraft<EditionValues>(`edition:${edition?.id ?? `new:${bookId}`}`, saved);
+  const draftKey = `edition:${edition?.id ?? `new:${bookId}`}`;
+  const create = useCreate(draftKey);
+  const draft = useDraft<EditionValues>(draftKey, saved);
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {

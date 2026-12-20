@@ -344,7 +344,7 @@ interface HighlightsProps {
 
 function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps) {
   /** What the next selection is for: a new highlight, or an existing one that needs a place. */
-  const create = useCreate();
+  const create = useCreate(`highlight:new:${note.id}`);
   const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
   const draft = useDraft(`highlight:new:${note.id}`, { comment: "" });
   const { comment } = draft.value;

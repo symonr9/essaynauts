@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { Book } from "@/features/library/shared/library";
+import { settle } from "@/features/worlds/server/settle";
 import { drawFauna, outlineOf } from "@/features/worlds/shared/fauna";
 import { drawTier, random } from "@/features/worlds/shared/random";
 import { MOTIF_KEYS } from "@/features/worlds/shared/motifs";
@@ -211,6 +212,31 @@ describe("BW-07 and BW-08 creatures", () => {
     for (const one of taken) app.db.delete(specimen).where(eq(specimen.id, one)).run();
     expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
     expect((await journal()).specimens).toMatchObject([{ id: creatureId, tier: drawTier(seed) }]);
+  });
+
+  it("a full batch of creatures with no free design never holds up a newer one", async () => {
+    const alone = {
+      motif: random("stuck", "motif").pick(MOTIF_KEYS),
+      influence: null,
+      settled: false,
+      plants: [],
+    };
+    const tried = Array.from({ length: 72 }, (_, at) =>
+      signatureOf(makeFauna("stuck", at, alone, outlineOf("stuck"))),
+    );
+    [...new Set(tried)].forEach((signature, at) => resident({ id: `taken-${at}`, signature }));
+    const add = (id: string, seed: string, unlockedAt: string) =>
+      app.db
+        .insert(creature)
+        .values({ id, ownerId: app.ownerId, seed, reservedAt: unlockedAt, unlockedAt })
+        .run();
+    for (let at = 0; at < 5; at++) add(`stuck-${at}`, "stuck", "2026-01-01T00:00:00.000Z");
+    add("newer", "another seed", "2026-01-02T00:00:00.000Z");
+    let state: Settled;
+    do state = await settle(app, 5);
+    while (state.left);
+    expect(state).toEqual({ left: 0, unresolved: 5 });
+    expect(app.db.select().from(specimen).where(eq(specimen.id, "newer")).get()).toBeDefined();
   });
 
   it("SCALE-03: numbers a new species when a crowded library has used every name", async () => {

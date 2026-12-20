@@ -274,3 +274,21 @@ test("O-03: worlds and entries fit a narrow window in both themes", async ({ ser
   const [art, frame] = [page.locator(".gesture"), page.locator(".journal-spread .sky")];
   expect((await art.boundingBox())!.width).toBeLessThanOrEqual((await frame.boundingBox())!.width);
 });
+
+test("BW-06: a late creature never moves what the writer reaches for", async ({ server, page }) => {
+  await openReady(server, page, "/essays/new");
+  await page.waitForURL(/essays\/(?!new)/);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/essays\/[^/]+\/worlds$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  const links = page.locator("summary", { hasText: "Linked writing" });
+  await expect(page.getByRole("button", { name: "Add books" })).toBeVisible();
+  const before = await links.boundingBox();
+  release();
+  await expect(page.getByText("Hiding nearby.", { exact: false }).first()).toBeVisible();
+  expect((await links.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+});

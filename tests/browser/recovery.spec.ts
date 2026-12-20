@@ -193,6 +193,11 @@ test("LIB-01: adding a book again after a lost reply adds it once", async ({ ser
   });
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(dialog.getByText("Essaynauts is not running.", { exact: false })).toBeVisible();
+  // Closing the form keeps its text, so it has to keep the unanswered attempt too.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Add a book" }).click();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();
   await page.goto(`${server.url}/library`);

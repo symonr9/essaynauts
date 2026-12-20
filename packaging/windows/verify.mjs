@@ -172,7 +172,13 @@ try {
   await step("DESK-01", "shows the welcome tour and saves a word offline", async () => {
     const page = await newPage();
     await page.goto(current.address);
-    for (const name of ["Next", "Next", "Next", "Finish"])
+    // The first button does nothing until the page's script is running, so press it until the page turns.
+    const second = page.getByText("Welcome, page 2 of 4");
+    for (let press = 0; press < 20 && !(await second.isVisible()); press++) {
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await second.waitFor({ timeout: 1000 }).catch(() => {});
+    }
+    for (const name of ["Next", "Next", "Finish"])
       await page.getByRole("button", { name, exact: true }).click();
     must(
       (await page.locator(".profile-label").count()) === 0,

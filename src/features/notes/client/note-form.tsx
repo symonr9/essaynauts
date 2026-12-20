@@ -95,7 +95,7 @@ interface NoteFormProps {
 }
 
 export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload }: NoteFormProps) {
-  const create = useCreate();
+  const create = useCreate(draftKey);
   const draft = useDraft<NoteValues>(draftKey, initial);
   const { value } = draft;
   const [error, setError] = useState<string | null>(null);

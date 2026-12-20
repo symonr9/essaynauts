@@ -66,6 +66,14 @@ export function EssaysPage() {
 }
 
 function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog title="New essay" open={open} onClose={onClose}>
+      <StartForm onClose={onClose} />
+    </Dialog>
+  );
+}
+
+function StartForm({ onClose }: { onClose: () => void }) {
   const create = useCreate();
   const router = useRouter();
   const [type, setType] = useState("");
@@ -81,14 +89,7 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
     }
   };
   return (
-    <Dialog
-      title="New essay"
-      open={open}
-      onClose={() => {
-        setError(null);
-        onClose();
-      }}
-    >
+    <>
       <fieldset className="stack-tight">
         <legend className="visually-hidden">Essay type</legend>
         {[{ value: "", label: "No type", example: "Begin with an empty page." }, ...ESSAY_TYPES].map(
@@ -121,7 +122,7 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         </Button>
         <Button onClick={onClose}>Cancel</Button>
       </div>
-    </Dialog>
+    </>
   );
 }
 

@@ -234,7 +234,7 @@ function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
 const NEW_BOOK = { title: "", author: "", status: "unread" as Status, description: "", edition: NO_EDITION };
 
 function AddBookForm({ onClose }: { onClose: () => void }) {
-  const create = useCreate();
+  const create = useCreate("book:new");
   const router = useRouter();
   const draft = useDraft("book:new", NEW_BOOK);
   const { title, author, status, description, edition } = draft.value;

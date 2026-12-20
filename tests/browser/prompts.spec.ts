@@ -219,6 +219,7 @@ test("WIKI-03: a highlight, a Note and a subject can each start a challenge", as
   await form.getByLabel("The claim (required)").fill("Kindness goes unseen.");
   await form.getByLabel("What you think (required)").fill("Here it did.");
   await form.getByRole("button", { name: "Save reflection" }).click();
+  await expect(page.getByText("Reflection saved with today’s date.")).toBeVisible();
   await page.reload();
   const card = region(page, "Reflections").locator("li.card").first();
   await card.locator("summary").click();
@@ -244,10 +245,11 @@ test("PRM-02: a Quote moved to Trash is gone from Prompts", async ({ server, pag
   await page.getByRole("button", { name: "Show a prompt" }).click();
   const shown = prompt(page).getByText("The gate stood open.");
   await expect(prompt(page)).toBeFocused();
-  for (let turn = 0; turn < 40 && !(await shown.count()); turn++) {
-    const answered = page.waitForResponse((reply) => reply.url().endsWith("/api/prompts/next"));
+  for (let turn = 0; turn < 120 && !(await shown.count()); turn++) {
+    // Wait until the next one is drawn, or the turn after it could pass the Quote by.
+    const before = await prompt(page).innerText();
     await prompt(page).getByRole("button", { name: "Show another" }).click();
-    await (await answered).finished();
+    await expect.poll(() => prompt(page).innerText()).not.toBe(before);
     await expect(prompt(page)).toBeFocused();
   }
   await expect(shown).toBeVisible();

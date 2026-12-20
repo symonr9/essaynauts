@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notExists, notInArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { tagsOf } from "@/features/library/server/tags";
 import type { Db } from "@/server/db/library";
@@ -29,6 +29,8 @@ const NAMED = 24;
 const RECENT = 32;
 /** Small enough that a save never waits long behind one batch. */
 const BATCH = 40;
+/** A discovery with no free design costs far more than one that finds it, so a batch ends after this many. */
+const FAILURES = 4;
 
 function read<Schema extends z.ZodType>(schema: Schema, stored: string | null): z.output<Schema> | null {
   try {
@@ -220,10 +222,18 @@ export function settleCreature(app: App, tx: Db, essayId: string): boolean {
 }
 
 /**
+ * Discoveries that found no free design since Essaynauts started. They stay owed, and go behind the others so that they
+ * never hold up a newer one.
+ */
+const stuckIn = new WeakMap<App, Set<string>>();
+
+/**
  * Give designs to the next few discoveries. The browser calls this until none are left, so a large import, a save and
  * an export never wait for art. Calling it again changes nothing that is already settled.
  */
 export async function settle(app: App, limit = BATCH): Promise<Settled> {
+  const stuck = stuckIn.get(app) ?? new Set<string>();
+  stuckIn.set(app, stuck);
   return app.write((tx) => {
     const blank = and(eq(planet.ownerId, app.ownerId), isNull(planet.recipe), isNotNull(planet.revealedAt));
     const grown = and(
@@ -231,42 +241,64 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
       isNotNull(milestone.revealedAt),
       notExists(tx.select({ id: specimen.id }).from(specimen).where(eq(specimen.id, milestone.id))),
     );
-    const planets = tx.select({ bookId: planet.bookId }).from(planet).where(blank).limit(limit).all();
-    for (const { bookId } of planets) planetOf(app, tx, bookId);
-    const room = limit - planets.length;
-    const found: Found[] = [];
-    if (room) {
+    const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
+    const owed = (ids: string[], isStuck: boolean, room: number): Found[] => {
+      if (room <= 0) return [];
+      const pick = isStuck ? inArray : notInArray;
       const flora = tx
         .select()
         .from(milestone)
-        .where(grown)
+        .where(and(grown, pick(milestone.id, among(ids))))
         .orderBy(asc(milestone.createdAt), desc(milestone.kind), asc(milestone.id))
         .limit(room)
         .all();
       const fauna = tx
         .select()
         .from(creature)
-        .where(unsettledFauna(app, tx))
+        .where(and(unsettledFauna(app, tx), pick(creature.id, among(ids))))
         .orderBy(asc(creature.unlockedAt), asc(creature.id))
-        .limit(room)
+        .limit(room - flora.length)
         .all();
-      for (const { id, seed, bookId, createdAt } of flora) {
-        found.push({ id, kind: "flora", seed, bookId, foundAt: createdAt });
-      }
-      found.push(...fauna.map((row) => faunaFrom(app, tx, row)));
-      found.length = Math.min(found.length, room);
-    }
+      return [
+        ...flora.map(({ id, seed, bookId, createdAt }): Found => {
+          return { id, kind: "flora", seed, bookId, foundAt: createdAt };
+        }),
+        ...fauna.map((row) => faunaFrom(app, tx, row)),
+      ];
+    };
+    const planets = tx.select({ bookId: planet.bookId }).from(planet).where(blank).limit(limit).all();
+    for (const { bookId } of planets) planetOf(app, tx, bookId);
+    const fresh = owed([...stuck], false, limit - planets.length);
+    // Try a few of the stuck ones again only when nothing else waits, the longest untried first.
+    const found =
+      fresh.length || planets.length ? fresh : owed([...stuck].slice(0, FAILURES), true, FAILURES);
     const recent = found.length ? recentQuirks(app, tx) : [];
-    const unresolved = found.filter((item) => !settleOne(app, tx, item, recent)).length;
+    let failures = 0;
+    for (const item of found) {
+      stuck.delete(item.id);
+      if (settleOne(app, tx, item, recent)) continue;
+      stuck.add(item.id);
+      if (++failures === FAILURES) break;
+    }
     const count = { total: sql<number>`count(*)` };
-    const left =
+    const total =
       tx.select(count).from(planet).where(blank).get()!.total +
       tx.select(count).from(milestone).where(grown).get()!.total +
       tx.select(count).from(creature).where(unsettledFauna(app, tx)).get()!.total;
-    // Designs that failed stay owed. Report them apart, so nobody waits for them. If nothing could be settled, asking
-    // again would only repeat the same work.
-    if (!planets.length && unresolved === found.length) return { left: 0, unresolved: left };
-    return { left: Math.max(0, left - unresolved), unresolved };
+    const ids = among([...stuck]);
+    // Report the stuck ones apart, so nobody waits for them.
+    const unresolved =
+      tx
+        .select(count)
+        .from(milestone)
+        .where(and(grown, inArray(milestone.id, ids)))
+        .get()!.total +
+      tx
+        .select(count)
+        .from(creature)
+        .where(and(unsettledFauna(app, tx), inArray(creature.id, ids)))
+        .get()!.total;
+    return { left: total - unresolved, unresolved };
   });
 }
 

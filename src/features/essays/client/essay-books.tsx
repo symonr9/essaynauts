@@ -90,6 +90,12 @@ export function EssayBooks(props: EssayBooksProps) {
             })}
           </ul>
         )}
+        {!worlds && isArtBusy && (
+          // Keep the creature's place, so its arrival never moves something the writer is about to press.
+          <div className="essay-creature" aria-hidden="true">
+            <span className="art-sprite-small" />
+          </div>
+        )}
         {worlds && (
           <>
             <EssayCreature creature={worlds.creature} unlocked={unlocked} busy={isArtBusy} />
