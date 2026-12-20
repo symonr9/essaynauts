@@ -93,12 +93,13 @@ export class TestServer {
   }
 }
 
-/** Record and refuse every request that leaves the local server. */
+/** Record and refuse every request that leaves this device. Some tests run a second server beside the first. */
 export async function denyNetwork(context: BrowserContext, server: TestServer): Promise<string[]> {
   const external: string[] = [];
   await context.route(/.*/, (route) => {
     const url = route.request().url();
-    if (url.startsWith(server.url) || /^(data|blob):/.test(url)) return route.continue();
+    if (new URL(url).hostname === new URL(server.url).hostname || /^(data|blob):/.test(url))
+      return route.continue();
     external.push(url);
     return route.abort();
   });

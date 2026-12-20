@@ -123,9 +123,10 @@ test("SIDE-02: word tools leave the draft alone until the writer chooses a word"
   await side.getByRole("button", { name: "Check this essay" }).click();
   await expect(side.getByText("2 repeated words found.")).toBeVisible();
   await side.getByRole("button", { name: "Show 1 of 2: “the” in the essay" }).click();
-  expect(await page.evaluate(() => getSelection()!.toString())).toBe("the");
+  await expect.poll(() => page.evaluate(() => getSelection()!.toString())).toBe("the");
   await side.getByRole("button", { name: "Show 1 of 2: “tenderness” in the essay" }).click();
   await side.getByRole("button", { name: "Show 2 of 2: “tenderness” in the essay" }).click();
+  await expect(text).toBeFocused();
   await page.keyboard.type("it");
   await expect(text).toHaveText(draft.replace("saw tenderness", "saw it"));
   await side.getByRole("button", { name: "Show 1 of 2: “tenderness” in the essay" }).click();

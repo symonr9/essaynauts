@@ -155,7 +155,8 @@ try {
       "Setup removed a folder it does not own",
     );
     must(!fs.existsSync(data), "Setup must not create a library");
-    for (const file of ["THIRD-PARTY-NOTICES.txt", "app/words/LICENSE.txt"]) {
+    const [release] = fs.readdirSync(path.join(install, "versions"));
+    for (const file of ["THIRD-PARTY-NOTICES.txt", `versions/${release}/app/words/LICENSE.txt`]) {
       const terms = fs.readFileSync(path.join(install, file), "utf8");
       must(terms.includes("Princeton University"), `${file} lacks the WordNet terms`);
     }
