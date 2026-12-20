@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { BookWorldLink } from "@/features/worlds/client/essay-worlds";
+import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -42,7 +42,7 @@ export function DiscoveriesPage() {
       setNotice(
         one
           ? `${FOUND[one.kind]} ${one.title}.`
-          : `You revealed ${things(before.planets, before.flora)}. Each one is in Worlds and your Field Journal.`,
+          : `You revealed ${things(before.planets, before.flora)}. Find them in Worlds and the Field Journal.`,
       );
       if (next.planets + next.flora) focusRow(list.current, position);
       else rescueFocus(() => heading.current);
@@ -90,7 +90,13 @@ export function DiscoveriesPage() {
               )}
             </>
           ) : (
-            <p className="empty quiet">You have seen everything you found.</p>
+            <div className="empty stack-tight">
+              <p className="quiet">You have seen everything you found.</p>
+              <p className="row">
+                <Link href="/worlds">Open your worlds</Link>
+                <Link href="/journal">Open the Field Journal</Link>
+              </p>
+            </div>
           )
         }
       </Loaded>
@@ -100,9 +106,13 @@ export function DiscoveriesPage() {
           <ul className="stack-tight">
             {revealed.map((item) => (
               <li key={item.id} className="row">
-                <BookWorldLink bookId={item.bookId} version={String(revealed.length)} />
+                {item.kind === "planet" ? (
+                  <BookWorldLink bookId={item.bookId} />
+                ) : (
+                  <FoundSpecimen id={item.id} />
+                )}
                 <span>
-                  {FOUND[item.kind]} <Link href={`/worlds/${item.bookId}`}>{item.title}</Link>
+                  {FOUND[item.kind]} <Link href={`/library/${item.bookId}`}>{item.title}</Link>
                 </span>
               </li>
             ))}

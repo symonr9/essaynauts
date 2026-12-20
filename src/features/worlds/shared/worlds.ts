@@ -71,6 +71,8 @@ export interface Slot {
   title: string | null;
   /** Null where a volume is missing, or the work sits inside an anthology. */
   bookId: string | null;
+  /** The reader hid this volume. Its place is kept and its title is not shown. */
+  hidden?: boolean;
   recipe: PlanetRecipe | null;
   influence: MotifKey | null;
   stage: Stage;
@@ -128,6 +130,7 @@ export const shownName = ({ name, nickname }: Pick<Specimen, "name" | "nickname"
 
 /** "The Second Tide (Tides, #2)" names its series. The title itself stays as it was written. */
 export function readSeries(title: string): { series: string; seriesPlace: number } | null {
-  const found = /\(([^()]{1,200}?),? #(\d{1,3}(?:\.\d{1,2})?)\)\s*$/.exec(title);
+  // A title can name two series. The first is the one it is better known by.
+  const found = /\(([^();]{1,200}?),? #(\d{1,3}(?:\.\d{1,2})?)(?:;[^()]*)?\)\s*$/.exec(title);
   return found ? { series: found[1]!.trim(), seriesPlace: Number(found[2]) } : null;
 }

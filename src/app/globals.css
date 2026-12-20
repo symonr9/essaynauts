@@ -1208,8 +1208,18 @@
       }
       /* Only the world under the pointer or focus moves, and only its picture. */
       & .world-link:is(:hover, :focus-visible) .art {
-        animation: drift 6s ease-in-out infinite;
+        animation: drift 2.4s ease-in-out 2;
       }
+    }
+  }
+  /* Pale drawings keep a dark sheet behind them when the system replaces every other color. */
+  @media (forced-colors: active) {
+    .art,
+    .star {
+      forced-color-adjust: none;
+    }
+    .art {
+      background: #11101a;
     }
   }
   @keyframes gesture-rest {
@@ -1235,8 +1245,12 @@
   }
   @media (max-width: 26rem) {
     .art-globe-large {
-      inline-size: 240px;
-      block-size: 240px;
+      inline-size: 160px;
+      block-size: 160px;
+    }
+    .art-sprite-large {
+      inline-size: 192px;
+      block-size: 192px;
     }
   }
 }

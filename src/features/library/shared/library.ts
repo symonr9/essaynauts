@@ -70,6 +70,8 @@ export const bookInput = z.strictObject({
   title,
   author: author.default(""),
   status: status.default("unread"),
+  /** Asked for here because a world takes its shape as soon as it is first shown. */
+  description: optional(5000).default(null),
   edition: editionInput.prefault({}),
 });
 

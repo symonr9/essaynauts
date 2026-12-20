@@ -18,6 +18,7 @@ interface EssayBooksProps {
   onChange: (books: EssayBook[]) => void;
   /** Art for these books. Names stay readable without it. */
   worlds: EssayWorlds | null;
+  isArtBusy: boolean;
   unlocked: boolean;
 }
 
@@ -42,7 +43,7 @@ const remembered = {
 
 /** The books this essay is about. Each one appears once, whether it was chosen, cited or both. */
 export function EssayBooks(props: EssayBooksProps) {
-  const { essayId, books, startedFrom, readOnly, onChange, worlds, unlocked } = props;
+  const { essayId, books, startedFrom, readOnly, onChange, worlds, isArtBusy, unlocked } = props;
   const [open, setOpen] = useState(() => !remembered.read());
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,7 @@ export function EssayBooks(props: EssayBooksProps) {
         )}
         {worlds && (
           <>
-            <EssayCreature creature={worlds.creature} unlocked={unlocked} />
+            <EssayCreature creature={worlds.creature} unlocked={unlocked} busy={isArtBusy} />
             <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />
           </>
         )}

@@ -7,7 +7,7 @@ import { MOTIF_KEYS, motifOf } from "../src/features/worlds/shared/motifs";
 import { drawGlobe, FEATURES, makePlanet, planetColors } from "../src/features/worlds/shared/planet";
 import { drawTier, random, TIERS } from "../src/features/worlds/shared/random";
 import { drawScene } from "../src/features/worlds/shared/scene";
-import { makeFauna, makeFlora } from "../src/features/worlds/shared/specimens";
+import { drawSpecimen, makeFauna, makeFlora } from "../src/features/worlds/shared/specimens";
 import { enlarge, type Raster, silhouette, toRgba } from "../src/features/worlds/shared/raster";
 
 /** Draw contact sheets for looking at by eye. Run: npx tsx scripts/gallery.ts [folder] */
@@ -155,3 +155,79 @@ const scenes = Array.from({ length: 24 }, (_, at) => {
   return drawScene(home, (at % 3) as 0 | 1 | 2, at % 2 ? [creature, plant] : [creature]);
 });
 sheet("scenes", scenes, 4, 3);
+
+/** Sheets for people who have not seen the art. The answers go in a separate file. */
+const shuffle = random("blind review 1", "order");
+const mixed = <Value>(values: readonly Value[]): Value[] =>
+  values
+    .map((value) => ({ value, at: shuffle.next() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ value }) => value);
+const answers = ["# Answers", "", "## Worlds", ""];
+const questions = [
+  "# Blind review",
+  "",
+  "Number the pictures from the top left, across each row. Write your answers before you open `key.md`.",
+  "",
+  "## Worlds",
+  "",
+  "For each picture in `blind-worlds.png`, choose the book it came from and name the clue you used.",
+  "",
+];
+const hidden = mixed(MOTIF_KEYS).slice(0, 16);
+const blind = hidden.map((motif, at) => {
+  const recipe = makePlanet(`blind ${at}`, details(motifOf(motif).words.split(" ")[0]!));
+  const choices = mixed([motif, ...mixed(MOTIF_KEYS.filter((key) => key !== motif)).slice(0, 3)]);
+  questions.push(`${at + 1}. ${choices.map((key) => motifOf(key).label).join(" / ")}`);
+  answers.push(`${at + 1}. ${motifOf(motif).label}: ${motifOf(motif).landmark}`);
+  return { raster: drawGlobe(recipe, 2), palette: planetColors(recipe) };
+});
+sheet("blind-worlds", blind, 4, 3);
+
+const found = mixed(
+  (["flora", "fauna"] as const).flatMap((kind) =>
+    TIERS.flatMap((tier) =>
+      [1, 2, 3, 4].map((copy) => {
+        const near = {
+          motif: shuffle.pick(MOTIF_KEYS),
+          influence: null,
+          settled: true,
+          plants: [],
+        };
+        let seed = 0;
+        const name = () => `blind ${kind} ${copy} ${seed}`;
+        while (drawTier(name()) !== tier) seed++;
+        return kind === "flora" ? makeFlora(name(), 0, near) : makeFauna(name(), 0, near, outlineOf(name()));
+      }),
+    ),
+  ),
+);
+// The last picture repeats an earlier one in other colors, to see whether anyone notices.
+const repeated = { ...found[4]!, colors: found[9]!.colors };
+questions.push(
+  "",
+  "## Plants and creatures",
+  "",
+  "Start with `blind-shapes.png`, then look at `blind-specimens.png`. The pictures are in the same order.",
+  "",
+  "1. Describe what makes each one recognizable.",
+  "2. List any two that could be the same species.",
+  "3. Give each one 0, 1 or 2 for how clear it is and for its charm, with a reason.",
+  "",
+);
+answers.push("", "## Plants and creatures", "");
+[...found, repeated].forEach((item, at) =>
+  answers.push(`${at + 1}. ${item.name}, ${item.tier} ${item.kind}. ${item.shape}`),
+);
+answers.push("", "Picture 25 is picture 5 in other colors.", "");
+const pictures = [...found, repeated].map((item) => ({ raster: drawSpecimen(item), palette: item.colors }));
+sheet("blind-specimens", pictures, 5, 4);
+sheet(
+  "blind-shapes",
+  pictures.map((cell) => ({ ...cell, raster: silhouette(cell.raster) })),
+  5,
+  2,
+  DAY,
+);
+fs.writeFileSync(path.join(folder, "blind-questions.md"), questions.join("\n"));
+fs.writeFileSync(path.join(folder, "key.md"), answers.join("\n"));

@@ -132,7 +132,7 @@ describe("BW-20 pixels", () => {
     }
   });
 
-  it("draws every plant whole, in both poses", () => {
+  it("draws every plant hard-edged and clear around it, in both poses", () => {
     for (const plan of FLORA_PLANS) {
       for (const bloom of BLOOMS) {
         for (const count of spread(2, 5)) {
@@ -143,6 +143,24 @@ describe("BW-20 pixels", () => {
           }
         }
       }
+    }
+  });
+
+  it("paints the exact color of each ink and changes every sprite between poses", () => {
+    const one = new Canvas(1, 1);
+    one.put(0, 0, 1);
+    expect([...toRgba(one, ["#123456"])]).toEqual([0x12, 0x34, 0x56, 255]);
+    for (const plan of FLORA_PLANS) {
+      const growth: Growth = { v: 1, plan, bloom: "cup", count: 3, height: 20, lean: 1 };
+      expect({ plan, same: digest(drawFlora(growth, 0)) === digest(drawFlora(growth, 1)) }).toEqual({
+        plan,
+        same: false,
+      });
+    }
+    for (const plan of FAUNA_PLANS) {
+      const outline: Outline = { ...outlineOf("gesture"), plan };
+      const same = digest(drawFauna(outline, "plain", 0)) === digest(drawFauna(outline, "plain", 1));
+      expect({ plan, same }).toEqual({ plan, same: false });
     }
   });
 
@@ -258,11 +276,33 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
           last: true,
         });
         // The landmark itself stays as it was.
-        const art = landmark(motif).data.filter(Boolean).length;
-        expect(art).toBeGreaterThan(80);
+        expect(landmark(motif).data.filter(Boolean).length).toBeGreaterThan(80);
+        const sky = views[0]!.data.subarray(0, 80 * 16);
+        for (const later of [views[1]!, views[2]!]) {
+          const lost = sky.filter((ink, at) => ink && later.data[at] !== ink).length;
+          expect({ motif, change, lost }).toEqual({ motif, change, lost: 0 });
+        }
         const texts = ([0, 1, 2] as const).map((stage) => describePlanet(recipe, stage));
         expect(new Set(texts.map((text) => text.change)).size).toBe(3);
         expect(new Set(texts.map((text) => text.landscape)).size).toBe(1);
+      }
+    }
+  });
+
+  it("never lets scenery hide a remarkable feature", () => {
+    for (const change of CHANGES) {
+      for (const feature of FEATURES) {
+        // Mist and lakes both lie on the ground, so anything that covers one hides the difference.
+        const other = feature === "mist" ? "lakes" : "mist";
+        for (const stage of [0, 1, 2] as const) {
+          const recipe: PlanetRecipe = { ...makePlanet("feature", details("Sea")), change };
+          const [plain, special] = [
+            drawGlobe({ ...recipe, feature: other }, stage),
+            drawGlobe({ ...recipe, feature }, stage),
+          ];
+          const seen = plain.data.filter((ink, at) => ink !== special.data[at]).length;
+          expect({ change, feature, stage, seen: seen > 8 }).toEqual({ change, feature, stage, seen: true });
+        }
       }
     }
   });
@@ -275,7 +315,7 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
     expect(steps.every((value, at) => !at || value > steps[at - 1]!)).toBe(true);
   });
 
-  it("adds what the reader chose without moving anything else", () => {
+  it("adds what the reader chose to the picture and the words", () => {
     const recipe = makePlanet("choice", details("Sea"));
     const [plain, chosen] = [drawGlobe(recipe, 1), drawGlobe(recipe, 1, 0, "letter")];
     expect(plain.data).not.toEqual(chosen.data);
@@ -301,6 +341,28 @@ describe("BW-13 rarity", () => {
       expect(Math.abs(counts.common / size - 0.78)).toBeLessThan(0.012);
       expect(Math.abs(counts.rare / size - 0.2)).toBeLessThan(0.012);
       expect(Math.abs(counts.mythical / size - 0.02)).toBeLessThan(0.004);
+    }
+  });
+
+  it("cannot be guessed from the outline of a hidden creature", () => {
+    const common: Record<string, number[]> = {};
+    for (let at = 0; at < 20_000; at++) {
+      (common[outlineOf(`hidden ${at}`).plan] ??= []).push(drawTier(`hidden ${at}`) === "common" ? 1 : 0);
+    }
+    expect(Object.keys(common)).toHaveLength(FAUNA_PLANS.length);
+    for (const [plan, draws] of Object.entries(common)) {
+      const share = draws.reduce((sum, one) => sum + one, 0) / draws.length;
+      expect({ plan, near: Math.abs(share - 0.78) < 0.06 }).toEqual({ plan, near: true });
+    }
+  });
+
+  it("only says what a plant has the parts to do", () => {
+    for (let at = 0; at < 600; at++) {
+      const { growth, habit, quirk, moisture, shape } = makeFlora(`words ${at}`, 0, home);
+      const text = [habit, quirk, moisture].join(" ");
+      if (growth.plan === "caps" || growth.plan === "column") expect(text).not.toMatch(/\bleaf|\bleaves/);
+      if (growth.plan === "column" && growth.count < 3) expect(shape).toMatch(/one raised arm/);
+      expect(text).not.toMatch(/\ba [aeiou]/);
     }
   });
 

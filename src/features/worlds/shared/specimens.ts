@@ -11,7 +11,17 @@ import {
   SPRITE,
   TAILS,
 } from "./fauna";
-import { BLOOMS, describeGrowth, drawFlora, FLORA_PLANS, type FloraPlan, growthOf } from "./flora";
+import {
+  BLOOMS,
+  describeGrowth,
+  drawFlora,
+  FLORA_PLANS,
+  type FloraPlan,
+  type Growth,
+  growthOf,
+  hasLeaves,
+  hasPetals,
+} from "./flora";
 import { type Wonder, WONDERS } from "./landmarks";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { drawTier, random, type Random, type Tier, TIERS } from "./random";
@@ -451,8 +461,9 @@ const ALONE = [
 const article = (noun: string) => noun.replace(/^(a|an|the|three) /, "");
 function fill(text: string, motif: MotifKey): string {
   const { place, landmark, thing } = motifOf(motif);
-  const named = landmark.startsWith("three ") ? `the ${landmark}` : `the ${article(landmark)}`;
+  const named = landmark.startsWith("three ") ? "the stand of old pines" : `the ${article(landmark)}`;
   return text
+    .replaceAll("a {thing}", /^[aeiou]/.test(thing) ? `an ${thing}` : `a ${thing}`)
     .replaceAll("{landmark}", named)
     .replaceAll("{Landmark}", `T${named.slice(1)}`)
     .replaceAll("{place}", place)
@@ -499,8 +510,23 @@ const SIZES: Record<Tier, readonly SpecimenRecipe["size"][]> = {
   mythical: ["tiny", "vast", "vast"],
 };
 
+/** Only what this plant could do with the parts it is drawn with. */
+const fitting = (texts: readonly string[], growth: Growth) =>
+  texts.filter(
+    (text) =>
+      (hasLeaves(growth) || !/\bleaf|\bleaves/i.test(text)) &&
+      (hasPetals(growth) || !/\bpetals|\bflowers/i.test(text)),
+  );
+
 /** The parts that a plant and a creature share. A later attempt differs in what it does, never in tier. */
-function common(seed: string, attempt: number, home: Neighborhood, nouns: readonly string[], plant: boolean) {
+function common(
+  seed: string,
+  attempt: number,
+  home: Neighborhood,
+  nouns: readonly string[],
+  growth: Growth | null,
+) {
+  const plant = growth !== null;
   const tier = drawTier(seed);
   const choose = random(seed, `life/${attempt}`);
   const { motif } = home;
@@ -527,8 +553,8 @@ function common(seed: string, attempt: number, home: Neighborhood, nouns: readon
     colors: colorsFor(choose, plant),
     size: choose.pick(SIZES[tier]),
     habitat: home.settled ? fill(choose.pick(PLACES), motif) : choose.pick(ALONE),
-    habit: fill(choose.pick(plant ? FLORA_HABITS : FAUNA_HABITS), motif),
-    quirk: fill(choose.pick(plant ? FLORA_QUIRKS : FAUNA_QUIRKS), theme),
+    habit: fill(choose.pick(growth ? fitting(FLORA_HABITS, growth) : FAUNA_HABITS), motif),
+    quirk: fill(choose.pick(growth ? fitting(FLORA_QUIRKS, growth) : FAUNA_QUIRKS), theme),
     adaptation,
     wonder,
     power: power && fill(power, motif),
@@ -539,12 +565,12 @@ export function makeFlora(seed: string, attempt: number, home: Neighborhood): Fl
   const growth = growthOf(random(seed, `growth/${attempt}`), home.plants);
   const choose = random(seed, `ground/${attempt}`);
   return {
-    ...common(seed, attempt, home, PLANTS[growth.plan], true),
+    ...common(seed, attempt, home, PLANTS[growth.plan], growth),
     kind: "flora",
     growth,
     shape: describeGrowth(growth),
     light: choose.pick(LIGHT),
-    moisture: choose.pick(MOISTURE),
+    moisture: choose.pick(fitting(MOISTURE, growth)),
   };
 }
 
@@ -553,7 +579,7 @@ export function makeFauna(seed: string, attempt: number, home: Neighborhood, out
   const choose = random(seed, `manner/${attempt}`);
   const life = LIFE[outline.plan];
   return {
-    ...common(seed, attempt, home, life.nouns, false),
+    ...common(seed, attempt, home, life.nouns, null),
     kind: "fauna",
     outline,
     shape: describeOutline(outline),

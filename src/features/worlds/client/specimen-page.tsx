@@ -110,6 +110,8 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
             ) : (
               "Belongs to no book"
             )}
+            {" · Found on "}
+            {new Date(specimen.foundAt).toLocaleDateString(undefined, { dateStyle: "long" })}
             {essay && (
               <>
                 {" · Found while writing "}
@@ -228,7 +230,7 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
           <p>{error.text} What you typed is still here.</p>
           {error.stale && (
             <div>
-              <Button onClick={() => void reload()}>Reload</Button>
+              <Button onClick={() => void reload()}>Load the newer version</Button>
             </div>
           )}
         </Message>
@@ -237,6 +239,17 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
         <Button type="submit" kind="primary" busy={busy}>
           Save
         </Button>
+        {draft.dirty && (
+          <Button
+            onClick={() => {
+              draft.clear();
+              setError(null);
+              rescueFocus(() => form.current?.querySelector<HTMLElement>("[type=submit]"));
+            }}
+          >
+            Discard changes
+          </Button>
+        )}
         <span role="status" className="small">
           {draft.dirty ? "Not saved yet" : done ? "Saved on this device" : ""}
         </span>

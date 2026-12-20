@@ -1,17 +1,19 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
+import { rescueFocus } from "@/ui/rescue-focus";
 import type { Settled } from "../shared/worlds";
 
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Ask for designs until every discovery has one. Requests from several places wait for each other. */
-export function settleAll(): Promise<Settled> {
+export function settleAll(onStep?: (state: Settled) => void): Promise<Settled> {
   const run = async () => {
     for (let before = Infinity; ;) {
       const state = await api<Settled>("POST", "/worlds/settle");
+      onStep?.(state);
       // Without progress, another request would change nothing.
       if (!state.left || state.left >= before) return state;
       before = state.left;
@@ -22,22 +24,52 @@ export function settleAll(): Promise<Settled> {
   return next;
 }
 
-/** Show worlds and discoveries once they have their designs. A problem here never hides what is already there. */
+/** Long enough for one ordinary batch. After this the page shows what it already has. */
+const PATIENCE_MS = 1500;
+const GAP = "Some discoveries have no design yet. They are still yours, and your books are unchanged.";
+
+/**
+ * Show worlds and discoveries while new ones get their designs. A few finish before anything appears. With many, the
+ * page opens first and offers to show the rest, so nothing moves under someone who is reading.
+ */
 export function Settling({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<"busy" | "done" | { error: string }>("busy");
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  /** New designs arrived after the page opened, so it does not show them yet. */
+  const [isWaiting, setWaiting] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [shown, setShown] = useState(0);
+  const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let isHere = true;
-    const show = (next: "done" | { error: string }) => isHere && setState(next);
-    const gap = "Some discoveries have no design yet. They are still yours, and your books are unchanged.";
-    settleAll()
-      .then(({ left, unresolved }) => show(left || unresolved ? { error: gap } : "done"))
-      .catch((reason) => show({ error: messageOf(reason) }));
+    let isOpen = attempt > 0;
+    let isLate = false;
+    const reveal = () => {
+      isOpen = true;
+      setOpen(true);
+    };
+    const patience = setTimeout(reveal, PATIENCE_MS);
+    settleAll((state) => {
+      if (!isHere) return;
+      isLate ||= isOpen;
+      if (state.left) reveal();
+    })
+      .then(({ left, unresolved }) => isHere && setError(left || unresolved ? GAP : null))
+      .catch((reason) => isHere && setError(messageOf(reason)))
+      .finally(() => {
+        clearTimeout(patience);
+        if (!isHere) return;
+        setWaiting(isLate);
+        setBusy(false);
+        setOpen(true);
+      });
     return () => {
       isHere = false;
+      clearTimeout(patience);
     };
   }, [attempt]);
-  if (state === "busy") {
+  if (!open) {
     return (
       <p className="quiet" role="status">
         Looking at what grew here…
@@ -46,13 +78,14 @@ export function Settling({ children }: { children: ReactNode }) {
   }
   return (
     <>
-      {state !== "done" && (
+      {error ? (
         <Message tone="warn">
-          <p>{state.error}</p>
+          <p>{error}</p>
           <div>
             <Button
+              busy={busy}
               onClick={() => {
-                setState("busy");
+                setBusy(true);
                 setAttempt(attempt + 1);
               }}
             >
@@ -60,8 +93,32 @@ export function Settling({ children }: { children: ReactNode }) {
             </Button>
           </div>
         </Message>
+      ) : (
+        busy && (
+          <p className="quiet" role="status">
+            New discoveries are still taking shape. You can look around meanwhile.
+          </p>
+        )
       )}
-      {children}
+      {isWaiting && !busy && !error && (
+        <Message>
+          <p>Your new discoveries are ready.</p>
+          <div>
+            <Button
+              onClick={() => {
+                setWaiting(false);
+                setShown(shown + 1);
+                rescueFocus(() => content.current);
+              }}
+            >
+              Show them
+            </Button>
+          </div>
+        </Message>
+      )}
+      <div ref={content} tabIndex={-1} className="stack focus-target">
+        <Fragment key={shown}>{children}</Fragment>
+      </div>
     </>
   );
 }

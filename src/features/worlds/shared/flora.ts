@@ -99,14 +99,19 @@ const DRAW: Record<FloraPlan, (art: Canvas, g: Growth, pose: Pose) => void> = {
       art.part(flag, ACCENT);
     }
   },
-  rosette(art, g) {
+  rosette(art, g, pose) {
     const rings = g.count > 3 ? 3 : 2;
     for (let ring = 0; ring < rings; ring++) {
       const leaves = g.count + 1 - ring;
       const size = 12 - ring * 4;
       for (let leaf = 0; leaf < leaves; leaf++) {
         const spread = (leaf / Math.max(1, leaves - 1)) * 2 - 1;
-        const tip = [16 + spread * size, 25 - ring * 4 - (1 - Math.abs(spread)) * (g.height / 4)] as const;
+        // The outer leaves lift a little when it moves.
+        const lift = pose && !ring ? 1 : 0;
+        const tip = [
+          16 + spread * size,
+          25 - lift - ring * 4 - (1 - Math.abs(spread)) * (g.height / 4),
+        ] as const;
         art.part(
           art.mask().line(16, 27 - ring * 2, tip[0], tip[1], 4, 2),
           ring % 2 ? [INK.light, INK.base, INK.light] : BODY,
@@ -177,7 +182,7 @@ const DRAW: Record<FloraPlan, (art: Canvas, g: Growth, pose: Pose) => void> = {
   column(art, g, pose) {
     const top = 30 - g.height;
     art.part(art.mask().line(16, 30, 16, top + 3, 7), BODY);
-    for (const side of [-1, 1].slice(0, g.count > 2 ? 2 : 1)) {
+    for (const side of [-1, 1].slice(0, armsOf(g))) {
       const arm = 20 - side * 2 - (g.lean % 2);
       art.part(
         art
@@ -272,6 +277,7 @@ const DRAW: Record<FloraPlan, (art: Canvas, g: Growth, pose: Pose) => void> = {
   },
 };
 const round = Math.round;
+const armsOf = ({ count }: Growth) => (count > 2 ? 2 : 1);
 
 export function drawFlora(growth: Growth, pose: Pose = 0): Raster {
   const art = new Canvas(SPRITE, SPRITE);
@@ -293,4 +299,12 @@ const PLAN_WORDS: Record<FloraPlan, string> = {
   lantern: "A stalk hung with glowing pods",
   spire: "A pointed plant in tiers",
 };
-export const describeGrowth = (growth: Growth): string => `${PLAN_WORDS[growth.plan]}.`;
+export const describeGrowth = (growth: Growth): string =>
+  growth.plan === "column" && armsOf(growth) === 1
+    ? "A ribbed column with one raised arm."
+    : `${PLAN_WORDS[growth.plan]}.`;
+/** Parts a plant can be said to have. A cluster of caps has no leaves to close. */
+export const hasLeaves = ({ plan }: Growth) =>
+  !["column", "caps", "lantern", "reeds", "spire"].includes(plan);
+export const hasPetals = ({ plan, bloom }: Growth) =>
+  ["cup", "star"].includes(bloom) || plan === "bell" || (plan === "column" && bloom === "none");

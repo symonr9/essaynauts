@@ -39,6 +39,7 @@ interface SidebarProps {
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
   /** The creature that this essay keeps hidden until it is unlocked. */
   creature: EssayWorlds["creature"];
+  isArtBusy: boolean;
 }
 
 export type SidebarTab = "sources" | "words" | "challenge" | "essay";
@@ -338,7 +339,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
         <p>
           <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
         </p>
-        <EssayCreature creature={props.creature} unlocked={essay.unlocked} announce />
+        <EssayCreature creature={props.creature} unlocked={essay.unlocked} busy={props.isArtBusy} announce />
         {short > 0 && (essay.state === "draft" || !essay.unlocked) && (
           <p className="small quiet">
             {short} more {short === 1 ? "word" : "words"} to reach your minimum of {essay.minimum}. Saving and

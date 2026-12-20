@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
+import type { JournalPage } from "../../src/features/worlds/shared/worlds";
 import { changeSettings, expect, openReady, test } from "./support/app";
 
 /** Call the local API as the open tab would. */
@@ -34,6 +35,8 @@ const painted = (page: Page, selector: string) =>
       const { imageRendering } = getComputedStyle(canvas);
       return { colors: colors.size, alphas: [...alphas].sort(), scale: width / canvas.width, imageRendering };
     });
+
+const picture = (canvas: HTMLCanvasElement) => canvas.toDataURL();
 
 test("BW-01 and BW-03: every view shows the same worlds in the same order", async ({ server, page }) => {
   await openReady(server, page, "/worlds");
@@ -95,6 +98,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
   const { id } = await addBook(page, "The Winter Crossing");
   await page.goto(`${server.url}/worlds/${id}`);
   const view = page.getByRole("region", { name: "This world" });
+  const plain = await page.locator(".world-view canvas").first().evaluate(picture);
   const before = await painted(page, ".world-view");
   expect(before).toMatchObject({ scale: 4, imageRendering: "pixelated" });
   await page.getByText("What stayed with you from this book?").click();
@@ -103,6 +107,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
   await page.getByLabel("Something to add to this world").selectOption({ label: "Something someone tended" });
   await page.getByRole("button", { name: "Add it to this world" }).click();
   await expect(view).toBeFocused();
+  await expect.poll(() => page.locator(".world-view canvas").first().evaluate(picture)).not.toBe(plain);
   await expect(view).toContainText("stands in the distance, because something like it stayed with you");
   await expect(page.getByText("What stayed with you from this book?")).toHaveCount(0);
 });
@@ -113,7 +118,16 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await page.reload();
   const entries = page.locator(".specimen-card");
   await expect(entries).toHaveCount(2);
-  for (const entry of await entries.all()) await expect(entry).toContainText(/(Common|Rare|Mythical) Flora/);
+  const { specimens } = await call<JournalPage>(page, "GET", "/journal");
+  for (const [at, { tier }] of specimens.entries()) {
+    await expect(entries.nth(at)).toContainText(`${tier[0]!.toUpperCase()}${tier.slice(1)} Flora`);
+  }
+  await page.getByLabel("Home").selectOption("The Slow Harbor");
+  await page.getByLabel("Found until").fill("2000-01-01");
+  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await expect(page.getByText("No discoveries match.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(entries).toHaveCount(2);
   const species = await entries.first().getByRole("link").textContent();
   await entries.first().getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(species!);
@@ -163,7 +177,10 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   expect(await painted(page, ".essay-creature")).toMatchObject({ colors: 1 });
 
   // Art that never arrives holds back neither the text nor its save.
-  await page.route("**/api/worlds/settle", () => {});
+  let asked = 0;
+  await page.route("**/api/worlds/settle", () => void asked++);
+  await page.reload();
+  await expect.poll(() => asked).toBeGreaterThan(0);
   const text = page.getByRole("textbox", { name: "Essay text" });
   await text.click();
   await page.keyboard.type("The tide keeps its own clock.");
@@ -242,12 +259,18 @@ test("O-03: worlds and entries fit a narrow window in both themes", async ({ ser
   await page.setViewportSize({ width: 320, height: 800 });
   const fits = () =>
     page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-  for (const path of ["/worlds", `/worlds/${id}`, "/journal"]) {
-    await page.goto(server.url + path);
-    await expect(page.locator("main canvas").first()).toBeVisible();
-    expect({ path, fits: await fits() }).toEqual({ path, fits: true });
+  for (const theme of ["day", "night"]) {
+    await changeSettings(server, page, { theme });
+    for (const path of ["/worlds", `/worlds/${id}`, "/journal"]) {
+      await page.goto(server.url + path);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("main canvas").first()).toBeVisible();
+      expect({ path, theme, fits: await fits() }).toEqual({ path, theme, fits: true });
+    }
   }
   await page.locator(".specimen-card a").first().click();
   await expect(page.locator(".gesture")).toBeVisible();
   expect(await fits()).toBe(true);
+  const [art, frame] = [page.locator(".gesture"), page.locator(".journal-spread .sky")];
+  expect((await art.boundingBox())!.width).toBeLessThanOrEqual((await frame.boundingBox())!.width);
 });

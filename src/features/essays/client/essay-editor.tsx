@@ -208,7 +208,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   );
   const [switching, setSwitching] = useState<Switched | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const worlds = useEssayWorlds(
+  const { data: worlds, busy: isArtBusy } = useEssayWorlds(
     essay.id,
     JSON.stringify([essay.unlocked, essay.books.map((book) => book.id)]),
   );
@@ -834,6 +834,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           readOnly={readOnly}
           onChange={(books) => setEssay((before) => ({ ...before, books }))}
           worlds={worlds}
+          isArtBusy={isArtBusy}
           unlocked={essay.unlocked}
         />
         {essay.prompt && (
@@ -943,6 +944,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onTags={(tags) => setEssay((before) => ({ ...before, tags }))}
           onAction={act}
           creature={worlds?.creature ?? null}
+          isArtBusy={isArtBusy}
         />
       )}
       <Dialog title="Before you switch" open={switching !== null} onClose={() => setSwitching(null)}>

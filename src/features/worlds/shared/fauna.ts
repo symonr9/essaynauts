@@ -668,7 +668,7 @@ const BODY_WORDS: Record<FaunaPlan, string> = {
   fish: "A fish",
   snail: "A creature under a coiled shell",
   serpent: "A long, coiling body",
-  crab: "A crab with one raised claw",
+  crab: "A crab with both claws raised",
   hopper: "A crouching hopper",
   moth: "A pair of broad wings",
   strider: "A tall animal on stilts",
@@ -705,7 +705,10 @@ const HAS_TAIL: readonly FaunaPlan[] = ["walker", "bird", "hopper", "strider"];
 export function describeOutline(outline: Outline): string {
   const extras = [
     HAS_CREST.includes(outline.plan) ? CREST_WORDS[outline.crest] : "",
-    HAS_TAIL.includes(outline.plan) ? TAIL_WORDS[outline.tail] : "",
+    // A hopper's fan is drawn as a tuft, because a fan would reach past the picture.
+    HAS_TAIL.includes(outline.plan)
+      ? TAIL_WORDS[outline.plan === "hopper" && outline.tail === "fan" ? "tuft" : outline.tail]
+      : "",
   ].filter(Boolean);
   return `${BODY_WORDS[outline.plan]}${extras.length ? ` with ${extras.join(" and ")}` : ""}.`;
 }

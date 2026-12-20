@@ -340,7 +340,10 @@ describe("TRASH-02 interrupted cleanup", () => {
     });
     const reply = await browse("POST", "/trash/delete", { items: [{ id, keepCreature: false }] });
     locked.mockRestore();
-    expect([reply.status, reply.body]).toEqual([200, { removed: 1, pendingImages: 1 }]);
+    expect([reply.status, reply.body]).toEqual([
+      200,
+      expect.objectContaining({ removed: 1, pendingImages: 1 }),
+    ]);
     expect((await browse("GET", `/${body.src}`)).status).toBe(404);
     expect(fs.readdirSync(app.profile.assets)).toHaveLength(1);
     reopen();
@@ -400,9 +403,12 @@ describe("TRASH-01 and TRASH-02", () => {
     app.faults.abortWrites = true;
     expect((await remove([ids[0]!, true], [ids[1]!, false])).status).toBe(507);
     app.faults.abortWrites = false;
+    const gone = app.db.select().from(creature).where(eq(creature.essayId, ids[1]!)).get()!;
     expect((await remove([ids[0]!, true], [ids[1]!, false])).body).toEqual({
       removed: 2,
       pendingImages: 0,
+      // Only the creature that went, so the page can drop an unsaved observation about it.
+      creatures: [gone.id],
     });
     expect((await browse("GET", `/${image.body.src}`)).status).toBe(404);
     expect(fs.readdirSync(app.profile.assets)).toEqual([]);

@@ -499,6 +499,7 @@ export async function moveEssay(app: App, id: string, move: Move): Promise<{ pla
 
 /** Remove essays from Trash for good. Every listed essay goes, or none do. */
 export async function deleteEssays(app: App, input: z.output<typeof deleteInput>) {
+  const removedCreatures: string[] = [];
   await app.write((tx) => {
     for (const { id, keepCreature } of input.items) {
       const current = find(app, id);
@@ -508,11 +509,16 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
       const unlocked = isUnlocked(app, id);
       if (keepCreature && unlocked) {
         // Choose its home while its books are still known.
-        settleCreature(app, tx, id);
-        // Keep the day it was found and nothing that points back to the writing.
-        tx.update(creature).set({ essayId: null, context: null }).where(eq(creature.essayId, id)).run();
+        const settled = settleCreature(app, tx, id);
+        // Keep the day it was found and nothing that points back to the writing. Its books stay only while it still
+        // needs them to choose a home.
+        tx.update(creature)
+          .set({ essayId: null, ...(settled && { context: null }) })
+          .where(eq(creature.essayId, id))
+          .run();
       } else {
         const own = tx.select({ id: creature.id }).from(creature).where(eq(creature.essayId, id));
+        removedCreatures.push(...own.all().map((row) => row.id));
         tx.delete(specimen).where(inArray(specimen.id, own)).run();
         tx.delete(creature).where(eq(creature.essayId, id)).run();
       }
@@ -527,7 +533,7 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
   // The essays are gone from here on, so a file that will not go yet must not look like a failed deletion.
   const pendingImages = await removeUnusedImages(app).catch(() => 1);
   app.library.forget();
-  return { removed: input.items.length, pendingImages };
+  return { removed: input.items.length, pendingImages, creatures: removedCreatures };
 }
 
 /** "A. Vale, The Orchard Gate, p. 17." Uses only what the reader recorded. */

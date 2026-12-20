@@ -76,6 +76,7 @@
     "package:windows": "npm run build && node packaging/windows/build.mjs",
     "package:test": "npm run build && node packaging/windows/test-package.mjs",
     "verify": "node scripts/verify.mjs",
+    "test:scale": "playwright test -c playwright.scale.config.ts",
     "test:browser": "playwright test"
   }
 }

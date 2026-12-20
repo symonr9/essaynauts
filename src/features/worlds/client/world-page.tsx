@@ -235,8 +235,19 @@ function Influence({ bookId, own, onChosen }: InfluenceProps) {
 }
 
 function SystemView({ bookId }: { bookId: string }) {
-  const { data } = useResource<System>(`/worlds/${bookId}/system`);
-  if (!data) return null;
+  const { data, error, loading, reload } = useResource<System>(`/worlds/${bookId}/system`);
+  if (!data) {
+    return error ? (
+      <Message tone="bad">
+        <p>The other worlds in this system could not be shown. {error}</p>
+        <div>
+          <Button busy={loading} onClick={() => void reload()}>
+            Retry
+          </Button>
+        </div>
+      </Message>
+    ) : null;
+  }
   return (
     <>
       {data.series && (
@@ -278,7 +289,7 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
                   <Globe recipe={slot.recipe} stage={slot.stage} influence={slot.influence} />
                 )}
                 <span className="small quiet">{place}</span>
-                <span>{slot.title ?? "Not in your library"}</span>
+                <span>{slot.title ?? (slot.hidden ? "A book you hid" : "Not in your library")}</span>
               </>
             );
             const isHere = here !== undefined && slot.bookId === here;

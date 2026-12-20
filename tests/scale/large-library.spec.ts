@@ -1,0 +1,245 @@
+import type { Page } from "@playwright/test";
+import fs from "node:fs";
+import os from "node:os";
+import { expect, openReady, test } from "../browser/support/app";
+
+const BOOKS = Number(process.env.SCALE_BOOKS ?? 500);
+const ESSAYS = Number(process.env.SCALE_ESSAYS ?? 10_000);
+const SAMPLES = 40;
+
+const report: string[] = [];
+const note = (line: string) => {
+  report.push(line);
+  console.log(line);
+};
+function summarize(name: string, times: number[], target?: number) {
+  const sorted = [...times].sort((a, b) => a - b);
+  const at = (share: number) => sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * share) - 1)]!;
+  const aim = target ? ` | ${target} | ${at(0.95) <= target ? "yes" : "NO"}` : " | none | ";
+  note(
+    `| ${name} | ${times.length} | ${at(0.5).toFixed(0)} | ${at(0.95).toFixed(0)} | ${at(1).toFixed(0)}${aim} |`,
+  );
+}
+
+const PLACES = [
+  "harbor",
+  "forest",
+  "library",
+  "railway",
+  "orchard",
+  "desert",
+  "river",
+  "winter",
+  "city",
+  "sky",
+];
+const WORDS = "the keeper left a lamp in the window and nobody asked why it burned all winter long".split(
+  " ",
+);
+const paragraph = (seed: number, words: number) =>
+  Array.from({ length: words }, (_, at) => WORDS[(seed * 7 + at * (1 + (seed % 5))) % WORDS.length]).join(
+    " ",
+  );
+
+/** Measure from a click to the moment the awaited thing is on screen. */
+async function timed(action: () => Promise<unknown>) {
+  const start = performance.now();
+  await action();
+  return performance.now() - start;
+}
+
+test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, page }) => {
+  await openReady(server, page);
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
+  const call = async <T>(method: string, path: string, body?: object): Promise<T> => {
+    const reply = await fetch(`${server.url}/api${path}`, {
+      method,
+      body: body && JSON.stringify(body),
+      headers: { cookie, origin: server.url, "x-essaynauts-key": key, "content-type": "application/json" },
+    });
+    if (!reply.ok)
+      throw new Error(`${method} ${path}: ${reply.status} ${(await reply.text()).slice(0, 200)}`);
+    return (await reply.json()) as T;
+  };
+
+  const status = ["unread", "reading", "finished"];
+  const books: string[] = [];
+  const started = performance.now();
+  for (let at = 0; at < BOOKS; at++) {
+    const { id } = await call<{ id: string }>("POST", "/books", {
+      title: `The ${PLACES[at % PLACES.length]} ledger ${at}`,
+      author: `A. Vale ${at % 60}`,
+      status: status[at % 3],
+      description: `A story about a ${PLACES[(at * 3) % PLACES.length]}.`,
+    });
+    books.push(id);
+    for (let one = 0; one < 4; one++) {
+      await call("POST", "/notes", {
+        kind: "quote",
+        text: `${paragraph(at * 4 + one, 40)} marker${at}x${one}`,
+        bookId: id,
+        page: String(one + 1),
+      });
+    }
+  }
+  let last = { id: "", revision: 0 };
+  const saves: number[] = [];
+  for (let at = 0; at < ESSAYS; at++) {
+    const { id } = await call<{ id: string }>("POST", "/essays", {
+      title: `Essay ${at} on a ${PLACES[at % PLACES.length]}`,
+      // A quarter of everything lands on one book, so one world is very crowded.
+      books: [books[at % 4 ? at % BOOKS : 0]],
+    });
+    const text = paragraph(at, 520);
+    const save = await timed(() =>
+      call("PUT", `/essays/${id}`, {
+        operationId: `scale-operation-${at}`,
+        baseRevision: 1,
+        tab: "scale-tab-1",
+        title: `Essay ${at} on a ${PLACES[at % PLACES.length]}`,
+        document: {
+          v: 1,
+          mode: "visual",
+          content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
+        },
+        action: "unlock",
+      }),
+    );
+    if (at >= ESSAYS - 400) saves.push(save);
+    last = { id, revision: 2 };
+  }
+  const { cpus, totalmem } = os;
+  note(
+    `${BOOKS} books, ${BOOKS * 4} Quotes, ${ESSAYS} essays. Filled in ${((performance.now() - started) / 60000).toFixed(1)} min.`,
+  );
+  note(
+    `${cpus()[0]!.model.trim()}, ${Math.round(totalmem() / 2 ** 30)} GB, Chromium, build ${process.version}`,
+  );
+  note("| Operation | Samples | Median ms | p95 ms | Slowest ms | Target p95 | Met |");
+  note("| --- | ---: | ---: | ---: | ---: | ---: | --- |");
+  summarize("Save and unlock one essay", saves, 250);
+
+  // Designs are made in the background while someone saves an essay in another tab.
+  const batches: number[] = [];
+  const during: number[] = [];
+  let isSettling = true;
+  const settling = (async () => {
+    for (;;) {
+      let left = 0;
+      batches.push(
+        await timed(async () => ({ left } = await call<{ left: number }>("POST", "/worlds/settle"))),
+      );
+      if (!left) break;
+    }
+    isSettling = false;
+  })();
+  for (let one = 0; isSettling && one < 200; one++) {
+    const text = paragraph(one, 520);
+    during.push(
+      await timed(() =>
+        call("PUT", `/essays/${last.id}`, {
+          operationId: `scale-during-${one}`,
+          baseRevision: last.revision++,
+          tab: "scale-tab-1",
+          title: "Written while worlds are made",
+          document: {
+            v: 1,
+            mode: "visual",
+            content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
+          },
+        }),
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  await settling;
+  summarize("Design one batch of 40", batches);
+  summarize("Save while designs are made", during, 250);
+
+  const repeat = async (name: string, target: number | undefined, run: (at: number) => Promise<unknown>) => {
+    const times: number[] = [];
+    for (let at = 0; at < SAMPLES; at++) times.push(await timed(() => run(at)));
+    summarize(name, times, target);
+  };
+  await repeat("Find essays by title", 300, (at) => call("GET", `/essays?q=Essay+${at * 211}`));
+  await repeat("Find Quotes by words", 300, (at) => call("GET", `/quotes?q=marker${at * 11}x2`));
+  await repeat("Find Quotes with no match", 300, () => call("GET", "/quotes?q=nothing-like-this"));
+  await repeat("List books", 300, () => call("GET", "/books"));
+  await repeat("List worlds", 300, (at) => call("GET", `/worlds?sort=${at % 2 ? "title" : "recent"}`));
+  await repeat("Open the crowded world", 300, () => call("GET", `/worlds/${books[0]}`));
+  await repeat("List the Field Journal", 300, () => call("GET", "/journal"));
+  await repeat("Offer a prompt", 300, () => call("POST", "/prompts/next", { selection: {} }));
+
+  await measurePages(page, last.id, server.url);
+
+  const size = (name: string) =>
+    fs
+      .readdirSync(server.root, { recursive: true, withFileTypes: true })
+      .filter((file) => file.name.endsWith(name));
+  for (const file of [...size(".db"), ...size(".sqlite")])
+    note(`Library file: ${(fs.statSync(`${file.parentPath}/${file.name}`).size / 2 ** 20).toFixed(0)} MB`);
+
+  const starts: number[] = [];
+  for (let at = 0; at < 5; at++) {
+    await server.kill();
+    starts.push(await timed(() => server.start()));
+  }
+  summarize("Start the server after a forced stop", starts, 3000);
+  if (process.env.SCALE_REPORT) fs.writeFileSync(process.env.SCALE_REPORT, report.join("\n") + "\n");
+});
+
+async function measurePages(page: Page, essayId: string, url: string) {
+  const visit = async (name: string, path: string, ready: string, target: number) => {
+    const times: number[] = [];
+    for (let at = 0; at < 10; at++) {
+      await page.goto(`${url}/settings`);
+      times.push(
+        await timed(async () => {
+          await page.goto(url + path);
+          await page.locator(ready).first().waitFor();
+        }),
+      );
+    }
+    summarize(name, times, target);
+  };
+  await visit("Show the books page", "/library", "main li", 1000);
+  await visit("Show the worlds page", "/worlds", "main li .world-link", 1000);
+  await visit("Show the Field Journal", "/journal", "main li", 1000);
+  const opening: number[] = [];
+  for (let at = 0; at < 20; at++) {
+    await page.goto(`${url}/essays`);
+    const draft = page.locator("main li a[href^='/essays/']").nth(at % 10);
+    await draft.waitFor();
+    opening.push(
+      await timed(async () => {
+        await draft.click();
+        await page.locator(".ProseMirror").waitFor();
+      }),
+    );
+  }
+  summarize("Open a draft from the list", opening, 300);
+  await page.goto(`${url}/essays/${essayId}`);
+
+  const editor = page.locator(".ProseMirror");
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  // From each key to the next frame that shows it.
+  await page.evaluate(() => {
+    const times: number[] = ((window as unknown as { keys: number[] }).keys = []);
+    addEventListener(
+      "keydown",
+      () => {
+        const start = performance.now();
+        requestAnimationFrame(() => setTimeout(() => times.push(performance.now() - start)));
+      },
+      true,
+    );
+  });
+  await page.keyboard.type("A lamp that nobody asked about says more than the letter did. ".repeat(4), {
+    delay: 40,
+  });
+  const typing = await page.evaluate(() => (window as unknown as { keys: number[] }).keys);
+  summarize("Type one letter", typing, 50);
+  await expect(page.getByText("Saved on this device").first()).toBeVisible();
+}

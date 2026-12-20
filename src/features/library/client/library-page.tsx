@@ -230,12 +230,12 @@ function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-const NEW_BOOK = { title: "", author: "", status: "unread" as Status, edition: NO_EDITION };
+const NEW_BOOK = { title: "", author: "", status: "unread" as Status, description: "", edition: NO_EDITION };
 
 function AddBookForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const draft = useDraft("book:new", NEW_BOOK);
-  const { title, author, status, edition } = draft.value;
+  const { title, author, status, description, edition } = draft.value;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (change: Partial<typeof NEW_BOOK>) => !busy && draft.set(change);
@@ -296,6 +296,20 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </select>
+        )}
+      </Field>
+      <Field
+        label="What it is about"
+        hint="A place, an idea or an image. Its world takes shape from this when you add the book."
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            rows={2}
+            maxLength={5000}
+            value={description}
+            onChange={(event) => set({ description: event.target.value })}
+          />
         )}
       </Field>
       <details>

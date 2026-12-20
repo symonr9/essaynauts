@@ -77,7 +77,7 @@ const COLORS: Record<
   lagoon: {
     sea: ["#2f8f9d", "#1f6478", "#74c9c4"],
     land: ["#c9b27a", "#96804f", "#ead9a8"],
-    mark: ["#4c5a73", "#333d54", "#7d8eab"],
+    mark: ["#64748f", "#45536d", "#93a3bf"],
     glow: ["#ffd98a", "#d99a4e"],
     cloud: "#e9f7f4",
     sky: ["#173a52", "#24607a", "#5fa9ad"],
@@ -85,7 +85,7 @@ const COLORS: Record<
   dusk: {
     sea: ["#5b4a94", "#3c3069", "#8f7cc9"],
     land: ["#b2749a", "#7d4c74", "#dca3bd"],
-    mark: ["#3f3560", "#2a2244", "#6c5f97"],
+    mark: ["#7d6fb3", "#54488a", "#a99bdb"],
     glow: ["#ffcf7a", "#d18b46"],
     cloud: "#f1e4f5",
     sky: ["#1f1a3d", "#43336e", "#8a5688"],
@@ -93,7 +93,7 @@ const COLORS: Record<
   ember: {
     sea: ["#7a3340", "#50212e", "#b15a55"],
     land: ["#c9794a", "#8f4d32", "#eeaa70"],
-    mark: ["#473138", "#2f2028", "#775560"],
+    mark: ["#8a5f6c", "#5e3f4b", "#b98d99"],
     glow: ["#ffe08a", "#e8913f"],
     cloud: "#f6e1cf",
     sky: ["#2c1622", "#6b2c35", "#c2663f"],
@@ -101,7 +101,7 @@ const COLORS: Record<
   moss: {
     sea: ["#356b63", "#234a48", "#68a48b"],
     land: ["#7fa657", "#557a3d", "#b4cf7c"],
-    mark: ["#6b5240", "#493729", "#9c7d60"],
+    mark: ["#8a6b54", "#614835", "#b8957a"],
     glow: ["#f4a6a0", "#c46c70"],
     cloud: "#eef4de",
     sky: ["#17302f", "#2f5e52", "#8bae78"],
@@ -117,7 +117,7 @@ const COLORS: Record<
   dune: {
     sea: ["#5f8a8b", "#416466", "#98bdb3"],
     land: ["#dba765", "#a97640", "#f3cf93"],
-    mark: ["#8a4f3a", "#5f3427", "#b97c5d"],
+    mark: ["#a5624a", "#73432f", "#cf8f6c"],
     glow: ["#8fe3d0", "#4fa796"],
     cloud: "#fbf1dd",
     sky: ["#3d2a3a", "#8d5a4b", "#e0a56c"],
@@ -133,7 +133,7 @@ const COLORS: Record<
   rose: {
     sea: ["#8a6fb5", "#624c88", "#b9a1dc"],
     land: ["#eaa3a5", "#b87179", "#fbd0c8"],
-    mark: ["#5c5078", "#403756", "#8b7dab"],
+    mark: ["#7d6fa6", "#54497a", "#ada0d0"],
     glow: ["#fff0a8", "#dbb95c"],
     cloud: "#fff3f0",
     sky: ["#3a2a4d", "#80587f", "#e59c9d"],
@@ -263,8 +263,10 @@ export function drawGlobe(
   while (top < CY && !shell.has(spot, top)) top++;
   const ground = top + 4;
 
-  drawFeature(art, recipe, shell);
+  // Ice covers everything below it, so anything remarkable is drawn on top of it.
+  if (recipe.change !== "thaw") drawFeature(art, recipe, shell);
   drawChange(art, recipe.change, stage, spot, ground, shell);
+  if (recipe.change === "thaw") drawFeature(art, recipe, shell);
   if (influence) {
     const side = CX + (recipe.lean > 0 ? 18 : -18);
     let edge = 0;
@@ -461,7 +463,7 @@ const CHANGE_TEXT: Record<Change, readonly [string, string, string]> = {
     "The spurs meet, and the crossing holds in any weather.",
   ],
   lights: [
-    "A single lamp burns on the dark side.",
+    "A single lamp burns where you can just see it.",
     "More lamps are lit, each within sight of the next.",
     "Every lamp is lit, and two long beams sweep the sky.",
   ],

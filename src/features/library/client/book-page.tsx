@@ -67,7 +67,10 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       </p>
       <header className="panel stack">
         <div className="row row-between">
-          <BookWorldLink bookId={book.id} version={JSON.stringify([book.revision, book.discoveries])} />
+          <BookWorldLink
+            bookId={book.id}
+            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages])}
+          />
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
             <p className="quiet">
@@ -448,7 +451,10 @@ function About(props: FormProps) {
           )}
         </Field>
       </div>
-      <Field label="What it is about" hint="Setting, ideas or images. This can shape the book’s world.">
+      <Field
+        label="What it is about"
+        hint="Setting, ideas or images. The book’s world keeps the shape it has."
+      >
         {(control) => (
           <textarea
             {...control}

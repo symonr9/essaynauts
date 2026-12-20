@@ -1,6 +1,6 @@
 # How will we know the pixel renderer works?
 
-**Planned for 1G and 1H.** No renderer results exist yet. [BW-09 through BW-22](../test-suites/05-book-worlds.md) cover the product requirements. The fixture sizes, reviewer counts and scoring thresholds below are proposals to calibrate before evaluating a release candidate. Keep the approved [sprite rules](../decisions/0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna) distinct from visual preferences.
+BW-20, BW-21 and the frequency checks in BW-13 pass in [1G](stage-1g.md). The blind review has not happened. [BW-09 through BW-22](../test-suites/05-book-worlds.md) cover the product requirements. The fixture sizes, reviewer counts and scoring thresholds below are proposals to calibrate before evaluating a release candidate. Keep the approved [sprite rules](../decisions/0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna) distinct from visual preferences.
 
 ## Separate three questions
 

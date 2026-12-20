@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
 import type { Status } from "@/features/library/shared/library";
@@ -42,6 +42,8 @@ const PAGE_SIZE = 48;
 const PREVIEWS = 3;
 /** A system shows this many places, so one typing mistake cannot ask for thousands. */
 const PLACES = 60;
+/** More books than a list of choices can hold comfortably. The search finds the rest by title. */
+const HOMES = 2000;
 
 const lines = (contents: string | null) =>
   (contents ?? "")
@@ -249,6 +251,7 @@ export async function chooseInfluence(
       throw new AppError("already_there", 409, "This world already grew around that. Choose something else.");
     }
     tx.update(planet).set({ influence: motif }).where(eq(planet.id, row.id)).run();
+    app.audit(tx, "world.influence", bookId);
   });
   return getWorld(app, bookId);
 }
@@ -256,17 +259,11 @@ export async function chooseInfluence(
 /** Order a series from the star outward and keep a place open for each volume that is missing. */
 function seriesOf(app: App, bookId: string, name: string): Slot[] {
   const volumes = app.db
-    .select({ ...worldColumns, revealedAt: planet.revealedAt })
+    .select({ ...worldColumns, revealedAt: planet.revealedAt, hiddenAt: book.hiddenAt })
     .from(book)
     .innerJoin(planet, eq(planet.bookId, book.id))
     .leftJoin(edition, eq(edition.id, book.preferredEditionId))
-    .where(
-      and(
-        eq(book.ownerId, app.ownerId),
-        or(isNull(book.hiddenAt), eq(book.id, bookId)),
-        sql`fold(${book.series}) = fold(${name})`,
-      ),
-    )
+    .where(and(eq(book.ownerId, app.ownerId), sql`fold(${book.series}) = fold(${name})`))
     .orderBy(sql`${book.seriesPlace} is null`, asc(book.seriesPlace), asc(book.createdAt), asc(book.id))
     .limit(PLACES)
     .all();
@@ -285,6 +282,18 @@ function seriesOf(app: App, bookId: string, name: string): Slot[] {
       });
     }
     if (at !== null) expected = Math.max(expected, Math.floor(at) + 1);
+    if (row.hiddenAt && row.bookId !== bookId) {
+      slots.push({
+        place: at,
+        title: null,
+        bookId: null,
+        hidden: true,
+        recipe: null,
+        influence: null,
+        stage: 0,
+      });
+      continue;
+    }
     slots.push({
       place: at,
       title: row.title,
@@ -329,8 +338,28 @@ export interface JournalQuery {
   kind: Specimen["kind"] | null;
   /** A book's ID, or "none" for creatures that belong to no book. */
   bookId: string | null;
+  /** Found at or after the first moment, and before the second. */
+  since: string | null;
+  until: string | null;
   sort: JournalSort;
   after: string | null;
+}
+
+/** Books that have residents, so the journal can be narrowed to one. */
+export function listHomes(app: App): { homes: { id: string; title: string }[] } {
+  const homes = app.db
+    .select({ id: book.id, title: book.title })
+    .from(book)
+    .where(
+      and(
+        eq(book.ownerId, app.ownerId),
+        sql`exists (select 1 from ${specimen} where ${specimen.bookId} = ${book.id})`,
+      ),
+    )
+    .orderBy(sql`fold(${book.title})`, asc(book.id))
+    .limit(HOMES)
+    .all();
+  return { homes };
 }
 
 export function listJournal(app: App, query: JournalQuery): JournalPage {
@@ -345,6 +374,8 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
     eq(specimen.ownerId, app.ownerId),
     query.kind ? eq(specimen.kind, query.kind) : undefined,
     query.bookId ? atBook : undefined,
+    query.since ? gte(specimen.foundAt, query.since) : undefined,
+    query.until ? lt(specimen.foundAt, query.until) : undefined,
     query.search
       ? or(
           contains(specimen.name, query.search),
@@ -376,8 +407,8 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
 const GUESTS = 3;
 
 /**
- * Who shares something with this resident. The giver is the first by ID that offers what another needs, so both entries
- * name the same pair whichever came first. Only indexed lookups in one world are used, however crowded it is.
+ * Who shares something with this resident. The giver is the first found that offers what another needs, so both entries
+ * name the same pair and a newcomer never replaces a pair the reader already knows. Only indexed lookups in one world are used, however crowded it is.
  */
 function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage["encounters"] {
   if (!own.bookId) return [];
@@ -388,7 +419,7 @@ function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage
       .from(specimen)
       .innerJoin(book, eq(book.id, specimen.bookId))
       .where(and(here, where))
-      .orderBy(asc(specimen.id))
+      .orderBy(asc(specimen.foundAt), asc(specimen.id))
       .limit(limit)
       .all();
   const giverOf = (need: string) => pick(eq(specimen.offers, need), 1)[0];

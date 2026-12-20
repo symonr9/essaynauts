@@ -145,13 +145,6 @@ function settleOne(app: App, tx: Db, found: Found, recent: string[]): boolean {
       foundAt: found.foundAt,
     })
     .run();
-  // A creature that moves in shows the reader where it lives.
-  if (found.bookId) {
-    tx.update(planet)
-      .set({ revealedAt: app.timestamp() })
-      .where(and(eq(planet.bookId, found.bookId), isNull(planet.revealedAt)))
-      .run();
-  }
   recent.unshift(recipe.quirk);
   recent.length = Math.min(recent.length, RECENT);
   return true;
@@ -200,14 +193,14 @@ function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): Found {
   return { id, kind: "fauna", seed, bookId: originOf(app, tx, seed, context), foundAt: unlockedAt! };
 }
 
-/** Settle one essay's creature now, before anything that names its books goes away. */
-export function settleCreature(app: App, tx: Db, essayId: string): void {
+/** Settle one essay's creature now, before its link goes away. Returns false if its design is still owed. */
+export function settleCreature(app: App, tx: Db, essayId: string): boolean {
   const row = tx
     .select()
     .from(creature)
     .where(and(unsettledFauna(app, tx), eq(creature.essayId, essayId)))
     .get();
-  if (row) settleOne(app, tx, faunaFrom(app, tx, row), recentQuirks(app, tx));
+  return !row || settleOne(app, tx, faunaFrom(app, tx, row), recentQuirks(app, tx));
 }
 
 /**

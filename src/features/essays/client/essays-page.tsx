@@ -300,7 +300,12 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
     setError(null);
     try {
       const items = essays!.map(({ id }) => ({ id, keepCreature: keep[id] ?? false }));
-      const { pendingImages } = await api<{ pendingImages: number }>("POST", "/trash/delete", { items });
+      const { pendingImages, creatures: gone } = await api<{ pendingImages: number; creatures: string[] }>(
+        "POST",
+        "/trash/delete",
+        { items },
+      );
+      for (const id of gone) forgetDraft(`journal:${id}`);
       for (const { id } of items) forgetDraft(newKey({ kind: "essay", id }));
       await onDone(items.length, pendingImages);
     } catch (reason) {

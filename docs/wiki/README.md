@@ -26,11 +26,11 @@ Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose w
 
 ### Do two readers get the same planet?
 
-Each reader gets a [personal interpretation](../decisions/0042-personal-worlds.md) shaped by the same book. For example, one reader might see the tree holding up an ocean as a tall crown, another as a low arch. Each keeps their own landscape on reopen. The [generator study](../phase-1/generation.md) proposes using a relationship from the book to shape both views. A tidal route might appear as a chain of stepping stones or two ramps meeting at low tide. The [gallery checks](../test-suites/05-book-worlds.md) are planned.
+No. The book chooses the landmark and each reader gets a different land around it. Two people who add “The Orchard Below High Water” both see a great fruit tree, on worlds with different shapes, colors and terrain. Each world stays the same when they return. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads to choose a landmark.
 
 ### Can I influence a world or discover the same species twice?
 
-You can [choose an influence or skip it](../decisions/0042-personal-worlds.md#optional-influence-and-unique-species). A reader might focus on the tide in a story about a postal crossing. Another might focus on a letter. Both should still see how the islands connect. Each plant and creature is its own species in your collection. Different species can share features. A walking house, an opinionated chair or a flock that moves as one animal can all be Fauna.
+You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#worlds), or skip it. It appears in the distance and later discoveries may take after it. Each plant and creature is its own species in your collection. Different species can share features. A walking house or a school of fish that moves as one animal can both be Fauna.
 
 ### Will my creature evolve?
 
@@ -38,7 +38,7 @@ You can [choose an influence or skip it](../decisions/0042-personal-worlds.md#op
 
 ### How will we check the artwork?
 
-The [planned renderer evaluation](../phase-1/renderer-evaluation.md) compares fixed pixel grids, checks saved individuals after upgrades and asks reviewers to match unlabeled worlds to books. [BW-20 through BW-22](../test-suites/05-book-worlds.md) describe the checks. No renderer has passed them yet.
+Automated checks compare exact pixels and prove that they catch a shifted, blurred or incomplete drawing. They also check that saved discoveries keep their drawing. Run `tests/unit/worlds-art.test.ts` to see them. People still have to judge the art. [The 1G handoff](../phase-1/stage-1g.md#run-the-blind-review) explains how to make unlabeled sheets for [BW-22](../test-suites/05-book-worlds.md). Nobody has done that review yet.
 
 ### Can my planet change without losing my discoveries?
 
@@ -50,11 +50,11 @@ After discovery, the Field Journal and detail view show **Common**, **Rare** or 
 
 ### Will the map move while I write?
 
-The [Phase 1 plan](../phase-1/motion.md) keeps drafting still. In a focused world a planet can bob, a flower can nod or a creature can shift its weight. Reduced motion keeps the resting picture and the same discovery text. [Decision 0044](../decisions/0044-living-worlds.md#art-and-persistence) sets the direction. [BW-19](../test-suites/05-book-worlds.md) is planned. Recheck this answer when the motion controls ship.
+No. Only the world under your pointer or keyboard focus drifts, and a creature in the Field Journal makes its gesture three times. The writing page stays still apart from one short reveal when you unlock Fauna. Reduced motion stops all of it and keeps the same text. BW-19 in `tests/browser/worlds.spec.ts` checks this.
 
 ### Can two Mythical creatures interact?
 
-Compatible discovered creatures can interact. The [design study](../phase-1/variety.md#how-many-interactions-should-we-build) explores special Mythical encounters and interactions across all tiers. The precise pairing system is still open. Each specimen must make sense alone.
+Yes, if one offers something the other needs, such as shelter or light. The tier makes no difference. Both entries tell the same story, and each still makes sense alone. [Decision 0056](../decisions/0056-drawn-worlds.md#discoveries) describes the rule.
 
 ### Must a writing prompt be a question?
 
@@ -68,7 +68,7 @@ Start at [P1A-001](../phase-1/stage-1a.md#a-project-and-checks). Choose the matc
 
 ### Does an essay need artwork before it can be saved?
 
-No. In 1B the essay reserves a preview and can record an unlock before completion. In 1G Book Worlds displays the [silhouette and unlocked creature](essay-completion.md) even after a restart. Restoring the same essay from [Trash](../decisions/0040-trash.md) preserves its identity. Book Worlds, Flora, Fauna and the Field Journal are [Phase 1 requirements](../phase-1/README.md). Check [ED-07](../test-suites/01-private-writing.md), [TRASH-01](../test-suites/07-files-and-privacy.md) and [BW-07 through BW-19](../test-suites/05-book-worlds.md) when the workflows exist.
+No. The essay is saved first and its picture is made afterward. If the picture fails, the words and the unlock are safe, and the creature appears on a later visit. BW-06 in `tests/browser/worlds.spec.ts` holds the picture back and keeps typing. Restoring an essay from [Trash](../decisions/0040-trash.md) brings back the same creature.
 
 ### Can I switch between the installed app and my development build?
 
