@@ -37,6 +37,8 @@ function withMigration(sql: string, when = Date.now() + 1e9): string {
 const SHIPPED: Record<string, string> = {
   "0000_foundation.sql": "7435dfb65aeb4815",
   "0001_writing.sql": "da1efa5f8bc966d5",
+  "0002_library.sql": "2b47f69e9e15bc66",
+  "0003_note_page.sql": "497f0a9d28039a0b",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -54,6 +56,40 @@ describe("LOCAL-02 migrations", () => {
       again.close();
     }
     expect(fs.readdirSync(location.recovery)).toEqual([]);
+  });
+
+  it("carries books and Notes from the writing release into the library release", () => {
+    const location = place(temporaryRoot());
+    const early = temporaryRoot();
+    fs.cpSync("drizzle", early, { recursive: true });
+    const journal = path.join(early, "meta", "_journal.json");
+    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+    kept.entries = kept.entries.slice(0, 2);
+    fs.writeFileSync(journal, JSON.stringify(kept));
+    const before = openLibrary(location, early);
+    const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
+    before.sqlite
+      .prepare(
+        "INSERT INTO book (id, owner_id, title, author, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      )
+      .run("b", owner, "The Orchard Gate", "A. Vale", at, at);
+    const addNote = before.sqlite.prepare(
+      "INSERT INTO note (id, owner_id, kind, revision, text, book_id, location, created_at, updated_at) VALUES (?, ?, 'quote', 1, 'Gate', 'b', ?, ?, ?)",
+    );
+    addNote.run("n1", owner, "p. 17", at, at);
+    addNote.run("n2", owner, "the last chapter", at, at);
+    before.close();
+
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT id, page FROM note ORDER BY id").all()).toEqual([
+      { id: "n1", page: "17" },
+      { id: "n2", page: "the last chapter" },
+    ]);
+    expect(after.sqlite.prepare("SELECT status, rating, revision FROM book").all()).toEqual([
+      { status: "unread", rating: null, revision: 1 },
+    ]);
+    expect(after.sqlite.prepare("SELECT book_id FROM planet").pluck().all()).toEqual(["b"]);
+    after.close();
   });
 
   it("keeps the original after an interrupted upgrade and succeeds on retry", async () => {

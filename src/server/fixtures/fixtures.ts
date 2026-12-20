@@ -2,13 +2,13 @@ import "server-only";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { book, note, storageCheck } from "../db/schema";
+import { book, note, planet, storageCheck } from "../db/schema";
 import type { App } from "../platform/app";
 import { lockProfile } from "../platform/lock";
 import { isInside, profileRoot, type ProfileName } from "../platform/profile";
 
 /** Raise this when seeded records change. Evidence names the version it used. */
-export const FIXTURE_VERSION = 2;
+export const FIXTURE_VERSION = 3;
 export const FIXTURE_TIME = "2026-01-05T09:00:00.000Z";
 
 /** A repeatable identity for a named fixture record. */
@@ -39,6 +39,16 @@ export async function seed(app: App): Promise<boolean> {
     tx.insert(book)
       .values({ ...shared, id: bookId, title: "The Orchard Gate", author: "A. Vale" })
       .run();
+    tx.insert(planet)
+      .values({
+        id: fixtureId("planet"),
+        ownerId: app.ownerId,
+        bookId,
+        seed: fixtureId("planet-seed"),
+        createdAt: FIXTURE_TIME,
+        revealedAt: FIXTURE_TIME,
+      })
+      .run();
     tx.insert(note)
       .values({
         ...shared,
@@ -47,7 +57,7 @@ export async function seed(app: App): Promise<boolean> {
         revision: 1,
         text: "I left the gate open.",
         bookId,
-        location: "p. 17",
+        page: "17",
       })
       .run();
   });

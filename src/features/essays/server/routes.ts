@@ -5,6 +5,7 @@ import { readLimited, route } from "@/server/http/api";
 import { zip, type ZipEntry } from "@/server/zip";
 import { type EssayDocument, imageNames } from "../shared/document";
 import {
+  booksInput,
   changeInput,
   citeInput,
   createInput,
@@ -18,12 +19,12 @@ import {
 import { exportMarkdown } from "../shared/markdown";
 import {
   changeEssay,
+  chooseBooks,
   citeQuote,
   createEssay,
   deleteEssays,
   getEssay,
   listEssays,
-  listQuotes,
   type Move,
   moveEssay,
   reportPresence,
@@ -75,6 +76,7 @@ export const essayRoutes = [
       z.enum(VIEWS).catch("active").parse(query.get("view")),
       query.get("after"),
       (query.get("q") ?? "").slice(0, 200),
+      query.get("tag"),
     ),
   ),
   route("POST /essays", { input: createInput }, ({ app, input }) => createEssay(app, input)),
@@ -87,6 +89,9 @@ export const essayRoutes = [
   ),
   route("PATCH /essays/:id", { input: changeInput }, ({ app, params, input }) =>
     changeEssay(app, params.id!, input),
+  ),
+  route("PUT /essays/:id/books", { input: booksInput }, ({ app, params, input }) =>
+    chooseBooks(app, params.id!, input.books),
   ),
   route("POST /essays/:id/presence", { input: presenceInput }, ({ app, params, input }) =>
     reportPresence(app, params.id!, input),
@@ -109,5 +114,4 @@ export const essayRoutes = [
   ),
   route("GET /images/:name", {}, ({ app, params }) => imageResponse(app, params.name!)),
   route("POST /trash/delete", { input: deleteInput }, ({ app, input }) => deleteEssays(app, input)),
-  route("GET /quotes", {}, ({ app }) => ({ quotes: listQuotes(app) })),
 ];

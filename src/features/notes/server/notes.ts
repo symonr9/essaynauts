@@ -1,0 +1,429 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { findBook } from "@/features/library/server/books";
+import { attachTag, hasTag, tagsOf } from "@/features/library/server/tags";
+import { describeEdition } from "@/features/library/shared/library";
+import type { Db } from "@/server/db/library";
+import { contains, pageOf, readCursor } from "@/server/db/query";
+import {
+  auditEvent,
+  book,
+  edition,
+  essay,
+  essayCitation,
+  essayNote,
+  highlight,
+  note,
+  noteBook,
+  noteRevision,
+} from "@/server/db/schema";
+import { AppError, notFound } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import { follow, isRange } from "../shared/anchor";
+import {
+  describePlace,
+  type highlightChange,
+  type highlightInput,
+  type Note,
+  type noteChange,
+  type noteDeleteInput,
+  type noteInput,
+  type NoteKind,
+  type NotePage,
+  type NoteView,
+  type QuotePage,
+} from "../shared/notes";
+
+type Row = typeof note.$inferSelect;
+const PAGE_SIZE = 50;
+
+const own = (app: App, id: string) => and(eq(note.id, id), eq(note.ownerId, app.ownerId));
+
+function find(app: App, db: Db, id: string): Row {
+  const row = db.select().from(note).where(own(app, id)).get();
+  if (!row) throw notFound("Note");
+  return row;
+}
+
+export function findUsableNote(app: App, db: Db, id: string): Row {
+  const row = find(app, db, id);
+  if (row.trashedAt) throw new AppError("in_trash", 409, "This Note is in Trash. Restore it first.");
+  return row;
+}
+
+const invalid = (message: string) => new AppError("invalid_input", 400, message);
+const stale = () =>
+  new AppError("stale_revision", 409, "This Note changed somewhere else. Reload to see the newer version.");
+
+/** Refuse a Note that is missing what its kind needs, or that names records the reader does not have. */
+function check(app: App, tx: Db, row: Pick<Row, "kind" | "text" | "url" | "bookId" | "editionId">) {
+  if (row.kind === "link" && !row.url) throw invalid("Add the address of the page.");
+  if (row.kind !== "link" && !row.text.trim()) {
+    throw invalid(row.kind === "quote" ? "Add the words you are quoting." : "Write something first.");
+  }
+  if (row.bookId) findBook(app, tx, row.bookId);
+  if (row.editionId) {
+    const found = tx.select().from(edition).where(eq(edition.id, row.editionId)).get();
+    if (!found || found.ownerId !== app.ownerId || found.bookId !== row.bookId) throw notFound("edition");
+  }
+}
+
+function linkBooks(app: App, tx: Db, noteId: string, books: string[]) {
+  tx.delete(noteBook).where(eq(noteBook.noteId, noteId)).run();
+  for (const bookId of new Set(books)) {
+    findBook(app, tx, bookId);
+    tx.insert(noteBook).values({ noteId, bookId }).run();
+  }
+}
+
+export async function createNote(app: App, input: z.output<typeof noteInput>): Promise<Note> {
+  const { books, tags, ...values } = input;
+  const id = randomUUID();
+  await app.write((tx) => {
+    const now = app.timestamp();
+    // Remember the edition at hand, so changing the preferred one later leaves this source alone.
+    const atHand =
+      values.kind === "quote" && values.bookId ? findBook(app, tx, values.bookId).preferredEditionId : null;
+    const row = {
+      ...values,
+      editionId: values.editionId ?? atHand,
+      id,
+      ownerId: app.ownerId,
+      revision: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    check(app, tx, row);
+    tx.insert(note).values(row).run();
+    linkBooks(app, tx, id, books);
+    for (const name of tags) attachTag(app, tx, "notes", id, name);
+  });
+  return getNote(app, id);
+}
+
+export async function changeNote(app: App, id: string, input: z.output<typeof noteChange>): Promise<Note> {
+  await app.write((tx) => {
+    const current = findUsableNote(app, tx, id);
+    const { baseRevision, books, ...changes } = input;
+    if (current.revision !== baseRevision) throw stale();
+    const next = { ...current, ...changes, revision: current.revision + 1, updatedAt: app.timestamp() };
+    if (next.bookId !== current.bookId && !changes.editionId) {
+      next.editionId = next.bookId ? findBook(app, tx, next.bookId).preferredEditionId : null;
+    }
+    check(app, tx, next);
+    if (next.text !== current.text) {
+      tx.insert(noteRevision)
+        .values({ noteId: id, revision: current.revision, text: current.text, createdAt: next.updatedAt })
+        .run();
+      for (const item of tx.select().from(highlight).where(eq(highlight.noteId, id)).all()) {
+        if (item.unplaced) continue;
+        const range = follow(current.text, next.text, item);
+        tx.update(highlight)
+          .set(range ? { ...range, noteRevision: next.revision } : { unplaced: true })
+          .where(eq(highlight.id, item.id))
+          .run();
+      }
+    }
+    tx.update(note).set(next).where(own(app, id)).run();
+    if (books) linkBooks(app, tx, id, books);
+  });
+  return getNote(app, id);
+}
+
+const sourceBook = { id: book.id, title: book.title, author: book.author };
+
+export function getNote(app: App, id: string): Note {
+  const db = app.db;
+  const row = find(app, db, id);
+  const source = row.bookId
+    ? (db.select(sourceBook).from(book).where(eq(book.id, row.bookId)).get() ?? null)
+    : null;
+  const from = row.editionId
+    ? db.select().from(edition).where(eq(edition.id, row.editionId)).get()
+    : undefined;
+  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id})`;
+  const began = sql`exists (select 1 from ${essayNote} where ${essayNote.essayId} = ${essay.id} and ${essayNote.noteId} = ${id})`;
+  return {
+    id: row.id,
+    kind: row.kind,
+    revision: row.revision,
+    text: row.text,
+    commentary: row.commentary,
+    chapter: row.chapter,
+    page: row.page,
+    place: describePlace(row.chapter, row.page),
+    source,
+    edition: from ? { id: from.id, label: describeEdition(from) } : null,
+    attribution: row.attribution,
+    url: row.url,
+    happenedOn: row.happenedOn,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    trashed: row.trashedAt !== null,
+    books: db
+      .select(sourceBook)
+      .from(noteBook)
+      .innerJoin(book, eq(book.id, noteBook.bookId))
+      .where(eq(noteBook.noteId, id))
+      .orderBy(asc(book.title))
+      .all(),
+    tags: tagsOf(app, "notes", id),
+    highlights: db
+      .select({
+        id: highlight.id,
+        start: highlight.start,
+        end: highlight.end,
+        text: highlight.text,
+        comment: highlight.comment,
+        unplaced: highlight.unplaced,
+      })
+      .from(highlight)
+      .where(eq(highlight.noteId, id))
+      .orderBy(asc(highlight.start), asc(highlight.createdAt))
+      .all(),
+    essays: db
+      .select({ id: essay.id, title: essay.title, cites })
+      .from(essay)
+      .where(and(eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt), or(cites, began)))
+      .orderBy(desc(essay.modifiedAt))
+      .limit(PAGE_SIZE)
+      .all()
+      .map((item) => ({ ...item, cites: Boolean(item.cites) })),
+  };
+}
+
+export interface NoteQuery {
+  search: string;
+  kind: NoteKind | null;
+  tagId: string | null;
+  /** Notes about this book, or with their source in it. */
+  bookId: string | null;
+  view: NoteView;
+  after: string | null;
+}
+
+/** A long passage opens in full on its own page. */
+const PREVIEW = 1200;
+
+export function listNotes(app: App, query: NoteQuery): NotePage {
+  const { bookId, search } = query;
+  const searched = [note.text, note.commentary, note.attribution, note.url, book.title, book.author];
+  const rows = app.db
+    .select({
+      id: note.id,
+      kind: note.kind,
+      text: note.text,
+      commentary: note.commentary,
+      chapter: note.chapter,
+      page: note.page,
+      source: sourceBook,
+      attribution: note.attribution,
+      url: note.url,
+      updatedAt: note.updatedAt,
+      key: sql`${note.updatedAt}`,
+    })
+    .from(note)
+    .leftJoin(book, eq(book.id, note.bookId))
+    .where(
+      and(
+        eq(note.ownerId, app.ownerId),
+        query.view === "trash" ? isNotNull(note.trashedAt) : isNull(note.trashedAt),
+        query.kind ? eq(note.kind, query.kind) : undefined,
+        query.tagId ? hasTag("notes", note.id, query.tagId) : undefined,
+        bookId
+          ? or(
+              eq(note.bookId, bookId),
+              sql`exists (select 1 from ${noteBook} where ${noteBook.noteId} = ${note.id} and ${noteBook.bookId} = ${bookId})`,
+            )
+          : undefined,
+        search ? or(...searched.map((column) => contains(column, search))) : undefined,
+        readCursor(query.after, note.updatedAt, note.id, true),
+      ),
+    )
+    .orderBy(desc(note.updatedAt), desc(note.id))
+    .limit(PAGE_SIZE + 1)
+    .all();
+  const { items, next } = pageOf(rows, PAGE_SIZE);
+  return {
+    notes: items.map(({ chapter, page, ...item }) => ({
+      ...item,
+      text: item.text.length > PREVIEW ? `${item.text.slice(0, PREVIEW)}…` : item.text,
+      place: describePlace(chapter, page),
+    })),
+    next,
+  };
+}
+
+/**
+ * Page through every Quote and highlight once. The order uses the moment each was saved, which never changes, so an
+ * edit while the reader pages cannot repeat or hide an entry.
+ */
+export function listQuotes(app: App, search: string, after: string | null): QuotePage {
+  const shared = {
+    noteId: note.id,
+    chapter: note.chapter,
+    page: note.page,
+    book: sourceBook,
+    attribution: note.attribution,
+  };
+  const eligible = and(eq(note.ownerId, app.ownerId), eq(note.kind, "quote"), isNull(note.trashedAt));
+  const matching = (...columns: Parameters<typeof contains>[0][]) =>
+    search
+      ? or(
+          ...[...columns, note.attribution, book.title, book.author].map((column) =>
+            contains(column, search),
+          ),
+        )
+      : undefined;
+  const passages = app.db
+    .select({
+      ...shared,
+      id: note.id,
+      key: note.createdAt,
+      start: sql<number>`0`,
+      end: sql<number | null>`null`,
+      text: note.text,
+      comment: note.commentary,
+    })
+    .from(note)
+    .leftJoin(book, eq(book.id, note.bookId))
+    .where(
+      and(eligible, matching(note.text, note.commentary), readCursor(after, note.createdAt, note.id, true)),
+    )
+    .orderBy(desc(note.createdAt), desc(note.id))
+    .limit(PAGE_SIZE + 1)
+    .all();
+  const marked = app.db
+    .select({
+      ...shared,
+      id: highlight.id,
+      key: highlight.createdAt,
+      start: highlight.start,
+      end: highlight.end,
+      text: highlight.text,
+      comment: highlight.comment,
+    })
+    .from(highlight)
+    .innerJoin(note, eq(note.id, highlight.noteId))
+    .leftJoin(book, eq(book.id, note.bookId))
+    .where(
+      and(
+        eligible,
+        eq(highlight.unplaced, false),
+        matching(highlight.text, highlight.comment),
+        readCursor(after, highlight.createdAt, highlight.id, true),
+      ),
+    )
+    .orderBy(desc(highlight.createdAt), desc(highlight.id))
+    .limit(PAGE_SIZE + 1)
+    .all();
+  const rank = (item: { key: string; id: string }) => `${item.key} ${item.id}`;
+  const merged = [...passages, ...marked].sort((a, b) => (rank(a) < rank(b) ? 1 : -1));
+  const { items, next } = pageOf(merged, PAGE_SIZE);
+  return {
+    quotes: items.map(({ chapter, page, ...item }) => ({
+      ...item,
+      end: item.end ?? item.text.length,
+      highlighted: item.end !== null,
+      place: describePlace(chapter, page),
+    })),
+    next,
+  };
+}
+
+function checkedRange(row: Row, place: { revision: number; start: number; end: number }) {
+  if (place.revision !== row.revision) throw stale();
+  if (!isRange(row.text, place)) throw invalid("Select some words from the Quote.");
+  const { start, end } = place;
+  return { start, end, text: row.text.slice(start, end), noteRevision: row.revision };
+}
+
+export async function addHighlight(
+  app: App,
+  noteId: string,
+  input: z.output<typeof highlightInput>,
+): Promise<Note> {
+  await app.write((tx) => {
+    const row = findUsableNote(app, tx, noteId);
+    if (row.kind !== "quote") throw invalid("Highlight words inside a Quote.");
+    tx.insert(highlight)
+      .values({
+        ...checkedRange(row, input),
+        id: randomUUID(),
+        ownerId: app.ownerId,
+        noteId,
+        comment: input.comment,
+        createdAt: app.timestamp(),
+      })
+      .run();
+  });
+  return getNote(app, noteId);
+}
+
+function findHighlight(app: App, tx: Db, id: string) {
+  const row = tx
+    .select()
+    .from(highlight)
+    .where(and(eq(highlight.id, id), eq(highlight.ownerId, app.ownerId)))
+    .get();
+  if (!row) throw notFound("highlight");
+  return row;
+}
+
+export async function changeHighlight(
+  app: App,
+  id: string,
+  input: z.output<typeof highlightChange>,
+): Promise<Note> {
+  const noteId = await app.write((tx) => {
+    const item = findHighlight(app, tx, id);
+    const row = findUsableNote(app, tx, item.noteId);
+    const place = input.place ? { ...checkedRange(row, input.place), unplaced: false } : {};
+    tx.update(highlight)
+      .set({ comment: input.comment ?? item.comment, ...place })
+      .where(eq(highlight.id, id))
+      .run();
+    return item.noteId;
+  });
+  return getNote(app, noteId);
+}
+
+export async function removeHighlight(app: App, id: string): Promise<Note> {
+  const noteId = await app.write((tx) => {
+    const item = findHighlight(app, tx, id);
+    tx.delete(highlight).where(eq(highlight.id, id)).run();
+    return item.noteId;
+  });
+  return getNote(app, noteId);
+}
+
+/** Move a Note to Trash or back. Links, tags and highlights stay with it. */
+export async function moveNote(app: App, id: string, move: "trash" | "restore"): Promise<Note> {
+  await app.write((tx) => {
+    find(app, tx, id);
+    tx.update(note)
+      .set({ trashedAt: move === "trash" ? app.timestamp() : null })
+      .where(own(app, id))
+      .run();
+    app.audit(tx, `note.${move}`, id);
+  });
+  return getNote(app, id);
+}
+
+/** Remove Notes from Trash for good. Essays keep the words they already cite. */
+export async function deleteNotes(app: App, input: z.output<typeof noteDeleteInput>) {
+  await app.write((tx) => {
+    for (const id of input.ids) {
+      if (!find(app, tx, id).trashedAt) {
+        throw new AppError("not_in_trash", 409, "Move a Note to Trash before removing it for good.");
+      }
+      tx.delete(note).where(own(app, id)).run();
+      tx.update(auditEvent).set({ objectId: null }).where(eq(auditEvent.objectId, id)).run();
+      app.audit(tx, "note.delete", null);
+    }
+  });
+  app.library.forget();
+  return { removed: input.ids.length };
+}

@@ -41,17 +41,87 @@ export const auditEvent = sqliteTable("audit_event", {
   outcome: text("outcome").notNull(),
 });
 
+/** A work in the reader's library. Blank details stay null, so nothing is presented as known. */
 export const book = sqliteTable(
   "book",
   {
     id: text("id").primaryKey(),
     ownerId: ownerId(),
+    revision: integer("revision").notNull().default(1),
     title: text("title").notNull(),
     author: text("author").notNull(),
+    /** Where the reader is now. The first start and finish are kept apart, in milestone. */
+    status: text("status", { enum: ["unread", "reading", "finished", "stopped"] })
+      .notNull()
+      .default("unread"),
+    rating: integer("rating"),
+    /** Calendar dates as the reader wrote them, with no time zone. */
+    startedOn: text("started_on"),
+    finishedOn: text("finished_on"),
+    readCount: integer("read_count").notNull().default(0),
+    genre: text("genre"),
+    description: text("description"),
+    reflection: text("reflection"),
+    preferredEditionId: text("preferred_edition_id"),
+    /** Hidden books leave the library and stay hidden when a file is imported again. */
+    hiddenAt: text("hidden_at"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [index("book_title").on(table.ownerId, table.title)],
+);
+
+/** One publication of a book. Page numbers and ISBNs belong here. */
+export const edition = sqliteTable(
+  "edition",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    isbn: text("isbn"),
+    binding: text("binding"),
+    publisher: text("publisher"),
+    year: integer("year"),
+    pages: integer("pages"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("edition_book").on(table.bookId), index("edition_isbn").on(table.ownerId, table.isbn)],
+);
+
+/** One personal world per book. The seed fixes its identity before any art exists. */
+export const planet = sqliteTable(
+  "planet",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    seed: text("seed").notNull(),
+    createdAt: text("created_at").notNull(),
+    revealedAt: text("revealed_at"),
+  },
+  (table) => [uniqueIndex("planet_book").on(table.bookId)],
+);
+
+/** The first start and the first finish of a book. Each earns one Flora and is never earned twice. */
+export const milestone = sqliteTable(
+  "milestone",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    kind: text("kind", { enum: ["started", "finished"] }).notNull(),
+    seed: text("seed").notNull(),
+    source: text("source", { enum: ["reader", "import"] }).notNull(),
+    createdAt: text("created_at").notNull(),
+    revealedAt: text("revealed_at"),
+  },
+  (table) => [uniqueIndex("milestone_once").on(table.bookId, table.kind)],
 );
 
 export const note = sqliteTable(
@@ -61,14 +131,117 @@ export const note = sqliteTable(
     ownerId: ownerId(),
     kind: text("kind", { enum: ["thought", "quote", "anecdote", "link"] }).notNull(),
     revision: integer("revision").notNull(),
-    /** For a Quote these are the exact source words. Commentary lives elsewhere. */
+    /** For a Quote these are the exact source words. Commentary lives in its own field. */
     text: text("text").notNull(),
+    commentary: text("commentary").notNull().default(""),
+    /** Where the words came from. Links to other books are kept apart, in noteBook. */
     bookId: text("book_id").references(() => book.id),
-    location: text("location").notNull().default(""),
+    editionId: text("edition_id").references(() => edition.id),
+    chapter: text("chapter").notNull().default(""),
+    page: text("page").notNull().default(""),
+    /** Who said it, when the source is not a book in the library. */
+    attribution: text("attribution").notNull().default(""),
+    url: text("url"),
+    happenedOn: text("happened_on"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
+    trashedAt: text("trashed_at"),
   },
-  (table) => [index("note_recent").on(table.ownerId, table.kind, table.updatedAt)],
+  (table) => [
+    index("note_recent").on(table.ownerId, table.trashedAt, table.updatedAt),
+    index("note_source").on(table.bookId),
+  ],
+);
+
+/** The words a Note held before a correction, so an older citation can still be checked. */
+export const noteRevision = sqliteTable(
+  "note_revision",
+  {
+    noteId: text("note_id")
+      .notNull()
+      .references(() => note.id, { onDelete: "cascade" }),
+    revision: integer("revision").notNull(),
+    text: text("text").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.noteId, table.revision] })],
+);
+
+/** Books a Note is about. A Quote keeps its one source in note.bookId. */
+export const noteBook = sqliteTable(
+  "note_book",
+  {
+    noteId: text("note_id")
+      .notNull()
+      .references(() => note.id, { onDelete: "cascade" }),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.noteId, table.bookId] }),
+    index("note_book_book").on(table.bookId),
+  ],
+);
+
+/** Selected words inside a Quote. Offsets count UTF-16 units in the named revision of its text. */
+export const highlight = sqliteTable(
+  "highlight",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    noteId: text("note_id")
+      .notNull()
+      .references(() => note.id, { onDelete: "cascade" }),
+    noteRevision: integer("note_revision").notNull(),
+    start: integer("start").notNull(),
+    end: integer("end").notNull(),
+    text: text("text").notNull(),
+    comment: text("comment").notNull().default(""),
+    /** A correction moved these words and the reader has not confirmed where they are now. */
+    unplaced: integer("unplaced", { mode: "boolean" }).notNull().default(false),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("highlight_note").on(table.noteId)],
+);
+
+export const tag = sqliteTable(
+  "tag",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    name: text("name").notNull(),
+    /** The name without differences of case or spacing. */
+    key: text("key").notNull(),
+  },
+  (table) => [uniqueIndex("tag_key").on(table.ownerId, table.key)],
+);
+
+const tagId = () =>
+  text("tag_id")
+    .notNull()
+    .references(() => tag.id, { onDelete: "cascade" });
+
+export const bookTag = sqliteTable(
+  "book_tag",
+  {
+    tagId: tagId(),
+    itemId: text("book_id")
+      .notNull()
+      .references(() => book.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.itemId, table.tagId] }), index("book_tag_tag").on(table.tagId)],
+);
+
+export const noteTag = sqliteTable(
+  "note_tag",
+  {
+    tagId: tagId(),
+    itemId: text("note_id")
+      .notNull()
+      .references(() => note.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.itemId, table.tagId] }), index("note_tag_tag").on(table.tagId)],
 );
 
 export const essay = sqliteTable(
@@ -173,4 +346,122 @@ export const creature = sqliteTable(
     context: text("context"),
   },
   (table) => [uniqueIndex("creature_essay").on(table.essayId)],
+);
+
+export const essayTag = sqliteTable(
+  "essay_tag",
+  {
+    tagId: tagId(),
+    itemId: text("essay_id")
+      .notNull()
+      .references(() => essay.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.itemId, table.tagId] }), index("essay_tag_tag").on(table.tagId)],
+);
+
+/** Books the writer chose for an essay. Cited books are found through essayCitation. */
+export const essayBook = sqliteTable(
+  "essay_book",
+  {
+    essayId: text("essay_id")
+      .notNull()
+      .references(() => essay.id, { onDelete: "cascade" }),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    addedAt: text("added_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.essayId, table.bookId] }),
+    index("essay_book_book").on(table.bookId),
+  ],
+);
+
+/** A Note that an essay grew from. */
+export const essayNote = sqliteTable(
+  "essay_note",
+  {
+    essayId: text("essay_id")
+      .notNull()
+      .references(() => essay.id, { onDelete: "cascade" }),
+    noteId: text("note_id")
+      .notNull()
+      .references(() => note.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.essayId, table.noteId] }),
+    index("essay_note_note").on(table.noteId),
+  ],
+);
+
+/** One uploaded file. The generation changes with every choice, so an old approval cannot apply. */
+export const importBatch = sqliteTable(
+  "import_batch",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    state: text("state", { enum: ["preview", "applying", "applied", "cancelled", "expired"] }).notNull(),
+    generation: integer("generation").notNull(),
+    /** When the reader says the file was exported. Null means unknown. */
+    exportedOn: text("exported_on"),
+    /** The file may be older than one applied before, so nothing changes without a choice. */
+    careful: integer("careful", { mode: "boolean" }).notNull(),
+    /** Books from earlier files that this file does not mention. */
+    missing: integer("missing").notNull(),
+    createdAt: text("created_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    finishedAt: text("finished_at"),
+  },
+  (table) => [index("import_batch_recent").on(table.ownerId, table.createdAt)],
+);
+
+/** One row of a file. The incoming values are removed when the import ends. Outcomes stay. */
+export const importRow = sqliteTable(
+  "import_row",
+  {
+    id: text("id").primaryKey(),
+    batchId: text("batch_id")
+      .notNull()
+      .references(() => importBatch.id, { onDelete: "cascade" }),
+    line: integer("line").notNull(),
+    shelf: text("shelf"),
+    /** Parsed values, the comparison shown to the reader and the choices made. Private. */
+    incoming: text("incoming"),
+    proposal: text("proposal"),
+    choice: text("choice"),
+    selected: integer("selected", { mode: "boolean" }).notNull(),
+    /** The book revision that the reader saw. A later edit makes this row a conflict. */
+    targetRevision: integer("target_revision"),
+    result: text("result", { enum: ["applied", "skipped", "conflict", "failed"] }),
+    bookId: text("book_id").references(() => book.id),
+    /** How many discoveries this row added. */
+    gained: integer("gained").notNull().default(0),
+    resultAt: text("result_at"),
+  },
+  (table) => [uniqueIndex("import_row_line").on(table.batchId, table.line)],
+);
+
+/** What was last taken from a source for one edition. Tells a local edit from an untouched value. */
+export const importLink = sqliteTable(
+  "import_link",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    sourceKey: text("source_key").notNull(),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    editionId: text("edition_id")
+      .notNull()
+      .references(() => edition.id),
+    applied: text("applied").notNull(),
+    /** Incoming values the reader turned down. The same value is not suggested again. */
+    declined: text("declined").notNull(),
+    exportedOn: text("exported_on"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("import_link_source").on(table.ownerId, table.sourceKey),
+    index("import_link_book").on(table.bookId),
+  ],
 );

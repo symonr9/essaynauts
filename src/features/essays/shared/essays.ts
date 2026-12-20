@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Tag } from "@/features/library/shared/library";
 import type { Citation } from "./citations";
 import { type EssayDocument, isEssayDocument } from "./document";
 
@@ -28,10 +29,16 @@ export const MAX_ESSAY_BYTES = 8 * 1024 * 1024;
 const essayType = z.enum(ESSAY_TYPES.map((option) => option.value) as [EssayType, ...EssayType[]]);
 const tab = z.string().min(8).max(64);
 
+const bookIds = z.array(z.string().min(1).max(64)).max(50);
+export const booksInput = z.strictObject({ books: bookIds });
+
 export const createInput = z.strictObject({
   title: z.string().max(300).default(""),
   type: essayType.nullable().default(null),
   mini: z.boolean().default(false),
+  books: bookIds.default([]),
+  /** The Note this essay grows from. The Note stays as it is. */
+  noteId: z.string().min(1).max(64).nullable().default(null),
 });
 
 export const saveInput = z.strictObject({
@@ -115,6 +122,10 @@ export interface Essay extends EssaySummary {
   /** The word count needed to unlock or complete now. */
   minimum: number;
   citations: Citation[];
+  books: EssayBook[];
+  tags: Tag[];
+  /** Notes this essay began from. */
+  startedFrom: { id: string; text: string }[];
   content:
     | { status: "ready"; document: EssayDocument }
     /** Written by a newer version. Readable text is offered and nothing is saved over it. */
@@ -122,11 +133,13 @@ export interface Essay extends EssaySummary {
     | { status: "damaged"; raw: string; fallback: { document: EssayDocument; at: string } | null };
 }
 
-export interface QuoteSummary {
+/** A book this essay is about. Cited books stay listed until the citation goes. */
+export interface EssayBook {
   id: string;
-  text: string;
-  location: string;
-  book: { id: string; title: string; author: string } | null;
+  title: string;
+  author: string;
+  chosen: boolean;
+  cited: boolean;
 }
 
 export const displayTitle = (title: string) => title.trim() || "Untitled essay";

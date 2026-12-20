@@ -1,0 +1,158 @@
+import { z } from "zod";
+import { calendarDate, cleanTag, type Tag } from "@/features/library/shared/library";
+
+export const KINDS = [
+  { value: "thought", label: "Thought", hint: "An idea, observation or open question." },
+  { value: "quote", label: "Quote", hint: "Exact words from a source." },
+  { value: "anecdote", label: "Anecdote", hint: "Something that happened to you." },
+  { value: "link", label: "Link", hint: "A page online. Only the address and your words are saved." },
+] as const;
+export type NoteKind = (typeof KINDS)[number]["value"];
+export const kindLabel = (kind: NoteKind) => KINDS.find((option) => option.value === kind)!.label;
+
+const id = z.string().min(1).max(64);
+const short = z.string().trim().max(200);
+/** Exact source words are kept as they were typed, including spaces and line breaks. */
+const words = z.string().max(500_000);
+
+const isWebAddress = (value: string) => {
+  try {
+    return ["http:", "https:"].includes(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
+const fields = {
+  text: words,
+  commentary: words,
+  bookId: id.nullable(),
+  editionId: id.nullable(),
+  chapter: short,
+  page: short,
+  attribution: short,
+  url: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine(isWebAddress, "Start the address with https:// or http://.")
+    .nullable(),
+  happenedOn: calendarDate.nullable(),
+  books: z.array(id).max(50),
+};
+
+export const noteInput = z.strictObject({
+  kind: z.enum(KINDS.map((kind) => kind.value) as [NoteKind, ...NoteKind[]]),
+  text: fields.text.default(""),
+  commentary: fields.commentary.default(""),
+  bookId: fields.bookId.default(null),
+  editionId: fields.editionId.default(null),
+  chapter: fields.chapter.default(""),
+  page: fields.page.default(""),
+  attribution: fields.attribution.default(""),
+  url: fields.url.default(null),
+  happenedOn: fields.happenedOn.default(null),
+  books: fields.books.default([]),
+  tags: z
+    .array(z.string().transform(cleanTag).pipe(z.string().min(1).max(60)))
+    .max(50)
+    .default([]),
+});
+
+export const noteChange = z.strictObject(fields).partial().extend({ baseRevision: z.int().positive() });
+
+export const highlightInput = z.strictObject({
+  /** The Note revision whose words the reader selected. */
+  revision: z.int().positive(),
+  start: z.int().nonnegative(),
+  end: z.int().positive(),
+  comment: z.string().max(50_000).default(""),
+});
+
+/** Change the comment, or confirm where the words are now. */
+export const highlightChange = z.strictObject({
+  comment: z.string().max(50_000).optional(),
+  place: z
+    .strictObject({ revision: z.int().positive(), start: z.int().nonnegative(), end: z.int().positive() })
+    .optional(),
+});
+export const noteDeleteInput = z.strictObject({ ids: z.array(id).min(1).max(500) });
+
+export type NoteView = "active" | "trash";
+
+export interface BookLabel {
+  id: string;
+  title: string;
+  author: string;
+}
+
+export interface NoteSummary {
+  id: string;
+  kind: NoteKind;
+  text: string;
+  commentary: string;
+  place: string;
+  source: BookLabel | null;
+  attribution: string;
+  url: string | null;
+  updatedAt: string;
+}
+
+export interface NotePage {
+  notes: NoteSummary[];
+  next: string | null;
+}
+
+export interface Highlight {
+  id: string;
+  start: number;
+  end: number;
+  text: string;
+  comment: string;
+  /** A correction moved these words, and the reader has not confirmed where they are. */
+  unplaced: boolean;
+}
+
+export interface Note extends NoteSummary {
+  revision: number;
+  chapter: string;
+  page: string;
+  /** The edition the words came from. It stays when the preferred edition changes. */
+  edition: { id: string; label: string } | null;
+  happenedOn: string | null;
+  createdAt: string;
+  trashed: boolean;
+  books: BookLabel[];
+  tags: Tag[];
+  highlights: Highlight[];
+  /** Essays that began from this Note or cite it. */
+  essays: { id: string; title: string; cites: boolean }[];
+}
+
+/** A whole Quote, or words highlighted inside one. Both can be found and cited. */
+export interface QuoteItem {
+  id: string;
+  noteId: string;
+  start: number;
+  end: number;
+  text: string;
+  comment: string;
+  highlighted: boolean;
+  place: string;
+  book: BookLabel | null;
+  attribution: string;
+}
+
+export interface QuotePage {
+  quotes: QuoteItem[];
+  next: string | null;
+}
+
+/** "Chapter 3, p. 17". Says only what the reader recorded. */
+export function describePlace(chapter: string, page: string): string {
+  const parts = [
+    chapter && (/^[\divxlc]+$/i.test(chapter) ? `Chapter ${chapter}` : chapter),
+    page && (/^\d+$/.test(page) ? `p. ${page}` : /^\d+\s*[-–]\s*\d+$/.test(page) ? `pp. ${page}` : page),
+  ];
+  return parts.filter(Boolean).join(", ");
+}

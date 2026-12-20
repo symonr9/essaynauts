@@ -3,16 +3,23 @@ import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from "driz
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { z } from "zod";
+import { findBook } from "@/features/library/server/books";
+import { hasTag, tagsOf } from "@/features/library/server/tags";
+import { findUsableNote } from "@/features/notes/server/notes";
+import { describePlace } from "@/features/notes/shared/notes";
 import { getSettings } from "@/features/settings/server/settings";
 import { effectiveMinimum } from "@/features/settings/shared/settings";
 import type { Db } from "@/server/db/library";
+import { contains } from "@/server/db/query";
 import {
   auditEvent,
   book,
   creature,
   essay,
+  essayBook,
   essayCitation,
   essayImage,
+  essayNote,
   image,
   note,
   recoveryPoint,
@@ -33,13 +40,13 @@ import {
   type createInput,
   type deleteInput,
   type Essay,
+  type EssayBook,
   type EssayPage,
   type EssaySummary,
   type EssayView,
   MINI_TARGET,
   type Presence,
   type presenceInput,
-  type QuoteSummary,
   type saveInput,
 } from "../shared/essays";
 import { asDoc } from "../shared/markdown";
@@ -147,6 +154,14 @@ function present(app: App, row: Row): Essay {
     place: place(row),
     minimum: effectiveMinimum(getSettings(app).completionMinimum),
     citations: citationsOf(app, row.id),
+    books: booksOf(app, row.id),
+    tags: tagsOf(app, "essays", row.id),
+    startedFrom: app.db
+      .select({ id: note.id, text: sql<string>`substr(${note.text}, 1, 200)` })
+      .from(essayNote)
+      .innerJoin(note, eq(note.id, essayNote.noteId))
+      .where(and(eq(essayNote.essayId, row.id), isNull(note.trashedAt)))
+      .all(),
     content: read(app, row),
   };
 }
@@ -155,7 +170,13 @@ export function getEssay(app: App, id: string): Essay {
   return present(app, findUsable(app, id));
 }
 
-export function listEssays(app: App, view: EssayView, cursor: string | null, search = ""): EssayPage {
+export function listEssays(
+  app: App,
+  view: EssayView,
+  cursor: string | null,
+  search = "",
+  tagId: string | null = null,
+): EssayPage {
   const [at, id] = cursor?.split("~") ?? [];
   const inView = {
     active: and(isNull(essay.trashedAt), isNull(essay.archivedAt)),
@@ -178,7 +199,8 @@ export function listEssays(app: App, view: EssayView, cursor: string | null, sea
       and(
         eq(essay.ownerId, app.ownerId),
         inView,
-        search ? sql`instr(lower(${essay.title}), ${search.toLowerCase()}) > 0` : undefined,
+        search ? contains(essay.title, search) : undefined,
+        tagId ? hasTag("essays", essay.id, tagId) : undefined,
         at && id ? or(lt(essay.modifiedAt, at), and(eq(essay.modifiedAt, at), lt(essay.id, id))) : undefined,
       ),
     )
@@ -217,6 +239,11 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       trashedAt: null,
     };
     tx.insert(essay).values(row).run();
+    linkBooks(app, tx, row.id, input.books);
+    if (input.noteId) {
+      findUsableNote(app, tx, input.noteId);
+      tx.insert(essayNote).values({ essayId: row.id, noteId: input.noteId }).run();
+    }
     tx.insert(creature)
       .values({
         id: randomUUID(),
@@ -342,9 +369,7 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
         });
       }
       // The condition makes a repeated request find nothing left to unlock.
-      const bookIds = [
-        ...new Set(citationsOf(app, id).flatMap((citation) => (citation.bookId ? [citation.bookId] : []))),
-      ];
+      const bookIds = booksOf(app, id).map((item) => item.id);
       const opened = tx
         .update(creature)
         .set({ unlockedAt: now, context: JSON.stringify({ v: 1, type: current.type, bookIds, wordCount }) })
@@ -474,7 +499,14 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       .select({ note, book })
       .from(note)
       .leftJoin(book, eq(note.bookId, book.id))
-      .where(and(eq(note.id, input.noteId), eq(note.ownerId, app.ownerId), eq(note.kind, "quote")))
+      .where(
+        and(
+          eq(note.id, input.noteId),
+          eq(note.ownerId, app.ownerId),
+          eq(note.kind, "quote"),
+          isNull(note.trashedAt),
+        ),
+      )
       .get();
     if (!found) throw new AppError("not_found", 404, "That Quote is not in your library.");
     const start = input.start ?? 0;
@@ -503,7 +535,10 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       start,
       end,
       text,
-      source: describeSource(found.book, found.note.location),
+      source: describeSource(
+        found.book ?? { title: "", author: found.note.attribution },
+        describePlace(found.note.chapter, found.note.page),
+      ),
       createdAt: app.timestamp(),
     };
     tx.insert(essayCitation).values(row).onConflictDoUpdate({ target: essayCitation.id, set: row }).run();
@@ -518,17 +553,53 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
   });
 }
 
-export function listQuotes(app: App): QuoteSummary[] {
-  return app.db
-    .select({ id: note.id, text: note.text, location: note.location, book })
-    .from(note)
-    .leftJoin(book, eq(note.bookId, book.id))
-    .where(and(eq(note.ownerId, app.ownerId), eq(note.kind, "quote")))
-    .orderBy(desc(note.updatedAt))
-    .limit(PAGE_SIZE)
-    .all()
-    .map((row) => ({
-      ...row,
-      book: row.book && { id: row.book.id, title: row.book.title, author: row.book.author },
-    }));
+function linkBooks(app: App, tx: Db, essayId: string, books: string[]) {
+  const chosen = [...new Set(books)];
+  const kept = tx.select().from(essayBook).where(eq(essayBook.essayId, essayId)).all();
+  for (const row of kept) {
+    if (chosen.includes(row.bookId)) continue;
+    tx.delete(essayBook)
+      .where(and(eq(essayBook.essayId, essayId), eq(essayBook.bookId, row.bookId)))
+      .run();
+  }
+  const now = app.timestamp();
+  for (const bookId of chosen) {
+    findBook(app, tx, bookId);
+    tx.insert(essayBook).values({ essayId, bookId, addedAt: now }).onConflictDoNothing().run();
+  }
+}
+
+/** The books an essay is about: those the writer chose and those it cites, each once. */
+export function booksOf(app: App, essayId: string): EssayBook[] {
+  const label = { id: book.id, title: book.title, author: book.author };
+  const chosen = app.db
+    .select(label)
+    .from(essayBook)
+    .innerJoin(book, eq(book.id, essayBook.bookId))
+    .where(eq(essayBook.essayId, essayId))
+    .orderBy(essayBook.addedAt, book.title)
+    .all();
+  const cited = app.db
+    .selectDistinct(label)
+    .from(essayCitation)
+    .innerJoin(book, eq(book.id, essayCitation.bookId))
+    .where(eq(essayCitation.essayId, essayId))
+    .orderBy(book.title)
+    .all();
+  const isCited = new Set(cited.map((item) => item.id));
+  return [
+    ...chosen.map((item) => ({ ...item, chosen: true, cited: isCited.has(item.id) })),
+    ...cited
+      .filter((item) => !chosen.some((other) => other.id === item.id))
+      .map((item) => ({ ...item, chosen: false, cited: true })),
+  ];
+}
+
+/** Choose the books for an essay. Text, citations and the creature stay as they are. */
+export async function chooseBooks(app: App, id: string, books: string[]): Promise<{ books: EssayBook[] }> {
+  await app.write((tx) => {
+    findUsable(app, id);
+    linkBooks(app, tx, id, books);
+  });
+  return { books: booksOf(app, id) };
 }

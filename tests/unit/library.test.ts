@@ -1,0 +1,376 @@
+import { eq } from "drizzle-orm";
+import type { Book, BookPage } from "@/features/library/shared/library";
+import type { Note, NotePage, QuotePage } from "@/features/notes/shared/notes";
+import { book, milestone, note, owner, planet, tag } from "@/server/db/schema";
+import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
+
+let app: ReturnType<typeof openTestApp>;
+let browse: ReturnType<typeof browserFor>;
+beforeEach(() => {
+  app = openTestApp();
+  browse = browserFor(app);
+});
+afterEach(() => app.close());
+afterAll(removeTemporaryRoots);
+
+const reopen = () => {
+  app.close();
+  app = openTestApp(app.root, app.testClock);
+  browse = browserFor(app);
+};
+const ok = async (method: string, url: string, body?: unknown) => {
+  const reply = await browse(method, url, body);
+  if (reply.status !== 200)
+    throw new Error(`${method} ${url}: ${reply.status} ${JSON.stringify(reply.body)}`);
+  app.testClock.advance(1000);
+  return reply.body;
+};
+const addBook = (values: object = {}): Promise<Book> =>
+  ok("POST", "/books", { title: "The Orchard Gate", author: "A. Vale", ...values });
+const change = (item: Book, values: object): Promise<Book> =>
+  ok("PATCH", `/books/${item.id}`, { baseRevision: item.revision, ...values });
+const addNote = (values: object): Promise<Note> => ok("POST", "/notes", { kind: "thought", ...values });
+const titles = async (query: string) =>
+  ((await ok("GET", `/books?${query}`)) as BookPage).books.map((item) => item.title);
+
+/** A second reader in the same library file, as a later shared installation could have. */
+function strangerRecords() {
+  const shared = { ownerId: "stranger", createdAt: "2026-01-01", updatedAt: "2026-01-01" };
+  app.db.insert(owner).values({ id: "stranger", createdAt: "2026-01-01" }).run();
+  app.db
+    .insert(book)
+    .values({ ...shared, id: "their-book", title: "Secret Garden", author: "B" })
+    .run();
+  app.db
+    .insert(note)
+    .values({ ...shared, id: "their-note", kind: "quote", revision: 1, text: "private marker" })
+    .run();
+  app.db.insert(tag).values({ id: "their-tag", ownerId: "stranger", name: "memory", key: "memory" }).run();
+}
+
+describe("LIB-01 books and editions", () => {
+  it("keeps a book without an ISBN, its rating and its reading date", async () => {
+    const added = await addBook();
+    await change(added, { rating: 4, finishedOn: "2026-02-18" });
+    reopen();
+    expect(await ok("GET", `/books/${added.id}`)).toMatchObject({ rating: 4, finishedOn: "2026-02-18" });
+    expect(await titles("q=orchard")).toEqual(["The Orchard Gate"]);
+    expect(await titles("q=VALE")).toEqual(["The Orchard Gate"]);
+    expect(await titles("q=moths")).toEqual([]);
+  });
+
+  it("finds accented names and ISBNs however they are typed", async () => {
+    await addBook({ title: "Été", author: "Zoë", edition: { isbn: "0-00-000001-0" } });
+    expect(await titles("q=ete")).toEqual(["Été"]);
+    expect(await titles("q=ZOE")).toEqual(["Été"]);
+    expect(await titles("q=0000000010")).toEqual(["Été"]);
+  });
+
+  it("switches editions without touching personal details or an earlier source", async () => {
+    let item = await addBook({ edition: { binding: "Paperback" } });
+    const first = item.preferredEditionId;
+    item = await change(item, { rating: 5 });
+    const quote = await addNote({
+      kind: "quote",
+      text: "I left the gate open.",
+      bookId: item.id,
+      page: "17",
+    });
+    item = await ok("POST", `/books/${item.id}/editions`, { binding: "Hardcover", isbn: "9780000000002" });
+    item = await change(item, { preferredEditionId: item.editions[1]!.id });
+    expect(item).toMatchObject({ rating: 5 });
+    expect(item.preferredEditionId).not.toBe(first);
+    expect((await ok("GET", `/notes/${quote.id}`)).edition).toEqual({ id: first, label: "Paperback" });
+  });
+
+  it("gives each book one world and each milestone one Flora", async () => {
+    let item = await addBook();
+    const world = app.db.select().from(planet).all();
+    expect(world).toHaveLength(1);
+    expect(item.discoveries).toEqual({ planetRevealed: true, started: false, finished: false });
+    item = await change(item, { status: "reading" });
+    item = await change(item, { status: "finished" });
+    const earned = app.db.select().from(milestone).all();
+    expect(earned.map((entry) => entry.kind).sort()).toEqual(["finished", "started"]);
+    // Rereading and correcting the status never add, replace or remove a discovery.
+    item = await change(item, { status: "reading" });
+    item = await change(item, { status: "finished" });
+    item = await change(item, { status: "unread" });
+    expect(item.readCount).toBe(2);
+    expect(app.db.select().from(milestone).all()).toEqual(earned);
+    expect(app.db.select().from(planet).all()).toEqual(world);
+  });
+
+  it("refuses a stale change and an impossible date", async () => {
+    const item = await addBook();
+    await change(item, { rating: 3 });
+    const stale = await browse("PATCH", `/books/${item.id}`, { baseRevision: 1, rating: 1 });
+    expect(stale.status).toBe(409);
+    const wrong = await browse("PATCH", `/books/${item.id}`, { baseRevision: 2, finishedOn: "2026-02-30" });
+    expect(wrong.status).toBe(400);
+    expect(await ok("GET", `/books/${item.id}`)).toMatchObject({ rating: 3, finishedOn: null });
+  });
+
+  it("pages through equal titles once in every order", async () => {
+    for (let index = 0; index < 120; index++) await addBook({ title: "Same" });
+    for (const sort of ["title", "author", "recent", "rating"]) {
+      const seen: string[] = [];
+      let after: string | null = null;
+      do {
+        const page: BookPage = await ok(
+          "GET",
+          `/books?sort=${sort}${after ? `&after=${encodeURIComponent(after)}` : ""}`,
+        );
+        seen.push(...page.books.map((item) => item.id));
+        after = page.next;
+      } while (after);
+      expect([sort, seen.length, new Set(seen).size]).toEqual([sort, 120, 120]);
+    }
+  });
+});
+
+describe("LIB-02 exact words and locations", () => {
+  it("returns a passage character for character with whatever location is known", async () => {
+    const item = await addBook();
+    const text = "  First line,\n\n\tsecond “line”. 🌊 ";
+    const variants = [
+      [{ page: "17" }, "p. 17"],
+      [{ chapter: "3" }, "Chapter 3"],
+      [{ chapter: "The Tide", page: "17-19" }, "The Tide, pp. 17-19"],
+      [{}, ""],
+    ] as const;
+    for (const [place, shown] of variants) {
+      const { id } = await addNote({ kind: "quote", text, bookId: item.id, commentary: "Mine", ...place });
+      expect(await ok("GET", `/notes/${id}`)).toMatchObject({ text, place: shown, commentary: "Mine" });
+    }
+    expect(((await ok("GET", `/notes?book=${item.id}`)) as NotePage).notes).toHaveLength(4);
+  });
+
+  it("cites the highlighted words with their original location", async () => {
+    const item = await addBook();
+    const quote = await addNote({
+      kind: "quote",
+      text: "I left the gate open.",
+      bookId: item.id,
+      page: "17",
+    });
+    const essay = await ok("POST", "/essays", {});
+    const citation = await ok("POST", `/essays/${essay.id}/citations`, {
+      noteId: quote.id,
+      label: "gate",
+      start: 7,
+      end: 15,
+    });
+    expect(citation).toMatchObject({ text: "the gate", source: "A. Vale, The Orchard Gate, p. 17." });
+    await ok("PATCH", `/notes/${quote.id}`, { baseRevision: 1, text: "Replaced.", page: "99" });
+    const { citations, books } = await ok("GET", `/essays/${essay.id}`);
+    expect(citations[0]).toMatchObject({ text: "the gate", source: "A. Vale, The Orchard Gate, p. 17." });
+    expect(books).toEqual([
+      { id: item.id, title: "The Orchard Gate", author: "A. Vale", chosen: false, cited: true },
+    ]);
+  });
+});
+
+describe("LIB-03 tags", () => {
+  it("filters, renames everywhere and detaches from one item only", async () => {
+    const item = await addBook();
+    const quote = await addNote({ kind: "quote", text: "Gate", tags: ["Memory"] });
+    const essay = await ok("POST", "/essays", { title: "Trust" });
+    await ok("POST", `/tagged/books/${item.id}`, { name: " memory " });
+    await ok("POST", `/tagged/essays/${essay.id}`, { name: "MEMORY" });
+    const { tags } = await ok("GET", "/tags");
+    expect(tags).toEqual([{ id: expect.any(String), name: "Memory", uses: 3 }]);
+    const id = tags[0].id;
+    await ok("PATCH", `/tags/${id}`, { name: "Recall" });
+    await ok("DELETE", `/tagged/notes/${quote.id}/${id}`);
+    expect(await titles(`tag=${id}`)).toEqual(["The Orchard Gate"]);
+    expect((await ok("GET", `/essays?tag=${id}`)).essays).toHaveLength(1);
+    expect((await ok("GET", `/notes?tag=${id}`)).notes).toEqual([]);
+    expect((await ok("GET", `/notes/${quote.id}`)).tags).toEqual([]);
+    expect((await ok("GET", `/books/${item.id}`)).tags).toEqual([{ id, name: "Recall" }]);
+    await ok("DELETE", `/tags/${id}`);
+    expect(await ok("GET", `/books/${item.id}`)).toMatchObject({ title: "The Orchard Gate", tags: [] });
+  });
+
+  it("refuses to give two tags one name", async () => {
+    await addNote({ text: "Thought", tags: ["tide", "gate"] });
+    const { tags } = await ok("GET", "/tags");
+    const reply = await browse("PATCH", `/tags/${tags[0].id}`, { name: "TIDE" });
+    expect(reply).toMatchObject({ status: 409, body: { error: { code: "name_taken" } } });
+  });
+});
+
+describe("LIB-04 another reader's records", () => {
+  it("never lists, opens, changes or links them", async () => {
+    strangerRecords();
+    const mine = await addBook();
+    const own = await addNote({ kind: "quote", text: "Mine" });
+    const essay = await ok("POST", "/essays", {});
+    const lists = [
+      "/books",
+      "/notes",
+      "/quotes",
+      "/tags",
+      "/books?q=secret",
+      "/quotes?q=marker",
+      "/notes?book=their-book",
+    ];
+    for (const list of lists)
+      expect(JSON.stringify(await ok("GET", list))).not.toMatch(/Secret|marker|their-/);
+    const attempts: [string, string, unknown?][] = [
+      ["GET", "/books/their-book"],
+      ["PATCH", "/books/their-book", { baseRevision: 1, rating: 1 }],
+      ["POST", "/books/their-book/hide"],
+      ["POST", "/books/their-book/editions", {}],
+      ["GET", "/notes/their-note"],
+      ["PATCH", "/notes/their-note", { baseRevision: 1, text: "x" }],
+      ["POST", "/notes/their-note/trash"],
+      ["POST", "/notes/their-note/highlights", { revision: 1, start: 0, end: 7 }],
+      ["POST", "/notes/delete", { ids: ["their-note"] }],
+      ["PATCH", "/tags/their-tag", { name: "taken" }],
+      ["DELETE", "/tags/their-tag"],
+      ["POST", "/tagged/books/their-book", { name: "mine" }],
+      ["DELETE", "/tagged/books/their-book/their-tag"],
+      ["POST", "/notes", { kind: "thought", text: "x", books: ["their-book"] }],
+      ["POST", "/notes", { kind: "quote", text: "x", bookId: "their-book" }],
+      ["PUT", `/essays/${essay.id}/books`, { books: ["their-book"] }],
+      ["POST", "/essays", { noteId: "their-note" }],
+      ["POST", `/essays/${essay.id}/citations`, { noteId: "their-note", label: "x" }],
+    ];
+    for (const [method, url, body] of attempts) {
+      expect([method, url, (await browse(method, url, body)).status]).toEqual([method, url, 404]);
+    }
+    // A tag with the same name belongs to each reader separately.
+    await ok("POST", `/tagged/books/${mine.id}`, { name: "memory" });
+    await ok("POST", `/tagged/notes/${own.id}`, { name: "memory" });
+    expect((await ok("GET", "/tags")).tags).toEqual([
+      { id: expect.not.stringMatching("their"), name: "memory", uses: 2 },
+    ]);
+    expect(app.db.select().from(tag).where(eq(tag.ownerId, "stranger")).all()).toHaveLength(1);
+  });
+});
+
+describe("LIB-05 Notes without a source book", () => {
+  it("keeps every kind, its attribution and its other links", async () => {
+    const [one, two] = [await addBook({ title: "One" }), await addBook({ title: "Two" })];
+    const books = [one.id, two.id];
+    const kinds = [
+      { kind: "thought", text: "Who waits?" },
+      { kind: "quote", text: "Wait here.", attribution: "A sign on the pier" },
+      { kind: "anecdote", text: "We missed the boat.", happenedOn: "2019-07-01" },
+      { kind: "link", url: "https://example.test/tides", commentary: "Check the map" },
+    ];
+    for (const values of kinds) {
+      const { id } = await addNote({ ...values, books });
+      const kept = await ok("PATCH", `/notes/${id}`, { baseRevision: 1, books: [two.id] });
+      expect(kept).toMatchObject({ ...values, books: [{ id: two.id }] });
+    }
+    expect((await ok("GET", `/notes?book=${one.id}`)).notes).toEqual([]);
+    expect((await ok("GET", `/notes?book=${two.id}`)).notes).toHaveLength(4);
+    // Saving an address alone stores no article text.
+    const link = (await ok("GET", "/notes?kind=link")).notes[0];
+    expect(link).toMatchObject({ text: "", url: "https://example.test/tides" });
+    expect((await browse("POST", "/notes", { kind: "link", url: "javascript:alert(1)" })).status).toBe(400);
+  });
+
+  it("starts an essay that links back to the Note and leaves it unchanged", async () => {
+    const item = await addBook();
+    const thought = await addNote({ text: "Who waits?" });
+    const essay = await ok("POST", "/essays", { noteId: thought.id, books: [item.id] });
+    expect(essay).toMatchObject({
+      startedFrom: [{ id: thought.id, text: "Who waits?" }],
+      books: [{ id: item.id }],
+    });
+    expect(await ok("GET", `/notes/${thought.id}`)).toMatchObject({
+      text: "Who waits?",
+      revision: 1,
+      essays: [{ id: essay.id, cites: false }],
+    });
+  });
+});
+
+describe("HL-01 and HL-02 highlights and All quotes", () => {
+  const text = "🌊 The gate stays open. The gate waits.";
+  it("finds a sentence and a phrase inside it separately, with exact words", async () => {
+    const quote = await addNote({ kind: "quote", text, page: "4" });
+    const mark = (start: number, end: number, comment = "") =>
+      browse("POST", `/notes/${quote.id}/highlights`, { revision: 1, start, end, comment });
+    expect((await mark(3, 23, "My comment")).status).toBe(200);
+    const { body } = await mark(7, 11);
+    expect(body.highlights.map((item: { text: string }) => item.text)).toEqual([
+      "The gate stays open.",
+      "gate",
+    ]);
+    expect((await mark(1, 5)).status).toBe(400);
+    const found: QuotePage = await ok("GET", "/quotes?q=my%20comment");
+    expect(found.quotes).toMatchObject([
+      { text: "The gate stays open.", noteId: quote.id, highlighted: true },
+    ]);
+    expect((await ok("GET", "/quotes?q=waits")).quotes).toMatchObject([{ id: quote.id, highlighted: false }]);
+  });
+
+  it("asks the reader to place a highlight whose words changed, and keeps it out of the bank until then", async () => {
+    const quote = await addNote({ kind: "quote", text: "gate gate" });
+    await ok("POST", `/notes/${quote.id}/highlights`, { revision: 1, start: 5, end: 9 });
+    const edited: Note = await ok("PATCH", `/notes/${quote.id}`, { baseRevision: 1, text: "gate" });
+    expect(edited.highlights).toMatchObject([{ text: "gate", unplaced: true }]);
+    expect((await ok("GET", "/quotes")).quotes).toHaveLength(1);
+    const late = await browse("PATCH", `/highlights/${edited.highlights[0]!.id}`, {
+      place: { revision: 1, start: 0, end: 4 },
+    });
+    expect(late.status).toBe(409);
+    const placed: Note = await ok("PATCH", `/highlights/${edited.highlights[0]!.id}`, {
+      place: { revision: 2, start: 0, end: 4 },
+    });
+    expect(placed.highlights).toMatchObject([{ start: 0, end: 4, unplaced: false }]);
+    expect((await ok("GET", "/quotes")).quotes).toHaveLength(2);
+  });
+
+  it("shows every eligible quote once while one is edited between pages", async () => {
+    for (let index = 0; index < 70; index++) {
+      const { id } = await addNote({ kind: "quote", text: `Passage ${index} here` });
+      if (index % 7 === 0) await ok("POST", `/notes/${id}/highlights`, { revision: 1, start: 0, end: 7 });
+    }
+    const first: QuotePage = await ok("GET", "/quotes");
+    const oldest = (await ok("GET", "/notes?q=Passage%203%20here")).notes[0];
+    await ok("PATCH", `/notes/${oldest.id}`, { baseRevision: 1, commentary: "Edited between pages" });
+    const second: QuotePage = await ok("GET", `/quotes?after=${encodeURIComponent(first.next!)}`);
+    const ids = [...first.quotes, ...second.quotes].map((item) => item.id);
+    expect([ids.length, new Set(ids).size, second.next]).toEqual([80, 80, null]);
+    expect((await browse("GET", "/quotes?after=nonsense")).status).toBe(400);
+  });
+});
+
+describe("TRASH-01 Notes", () => {
+  it("hides a Note everywhere, restores it whole and deletes it only from Trash", async () => {
+    const item = await addBook();
+    const quote = await addNote({
+      kind: "quote",
+      text: "Unique marker words",
+      bookId: item.id,
+      tags: ["tide"],
+    });
+    await ok("POST", `/notes/${quote.id}/highlights`, { revision: 1, start: 0, end: 6 });
+    const essay = await ok("POST", "/essays", { noteId: quote.id });
+    await ok("POST", `/essays/${essay.id}/citations`, { noteId: quote.id, label: "m" });
+    const before = await ok("GET", `/notes/${quote.id}`);
+
+    expect((await browse("POST", "/notes/delete", { ids: [quote.id] })).status).toBe(409);
+    await ok("POST", `/notes/${quote.id}/trash`);
+    for (const list of ["/notes", "/quotes", `/notes?book=${item.id}`, "/quotes?q=marker"]) {
+      expect(JSON.stringify(await ok("GET", list))).not.toContain("arker");
+    }
+    expect((await ok("GET", `/essays/${essay.id}`)).startedFrom).toEqual([]);
+    expect((await browse("PATCH", `/notes/${quote.id}`, { baseRevision: 1, text: "x" })).status).toBe(409);
+    await ok("POST", `/notes/${quote.id}/restore`);
+    expect(await ok("GET", `/notes/${quote.id}`)).toEqual(before);
+
+    await ok("POST", `/notes/${quote.id}/trash`);
+    expect(await ok("POST", "/notes/delete", { ids: [quote.id] })).toEqual({ removed: 1 });
+    expect((await browse("GET", `/notes/${quote.id}`)).status).toBe(404);
+    // The essay keeps the words it already cites, and the book stays.
+    const after = await ok("GET", `/essays/${essay.id}`);
+    expect(after.citations[0]).toMatchObject({ text: "Unique marker words" });
+    expect((await ok("GET", `/books/${item.id}`)).title).toBe("The Orchard Gate");
+  });
+});

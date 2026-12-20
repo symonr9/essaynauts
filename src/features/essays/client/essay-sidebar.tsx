@@ -7,15 +7,16 @@ import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
-import { type Essay, ESSAY_TYPES, type QuoteSummary } from "../shared/essays";
+import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
+import { type Essay, ESSAY_TYPES } from "../shared/essays";
 
 interface SidebarProps {
   essay: Essay;
   wordCount: number;
   citations: CitationState[];
   readOnly: boolean;
-  onCite: (quote: QuoteSummary) => Promise<void>;
-  findLoose: (quotes: QuoteSummary[]) => LooseReference[];
+  onCite: (quote: QuoteItem) => Promise<void>;
+  findLoose: (quotes: QuoteItem[]) => LooseReference[];
   onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
@@ -63,8 +64,8 @@ type Attempt = (work: () => Promise<void>, done?: string) => Promise<void>;
 
 function Sources(props: SidebarProps & { attempt: Attempt }) {
   const { citations, readOnly, onCite, findLoose, onRelink, attempt } = props;
-  const quotes = useResource<{ quotes: QuoteSummary[] }>("/quotes");
-  const loose = quotes.data ? findLoose(quotes.data.quotes) : [];
+  const quotes = useResource<QuotePage>("/quotes");
+  const loose = quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : [];
   return (
     <>
       {citations.length > 0 && (
@@ -122,7 +123,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                   <li key={quote.id} className="card">
                     <blockquote className="serif">“{quote.text}”</blockquote>
                     <p className="small quiet">
-                      {[quote.book?.title, quote.location].filter(Boolean).join(", ") ||
+                      {[quote.book?.title ?? quote.attribution, quote.place].filter(Boolean).join(", ") ||
                         "Source not recorded"}
                     </p>
                     <div>

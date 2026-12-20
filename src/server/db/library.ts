@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { storageCode } from "../errors";
 import { ProfileError } from "../platform/profile";
+import { fold } from "./query";
 import * as schema from "./schema";
 
 export type Db = BetterSQLite3Database<typeof schema>;
@@ -186,6 +187,9 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
     }
     // FULL waits for the write-ahead log to reach the disk before a commit returns.
     sqlite.pragma("journal_mode = WAL");
+    sqlite.function("fold", { deterministic: true }, (text) =>
+      typeof text === "string" ? fold(text) : text,
+    );
     sqlite.pragma("synchronous = FULL");
     sqlite.pragma("foreign_keys = ON");
     // Overwrite removed rows instead of leaving their text in unused pages.

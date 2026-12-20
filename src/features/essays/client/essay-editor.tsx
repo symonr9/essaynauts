@@ -20,7 +20,8 @@ import {
   type LooseReference,
 } from "../shared/citations";
 import { countWords, type DocNode, type EssayDocument, walk } from "../shared/document";
-import { displayTitle, type Essay, type Presence, type QuoteSummary, type SaveInput } from "../shared/essays";
+import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
+import type { QuoteItem } from "@/features/notes/shared/notes";
 import { asDoc, type Switched, switchMode, toMarkdown } from "../shared/markdown";
 import { EssaySidebar } from "./essay-sidebar";
 import {
@@ -443,15 +444,17 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     });
     changed();
   };
-  const cite = async (quote: QuoteSummary) => {
+  const cite = async (quote: QuoteItem) => {
     const taken = new Set(citations.current.map((item) => item.label));
     walk(asDoc(current()), (node) => {
       if (node.type.startsWith("footnote")) taken.add(String(node.attrs?.label));
     });
     const label = freeLabel(quote.book?.title ?? "source", taken);
     const citation = await api<Citation>("POST", `/essays/${essay.id}/citations`, {
-      noteId: quote.id,
+      noteId: quote.noteId,
       label,
+      start: quote.start,
+      end: quote.end,
     });
     citations.current = [...citations.current, citation];
     const { quote: block, entry } = citationBlocks(citation.text, citation.label, citation.source);

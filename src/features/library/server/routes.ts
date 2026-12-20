@@ -1,0 +1,77 @@
+import "server-only";
+import { z } from "zod";
+import { notFound } from "@/server/errors";
+import { route } from "@/server/http/api";
+import {
+  bookChange,
+  bookInput,
+  editionInput,
+  SORTS,
+  type Sort,
+  type Status,
+  STATUSES,
+  tagInput,
+  TAGGED,
+  type Tagged,
+} from "../shared/library";
+import {
+  addEdition,
+  changeBook,
+  changeEdition,
+  createBook,
+  getBook,
+  listBooks,
+  listDiscoveries,
+  reveal,
+  setHidden,
+} from "./books";
+import { addTag, deleteTag, listTags, removeTag, renameTag } from "./tags";
+
+const oneOf = <Value extends string>(options: readonly { value: Value }[], value: string | null) =>
+  options.find((option) => option.value === value)?.value ?? null;
+
+function tagged(kind: string | undefined): Tagged {
+  const found = z.enum(TAGGED).safeParse(kind);
+  if (!found.success) throw notFound("page");
+  return found.data;
+}
+
+export const libraryRoutes = [
+  route("GET /books", {}, ({ app, query }) =>
+    listBooks(app, {
+      search: (query.get("q") ?? "").trim().slice(0, 200),
+      status: oneOf<Status>(STATUSES, query.get("status")),
+      tagId: query.get("tag"),
+      sort: oneOf<Sort>(SORTS, query.get("sort")) ?? "recent",
+      hidden: query.get("hidden") === "1",
+      after: query.get("after"),
+    }),
+  ),
+  route("POST /books", { input: bookInput }, ({ app, input }) => createBook(app, input)),
+  route("GET /books/:id", {}, ({ app, params }) => getBook(app, params.id!)),
+  route("PATCH /books/:id", { input: bookChange }, ({ app, params, input }) =>
+    changeBook(app, params.id!, input),
+  ),
+  route("POST /books/:id/hide", {}, ({ app, params }) => setHidden(app, params.id!, true)),
+  route("POST /books/:id/unhide", {}, ({ app, params }) => setHidden(app, params.id!, false)),
+  route("POST /books/:id/editions", { input: editionInput }, ({ app, params, input }) =>
+    addEdition(app, params.id!, input),
+  ),
+  route("PUT /editions/:id", { input: editionInput }, ({ app, params, input }) =>
+    changeEdition(app, params.id!, input),
+  ),
+  route("GET /discoveries", {}, ({ app }) => listDiscoveries(app)),
+  route("POST /discoveries/reveal", {}, ({ app }) => reveal(app, null)),
+  route("POST /discoveries/:id/reveal", {}, ({ app, params }) => reveal(app, params.id!)),
+  route("GET /tags", {}, ({ app }) => ({ tags: listTags(app) })),
+  route("PATCH /tags/:id", { input: tagInput }, ({ app, params, input }) =>
+    renameTag(app, params.id!, input.name),
+  ),
+  route("DELETE /tags/:id", {}, ({ app, params }) => deleteTag(app, params.id!)),
+  route("POST /tagged/:kind/:id", { input: tagInput }, async ({ app, params, input }) => ({
+    tags: await addTag(app, tagged(params.kind), params.id!, input.name),
+  })),
+  route("DELETE /tagged/:kind/:id/:tag", {}, async ({ app, params }) => ({
+    tags: await removeTag(app, tagged(params.kind), params.id!, params.tag!),
+  })),
+];
