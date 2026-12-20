@@ -1,0 +1,253 @@
+import type { Page } from "@playwright/test";
+import type { Book } from "../../src/features/library/shared/library";
+import { changeSettings, expect, openReady, test } from "./support/app";
+
+/** Call the local API as the open tab would. */
+async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  const { origin } = new URL(page.url());
+  const reply = await page.request.fetch(`${origin}/api${path}`, {
+    method,
+    data,
+    headers: { origin, "x-essaynauts-key": key },
+  });
+  expect(reply.status(), `${method} ${path}`).toBe(200);
+  return (await reply.json()) as T;
+}
+const addBook = (page: Page, title: string, more: object = {}) =>
+  call<Book>(page, "POST", "/books", { title, author: "A. Vale", ...more });
+
+/** Colors actually painted on the first picture inside an element, and whether the space around it is clear. */
+const painted = (page: Page, selector: string) =>
+  page
+    .locator(`${selector} canvas`)
+    .first()
+    .evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      const colors = new Set<string>();
+      const alphas = new Set<number>();
+      for (let at = 0; at < data.length; at += 4) {
+        alphas.add(data[at + 3]!);
+        if (data[at + 3]) colors.add(`${data[at]},${data[at + 1]},${data[at + 2]}`);
+      }
+      const { width } = canvas.getBoundingClientRect();
+      const { imageRendering } = getComputedStyle(canvas);
+      return { colors: colors.size, alphas: [...alphas].sort(), scale: width / canvas.width, imageRendering };
+    });
+
+test("BW-01 and BW-03: every view shows the same worlds in the same order", async ({ server, page }) => {
+  await openReady(server, page, "/worlds");
+  await expect(page.getByText("Your first world appears when you add a book")).toBeVisible();
+  const third = await addBook(page, "The Night Ferry (Harbors, #3)", { status: "finished" });
+  await addBook(page, "A Winter Orchard", { status: "reading" });
+  await addBook(page, "The Slow Harbor (Harbors, #1)");
+  await page.reload();
+  const titles = page.locator("main li .world-link .serif");
+  const order = ["The Slow Harbor (Harbors, #1)", "A Winter Orchard", "The Night Ferry (Harbors, #3)"];
+  await expect(titles).toHaveText(order);
+  expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
+
+  await page.getByLabel("Sort by").selectOption("title");
+  await page.getByLabel("Kind").selectOption("system");
+  await page.getByRole("button", { name: "Show worlds" }).click();
+  const systems = ["The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"];
+  for (const view of ["Compact grid", "Relaxed cards", "List", "Map"]) {
+    await page.getByRole("button", { name: view }).click();
+    await expect(page.getByRole("button", { name: view })).toHaveAttribute("aria-pressed", "true");
+    await expect(titles).toHaveText(systems);
+  }
+  await page.getByRole("button", { name: "Relaxed cards" }).click();
+  await expect(page.locator("main li").first()).toContainText("2 residents");
+
+  await page.getByRole("link", { name: "The Night Ferry (Harbors, #3)" }).press("Enter");
+  const system = page.getByRole("region", { name: "The Harbors system" });
+  await expect(system.getByRole("listitem")).toHaveText([
+    /Volume 1.*The Slow Harbor/,
+    /Volume 2.*Not in your library/,
+    /Volume 3.*The Night Ferry/,
+  ]);
+  await expect(page.getByRole("list", { name: "How reading changed it" })).not.toContainText("not yet");
+  await page.getByRole("link", { name: "Open this book" }).click();
+  await expect(page).toHaveURL(new RegExp(`/library/${third.id}$`));
+  await expect(page.getByRole("link", { name: /^The world of/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Worlds", exact: true }).click();
+  await expect(titles).toHaveText(systems);
+  await expect(page.getByRole("button", { name: "Relaxed cards" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("BW-03 and BW-09: names and links work when pictures cannot be drawn", async ({ server, page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await openReady(server, page, "/worlds");
+  await addBook(page, "The Last Orchard", { status: "reading" });
+  await page.reload();
+  await page.getByRole("link", { name: "The Last Orchard" }).click();
+  await expect(page.getByText("rises over an orchard in uneven rows")).toBeVisible();
+  await page.locator(".specimen-card a").click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("dl")).toContainText("Growth habit");
+});
+
+test("BW-21: a reader adds one thing that stayed with them", async ({ server, page }) => {
+  await openReady(server, page, "/worlds");
+  const { id } = await addBook(page, "The Winter Crossing");
+  await page.goto(`${server.url}/worlds/${id}`);
+  const view = page.getByRole("region", { name: "This world" });
+  const before = await painted(page, ".world-view");
+  expect(before).toMatchObject({ scale: 4, imageRendering: "pixelated" });
+  await page.getByText("What stayed with you from this book?").click();
+  await page.getByRole("button", { name: "Add it to this world" }).click();
+  await expect(page.getByText("Choose something first.")).toBeVisible();
+  await page.getByLabel("Something to add to this world").selectOption({ label: "Something someone tended" });
+  await page.getByRole("button", { name: "Add it to this world" }).click();
+  await expect(view).toBeFocused();
+  await expect(view).toContainText("stands in the distance, because something like it stayed with you");
+  await expect(page.getByText("What stayed with you from this book?")).toHaveCount(0);
+});
+
+test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ server, page }) => {
+  await openReady(server, page, "/journal");
+  await addBook(page, "The Slow Harbor", { status: "finished" });
+  await page.reload();
+  const entries = page.locator(".specimen-card");
+  await expect(entries).toHaveCount(2);
+  for (const entry of await entries.all()) await expect(entry).toContainText(/(Common|Rare|Mythical) Flora/);
+  const species = await entries.first().getByRole("link").textContent();
+  await entries.first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(species!);
+  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255], scale: 8 });
+  for (const trait of ["Size", "Habitat", "Growth habit", "Light", "Moisture"]) {
+    await expect(page.locator("dt", { hasText: new RegExp(`^${trait}$`) })).toBeVisible();
+  }
+
+  await server.fault("abort");
+  await page.getByLabel("Nickname").fill("Pip");
+  await page.getByLabel("What you noticed").fill("It leans toward the window.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("form").getByRole("alert")).toContainText("What you typed is still here.");
+  await server.fault("clear");
+  await page.getByRole("link", { name: "Worlds", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Worlds" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel("Nickname")).toHaveValue("Pip");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pip");
+
+  const path = new URL(page.url()).pathname;
+  await server.stop();
+  await server.start();
+  await openReady(server, page, path);
+  await expect(page.getByLabel("What you noticed")).toHaveValue("It leans toward the window.");
+  await page.goto(`${server.url}/journal`);
+  await page.getByLabel("Name, book or observation").fill("toward the window");
+  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await expect(entries).toHaveCount(1);
+  await expect(entries).toContainText(species!);
+});
+
+test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupting writing", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const { id } = await addBook(page, "The Slow Harbor", { status: "reading" });
+  await page.goto(`${server.url}/essays/new?book=${id}`);
+  const header = page.locator(".essay-books").filter({ hasText: "Books in this essay" });
+  await expect(header.getByRole("link", { name: "The world of The Slow Harbor" })).toBeVisible();
+  await expect(header.getByText(/^Hiding nearby\./)).toBeVisible();
+  const outline = await header.locator(".essay-creature p").textContent();
+  await expect(header).not.toContainText(/Common|Rare|Mythical/);
+  expect(await painted(page, ".essay-creature")).toMatchObject({ colors: 1 });
+
+  // Art that never arrives holds back neither the text nor its save.
+  await page.route("**/api/worlds/settle", () => {});
+  const text = page.getByRole("textbox", { name: "Essay text" });
+  await text.click();
+  await page.keyboard.type("The tide keeps its own clock.");
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await page.unroute("**/api/worlds/settle");
+  await page.reload();
+  await expect(header.locator(".essay-creature p")).toHaveText(outline!);
+
+  await header.getByText("Books in this essay").click();
+  await expect(header.getByText(/^Hiding nearby\./)).toBeHidden();
+  await page.reload();
+  await expect(text).toContainText("The tide keeps its own clock.");
+  await expect(header.getByText(/^Hiding nearby\./)).toBeHidden();
+
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await page.getByLabel("Essay text in Markdown").fill("tide ".repeat(500));
+  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByText(/^You found the/)).toContainText(
+    /(Common|Rare|Mythical) Fauna, living in The Slow Harbor/,
+  );
+  await side.getByRole("button", { name: "Mark complete" }).click();
+  await expect(side.getByText("Complete", { exact: true })).toBeVisible();
+  const name = await side.locator(".essay-creature a").textContent();
+  await page.goto(`${server.url}/journal`);
+  await page.getByLabel("Kind").selectOption("fauna");
+  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await expect(page.locator(".specimen-card")).toHaveCount(1);
+  await expect(page.locator(".specimen-card a")).toHaveText(name!);
+});
+
+test("BW-19: motion is brief, optional and never moves a target", async ({ server, page }) => {
+  const moving = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((item) => getComputedStyle(item).animationName);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openReady(server, page, "/worlds");
+  await changeSettings(server, page, { motion: "system" });
+  await addBook(page, "A Winter Orchard", { status: "reading" });
+  await page.reload();
+  const link = page.getByRole("link", { name: "A Winter Orchard" });
+  await expect(link).toBeVisible();
+  expect(await moving(".world-link .art")).toBe("none");
+  const box = await link.boundingBox();
+  await link.hover();
+  await expect.poll(() => moving(".world-link .art")).toBe("drift");
+  expect(await link.boundingBox()).toEqual(box);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => moving(".world-link .art")).toBe("none");
+
+  await page.goto(`${server.url}/journal`);
+  await page.locator(".specimen-card a").click();
+  await expect(page.locator(".gesture canvas")).toHaveCount(2);
+  expect(await moving(".gesture > :last-child")).toBe("gesture-move");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await moving(".gesture > :last-child")).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await changeSettings(server, page, { motion: "reduced" });
+  await page.reload();
+  await expect(page.locator(".gesture canvas")).toHaveCount(2);
+  expect(await moving(".gesture > :last-child")).toBe("none");
+  await expect(page.locator("dl")).toContainText("Growth habit");
+});
+
+test("O-03: worlds and entries fit a narrow window in both themes", async ({ server, page }) => {
+  await openReady(server, page, "/worlds");
+  const { id } = await addBook(page, "The Night Ferry (Harbors, #3)", {
+    status: "finished",
+    edition: { contents: "The Bell\nA Letter", pages: 900 },
+  });
+  await page.reload();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const fits = () =>
+    page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  for (const path of ["/worlds", `/worlds/${id}`, "/journal"]) {
+    await page.goto(server.url + path);
+    await expect(page.locator("main canvas").first()).toBeVisible();
+    expect({ path, fits: await fits() }).toEqual({ path, fits: true });
+  }
+  await page.locator(".specimen-card a").first().click();
+  await expect(page.locator(".gesture")).toBeVisible();
+  expect(await fits()).toBe(true);
+});

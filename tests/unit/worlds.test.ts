@@ -291,6 +291,7 @@ describe("BW-01, BW-02 and BW-03 the map", () => {
     expect(contents!.slots.map((slot) => slot.title)).toEqual(["The Sea", "The Bell"]);
     const before = (await world(made.id)).world!;
     expect(before).toMatchObject({ moons: 2, works: 2 });
+    app.testClock.advance(1000);
     const changed: Book = await ok("POST", `/books/${made.id}/editions`, {
       contents: "The Bell\nThe Sea",
       pages: 1501,

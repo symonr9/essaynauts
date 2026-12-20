@@ -36,8 +36,8 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
     icon: "worlds",
     title: "Discover what grows there",
     body: [
-      "Each book becomes a world shaped by what it is about. Reading changes its landscape.",
-      "Writing brings creatures out of hiding. Your Field Journal keeps them.",
+      "Each book becomes a world, shaped by the places and objects in its details. Reading changes its landscape.",
+      "Writing brings creatures out of hiding. Your Field Journal keeps them, with your own observations.",
     ],
   },
 ];

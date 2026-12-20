@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { BookWorldLink } from "@/features/worlds/client/essay-worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -41,7 +42,7 @@ export function DiscoveriesPage() {
       setNotice(
         one
           ? `${FOUND[one.kind]} ${one.title}.`
-          : `You revealed ${things(before.planets, before.flora)}. Each one is on its book’s page.`,
+          : `You revealed ${things(before.planets, before.flora)}. Each one is in Worlds and your Field Journal.`,
       );
       if (next.planets + next.flora) focusRow(list.current, position);
       else rescueFocus(() => heading.current);
@@ -98,8 +99,11 @@ export function DiscoveriesPage() {
           <h2>Revealed now</h2>
           <ul className="stack-tight">
             {revealed.map((item) => (
-              <li key={item.id}>
-                {FOUND[item.kind]} <Link href={`/library/${item.bookId}`}>{item.title}</Link>
+              <li key={item.id} className="row">
+                <BookWorldLink bookId={item.bookId} version={String(revealed.length)} />
+                <span>
+                  {FOUND[item.kind]} <Link href={`/worlds/${item.bookId}`}>{item.title}</Link>
+                </span>
               </li>
             ))}
           </ul>

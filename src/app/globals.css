@@ -44,7 +44,8 @@
 }
 
 @layer tokens {
-  :root {
+  :root,
+  [data-theme="night"] {
     --font-ui: "DM Sans Variable", "Segoe UI", system-ui, sans-serif;
     --font-read: "Lora Variable", Georgia, serif;
     --font-code: ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -963,6 +964,279 @@
     }
     .essay-layout[data-sidebar] {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@layer features {
+  /* Art keeps its own night sky, so its colors read the same in both themes. */
+  .sky {
+    display: grid;
+    place-items: center;
+    padding: var(--gap-2);
+    border-radius: var(--round-card);
+    background: #11101a;
+    color: var(--ink);
+  }
+  .sky.row {
+    display: flex;
+    justify-content: center;
+  }
+  .essay-books .sky {
+    padding: 0;
+  }
+  .art,
+  .art-missing,
+  .art-gap {
+    image-rendering: pixelated;
+    max-inline-size: none;
+  }
+  .art-missing,
+  .art-gap {
+    display: inline-block;
+    border: 2px dashed #77738f;
+    border-radius: 50%;
+  }
+  /* Whole multiples only, so each pixel stays a square. */
+  .art-globe-small {
+    inline-size: 80px;
+    block-size: 80px;
+  }
+  .art-globe-medium {
+    inline-size: 160px;
+    block-size: 160px;
+  }
+  .art-globe-large {
+    inline-size: 320px;
+    block-size: 320px;
+  }
+  .art-sprite-small {
+    inline-size: 64px;
+    block-size: 64px;
+  }
+  .art-sprite-medium {
+    inline-size: 96px;
+    block-size: 96px;
+  }
+  .art-sprite-large {
+    inline-size: 256px;
+    block-size: 256px;
+  }
+  .art-gap {
+    inline-size: 56px;
+    block-size: 56px;
+    margin: 12px;
+  }
+  .scene {
+    container-type: inline-size;
+    border-radius: var(--round-card);
+    background: #11101a;
+    overflow: hidden;
+    & .art {
+      inline-size: 176px;
+      margin-inline: auto;
+      @container (min-width: 352px) {
+        inline-size: 352px;
+      }
+      @container (min-width: 528px) {
+        inline-size: 528px;
+      }
+      @container (min-width: 704px) {
+        inline-size: 704px;
+      }
+    }
+  }
+  .art-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+    min-inline-size: 0;
+  }
+  .world-link {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--gap-2);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .world-map {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    gap: var(--gap-5) var(--gap-4);
+    align-items: start;
+    padding: var(--gap-6) var(--gap-4);
+    background:
+      radial-gradient(circle at 18% 24%, #d9d4e6 0 1px, transparent 1.5px),
+      radial-gradient(circle at 72% 12%, #9a93b0 0 1px, transparent 1.5px),
+      radial-gradient(circle at 44% 68%, #d9d4e6 0 1px, transparent 1.5px),
+      radial-gradient(circle at 88% 82%, #9a93b0 0 1px, transparent 1.5px), #11101a;
+    background-size:
+      190px 170px,
+      230px 210px,
+      270px 250px,
+      310px 290px,
+      auto;
+    & > li {
+      display: grid;
+      justify-items: center;
+      text-align: center;
+      inline-size: 100%;
+    }
+    & > li:nth-child(3n + 2) {
+      padding-block-start: var(--gap-6);
+    }
+    & > li:nth-child(5n + 4) {
+      padding-block-start: var(--gap-4);
+    }
+  }
+  /* A ring marks a world that belongs to a system. */
+  .orbit {
+    padding: var(--gap-2);
+    border: 1px dashed #9a93b0;
+    border-radius: 50%;
+  }
+  .world-grid {
+    display: grid;
+    gap: var(--gap-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  }
+  .world-cards {
+    display: grid;
+    gap: var(--gap-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  }
+  .world-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2) var(--gap-4);
+    align-items: center;
+    padding-block: var(--gap-2);
+    border-block-end: 1px solid var(--line);
+    & .world-link {
+      display: flex;
+      flex: 1 1 16rem;
+      align-items: center;
+      text-align: start;
+      min-inline-size: 0;
+    }
+  }
+  .world-view,
+  .journal-spread {
+    display: grid;
+    gap: var(--gap-5);
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .world-steps {
+    display: grid;
+    gap: var(--gap-1);
+    & li {
+      padding-inline-start: var(--gap-3);
+      border-inline-start: 3px solid var(--line);
+    }
+    & [data-done] {
+      border-inline-start-color: var(--accent);
+    }
+  }
+  .system {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    gap: var(--gap-5);
+    padding: var(--gap-4) var(--gap-5);
+    & ol {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-4);
+    }
+    & li {
+      inline-size: 7.5rem;
+      padding: var(--gap-2);
+      border-radius: var(--round-card);
+      &[aria-current] {
+        outline: 2px solid var(--accent);
+      }
+    }
+  }
+  .star {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border-radius: 50%;
+    background: #ffe27a;
+    box-shadow: 0 0 24px 6px #e0a040;
+  }
+  .specimen-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap-4);
+  }
+  .traits {
+    display: grid;
+    gap: var(--gap-2) var(--gap-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+    & dt {
+      color: var(--quiet);
+      font-size: var(--text-small);
+      font-weight: 600;
+    }
+  }
+  .essay-creature {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-3);
+    & p {
+      flex: 1 1 10rem;
+    }
+  }
+  /* Two still drawings in one place. The second shows only while the gesture plays. */
+  .gesture {
+    display: grid;
+    & > * {
+      grid-area: 1 / 1;
+    }
+    & > :last-child {
+      visibility: hidden;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-motion="system"] {
+      & .gesture > :first-child {
+        animation: gesture-rest 1.2s steps(1, end) 600ms 3;
+      }
+      & .gesture > :last-child {
+        animation: gesture-move 1.2s steps(1, end) 600ms 3;
+      }
+      /* Only the world under the pointer or focus moves, and only its picture. */
+      & .world-link:is(:hover, :focus-visible) .art {
+        animation: drift 6s ease-in-out infinite;
+      }
+    }
+  }
+  @keyframes gesture-rest {
+    50% {
+      visibility: hidden;
+    }
+  }
+  @keyframes gesture-move {
+    50% {
+      visibility: visible;
+    }
+  }
+  @keyframes drift {
+    50% {
+      translate: 0 -2px;
+    }
+  }
+  @media (max-width: 56rem) {
+    .world-view,
+    .journal-spread {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 26rem) {
+    .art-globe-large {
+      inline-size: 240px;
+      block-size: 240px;
     }
   }
 }

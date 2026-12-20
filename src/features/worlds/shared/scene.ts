@@ -71,7 +71,7 @@ export function drawScene(
   const by = main?.size === "vast" ? 1 : main?.size === "large" ? 2 : 3;
   const landmarkX = main ? (by === 3 ? 38 : by === 2 ? 30 : 20) : 80;
   drawGround(art, home, stage, landmarkX);
-  placeLandmark(art, home, landmarkX, GROUND_LINE + 2, main ? by : 2);
+  placeLandmark(art, home, landmarkX, GROUND_LINE + (by === 3 ? 4 : 2), main ? by : 2);
 
   const spots = [96, 156, 124] as const;
   if (main?.wonder) drawWonder(art, main.wonder, main.size === "vast" ? 134 : 125, GROUND_LINE + 1);

@@ -437,10 +437,10 @@ const MYTHICAL_TEXT: Record<Wonder, readonly string[]> = {
   ],
 };
 const PLACES = [
-  "Found on {place}, close to {landmark}.",
-  "Lives on {place}, where {landmark} blocks the wind.",
-  "Keeps to {place}, within sight of {landmark}.",
-  "Settles on {place}, on the far side of {landmark}.",
+  "Found close to {landmark}. Home is {place}.",
+  "Home is {place}, where {landmark} blocks the wind.",
+  "Never leaves {place}, and stays within sight of {landmark}.",
+  "Calls {place} home and keeps to the far side of {landmark}.",
 ];
 const ALONE = [
   "Found in the dark between worlds, on ground of its own.",

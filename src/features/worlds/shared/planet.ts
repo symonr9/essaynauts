@@ -140,6 +140,18 @@ const COLORS: Record<
   },
 };
 
+const CLIMATE_LABEL: Record<Climate, string> = {
+  lagoon: "Warm and bright",
+  dusk: "Always early evening",
+  ember: "Dry and glowing",
+  moss: "Mild and damp",
+  frost: "Cold and clear",
+  dune: "Hot and wide open",
+  storm: "Windy, with rain on the way",
+  rose: "Soft light, all day",
+};
+export const climateLabel = (climate: Climate): string => CLIMATE_LABEL[climate];
+
 /** Colors in ink order, for globes and scenes alike. */
 export function planetColors({ climate }: Pick<PlanetRecipe, "climate">): string[] {
   const { sea, land, mark, glow, cloud, sky } = COLORS[climate];

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteCard } from "@/features/notes/client/note-card";
+import { BookWorldLink } from "@/features/worlds/client/essay-worlds";
 import type { NotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -66,6 +67,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       </p>
       <header className="panel stack">
         <div className="row row-between">
+          <BookWorldLink bookId={book.id} version={JSON.stringify([book.revision, book.discoveries])} />
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
             <p className="quiet">

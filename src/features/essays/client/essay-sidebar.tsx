@@ -5,6 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
+import { EssayCreature } from "@/features/worlds/client/essay-worlds";
+import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
@@ -35,6 +37,8 @@ interface SidebarProps {
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
   onTags: (tags: Essay["tags"]) => void;
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
+  /** The creature that this essay keeps hidden until it is unlocked. */
+  creature: EssayWorlds["creature"];
 }
 
 export type SidebarTab = "sources" | "words" | "challenge" | "essay";
@@ -334,6 +338,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
         <p>
           <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
         </p>
+        <EssayCreature creature={props.creature} unlocked={essay.unlocked} announce />
         {short > 0 && (essay.state === "draft" || !essay.unlocked) && (
           <p className="small quiet">
             {short} more {short === 1 ? "word" : "words"} to reach your minimum of {essay.minimum}. Saving and

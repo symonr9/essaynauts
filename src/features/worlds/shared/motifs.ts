@@ -99,7 +99,7 @@ export const MOTIFS = {
     label: "A long winter",
     words: "winter winters snow snows ice frost frozen cold glacier arctic antarctic blizzard",
     place: "a channel under thick ice",
-    landmark: "a spire of blue ice",
+    landmark: "a spire of old ice",
     thing: "icicle",
     terrains: ["cap", "split"],
     climates: ["frost", "storm", "lagoon"],
@@ -183,7 +183,7 @@ export const MOTIFS = {
     words:
       "letter letters post postman mail diary diaries journal correspondence telegram message messages envelope love lover lovers marriage wedding",
     place: "a shore where the post arrives late",
-    landmark: "a post tower with one red flag",
+    landmark: "a post tower with one raised flag",
     thing: "unsigned letter",
     terrains: ["atolls", "split"],
     climates: ["rose", "lagoon", "dusk"],

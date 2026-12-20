@@ -30,6 +30,7 @@ import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import type { Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
 import { asClaim } from "@/features/connections/shared/connections";
+import { useEssayWorlds } from "@/features/worlds/client/essay-worlds";
 import { EssayBooks } from "./essay-books";
 import { EssaySidebar, type SidebarTab } from "./essay-sidebar";
 import {
@@ -207,6 +208,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   );
   const [switching, setSwitching] = useState<Switched | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const worlds = useEssayWorlds(
+    essay.id,
+    JSON.stringify([essay.unlocked, essay.books.map((book) => book.id)]),
+  );
   const [preview, setPreview] = useState(false);
   const [focus, setFocus] = useState(false);
   const source = useRef<HTMLTextAreaElement>(null);
@@ -828,6 +833,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           startedFrom={essay.startedFrom}
           readOnly={readOnly}
           onChange={(books) => setEssay((before) => ({ ...before, books }))}
+          worlds={worlds}
+          unlocked={essay.unlocked}
         />
         {essay.prompt && (
           <aside className="card stack-tight" aria-label="Your prompt">
@@ -935,6 +942,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onChange={setup}
           onTags={(tags) => setEssay((before) => ({ ...before, tags }))}
           onAction={act}
+          creature={worlds?.creature ?? null}
         />
       )}
       <Dialog title="Before you switch" open={switching !== null} onClose={() => setSwitching(null)}>

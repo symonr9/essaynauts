@@ -34,6 +34,9 @@ export function Home() {
           <Link className="button" href="/essays">
             Open my essays
           </Link>
+          <Link className="button" href="/worlds">
+            Visit my worlds
+          </Link>
           <Link className="button" href="/example">
             Try the guided example
           </Link>
