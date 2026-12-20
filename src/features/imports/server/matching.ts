@@ -54,7 +54,7 @@ export class LibraryIndex {
     }
   }
 
-  private addBook(row: Book) {
+  addBook(row: Book) {
     this.books.set(row.id, row);
     const key = workKey(row.title, row.author);
     const same = this.works.get(key);
@@ -62,7 +62,7 @@ export class LibraryIndex {
     else this.works.set(key, [row]);
   }
 
-  private addEdition(bookId: string, isbn: string | null) {
+  addEdition(bookId: string, isbn: string | null) {
     if (!isbn) return;
     const key = isbnKey(isbn);
     this.isbns.set(key, (this.isbns.get(key) ?? new Set()).add(bookId));
@@ -233,9 +233,24 @@ export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: bool
   });
 }
 
-/** Decide again about one row, because the library changed after the preview. */
-export const proposeAgain = (incoming: Incoming, line: number, index: LibraryIndex, careful: boolean) =>
-  propose({ incoming, line, problem: null }, index, careful, new Map());
+/**
+ * Decide again about one row, because the library changed after the preview. Earlier rows that are still waiting can be
+ * joined, as in the preview.
+ */
+export function proposeAgain(
+  incoming: Incoming,
+  line: number,
+  index: LibraryIndex,
+  careful: boolean,
+  waiting: { line: number; incoming: Incoming }[],
+): Proposal {
+  const key = workKey(incoming.title, incoming.author);
+  const twin = waiting.find(
+    (row) => row.line < line && workKey(row.incoming.title, row.incoming.author) === key,
+  );
+  const earlier = new Map(twin ? [[`work:${key}`, { ...twin, problem: null }]] : []);
+  return propose({ incoming, line, problem: null }, index, careful, earlier);
+}
 
 /** Re-read a row after the reader picked the book it belongs to. Keeps the list so the pick can change. */
 export function proposeWithTarget(

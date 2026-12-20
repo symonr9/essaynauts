@@ -110,8 +110,10 @@ export async function changeNote(app: App, id: string, input: z.output<typeof no
     const { baseRevision, books, ...changes } = input;
     if (current.revision !== baseRevision) throw stale();
     const next = { ...current, ...changes, revision: current.revision + 1, updatedAt: app.timestamp() };
-    if (next.bookId !== current.bookId && !changes.editionId) {
-      next.editionId = next.bookId ? findBook(app, tx, next.bookId).preferredEditionId : null;
+    if (!changes.editionId) {
+      // The same book keeps its edition. Another book starts with the edition at hand.
+      const kept = next.bookId === current.bookId ? current.editionId : null;
+      next.editionId = kept ?? (next.bookId ? findBook(app, tx, next.bookId).preferredEditionId : null);
     }
     check(app, tx, next);
     if (next.text !== current.text) {

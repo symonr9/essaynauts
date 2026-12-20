@@ -135,7 +135,7 @@ export async function previewImport(
       null,
     );
     // Only a file known to be at least as new as the last one may update anything without asking.
-    const careful = index.links.size > 0 && (!exportedOn || (newest !== null && exportedOn < newest));
+    const careful = index.books.size > 0 && (!exportedOn || (newest !== null && exportedOn < newest));
     const proposals = proposeAll(rows, index, careful);
     const present = new Set(rows.flatMap((row) => (row.incoming ? [row.incoming.sourceKey] : [])));
     const missing = [...index.links.values()].filter(
@@ -247,7 +247,7 @@ function summarize(db: Db, batch: Batch): ImportSummary {
         void shelf;
         return item;
       }),
-    selected: tally(eq(importRow.selected, true)),
+    selected: tally(and(eq(importRow.selected, true), batch.state === "preview" ? isPending : undefined)),
     undecided: questions.filter((row) => isUndecided(JSON.parse(row.proposal!), JSON.parse(row.choice!)))
       .length,
     pending: tally(isPending),
@@ -482,8 +482,8 @@ function saveLink(
     exportedOn: batch.exportedOn,
     updatedAt: app.timestamp(),
   };
-  // An older file never hides that a newer one was used.
-  const newest = sql`nullif(max(coalesce(${importLink.exportedOn}, ''), ${batch.exportedOn ?? ""}), '')`;
+  // An older file never hides that a newer one was used. Nobody knows how new an undated file is, so its date stays open.
+  const newest = batch.exportedOn && sql`max(coalesce(${importLink.exportedOn}, ''), ${batch.exportedOn})`;
   tx.insert(importLink)
     .values({ ...values, id: randomUUID(), ownerId: app.ownerId, sourceKey: incoming.sourceKey })
     .onConflictDoUpdate({
@@ -530,6 +530,9 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     };
     const { isbn, binding, publisher, year, pages } = incoming;
     const added = insertBook(app, tx, values, { isbn, binding, publisher, year, pages }, "import");
+    // Later rows of this group must find the book too.
+    index.addBook(tx.select().from(book).where(eq(book.id, added.bookId)).get()!);
+    index.addEdition(added.bookId, isbn);
     const { title, author, status, rating, finishedOn } = incoming;
     const { readCount } = incoming;
     const applied = Object.fromEntries(
@@ -617,7 +620,9 @@ export async function applyImport(
       .limit(limit)
       .all();
     const index = new LibraryIndex(app, tx);
-    for (const stored of rows) {
+    for (const { id: rowId } of rows) {
+      // Applying an earlier row can update this one, so read it as it is now.
+      const stored = tx.select().from(importRow).where(eq(importRow.id, rowId)).get()!;
       const outcome = applyRow(app, tx, batch, present(stored), stored, index);
       tx.update(importRow)
         .set({ ...outcome, selected: outcome.result !== "conflict", resultAt: app.timestamp() })
@@ -629,6 +634,19 @@ export async function applyImport(
     if (!pending) {
       // Show what changed in the meantime. These rows need a fresh approval.
       const fresh = new LibraryIndex(app, tx);
+      const waiting = tx
+        .select()
+        .from(importRow)
+        .where(
+          and(
+            eq(importRow.batchId, id),
+            or(isNull(importRow.result), eq(importRow.result, "conflict")),
+            inArray(kindOf, APPLICABLE),
+          ),
+        )
+        .orderBy(asc(importRow.line))
+        .all()
+        .map((row) => ({ line: row.line, incoming: present(row).incoming! }));
       for (const stored of tx
         .select()
         .from(importRow)
@@ -639,7 +657,7 @@ export async function applyImport(
         const known = link?.bookId ?? stored.bookId;
         const proposal = known
           ? proposeFor(row.incoming!, fresh.books.get(known)!, fresh, batch.careful)
-          : proposeAgain(row.incoming!, row.line, fresh, batch.careful);
+          : proposeAgain(row.incoming!, row.line, fresh, batch.careful, waiting);
         const settled = !APPLICABLE.includes(proposal.kind);
         if (!settled) conflicts++;
         tx.update(importRow)

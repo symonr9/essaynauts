@@ -199,7 +199,9 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           )}
         </article>
       )}
-      {!editing && note.kind === "quote" && <Highlights note={note} unplaced={unplaced} run={run} />}
+      {!editing && note.kind === "quote" && (
+        <Highlights note={note} unplaced={unplaced} run={run} error={error} />
+      )}
       {!editing && (
         <div className="grid">
           <section className="stack-tight" aria-label="Books">
@@ -232,7 +234,14 @@ function Detail({ note, onChange, onReload }: DetailProps) {
               <p className="small quiet">No essay uses this yet.</p>
             )}
           </section>
-          <TagEditor key={note.id} kind="notes" id={note.id} tags={note.tags} readOnly={note.trashed} />
+          <TagEditor
+            key={note.id}
+            kind="notes"
+            id={note.id}
+            tags={note.tags}
+            readOnly={note.trashed}
+            onChange={(tags) => onChange({ ...note, tags })}
+          />
         </div>
       )}
       <Dialog title="Move to Trash" open={trashing} onClose={() => setTrashing(false)}>
@@ -287,7 +296,7 @@ interface HighlightsProps {
 
 const refuse = (event: Event) => event.preventDefault();
 
-function Highlights({ note, unplaced, run }: HighlightsProps) {
+function Highlights({ note, unplaced, run, error }: HighlightsProps & { error: string | null }) {
   /** What the next selection is for: a new highlight, or an existing one that needs a place. */
   const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
   const draft = useDraft(`highlight:new:${note.id}`, { comment: "" });
@@ -298,8 +307,12 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
   const open = (target: "new" | Highlight) => {
     setSelecting(target);
     setMissing(false);
+    setTried(false);
   };
+  const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
   const confirm = async () => {
+    if (busy) return;
     const { selectionStart: start, selectionEnd: end } = passage.current!;
     if (!note.text.slice(start, end).trim()) {
       setMissing(true);
@@ -307,6 +320,7 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
       return;
     }
     const place = { revision: note.revision, start, end };
+    setBusy(true);
     const saved =
       selecting === "new"
         ? await run(
@@ -317,8 +331,10 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
             () => api<Note>("PATCH", `/highlights/${(selecting as Highlight).id}`, { place }),
             "Highlight placed.",
           );
+    setBusy(false);
+    setTried(true);
     if (!saved) return;
-    if (selecting === "new") draft.clear();
+    if (selecting === "new") draft.clear({ comment });
     setSelecting(null);
   };
   return (
@@ -430,8 +446,9 @@ function Highlights({ note, unplaced, run }: HighlightsProps) {
               )}
             </Field>
           )}
+          {tried && error && <Message tone="bad">{error}</Message>}
           <div className="row">
-            <Button type="submit" kind="primary">
+            <Button type="submit" kind="primary" busy={busy}>
               {selecting === "new" ? "Save highlight" : "Use these words"}
             </Button>
             <Button

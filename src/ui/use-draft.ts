@@ -91,8 +91,10 @@ export function useDraft<T extends object>(key: string, saved: T): Draft<T> {
     clear: (sent) => {
       const held = drafts.get(key)?.changed ?? {};
       const typed = sent as Record<string, unknown> | undefined;
-      const left = typed ? Object.keys(held).filter((name) => !same(held[name], typed[name])) : [];
-      const next = { changed: pick(held, left), began: {} };
+      // A field typed back to the value it had before this save is not held, but it differs from what was sent.
+      const now: Record<string, unknown> = { ...stored, ...held };
+      const left = typed ? Object.keys(typed).filter((name) => !same(now[name], typed[name])) : [];
+      const next = { changed: pick(now, left), began: {} };
       if (left.length) drafts.set(key, next);
       else drafts.delete(key);
       watch();

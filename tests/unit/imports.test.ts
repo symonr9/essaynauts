@@ -492,6 +492,59 @@ describe("1C review: answers, dates and hostile files", () => {
     expect(only().rating).toBe(4);
   });
 
+  it("asks after an undated file, and when a first file has no date", async () => {
+    const mine: Book = await ok("POST", "/books", { title: "The Orchard Gate", author: "A. Vale" });
+    const first = await preview(csv({ id: 1, rating: 4 }), null);
+    expect(first).toMatchObject({ careful: true, kinds: { conflict: 1 } });
+    expect((await ok("GET", `/books/${mine.id}`)).rating).toBeNull();
+    await importAll(csv({ id: 1, rating: 3 }), "2026-01-01");
+    const undated = await preview(csv({ id: 1, rating: 4 }), null);
+    await apply(await choose(undated, { all: "use" }));
+    expect(only().rating).toBe(4);
+    expect((await preview(csv({ id: 1, rating: 3 }), "2026-02-01")).kinds).toEqual({ conflict: 1 });
+  });
+
+  it("keeps asking about a row whose earlier row was left out, and adds one book", async () => {
+    let batch = await preview(csv({ id: 1 }, { id: 2, isbn: "9780000000002" }));
+    batch = await choose(batch, {
+      rows: [
+        { line: 3, selected: true, target: { line: 2 } },
+        { line: 2, selected: false },
+      ],
+    });
+    batch = await apply(batch);
+    expect(batch).toMatchObject({ state: "preview", conflicts: 1 });
+    expect((await rowsOf(batch))[1]!.proposal).toMatchObject({
+      kind: "choose",
+      candidates: [{ in: "file", line: 2 }],
+    });
+    batch = await choose(batch, {
+      rows: [
+        { line: 2, selected: true },
+        { line: 3, selected: true, target: { line: 2 } },
+      ],
+    });
+    expect(await apply(batch)).toMatchObject({ state: "applied", applied: 2 });
+    expect(books()).toHaveLength(1);
+  });
+
+  it("does not stop a row that agrees because another row of its book changed it", async () => {
+    let batch = await preview(
+      csv({ id: 1, shelf: "to-read" }, { id: 2, shelf: "to-read", isbn: "9780000000002" }),
+    );
+    batch = await choose(batch, {
+      shelves: onShelves(batch, "to-read"),
+      rows: [{ line: 3, target: { line: 2 } }],
+    });
+    await apply(batch);
+    const next = await preview(
+      csv({ id: 1, rating: 4, shelf: "to-read" }, { id: 3, shelf: "to-read", isbn: "9780000000002" }),
+      "2026-02-01",
+    );
+    const all = await choose(next, { shelves: onShelves(next, "to-read") });
+    expect(await apply(all)).toMatchObject({ state: "applied", conflicts: 0 });
+  });
+
   it("reuses one edition for two entries with the same ISBN, and shows it once", async () => {
     let batch = await preview(csv({ id: 1, isbn: "9780000000002" }, { id: 2, isbn: "9780000000002" }));
     batch = await choose(batch, { rows: [{ line: 3, target: { line: 2 } }] });

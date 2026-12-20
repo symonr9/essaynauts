@@ -357,6 +357,30 @@ test("Words typed while a save runs stay, and a closed dialog keeps its text", a
   await expect(reflection).toHaveValue("First and later");
 });
 
+test("A field set back to its old value while it saves stays set back", async ({ server, page }) => {
+  await openReady(server, page, "/library");
+  await page.getByRole("button", { name: "Add a book" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
+  await dialog.getByRole("button", { name: "Add book" }).click();
+  await page.getByRole("tab", { name: "Your reading" }).click();
+  let send = () => {};
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await page.route("**/api/books/*", async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    await route.continue();
+  });
+  const reflection = page.getByLabel("Your reflection");
+  await reflection.fill("A mistake");
+  const sent = page.waitForRequest((request) => request.method() === "PATCH");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await sent;
+  await reflection.fill("");
+  send();
+  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await expect(reflection).toHaveValue("");
+});
+
 test("LIB-03: deleting a tag asks first, and a list keeps its filters when the reader returns", async ({
   server,
   page,

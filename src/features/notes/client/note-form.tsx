@@ -79,6 +79,10 @@ const TEXT_LABEL: Record<NoteKind, string> = {
   link: "Words from the page",
 };
 
+/** Choosing the same book again, or returning to the saved one, keeps its edition. */
+const editionFor = (bookId: string | undefined, ...known: NoteValues[]) =>
+  known.find((item) => item.editionId && item.source?.id === bookId)?.editionId ?? "";
+
 interface NoteFormProps {
   /** Keeps unsaved text apart for each Note. */
   draftKey: string;
@@ -308,7 +312,11 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         picked={picking === "source" ? (value.source ? [value.source] : []) : value.books}
         onClose={() => setPicking(null)}
         onPick={(books) =>
-          set(picking === "source" ? { source: books[0] ?? null, editionId: "" } : { books })
+          set(
+            picking === "source"
+              ? { source: books[0] ?? null, editionId: editionFor(books[0]?.id, value, initial) }
+              : { books },
+          )
         }
       />
     </>

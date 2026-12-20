@@ -187,6 +187,16 @@ describe("1C review: changes made in another tab", () => {
     expect((await browse("POST", `/essays/${id}/citations`, { ...words, label: "b" })).status).toBe(409);
   });
 
+  it("keeps the edition of a Quote when its book is chosen again", async () => {
+    const item = await addBook({ edition: { binding: "Paperback" } });
+    const quote = await ok("POST", "/notes", { kind: "quote", text: "Words.", bookId: item.id });
+    const more = await ok("POST", `/books/${item.id}/editions`, { binding: "Hardcover" });
+    await change(more, { preferredEditionId: more.editions[1]!.id });
+    const body = { baseRevision: 1, bookId: item.id, editionId: null };
+    const again = await ok("PATCH", `/notes/${quote.id}`, body);
+    expect(again.edition).toEqual({ id: quote.edition.id, label: "Paperback" });
+  });
+
   it("refuses thoughts and edition details based on an older version", async () => {
     const item = await addBook();
     const quote = await addNote({ kind: "quote", text: "The gate" });
