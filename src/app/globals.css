@@ -408,6 +408,73 @@
       color: var(--quiet);
     }
   }
+  .badge-remove {
+    min-inline-size: 1.5rem;
+    min-block-size: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+    &:hover {
+      background: var(--raised);
+    }
+  }
+  .row-end {
+    align-items: end;
+    & > .field {
+      flex: 1 1 10rem;
+    }
+  }
+  .filters {
+    display: grid;
+    gap: var(--gap-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    align-items: end;
+    & > .row {
+      grid-column: 1 / -1;
+    }
+  }
+  .prose {
+    max-inline-size: 42rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .clamp {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+  }
+  .stars {
+    color: var(--warn);
+    letter-spacing: 0.1em;
+  }
+  .button-wide {
+    inline-size: 100%;
+    justify-content: start;
+    text-align: start;
+  }
+  mark {
+    border-block-end: 2px solid var(--accent);
+    background: var(--selected);
+    color: inherit;
+  }
+  progress {
+    inline-size: 100%;
+    accent-color: var(--accent);
+  }
+  summary {
+    min-block-size: 1.5rem;
+    cursor: pointer;
+  }
+  input:is([type="checkbox"], [type="radio"]) {
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+    accent-color: var(--accent);
+  }
   .empty {
     display: grid;
     justify-items: center;
@@ -659,6 +726,19 @@
     gap: var(--gap-4);
     grid-template-columns: minmax(0, 1fr);
   }
+  .essay-books[open] > summary {
+    margin-block-end: var(--gap-2);
+  }
+  .note-card {
+    block-size: 100%;
+  }
+  .quote-text {
+    font-size: var(--text-large);
+  }
+  .note-text {
+    font-size: 1.05rem;
+    min-block-size: 10rem;
+  }
   .essay-title {
     inline-size: 100%;
     padding: var(--gap-2);
@@ -841,7 +921,7 @@
     & .shell {
       grid-template-columns: minmax(0, 1fr);
     }
-    & :is(.rail, .topbar, .essay-sidebar, .essay-back) {
+    & :is(.rail, .topbar, .essay-sidebar, .essay-back, .essay-books) {
       display: none;
     }
     & .essay-layout {

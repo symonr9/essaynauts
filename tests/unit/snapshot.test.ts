@@ -12,6 +12,7 @@ import { Sessions } from "@/server/platform/session";
 import { cloneLibrary } from "@/server/snapshot/clone";
 import {
   browserFor,
+  FakeClock,
   openTestApp,
   removeTemporaryRoots,
   LAUNCHER_KEY,
@@ -47,7 +48,7 @@ function openSnapshot(root: string) {
     recovery: path.join(root, "recovery"),
   });
   const profile = { ...openProfile("test", { ESSAYNAUTS_TEST_ROOT: temporaryRoot() }), id };
-  return new App(profile, library, new Sessions(LAUNCHER_KEY, id));
+  return new App(profile, library, new Sessions(LAUNCHER_KEY, id), new FakeClock());
 }
 
 describe("LOCAL-04 private snapshot", () => {
@@ -125,6 +126,41 @@ describe("LOCAL-04 private snapshot with writing", () => {
     expect((await write(inCopy, 2, "Copy only")).status).toBe(200);
     expect((await inOriginal("GET", `/essays/${id}`)).body).toEqual(before);
     expect((await inOriginal("GET", "/images/gate-00000000.png")).status).toBe(200);
+    copy.close();
+    original.close();
+  });
+});
+
+describe("LOCAL-04 private snapshot with a library", () => {
+  it("copies books, highlights, tags, discoveries and an open import, then keeps edits separate", async () => {
+    const app = openTestApp();
+    await seed(app);
+    const browse = browserFor(app);
+    const noteId = fixtureId("quote");
+    const place = { revision: 1, start: 7, end: 15 };
+    expect((await browse("POST", `/notes/${noteId}/highlights`, place)).status).toBe(200);
+    await browse("POST", `/tagged/notes/${noteId}`, { name: "silence" });
+    const bookId = fixtureId("book");
+    await browse("PATCH", `/books/${bookId}`, { baseRevision: 1, status: "finished", rating: 4 });
+    const csv = "Book Id,Title,Author,Exclusive Shelf\n7,Harbor,R. Moss,read\n";
+    expect((await browse("POST", "/imports", new TextEncoder().encode(csv))).status).toBe(200);
+    const paths = [`/books/${bookId}`, `/notes/${noteId}`, "/tags", "/imports/current", "/discoveries"];
+    const read = async (from: typeof browse) =>
+      Promise.all(paths.map(async (url) => (await from("GET", url)).body));
+    const before = await read(browse);
+    app.close();
+
+    const destination = path.join(temporaryRoot(), "snapshot");
+    await cloneLibrary({ source: app.root, destination, replace: false });
+    const copy = openSnapshot(destination);
+    const original = openTestApp(app.root);
+    const [inCopy, inOriginal] = [browserFor(copy), browserFor(original)];
+    expect(await read(inCopy)).toEqual(before);
+    const { id, generation } = before[3].current;
+    expect((await inCopy("POST", `/imports/${id}/apply`, { generation })).body.applied).toBe(1);
+    expect((await inCopy("POST", `/notes/${noteId}/trash`)).status).toBe(200);
+    expect(await read(inOriginal)).toEqual(before);
+    expect((await inOriginal("GET", "/books")).body.books).toHaveLength(1);
     copy.close();
     original.close();
   });

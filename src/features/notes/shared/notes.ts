@@ -12,8 +12,11 @@ export const kindLabel = (kind: NoteKind) => KINDS.find((option) => option.value
 
 const id = z.string().min(1).max(64);
 const short = z.string().trim().max(200);
-/** Exact source words are kept as they were typed, including spaces and line breaks. */
-const words = z.string().max(500_000);
+/** Exact source words are kept as typed. Line breaks use one form, as browsers do, so highlights stay in place. */
+const words = z
+  .string()
+  .max(500_000)
+  .transform((text) => text.replace(/\r\n?/g, "\n"));
 
 const isWebAddress = (value: string) => {
   try {

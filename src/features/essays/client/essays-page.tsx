@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Message, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -115,10 +116,11 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 }
 
 function EssayList({ view }: { view: EssayView }) {
+  const [tag, setTag] = useState("");
   const [after, setAfter] = useState<string[]>([]);
   const cursor = after.at(-1);
   const page = useResource<EssayPage>(
-    `/essays?view=${view}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
+    `/essays?view=${view}${tag ? `&tag=${tag}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
   );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -167,12 +169,27 @@ function EssayList({ view }: { view: EssayView }) {
     <>
       {error && <Message tone="bad">{error}</Message>}
       {notice && <Message tone="good">{notice}</Message>}
+      {view !== "trash" && (
+        <div className="filters">
+          <TagSelect
+            value={tag}
+            onChange={(next) => {
+              setTag(next);
+              setAfter([]);
+            }}
+          />
+        </div>
+      )}
       <Loaded resource={page} what="essays">
         {({ essays, next }) => (
           <div ref={list} tabIndex={-1} className="stack focus-target">
             {essays.length === 0 && (
               <p className="empty quiet">
-                {after.length ? "Nothing is left on this page. Choose Newer to go back." : EMPTY[view]}
+                {after.length
+                  ? "Nothing is left on this page. Choose Newer to go back."
+                  : tag
+                    ? "No essay here has that tag."
+                    : EMPTY[view]}
               </p>
             )}
             {view === "trash" && essays.length > 0 && (
@@ -307,15 +324,19 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
   );
 }
 
-/** Opens a blank essay at once. Used by the tray, the tour and the New essay button. */
+/** Opens an essay at once, blank or linked to the book or Note in the address. */
 export function NewEssay() {
   const router = useRouter();
+  const search = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const start = async () => {
     setError(null);
     try {
-      const essay = await api<Essay>("POST", "/essays", {});
+      const essay = await api<Essay>("POST", "/essays", {
+        books: search.getAll("book"),
+        noteId: search.get("note"),
+      });
       router.replace(`/essays/${essay.id}`);
     } catch (reason) {
       setError(messageOf(reason));

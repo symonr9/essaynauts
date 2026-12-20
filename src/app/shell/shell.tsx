@@ -18,6 +18,8 @@ interface Destination {
 /** List a destination only once it works. */
 const DESTINATIONS: Destination[] = [
   { href: "/", label: "Home", icon: "home" },
+  { href: "/library", label: "Library", icon: "library" },
+  { href: "/notes", label: "Notes", icon: "quote" },
   { href: "/essays", label: "Essays", icon: "essay" },
 ];
 const SETTINGS: Destination = { href: "/settings", label: "Settings", icon: "settings" };

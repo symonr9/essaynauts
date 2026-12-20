@@ -1,0 +1,199 @@
+"use client";
+
+import { useState } from "react";
+import { api, messageOf } from "@/ui/api";
+import { Button, Field } from "@/ui/controls";
+import { useResource } from "@/ui/use-resource";
+import type { Tag, Tagged } from "../shared/library";
+
+export type TagList = { tags: (Tag & { uses: number })[] };
+
+interface TagEditorProps {
+  kind: Tagged;
+  id: string;
+  tags: Tag[];
+  readOnly?: boolean;
+  onChange?: (tags: Tag[]) => void;
+}
+
+/** Add and remove tags on one item. Each change saves at once. */
+export function TagEditor({ kind, id, tags: initial, readOnly, onChange }: TagEditorProps) {
+  const [tags, setTags] = useState(initial);
+  const [name, setName] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const known = useResource<TagList>("/tags");
+  const change = async (work: Promise<{ tags: Tag[] }>, done: string) => {
+    setError(null);
+    try {
+      const next = (await work).tags;
+      setTags(next);
+      onChange?.(next);
+      setStatus(done);
+      return true;
+    } catch (reason) {
+      setError(messageOf(reason));
+      return false;
+    }
+  };
+  return (
+    <section className="stack-tight" aria-label="Tags">
+      <h2 className="small">Tags</h2>
+      {tags.length > 0 ? (
+        <ul className="row">
+          {tags.map((tag) => (
+            <li key={tag.id} className="badge">
+              {tag.name}
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="badge-remove"
+                  aria-label={`Remove tag ${tag.name}`}
+                  onClick={(event) => {
+                    const input = event.currentTarget.closest("section")?.querySelector("input");
+                    void change(
+                      api("DELETE", `/tagged/${kind}/${id}/${tag.id}`),
+                      `Removed ${tag.name}. It stays on your other items.`,
+                    ).then((ok) => ok && input?.focus());
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        readOnly && <p className="small quiet">No tags.</p>
+      )}
+      {!readOnly && (
+        <form
+          className="row row-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!name.trim()) return;
+            void change(api("POST", `/tagged/${kind}/${id}`, { name }), `Added ${name.trim()}.`).then(
+              (ok) => ok && setName(""),
+            );
+          }}
+        >
+          <Field label="Add a tag" error={error}>
+            {(control) => (
+              <input
+                {...control}
+                list={`tags-${id}`}
+                value={name}
+                maxLength={60}
+                autoComplete="off"
+                onChange={(event) => setName(event.target.value)}
+              />
+            )}
+          </Field>
+          <datalist id={`tags-${id}`}>
+            {known.data?.tags.map((tag) => (
+              <option key={tag.id} value={tag.name} />
+            ))}
+          </datalist>
+          <Button type="submit">Add tag</Button>
+        </form>
+      )}
+      <p role="status" className="visually-hidden">
+        {status}
+      </p>
+    </section>
+  );
+}
+
+/** Choose one tag to filter a list by. */
+export function TagSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const known = useResource<TagList>("/tags");
+  return (
+    <Field label="Tag">
+      {(control) => (
+        <select {...control} value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">Any tag</option>
+          {known.data?.tags.map((tag) => (
+            <option key={tag.id} value={tag.id}>
+              {tag.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** Rename or delete tags everywhere at once. */
+export function TagManager() {
+  const known = useResource<TagList>("/tags");
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const run = async (work: Promise<unknown>, done: string) => {
+    setError(null);
+    try {
+      await work;
+      setStatus(done);
+      await known.reload();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  const tags = known.data?.tags ?? [];
+  return (
+    <div className="stack">
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+      <p role="status" className="small quiet">
+        {status ||
+          (tags.length
+            ? "Changes apply to every book, Note and essay with the tag."
+            : "You have no tags yet.")}
+      </p>
+      <ul className="stack-tight">
+        {tags.map((tag) => (
+          <li key={tag.id} className="card">
+            <form
+              className="row row-end"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const name = String(new FormData(event.currentTarget).get("name"));
+                void run(api("PATCH", `/tags/${tag.id}`, { name }), `Renamed to ${name.trim()}.`);
+              }}
+            >
+              <Field label={`Name, used ${tag.uses} ${tag.uses === 1 ? "time" : "times"}`}>
+                {(control) => (
+                  <input
+                    {...control}
+                    name="name"
+                    defaultValue={tag.name}
+                    maxLength={60}
+                    required
+                    autoComplete="off"
+                  />
+                )}
+              </Field>
+              <Button type="submit" aria-label={`Rename ${tag.name}`}>
+                Rename
+              </Button>
+              <Button
+                kind="danger"
+                aria-label={`Delete tag ${tag.name}`}
+                onClick={() =>
+                  void run(
+                    api("DELETE", `/tags/${tag.id}`),
+                    `Deleted ${tag.name}. Everything it was on stays.`,
+                  )
+                }
+              >
+                Delete
+              </Button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

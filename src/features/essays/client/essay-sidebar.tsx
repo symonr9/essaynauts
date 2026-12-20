@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { TagEditor } from "@/features/library/client/tags";
 import { messageOf } from "@/ui/api";
-import { Button, Message, Tabs } from "@/ui/controls";
-import { Loaded } from "@/ui/loaded";
+import { Button, Field, Message, Tabs } from "@/ui/controls";
+import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
@@ -19,6 +20,7 @@ interface SidebarProps {
   findLoose: (quotes: QuoteItem[]) => LooseReference[];
   onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
+  onTags: (tags: Essay["tags"]) => void;
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
 }
 
@@ -64,6 +66,8 @@ type Attempt = (work: () => Promise<void>, done?: string) => Promise<void>;
 
 function Sources(props: SidebarProps & { attempt: Attempt }) {
   const { citations, readOnly, onCite, findLoose, onRelink, attempt } = props;
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const quotes = useResource<QuotePage>("/quotes");
   const loose = quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : [];
   return (
@@ -115,7 +119,29 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
       )}
       <section className="stack-tight" aria-label="Saved Quotes">
         <h2 className="small">Saved Quotes</h2>
-        <Loaded resource={quotes} what="Quotes">
+        <form
+          className="row row-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(search);
+          }}
+        >
+          <Field label="Find a Quote">
+            {(control) => (
+              <input
+                {...control}
+                type="search"
+                autoComplete="off"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            )}
+          </Field>
+          <Button type="submit" icon="search">
+            Search
+          </Button>
+        </form>
+        <Paged<QuotePage> path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
           {(data) =>
             data.quotes.length ? (
               <ul className="stack-tight">
@@ -125,6 +151,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                     <p className="small quiet">
                       {[quote.book?.title ?? quote.attribution, quote.place].filter(Boolean).join(", ") ||
                         "Source not recorded"}
+                      {quote.highlighted && " · Highlight"}
                     </p>
                     <div>
                       <Button
@@ -141,10 +168,12 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                 ))}
               </ul>
             ) : (
-              <p className="quiet">Quotes you save from your books appear here.</p>
+              <p className="quiet">
+                {query ? "No Quote matches that." : "Quotes you save from your books appear here."}
+              </p>
             )
           }
-        </Loaded>
+        </Paged>
       </section>
     </>
   );
@@ -229,6 +258,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
           )}
         </div>
       </section>
+      <TagEditor kind="essays" id={essay.id} tags={essay.tags} readOnly={readOnly} onChange={props.onTags} />
       <p className="small quiet">Last changed {new Date(essay.modifiedAt).toLocaleString()}</p>
     </>
   );

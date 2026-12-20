@@ -23,6 +23,7 @@ import { countWords, type DocNode, type EssayDocument, walk } from "../shared/do
 import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { asDoc, type Switched, switchMode, toMarkdown } from "../shared/markdown";
+import { EssayBooks } from "./essay-books";
 import { EssaySidebar } from "./essay-sidebar";
 import {
   claim,
@@ -278,8 +279,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     let ended = false;
     let timer: ReturnType<typeof setTimeout>;
     let turn = 0;
+    /** The page is going away. It is hidden only after that, and must not claim its turn again. */
+    let leaving = false;
     const report = async (): Promise<void> => {
       clearTimeout(timer);
+      if (leaving) return;
       const mine = ++turn;
       try {
         const answer = await api<Presence>("POST", `${path}/presence`, {
@@ -305,9 +309,19 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       if (saver.dirty) event.preventDefault();
     };
     const release = () => apiBeacon(`${path}/presence`, { tab: TAB, dirty: false, release: true });
+    const leave = () => {
+      leaving = true;
+      release();
+    };
+    const back = () => {
+      if (!leaving) return;
+      leaving = false;
+      void report();
+    };
     document.addEventListener("visibilitychange", hide);
     window.addEventListener("beforeunload", warn);
-    window.addEventListener("pagehide", release);
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", back);
     const unguard = guardLeaving(() => saver.flush());
     return () => {
       ended = true;
@@ -315,7 +329,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       unguard();
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("beforeunload", warn);
-      window.removeEventListener("pagehide", release);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", back);
       mounted.set(loaded.id, mounted.get(loaded.id)! - 1);
       // The visual editor is about to be destroyed. Keep its text where a late save will read it.
       text.document = current();
@@ -457,6 +472,15 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       end: quote.end,
     });
     citations.current = [...citations.current, citation];
+    if (quote.book) {
+      const cited = { ...quote.book, chosen: false, cited: true };
+      setEssay((before) => ({
+        ...before,
+        books: before.books.some((book) => book.id === cited.id)
+          ? before.books.map((book) => (book.id === cited.id ? { ...book, cited: true } : book))
+          : [...before.books, cited],
+      }));
+    }
     const { quote: block, entry } = citationBlocks(citation.text, citation.label, citation.source);
     insert(block, toMarkdown({ type: "doc", content: [block] }), entry);
   };
@@ -592,6 +616,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         )}
         {closing && <Message tone="warn">Essaynauts is closing. Open it again to keep writing.</Message>}
         {notice && <Message>{notice}</Message>}
+        <EssayBooks
+          essayId={essay.id}
+          books={essay.books}
+          startedFrom={essay.startedFrom}
+          readOnly={readOnly}
+          onChange={(books) => setEssay((before) => ({ ...before, books }))}
+        />
         <section className="panel essay-paper" aria-label="Essay">
           <input
             className="essay-title serif"
@@ -655,6 +686,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           findLoose={(quotes) => findLooseReferences(asDoc(current()), citations.current, quotes)}
           onRelink={relink}
           onChange={setup}
+          onTags={(tags) => setEssay((before) => ({ ...before, tags }))}
           onAction={act}
         />
       )}

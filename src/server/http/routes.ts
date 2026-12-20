@@ -6,6 +6,7 @@ import { noteRoutes } from "@/features/notes/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
 import { storageCheckRoutes } from "@/features/storage-check/server/storage-check";
 import type { Route } from "./api";
+import { unsavedRoutes } from "./unsaved";
 
 /** Every browser-facing operation. A route listed here always passes the session and origin checks. */
 export const routes: Route[] = [
@@ -15,4 +16,5 @@ export const routes: Route[] = [
   ...libraryRoutes,
   ...noteRoutes,
   ...importRoutes,
+  ...unsavedRoutes,
 ];

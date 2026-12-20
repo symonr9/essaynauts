@@ -98,9 +98,17 @@ export function Tour() {
             </Button>
           )}
           {last ? (
-            <Button icon="essay" onClick={() => void finish("/essays/new")}>
-              Start a blank essay
-            </Button>
+            <>
+              <Button icon="quote" onClick={() => void finish("/example")}>
+                Try an example
+              </Button>
+              <Button icon="library" onClick={() => void finish("/library/import")}>
+                Import my books
+              </Button>
+              <Button icon="essay" onClick={() => void finish("/essays/new")}>
+                Start a blank essay
+              </Button>
+            </>
           ) : (
             <Button kind="quiet" onClick={() => void finish()}>
               Skip the tour

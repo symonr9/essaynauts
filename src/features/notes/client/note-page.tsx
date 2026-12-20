@@ -1,0 +1,447 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { displayTitle } from "@/features/essays/shared/essays";
+import { bookLabel } from "@/features/library/client/book-picker";
+import { TagEditor } from "@/features/library/client/tags";
+import type { Book } from "@/features/library/shared/library";
+import { api, messageOf } from "@/ui/api";
+import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { Loaded } from "@/ui/loaded";
+import { useResource } from "@/ui/use-resource";
+import { type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
+import { sourceLine } from "./note-card";
+import { EMPTY_NOTE, NoteForm, noteValues } from "./note-form";
+
+export function NewNotePage() {
+  const router = useRouter();
+  const search = useSearchParams();
+  const bookId = search.get("book");
+  const kind = KINDS.find((option) => option.value === search.get("kind"))?.value ?? "thought";
+  const book = useResource<Book>(bookId ? `/books/${bookId}` : null);
+  const picked = book.data && { id: book.data.id, title: book.data.title, author: book.data.author };
+  const form = (
+    <NoteForm
+      draftKey={`note:new:${bookId ?? ""}:${kind}`}
+      initial={{
+        ...EMPTY_NOTE,
+        kind: kind satisfies NoteKind,
+        source: kind === "quote" && picked ? picked : null,
+        books: kind !== "quote" && picked ? [picked] : [],
+      }}
+      onSaved={(note) => router.replace(`/notes/${note.id}`)}
+    />
+  );
+  return (
+    <>
+      <p className="small">
+        {picked ? (
+          <Link href={`/library/${picked.id}`}>{picked.title}</Link>
+        ) : (
+          <Link href="/notes">Notes</Link>
+        )}
+      </p>
+      <h1>New Note</h1>
+      {bookId ? (
+        <Loaded resource={book} what="the book">
+          {() => form}
+        </Loaded>
+      ) : (
+        form
+      )}
+    </>
+  );
+}
+
+export function NotePageView({ id }: { id: string }) {
+  const resource = useResource<Note>(`/notes/${id}`);
+  return (
+    <>
+      <p className="small">
+        <Link href="/notes">Notes</Link>
+      </p>
+      <Loaded resource={resource} what="this Note">
+        {(note) => <Detail note={note} onChange={resource.set} onReload={resource.reload} />}
+      </Loaded>
+    </>
+  );
+}
+
+interface DetailProps {
+  note: Note;
+  onChange: (note: Note) => void;
+  onReload: () => Promise<void>;
+}
+
+function Detail({ note, onChange, onReload }: DetailProps) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [trashing, setTrashing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const edited = useRef(false);
+  useEffect(() => {
+    // The form that held focus is gone, so continue from the top of the Note.
+    if (edited.current && !editing) heading.current?.focus();
+    edited.current = editing;
+  }, [editing]);
+  const run = async (work: () => Promise<Note>, done: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      onChange(await work());
+      setNotice(done);
+      return true;
+    } catch (reason) {
+      setError(messageOf(reason));
+      return false;
+    }
+  };
+  const move = (name: "trash" | "restore", done: string) =>
+    run(() => api<Note>("POST", `/notes/${note.id}/${name}`), done);
+  const unplaced = note.highlights.filter((item) => item.unplaced).length;
+  return (
+    <>
+      <div className="row row-between">
+        <h1 ref={heading} tabIndex={-1}>
+          {kindLabel(note.kind)}
+        </h1>
+        {!editing && (
+          <div className="row">
+            {note.trashed ? (
+              <Button onClick={() => void move("restore", "This Note is restored.")}>Restore</Button>
+            ) : (
+              <>
+                <Button onClick={() => setEditing(true)}>Edit</Button>
+                <Link className="button" href={`/essays/new?note=${note.id}`}>
+                  Start an essay from this
+                </Link>
+                <Button onClick={() => setTrashing(true)}>Move to Trash</Button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {note.trashed && <Message tone="warn">This Note is in Trash.</Message>}
+      {notice && <Message tone="good">{notice}</Message>}
+      {error && <Message tone="bad">{error}</Message>}
+      {editing ? (
+        <NoteForm
+          draftKey={`note:${note.id}`}
+          initial={noteValues(note)}
+          note={note}
+          onSaved={(next) => {
+            onChange(next);
+            setEditing(false);
+            const moved = next.highlights.some((item) => item.unplaced);
+            setNotice(
+              moved ? "Saved on this device. Some highlights need a new place." : "Saved on this device.",
+            );
+          }}
+          onCancel={() => setEditing(false)}
+          onReload={onReload}
+        />
+      ) : (
+        <article className="panel stack" aria-label={kindLabel(note.kind)}>
+          {note.kind === "link" && (
+            <p>
+              <a href={note.url!} target="_blank" rel="noreferrer">
+                {note.url}
+              </a>{" "}
+              <span className="small quiet">Opens a website</span>
+            </p>
+          )}
+          {note.text &&
+            (note.kind === "quote" ? (
+              <blockquote className="serif prose quote-text" dir="auto">
+                <Marked text={note.text} highlights={note.highlights.filter((item) => !item.unplaced)} />
+              </blockquote>
+            ) : (
+              <p className="prose" dir="auto">
+                {note.text}
+              </p>
+            ))}
+          <p className="small quiet">
+            {[
+              sourceLine(note),
+              note.edition?.label,
+              note.happenedOn && `Happened ${note.happenedOn}`,
+              `Recorded ${new Date(note.createdAt).toLocaleDateString()}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {note.commentary && (
+            <section className="stack-tight" aria-label="Your thoughts">
+              <h2 className="small">Your thoughts</h2>
+              <p className="prose" dir="auto">
+                {note.commentary}
+              </p>
+            </section>
+          )}
+        </article>
+      )}
+      {!editing && note.kind === "quote" && <Highlights note={note} unplaced={unplaced} run={run} />}
+      {!editing && (
+        <div className="grid">
+          <section className="stack-tight" aria-label="Books">
+            <h2 className="small">Books</h2>
+            {note.source || note.books.length ? (
+              <ul className="stack-tight">
+                {[...(note.source ? [note.source] : []), ...note.books].map((book, index) => (
+                  <li key={`${book.id}-${index}`}>
+                    <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
+                    {index === 0 && note.source && <span className="small quiet"> Source</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small quiet">Not linked to a book.</p>
+            )}
+          </section>
+          <section className="stack-tight" aria-label="Essays">
+            <h2 className="small">Essays</h2>
+            {note.essays.length ? (
+              <ul className="stack-tight">
+                {note.essays.map((essay) => (
+                  <li key={essay.id}>
+                    <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
+                    <span className="small quiet"> {essay.cites ? "Cites this" : "Began here"}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small quiet">No essay uses this yet.</p>
+            )}
+          </section>
+          <TagEditor key={note.id} kind="notes" id={note.id} tags={note.tags} readOnly={note.trashed} />
+        </div>
+      )}
+      <Dialog title="Move to Trash" open={trashing} onClose={() => setTrashing(false)}>
+        <p>You can restore this Note from Trash. Its tags, highlights and links stay with it.</p>
+        {note.essays.length > 0 && (
+          <p>
+            {note.essays.filter((essay) => essay.cites).length > 0
+              ? "Essays keep the words they already cite."
+              : "Essays that began here are not changed."}
+          </p>
+        )}
+        <div className="row">
+          <Button
+            kind="primary"
+            onClick={() =>
+              void move("trash", "").then((ok) => {
+                setTrashing(false);
+                if (ok) router.push("/notes");
+              })
+            }
+          >
+            Move to Trash
+          </Button>
+          <Button onClick={() => setTrashing(false)}>Cancel</Button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+/** Show a passage with its highlighted words marked. Overlapping highlights join into one mark. */
+export function Marked({ text, highlights }: { text: string; highlights: Highlight[] }) {
+  const edges = [...new Set([0, text.length, ...highlights.flatMap((item) => [item.start, item.end])])].sort(
+    (a, b) => a - b,
+  );
+  const parts: { text: string; marked: boolean }[] = [];
+  for (const [index, start] of edges.slice(0, -1).entries()) {
+    const marked = highlights.some((item) => item.start <= start && item.end > start);
+    const part = text.slice(start, edges[index + 1]);
+    const last = parts.at(-1);
+    if (last?.marked === marked) last.text += part;
+    else parts.push({ text: part, marked });
+  }
+  return parts.map((part, index) => (part.marked ? <mark key={index}>{part.text}</mark> : part.text));
+}
+
+interface HighlightsProps {
+  note: Note;
+  unplaced: number;
+  run: (work: () => Promise<Note>, done: string) => Promise<boolean>;
+}
+
+function Highlights({ note, unplaced, run }: HighlightsProps) {
+  /** What the next selection is for: a new highlight, or an existing one that needs a place. */
+  const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
+  const [comment, setComment] = useState("");
+  const [missing, setMissing] = useState(false);
+  const passage = useRef<HTMLTextAreaElement>(null);
+  const open = (target: "new" | Highlight) => {
+    setSelecting(target);
+    setComment("");
+    setMissing(false);
+  };
+  const confirm = async () => {
+    const { selectionStart: start, selectionEnd: end } = passage.current!;
+    if (!note.text.slice(start, end).trim()) {
+      setMissing(true);
+      passage.current!.focus();
+      return;
+    }
+    const place = { revision: note.revision, start, end };
+    const saved =
+      selecting === "new"
+        ? await run(
+            () => api<Note>("POST", `/notes/${note.id}/highlights`, { ...place, comment }),
+            "Highlight saved. You can find and cite it on its own.",
+          )
+        : await run(
+            () => api<Note>("PATCH", `/highlights/${(selecting as Highlight).id}`, { place }),
+            "Highlight placed.",
+          );
+    if (saved) setSelecting(null);
+  };
+  return (
+    <section className="stack" aria-labelledby="highlights-title">
+      <div className="row row-between">
+        <h2 id="highlights-title">Highlights</h2>
+        {!note.trashed && (
+          <Button icon="plus" onClick={() => open("new")}>
+            Highlight words
+          </Button>
+        )}
+      </div>
+      {unplaced > 0 && (
+        <Message tone="warn">
+          {unplaced === 1 ? "One highlight needs" : `${unplaced} highlights need`} a new place, because the
+          Quote changed. Until then it cannot be found or cited.
+        </Message>
+      )}
+      {note.highlights.length ? (
+        <ul className="stack-tight">
+          {note.highlights.map((item) => (
+            <li key={item.id} className="card">
+              <blockquote className="serif prose">{item.text}</blockquote>
+              <HighlightComment key={item.comment} item={item} readOnly={note.trashed} run={run} />
+              {!note.trashed && (
+                <div className="row">
+                  {item.unplaced && (
+                    <Button
+                      kind="primary"
+                      aria-label={`Choose the place of: ${item.text}`}
+                      onClick={() => open(item)}
+                    >
+                      Choose its place
+                    </Button>
+                  )}
+                  <Button
+                    aria-label={`Remove highlight: ${item.text}`}
+                    onClick={() =>
+                      void run(
+                        () => api<Note>("DELETE", `/highlights/${item.id}`),
+                        "Highlight removed. The Quote is unchanged.",
+                      )
+                    }
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="small quiet">Mark a sentence or phrase to find and cite it on its own.</p>
+      )}
+      <Dialog
+        title={selecting === "new" ? "Highlight words" : "Choose the new place"}
+        open={selecting !== null}
+        onClose={() => setSelecting(null)}
+        wide
+      >
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void confirm();
+          }}
+        >
+          {selecting !== null && selecting !== "new" && (
+            <p>
+              It was: <q>{selecting.text}</q>
+            </p>
+          )}
+          <Field
+            label="Select the words"
+            hint="Drag across the words, or use Shift with the arrow keys."
+            error={missing ? "Select some words first." : null}
+          >
+            {(control) => (
+              <textarea
+                {...control}
+                ref={passage}
+                className="serif note-text"
+                dir="auto"
+                readOnly
+                value={note.text}
+                onSelect={() => setMissing(false)}
+              />
+            )}
+          </Field>
+          {selecting === "new" && (
+            <Field label="Your thoughts about it">
+              {(control) => (
+                <textarea
+                  {...control}
+                  dir="auto"
+                  maxLength={50_000}
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                />
+              )}
+            </Field>
+          )}
+          <div className="row">
+            <Button type="submit" kind="primary">
+              {selecting === "new" ? "Save highlight" : "Use these words"}
+            </Button>
+            <Button onClick={() => setSelecting(null)}>Cancel</Button>
+          </div>
+        </form>
+      </Dialog>
+    </section>
+  );
+}
+
+function HighlightComment(props: { item: Highlight; readOnly: boolean; run: HighlightsProps["run"] }) {
+  const { item, readOnly, run } = props;
+  const [comment, setComment] = useState(item.comment);
+  if (readOnly) return item.comment ? <p className="small prose">{item.comment}</p> : null;
+  return (
+    <form
+      className="stack-tight"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(() => api<Note>("PATCH", `/highlights/${item.id}`, { comment }), "Saved on this device.");
+      }}
+    >
+      <Field label="Your thoughts about it">
+        {(control) => (
+          <textarea
+            {...control}
+            dir="auto"
+            rows={2}
+            maxLength={50_000}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+          />
+        )}
+      </Field>
+      {comment !== item.comment && (
+        <div>
+          <Button type="submit">Save thoughts</Button>
+        </div>
+      )}
+    </form>
+  );
+}
