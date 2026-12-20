@@ -1,0 +1,116 @@
+import { calendarDate, cleanIsbn, isIsbn, type Status } from "@/features/library/shared/library";
+import { CsvError, type CsvRow } from "./csv";
+import type { Incoming } from "./imports";
+
+const COLUMNS = {
+  id: "Book Id",
+  title: "Title",
+  author: "Author",
+  isbn: "ISBN",
+  isbn13: "ISBN13",
+  rating: "My Rating",
+  publisher: "Publisher",
+  binding: "Binding",
+  pages: "Number of Pages",
+  year: "Year Published",
+  dateRead: "Date Read",
+  shelf: "Exclusive Shelf",
+  readCount: "Read Count",
+} as const;
+type Column = keyof typeof COLUMNS;
+const REQUIRED: Column[] = ["title", "author"];
+
+const SHELF_STATUS: Record<string, Status> = {
+  read: "finished",
+  "currently-reading": "reading",
+  "to-read": "unread",
+};
+
+export class HeaderError extends Error {
+  constructor(readonly columns: string[]) {
+    super("columns");
+    this.name = "HeaderError";
+  }
+}
+
+export interface ParsedRow {
+  line: number;
+  incoming: Incoming | null;
+  /** Why a row cannot be used. Names the column and never repeats its text. */
+  problem: string | null;
+}
+
+const text = (value: string, limit: number) => value.trim().slice(0, limit) || null;
+
+function whole(value: string, min: number, max: number): number | null {
+  const number = Number(value.trim());
+  return value.trim() && Number.isInteger(number) && number >= min && number <= max ? number : null;
+}
+
+/** Goodreads wraps an ISBN as ="0441172717" so that spreadsheets keep its leading zeros. */
+function isbnOf(value: string): string | null {
+  const cleaned = cleanIsbn(value.replace(/^=?"?|"$/g, ""));
+  return isIsbn(cleaned) ? cleaned : null;
+}
+
+function dateOf(value: string): string | null {
+  const date = value.trim().replace(/\//g, "-");
+  return calendarDate.safeParse(date).success ? date : null;
+}
+
+/** Turn rows of a Goodreads export into values Essaynauts understands. Anything unclear stays unknown. */
+export function readGoodreads(rows: CsvRow[]): ParsedRow[] {
+  const header = rows[0]!.cells.map((cell) => cell.trim().toLowerCase());
+  const position = {} as Record<Column, number>;
+  for (const [column, name] of Object.entries(COLUMNS)) {
+    const wanted = name.toLowerCase();
+    position[column as Column] = header.indexOf(wanted);
+    if (header.indexOf(wanted) !== header.lastIndexOf(wanted)) throw new HeaderError([name]);
+  }
+  const absent = REQUIRED.filter((column) => position[column] === -1);
+  if (absent.length) throw new HeaderError(absent.map((column) => COLUMNS[column]));
+  if (rows.length === 1) throw new CsvError("empty");
+
+  return rows.slice(1).map(({ line, cells }) => {
+    if (cells.length !== header.length) {
+      return {
+        line,
+        incoming: null,
+        problem: "This row has a different number of columns from the first row.",
+      };
+    }
+    const cell = (column: Column) => (position[column] === -1 ? "" : cells[position[column]]!);
+    const title = text(cell("title"), 500);
+    if (!title) return { line, incoming: null, problem: "The Title column is empty." };
+    const author = text(cell("author"), 300) ?? "";
+    const id = cell("id").trim();
+    const isbns = [isbnOf(cell("isbn13")), isbnOf(cell("isbn"))].filter((isbn) => isbn !== null);
+    const shelf = text(cell("shelf"), 200);
+    const key = /^\d{1,20}$/.test(id)
+      ? `id:${id}`
+      : isbns.length
+        ? `isbn:${isbns[0]}`
+        : `title:${title.toLowerCase()}|${author.toLowerCase()}`;
+    return {
+      line,
+      problem: null,
+      incoming: {
+        sourceKey: key,
+        title,
+        author,
+        shelf,
+        status: shelf ? (SHELF_STATUS[shelf] ?? null) : null,
+        // Goodreads writes 0 for a book without a rating.
+        rating: whole(cell("rating"), 1, 5),
+        finishedOn: dateOf(cell("dateRead")),
+        readCount: whole(cell("readCount"), 1, 999),
+        isbn: isbns[0] ?? null,
+        otherIsbn: isbns[1] ?? null,
+        binding: text(cell("binding"), 100),
+        publisher: text(cell("publisher"), 200),
+        year: whole(cell("year"), 1, 9999),
+        pages: whole(cell("pages"), 1, 100_000),
+      },
+    };
+  });
+}

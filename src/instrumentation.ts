@@ -5,7 +5,9 @@ export async function register() {
     const startup = getStartup();
     if (startup.status !== "ready") return;
     const { tidyImages } = await import("./features/essays/server/images");
+    const { expireImports } = await import("./features/imports/server/imports");
     // This is cleanup only. If it fails, the library still opens and the next start tries again.
     await tidyImages(startup.app).catch(() => {});
+    await expireImports(startup.app).catch(() => {});
   }
 }

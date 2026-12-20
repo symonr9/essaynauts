@@ -1,5 +1,6 @@
 import "server-only";
 import { essayRoutes } from "@/features/essays/server/routes";
+import { importRoutes } from "@/features/imports/server/routes";
 import { libraryRoutes } from "@/features/library/server/routes";
 import { noteRoutes } from "@/features/notes/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
@@ -13,4 +14,5 @@ export const routes: Route[] = [
   ...essayRoutes,
   ...libraryRoutes,
   ...noteRoutes,
+  ...importRoutes,
 ];
