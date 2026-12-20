@@ -24,7 +24,16 @@ const spellings = [here.replaceAll("\\", "\\\\"), here, here.replaceAll("\\", "/
 for (const entry of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || entry.name.endsWith(".node")) continue;
   const file = path.join(entry.parentPath, entry.name);
+  // These lists name the files a build looked at. Nothing reads them after the build.
+  if (entry.name.endsWith(".nft.json")) {
+    fs.rmSync(file);
+    continue;
+  }
   const text = fs.readFileSync(file, "latin1");
+  const named = ["brainstorming/", "brainstorming\\", "prototype/app", ".agents/local"].find((name) =>
+    text.includes(name),
+  );
+  if (named) throw new Error(`A packaged file names a private folder: ${path.relative(target, file)}`);
   if (!spellings.some((place) => text.includes(place))) continue;
   fs.writeFileSync(
     file,

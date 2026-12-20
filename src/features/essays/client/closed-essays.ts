@@ -9,6 +9,7 @@ export interface Unsaved {
 
 interface Saver {
   readonly dirty: boolean;
+  readonly settled: boolean;
   flush: () => Promise<boolean>;
   /** Start no more saves, and wait for one that is already running. */
   stop: () => Promise<void>;
@@ -101,6 +102,8 @@ export async function waitingText(id: string): Promise<Unsaved | null> {
   if (!entry) return null;
   clearTimeout(entry.timer);
   entry.run++;
+  // Repeat a save whose reply was lost, or its own revision would look like one from another tab.
+  if (!entry.saver.settled) await entry.saver.flush();
   await entry.saver.stop();
   if (closed.get(id) !== entry) return null;
   if (entry.saver.dirty) return entry.read();

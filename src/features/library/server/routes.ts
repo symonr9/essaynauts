@@ -6,7 +6,7 @@ import {
   bookChange,
   bookInput,
   editionChange,
-  editionInput,
+  newEditionInput,
   SORTS,
   type Sort,
   type Status,
@@ -55,7 +55,7 @@ export const libraryRoutes = [
   ),
   route("POST /books/:id/hide", {}, ({ app, params }) => setHidden(app, params.id!, true)),
   route("POST /books/:id/unhide", {}, ({ app, params }) => setHidden(app, params.id!, false)),
-  route("POST /books/:id/editions", { input: editionInput }, ({ app, params, input }) =>
+  route("POST /books/:id/editions", { input: newEditionInput }, ({ app, params, input }) =>
     addEdition(app, params.id!, input),
   ),
   route("PUT /editions/:id", { input: editionChange }, ({ app, params, input }) =>

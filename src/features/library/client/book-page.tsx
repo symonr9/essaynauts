@@ -7,6 +7,7 @@ import { NoteCard } from "@/features/notes/client/note-card";
 import { BookWorldLink } from "@/features/worlds/client/essay-worlds";
 import type { NotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
+import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
@@ -574,6 +575,7 @@ interface EditionFormProps {
 }
 
 function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFormProps) {
+  const create = useCreate();
   const saved = edition ? editionText(edition) : NO_EDITION;
   const draft = useDraft<EditionValues>(`edition:${edition?.id ?? `new:${bookId}`}`, saved);
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
@@ -585,7 +587,7 @@ function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFor
       const values = editionValues(draft.value);
       const next = edition
         ? await api<Book>("PUT", `/editions/${edition.id}`, { ...values, base: editionValues(saved) })
-        : await api<Book>("POST", `/books/${bookId}/editions`, values);
+        : await create<Book>(`/books/${bookId}/editions`, values);
       draft.clear();
       onSaved(next);
     } catch (reason) {

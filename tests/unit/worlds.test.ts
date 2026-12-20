@@ -199,14 +199,41 @@ describe("BW-07 and BW-08 creatures", () => {
     const { seed, id: creatureId } = creatureOf(id);
     const motif = random(seed, "motif").pick(MOTIF_KEYS);
     const alone = { motif, influence: null, settled: false, plants: [] };
-    const tried = Array.from({ length: 72 }, (_, at) => makeFauna(seed, at, alone, outlineOf(seed)).name);
-    // Someone else already has every name this creature could get.
-    const taken = [...new Set(tried)].map((name, at) => resident({ id: `taken-${at}`, name, bookId: null }));
+    const tried = Array.from({ length: 72 }, (_, at) =>
+      signatureOf(makeFauna(seed, at, alone, outlineOf(seed))),
+    );
+    // Every species this creature could be is already there.
+    const taken = [...new Set(tried)].map((signature, at) =>
+      resident({ id: `taken-${at}`, name: `Taken ${at}`, signature, bookId: null }),
+    );
     expect(await ok("POST", "/worlds/settle")).toEqual({ left: 0, unresolved: 1 });
     expect(creatureOf(id).unlockedAt).not.toBeNull();
     for (const one of taken) app.db.delete(specimen).where(eq(specimen.id, one)).run();
     expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
     expect((await journal()).specimens).toMatchObject([{ id: creatureId, tier: drawTier(seed) }]);
+  });
+
+  it("SCALE-03: numbers a new species when a crowded library has used every name", async () => {
+    const id = await unlock([]);
+    const { seed } = creatureOf(id);
+    const motif = random(seed, "motif").pick(MOTIF_KEYS);
+    const alone = { motif, influence: null, settled: false, plants: [] };
+    const names = new Set(
+      Array.from({ length: 72 }, (_, at) => makeFauna(seed, at, alone, outlineOf(seed)).name),
+    );
+    [...names].forEach((name, at) => resident({ id: `taken-${at}`, name, bookId: null }));
+    const second = [...names].map((name, at) =>
+      resident({ id: `second-${at}`, name: `${name} No. 2`, bookId: null }),
+    );
+    expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
+    const mine = app.db
+      .select()
+      .from(specimen)
+      .where(eq(specimen.id, creatureOf(id).id))
+      .get();
+    expect(mine!.name).toMatch(/ No\. 3$/);
+    expect(names.has(mine!.name.replace(" No. 3", ""))).toBe(true);
+    expect(second).toHaveLength(names.size);
   });
 
   it("BW-14 and BW-18: shows a locked creature as an outline and nothing more", async () => {

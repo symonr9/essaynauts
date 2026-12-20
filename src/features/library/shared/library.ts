@@ -59,6 +59,7 @@ const editionFields = {
 };
 export const editionInput = z.strictObject(editionFields);
 /** New details with the ones they replace, so a change made elsewhere is never lost. */
+export const newEditionInput = editionInput.extend({ id: z.uuid().optional() });
 export const editionChange = z.strictObject({ ...editionFields, base: editionInput });
 
 const title = required(500, "Add a title.");
@@ -67,6 +68,8 @@ const status = z.enum(STATUSES.map((option) => option.value) as [Status, ...Stat
 const rating = z.int().min(1).max(5).nullable();
 
 export const bookInput = z.strictObject({
+  /** Chosen by the page, so a repeated request finds the record the first one made. */
+  id: z.uuid().optional(),
   title,
   author: author.default(""),
   status: status.default("unread"),

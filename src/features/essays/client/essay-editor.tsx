@@ -6,6 +6,7 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { api, apiBeacon, ApiError, messageOf } from "@/ui/api";
 import { Button, Dialog, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -46,7 +47,7 @@ import {
 import { cleanPaste, essayExtensions } from "./extensions";
 import { droppedQuote, isQuoteDrag } from "./quote-drag";
 import { type EssayText, MAX_WORD, type TextPlace } from "./word-tools";
-import { attachImage, downloadEssay, downloadRaw } from "./files";
+import { attachImage, copyEssay, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar } from "./toolbar";
 
@@ -57,7 +58,10 @@ const mounted = new Map<string, number>();
 
 const PRESENCE_MS = 2000;
 /** The reply was lost, so the save may have been stored. */
-const isUncertain = (error: unknown) => error instanceof ApiError && error.status === 0;
+/** No reply, or a repeated save that was refused before the server compared it with the first. */
+const isUncertain = (error: unknown, isRepeat = false) =>
+  error instanceof ApiError &&
+  (error.status === 0 || (isRepeat && ([401, 403].includes(error.status) || error.status >= 500)));
 const MARKER = "\uE000";
 
 interface Saved {
@@ -222,7 +226,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const open = useRef({ title, document: document_, editor });
   const queue = useRef<SaveQueue<SaveInput> | null>(null);
   const handedOver = useRef(false);
-  const readOnly = !writer || closing;
+  /** A newer version is loading into this tab. Words typed now would belong to neither version. */
+  const [isReplaced, setReplaced] = useState(false);
+  const readOnly = !writer || closing || isReplaced;
   const mayWrite = useRef(!readOnly);
   useEffect(() => {
     mayWrite.current = !readOnly;
@@ -273,6 +279,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   /** Open the newer saved version. Text that this tab could not save is set aside for the writer. */
   const overtake = useCallback(async () => {
     const saver = queue.current!;
+    flushSync(() => setReplaced(true));
     await saver.stop();
     if (saver.dirty) {
       handedOver.current = true;
@@ -435,6 +442,12 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     if (readOnly || !(await queue.current!.flush())) return;
     const next = switchMode(current());
     if (next.issues.length) setSwitching(next);
+    else applySwitch(next);
+  };
+  /** A picture or Quote can arrive while the question is open, so convert the text as it is now. */
+  const switchAnyway = () => {
+    const next = switchMode(current());
+    if (next.issues.some((issue) => issue.kind === "blocked")) setSwitching(next);
     else applySwitch(next);
   };
   const applySwitch = (next: Switched) => {
@@ -803,6 +816,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
               Your unsaved text stays in this tab until you decide.
             </p>
             <div className="row">
+              <Button onClick={() => void copyEssay(text.title, text.document).then(setNotice)}>
+                Copy the unsaved text
+              </Button>
               <Button onClick={() => void downloadEssay(text.title, text.document).then(setNotice)}>
                 Download the unsaved text
               </Button>
@@ -919,6 +935,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
               <p>{problem} This tab still has your text.</p>
               <div className="row">
                 <Button onClick={() => void retry()}>Retry</Button>
+                <Button onClick={() => void copyEssay(open.current.title, current()).then(setNotice)}>
+                  Copy this text
+                </Button>
                 <Button onClick={() => void download()}>Download this text</Button>
               </div>
             </Message>
@@ -959,7 +978,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             Stay here
           </Button>
           {!switching?.issues.some((issue) => issue.kind === "blocked") && (
-            <Button onClick={() => switching && applySwitch(switching)}>Switch anyway</Button>
+            <Button onClick={switchAnyway}>Switch anyway</Button>
           )}
           <Button onClick={() => void download()}>Download</Button>
         </div>

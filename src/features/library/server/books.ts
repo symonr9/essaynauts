@@ -24,6 +24,7 @@ import type {
   DiscoveryPage,
   editionChange,
   editionInput,
+  newEditionInput,
   Sort,
 } from "../shared/library";
 import { readSeries } from "@/features/worlds/shared/worlds";
@@ -88,7 +89,8 @@ export function insertBook(
   source: "reader" | "import",
 ): { bookId: string; editionId: string; gained: number } {
   const now = app.timestamp();
-  const [bookId, editionId] = [randomUUID(), randomUUID()];
+  const { id: bookId = randomUUID() } = values;
+  const editionId = randomUUID();
   const status = values.status ?? "unread";
   tx.insert(book)
     .values({
@@ -120,8 +122,12 @@ export function insertBook(
 
 export async function createBook(app: App, input: z.output<typeof bookInput>): Promise<Book> {
   const { edition: details, ...values } = input;
-  const { bookId } = await app.write((tx) => insertBook(app, tx, values, details, "reader"));
-  return getBook(app, bookId);
+  const id = values.id ?? randomUUID();
+  await app.write((tx) => {
+    if (tx.select({ id: book.id }).from(book).where(own(app, id)).get()) return;
+    insertBook(app, tx, { ...values, id }, details, "reader");
+  });
+  return getBook(app, id);
 }
 
 export function getBook(app: App, id: string): Book {
@@ -298,12 +304,13 @@ export async function setHidden(app: App, id: string, hidden: boolean): Promise<
 export async function addEdition(
   app: App,
   bookId: string,
-  input: z.output<typeof editionInput>,
+  { id = randomUUID(), ...input }: z.output<typeof newEditionInput>,
 ): Promise<Book> {
   await app.write((tx) => {
     findBook(app, tx, bookId);
+    if (tx.select({ id: edition.id }).from(edition).where(eq(edition.id, id)).get()) return;
     tx.insert(edition)
-      .values({ ...input, id: randomUUID(), ownerId: app.ownerId, bookId, createdAt: app.timestamp() })
+      .values({ ...input, id, ownerId: app.ownerId, bookId, createdAt: app.timestamp() })
       .run();
   });
   return getBook(app, bookId);

@@ -248,10 +248,17 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
 /** Create an essay and reserve its one creature in the same commit. */
 export async function createEssay(app: App, input: z.output<typeof createInput>): Promise<Essay> {
   return app.write((tx) => {
+    const id = input.id ?? randomUUID();
+    const existing = tx
+      .select()
+      .from(essay)
+      .where(and(eq(essay.id, id), eq(essay.ownerId, app.ownerId)))
+      .get();
+    if (existing) return present(app, existing);
     const now = app.timestamp();
     const content = JSON.stringify(emptyDocument());
     const row: Row = {
-      id: randomUUID(),
+      id,
       ownerId: app.ownerId,
       title: input.title,
       revision: 1,
@@ -611,7 +618,13 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
         and(eq(essayCitation.essayId, id), eq(sql`lower(${essayCitation.label})`, input.label.toLowerCase())),
       )
       .get();
-    if (existing && !input.relink) {
+    // The page never asks for a name it knows, so the same words under the same name repeat a request whose reply was lost.
+    const isRepeat =
+      existing?.noteId === words.noteId &&
+      existing.start === words.start &&
+      existing.end === words.end &&
+      existing.text === words.text;
+    if (existing && !input.relink && !isRepeat) {
       throw new AppError("label_taken", 409, "That reference name is already used in this essay.");
     }
     const row = {

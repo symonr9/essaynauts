@@ -5,8 +5,11 @@ interface Options<Payload> {
   read: () => Payload;
   send: (payload: Payload) => Promise<void>;
   onState: (state: SaveState, error?: unknown) => void;
-  /** True when a failure leaves it unknown whether the save was stored. */
-  isUncertain: (error: unknown) => boolean;
+  /**
+   * True when a failure leaves it unknown whether the save was stored. A repeat can fail before the server looks at it,
+   * which says nothing about the first try.
+   */
+  isUncertain: (error: unknown, isRepeat: boolean) => boolean;
   idle?: number;
   longest?: number;
 }
@@ -72,7 +75,7 @@ export class SaveQueue<Payload> {
     try {
       await this.options.send(payload);
     } catch (error) {
-      this.uncertain = this.options.isUncertain(error) ? { payload, edit } : null;
+      this.uncertain = this.options.isUncertain(error, this.uncertain !== null) ? { payload, edit } : null;
       this.options.onState("failed", error);
       return false;
     }

@@ -24,7 +24,8 @@ describe("SAVE-01 save queue", () => {
         return new Promise((resolve, reject) => finish.push((error) => (error ? reject(error) : resolve())));
       },
       onState: (state) => states.push(state),
-      isUncertain: (error) => (error as Error).message === "unreachable",
+      isUncertain: (error, isRepeat) =>
+        (error as Error).message === "unreachable" || (isRepeat && (error as Error).message === "no_session"),
     });
   });
   afterEach(() => jest.useRealTimers());
@@ -69,6 +70,26 @@ describe("SAVE-01 save queue", () => {
     finish[2]!();
     expect(await flushed).toBe(true);
     expect(sent).toEqual(["one", "one", "two"]);
+  });
+
+  it("keeps an uncertain save when its repeat is refused before the server looks at it", async () => {
+    type("one");
+    await jest.advanceTimersByTimeAsync(400);
+    finish[0]!(new Error("unreachable"));
+    await jest.advanceTimersByTimeAsync(0);
+    type("two");
+    void queue.flush();
+    await jest.advanceTimersByTimeAsync(0);
+    finish[1]!(new Error("no_session"));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(queue.settled).toBe(false);
+    const flushed = queue.flush();
+    await jest.advanceTimersByTimeAsync(0);
+    finish[2]!();
+    await jest.advanceTimersByTimeAsync(0);
+    finish[3]!();
+    expect(await flushed).toBe(true);
+    expect(sent).toEqual(["one", "one", "one", "two"]);
   });
 
   it("sends the newest text after a refused save", async () => {

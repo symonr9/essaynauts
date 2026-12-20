@@ -12,6 +12,7 @@ import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
 import type { Book } from "@/features/library/shared/library";
 import { api, ApiError, messageOf } from "@/ui/api";
+import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -343,6 +344,7 @@ interface HighlightsProps {
 
 function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps) {
   /** What the next selection is for: a new highlight, or an existing one that needs a place. */
+  const create = useCreate();
   const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
   const draft = useDraft(`highlight:new:${note.id}`, { comment: "" });
   const { comment } = draft.value;
@@ -369,7 +371,7 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
     const saved =
       selecting === "new"
         ? await run(
-            () => api<Note>("POST", `/notes/${note.id}/highlights`, { ...place, comment }),
+            () => create<Note>(`/notes/${note.id}/highlights`, { ...place, comment }),
             "Highlight saved. You can find and cite it on its own.",
           )
         : await run(

@@ -4,11 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { book, note, planet, storageCheck } from "../db/schema";
 import type { App } from "../platform/app";
+import { populate } from "./population";
 import { lockProfile } from "../platform/lock";
 import { isInside, profileRoot, type ProfileName } from "../platform/profile";
 
 /** Raise this when seeded records change. Evidence names the version it used. */
-export const FIXTURE_VERSION = 3;
+export const FIXTURE_VERSION = 4;
 export const FIXTURE_TIME = "2026-01-05T09:00:00.000Z";
 
 /** A repeatable identity for a named fixture record. */
@@ -18,11 +19,22 @@ export function fixtureId(name: string): string {
 }
 
 const SEEDED: ProfileName[] = ["demo", "large", "test"];
+/** Tests add what they need, so their profile starts small. */
+const SIZES: Partial<Record<ProfileName, { books: number; essays: number }>> = {
+  demo: { books: 6, essays: 3 },
+  large: { books: 500, essays: 10_000 },
+};
 
 /** Fill an empty profile with synthetic records. Running it twice changes nothing. */
 export async function seed(app: App): Promise<boolean> {
   if (!SEEDED.includes(app.profile.name)) return false;
   if (app.db.select().from(storageCheck).get()) return false;
+  if (app.db.select({ id: book.id }).from(book).get()) {
+    throw new Error("This library was only partly filled. Reset the profile, then start it again.");
+  }
+  const size = SIZES[app.profile.name];
+  if (size) await populate(app, size);
+  // The marker comes last, so a fill that stopped early never looks complete.
   await app.write((tx) => {
     tx.insert(storageCheck)
       .values({

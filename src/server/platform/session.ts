@@ -28,9 +28,12 @@ class UsedOnce {
  *
  * Browsers send cookies to every port on this address, so another local program could receive one. Data requests
  * therefore also need a key that the page keeps in storage, which browsers do separate by port.
+ *
+ * Another program can take the port after this one quits. The page therefore holds one more value that it never sends,
+ * and asks the server to prove it knows that value before each request.
  */
 export class Sessions {
-  private readonly active = new Map<string, string>();
+  private readonly active = new Map<string, { key: string; unsent: string }>();
   private readonly used = new UsedOnce();
   readonly cookie: string;
 
@@ -54,15 +57,16 @@ export class Sessions {
   }
 
   /** Trade a ticket for a session, or return null when it is forged, expired or already used. */
-  redeem(ticket: string): { session: string; key: string } | null {
+  redeem(ticket: string): { session: string; key: string; unsent: string } | null {
     const [expires = "", nonce = "", signature = ""] = ticket.split(".");
     if (!matches(signature, this.sign(`ticket ${expires} ${nonce}`))) return null;
     const expiry = Number(expires);
     if (!(expiry > this.now()) || !this.used.claim(nonce, expiry, this.now())) return null;
     const session = randomBytes(32).toString("hex");
     const key = randomBytes(32).toString("hex");
-    this.active.set(session, key);
-    return { session, key };
+    const unsent = randomBytes(32).toString("hex");
+    this.active.set(session, { key, unsent });
+    return { session, key, unsent };
   }
 
   /** Enough to show a page frame. Pages carry no writing until a data request succeeds. */
@@ -71,8 +75,15 @@ export class Sessions {
   }
 
   allowsData(session: string | undefined, key: string | null): boolean {
-    const expected = session === undefined ? undefined : this.active.get(session);
+    const expected = session === undefined ? undefined : this.active.get(session)?.key;
     return expected !== undefined && matches(expected, key ?? "");
+  }
+
+  /** Prove to a tab that this is the server that opened it, without repeating a value it keeps. */
+  proveTo(session: string | undefined, nonce: string): string | null {
+    const unsent = session === undefined ? undefined : this.active.get(session)?.unsent;
+    if (unsent === undefined || !/^[0-9a-f]{32}$/.test(nonce)) return null;
+    return createHmac("sha256", unsent).update(`server ${nonce}`).digest("hex");
   }
 
   /** Check a launcher request. Returns the proof that tells the launcher it reached this server. */

@@ -1,5 +1,8 @@
+import { createHmac } from "node:crypto";
+import { auditEvent } from "@/server/db/schema";
 import { getSettings } from "@/features/settings/server/settings";
 import { getStorageCheck } from "@/features/storage-check/server/storage-check";
+import { placeOf, readLimited } from "@/server/http/api";
 import { control } from "@/server/http/control";
 import type { Startup } from "@/server/platform/app";
 import { Sessions } from "@/server/platform/session";
@@ -58,6 +61,87 @@ describe("LOCAL-01 request boundary", () => {
     expect(read.status).toBe(status);
     expect(denied.text + read.text).not.toContain("private-marker");
     expect(getStorageCheck(app)).toMatchObject({ revision: 1, marker: "private-marker" });
+  });
+
+  it("proves itself only to the tab it opened, so the page can check before it sends anything", async () => {
+    const nonce = "ab".repeat(16);
+    const { session, key, unsent } = app.sessions.redeem(app.sessions.issueTicket())!;
+    const mine = { cookie: `${app.sessions.cookie}=${session}`, "x-essaynauts-key": "" };
+    const expected = createHmac("sha256", unsent).update(`server ${nonce}`).digest("hex");
+    expect((await browse("GET", `/proof?nonce=${nonce}`, undefined, mine)).body).toEqual({ proof: expected });
+    // The key travels with requests, so knowing it must not be enough to answer.
+    expect(expected).not.toBe(createHmac("sha256", key).update(`server ${nonce}`).digest("hex"));
+    expect((await browse("GET", "/proof?nonce=short", undefined, mine)).status).toBe(401);
+    expect((await browse("GET", `/proof?nonce=${nonce}`, undefined, { cookie: "" })).status).toBe(401);
+    for (const [name, value] of [
+      ["origin", "http://127.0.0.1:4101"],
+      ["sec-fetch-site", "same-site"],
+    ] as const) {
+      expect(
+        (await browse("GET", `/proof?nonce=${nonce}`, undefined, { ...mine, [name]: value })).status,
+      ).toBe(403);
+    }
+    expect(logged.join()).not.toContain(nonce);
+  });
+
+  it("refuses a body that ends before its promised length", async () => {
+    const request = new Request(`http://${HOST}/api/imports`, {
+      method: "POST",
+      headers: { "content-length": "12" },
+      body: "half",
+    });
+    await expect(readLimited(request, 100)).rejects.toMatchObject({ code: "incomplete" });
+  });
+
+  it("reports where an unexpected failure happened without its message", () => {
+    const place = placeOf(new Error("private-marker\nsecond private-marker"));
+    expect(place).toContain("request-boundary.test.ts");
+    expect(place).not.toContain("private-marker");
+  });
+
+  it("finds the first record when a create is repeated after a lost reply", async () => {
+    const id = crypto.randomUUID();
+    const twice = async (path: string, body: object) => {
+      const first = await browse("POST", path, { ...body, id });
+      expect(first.status).toBe(200);
+      expect((await browse("POST", path, { ...body, id })).body).toEqual(first.body);
+      return first.body;
+    };
+    await twice("/books", { title: "Harbor" });
+    expect((await browse("GET", "/books")).body.books).toHaveLength(1);
+    const edition = await twice(`/books/${id}/editions`, { publisher: "Tern" });
+    expect(edition.editions).toHaveLength(2);
+    await twice("/notes", { kind: "quote", text: "I left the gate open." });
+    const noted = await twice(`/notes/${id}/highlights`, { revision: 1, start: 0, end: 6 });
+    expect(noted.highlights).toHaveLength(1);
+    await twice("/essays", { title: "Gate" });
+    expect((await browse("GET", "/essays")).body.essays).toHaveLength(1);
+  });
+
+  it("leaves a trace of a removed highlight, tag and link without their words", async () => {
+    const { body: quote } = await browse("POST", "/notes", {
+      kind: "quote",
+      text: "private-marker",
+      tags: ["hush"],
+    });
+    const { body: marked } = await browse("POST", `/notes/${quote.id}/highlights`, {
+      revision: 1,
+      start: 0,
+      end: 7,
+    });
+    const { body: subject } = await browse("POST", "/subjects", { name: "Trust" });
+    const links = `/linked/note/${quote.id}`;
+    const { body: linked } = await browse("POST", links, { kind: "subject", id: subject.id });
+    for (const path of [
+      `/highlights/${marked.highlights[0].id}`,
+      `/tags/${quote.tags[0].id}`,
+      `${links}/${linked.links[0].id}`,
+    ]) {
+      expect((await browse("DELETE", path)).status).toBe(200);
+    }
+    const trail = app.db.select().from(auditEvent).all();
+    expect(trail.map((event) => event.action)).toEqual(["highlight.remove", "tag.remove", "link.remove"]);
+    expect(JSON.stringify(trail)).not.toMatch(/private|hush|Trust/);
   });
 
   it("rejects a write that carries no origin", async () => {

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ImportSummary } from "@/features/imports/shared/imports";
-import { api, messageOf } from "@/ui/api";
+import { messageOf } from "@/ui/api";
+import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import { useDraft } from "@/ui/use-draft";
@@ -233,6 +234,7 @@ function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
 const NEW_BOOK = { title: "", author: "", status: "unread" as Status, description: "", edition: NO_EDITION };
 
 function AddBookForm({ onClose }: { onClose: () => void }) {
+  const create = useCreate();
   const router = useRouter();
   const draft = useDraft("book:new", NEW_BOOK);
   const { title, author, status, description, edition } = draft.value;
@@ -243,7 +245,7 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const book = await api<Book>("POST", "/books", { ...draft.value, edition: editionValues(edition) });
+      const book = await create<Book>("/books", { ...draft.value, edition: editionValues(edition) });
       draft.clear();
       router.push(`/library/${book.id}`);
     } catch (reason) {

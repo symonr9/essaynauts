@@ -109,6 +109,7 @@ export async function renameTag(app: App, id: string, name: string): Promise<Tag
 export async function deleteTag(app: App, id: string): Promise<{ id: string }> {
   await app.write((tx) => {
     if (!tx.delete(tag).where(ownTag(app, id)).run().changes) throw notFound("tag");
+    app.audit(tx, "tag.remove", id);
   });
   app.library.forget();
   return { id };

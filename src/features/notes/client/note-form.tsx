@@ -4,6 +4,7 @@ import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { type Book, cleanTag, describeEdition } from "@/features/library/shared/library";
 import { api, ApiError, messageOf } from "@/ui/api";
+import { useCreate } from "@/ui/use-create";
 import { Button, ChoiceGroup, Confirm, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
@@ -94,6 +95,7 @@ interface NoteFormProps {
 }
 
 export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload }: NoteFormProps) {
+  const create = useCreate();
   const draft = useDraft<NoteValues>(draftKey, initial);
   const { value } = draft;
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +120,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
       const body = requestOf(value);
       const saved = note
         ? await api<Note>("PATCH", `/notes/${note.id}`, { ...body, baseRevision: note.revision })
-        : await api<Note>("POST", "/notes", {
+        : await create<Note>("/notes", {
             ...body,
             kind: value.kind,
             tags: value.tags.split(",").map(cleanTag).filter(Boolean),

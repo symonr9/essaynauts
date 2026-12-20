@@ -7,6 +7,7 @@ import { TagSelect } from "@/features/library/client/tags";
 import { newKey } from "@/features/connections/client/reflections";
 import { forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
+import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -65,6 +66,7 @@ export function EssaysPage() {
 }
 
 function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const create = useCreate();
   const router = useRouter();
   const [type, setType] = useState("");
   const [mini, setMini] = useState(false);
@@ -72,7 +74,7 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   const start = async () => {
     setError(null);
     try {
-      const essay = await api<Essay>("POST", "/essays", { type: type || null, mini });
+      const essay = await create<Essay>("/essays", { type: type || null, mini });
       router.push(`/essays/${essay.id}`);
     } catch (reason) {
       setError(messageOf(reason));
@@ -125,11 +127,13 @@ function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
 
 function EssayList({ view }: { view: EssayView }) {
   const [tag, setTag] = useKept(`essays:${view}:tag`, "");
+  const [query, setQuery] = useKept(`essays:${view}:search`, "");
+  const [search, setSearch] = useState(query);
   const [sort, setSort] = useKept<EssaySort>("essays:sort", "recent");
   const [after, setAfter] = useState<string[]>([]);
   const cursor = after.at(-1);
   const page = useResource<EssayPage>(
-    `/essays?view=${view}&sort=${sort}${tag ? `&tag=${tag}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
+    `/essays?view=${view}&sort=${sort}${tag ? `&tag=${tag}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
   );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -179,7 +183,26 @@ function EssayList({ view }: { view: EssayView }) {
       {error && <Message tone="bad">{error}</Message>}
       <Notice>{notice}</Notice>
       {view !== "trash" && (
-        <div className="filters">
+        <form
+          role="search"
+          className="filters"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(search.trim());
+            setAfter([]);
+          }}
+        >
+          <Field label="Search titles">
+            {(control) => (
+              <input
+                {...control}
+                type="search"
+                maxLength={200}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            )}
+          </Field>
           <TagSelect
             value={tag}
             onChange={(next) => {
@@ -205,7 +228,16 @@ function EssayList({ view }: { view: EssayView }) {
               </select>
             )}
           </Field>
-        </div>
+          <Button type="submit" icon="search">
+            Search
+          </Button>
+        </form>
+      )}
+      {view !== "trash" && (
+        <p className="small quiet">
+          Moving an essay to Trash keeps its links, reflections and Fauna with it. They return if you restore
+          it.
+        </p>
       )}
       <Loaded resource={page} what="essays">
         {({ essays, next }) => (
@@ -214,8 +246,8 @@ function EssayList({ view }: { view: EssayView }) {
               <p className="empty quiet">
                 {after.length
                   ? "Nothing is left on this page. Choose Previous page to go back."
-                  : tag
-                    ? "No essay here has that tag."
+                  : query || tag
+                    ? "No essay here matches. Change the title or tag, then search again."
                     : EMPTY[view]}
               </p>
             )}
@@ -316,7 +348,8 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
     <Dialog title="Delete forever" open={essays !== null} onClose={close}>
       <p>
         This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
-        uses. Files you downloaded, and library copies made before an upgrade, are not changed.
+        uses. Its links and tags go too. Linked Notes and subjects stay, and your reflections stay without the
+        essay. Files you downloaded, and library copies made before an upgrade, are not changed.
       </p>
       {essays?.some(({ id }) => hasDraft(newKey({ kind: "essay", id }))) && (
         <p>A reflection you began on one of these essays was not saved. It goes too.</p>
@@ -364,6 +397,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
 
 /** Opens an essay at once, blank or linked to the book or Note in the address. */
 export function NewEssay() {
+  const create = useCreate();
   const router = useRouter();
   const search = useSearchParams();
   const [error, setError] = useState<string | null>(null);
@@ -371,7 +405,7 @@ export function NewEssay() {
   const start = async () => {
     setError(null);
     try {
-      const essay = await api<Essay>("POST", "/essays", {
+      const essay = await create<Essay>("/essays", {
         books: search.getAll("book"),
         noteId: search.get("note"),
       });

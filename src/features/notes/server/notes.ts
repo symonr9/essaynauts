@@ -83,9 +83,9 @@ function linkBooks(app: App, tx: Db, noteId: string, books: string[]) {
 }
 
 export async function createNote(app: App, input: z.output<typeof noteInput>): Promise<Note> {
-  const { books, tags, ...values } = input;
-  const id = randomUUID();
+  const { books, tags, id = randomUUID(), ...values } = input;
   await app.write((tx) => {
+    if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return;
     const now = app.timestamp();
     // Remember the edition at hand, so changing the preferred one later leaves this source alone.
     const atHand =
@@ -398,10 +398,12 @@ export async function addHighlight(
   await app.write((tx) => {
     const row = findUsableNote(app, tx, noteId);
     if (row.kind !== "quote") throw invalid("Highlight words inside a Quote.");
+    const id = input.id ?? randomUUID();
+    if (tx.select({ id: highlight.id }).from(highlight).where(eq(highlight.id, id)).get()) return;
     tx.insert(highlight)
       .values({
         ...checkedRange(row, input),
-        id: randomUUID(),
+        id,
         ownerId: app.ownerId,
         noteId,
         comment: input.comment,
@@ -445,6 +447,7 @@ export async function removeHighlight(app: App, id: string): Promise<Note> {
   const noteId = await app.write((tx) => {
     const item = findHighlight(app, tx, id);
     tx.delete(highlight).where(eq(highlight.id, id)).run();
+    app.audit(tx, "highlight.remove", item.noteId);
     return item.noteId;
   });
   app.library.forget();

@@ -144,10 +144,37 @@ describe("LOCAL-04 private snapshot with a library", () => {
     await browse("PATCH", `/books/${bookId}`, { baseRevision: 1, status: "finished", rating: 4 });
     const csv = "Book Id,Title,Author,Exclusive Shelf\n7,Harbor,R. Moss,read\n";
     expect((await browse("POST", "/imports", new TextEncoder().encode(csv))).status).toBe(200);
-    const paths = [`/books/${bookId}`, `/notes/${noteId}`, "/tags", "/imports/current", "/discoveries"];
+    const { id: essayId } = (await browse("POST", "/essays", { title: "Gate", books: [bookId] })).body;
+    const text = "gate ".repeat(500).trim();
+    await browse("PUT", `/essays/${essayId}`, {
+      operationId: "unlock-before-copy",
+      baseRevision: 1,
+      tab: "unit-tab-1",
+      title: "Gate",
+      document: { v: 1, mode: "source", content: text },
+      action: "unlock",
+    });
+    expect((await browse("POST", "/worlds/settle")).body.left).toBe(0);
+    const [plant] = (await browse("GET", "/journal")).body.specimens;
+    const told = { baseRevision: 1, nickname: "Old hinge", observation: "It leans toward the gate." };
+    expect((await browse("PUT", `/journal/${plant.id}`, told)).status).toBe(200);
+    const paths = [
+      `/books/${bookId}`,
+      `/notes/${noteId}`,
+      "/tags",
+      "/imports/current",
+      "/discoveries",
+      "/journal",
+      `/journal/${plant.id}`,
+      `/worlds/${bookId}`,
+      `/essays/${essayId}/worlds`,
+    ];
     const read = async (from: typeof browse) =>
       Promise.all(paths.map(async (url) => (await from("GET", url)).body));
     const before = await read(browse);
+    // Two Flora and one Fauna, each with its saved design.
+    expect(before[5].specimens).toHaveLength(3);
+    expect(before[6]).toMatchObject({ nickname: "Old hinge" });
     app.close();
 
     const destination = path.join(temporaryRoot(), "snapshot");
@@ -156,6 +183,9 @@ describe("LOCAL-04 private snapshot with a library", () => {
     const original = openTestApp(app.root);
     const [inCopy, inOriginal] = [browserFor(copy), browserFor(original)];
     expect(await read(inCopy)).toEqual(before);
+    expect(
+      (await inCopy("PUT", `/journal/${plant.id}`, { ...told, baseRevision: 2, nickname: "" })).status,
+    ).toBe(200);
     const { id, generation } = before[3].current;
     expect((await inCopy("POST", `/imports/${id}/apply`, { generation })).body.applied).toBe(1);
     expect((await inCopy("POST", `/notes/${noteId}/trash`)).status).toBe(200);
@@ -303,6 +333,13 @@ describe("P1A-009 fixtures", () => {
     });
     first.close();
     second.close();
+  });
+
+  it("says when an earlier fill stopped early", async () => {
+    const app = openTestApp();
+    await browserFor(app)("POST", "/books", { title: "Only one" });
+    await expect(seed(app)).rejects.toThrow("only partly filled");
+    app.close();
   });
 
   it("resets only the chosen disposable profile", async () => {

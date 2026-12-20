@@ -34,6 +34,8 @@ const bookIds = z.array(z.string().min(1).max(64)).max(50);
 export const booksInput = z.strictObject({ books: bookIds });
 
 export const createInput = z.strictObject({
+  /** Chosen by the page, so a repeated request finds the record the first one made. */
+  id: z.uuid().optional(),
   title: z.string().max(300).default(""),
   type: essayType.nullable().default(null),
   mini: z.boolean().default(false),

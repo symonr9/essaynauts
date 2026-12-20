@@ -40,15 +40,25 @@ export async function downloadEssay(title: string, document: EssayDocument): Pro
   const text = () => new Blob([exportMarkdown(title, document)], { type: "text/markdown;charset=utf-8" });
   if (!imageNames(document).length) {
     download(text(), `${name}.md`);
-    return "Markdown file downloaded.";
+    return "Download started. Open the Markdown file to check it before you close this tab.";
   }
   try {
     const archive = await apiFile("POST", "/essays/export", { title, document });
     download(archive, `${name}.zip`);
-    return "ZIP with Markdown and images downloaded.";
+    return "Download started. The ZIP holds the Markdown and its images.";
   } catch {
     download(text(), `${name}.md`);
-    return "The images could not be packaged, so only the text was downloaded.";
+    return "The images could not be packaged, so only the text is downloading.";
+  }
+}
+
+/** Copy the open text as Markdown. It needs no disk space, so it helps when saving and downloading both fail. */
+export async function copyEssay(title: string, document: EssayDocument): Promise<string> {
+  try {
+    await navigator.clipboard.writeText(exportMarkdown(title, document));
+    return "Copied as Markdown. Paste it somewhere safe.";
+  } catch {
+    return "The browser did not allow copying. Select the text and copy it yourself.";
   }
 }
 

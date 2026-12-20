@@ -187,6 +187,7 @@ export async function removeLink(app: App, from: RecordRef, linkId: string): Pro
       .get();
     if (!found) throw notFound("link");
     tx.delete(connection).where(eq(connection.id, linkId)).run();
+    app.audit(tx, "link.remove", linkId);
     if (found.subjectId && found.essayId) {
       // The main essay is always linked, so it stops being the main one with its link.
       tx.update(subject)

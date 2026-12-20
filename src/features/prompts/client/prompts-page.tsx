@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Essay } from "@/features/essays/shared/essays";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { api, messageOf } from "@/ui/api";
+import { useCreate } from "@/ui/use-create";
 import { Button, ChoiceGroup, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -367,13 +368,14 @@ interface StartProps {
 
 /** Begin an essay with no text in it. The prompt stays beside the essay. */
 function StartButton({ prompt, books, label, onError }: StartProps) {
+  const create = useCreate();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const start = async () => {
     onError(null);
     setBusy(true);
     try {
-      const essay = await api<Essay>("POST", "/essays", {
+      const essay = await create<Essay>("/essays", {
         prompt: { key: prompt.key, noteId: prompt.quote?.noteId ?? null },
         books: books.map((book) => book.id),
       });

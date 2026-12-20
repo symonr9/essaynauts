@@ -15,6 +15,10 @@ const freePort = () =>
     });
   });
 
+/** The files to check: this checkout's build, or the ones an installer left behind. */
+const APP = path.resolve(process.env.ESSAYNAUTS_TEST_APP ?? "dist/app");
+const RUNTIME = process.env.ESSAYNAUTS_TEST_RUNTIME ?? process.execPath;
+
 /** One production server over its own disposable library. */
 export class TestServer {
   readonly root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "essaynauts-browser-"));
@@ -32,7 +36,7 @@ export class TestServer {
 
   async start() {
     this.port ||= await freePort();
-    const child = spawn(process.execPath, [path.resolve("dist/app/start.cjs")], {
+    const child = spawn(RUNTIME, [path.join(APP, "start.cjs")], {
       env: {
         ...process.env,
         NODE_ENV: "production",

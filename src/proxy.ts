@@ -1,9 +1,20 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-/** Page protections. API routes repeat the host check before they touch storage. */
+/**
+ * Replaces and removes a worker that another program installed while it held this port. Essaynauts installs none.
+ * Opening Essaynauts removes workers too. This also covers one that answers before that page can run.
+ */
+const NO_WORKER = `addEventListener("install",()=>skipWaiting());addEventListener("activate",(event)=>event.waitUntil(registration.unregister()));`;
+
+/** Page protections. API routes make their own checks, and skip this so an upload is never buffered here. */
 export function proxy(request: NextRequest) {
   const host = `127.0.0.1:${process.env.PORT ?? "3000"}`;
   if (request.headers.get("host") !== host) return new NextResponse(null, { status: 403 });
+  if (request.headers.get("service-worker") === "script") {
+    return new NextResponse(NO_WORKER, {
+      headers: { "content-type": "text/javascript", "cache-control": "no-store" },
+    });
+  }
   const development = process.env.NODE_ENV === "development";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const policy = [
@@ -30,4 +41,10 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: "/((?!_next/static).*)" };
+export const config = {
+  matcher: [
+    "/((?!_next/static|api/).*)",
+    // A worker's script could have had any address.
+    { source: "/:path*", has: [{ type: "header", key: "service-worker", value: "script" }] },
+  ],
+};

@@ -186,6 +186,37 @@ try {
     await page.close();
     observe();
   });
+  await step(
+    "DESK-01",
+    "the reader journey, worlds and recovery checks pass on the installed files",
+    async () => {
+      const program = path.join(install, "versions", runningVersion());
+      const specs = ["journey", "worlds", "recovery"].map((name) => `tests/browser/${name}.spec.ts`);
+      // These start the installed server over their own temporary libraries, beside the one that is running.
+      const checks = spawn(
+        process.execPath,
+        [
+          "node_modules/@playwright/test/cli.js",
+          "test",
+          "--project=chromium",
+          "--workers=2",
+          "--reporter=line",
+          ...specs,
+        ],
+        {
+          env: {
+            ...process.env,
+            ESSAYNAUTS_TEST_APP: path.join(program, "app"),
+            ESSAYNAUTS_TEST_RUNTIME: path.join(program, "runtime", "node.exe"),
+          },
+        },
+      );
+      let output = "";
+      for (const stream of [checks.stdout, checks.stderr]) stream.on("data", (chunk) => (output += chunk));
+      const code = await new Promise((resolve) => checks.once("exit", resolve));
+      must(code === 0, output.slice(-3000));
+    },
+  );
   await step("DESK-02", "a second start after every tab closed reuses the running server", async () => {
     const before = owned()
       .map((item) => item.id)
@@ -298,6 +329,13 @@ try {
     must((await readWord(current.address)).includes("harbor"), "The word is missing");
     must(fs.readdirSync(path.join(install, "versions")).join() === "9.9.9", "Old program files remain");
     observe();
+  });
+  await step("DESK-01", "installs the version used before and opens the same library", async () => {
+    must((await run(setup, silent)) === 0, "The earlier version did not install");
+    current = await launch();
+    must(runningVersion() !== "9.9.9", "The newer version is still in use");
+    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
   });
   await step("DESK-01", "uninstalls the program and keeps the library", async () => {
     must(

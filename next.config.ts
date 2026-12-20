@@ -9,6 +9,8 @@ const config: NextConfig = {
   // Tests build into their own directory so they never replace a running development build.
   distDir: process.env.ESSAYNAUTS_DIST_DIR ?? ".next",
   outputFileTracingRoot: import.meta.dirname,
+  // Addresses carry searches, and a development copy can hold a private library.
+  logging: { incomingRequests: false },
   devIndicators: false,
 };
 

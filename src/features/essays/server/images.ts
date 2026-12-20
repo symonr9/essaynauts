@@ -179,7 +179,8 @@ export async function attachImage(app: App, essayId: string, name: string, input
   try {
     const file = fs.openSync(path.join(app.profile.assets, fileName), "wx");
     try {
-      fs.writeSync(file, bytes);
+      // This repeats until every byte is written, which one writeSync call does not promise.
+      fs.writeFileSync(file, bytes);
       fs.fsyncSync(file);
     } finally {
       fs.closeSync(file);

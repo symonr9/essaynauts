@@ -52,6 +52,35 @@ test("DESK-02: Quit waits for text that failed to save before its essay closed",
   await expect(body(page)).toHaveText("April May");
 });
 
+test("SAVE-02: nobody can type into a tab while a newer version replaces its text", async ({
+  server,
+  page,
+  context,
+}) => {
+  await write(server, page, "First.");
+  await page.route("**/api/**", (route) => route.abort());
+  const second = await context.newPage();
+  await second.goto(page.url());
+  await expect(second.getByText("Another tab is writing")).toBeVisible();
+  await expect(second.getByText("Another tab is writing")).toBeHidden({ timeout: 15_000 });
+  await body(second).press("Control+End");
+  await second.keyboard.type(" New tab.");
+  await saved(second);
+  await second.goto(`${server.url}/essays`);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/essays\/[0-9a-f-]+$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.unroute("**/api/**");
+  await page.bringToFront();
+  await expect(page.locator(".ProseMirror")).toHaveAttribute("contenteditable", "false");
+  release();
+  await expect(body(page)).toHaveText("First. New tab.");
+  await expect(page.locator(".ProseMirror")).toHaveAttribute("contenteditable", "true");
+});
+
 test("SAVE-02: text from a tab that lost its turn never replaces newer text", async ({
   server,
   page,

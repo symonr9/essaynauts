@@ -24,6 +24,8 @@ import type { Settled } from "../shared/worlds";
 /** Designs tried for variety, then designs tried only to be distinct. The work stays bounded either way. */
 const VARIED = 8;
 const TRIES = 72;
+/** A crowded library runs out of names long before it runs out of shapes. Stop looking for an unused one after this. */
+const NAMED = 24;
 const RECENT = 32;
 /** Small enough that a save never waits long behind one batch. */
 const BATCH = 40;
@@ -106,27 +108,41 @@ function settleOne(app: App, tx: Db, found: Found, recent: string[]): boolean {
     plants: neighbors.flatMap((recipe) => (recipe?.kind === "flora" ? [recipe.growth.plan] : [])),
   };
   const outline = outlineOf(found.seed);
-  const isTaken = (recipe: SpecimenRecipe, signature: string) =>
-    [eq(specimen.signature, signature), eq(specimen.name, recipe.name)].some((same) =>
-      tx
-        .select({ id: specimen.id })
-        .from(specimen)
-        .where(and(eq(specimen.ownerId, app.ownerId), same))
-        .get(),
-    );
-  let chosen: { recipe: SpecimenRecipe; signature: string } | null = null;
+  const isTaken = (same: ReturnType<typeof eq>) =>
+    tx
+      .select({ id: specimen.id })
+      .from(specimen)
+      .where(and(eq(specimen.ownerId, app.ownerId), same))
+      .get() !== undefined;
+  type Choice = { recipe: SpecimenRecipe; signature: string };
+  let chosen: Choice | null = null;
+  /** A distinct species whose name is used. */
+  let namesake: Choice | null = null;
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    if (chosen && attempt >= VARIED) break;
+    if ((chosen && attempt >= VARIED) || (namesake && attempt >= NAMED)) break;
     const recipe =
       found.kind === "flora"
         ? makeFlora(found.seed, attempt, home)
         : makeFauna(found.seed, attempt, home, outline);
     const isFresh = !recent.includes(recipe.quirk);
     if (chosen && !isFresh) continue;
+    const isNamesake = isTaken(eq(specimen.name, recipe.name));
+    // Comparing shapes means drawing them, so skip it when the result could not be used.
+    if (isNamesake && (chosen || namesake)) continue;
     const signature = signatureOf(recipe);
-    if (isTaken(recipe, signature)) continue;
+    if (isTaken(eq(specimen.signature, signature))) continue;
+    if (isNamesake) {
+      namesake = { recipe, signature };
+      continue;
+    }
     chosen = { recipe, signature };
     if (isFresh) break;
+  }
+  if (!chosen && namesake) {
+    const { name } = namesake.recipe;
+    let number = 2;
+    while (isTaken(eq(specimen.name, `${name} No. ${number}`))) number++;
+    chosen = { ...namesake, recipe: { ...namesake.recipe, name: `${name} No. ${number}` } };
   }
   if (!chosen) return false;
   const { recipe, signature } = chosen;
@@ -247,7 +263,9 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
       tx.select(count).from(planet).where(blank).get()!.total +
       tx.select(count).from(milestone).where(grown).get()!.total +
       tx.select(count).from(creature).where(unsettledFauna(app, tx)).get()!.total;
-    // Designs that failed stay owed. Report them apart, so nobody waits for them.
+    // Designs that failed stay owed. Report them apart, so nobody waits for them. If nothing could be settled, asking
+    // again would only repeat the same work.
+    if (!planets.length && unresolved === found.length) return { left: 0, unresolved: left };
     return { left: Math.max(0, left - unresolved), unresolved };
   });
 }

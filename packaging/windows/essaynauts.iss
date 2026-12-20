@@ -12,7 +12,8 @@ VersionInfoVersion={#AppVersion}
 AppPublisher=Essaynauts
 DefaultDirName={localappdata}\Programs\{#AppTitle}
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+; A folder outside the account's own may let other accounts replace the program.
+DisableDirPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible

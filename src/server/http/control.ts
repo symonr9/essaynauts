@@ -1,14 +1,14 @@
 import "server-only";
 import { type Faults, getStartup, retryStartup } from "../platform/app";
 import { report } from "../platform/diagnostics";
-import { expectedHost } from "./api";
+import { expectedHost, privateHeaders } from "./api";
 
 /** How long Quit waits for saves that already reached the server. */
 const DRAIN_MS = 8_000;
 /** How long Quit waits for open editors to send their latest text. */
 const SETTLE_MS = 8_000;
 
-const refuse = (status: number) => new Response(null, { status });
+const refuse = (status: number) => new Response(null, { status, headers: privateHeaders });
 
 function setFault(faults: Faults, kind: string | null): boolean {
   if (kind === "abort") faults.abortWrites = true;
@@ -36,7 +36,7 @@ export async function control(request: Request, action: string, host = expectedH
   );
   if (!proof) return refuse(403);
   const reply = (body: unknown, status = 200) =>
-    Response.json(body, { status, headers: { "x-essaynauts-proof": proof, "cache-control": "no-store" } });
+    Response.json(body, { status, headers: { ...privateHeaders, "x-essaynauts-proof": proof } });
   const current = action === "retry" ? retryStartup() : startup;
   switch (action) {
     case "ready":

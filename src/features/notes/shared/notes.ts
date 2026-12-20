@@ -45,6 +45,8 @@ const fields = {
 };
 
 export const noteInput = z.strictObject({
+  /** Chosen by the page, so a repeated request finds the record the first one made. */
+  id: z.uuid().optional(),
   kind: z.enum(KINDS.map((kind) => kind.value) as [NoteKind, ...NoteKind[]]),
   text: fields.text.default(""),
   commentary: fields.commentary.default(""),
@@ -65,6 +67,8 @@ export const noteInput = z.strictObject({
 export const noteChange = z.strictObject(fields).partial().extend({ baseRevision: z.int().positive() });
 
 export const highlightInput = z.strictObject({
+  /** Chosen by the page, so a repeated request finds the record the first one made. */
+  id: z.uuid().optional(),
   /** The Note revision whose words the reader selected. */
   revision: z.int().positive(),
   start: z.int().nonnegative(),

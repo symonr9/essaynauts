@@ -78,11 +78,19 @@ export async function readLimited(request: Request, limit: number): Promise<Uint
     if (size > limit) throw tooLarge;
     chunks.push(chunk);
   }
+  // A body that ends early must never pass for the whole file.
+  const promised = request.headers.get("content-length");
+  if (promised !== null && Number(promised) !== size) {
+    throw new AppError("incomplete", 400, "The file did not arrive in full. Nothing was changed. Retry.");
+  }
   return Buffer.concat(chunks);
 }
 
-/** Reject requests from other sites, other instances and unknown hosts before reading the body. */
-export function authorize(request: Request, host: string, sessions: App["sessions"]): void {
+const noSession = () =>
+  new AppError("no_session", 401, "This tab is no longer connected. Open Essaynauts from the tray.");
+
+/** Reject requests from other sites and unknown hosts. */
+function checkOrigin(request: Request, host: string): void {
   const denied = (code: string) => new AppError(code, 403, "Open Essaynauts from its shortcut or tray icon.");
   if (request.headers.get("host") !== host) throw denied("wrong_host");
   const site = request.headers.get("sec-fetch-site");
@@ -90,13 +98,41 @@ export function authorize(request: Request, host: string, sessions: App["session
   const origin = request.headers.get("origin");
   const safe = request.method === "GET" || request.method === "HEAD";
   if (origin ? origin !== `http://${host}` : !safe) throw denied("wrong_origin");
+}
+
+/** Reject requests from other sites, other instances and unknown hosts before reading the body. */
+export function authorize(request: Request, host: string, sessions: App["sessions"]): void {
+  checkOrigin(request, host);
   const session = readCookie(request.headers.get("cookie"), sessions.cookie);
   if (!sessions.allowsData(session, request.headers.get("x-essaynauts-key"))) {
-    throw new AppError("no_session", 401, "This tab is no longer connected. Open Essaynauts from the tray.");
+    throw noSession();
   }
 }
 
-const privateHeaders = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
+/** Answer a tab that asks who is listening. It has not sent its key yet, so only the cookie names the session. */
+function prove(request: Request, host: string, sessions: App["sessions"]): Response {
+  checkOrigin(request, host);
+  const session = readCookie(request.headers.get("cookie"), sessions.cookie);
+  const proof = sessions.proveTo(session, new URL(request.url).searchParams.get("nonce") ?? "");
+  if (!proof) throw noSession();
+  return Response.json({ proof }, { headers: privateHeaders });
+}
+
+/** Pages get theirs in src/proxy.ts, which API requests skip so that a large upload is never buffered or cut. */
+export const privateHeaders = {
+  "cache-control": "no-store",
+  "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+  "cross-origin-resource-policy": "same-origin",
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+};
+
+/** The kind of failure and the lines that led to it, without its message. */
+export function placeOf(error: unknown): string {
+  if (!(error instanceof Error)) return "Unknown failure";
+  const lines = (error.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line));
+  return [error.name, ...lines].join("\n");
+}
 
 export function errorResponse(error: AppError): Response {
   return Response.json(
@@ -123,6 +159,11 @@ export async function dispatch(routes: Route[], request: Request, host = expecte
   };
   try {
     const startup = getStartup();
+    if (request.method === "GET" && new URL(request.url).pathname === "/api/proof") {
+      // Every request asks this first, so only a refusal is worth a line in the log.
+      pattern = "/proof";
+      return prove(request, host, startup.sessions);
+    }
     authorize(request, host, startup.sessions);
     if (startup.status === "failed") throw new AppError(startup.code, 503, startup.message);
     const url = new URL(request.url);
@@ -170,7 +211,8 @@ export async function dispatch(routes: Route[], request: Request, host = expecte
   } catch (error) {
     if (error instanceof AppError) return finish(errorResponse(error), error.code);
     const failure = new AppError("unexpected", 500, "Something went wrong. Your saved work is unchanged.");
-    if (process.env.NODE_ENV !== "production") console.error(error);
+    // Say where it failed. The message itself can repeat writing, so it stays out.
+    if (process.env.NODE_ENV === "development") console.error(placeOf(error));
     return finish(errorResponse(failure), "unexpected");
   }
 }
