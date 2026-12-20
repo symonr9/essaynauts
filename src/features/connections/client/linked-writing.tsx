@@ -26,12 +26,12 @@ export function LinkedWriting({ kind, id, readOnly, onChange }: LinkedWritingPro
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const path = `/linked/${kind}/${id}`;
-  const run = async (links: Resource<LinkedPage>, work: () => Promise<unknown>, done: string) => {
+  const run = async (reload: () => Promise<void>, work: () => Promise<unknown>, done: string) => {
     setError(null);
     setNotice(null);
     try {
       await work();
-      await links.reload();
+      await reload();
       setNotice(done);
       onChange?.();
       return true;
@@ -40,18 +40,22 @@ export function LinkedWriting({ kind, id, readOnly, onChange }: LinkedWritingPro
       return false;
     }
   };
-  const add = (links: Resource<LinkedPage>, picked: Picked) =>
-    run(links, () => api("POST", path, picked), "Linked. It shows on both.");
+  const add = (first: () => Promise<void>, picked: Picked) =>
+    run(first, () => api("POST", path, picked), "Linked. It shows on both.");
   const remove = (links: Resource<LinkedPage>, item: LinkedItem, position: number) =>
-    void run(links, () => api("DELETE", `${path}/${item.id}`), "Unlinked. Nothing was deleted.").then(
-      (ok) => ok && focusRow(list.current, position),
-    );
+    void run(
+      links.reload,
+      () => api("DELETE", `${path}/${item.id}`),
+      item.main
+        ? "Unlinked. Nothing was deleted, and the subject has no main essay now."
+        : "Unlinked. Nothing was deleted.",
+    ).then((ok) => ok && focusRow(list.current, position));
   return (
     <div className="stack-tight">
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
       <Paged<LinkedPage> path={path} what="links">
-        {({ links }, resource) => (
+        {({ links }, resource, first) => (
           <>
             <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Linked writing">
               {links.map((item, position) => (
@@ -84,7 +88,7 @@ export function LinkedWriting({ kind, id, readOnly, onChange }: LinkedWritingPro
               kinds={kind === "subject" ? ["note", "essay", "subject"] : [...LINKABLE].reverse()}
               self={{ kind, id }}
               onClose={() => setPicking(false)}
-              onPick={(picked) => void add(resource, picked)}
+              onPick={(picked) => void add(first, picked)}
             />
           </>
         )}

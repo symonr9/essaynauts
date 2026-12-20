@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
-import { useDraft } from "@/ui/use-draft";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import { type Resource, useResource } from "@/ui/use-resource";
 import type { Subject } from "../shared/connections";
 import { LinkedWriting } from "./linked-writing";
-import { Reflections } from "./reflections";
+import { newKey, Reflections } from "./reflections";
 import { WritingPicker } from "./writing-picker";
 
 export function SubjectPageView({ id }: { id: string }) {
@@ -36,6 +37,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
   const [error, setError] = useState<string | null>(null);
   // A new main essay is also a new link, so the list below loads again.
   const [version, setVersion] = useState(0);
+  const main = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const renamed = useRef(false);
   useEffect(() => {
@@ -57,10 +59,13 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
   const choose = async (mainEssayId: string | null) => {
     const done = mainEssayId ? "Main essay chosen." : "No main essay now. The essay is still linked.";
     if (await change({ mainEssayId }, done)) setVersion((current) => current + 1);
+    rescueFocus(() => main.current?.querySelector("button"));
   };
   const remove = async () => {
     try {
       await api("DELETE", `/subjects/${subject.id}`);
+      forgetDraft(newKey({ kind: "subject", id: subject.id }));
+      forgetDraft(`subject:${subject.id}`);
       router.push("/subjects");
     } catch (reason) {
       setError(messageOf(reason));
@@ -87,7 +92,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
       )}
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
-      <section className="panel stack-tight" aria-labelledby="main-essay">
+      <section ref={main} className="panel stack-tight" aria-labelledby="main-essay">
         <h2 id="main-essay">Main essay</h2>
         {subject.mainEssay ? (
           <p>
@@ -100,7 +105,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
           <Button icon="essay" onClick={() => setPicking(true)}>
             {subject.mainEssay ? "Change main essay" : "Choose main essay"}
           </Button>
-          {subject.mainEssay && <Button onClick={() => void choose(null)}>Have no main essay</Button>}
+          {subject.mainEssay && <Button onClick={() => void choose(null)}>Remove as main essay</Button>}
         </div>
       </section>
       <section className="panel stack-tight" aria-labelledby="linked-writing">
@@ -129,6 +134,9 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
           The subject and its links go for good. Every Note, essay and reflection stays. Find the reflections
           again under All reflections.
         </p>
+        {hasDraft(newKey({ kind: "subject", id: subject.id })) && (
+          <p>The reflection you have not saved here is lost.</p>
+        )}
       </Confirm>
     </>
   );
@@ -177,6 +185,11 @@ function Rename({ subject, onClose, onSave }: RenameProps) {
         Save name
       </Button>
       <Button onClick={close}>Cancel</Button>
+      {draft.outdated && (
+        <Message tone="warn">
+          It was renamed to “{subject.name}” somewhere else. Saving replaces that.
+        </Message>
+      )}
     </form>
   );
 }

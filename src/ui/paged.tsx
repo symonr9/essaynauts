@@ -17,7 +17,8 @@ interface PagedProps<T> {
   /** The list's address, with any filters. */
   path: string;
   what: string;
-  children: (data: T, resource: Resource<T>) => ReactNode;
+  /** "first" shows the first page again, where new items appear. */
+  children: (data: T, resource: Resource<T>, first: () => Promise<void>) => ReactNode;
 }
 
 /** A list that loads one page at a time, with the same buttons and focus everywhere. */
@@ -51,6 +52,7 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
     if (total !== undefined) onTotal(total);
   }, [total, onTotal]);
   const top = useRef<HTMLDivElement>(null);
+  const first = async () => (trail.length ? setTrail([]) : resource.reload());
   const go = (next: (string | number)[]) => {
     setTrail(next);
     top.current?.focus();
@@ -60,7 +62,7 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
       <Loaded resource={resource} what={what}>
         {(data) => (
           <>
-            {children(data, resource)}
+            {children(data, resource, first)}
             {(trail.length > 0 || data.next !== null) && (
               <nav className="row" aria-label={`Pages of ${what}`}>
                 {trail.length > 0 && (

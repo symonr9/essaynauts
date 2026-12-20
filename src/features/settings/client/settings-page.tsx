@@ -79,8 +79,8 @@ export function SettingsPage() {
           </div>
         </form>
       </section>
-      <ExportWriting />
       {result && <Message tone={result.tone}>{result.text}</Message>}
+      <ExportWriting />
     </>
   );
 }

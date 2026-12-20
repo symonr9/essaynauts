@@ -147,19 +147,37 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   await cards.first().locator("summary").click();
   await expect(cards.first().locator("blockquote")).toHaveText("She broke her word to keep him safe.");
 
+  // A correction begun before another tab saved one shows the newer words, and replaces them only on purpose.
+  const other = await page.context().newPage();
+  await other.goto(server.url + subject);
+  const theirs = region(other, "Reflections").locator("li.card").first();
+  await theirs.getByRole("button", { name: "Correct wording" }).click();
+  await other.getByLabel("What you think (required)").fill("From the other tab.");
+  await cards.first().getByRole("button", { name: "Correct wording" }).click();
+  await page.getByLabel("What you think (required)").fill("Not when it saved him.");
+  await other.getByRole("button", { name: "Save correction" }).click();
+  await expect(theirs).toContainText("From the other tab.");
+  await other.close();
+  await page.getByRole("button", { name: "Save correction" }).click();
+  await page.getByRole("button", { name: "Load the newer version" }).click();
+  await expect(page.getByText("From the other tab.").first()).toBeVisible();
+  await expect(page.getByLabel("What you think (required)")).toHaveValue("Not when it saved him.");
+  await page.getByRole("button", { name: "Save correction" }).click();
+  await expect(cards.first()).toContainText("Not when it saved him.");
+
   const unpack = async () => {
     await page.goto(`${server.url}/settings`);
     const file = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download your writing" }).click();
     return readFileSync((await (await file).path())!, "utf8");
   };
-  expect(await unpack()).toContain("Not when it protected him.");
+  expect(await unpack()).toContain("Not when it saved him.");
   await page.goto(server.url + subject);
   await cards.first().getByRole("button", { name: "Remove reflection" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(cards).toHaveCount(1);
   const after = await unpack();
-  expect(after).not.toContain("Not when it protected him.");
+  expect(after).not.toContain("Not when it saved him.");
   expect(after).toContain("It does.");
 
   await page.goto(server.url + subject);

@@ -41,6 +41,8 @@ export interface LinkedItem {
   /** A title, a name or the first words. */
   title: string;
   detail: string;
+  /** This link joins a subject and its main essay. */
+  main: boolean;
 }
 
 export interface LinkedPage {
@@ -66,6 +68,8 @@ const text = z
   .refine((value) => value.trim() !== "", "Write what you think.");
 
 export const reflectionInput = z.strictObject({
+  /** Chosen by the form, so a repeated request after a lost reply saves one reflection. */
+  id: z.uuid().optional(),
   claim,
   question: z.string().max(1000).default(""),
   decision: decision.default(null),

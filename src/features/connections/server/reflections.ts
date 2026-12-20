@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findWords } from "@/features/essays/server/essays";
 import { displayTitle } from "@/features/essays/shared/essays";
@@ -59,25 +59,34 @@ export function listReflections(
   const evidence = new Map<string, Evidence[]>();
   if (items.length) {
     const ids = items.map((item) => item.id);
+    // Many passages can come from one long Quote, so each Quote is read once.
+    const texts = new Map<string, string | null>();
+    const textOf = (noteId: string) => {
+      if (!texts.has(noteId)) {
+        const found = app.db
+          .select({ text: note.text })
+          .from(note)
+          .where(and(eq(note.id, noteId), eq(note.ownerId, app.ownerId), isNull(note.trashedAt)))
+          .get();
+        texts.set(noteId, found?.text ?? null);
+      }
+      return texts.get(noteId)!;
+    };
     for (const row of app.db
-      .select({
-        evidence: reflectionEvidence,
-        usable: sql<number>`${note.id} is not null and ${note.trashedAt} is null`,
-        now: note.text,
-      })
+      .select()
       .from(reflectionEvidence)
-      .leftJoin(note, eq(note.id, reflectionEvidence.noteId))
       .where(inArray(reflectionEvidence.reflectionId, ids))
       .orderBy(asc(reflectionEvidence.position))
       .all()) {
-      const { id, reflectionId, text, source, start, end, noteId } = row.evidence;
+      const { id, reflectionId, text, source, start, end, noteId } = row;
+      const now = noteId === null ? null : textOf(noteId);
       const list = evidence.get(reflectionId) ?? [];
       list.push({
         id,
-        noteId: row.usable ? noteId : null,
+        noteId: now === null ? null : noteId,
         text,
         source,
-        changed: Boolean(row.usable) && row.now!.slice(start, end) !== text,
+        changed: now !== null && now.slice(start, end) !== text,
       });
       evidence.set(reflectionId, list);
     }
@@ -117,9 +126,9 @@ export async function createReflection(
   app: App,
   input: z.output<typeof reflectionInput>,
 ): Promise<Reflection> {
-  const { from, evidence, ...values } = input;
-  const id = randomUUID();
+  const { from, evidence, id = randomUUID(), ...values } = input;
   await app.write((tx) => {
+    if (tx.select({ id: reflection.id }).from(reflection).where(own(app, id)).get()) return;
     if (from) findRecord(app, tx, from.kind, from.id);
     tx.insert(reflection)
       .values({

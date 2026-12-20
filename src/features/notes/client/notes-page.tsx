@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { newKey } from "@/features/connections/client/reflections";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
+import { forgetDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
 import type { Resource } from "@/ui/use-resource";
 import {
@@ -280,8 +282,8 @@ function TrashedNotes() {
               <p>
                 This cannot be undone. Essaynauts removes{" "}
                 {removing?.length === 1 ? "this Note" : `these ${removing?.length} Notes`} with its
-                highlights, earlier wording and tags. Essays keep the words they already cite. Files you
-                downloaded, and library copies made before an upgrade, are not changed.
+                highlights, earlier wording and tags. Essays and reflections keep the words they already
+                copied. Files you downloaded, and library copies made before an upgrade, are not changed.
               </p>
               <ul className="stack-tight">
                 {removing?.slice(0, 10).map((note) => (
@@ -297,7 +299,10 @@ function TrashedNotes() {
                     reloadList.current = reload;
                     const ids = removing!.map((note) => note.id);
                     void run(
-                      () => api("POST", "/notes/delete", { ids }),
+                      async () => {
+                        await api("POST", "/notes/delete", { ids });
+                        for (const id of ids) forgetDraft(newKey({ kind: "note", id }));
+                      },
                       `${ids.length} ${ids.length === 1 ? "Note was" : "Notes were"} deleted.`,
                       notes.findIndex((note) => note.id === ids[0]),
                     );

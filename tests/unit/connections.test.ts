@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type {
   LinkedPage,
   Reflection,
@@ -5,7 +7,17 @@ import type {
   Subject,
   SubjectPage,
 } from "@/features/connections/shared/connections";
-import { owner, note as noteTable, subject as subjectTable } from "@/server/db/schema";
+import { exportWriting } from "@/features/connections/server/export";
+import { plainText } from "@/features/essays/shared/document";
+import { fromSource } from "@/features/essays/shared/markdown";
+import {
+  auditEvent,
+  connection,
+  owner,
+  note as noteTable,
+  reflection as reflectionTable,
+  subject as subjectTable,
+} from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
 let app: TestApp;
@@ -117,11 +129,30 @@ describe("WIKI-02 subjects and links", () => {
         updatedAt: now,
       })
       .run();
+    app.db
+      .insert(connection)
+      .values({ id: "their-link", ownerId: "other-reader", pair: "x", subjectId: "theirs", createdAt: now })
+      .run();
+    app.db
+      .insert(reflectionTable)
+      .values({
+        id: "their-reflection",
+        ownerId: "other-reader",
+        revision: 1,
+        claim: "Hidden",
+        text: "Hidden",
+        createdAt: now,
+      })
+      .run();
     const tries: [string, string, object?][] = [
       ["GET", "/subjects/theirs"],
       ["PATCH", "/subjects/theirs", { name: "Mine" }],
       ["DELETE", "/subjects/theirs"],
       ["GET", "/linked/subject/theirs"],
+      ["PATCH", `/subjects/${trust.id}`, { mainEssayId: "their-essay" }],
+      ["DELETE", `/linked/subject/${trust.id}/their-link`],
+      ["PATCH", "/reflections/their-reflection", { baseRevision: 1, claim: "A", text: "B" }],
+      ["DELETE", "/reflections/their-reflection"],
       ["POST", `/linked/subject/${trust.id}`, { kind: "note", id: "their-note" }],
       ["POST", "/reflections", { claim: "A", text: "B", from: { kind: "subject", id: "theirs" } }],
       [
@@ -135,6 +166,136 @@ describe("WIKI-02 subjects and links", () => {
     }
     expect(JSON.stringify(await ok("GET", "/subjects"))).not.toContain("Hidden");
     expect((await ok("GET", "/reflections")).total).toBe(0);
+  });
+});
+
+async function unpack(): Promise<Map<string, string>> {
+  const reply = await browse("POST", "/export/writing", {});
+  expect(reply.status).toBe(200);
+  const files = new Map<string, string>();
+  const bytes = Buffer.from(await reply.response.arrayBuffer());
+  for (let at = 0; bytes.readUInt32LE(at) === 0x04034b50;) {
+    const [size, name] = [bytes.readUInt32LE(at + 18), bytes.readUInt16LE(at + 26)];
+    const from = at + 30 + name;
+    files.set(bytes.toString("utf8", at + 30, from), bytes.toString("utf8", from, from + size));
+    at = from + size;
+  }
+  return files;
+}
+
+describe("1D review", () => {
+  it("exports exact words under safe names, and nothing from Trash or removed citations", async () => {
+    const verse = "Tide *out*,\n# not a heading\n[gate](x) open.\n";
+    await ok("POST", "/notes", { kind: "quote", text: verse });
+    const binned = await thought("BINNED-THOUGHT");
+    await ok("POST", `/notes/${binned.id}/trash`);
+    const cited = await ok("POST", "/notes", { kind: "quote", text: "DROPPED-CITATION" });
+    const draft = await essay("CON");
+    await ok("POST", `/essays/${draft.id}/citations`, {
+      noteId: cited.id,
+      label: "dropped",
+      start: 0,
+      end: 16,
+      words: "DROPPED-CITATION",
+    });
+    await ok("POST", `/notes/${cited.id}/trash`);
+    for (const name of ["../../x", "C:\\x", "NUL", "\u202ehidden"]) await ok("POST", "/subjects", { name });
+    const files = await unpack();
+    for (const name of files.keys()) {
+      expect(name).toMatch(
+        /^(?:(?:notes|essays|subjects)\/[\p{L}\p{N}-]+-[0-9a-f]{8}\.md|relationships\.json)$/u,
+      );
+    }
+    const all = [...files.values()].join("\n");
+    expect(all).not.toContain("BINNED-THOUGHT");
+    expect(all).not.toContain("DROPPED-CITATION");
+    const [page] = [...files].find(([name]) => name.startsWith("notes/"))!.slice(1);
+    const { doc } = fromSource(page!);
+    const quoted = doc.content!.find((node) => node.type === "blockquote")!;
+    expect(plainText(quoted)).toBe(verse.trim());
+  });
+
+  it("stops an export that is too large, with a clear message", async () => {
+    await thought("Some words.");
+    expect(() => exportWriting(app, 10)).toThrow("too large");
+  });
+
+  it("pages through subjects, links and reflections once each", async () => {
+    const hub: Subject = await ok("POST", "/subjects", { name: "Hub" });
+    for (let index = 0; index < 55; index++) {
+      const made = await ok("POST", "/subjects", { name: `Topic ${index}` });
+      await link("subject", hub.id, "subject", made.id);
+      if (index < 25) {
+        await ok("POST", "/reflections", {
+          claim: `C${index}`,
+          text: "T",
+          from: { kind: "subject", id: hub.id },
+        });
+      }
+      if (index % 7 === 0) app.testClock.advance(1000);
+    }
+    const all = async (path: string, name: string) => {
+      const ids: string[] = [];
+      for (let after = ""; ;) {
+        const page = await ok("GET", `${path}after=${encodeURIComponent(after)}`);
+        ids.push(...page[name].map((item: { id: string }) => item.id));
+        if (!page.next) return [ids.length, new Set(ids).size, page.total];
+        after = page.next;
+      }
+    };
+    expect(await all("/subjects?", "subjects")).toEqual([56, 56, 56]);
+    expect(await all(`/linked/subject/${hub.id}?`, "links")).toEqual([55, 55, 55]);
+    expect(await all(`/reflections?kind=subject&id=${hub.id}&`, "reflections")).toEqual([25, 25, 25]);
+  });
+
+  it("refuses evidence the Quote does not say, and saves a repeated request once", async () => {
+    const quote = await ok("POST", "/notes", { kind: "quote", text: "She kept her word." });
+    const id = "22222222-2222-4222-8222-222222222222";
+    const body = (words: string) => ({
+      id,
+      claim: "C",
+      text: "T",
+      evidence: [{ noteId: quote.id, start: 0, end: 8, words }],
+    });
+    expect((await browse("POST", "/reflections", body("She lost"))).status).toBe(409);
+    expect((await ok("GET", "/reflections")).total).toBe(0);
+    await ok("POST", "/reflections", body("She kept"));
+    await ok("POST", "/reflections", body("She kept"));
+    expect((await ok("GET", "/reflections")).total).toBe(1);
+  });
+
+  it("keeps everything else when a linked main essay is deleted for good", async () => {
+    const trust: Subject = await ok("POST", "/subjects", { name: "Trust" });
+    const study = await essay("Study");
+    await ok("PATCH", `/subjects/${trust.id}`, { mainEssayId: study.id });
+    await ok("POST", "/reflections", { claim: "C", text: "T", from: { kind: "essay", id: study.id } });
+    const [item] = ((await ok("GET", `/linked/subject/${trust.id}`)) as LinkedPage).links;
+    expect(item).toMatchObject({ main: true, detail: "Essay · Draft · Main essay" });
+    await trash(study.id);
+    expect((await browse("DELETE", `/linked/essay/${study.id}/${item!.id}`)).status).toBe(404);
+    await ok("POST", "/trash/delete", { items: [{ id: study.id, keepCreature: false }] });
+    expect(await ok("GET", `/subjects/${trust.id}`)).toMatchObject({ links: 0, mainEssay: null });
+    expect((await ok("GET", "/reflections")).reflections).toMatchObject([{ claim: "C", from: null }]);
+  });
+
+  it("records a removal without its words, and leaves none in the library file", async () => {
+    const gone = await ok("POST", "/subjects", { name: "SUBJECT-MARKER" });
+    const said = await ok("POST", "/reflections", { claim: "CLAIM-MARKER", text: "T" });
+    await ok("DELETE", `/subjects/${gone.id}`);
+    await ok("DELETE", `/reflections/${said.id}`);
+    const trail = app.db.select().from(auditEvent).all();
+    expect(trail.map((row) => row.action)).toEqual(
+      expect.arrayContaining(["subject.delete", "reflection.delete"]),
+    );
+    expect(trail.some((row) => [gone.id, said.id].includes(row.objectId!))).toBe(false);
+    for (const name of fs.readdirSync(app.root).filter((file) => file.startsWith("library.sqlite"))) {
+      const bytes = fs.readFileSync(path.join(app.root, name));
+      expect([name, bytes.includes("SUBJECT-MARKER"), bytes.includes("CLAIM-MARKER")]).toEqual([
+        name,
+        false,
+        false,
+      ]);
+    }
   });
 });
 
@@ -196,19 +357,6 @@ describe("WIKI-03 and WIKI-04 dated reflections", () => {
     await link("essay", study.id, "subject", trust.id);
     await link("essay", hidden.id, "subject", trust.id);
     await trash(hidden.id);
-    const unpack = async () => {
-      const reply = await browse("POST", "/export/writing", {});
-      expect(reply.status).toBe(200);
-      const files = new Map<string, string>();
-      const bytes = Buffer.from(await reply.response.arrayBuffer());
-      for (let at = 0; bytes.readUInt32LE(at) === 0x04034b50;) {
-        const [size, name] = [bytes.readUInt32LE(at + 18), bytes.readUInt16LE(at + 26)];
-        const from = at + 30 + name;
-        files.set(bytes.toString("utf8", at + 30, from), bytes.toString("utf8", from, from + size));
-        at = from + size;
-      }
-      return files;
-    };
     const before = await unpack();
     expect([...before.values()].join()).toContain(marker);
     expect([...before.values()].join()).not.toContain("In the bin");

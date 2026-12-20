@@ -106,7 +106,7 @@ Internal recovery points share the device's failure risks. Reader-managed librar
 | 1A | Needs human | Automated and packaged checks pass on a development computer. See the [results and remaining checks](stage-1a.md#results-so-far). |
 | 1B | In progress | Writing, saving, Markdown, images, completion and Trash work. Continue from the [open work](stage-1b.md#state-of-each-task). |
 | 1C | Needs human | Books, Notes, highlights, tags and Goodreads import work. Check them with a screen reader and one real export. See the [results](stage-1c.md#state-of-each-task). |
-| 1D | In progress | Records and export work on the server. Build the screens and exercise linked writing after a failed save. See the [handoff](stage-1d.md). |
+| 1D | Needs human | Linked writing works and its automated checks pass. Approve the records and export format, and try it with a screen reader. See the [handoff](stage-1d.md). |
 | 1E | Planned | Choose an offline word source with suitable redistribution terms. |
 | 1F | Planned | Review successive invitations for repetition. Verify the tour, a supported judgment and an unanswered question. |
 | 1G | Planned | Check 78% Common, 20% Rare and 2% Mythical. Review the [interaction proposal](variety.md#how-many-interactions-should-we-build), sampling tolerances and preview milestones. Compare stills across reading states and both discovery orders. Review surprise within one habitat and across a 500-book map. Compare map and list navigation. |

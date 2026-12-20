@@ -100,9 +100,10 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
       {error && <Message tone="bad">{error}</Message>}
       <Paged<AnyPage> path={`${LISTS[kind]}${new URLSearchParams({ q: query })}`} what={KIND_LABEL[kind]}>
         {(page) => {
-          const items = itemsOf(page).filter((item) => item.id !== self?.id);
+          const all = itemsOf(page);
+          const items = all.filter((item) => item.id !== self?.id);
           const isNew =
-            kind === "subject" && query && !items.some((item) => nameKey(item.title) === nameKey(query));
+            kind === "subject" && query && !all.some((item) => nameKey(item.title) === nameKey(query));
           return (
             <>
               {items.length > 0 ? (
@@ -120,11 +121,13 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
                 </ul>
               ) : (
                 <p className="quiet">
-                  {query
-                    ? "Nothing matches that."
-                    : kind === "subject"
-                      ? "Type a name and search to add your first subject."
-                      : "Nothing here yet."}
+                  {all.length
+                    ? "The only match is the one you are linking from."
+                    : query
+                      ? "Nothing matches that."
+                      : kind === "subject"
+                        ? "Type a name and search to add your first subject."
+                        : "Nothing here yet."}
                 </p>
               )}
               {isNew && (

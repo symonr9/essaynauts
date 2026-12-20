@@ -109,6 +109,7 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
       essayState: essay.state,
       subjectId: subject.id,
       subjectName: subject.name,
+      main: sql<number>`exists (select 1 from subject as s where s.id = ${connection.subjectId} and s.main_essay_id = ${connection.essayId})`,
     })
     .from(connection)
     .leftJoin(note, eq(note.id, far("note")))
@@ -128,6 +129,7 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
     .where(visible)
     .get()!;
   const links = items.map((item): LinkedItem => {
+    const main = Boolean(item.main);
     if (item.noteId !== null) {
       const place = describePlace(item.chapter!, item.page!);
       return {
@@ -135,6 +137,7 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
         kind: "note",
         recordId: item.noteId,
         title: item.noteText || item.url || "",
+        main,
         detail: [kindLabel(item.noteKind!), item.bookTitle, place].filter(Boolean).join(" · "),
       };
     }
@@ -145,7 +148,8 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
         kind: "essay",
         recordId: item.essayId,
         title: displayTitle(item.essayTitle!),
-        detail,
+        main,
+        detail: main ? `${detail} · Main essay` : detail,
       };
     }
     return {
@@ -153,7 +157,8 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
       kind: "subject",
       recordId: item.subjectId!,
       title: item.subjectName!,
-      detail: "Subject",
+      main,
+      detail: main ? "Subject · This is its main essay" : "Subject",
     };
   });
   return { links, next, total };
@@ -167,6 +172,7 @@ export async function addLink(app: App, from: RecordRef, to: RecordRef): Promise
 /** Remove one link. Both records stay. */
 export async function removeLink(app: App, from: RecordRef, linkId: string): Promise<LinkedPage> {
   await app.write((tx) => {
+    findRecord(app, tx, from.kind, from.id);
     const [first, second] = COLUMNS[from.kind];
     const found = tx
       .select()

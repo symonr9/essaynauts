@@ -10,7 +10,7 @@ export interface ZipEntry {
 const DATE = 0x0021;
 
 /** Write an uncompressed ZIP. Images are compressed already and essay text is small. */
-export function zip(entries: ZipEntry[]): Buffer {
+export function zip(entries: ZipEntry[]): Buffer<ArrayBuffer> {
   const parts: Buffer[] = [];
   const directory: Buffer[] = [];
   let offset = 0;
@@ -25,14 +25,15 @@ export function zip(entries: ZipEntry[]): Buffer {
     common.writeUInt32LE(bytes.length, 14);
     common.writeUInt32LE(bytes.length, 18);
     common.writeUInt16LE(path.length, 22);
-    const local = Buffer.concat([Buffer.from("PK\x03\x04", "latin1"), common, path, bytes]);
+    const local = Buffer.concat([Buffer.from("PK\x03\x04", "latin1"), common, path]);
     const entry = Buffer.alloc(14);
     entry.writeUInt32LE(offset, 10);
     directory.push(
       Buffer.concat([Buffer.from("PK\x01\x02", "latin1"), Buffer.from([20, 0]), common, entry, path]),
     );
-    parts.push(local);
-    offset += local.length;
+    // The content is joined once at the end, so a large image is not copied again here.
+    parts.push(local, bytes);
+    offset += local.length + bytes.length;
   }
   const list = Buffer.concat(directory);
   const end = Buffer.alloc(22);

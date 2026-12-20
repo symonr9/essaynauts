@@ -24,16 +24,16 @@ Scope covers the new records and the export. Sessions and requests are covered i
 | --- | --- | --- | --- | --- |
 | C1 | Tampering. A request links, reads or reflects on another reader's record. | 26 | Both ends and every Quote are checked for their owner | WIKI-02 refusals in `connections.test.ts` |
 | C2 | Tampering. Evidence says something the Quote never said. | 24 | The server compares the words the reader saw with the saved Quote, then copies its own | WIKI-03 in `connections.test.ts` |
-| C3 | Repudiation. Nobody can tell that a subject or reflection was deleted. | 10 | The deletion is recorded without its words or ID | Code review only |
-| C4 | Disclosure. A removed reflection stays in an export or the library file. | 27 | Its evidence goes with it, freed pages are overwritten and the log is truncated | WIKI-04 for exports. The file itself is covered by the same step as [0051](0051-essay-content.md). |
-| C5 | Disclosure. The export holds private Anecdotes or material from Trash. | 25 | The page says Anecdotes are included. Trash is filtered before any file is written. | WIKI-04 |
-| C6 | Denial of service. An export uses all memory. | 18 | The ZIP stops at 200 MB with a message | Not exercised |
-| C7 | Tampering. A title creates a file outside the export folder. | 22 | File names use only letters, numbers and dashes, plus part of the ID | WIKI-04 |
+| C3 | Repudiation. Nobody can tell that a subject or reflection was deleted. | 10 | The deletion is recorded without its words or ID | "records a removal without its words" in `connections.test.ts` |
+| C4 | Disclosure. A removed reflection stays in an export or the library file. | 27 | Its evidence goes with it, freed pages are overwritten and the log is truncated | WIKI-04 for exports. The same test searches the library file for the removed words. |
+| C5 | Disclosure. The export holds private Anecdotes or material from Trash. | 25 | The page says Anecdotes are included. Trash and removed citations are filtered before any file is written. | WIKI-04 and the 1D review tests |
+| C6 | Denial of service. An export uses all memory. | 18 | The ZIP stops at 200 MB with a message | Exercised with a small limit in `connections.test.ts` |
+| C7 | Tampering. A title creates a file outside the export folder. | 22 | File names use only letters, numbers and dashes, plus part of the ID | Hostile titles in `connections.test.ts` |
 
 ## Limits
 
 - An export is made in memory and read record by record, so a very large library takes noticeable time.
-- The copied passages in a reflection stay when the Quote is deleted. The removal message for a Quote does not say so yet.
+- Words copied into an essay or reflection stay there, and in the export, after their Quote is deleted. The deletion message says so.
 - Reflections are listed by date. There is no search across them.
 
 ## Alternatives

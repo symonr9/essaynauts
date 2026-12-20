@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { apiFile, messageOf } from "@/ui/api";
-import { Button, Message } from "@/ui/controls";
+import { Button, Message, Notice } from "@/ui/controls";
 import { download } from "@/ui/download";
 
 /** Download everything the reader wrote or saved, with its links. */
@@ -29,10 +29,16 @@ export function ExportWriting() {
       <h2 id="export-writing">Your writing as files</h2>
       <p>
         Get a ZIP of your Notes, essays, subjects and reflections in Markdown, with a list of how they are
-        linked. It includes private Anecdotes and leaves out everything in Trash. Essaynauts cannot read this
-        file back in, so it is not a backup.
+        linked. It includes private Anecdotes. It leaves out everything in Trash, but essays and reflections
+        keep the words they copied from a Quote, even if that Quote is in Trash or deleted. Essaynauts cannot
+        read this file back in, so it is not a backup.
       </p>
-      {result && <Message tone={result.tone}>{result.text}</Message>}
+      <Notice>
+        {busy
+          ? "Preparing your files. A large library takes a while."
+          : result?.tone === "good" && result.text}
+      </Notice>
+      {result?.tone === "bad" && <Message tone="bad">{result.text}</Message>}
       <div>
         <Button icon="download" busy={busy} onClick={() => void run()}>
           Download your writing

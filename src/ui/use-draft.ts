@@ -41,6 +41,15 @@ function watch() {
   }
 }
 
+/** Some earlier text for this form is waiting in the tab. */
+export const hasDraft = (key: string) => drafts.has(key);
+
+/** Let go of text whose record was deleted, because no screen can show it again. */
+export function forgetDraft(key: string): void {
+  drafts.delete(key);
+  watch();
+}
+
 const NONE: Edits = { changed: {}, began: {} };
 const pick = (values: Record<string, unknown>, names: string[]) =>
   Object.fromEntries(names.filter((name) => name in values).map((name) => [name, values[name]]));

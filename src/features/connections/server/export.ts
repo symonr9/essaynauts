@@ -2,9 +2,10 @@ import "server-only";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { readImage } from "@/features/essays/server/images";
 import { getEssay } from "@/features/essays/server/essays";
+import { checkCitations } from "@/features/essays/shared/citations";
 import { type DocNode, imageNames } from "@/features/essays/shared/document";
 import { displayTitle } from "@/features/essays/shared/essays";
-import { exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
+import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
 import { getNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
 import { book, connection, essay, note, subject } from "@/server/db/schema";
@@ -29,7 +30,8 @@ const paragraphs = (value: string): DocNode[] =>
   value
     .split(/\n{2,}/)
     .filter((part) => part.trim())
-    .map((part) => ({ type: "paragraph", content: text(part) }));
+    // A line break at the edge of a paragraph would become a visible mark in Markdown.
+    .map((part) => ({ type: "paragraph", content: text(part.replace(/^\n+|\n+$/g, "")) }));
 const heading = (level: number, value: string): DocNode => ({
   type: "heading",
   attrs: { level },
@@ -55,13 +57,14 @@ const titleOfNote = (item: Pick<Note, "kind" | "text" | "url">) =>
  * Write everything outside Trash as Markdown, with one file that says how it is connected. Private records such as
  * Anecdotes are included because this copy is for the reader alone.
  */
-export function exportWriting(app: App): Response {
+export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   const entries: ZipEntry[] = [];
   let bytes = 0;
   const add = (name: string, content: string | Buffer) => {
     const data = typeof content === "string" ? Buffer.from(content, "utf8") : content;
     bytes += data.length;
-    if (bytes > MAX_BYTES) {
+    // A ZIP without extensions counts at most 65,535 files. Two are added at the end.
+    if (bytes > maxBytes || entries.length > 65_530) {
       throw new AppError("too_large", 413, "Your writing and images are too large for one ZIP.");
     }
     entries.push({ name, bytes: data });
@@ -180,6 +183,13 @@ export function exportWriting(app: App): Response {
   const images = new Set<string>();
   const essayRecords = essays.map(({ id }) => {
     const item = getEssay(app, id);
+    // A quotation the writer took out again is kept for undo. It is not part of the essay they export.
+    const used = new Set(
+      item.content.status === "ready"
+        ? checkCitations(asDoc(item.content.document), item.citations).map((found) => found.citation.id)
+        : [],
+    );
+    const citations = item.citations.filter((citation) => used.has(citation.id));
     const key = `essay:${id}`;
     const { path, title } = places.get(key)!;
     if (item.content.status === "ready") {
@@ -206,9 +216,11 @@ export function exportWriting(app: App): Response {
       state: item.state,
       type: item.type,
       tags: item.tags.map((tag) => tag.name),
-      books: item.books.map((linked) => linked.id),
+      books: item.books
+        .filter((linked) => linked.chosen || citations.some((citation) => citation.bookId === linked.id))
+        .map((linked) => linked.id),
       startedFrom: item.startedFrom.map((from) => from.id),
-      citations: item.citations.map(({ label, noteId, text: words, source }) => ({
+      citations: citations.map(({ label, noteId, text: words, source }) => ({
         label,
         note: places.has(`note:${noteId}`) ? noteId : null,
         text: words,
@@ -217,21 +229,13 @@ export function exportWriting(app: App): Response {
     };
   });
 
-  const reflections: Reflection[] = [];
-  for (let after: string | null = null; ;) {
-    const page = listReflections(app, null, after);
-    reflections.push(...page.reflections);
-    if (!page.next) break;
-    after = page.next;
-  }
-  // Oldest first, so the file reads as a history.
-  reflections.reverse();
-  for (const item of reflections) {
-    const day = item.createdAt.slice(0, 10);
+  const reflectionRecords: object[] = [];
+  const write = (item: Reflection) => {
+    const path = `reflections/${item.createdAt.slice(0, 10)}-${fileName(item.claim, item.id)}`;
     const decided = DECISIONS.find((option) => option.value === item.decision)?.label;
     const origin = item.from && places.get(`${item.from.kind}:${item.from.id}`);
     add(
-      `reflections/${day}-${fileName(item.claim, item.id)}`,
+      path,
       markdown(
         heading(1, item.claim),
         ...paragraphs(
@@ -244,8 +248,24 @@ export function exportWriting(app: App): Response {
         ...item.evidence.flatMap((part) => [quote(part.text), ...paragraphs(part.source)]),
       ),
     );
+    reflectionRecords.push({
+      id: item.id,
+      file: path,
+      savedAt: item.createdAt,
+      correctedAt: item.correctedAt,
+      decision: item.decision,
+      from: item.from && { kind: item.from.kind, id: item.from.id },
+      evidence: item.evidence.map((part) => ({ note: part.noteId, text: part.text, source: part.source })),
+    });
+  };
+  for (let after: string | null = null; ;) {
+    const page = listReflections(app, null, after);
+    page.reflections.forEach(write);
+    if (!page.next) break;
+    after = page.next;
   }
-
+  // Oldest first, so the file reads as a history.
+  reflectionRecords.reverse();
   for (const item of subjects) {
     const key = `subject:${item.id}`;
     const main = item.mainEssayId && places.get(`essay:${item.mainEssayId}`);
@@ -280,19 +300,11 @@ export function exportWriting(app: App): Response {
       mainEssay: mainEssayId && places.has(`essay:${mainEssayId}`) ? mainEssayId : null,
     })),
     links: links.map(([one, two]) => [reference(one), reference(two)]),
-    reflections: reflections.map((item) => ({
-      id: item.id,
-      file: `reflections/${item.createdAt.slice(0, 10)}-${fileName(item.claim, item.id)}`,
-      savedAt: item.createdAt,
-      correctedAt: item.correctedAt,
-      decision: item.decision,
-      from: item.from && { kind: item.from.kind, id: item.from.id },
-      evidence: item.evidence.map((part) => ({ note: part.noteId, text: part.text, source: part.source })),
-    })),
+    reflections: reflectionRecords,
   };
   add("relationships.json", `${JSON.stringify(relationships, null, 2)}\n`);
   if (problems.length) add("problems.txt", `${problems.join("\n")}\n`);
-  return new Response(new Uint8Array(zip(entries)), {
+  return new Response(zip(entries), {
     headers: { "content-type": "application/zip", "x-export-problems": String(problems.length) },
   });
 }
