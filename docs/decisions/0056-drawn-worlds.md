@@ -46,9 +46,9 @@ Scope covers designing, reading and naming discoveries, the outline on an essay 
 
 ## Results so far
 
-Measured on one Windows development computer with 10,000 synthetic creatures. Each batch of 40 took 42 ms at the median and 88 ms at most. All 10,000 were distinct.
+Measured in 1G on one Windows development computer with 10,000 synthetic creatures spread across worlds. Each batch of 40 took 42 ms at the median and 88 ms at most. All 10,000 were distinct.
 
-With 500 books and 2,500 creatures in one world, names run out long before shapes do. A new species then takes a used name with a number, such as "Quiet Margin Tallow No. 2". [1H](../phase-1/stage-1h.md#large-library) measured this library.
+With 500 books and 2,500 creatures in one world, names run out long before shapes do. A new species then takes a used name with a number, such as "Quiet Margin Tallow No. 2". [1H](../phase-1/stage-1h.md#large-library) measured this library. Each batch took 133 ms at the median and 270 ms for 95 in 100.
 
 ## Limits
 

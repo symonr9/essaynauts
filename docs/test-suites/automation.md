@@ -1,6 +1,6 @@
 # Deterministic checks for every test case
 
-Each case in the [suite index](README.md) has a check below that code can run and grade. Use the workflow document for the full scenario. Use this page to choose the test layer, control the inputs, and decide exactly what passes. Phase 1 checks are in `tests/unit` and `tests/browser`, named by case ID. Cases for later phases have none yet.
+Each case in the [suite index](README.md) has a check below that code can run and grade. Use the workflow document for the full scenario. Use this page to choose the test layer, control the inputs, and decide exactly what passes. Phase 1 checks are in `tests/unit` and `tests/browser`, named by case ID. `tests/scale` measures a large library and `packaging/windows/verify.mjs` checks an installed copy. BW-10 has no automated check yet. Cases for later phases have none yet.
 
 Use the same input and expected result on every run. Give fixtures distinct text, identifiers, and timestamps so stale or wrong-account results cannot pass by accident. Start from known storage state. Control clocks, random seeds, provider replies, and the order of concurrent operations. Hold a request at a named step when testing a race instead of sleeping for an assumed duration. A test timeout protects the runner from hanging. Product response-time targets need a separate measurement.
 

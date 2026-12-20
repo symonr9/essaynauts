@@ -29,7 +29,7 @@ Essaynauts returns to the same port, so an open tab can reconnect with its unsav
 
 Two risks remain. **Open for the maintainer.**
 
-- If the reader reloads a tab while such a program holds the port, the browser shows that program's page. The page could look like Essaynauts. It could also read what this browser stored for the address, then pass the check in other tabs that were left open. A worker it leaves behind can see the next opening. Opening Essaynauts from the tray removes every worker once that page runs.
+- If the reader reloads a tab or follows a link in it while such a program holds the port, the browser can show that program's page. The page could look like Essaynauts. It could also read what this browser stored for the address, then pass the check in other tabs that were left open. A worker it leaves behind can see the next opening. Opening Essaynauts from the tray removes every worker once that page runs.
 - The check and the request that follows are separate. A program that takes the port in the instant between them receives that one request.
 
 Both need a hostile program on the same computer at the moment Essaynauts is closed. Closing them fully needs an encrypted local address or a dedicated window.

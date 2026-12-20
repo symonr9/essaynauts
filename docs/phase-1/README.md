@@ -110,7 +110,7 @@ Internal recovery points share the device's failure risks. Reader-managed librar
 | 1E | Needs human | The sidebar works and its automated checks pass. Approve the word source and try it with a screen reader and a touch screen. See the [handoff](stage-1e.md). |
 | 1F | Needs human | Prompts and challenges work and their automated checks pass. Readers must judge whether the prompts feel different. See the [handoff](stage-1f.md). |
 | 1G | Needs human | Worlds, discoveries and the Field Journal work and their automated checks pass. Approve the saved recipes, run the blind review and try the pages with a screen reader. See the [handoff](stage-1g.md). |
-| 1H | Needs human | The package, the installed journey and the large library pass on a development computer. People still need to try a clean computer. See the [handoff](stage-1h.md). |
+| 1H | Needs human | The package and the main installed journey pass on a development computer. A large library was measured and missed one proposed target. People still need to try a clean computer. See the [handoff](stage-1h.md). |
 
 For each stage record status, baseline and candidate, dependencies, accepted decisions, open questions, changed files, failing reproduction, passing checks, fixture version, build and platform, manual observations, skipped checks and next task. Follow [AGENTS.md](../../AGENTS.md) for independent phase and final reviews. Review installer, local file, import, renderer and optional model boundaries as they change. Keep sensitive data out of evidence.
 
