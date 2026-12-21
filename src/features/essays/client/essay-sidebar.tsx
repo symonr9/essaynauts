@@ -12,6 +12,8 @@ import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
+import { useKept } from "@/ui/use-kept";
+import { useProblem } from "@/ui/use-problem";
 import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
@@ -44,21 +46,30 @@ interface SidebarProps {
   /** Art for the books and the creature this essay keeps hidden until it is unlocked. */
   worlds: EssayWorlds | null;
   isArtBusy: boolean;
+  /** Shows a failure that arrives after the sidebar was hidden. */
+  onLate: (text: string) => void;
 }
 
 export type SidebarTab = "sources" | "words" | "challenge" | "essay";
 
 export function EssaySidebar(props: SidebarProps) {
   const { tab, onTab } = props;
-  const [notice, setNotice] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [problem, setProblem] = useProblem(props.onLate);
+  /** A part of a tab failed after the writer left that tab. */
+  const late = (text: string) => {
+    setDone(null);
+    setProblem(text);
+  };
   const message = useRef<HTMLDivElement>(null);
-  const attempt = async (work: () => Promise<void>, done?: string) => {
-    setNotice(null);
+  const attempt = async (work: () => Promise<void>, text?: string) => {
+    setDone(null);
+    setProblem(null);
     try {
       await work();
-      if (done) setNotice({ tone: "good", text: done });
+      if (text) setDone(text);
     } catch (error) {
-      setNotice({ tone: "bad", text: messageOf(error) });
+      setProblem(messageOf(error));
     }
     rescueFocus(() => message.current);
   };
@@ -86,13 +97,13 @@ export function EssaySidebar(props: SidebarProps) {
         ]}
       >
         <div ref={message} tabIndex={-1} className="focus-target sidebar-notice">
-          <Notice>{notice?.tone === "good" && notice.text}</Notice>
-          {notice?.tone === "bad" && <Message tone="bad">{notice.text}</Message>}
+          <Notice>{done}</Notice>
+          {problem && <Message tone="bad">{problem}</Message>}
         </div>
         {tab === "sources" && <Sources {...props} attempt={attempt} />}
         {tab === "words" && <WordTools essay={props.text} readOnly={props.readOnly} />}
         {tab === "challenge" && <Challenge {...props} />}
-        {tab === "essay" && <Details {...props} attempt={attempt} />}
+        {tab === "essay" && <Details {...props} attempt={attempt} onLate={late} />}
       </Tabs>
     </aside>
   );
@@ -102,9 +113,10 @@ type Attempt = (work: () => Promise<void>, done?: string) => Promise<void>;
 
 function Sources(props: SidebarProps & { attempt: Attempt }) {
   const { citations, readOnly, onCite, findLoose, onRelink, attempt } = props;
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<string>("");
+  // Kept while the writer looks at another tab or hides the sidebar.
+  const [search, setSearch] = useKept(`quotes:${props.essay.id}:typed`, "");
+  const [query, setQuery] = useKept(`quotes:${props.essay.id}:search`, "");
+  const [chosen, setScope] = useKept(`quotes:${props.essay.id}:scope`, "");
   // Subjects the writer linked to this essay are places to look as well.
   const links = useResource<LinkedPage>(`/linked/essay/${props.essay.id}?seen=${props.linked}`);
   const subjects = links.data?.links.filter((item) => item.kind === "subject") ?? [];
@@ -112,6 +124,10 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
     books: { essay: props.essay.id, from: "books" },
     links: { essay: props.essay.id, from: "links" },
   };
+  // A subject that was unlinked meanwhile is no longer a place to look.
+  const isGone =
+    chosen && !where[chosen] && links.data && !subjects.some(({ recordId }) => recordId === chosen);
+  const scope = isGone ? "" : chosen;
   const filters = new URLSearchParams({ q: query });
   if (scope) {
     for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
@@ -310,12 +326,19 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
         readOnly={readOnly}
         onChange={props.onBooks}
         worlds={worlds}
+        onLate={props.onLate}
       />
       <details className="card essay-links">
         <summary>
           <strong>Linked writing</strong>
         </summary>
-        <LinkedWriting kind="essay" id={essay.id} readOnly={readOnly} onChange={props.onLinked} />
+        <LinkedWriting
+          kind="essay"
+          id={essay.id}
+          readOnly={readOnly}
+          onChange={props.onLinked}
+          onLate={props.onLate}
+        />
       </details>
       <div className="field">
         <label htmlFor="essay-type">Essay type</label>
@@ -400,7 +423,14 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
           )}
         </div>
       </section>
-      <TagEditor kind="essays" id={essay.id} tags={essay.tags} readOnly={readOnly} onChange={props.onTags} />
+      <TagEditor
+        kind="essays"
+        id={essay.id}
+        tags={essay.tags}
+        readOnly={readOnly}
+        onChange={props.onTags}
+        onLate={props.onLate}
+      />
       <p className="small quiet">Last changed {new Date(essay.modifiedAt).toLocaleString()}</p>
     </>
   );

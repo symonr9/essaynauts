@@ -640,11 +640,14 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       }
       if (!editor) return "";
       const { doc, selection } = editor.state;
+      const words = (from: number, to: number) =>
+        doc.textBetween(from, to, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : ""));
+      if (selection.empty) {
+        const late = lateSelection(editor);
+        return late ? asClaim(words(late.from, late.to)) : "";
+      }
       // Selected table cells are several ranges.
-      const parts = selection.ranges.map(({ $from, $to }) =>
-        doc.textBetween($from.pos, $to.pos, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : "")),
-      );
-      return asClaim(parts.join("\n"));
+      return asClaim(selection.ranges.map(({ $from, $to }) => words($from.pos, $to.pos)).join("\n"));
     },
     blocks: () => {
       const last = open.current.document;
@@ -1024,6 +1027,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onAction={act}
           worlds={worlds}
           isArtBusy={isArtBusy}
+          onLate={setNotice}
         />
       )}
       <Dialog title="Before you switch" open={switching !== null} onClose={() => setSwitching(null)}>
@@ -1051,6 +1055,18 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       </p>
     </div>
   );
+}
+
+/**
+ * What the page shows as selected when the editor has not heard of it. Browsers report a selection a moment later, so a
+ * quick press can come first.
+ */
+function lateSelection({ view }: Editor): { from: number; to: number } | null {
+  const { anchorNode, anchorOffset, focusNode, focusOffset, isCollapsed } = getSelection() ?? {};
+  if (isCollapsed !== false || !anchorNode || !focusNode) return null;
+  if (!view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return null;
+  const ends = [view.posAtDOM(anchorNode, anchorOffset!), view.posAtDOM(focusNode, focusOffset!)];
+  return { from: Math.min(...ends), to: Math.max(...ends) };
 }
 
 /** Focus an element that is about to appear, such as the sidebar after it opens. */

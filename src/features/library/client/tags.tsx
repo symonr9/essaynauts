@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field } from "@/ui/controls";
 import { focusRow } from "@/ui/paged";
+import { useKept } from "@/ui/use-kept";
+import { useProblem } from "@/ui/use-problem";
 import { useResource } from "@/ui/use-resource";
 import type { Tag, Tagged } from "../shared/library";
 
@@ -15,14 +17,17 @@ interface TagEditorProps {
   tags: Tag[];
   readOnly?: boolean;
   onChange?: (tags: Tag[]) => void;
+  /** Shows a failure that arrives after this editor has closed. */
+  onLate?: (text: string) => void;
 }
 
 /** Add and remove tags on one item. Each change saves at once. */
-export function TagEditor({ kind, id, tags: initial, readOnly, onChange }: TagEditorProps) {
+export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate }: TagEditorProps) {
   const [tags, setTags] = useState(initial);
-  const [name, setName] = useState("");
+  // A name typed and not yet added is still there after the reader looks at something else.
+  const [name, setName] = useKept(`tag-name:${kind}:${id}`, "");
   const [status, setStatus] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useProblem(onLate);
   const known = useResource<TagList>("/tags");
   const change = async (work: Promise<{ tags: Tag[] }>, done: string) => {
     setError(null);

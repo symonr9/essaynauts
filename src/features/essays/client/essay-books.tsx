@@ -9,6 +9,7 @@ import { BookCover } from "@/features/library/client/cover";
 import { type EssayWorlds, shownName } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
+import { useProblem } from "@/ui/use-problem";
 import type { Essay, EssayBook } from "../shared/essays";
 
 interface EssayBooksProps {
@@ -19,6 +20,8 @@ interface EssayBooksProps {
   onChange: (books: EssayBook[]) => void;
   /** Art for these books. Names stay readable without it. */
   worlds: EssayWorlds | null;
+  /** Shows a failure that arrives after this list has closed. */
+  onLate: (text: string) => void;
 }
 
 /** Whether the header is folded, remembered in this browser. It says nothing about the books. */
@@ -42,10 +45,10 @@ const remembered = {
 
 /** The books this essay is about. Each one appears once, whether it was chosen, cited or both. */
 export function EssayBooks(props: EssayBooksProps) {
-  const { essayId, books, startedFrom, readOnly, onChange, worlds } = props;
+  const { essayId, books, startedFrom, readOnly, onChange, worlds, onLate } = props;
   const [open, setOpen] = useState(() => !remembered.read());
   const [picking, setPicking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useProblem(onLate);
   const chosen = books.filter((book) => book.chosen);
   const choose = async (next: PickedBook[]) => {
     setError(null);

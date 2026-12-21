@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
+import { useProblem } from "@/ui/use-problem";
 import type { Resource } from "@/ui/use-resource";
 import { LINKABLE, type Linkable, type LinkedItem, type LinkedPage } from "../shared/connections";
 import { type Picked, WritingPicker } from "./writing-picker";
@@ -17,13 +18,15 @@ interface LinkedWritingProps {
   readOnly?: boolean;
   /** Something was linked or unlinked. */
   onChange?: () => void;
+  /** Shows a failure that arrives after this list has closed. */
+  onLate?: (text: string) => void;
 }
 
 /** What this record is linked to. The same link shows on the other record too. */
-export function LinkedWriting({ kind, id, readOnly, onChange }: LinkedWritingProps) {
+export function LinkedWriting({ kind, id, readOnly, onChange, onLate }: LinkedWritingProps) {
   const [picking, setPicking] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useProblem(onLate);
   const list = useRef<HTMLUListElement>(null);
   const path = `/linked/${kind}/${id}`;
   const run = async (reload: () => Promise<void>, work: () => Promise<unknown>, done: string) => {
