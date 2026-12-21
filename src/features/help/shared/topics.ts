@@ -180,7 +180,19 @@ export const HELP_TOPICS = {
       {
         body: [
           "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
-          "Download your writing as a ZIP of Markdown files. Essaynauts cannot read it back in, so it is not a backup.",
+          "Download your writing as a ZIP of Markdown files to read or use elsewhere. Essaynauts cannot read it back in.",
+        ],
+      },
+      {
+        body: [
+          "To back up your library, choose Download a backup and move the file to another drive or device. Anyone who has the file can read it.",
+          "For daily backups, enter a folder and turn them on. Essaynauts saves one each day it is open and keeps the last seven. If one fails, Home and Settings tell you.",
+        ],
+      },
+      {
+        body: [
+          "To restore, choose a backup file and then Check this backup. You see what it holds beside what you have now. Choose Replace my library to go ahead.",
+          "To move to another computer, install Essaynauts there and restore your backup from its Settings. The library you replace is kept, and Bring back returns to it.",
         ],
       },
     ],

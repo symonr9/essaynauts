@@ -21,7 +21,7 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
-import { type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
+import { isWebAddress, type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
 import { sourceLine } from "./note-card";
 import { EMPTY_NOTE, NoteForm, noteValues } from "./note-form";
 import { Passage } from "./passage";
@@ -180,10 +180,16 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         <article className="panel stack" aria-label={kindLabel(note.kind)}>
           {note.kind === "link" && (
             <p>
-              <a className="address" href={note.url!} target="_blank" rel="noreferrer">
-                {note.url}
-              </a>{" "}
-              <span className="small quiet">Opens a website</span>
+              {note.url && isWebAddress(note.url) ? (
+                <>
+                  <a className="address" href={note.url} target="_blank" rel="noreferrer">
+                    {note.url}
+                  </a>{" "}
+                  <span className="small quiet">Opens a website</span>
+                </>
+              ) : (
+                <span className="address">{note.url}</span>
+              )}
             </p>
           )}
           {note.text &&

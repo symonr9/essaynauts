@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
+import { BackupPanel } from "@/features/backup/client/backup-panel";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
@@ -178,6 +179,7 @@ export function SettingsPage() {
         </form>
       </section>
       {result && <Message tone={result.tone}>{result.text}</Message>}
+      <BackupPanel />
       <ExportWriting />
     </>
   );

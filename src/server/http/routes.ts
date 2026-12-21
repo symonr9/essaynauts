@@ -1,4 +1,5 @@
 import "server-only";
+import { backupRoutes } from "@/features/backup/server/routes";
 import { connectionRoutes } from "@/features/connections/server/routes";
 import { essayRoutes } from "@/features/essays/server/routes";
 import { homeRoutes } from "@/features/home/server/summary";
@@ -17,6 +18,7 @@ import { unsavedRoutes } from "./unsaved";
 /** Every browser-facing operation. A route listed here always passes the session and origin checks. */
 export const routes: Route[] = [
   ...settingsRoutes,
+  ...backupRoutes,
   ...storageCheckRoutes,
   ...essayRoutes,
   ...libraryRoutes,

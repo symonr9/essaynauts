@@ -68,7 +68,10 @@ describe("LOCAL-01 request boundary", () => {
     const { session, key, unsent } = app.sessions.redeem(app.sessions.issueTicket())!;
     const mine = { cookie: `${app.sessions.cookie}=${session}`, "x-essaynauts-key": "" };
     const expected = createHmac("sha256", unsent).update(`server ${nonce}`).digest("hex");
-    expect((await browse("GET", `/proof?nonce=${nonce}`, undefined, mine)).body).toEqual({ proof: expected });
+    expect((await browse("GET", `/proof?nonce=${nonce}`, undefined, mine)).body).toEqual({
+      proof: expected,
+      library: app.library.generation,
+    });
     // The key travels with requests, so knowing it must not be enough to answer.
     expect(expected).not.toBe(createHmac("sha256", key).update(`server ${nonce}`).digest("hex"));
     expect((await browse("GET", "/proof?nonce=short", undefined, mine)).status).toBe(401);

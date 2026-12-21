@@ -30,6 +30,8 @@ export interface Library {
   sqlite: Database.Database;
   db: Db;
   ownerId: string;
+  /** Changes when a restore puts another library here, so a page opened before it can be told apart. */
+  generation: string;
   /** Empty the write-ahead log after a permanent removal, so removed text does not linger in it. */
   forget(): void;
   close(): void;
@@ -46,12 +48,12 @@ export const MIGRATIONS = path.resolve(
   /* turbopackIgnore: true */ process.env.ESSAYNAUTS_MIGRATIONS ?? "drizzle",
 );
 
-interface Migration {
+export interface Migration {
   tag: string;
   hash: string;
 }
 
-function knownMigrations(folder: string): Migration[] {
+export function knownMigrations(folder = MIGRATIONS): Migration[] {
   const journal = JSON.parse(fs.readFileSync(path.join(folder, "meta", "_journal.json"), "utf8")) as {
     entries: { tag: string }[];
   };
@@ -63,10 +65,19 @@ function knownMigrations(folder: string): Migration[] {
   }));
 }
 
-function appliedHashes(sqlite: Database.Database): string[] {
+export function appliedHashes(sqlite: Database.Database): string[] {
   const exists = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name = '__drizzle_migrations'").get();
   if (!exists) return [];
   return sqlite.prepare("SELECT hash FROM __drizzle_migrations ORDER BY id").pluck().all() as string[];
+}
+
+const RECORD =
+  "CREATE TABLE IF NOT EXISTS __drizzle_migrations (id INTEGER PRIMARY KEY, hash text NOT NULL, created_at numeric)";
+
+/** Create the tables as they were after the first migrations, with nothing in them. */
+export function createSchema(sqlite: Database.Database, migrations: Migration[], folder = MIGRATIONS): void {
+  sqlite.exec(RECORD);
+  for (const { tag } of migrations) sqlite.exec(fs.readFileSync(path.join(folder, `${tag}.sql`), "utf8"));
 }
 
 export function checkIntegrity(sqlite: Database.Database): boolean {
@@ -131,9 +142,7 @@ function upgrade(sqlite: Database.Database, location: Location, folder: string):
     // Drizzle's own runner skips a file whose date is older than the last one, so this follows the list instead.
     sqlite
       .transaction(() => {
-        sqlite.exec(
-          "CREATE TABLE IF NOT EXISTS __drizzle_migrations (id INTEGER PRIMARY KEY, hash text NOT NULL, created_at numeric)",
-        );
+        sqlite.exec(RECORD);
         const record = sqlite.prepare("INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)");
         for (const { tag, hash } of known.slice(applied.length)) {
           sqlite.exec(fs.readFileSync(path.join(folder, `${tag}.sql`), "utf8"));
@@ -208,6 +217,7 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
       sqlite,
       db,
       ownerId: local.id,
+      generation: String(sqlite.pragma("user_version", { simple: true })),
       forget: () => void connection.pragma("wal_checkpoint(TRUNCATE)"),
       close: () => connection.close(),
     };

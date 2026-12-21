@@ -228,6 +228,17 @@
     font-weight: 400;
   }
 
+  /* A small table of numbers side by side. */
+  .compare {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    & :is(th, td) {
+      padding: var(--gap-2);
+      border-block-end: 1px solid var(--line);
+      text-align: start;
+    }
+  }
+
   /* High contrast removes fills and shadows, so a chosen switch keeps a border and colour of its own. */
   @media (forced-colors: active) {
     .switch-button[aria-pressed="true"] {

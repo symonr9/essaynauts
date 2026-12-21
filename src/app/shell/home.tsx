@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { BackupNotice } from "@/features/backup/client/backup-notice";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { weekBounds, type HomeSummary, type HomeWeek, type HomeWorld } from "@/features/home/shared/summary";
 import { useSettings } from "@/features/settings/client/settings-context";
@@ -78,6 +79,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
           </>
         }
       />
+      <BackupNotice />
       <Loaded resource={resource} what="your library">
         {(summary) => <Summary summary={summary} />}
       </Loaded>

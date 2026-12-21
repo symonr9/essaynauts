@@ -8,11 +8,22 @@ import { lockProfile, ProfileBusyError } from "./lock";
 import { type Network, networkFor } from "./network";
 import { openProfile, type Profile, ProfileError } from "./profile";
 import { Sessions } from "./session";
+import { finishRestore } from "./swap";
 import { Writers } from "./writers";
 
 export interface Clock {
   now(): Date;
 }
+
+/** How long to wait for open editors to send their latest text. */
+export const SETTLE_MS = 8_000;
+/** How long to wait for saves that already reached the server. */
+export const DRAIN_MS = 8_000;
+
+const UNFINISHED = {
+  code: "restore_unfinished",
+  message: "The restore has not finished. Quit Essaynauts from the tray and open it again to finish it.",
+};
 
 /** Deliberate failures for automated checks. Only a test profile can set them. */
 export interface Faults {
@@ -26,6 +37,11 @@ export class App {
   readonly writers = new Writers(() => this.clock.now().getTime());
   private readonly pending = new Set<Promise<unknown>>();
   private closing = false;
+  /** One backup or restore at a time. It lives here because the start-up code and the routes are separate bundles. */
+  private maintaining = false;
+  /** While a backup copies pictures, none may be deleted. */
+  keepFiles = false;
+  readonly openedAt: number;
   /** Outside lookups. Tests replace it with a stand-in. */
   network: Network;
 
@@ -37,6 +53,7 @@ export class App {
     private readonly unlock: () => void = () => {},
   ) {
     this.network = networkFor(profile.name, process.env);
+    this.openedAt = this.clock.now().getTime();
   }
 
   get db(): Db {
@@ -97,6 +114,71 @@ export class App {
     }
   }
 
+  /** Run one backup or restore. A second one is refused rather than queued. */
+  async maintain<T>(work: () => Promise<T>): Promise<T> {
+    if (this.maintaining || this.closing) {
+      throw new AppError(
+        "backup_busy",
+        409,
+        "A backup or restore is already running. Try again in a moment.",
+      );
+    }
+    this.maintaining = true;
+    try {
+      return await work();
+    } finally {
+      this.maintaining = false;
+    }
+  }
+
+  /**
+   * Put a checked library in place of this one. `prepare` runs once nothing can be saved here any more. If it fails,
+   * this library carries on. After it succeeds the change always finishes, now or at the next start.
+   */
+  async replace(prepare: () => Promise<void>): Promise<App> {
+    if (!(await this.writers.settle(SETTLE_MS))) {
+      throw new AppError(
+        "unsaved",
+        409,
+        "An essay or form still holds text that is not saved. Save it or close its tab, then restore again.",
+      );
+    }
+    try {
+      if (!(await this.drain(DRAIN_MS))) {
+        throw new AppError("saving", 409, "A save is still running. Wait a moment, then restore again.");
+      }
+      await prepare();
+    } catch (error) {
+      this.closing = false;
+      this.writers.resume();
+      throw error;
+    }
+    // Nothing below waits, so no request can meet a half-changed library.
+    let library: Library | undefined;
+    try {
+      this.library.close();
+      finishRestore(this.profile.root);
+      library = openLibrary(this.profile);
+      const next = new App(this.profile, library, this.sessions, this.clock, this.unlock);
+      next.network = this.network;
+      holder.__essaynauts = { status: "ready", app: next, sessions: this.sessions, profile: this.profile };
+      report({ event: "library_restored" });
+      return next;
+    } catch (error) {
+      library?.close();
+      this.unlock();
+      const code = error instanceof LibraryError ? error.code : storageCode(error);
+      report({ event: "library_failed", code });
+      holder.__essaynauts = {
+        status: "failed",
+        ...UNFINISHED,
+        sessions: this.sessions,
+        profile: this.profile,
+      };
+      throw new AppError(UNFINISHED.code, 503, UNFINISHED.message);
+    }
+  }
+
   audit(tx: Db, action: string, objectId: string | null, outcome = "done"): void {
     tx.insert(auditEvent)
       .values({ id: randomUUID(), ownerId: this.ownerId, at: this.timestamp(), action, objectId, outcome })
@@ -128,8 +210,21 @@ export function start(env: Record<string, string | undefined> = process.env): St
     profile = openProfile(env.ESSAYNAUTS_PROFILE, env);
     const sessions = new Sessions(secret, profile.id);
     unlock = lockProfile(profile.root);
+    // A restore that was interrupted after its last check finishes here.
+    let isRestored: boolean;
+    try {
+      isRestored = finishRestore(profile.root);
+    } catch (error) {
+      unlock();
+      report({ event: "library_failed", code: storageCode(error) });
+      return { status: "failed", ...UNFINISHED, sessions, profile };
+    }
     const library = openLibrary(profile);
     const app = new App(profile, library, sessions, undefined, unlock);
+    if (isRestored) {
+      report({ event: "library_restored" });
+      void app.write((tx) => app.audit(tx, "library.restored", null)).catch(() => {});
+    }
     report({ event: "library_ready" });
     return { status: "ready", app, sessions, profile };
   } catch (error) {

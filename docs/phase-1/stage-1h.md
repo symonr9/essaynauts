@@ -112,8 +112,8 @@ No review found a way to lose confirmed writing. These problems are fixed. Each 
 1. **Stored formats.** Approve the tables, essay format, export format and saved world recipes before anyone uses a real library. See [0051](../decisions/0051-essay-content.md), [0052](../decisions/0052-library-records.md), [0053](../decisions/0053-linked-writing.md) and [0056](../decisions/0056-drawn-worlds.md).
 2. **The shared port.** One [risk](../decisions/0049-local-session.md#when-another-program-takes-the-port) remains on computers with more than one account.
 3. **Release.** Choose the platforms that block a release, a signing certificate and the measured gates.
-4. **Trash.** It empties one page at a time. Subjects are deleted at once, after a warning.
-5. **Storage check.** Settings still shows the small word test from 1A. Keep it or remove it.
+4. **Trash.** Subjects are deleted at once, after a warning. [Emptying Trash](../decisions/0040-trash.md) now takes one action.
+5. **Storage check.** Removed from Settings on 2026-12-21. Its server route remains as the smallest record for storage and access tests.
 6. **Reveal motion.** New arrivals move only when an essay unlocks one. Decide whether reading milestones should too.
 7. **Anecdotes.** The sidebar never suggests them. [0032](../decisions/0032-notes-and-essays.md) allows an opt-in later.
 

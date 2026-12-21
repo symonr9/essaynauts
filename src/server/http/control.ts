@@ -1,12 +1,7 @@
 import "server-only";
-import { type Faults, getStartup, retryStartup } from "../platform/app";
+import { DRAIN_MS, type Faults, getStartup, retryStartup, SETTLE_MS } from "../platform/app";
 import { report } from "../platform/diagnostics";
 import { expectedHost, privateHeaders } from "./api";
-
-/** How long Quit waits for saves that already reached the server. */
-const DRAIN_MS = 8_000;
-/** How long Quit waits for open editors to send their latest text. */
-const SETTLE_MS = 8_000;
 
 const refuse = (status: number) => new Response(null, { status, headers: privateHeaders });
 

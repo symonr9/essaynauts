@@ -263,6 +263,8 @@ export async function removeUnusedImages(app: App): Promise<number> {
     .where(and(eq(image.ownerId, app.ownerId), isNull(essayImage.essayId), isNull(book.id)))
     .all()
     .map((row) => row.fileName);
+  // A running backup still needs them. The next deletion or start removes them instead.
+  if (app.keepFiles) return unused.length;
   const gone = unused.filter((fileName) => {
     try {
       fs.rmSync(path.join(app.profile.assets, fileName), { force: true });

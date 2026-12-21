@@ -104,10 +104,13 @@ export function profileRoot(
   return { name: profile, root: path.join(applicationData(env), "Essaynauts Development", profile) };
 }
 
+/** Marks a backup file, so one can never be opened as a library by mistake. */
+export const BACKUP_STAMP = 0x45534eb0;
+
 /** SQLite keeps one application number in the file header. "ESN" followed by the profile's position. */
 export const profileStamp = (name: ProfileName): number => 0x45534e00 + PROFILE_NAMES.indexOf(name);
 
-function readStamp(database: string): number {
+export function readStamp(database: string): number {
   const header = Buffer.alloc(4);
   const file = fs.openSync(database, "r");
   try {

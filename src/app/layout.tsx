@@ -70,7 +70,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <p className="quiet">
               {startup.code === "upgrade_failed" && startup.recoveryCopy
                 ? "To keep writing now, quit from the tray and install the version you used before. It can still open your library."
-                : "Nothing was replaced. Quit from the tray, fix the cause, then open Essaynauts again."}
+                : startup.code === "restore_unfinished"
+                  ? "The library you had before is kept in the recovery folder inside your data folder."
+                  : "Nothing was replaced. Quit from the tray, fix the cause, then open Essaynauts again."}
             </p>
             <p className="small quiet">Reference: {startup.code}</p>
           </Gate>

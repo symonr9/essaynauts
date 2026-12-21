@@ -79,28 +79,29 @@ test("ED-04: Day survives a forced stop and stays in its own profile", async ({ 
   }
 });
 
-test("W-01 and W-02: confirmed text survives, failed text stays in the field", async ({ server, page }) => {
+test("W-02: a failed settings save keeps the typed value, and the last confirmed one survives", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/settings");
-  const word = page.getByLabel("Word to save");
-  await word.fill("April");
-  await page.getByRole("button", { name: "Save the word" }).click();
-  await expect(page.getByText("(revision 1)")).toBeVisible();
+  const contact = page.getByLabel("Contact email for Open Library (optional)");
+  const save = page.getByRole("button", { name: "Save the email" });
+  await contact.fill("april@example.com");
+  await save.click();
+  await expect(page.getByText(/^Saved\.$/)).toBeVisible();
 
   await server.fault("abort");
-  await word.fill("May");
-  await page.getByRole("button", { name: "Save the word" }).click();
+  await contact.fill("may@example.com");
+  await save.click();
   await expect(page.getByRole("alert").filter({ hasText: "out of space" })).toBeVisible();
   await expect(page.getByText(/^Saved\.$/)).toHaveCount(0);
-  await expect(word).toHaveValue("May");
+  await expect(contact).toHaveValue("may@example.com");
 
   await server.kill();
   await server.start();
   await server.open(page, "/settings");
-  await expect(page.getByText("Last saved word: April")).toBeVisible();
-  await word.fill("May");
-  await page.getByRole("button", { name: "Save the word" }).click();
-  await expect(page.getByText("Last saved word: May")).toBeVisible();
-  for (const secret of ["April", "May", server.secret, server.root])
+  await expect(contact).toHaveValue("april@example.com");
+  for (const secret of ["april@", "may@", server.secret, server.root])
     expect(server.output).not.toContain(secret);
 });
 
@@ -200,24 +201,6 @@ test("O-04: the skip link keeps the layout and reaches the page", async ({ serve
   expect(await page.locator("main").boundingBox()).toEqual(before);
   await page.keyboard.press("Enter");
   await expect(page.locator("main")).toBeFocused();
-});
-
-test("SAVE-02: a stale tab sees the newer word and keeps its own text", async ({ server, page, context }) => {
-  await openReady(server, page, "/settings");
-  const other = await context.newPage();
-  await other.goto(`${server.url}/settings`);
-  await expect(other.getByText("Nothing saved yet.")).toBeVisible();
-  const save = async (tab: Page, word: string) => {
-    await tab.getByLabel("Word to save").fill(word);
-    await tab.getByRole("button", { name: "Save the word" }).click();
-  };
-  await save(page, "first");
-  await expect(page.getByText("Last saved word: first")).toBeVisible();
-  await save(other, "second");
-  await expect(other.getByText("Last saved word: first")).toBeVisible();
-  await expect(other.getByLabel("Word to save")).toHaveValue("second");
-  await other.getByRole("button", { name: "Save the word" }).click();
-  await expect(other.getByText("Last saved word: second")).toBeVisible();
 });
 
 test("O-04: focus stays visible on the current page link in forced colors", async ({ server, page }) => {

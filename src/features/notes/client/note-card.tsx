@@ -19,7 +19,7 @@ interface NoteCardProps {
 
 export function NoteCard({ note, from }: NoteCardProps) {
   const source = note.source?.id === from && from ? note.place : sourceLine(note);
-  const heading = note.kind === "link" ? note.url! : note.text;
+  const heading = note.kind === "link" ? (note.url ?? "") : note.text;
   return (
     <article className="card note-card" data-kind={note.kind}>
       <p className="row small">

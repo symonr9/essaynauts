@@ -25,6 +25,9 @@ const unsentValue = () => localStorage.getItem("essaynauts-unsent") ?? "";
 const hex = (bytes: ArrayBuffer | Uint8Array) =>
   Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
+/** Which library this page was opened with. A restore changes it, and a reload starts again. */
+let library: string | undefined;
+
 /**
  * Ask whoever answers on this port to prove that it opened this tab. After Essaynauts quits, another program could
  * take the port, and nothing written here may reach it. This sends no key and no text.
@@ -48,9 +51,12 @@ async function confirmServer(signal?: AbortSignal): Promise<void> {
   );
   const expected = hex(await crypto.subtle.sign("HMAC", imported, encoder.encode(`server ${nonce}`)));
   const answer = response.ok
-    ? ((await response.json().catch(() => null)) as { proof?: unknown } | null)
+    ? ((await response.json().catch(() => null)) as { proof?: unknown; library?: unknown } | null)
     : null;
-  if (answer?.proof === expected) return;
+  if (answer?.proof === expected) {
+    if (typeof answer.library === "string") library ??= answer.library;
+    return;
+  }
   throw new ApiError(
     "no_session",
     401,
@@ -75,6 +81,7 @@ async function request(
       cache: "no-store",
       headers: {
         "x-essaynauts-key": key,
+        ...(library === undefined ? {} : { "x-essaynauts-library": library }),
         ...(raw || body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: raw ? body : body === undefined ? undefined : JSON.stringify(body),

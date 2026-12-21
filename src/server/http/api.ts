@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { AppError } from "../errors";
-import { type App, getStartup } from "../platform/app";
+import { type App, getStartup, type Startup } from "../platform/app";
 import { report } from "../platform/diagnostics";
 
 export interface RouteContext<Input> {
@@ -110,12 +110,14 @@ export function authorize(request: Request, host: string, sessions: App["session
 }
 
 /** Answer a tab that asks who is listening. It has not sent its key yet, so only the cookie names the session. */
-function prove(request: Request, host: string, sessions: App["sessions"]): Response {
+function prove(request: Request, host: string, startup: Startup): Response {
+  const { sessions } = startup;
   checkOrigin(request, host);
   const session = readCookie(request.headers.get("cookie"), sessions.cookie);
   const proof = sessions.proveTo(session, new URL(request.url).searchParams.get("nonce") ?? "");
   if (!proof) throw noSession();
-  return Response.json({ proof }, { headers: privateHeaders });
+  const library = startup.status === "ready" ? startup.app.library.generation : undefined;
+  return Response.json({ proof, library }, { headers: privateHeaders });
 }
 
 /** Pages get theirs in src/proxy.ts, which API requests skip so that a large upload is never buffered or cut. */
@@ -162,10 +164,19 @@ export async function dispatch(routes: Route[], request: Request, host = expecte
     if (request.method === "GET" && new URL(request.url).pathname === "/api/proof") {
       // Every request asks this first, so only a refusal is worth a line in the log.
       pattern = "/proof";
-      return prove(request, host, startup.sessions);
+      return prove(request, host, startup);
     }
     authorize(request, host, startup.sessions);
     if (startup.status === "failed") throw new AppError(startup.code, 503, startup.message);
+    // Text typed over an earlier library must never be saved into the one that replaced it.
+    const expected = request.headers.get("x-essaynauts-library");
+    if (expected !== null && expected !== startup.app.library.generation) {
+      throw new AppError(
+        "library_replaced",
+        409,
+        "Your library was restored in another tab. Copy anything unsaved here, then reload this page.",
+      );
+    }
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api/, "");
     for (const candidate of routes) {

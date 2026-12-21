@@ -31,7 +31,7 @@ export function ExportWriting() {
         Get a ZIP of your Notes, essays, subjects and reflections in Markdown, with a list of how they are
         linked. It includes private Anecdotes. It leaves out everything in Trash, but essays and reflections
         keep the words they copied from a Quote, even if that Quote is in Trash or deleted. Essaynauts cannot
-        read this file back in, so it is not a backup.
+        read this file back in. To keep a copy you can restore, download a backup.
       </p>
       <Notice>
         {busy

@@ -18,7 +18,8 @@ const words = z
   .max(500_000)
   .transform((text) => text.replace(/\r\n?/g, "\n"));
 
-const isWebAddress = (value: string) => {
+/** Only these addresses become links. A restored library can hold an address that no form accepted. */
+export const isWebAddress = (value: string) => {
   try {
     return ["http:", "https:"].includes(new URL(value).protocol);
   } catch {
