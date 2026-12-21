@@ -15,6 +15,7 @@ import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
 import {
+  bookName,
   JOURNAL_KINDS,
   JOURNAL_SORTS,
   JOURNAL_VIEWS,
@@ -342,7 +343,7 @@ const foundOn = (at: string) => new Date(at).toLocaleDateString(undefined, { dat
 
 /** A pressed specimen: its portrait, its name, what the reader noticed and where it lives. */
 function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
-  const { observation, nickname, name, tier, kind, book, foundAt } = entry;
+  const { observation, nickname, name, tier, kind, foundAt } = entry;
   const excerpt =
     observation.length > OBSERVATION_EXCERPT
       ? `${observation.slice(0, OBSERVATION_EXCERPT).trimEnd()}…`
@@ -361,7 +362,7 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
           {excerpt || "No observation yet"}
         </p>
         <p className="small quiet">
-          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {book?.title ?? "No book"} · found {foundOn(foundAt)}
+          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {foundOn(foundAt)}
         </p>
       </div>
     </li>
@@ -406,7 +407,7 @@ export function SpecimenList({ specimens }: { specimens: Specimen[] }) {
             <p className="small">
               {TIER_LABEL[specimen.tier]} {KIND_LABEL[specimen.kind]}
             </p>
-            <p className="small quiet">{specimen.book?.title ?? "No book"}</p>
+            <p className="small quiet">{bookName(specimen)}</p>
           </div>
         </li>
       ))}

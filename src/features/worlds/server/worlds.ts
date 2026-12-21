@@ -95,6 +95,8 @@ interface WorldRow {
 const stageOf = (row: Pick<WorldRow, "started" | "finished">): Stage =>
   row.finished ? 2 : row.started ? 1 : 0;
 
+/** A hidden book's title stays out of lists, searches and their order. */
+const visibleTitle = sql<string | null>`case when ${book.hiddenAt} is null then ${book.title} end`;
 const specimenColumns = {
   id: specimen.id,
   kind: specimen.kind,
@@ -103,7 +105,7 @@ const specimenColumns = {
   tier: specimen.tier,
   foundAt: specimen.foundAt,
   bookId: specimen.bookId,
-  bookTitle: book.title,
+  bookTitle: visibleTitle,
   recipe: specimen.recipe,
 };
 type SpecimenRow = Pick<
@@ -118,7 +120,8 @@ const present = (row: SpecimenRow): Specimen => ({
   nickname: row.nickname,
   tier: row.tier,
   foundAt: row.foundAt,
-  book: row.bookId ? { id: row.bookId, title: row.bookTitle ?? "" } : null,
+  book: row.bookId && row.bookTitle !== null ? { id: row.bookId, title: row.bookTitle } : null,
+  ...(row.bookId && row.bookTitle === null && { inHidden: true }),
   recipe: readSpecimen(row.recipe),
 });
 
@@ -374,7 +377,7 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
   const by = {
     found: sql`${specimen.foundAt}`,
     name: sql`fold(case when ${specimen.nickname} = '' then ${specimen.name} else ${specimen.nickname} end)`,
-    book: sql`fold(coalesce(${book.title}, ''))`,
+    book: sql`fold(coalesce(${visibleTitle}, ''))`,
   }[query.sort];
   const atBook = query.bookId === "none" ? isNull(specimen.bookId) : eq(specimen.bookId, query.bookId ?? "");
   const matching = and(
@@ -388,7 +391,7 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
           contains(specimen.name, query.search),
           contains(specimen.nickname, query.search),
           contains(specimen.observation, query.search),
-          contains(sql`coalesce(${book.title}, '')`, query.search),
+          contains(sql`coalesce(${visibleTitle}, '')`, query.search),
         )
       : undefined,
   );
@@ -492,6 +495,9 @@ function findSpecimen(app: App, id: string) {
 export function getSpecimen(app: App, id: string): SpecimenPage {
   const row = findSpecimen(app, id);
   const world = row.bookId ? selectWorlds(app, eq(book.id, row.bookId)).get() : undefined;
+  const home = row.bookId
+    ? app.db.select({ title: visibleTitle }).from(book).where(eq(book.id, row.bookId)).get()
+    : undefined;
   const recipe = world ? readPlanet(world.recipe) : null;
   const from = app.db
     .select({ id: essay.id, title: essay.title })
@@ -500,7 +506,7 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     .where(and(eq(creature.id, id), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
     .get();
   return {
-    ...present({ ...row, bookTitle: world?.title ?? null }),
+    ...present({ ...row, bookTitle: home?.title ?? null }),
     revision: row.revision,
     observation: row.observation,
     essay: from ?? null,

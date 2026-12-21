@@ -107,6 +107,8 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
               <>
                 Lives in <Link href={`/worlds/${book.id}`}>{book.title}</Link>
               </>
+            ) : specimen.inHidden ? (
+              "Lives in a hidden book"
             ) : (
               "Belongs to no book"
             )}

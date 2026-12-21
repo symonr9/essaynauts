@@ -666,6 +666,31 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
     expect(homes).toEqual([{ id: kept.id, title: "Kept Shore" }]);
   });
 
+  it("BW-24: never names a hidden book beside its discoveries", async () => {
+    const [kept, hidden] = [await addBook("Kept Shore"), await addBook("Aardvark Harbor")];
+    resident({ id: "f-kept", bookId: kept.id, offers: "light", needs: "seed" });
+    resident({ id: "f-hidden", bookId: hidden.id });
+    resident({ id: "f-partner", bookId: hidden.id, offers: "light", needs: "seed" });
+    await ok("POST", `/books/${hidden.id}/hide`);
+    const page = await journal();
+    expect(page.specimens.find((item) => item.id === "f-hidden")).toMatchObject({
+      book: null,
+      inHidden: true,
+    });
+    expect(page.specimens.find((item) => item.id === "f-kept")).toMatchObject({
+      book: { title: "Kept Shore" },
+    });
+    expect((await journal("q=aardvark")).total).toBe(0);
+    // Nor does its place in the list give the title away.
+    expect((await journal("sort=book")).specimens.at(-1)!.id).toBe("f-kept");
+    const entry: SpecimenPage = await ok("GET", "/journal/f-hidden");
+    expect(entry).toMatchObject({ book: null, inHidden: true });
+    expect(entry.encounters).toHaveLength(2);
+    expect(JSON.stringify([page, entry])).not.toMatch(/Aardvark/);
+    await ok("POST", `/books/${hidden.id}/unhide`);
+    expect(await ok("GET", "/journal/f-hidden")).toMatchObject({ book: { title: "Aardvark Harbor" } });
+  });
+
   it("cuts long observations to a short excerpt", async () => {
     const id = resident({ id: "f-long", observation: "a".repeat(2_000) });
     const [entry] = (await journal()).specimens.filter((item) => item.id === id);

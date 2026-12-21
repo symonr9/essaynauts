@@ -33,7 +33,10 @@ export interface Specimen {
   nickname: string;
   tier: Tier;
   foundAt: string;
+  /** Null when it belongs to no book, or to one the reader hid. */
   book: { id: string; title: string } | null;
+  /** Its book is hidden, so the book is not named. */
+  inHidden?: boolean;
   /** Null when this version cannot read the saved design. The name and observations still work. */
   recipe: SpecimenRecipe | null;
 }
@@ -151,6 +154,9 @@ export const observationInput = z.strictObject({
   observation: z.string().max(10_000),
 });
 export const influenceInput = z.strictObject({ motif: z.enum(MOTIF_KEYS) });
+
+export const bookName = ({ book, inHidden }: Pick<Specimen, "book" | "inHidden">) =>
+  book?.title ?? (inHidden ? "A hidden book" : "No book");
 
 export const shownName = ({ name, nickname }: Pick<Specimen, "name" | "nickname">) => nickname || name;
 
