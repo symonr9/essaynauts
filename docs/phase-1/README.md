@@ -118,7 +118,7 @@ For each stage record status, baseline and candidate, dependencies, accepted dec
 
 - [ ] Verify Windows installation from an offline installer without developer tools. Verify the Inno Setup EXE, shortcut, browser launch and keyboard access to all tray actions. Track macOS and Linux builds separately. Agree which platforms block release before claiming support.
 - [ ] Repeat DESK-02 and LOCAL-01 through LOCAL-05 with a release build and isolated development checkout. Confirm that an interrupted migration leaves the prior library recoverable.
-- [ ] Run the complete journey with networking denied and zero provider calls. Compare Markdown outside the app. Verify relaunch and independence from browser data.
+- [ ] Run the complete journey with networking denied and zero provider calls. Add books by hand. Book search may stay on, since it sends nothing until the reader searches ([0059](../decisions/0059-open-library-search.md)). Compare Markdown outside the app. Verify relaunch and independence from browser data.
 - [ ] Fail a save and an upgrade. Explain the failure, preserve the last usable data and provide a safe retry or recovery path. Never reset a library silently.
 - [ ] Complete every [**Needs human** check](stage-1a.md#evidence-and-handoff) with a named build and an observed result. A recorded gap leaves this item open.
 - [ ] Run keyboard, screen reader, input method, theme, zoom and reflow checks. Verify the web UI in Chromium, Firefox and WebKit and repeat critical paths in the installed browser workflow.

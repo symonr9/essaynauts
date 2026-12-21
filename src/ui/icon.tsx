@@ -63,6 +63,7 @@ import {
   Trash2,
   TriangleAlert,
   Undo2,
+  Upload,
   X,
   Scale,
   ClockArrowUp,
@@ -137,6 +138,7 @@ const ICONS = {
   "chevron-right": ChevronRight,
   author: UserPen,
   oldest: ClockArrowUp,
+  upload: Upload,
 } satisfies Record<string, LucideIcon>;
 
 /** The brand mark is the application's own drawing. */

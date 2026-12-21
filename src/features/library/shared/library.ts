@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lookupKey } from "@/features/lookup/shared/lookup";
 
 export const STATUSES = [
   { value: "unread", label: "Not started" },
@@ -76,6 +77,8 @@ export const bookInput = z.strictObject({
   /** Asked for here because a world takes its shape as soon as it is first shown. */
   description: optional(5000).default(null),
   edition: editionInput.prefault({}),
+  /** The Open Library work the reader picked, kept so the book can be recognized in later searches. */
+  lookupKey: lookupKey.nullable().default(null),
 });
 
 export const bookChange = z.strictObject({
@@ -117,6 +120,8 @@ export interface BookSummary {
   status: Status;
   rating: number | null;
   finishedOn: string | null;
+  /** Names the stored cover. It changes whenever the picture does. */
+  cover: string | null;
 }
 
 export interface BookPage {
@@ -135,6 +140,7 @@ export interface Book extends BookSummary {
   description: string | null;
   reflection: string | null;
   preferredEditionId: string | null;
+  lookupKey: string | null;
   hidden: boolean;
   editions: (Edition & { goodreadsId: string | null })[];
   tags: Tag[];

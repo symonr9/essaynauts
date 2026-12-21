@@ -12,6 +12,8 @@ Start with a Windows installer and a local store owned by the desktop applicatio
 
 Use the [Phase 1 contract](../phase-1/README.md) for stages 1A through 1H. Include onboarding, the editor, Goodreads CSV, manual entry, Notes, Quotes, subjects, links, search, curated questions, Markdown export, Book Worlds and the Field Journal. [Essay completion](0035-essay-completion.md) governs eligibility for Fauna.
 
+Revised 2026-12-20: "offline" means the core workflow. Reading, saving evidence, writing, finding it again and keeping discoveries must work with no connection. A peripheral feature may reach a service when the reader asks for it, if adding the book by hand stays available and nothing is sent before the reader acts. Book search through Open Library is the first. See [Decision 0059](0059-open-library-search.md).
+
 Keep optional inference outside the required path. Defer whole-library transfer, backup and restore, additional export formats and interactive guides to Phase 2. Revisit hosted accounts, synchronization and paid services in Phase 3 or 4. This revises the earlier service timing in [0025](0025-rag.md). [0027](0027-challenge-my-thinking.md) places the model-free challenge in stage 1F.
 
 ## Alternatives and consequences

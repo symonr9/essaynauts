@@ -74,6 +74,10 @@ No. The essay is saved first and its picture is made afterward. If the picture f
 
 Not if the answer changes the markup. The server renders without the feature, so hydration keeps the server's attributes while the browser's answer says otherwise. During the [focused layout](../decisions/0058-focused-layout.md) work the tooltip took the popover path, called `showPopover` on an element without a `popover` attribute and crashed every page. Read the answer with `useSyncExternalStore` and a server snapshot of `false`, as `src/ui/tooltip.tsx` and `src/ui/menu.tsx` do, so hydration matches and the browser's value follows. The full browser suite caught the crash, because every page showed the error screen.
 
+### How should a feature call a service outside the app?
+
+From the server, never the page, and only when the reader asks. [Open Library search](../decisions/0059-open-library-search.md) is the pattern. `app.network` names the addresses, so a test profile reaches nothing unless a test points it at a 127.0.0.1 stand-in. Each request follows redirects by hand against an exact host list, counts decoded bytes against a limit and parses the reply with a schema before anything reaches the page. Pictures go through `cleanImage` and reach the page as `blob:` addresses, so the content security policy stays the same. Check the setting again after any wait for a turn, because the reader can turn the feature off meanwhile. A review found that gap. See LIB-21 to LIB-25 in `tests/unit/book-search.test.ts`.
+
 ### Can I switch between the installed app and my development build?
 
 Yes. The installed app opens in [its own window](../decisions/0057-desktop-window.md), and the checkout opens in your browser. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two windows using the same installed server still show one build. To compare different builds, check the development profile label.

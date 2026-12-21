@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Dialog, Field } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import type { BookPage } from "../shared/library";
+import { BookCover } from "./cover";
 
 export interface PickedBook {
   id: string;
@@ -67,7 +68,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
         {({ books }) =>
           books.length ? (
             <ul className="stack-tight">
-              {books.map(({ id, title: name, author }) => {
+              {books.map(({ id, title: name, author, cover }) => {
                 const book = { id, title: name, author };
                 return (
                   <li key={id}>
@@ -80,6 +81,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                           onClose();
                         }}
                       >
+                        <BookCover id={id} cover={cover} size="tiny" />
                         {bookLabel(book)}
                       </Button>
                     ) : (
@@ -95,6 +97,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                             )
                           }
                         />
+                        <BookCover id={id} cover={cover} size="tiny" />
                         {bookLabel(book)}
                       </label>
                     )}

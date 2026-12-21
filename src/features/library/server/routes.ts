@@ -27,6 +27,10 @@ import {
   setHidden,
 } from "./books";
 import { addTag, deleteTag, listTags, removeTag, renameTag } from "./tags";
+import { coverFromOpenLibrary, coverResponse, removeCover, uploadCover } from "./covers";
+import { readLimited } from "@/server/http/api";
+import { MAX_IMAGE_BYTES } from "@/features/essays/server/images";
+import { coverFromLookup } from "@/features/lookup/shared/lookup";
 
 const oneOf = <Value extends string>(options: readonly { value: Value }[], value: string | null) =>
   options.find((option) => option.value === value)?.value ?? null;
@@ -52,6 +56,14 @@ export const libraryRoutes = [
   route("GET /books/:id", {}, ({ app, params }) => getBook(app, params.id!)),
   route("PATCH /books/:id", { input: bookChange }, ({ app, params, input }) =>
     changeBook(app, params.id!, input),
+  ),
+  route("GET /books/:id/cover", {}, ({ app, params }) => coverResponse(app, params.id!)),
+  route("PUT /books/:id/cover", { raw: true, maxBytes: MAX_IMAGE_BYTES }, async ({ app, params, request }) =>
+    uploadCover(app, params.id!, Buffer.from(await readLimited(request, MAX_IMAGE_BYTES))),
+  ),
+  route("DELETE /books/:id/cover", {}, ({ app, params }) => removeCover(app, params.id!)),
+  route("POST /books/:id/cover/lookup", { input: coverFromLookup }, ({ app, params, input }) =>
+    coverFromOpenLibrary(app, params.id!, input.coverId),
   ),
   route("POST /books/:id/hide", {}, ({ app, params }) => setHidden(app, params.id!, true)),
   route("POST /books/:id/unhide", {}, ({ app, params }) => setHidden(app, params.id!, false)),

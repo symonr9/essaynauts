@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import type { ImportSummary } from "@/features/imports/shared/imports";
-import { messageOf } from "@/ui/api";
+import { useSettings } from "@/features/settings/client/settings-context";
+import type { Found } from "@/features/lookup/shared/lookup";
+import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
@@ -24,6 +26,8 @@ import {
   statusLabel,
   STATUSES,
 } from "../shared/library";
+import { BookSearch } from "./book-search";
+import { BookCover, FoundCover, noteCoverMissed } from "./cover";
 import { EditionFields, editionValues, NO_EDITION } from "./edition-fields";
 import { TagManager, TagSelect } from "./tags";
 
@@ -152,6 +156,7 @@ export function LibraryPage() {
             <ul className={view === "grid" ? "grid" : "list-rows"} aria-label="Books">
               {books.map((book) => (
                 <li key={book.id} className="card book-card">
+                  <BookCover id={book.id} cover={book.cover} size={view === "grid" ? "small" : "tiny"} />
                   <h2 className="serif">
                     <Link href={`/library/${book.id}`}>{book.title}</Link>
                   </h2>
@@ -235,28 +240,99 @@ function Waiting() {
 }
 
 function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { settings } = useSettings();
   return (
-    <Dialog title="Add a book" open={open} onClose={onClose}>
-      <AddBookForm onClose={onClose} />
+    <Dialog title="Add a book" open={open} onClose={onClose} wide={settings.bookSearch}>
+      <AddBookForm onClose={onClose} search={settings.bookSearch} />
     </Dialog>
   );
 }
 
-const NEW_BOOK = { title: "", author: "", status: "unread" as Status, description: "", edition: NO_EDITION };
+const NEW_BOOK = {
+  title: "",
+  author: "",
+  status: "unread" as Status,
+  description: "",
+  edition: NO_EDITION,
+  /** The Open Library work the details came from, if the reader chose a search result. */
+  lookupKey: null as string | null,
+  /** That result's cover, added once the book exists. */
+  coverId: null as number | null,
+  /** The reader chose to add the book without that cover. */
+  coverLeftOut: false,
+  /** The title and author the result filled in, to tell them apart from what the reader typed. */
+  filled: null as { title: string; author: string } | null,
+};
 
-function AddBookForm({ onClose }: { onClose: () => void }) {
+function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean }) {
   const create = useCreate("book:new");
   const router = useRouter();
   const draft = useDraft("book:new", NEW_BOOK);
-  const { title, author, status, description, edition } = draft.value;
+  const { title, author, status, description, edition, lookupKey, coverId, coverLeftOut, filled } =
+    draft.value;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState("");
+  const [replacing, setReplacing] = useState<{ found: Found; isbn: string | null } | null>(null);
+  const titleField = useRef<HTMLInputElement>(null);
   const set = (change: Partial<typeof NEW_BOOK>) => !busy && draft.set(change);
+  const fill = (found: Found, isbn: string | null) => {
+    const filledAuthor = found.authors.join(", ");
+    draft.set({
+      title: found.title,
+      author: found.authors.join(", "),
+      // A result without a year or a page count leaves what the reader typed.
+      edition: {
+        ...edition,
+        isbn: isbn ?? edition.isbn,
+        year: found.year?.toString() ?? edition.year,
+        pages: found.pages?.toString() ?? edition.pages,
+      },
+      lookupKey: found.key,
+      coverId: found.coverId,
+      coverLeftOut: false,
+      filled: { title: found.title, author: filledAuthor },
+    });
+    setSaid(`Filled in ${found.title}. Check the details, then choose Add book.`);
+    // After the confirmation closes, the browser returns focus to the result. Title takes it after that.
+    requestAnimationFrame(() => titleField.current?.focus());
+  };
+  /** Words the reader typed into the title or author, rather than ones a result filled in. */
+  const typed =
+    Boolean(title.trim() || author.trim()) && !(filled && title === filled.title && author === filled.author);
+  const choose = (found: Found, isbn: string | null) => {
+    if (busy || found.key === lookupKey) return;
+    if (typed) setReplacing({ found, isbn });
+    else fill(found, isbn);
+  };
+  /** A new title is a different book, so the result it came from no longer applies. */
+  const retitle = (next: string) =>
+    set(
+      filled && next !== filled.title
+        ? { title: next, lookupKey: null, coverId: null, coverLeftOut: false, filled: null }
+        : { title: next },
+    );
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const book = await create<Book>("/books", { ...draft.value, edition: editionValues(edition) });
+      // Only the book's own fields are sent. The cover comes after, once the book exists.
+      const { coverId: chosen, coverLeftOut: leftOut } = draft.value;
+      const chosenCover = leftOut ? null : chosen;
+      const book = await create<Book>("/books", {
+        title,
+        author,
+        status,
+        description,
+        edition: editionValues(edition),
+        lookupKey,
+      });
+      if (chosenCover !== null) {
+        // The book is kept either way. Its page says when the cover could not come with it.
+        await api("POST", `/books/${book.id}/cover/lookup`, { coverId: chosenCover }).catch(() =>
+          noteCoverMissed(book.id),
+        );
+      }
       draft.clear();
       router.push(`/library/${book.id}`);
     } catch (reason) {
@@ -265,85 +341,132 @@ function AddBookForm({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <form
-      className="stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!busy) void save();
-      }}
-    >
-      {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
-      <Field label="Title (required)">
-        {(control) => (
-          <input
-            {...control}
-            required
-            maxLength={500}
-            autoComplete="off"
-            value={title}
-            onChange={(event) => set({ title: event.target.value })}
-          />
-        )}
-      </Field>
-      <Field label="Author">
-        {(control) => (
-          <input
-            {...control}
-            maxLength={300}
-            autoComplete="off"
-            value={author}
-            onChange={(event) => set({ author: event.target.value })}
-          />
-        )}
-      </Field>
-      <Field label="Reading status">
-        {(control) => (
-          <select
-            {...control}
-            value={status}
-            onChange={(event) => set({ status: event.target.value as Status })}
-          >
-            {STATUSES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field
-        label="What it is about"
-        hint="A place, an idea or an image. Its world takes shape from this when you add the book."
+    <div className="stack">
+      {search ? (
+        <BookSearch chosen={lookupKey} onChoose={choose} />
+      ) : (
+        <p className="small quiet">
+          Book search is off. You can turn it on in <Link href="/settings">Settings</Link>.
+        </p>
+      )}
+      <form
+        className="stack"
+        aria-label="Book details"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void save();
+        }}
       >
-        {(control) => (
-          <textarea
-            {...control}
-            rows={2}
-            maxLength={5000}
-            value={description}
-            onChange={(event) => set({ description: event.target.value })}
-          />
+        {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
+        <p className="visually-hidden" role="status">
+          {said}
+        </p>
+        {lookupKey && (
+          <div className="row found-chosen">
+            <FoundCover coverId={coverLeftOut ? null : coverId} size="tiny" />
+            <div className="grow stack-tight small">
+              <p>
+                {coverId === null
+                  ? "Details from Open Library. This result has no cover."
+                  : coverLeftOut
+                    ? "Details from Open Library. The cover is left out."
+                    : "Details and cover from Open Library."}{" "}
+                You can change anything before you add the book.
+              </p>
+              <p>The year is when the book first appeared. Check it against your edition.</p>
+            </div>
+            {coverId !== null && (
+              // One button in one place, so focus stays on it when it changes.
+              <Button kind="quiet" onClick={() => set({ coverLeftOut: !coverLeftOut })}>
+                {coverLeftOut ? "Use the cover" : "Leave out the cover"}
+              </Button>
+            )}
+          </div>
         )}
-      </Field>
-      <details>
-        <summary>Edition details</summary>
-        <EditionFields value={edition} onChange={(next) => set({ edition: next })} />
-      </details>
-      <p className="small quiet">Only the title is needed. You can fill in the rest at any time.</p>
-      {error && <Message tone="bad">{error}</Message>}
-      <div className="row">
-        <Button type="submit" kind="primary" busy={busy}>
-          Add book
-        </Button>
-        <Button
-          onClick={() => {
-            draft.clear();
-            onClose();
-          }}
+        <Field label="Title (required)">
+          {(control) => (
+            <input
+              {...control}
+              ref={titleField}
+              required
+              maxLength={500}
+              autoComplete="off"
+              value={title}
+              onChange={(event) => retitle(event.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Author">
+          {(control) => (
+            <input
+              {...control}
+              maxLength={300}
+              autoComplete="off"
+              value={author}
+              onChange={(event) => set({ author: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Reading status">
+          {(control) => (
+            <select
+              {...control}
+              value={status}
+              onChange={(event) => set({ status: event.target.value as Status })}
+            >
+              {STATUSES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field
+          label="What it is about"
+          hint="A place, an idea or an image. Its world takes shape from this when you add the book."
         >
-          {draft.dirty ? "Discard" : "Cancel"}
-        </Button>
-      </div>
-    </form>
+          {(control) => (
+            <textarea
+              {...control}
+              rows={2}
+              maxLength={5000}
+              value={description}
+              onChange={(event) => set({ description: event.target.value })}
+            />
+          )}
+        </Field>
+        <details>
+          <summary>Edition details</summary>
+          <EditionFields value={edition} onChange={(next) => set({ edition: next })} />
+        </details>
+        <p className="small quiet">Only the title is needed. You can fill in the rest at any time.</p>
+        {error && <Message tone="bad">{error}</Message>}
+        <div className="row">
+          <Button type="submit" kind="primary" busy={busy}>
+            Add book
+          </Button>
+          <Button
+            onClick={() => {
+              draft.clear();
+              onClose();
+            }}
+          >
+            {draft.dirty ? "Discard" : "Cancel"}
+          </Button>
+        </div>
+      </form>
+      <Confirm
+        title={`Replace what you typed with the details of ${replacing?.found.title ?? ""}?`}
+        open={replacing !== null}
+        action="Replace"
+        tone="primary"
+        cancel="Keep what I typed"
+        onClose={() => setReplacing(null)}
+        onConfirm={() => replacing && fill(replacing.found, replacing.isbn)}
+      >
+        <p>The title, author, year and pages change. Everything else stays.</p>
+      </Confirm>
+    </div>
   );
 }

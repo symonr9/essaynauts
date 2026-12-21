@@ -44,6 +44,12 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| LIB-20 | Jest and Playwright. Use a synthetic PNG with a private comment, a replacement and a pasted file. | Assert the cleaned bytes, one stored file after replacement, none after removal, the same revision, a cover after tidyImages and the cover in each view. |
+| LIB-21 | Jest with a stand-in fetch and `tests/fixtures/open-library/search.json`. Playwright with a 127.0.0.1 stand-in server. | Assert the exact request address, result shape and caps, library marks, spacing between searches and no browser request leaving the app. |
+| LIB-22 | Jest and Playwright. Pick a recorded result and save it with an edited title. | Assert the filled form, the stored work key, the cover taken from the result, the audit row without the title, and a saved book when the cover fails. |
+| LIB-23 | Jest and Playwright. Answer with no connection, 429, HTML and an oversized reply, and turn search off. | Assert each error code and message, no request while search is off and a working manual form. |
+| LIB-24 | Jest. Answer the cover address with redirects to allowed and refused addresses. | Assert the followed chain, refusals before any request to a refused address, the size and side limits and the 404 for an unlisted cover. |
+| LIB-25 | Jest. Call `networkFor` for each profile with and without the stand-in variable. | Assert that only the test profile uses a 127.0.0.1 stand-in, and the user agent with and without a contact. |
 | HL-01 | Browser. Use the passage fixture and a repeated phrase after an emoji. | Check exact UTF-16 slices, independent IDs, edition and note ownership. Reject a split surrogate pair. |
 | HL-02 | Integration. Use two pages, an old citation, overlapping selections and a removed source. | Compare snapshot IDs, preserve the citation revision and reject another account’s cursor. |
 | LIB-01 | Browser. Add a book with no ISBN, set rating 4 and a fixed reading date, then look up two stubbed editions and choose the second. | Reload preserves the rating and date. Library search returns the entry by title and author. The selected edition ID is the second edition and the private entry retains its fields. |

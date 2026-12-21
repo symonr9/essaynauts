@@ -177,7 +177,7 @@ describe("LIB-02 exact words and locations", () => {
     const { citations, books } = await ok("GET", `/essays/${essay.id}`);
     expect(citations[0]).toMatchObject({ text: "the gate", source: "A. Vale, The Orchard Gate, p. 17." });
     expect(books).toEqual([
-      { id: item.id, title: "The Orchard Gate", author: "A. Vale", chosen: false, cited: true },
+      { id: item.id, title: "The Orchard Gate", author: "A. Vale", cover: null, chosen: false, cited: true },
     ]);
   });
 });

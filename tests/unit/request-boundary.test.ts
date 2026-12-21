@@ -218,6 +218,8 @@ describe("LOCAL-03 sessions", () => {
       welcomed: false,
       railCollapsed: false,
       sidebarStartsOpen: true,
+      bookSearch: true,
+      lookupContact: null,
     });
     await browse("PATCH", "/settings", { theme: "day" });
     expect(getSettings(other).theme).toBe("night");

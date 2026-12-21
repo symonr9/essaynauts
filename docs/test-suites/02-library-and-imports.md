@@ -17,6 +17,17 @@ Make sure a reader can build a private library, keep exact quotations, and refre
 | I-05 | Look up by title, author, and ISBN. Try an empty result, a timeout or rate limit, and a stale provider record. Then preview a large CSV. | An empty result and a temporary failure use different cache behavior. Saved editions remain usable and manual entry stays available. CSV preview avoids one live lookup per row. | Use a fake provider with a response count and controllable cache clock. Compare attempted calls with the configured budget and check the UI notices and fallback. |
 | I-06 | Mark provider fields, artwork, or derived metadata as restricted or expired. Run the permitted refresh or expiry path and install without commercial credentials. | Provider-owned fields are attributed or removed according to their policy. The writer's labels, notes, citations, and drafts remain usable. Clean self-host works without commercial data keys. | Seed provider and user fields separately. Check cached views, media, and derived records as well as the database. Verify removal timing against the chosen provider terms. |
 
+## Book search and covers
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| LIB-20 | Upload a cover for a book, replace it, paste one, then remove it. Restart between steps. | The newest picture shows on the book page, in the Library and in This essay. A replaced or removed picture is deleted. A cover survives a restart. Camera details are not kept. An open form for the book stays current. | Jest and Playwright |
+| LIB-21 | Search Open Library by title, then by ISBN, with a book from the results already in the library. | Up to 24 results show a smaller cover, title, authors and first year. A book already in the library is marked and links to it. Nothing is sent until the reader searches. | Jest with a recorded reply, Playwright with a local stand-in |
+| LIB-22 | Pick a result, change the title, save, then open the book. | The form was filled from the result and kept the change. The book records which Open Library work it came from and shows that work's cover. A failed cover still saves the book. | Jest and Playwright |
+| LIB-23 | Search with the connection off, with Open Library busy, with an unreadable reply and with search turned off in Settings. | Each case explains what happened and keeps adding the book by hand available. With search off, no request is made. | Jest and Playwright |
+| LIB-24 | Have the cover service redirect to the archive, to another host, to plain HTTP and to a huge picture. Ask for a cover no result named. | The archive's redirects are followed and the picture is cleaned. Every other case is refused before any request leaves for that address. | Jest |
+| LIB-25 | Start a test, development and demo profile with the test stand-in address set. Set a contact email, then clear it. | Only a test profile uses the stand-in. The contact address goes only to Open Library, only when set. Audit rows record the change, never the address or the search. | Jest |
+
 ## Goodreads CSV preview and refresh
 
 | ID | What to try | Expected outcome | How to implement |

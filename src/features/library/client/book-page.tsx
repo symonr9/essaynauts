@@ -22,6 +22,7 @@ import {
   STATUSES,
   statusLabel,
 } from "../shared/library";
+import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { Stars } from "./library-page";
 import { TagEditor } from "./tags";
@@ -47,6 +48,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
   const [view, setView] = useState<View>("notes");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [coverMissed] = useState(() => takeCoverMissed(book.id));
   const preferred = book.editions.find((edition) => edition.id === book.preferredEditionId);
   const setHidden = async (hidden: boolean) => {
     setError(null);
@@ -68,6 +70,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       </p>
       <header className="panel stack">
         <div className="row row-between">
+          <BookCover id={book.id} cover={book.cover} size="small" />
           <BookWorldLink
             bookId={book.id}
             version={JSON.stringify([book.revision, book.discoveries, preferred?.pages])}
@@ -98,6 +101,9 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           </div>
         </div>
         {book.hidden && <Message>This book is hidden from your library.</Message>}
+        {coverMissed && !book.cover && (
+          <Message tone="warn">The cover could not be added. You can upload one in Book details.</Message>
+        )}
       </header>
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
@@ -115,6 +121,12 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         {view === "reading" && <Reading key={book.id} book={book} onSaved={onChange} onReload={onReload} />}
         {view === "details" && (
           <>
+            <CoverField
+              bookId={book.id}
+              title={book.title}
+              cover={book.cover}
+              onChange={(cover) => onChange({ ...book, cover })}
+            />
             <About key={book.id} book={book} onSaved={onChange} onReload={onReload} />
             <Editions book={book} onChange={onChange} onNotice={setNotice} onReload={onReload} />
             <TagEditor

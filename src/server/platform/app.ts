@@ -5,6 +5,7 @@ import { auditEvent } from "../db/schema";
 import { AppError, storageCode, storageError } from "../errors";
 import { report } from "./diagnostics";
 import { lockProfile, ProfileBusyError } from "./lock";
+import { type Network, networkFor } from "./network";
 import { openProfile, type Profile, ProfileError } from "./profile";
 import { Sessions } from "./session";
 import { Writers } from "./writers";
@@ -25,6 +26,8 @@ export class App {
   readonly writers = new Writers(() => this.clock.now().getTime());
   private readonly pending = new Set<Promise<unknown>>();
   private closing = false;
+  /** Outside lookups. Tests replace it with a stand-in. */
+  network: Network;
 
   constructor(
     readonly profile: Profile,
@@ -32,7 +35,9 @@ export class App {
     readonly sessions: Sessions,
     readonly clock: Clock = { now: () => new Date() },
     private readonly unlock: () => void = () => {},
-  ) {}
+  ) {
+    this.network = networkFor(profile.name, process.env);
+  }
 
   get db(): Db {
     return this.library.db;

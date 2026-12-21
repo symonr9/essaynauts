@@ -665,7 +665,7 @@ function linkBooks(app: App, tx: Db, essayId: string, books: string[]) {
 
 /** The books an essay is about: those the writer chose and those it cites, each once. */
 export function booksOf(app: App, essayId: string): EssayBook[] {
-  const label = { id: book.id, title: book.title, author: book.author };
+  const label = { id: book.id, title: book.title, author: book.author, cover: book.coverFile };
   const chosen = app.db
     .select(label)
     .from(essayBook)

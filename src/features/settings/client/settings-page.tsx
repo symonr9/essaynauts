@@ -9,8 +9,8 @@ import { PageHeader } from "@/features/help/client/page-header";
 import { effectiveMinimum, LOWEST_MINIMUM, type SettingsChange } from "../shared/settings";
 import { useSettings } from "./settings-context";
 
-type Layout = "sidebarStartsOpen" | "railCollapsed";
-const LAYOUT: { key: Layout; label: string }[] = [
+type Choice = "sidebarStartsOpen" | "railCollapsed" | "bookSearch";
+const LAYOUT: { key: Choice; label: string }[] = [
   { key: "sidebarStartsOpen", label: "Start new essays with the writing sidebar shown" },
   { key: "railCollapsed", label: "Show the navigation rail as icons only" },
 ];
@@ -19,16 +19,36 @@ export function SettingsPage() {
   const { settings, change } = useSettings();
   const [result, setResult] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [minimum, setMinimum] = useState(String(settings.completionMinimum));
+  const [contact, setContact] = useState(settings.lookupContact ?? "");
+  const [contactError, setContactError] = useState<string | null>(null);
   /** A layout choice shows at once and goes back if its save fails. */
-  const [pending, setPending] = useState<Partial<Record<Layout, boolean>>>({});
+  const [pending, setPending] = useState<Partial<Record<Choice, boolean>>>({});
   const entered = /^\d{1,6}$/.test(minimum) ? Number(minimum) : null;
   const save = async (next: SettingsChange) => {
     setResult(null);
     try {
       await change(next);
       setResult({ tone: "good", text: "Saved." });
+      return true;
     } catch (error) {
       setResult({ tone: "bad", text: messageOf(error) });
+      return false;
+    }
+  };
+  /** A checkbox shows its new state at once and goes back if the save fails. */
+  const toggle = (key: Choice, value: boolean) => {
+    setPending((now) => ({ ...now, [key]: value }));
+    void save({ [key]: value }).finally(() => setPending((now) => ({ ...now, [key]: undefined })));
+  };
+  const saveContact = async () => {
+    if (contact.trim() === (settings.lookupContact ?? "")) return;
+    setContactError(null);
+    setResult(null);
+    try {
+      await change({ lookupContact: contact });
+      setResult({ tone: "good", text: "Saved." });
+    } catch (error) {
+      setContactError(messageOf(error));
     }
   };
   return (
@@ -65,13 +85,7 @@ export function SettingsPage() {
                 <input
                   type="checkbox"
                   checked={pending[key] ?? settings[key]}
-                  onChange={(event) => {
-                    const value = event.target.checked;
-                    setPending((now) => ({ ...now, [key]: value }));
-                    void save({ [key]: value }).finally(() =>
-                      setPending((now) => ({ ...now, [key]: undefined })),
-                    );
-                  }}
+                  onChange={(event) => toggle(key, event.target.checked)}
                 />
                 <span>
                   <strong>{label}</strong>
@@ -110,6 +124,57 @@ export function SettingsPage() {
           <div>
             <Button type="submit">Save the minimum</Button>
           </div>
+        </form>
+      </section>
+      <section className="panel stack" aria-labelledby="book-search">
+        <h2 id="book-search">Book search</h2>
+        <label className="choice">
+          <input
+            type="checkbox"
+            aria-describedby="book-search-hint"
+            checked={pending.bookSearch ?? settings.bookSearch}
+            onChange={(event) => toggle("bookSearch", event.target.checked)}
+          />
+          <span>
+            <strong>Search Open Library when adding a book</strong>
+            <span id="book-search-hint" className="choice-hint small quiet">
+              Fill in a book’s details and cover from a search in Add a book.
+            </span>
+          </span>
+        </label>
+        <form
+          className="row row-end"
+          // The server explains a wrong address in the same words after a blur or a submit.
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveContact();
+          }}
+        >
+          <Field
+            label="Contact email for Open Library (optional)"
+            hint="Open Library can use this to reach you about heavy use."
+            error={contactError}
+          >
+            {(control) => (
+              <input
+                {...control}
+                type="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={254}
+                value={contact}
+                onChange={(event) => {
+                  setContact(event.target.value);
+                  setContactError(null);
+                }}
+                onBlur={() => void saveContact()}
+              />
+            )}
+          </Field>
+          <Button type="submit">Save the email</Button>
         </form>
       </section>
       {result && <Message tone={result.tone}>{result.text}</Message>}

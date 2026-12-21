@@ -32,6 +32,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Your library holds the books you read. Add one by hand, where only the title is needed, or import a Goodreads export.",
+          "When you add a book, you can search Open Library by title, author or ISBN. Choose a result to fill in its details and cover, then change anything before you add it. Upload or paste a cover on the book's page under Book details. You can turn search off in Settings.",
           "Set each book's reading status as you go. Starting a book and finishing it each change its world and bring a new Flora. Open a book to add editions, see its Notes and essays, or hide it.",
         ],
         example:

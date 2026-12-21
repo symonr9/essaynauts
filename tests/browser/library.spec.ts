@@ -7,7 +7,7 @@ async function addBook(page: Page, title: string, author = "") {
   await page.getByRole("button", { name: "Add a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
   await dialog.getByLabel("Title (required)").fill(title);
-  await dialog.getByLabel("Author").fill(author);
+  await dialog.getByLabel("Author", { exact: true }).fill(author);
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
 }
@@ -328,7 +328,8 @@ test("Words typed while a save runs stay, and a closed dialog keeps its text", a
   await openReady(server, page, "/library");
   await page.getByRole("button", { name: "Add a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a book" });
-  await expect(dialog.getByLabel("Title (required)")).toBeFocused();
+  // Book search comes first, so the dialog starts there.
+  await expect(dialog.getByLabel("Search Open Library")).toBeFocused();
   await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Add a book" }).click();

@@ -1,10 +1,11 @@
 import "server-only";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { crc32 } from "node:zlib";
-import { essay, essayImage, image } from "@/server/db/schema";
+import type { Db } from "@/server/db/library";
+import { book, essay, essayImage, image } from "@/server/db/schema";
 import { AppError, storageError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 
@@ -66,6 +67,8 @@ function cleanJpeg(input: Buffer): CleanImage {
     if (end > input.length) throw broken();
     // Start of frame, except the three table markers that share its range.
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      // A browser draws the first size it reads. A second one could hide a far larger picture from the limit.
+      if (width || height) throw broken();
       height = input.readUInt16BE(at + 5);
       width = input.readUInt16BE(at + 7);
     }
@@ -116,6 +119,8 @@ function cleanWebp(input: Buffer): CleanImage {
       height ||= ((bits >> 14) & 0x3fff) + 1;
     }
     if (type === "VP8X") {
+      // The extended header must come first, before any size it could contradict.
+      if (at !== 12) throw broken();
       const chunk = Buffer.from(input.subarray(at, end));
       width = chunk.readUIntLE(12, 3) + 1;
       height = chunk.readUIntLE(15, 3) + 1;
@@ -134,7 +139,7 @@ function cleanWebp(input: Buffer): CleanImage {
 }
 
 /** Rebuild an image from the parts that draw it. Camera, location and author details are not copied. */
-export function cleanImage(input: Buffer): CleanImage {
+export function cleanImage(input: Buffer, maxSide = MAX_IMAGE_SIDE): CleanImage {
   let result: CleanImage;
   if (input.subarray(0, 8).equals(PNG_START)) result = cleanPng(input);
   else if (input[0] === 0xff && input[1] === 0xd8) result = cleanJpeg(input);
@@ -142,8 +147,8 @@ export function cleanImage(input: Buffer): CleanImage {
     result = cleanWebp(input);
   } else throw refuse("Choose a PNG, JPEG or WebP image.");
   if (!result.width || !result.height) throw broken();
-  if (Math.max(result.width, result.height) > MAX_IMAGE_SIDE) {
-    throw refuse(`Choose an image no more than ${MAX_IMAGE_SIDE} pixels on each side.`);
+  if (Math.max(result.width, result.height) > maxSide) {
+    throw refuse(`Choose an image no more than ${maxSide} pixels on each side.`);
   }
   return result;
 }
@@ -157,41 +162,66 @@ const slug = (name: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 40) || "image";
 
-const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+export const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
-export async function attachImage(app: App, essayId: string, name: string, input: Buffer) {
-  const { bytes, extension, width, height } = cleanImage(input);
+/**
+ * Keep a cleaned picture. The record and its use are written before the file, so if the application stops in
+ * between, the clean-up at the next start still finds it. If the file cannot be written, the use is undone.
+ */
+export async function storeImage<T>(
+  app: App,
+  name: string,
+  { bytes, extension, width, height }: CleanImage,
+  use: (tx: Db, fileName: string) => T,
+  undo: (tx: Db, fileName: string) => void,
+): Promise<{ fileName: string; result: T; width: number; height: number }> {
   const fileName = `${slug(name)}-${randomBytes(4).toString("hex")}.${extension}`;
-  // Record the file before writing it. If the application stops in between, deleting the essay still finds it.
-  await app.write((tx) => {
-    const owned = tx
-      .select({ id: essay.id })
-      .from(essay)
-      .where(and(eq(essay.id, essayId), eq(essay.ownerId, app.ownerId)))
-      .get();
-    if (!owned) throw new AppError("not_found", 404, "This essay is not in your library.");
+  const result = await app.write((tx) => {
     const createdAt = app.timestamp();
     tx.insert(image)
       .values({ fileName, ownerId: app.ownerId, width, height, bytes: bytes.length, createdAt })
       .run();
-    tx.insert(essayImage).values({ essayId, fileName }).run();
+    return use(tx, fileName);
   });
   try {
-    const file = fs.openSync(path.join(app.profile.assets, fileName), "wx");
-    try {
-      // This repeats until every byte is written, which one writeSync call does not promise.
-      fs.writeFileSync(file, bytes);
-      fs.fsyncSync(file);
-    } finally {
-      fs.closeSync(file);
-    }
+    writeAsset(app, fileName, bytes);
   } catch (error) {
     await app
-      .write((tx) => void tx.delete(essayImage).where(eq(essayImage.fileName, fileName)).run())
+      .write((tx) => undo(tx, fileName))
       .then(() => removeUnusedImages(app))
       .catch(() => {});
     throw storageError(error);
   }
+  return { fileName, result, width, height };
+}
+
+function writeAsset(app: App, fileName: string, bytes: Buffer) {
+  const file = fs.openSync(path.join(app.profile.assets, fileName), "wx");
+  try {
+    // This repeats until every byte is written, which one writeSync call does not promise.
+    fs.writeFileSync(file, bytes);
+    fs.fsyncSync(file);
+  } finally {
+    fs.closeSync(file);
+  }
+}
+
+export async function attachImage(app: App, essayId: string, name: string, input: Buffer) {
+  const { fileName, width, height } = await storeImage(
+    app,
+    name,
+    cleanImage(input),
+    (tx, fileName) => {
+      const owned = tx
+        .select({ id: essay.id })
+        .from(essay)
+        .where(and(eq(essay.id, essayId), eq(essay.ownerId, app.ownerId)))
+        .get();
+      if (!owned) throw new AppError("not_found", 404, "This essay is not in your library.");
+      tx.insert(essayImage).values({ essayId, fileName }).run();
+    },
+    (tx, fileName) => void tx.delete(essayImage).where(eq(essayImage.fileName, fileName)).run(),
+  );
   return { src: `images/${fileName}`, width, height };
 }
 
@@ -228,7 +258,9 @@ export async function removeUnusedImages(app: App): Promise<number> {
     .select({ fileName: image.fileName })
     .from(image)
     .leftJoin(essayImage, eq(essayImage.fileName, image.fileName))
-    .where(and(eq(image.ownerId, app.ownerId), isNull(essayImage.essayId)))
+    // A book's cover is a use too. Without this the clean-up at each start would delete every cover.
+    .leftJoin(book, and(eq(book.coverFile, image.fileName), eq(book.ownerId, app.ownerId)))
+    .where(and(eq(image.ownerId, app.ownerId), isNull(essayImage.essayId), isNull(book.id)))
     .all()
     .map((row) => row.fileName);
   const gone = unused.filter((fileName) => {
@@ -266,6 +298,33 @@ export async function tidyImages(app: App): Promise<void> {
     .map(({ fileName }) => fileName);
   if (unfinished.length) {
     await app.write((tx) => void tx.delete(essayImage).where(inArray(essayImage.fileName, unfinished)).run());
+  }
+  // A cover whose file never finished is dropped from its book, so no part of a picture is shown.
+  const brokenCovers = app.db
+    .select({ fileName: image.fileName, bytes: image.bytes })
+    .from(image)
+    .innerJoin(book, and(eq(book.coverFile, image.fileName), eq(book.ownerId, app.ownerId)))
+    .where(eq(image.ownerId, app.ownerId))
+    .all()
+    .filter(({ fileName, bytes }) => {
+      const file = fs.statSync(path.join(app.profile.assets, fileName), { throwIfNoEntry: false });
+      return file?.size !== bytes;
+    })
+    .map(({ fileName }) => fileName);
+  // A cover whose picture record is gone points at nothing. Clear it as well.
+  const lost = app.db
+    .select({ fileName: book.coverFile })
+    .from(book)
+    .leftJoin(image, eq(image.fileName, book.coverFile))
+    .where(and(eq(book.ownerId, app.ownerId), isNotNull(book.coverFile), isNull(image.fileName)))
+    .all()
+    .map(({ fileName }) => fileName!);
+  brokenCovers.push(...lost);
+  if (brokenCovers.length) {
+    await app.write(
+      (tx) =>
+        void tx.update(book).set({ coverFile: null }).where(inArray(book.coverFile, brokenCovers)).run(),
+    );
   }
   await removeUnusedImages(app);
 }

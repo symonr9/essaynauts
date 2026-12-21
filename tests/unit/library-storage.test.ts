@@ -43,6 +43,7 @@ const SHIPPED: Record<string, string> = {
   "0005_prompts.sql": "ac4e0b69f98cddd3",
   "0006_worlds.sql": "da4f25a291754bea",
   "0007_layout.sql": "65ec19ab365b2d5a",
+  "0008_book_search.sql": "8b305fc6efad6ccf",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -102,7 +103,7 @@ describe("LOCAL-02 migrations", () => {
     fs.cpSync("drizzle", early, { recursive: true });
     const journal = path.join(early, "meta", "_journal.json");
     const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
-    kept.entries = kept.entries.filter((entry: { tag: string }) => entry.tag !== "0007_layout");
+    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 7);
     fs.writeFileSync(journal, JSON.stringify(kept));
     const before = openLibrary(location, early);
     const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
@@ -132,6 +133,45 @@ describe("LOCAL-02 migrations", () => {
     expect(indexes).toEqual(
       expect.arrayContaining(["note_started", "essay_started", "book_changed", "creature_waiting"]),
     );
+    after.close();
+  });
+
+  it("keeps settings and books when book search adds its columns", () => {
+    const location = place(temporaryRoot());
+    const early = temporaryRoot();
+    fs.cpSync("drizzle", early, { recursive: true });
+    const journal = path.join(early, "meta", "_journal.json");
+    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 8);
+    fs.writeFileSync(journal, JSON.stringify(kept));
+    const before = openLibrary(location, early);
+    const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
+    before.sqlite
+      .prepare(
+        "INSERT INTO reader_settings (owner_id, revision, theme, motion, completion_minimum, updated_at) VALUES (?, 2, 'day', 'system', 500, ?)",
+      )
+      .run(owner, at);
+    before.sqlite
+      .prepare(
+        "INSERT INTO book (id, owner_id, title, author, created_at, updated_at) VALUES ('b', ?, 'Kept', 'A. Vale', ?, ?)",
+      )
+      .run(owner, at, at);
+    before.close();
+
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT * FROM reader_settings").get()).toMatchObject({
+      revision: 2,
+      theme: "day",
+      book_search: 1,
+      lookup_contact: null,
+    });
+    expect(after.sqlite.prepare("SELECT title, cover_file, lookup_key FROM book").get()).toEqual({
+      title: "Kept",
+      cover_file: null,
+      lookup_key: null,
+    });
+    const indexes = after.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all();
+    expect(indexes).toContain("book_lookup");
     after.close();
   });
 

@@ -29,6 +29,10 @@ export const readerSettings = sqliteTable("reader_settings", {
   completionMinimum: integer("completion_minimum").notNull().default(500),
   railCollapsed: integer("rail_collapsed", { mode: "boolean" }).notNull().default(false),
   sidebarStartsOpen: integer("sidebar_starts_open", { mode: "boolean" }).notNull().default(true),
+  /** Whether the reader may search Open Library when adding a book. Nothing is sent until they search. */
+  bookSearch: integer("book_search", { mode: "boolean" }).notNull().default(true),
+  /** An address Open Library may use to reach the reader about heavy use. Sent only when set. */
+  lookupContact: text("lookup_contact"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -77,6 +81,10 @@ export const book = sqliteTable(
     description: text("description"),
     reflection: text("reflection"),
     preferredEditionId: text("preferred_edition_id"),
+    /** The stored picture of the cover, from the image table. */
+    coverFile: text("cover_file"),
+    /** The Open Library work this book was added from, such as /works/OL59800W. */
+    lookupKey: text("lookup_key"),
     /** Hidden books leave the library and stay hidden when a file is imported again. */
     hiddenAt: text("hidden_at"),
     createdAt: text("created_at").notNull(),
@@ -86,6 +94,8 @@ export const book = sqliteTable(
     index("book_title").on(table.ownerId, table.title),
     index("book_series").on(table.ownerId, table.series, table.seriesPlace),
     index("book_changed").on(table.ownerId, table.updatedAt),
+    index("book_lookup").on(table.ownerId, table.lookupKey),
+    index("book_cover").on(table.coverFile),
   ],
 );
 

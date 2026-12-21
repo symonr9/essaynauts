@@ -5,6 +5,7 @@ import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { Globe, Portrait, Shadow, WorldLink } from "@/features/worlds/client/art";
 import { Residents } from "@/features/worlds/client/essay-worlds";
+import { BookCover } from "@/features/library/client/cover";
 import { type EssayWorlds, shownName } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
@@ -79,6 +80,7 @@ export function EssayBooks(props: EssayBooksProps) {
               return (
                 <li key={book.id} className="row">
                   {world && <WorldLink world={world} label={`The world of ${book.title}`} />}
+                  {book.cover !== undefined && <BookCover id={book.id} cover={book.cover} size="tiny" />}
                   <span className="badge">
                     <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
                     {book.cited && <span className="quiet">cited</span>}

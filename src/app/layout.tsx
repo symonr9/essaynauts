@@ -47,6 +47,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           welcomed: false,
           railCollapsed: false,
           sidebarStartsOpen: true,
+          bookSearch: true,
+          lookupContact: null,
         } as const);
   return (
     <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>

@@ -4,6 +4,7 @@ import { essayRoutes } from "@/features/essays/server/routes";
 import { homeRoutes } from "@/features/home/server/summary";
 import { importRoutes } from "@/features/imports/server/routes";
 import { libraryRoutes } from "@/features/library/server/routes";
+import { lookupRoutes } from "@/features/lookup/server/routes";
 import { noteRoutes } from "@/features/notes/server/routes";
 import { promptRoutes } from "@/features/prompts/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
@@ -19,6 +20,7 @@ export const routes: Route[] = [
   ...storageCheckRoutes,
   ...essayRoutes,
   ...libraryRoutes,
+  ...lookupRoutes,
   ...noteRoutes,
   ...importRoutes,
   ...connectionRoutes,

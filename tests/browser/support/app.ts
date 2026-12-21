@@ -19,8 +19,15 @@ const freePort = () =>
 const APP = path.resolve(process.env.ESSAYNAUTS_TEST_APP ?? "dist/app");
 const RUNTIME = process.env.ESSAYNAUTS_TEST_RUNTIME ?? process.execPath;
 
+interface ServerOptions {
+  /** A stand-in for Open Library on 127.0.0.1. Without it, book search is off for the test profile. */
+  lookupUrl?: string;
+}
+
 /** One production server over its own disposable library. */
 export class TestServer {
+  constructor(private readonly options: ServerOptions = {}) {}
+
   readonly root = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "essaynauts-browser-"));
   readonly secret = randomBytes(32).toString("hex");
   port = 0;
@@ -45,6 +52,7 @@ export class TestServer {
         ESSAYNAUTS_PROFILE: "test",
         ESSAYNAUTS_TEST_ROOT: this.root,
         ESSAYNAUTS_CONTROL_SECRET: this.secret,
+        ...(this.options.lookupUrl ? { ESSAYNAUTS_TEST_LOOKUP_URL: this.options.lookupUrl } : {}),
       },
     });
     this.child = child;
@@ -115,16 +123,19 @@ interface Fixtures {
   external: string[];
 }
 
+/** Start a server for one test and remove its library afterwards. */
+export async function serve(provide: (server: TestServer) => Promise<void>, options: ServerOptions = {}) {
+  const server = new TestServer(options);
+  try {
+    await server.start();
+    await provide(server);
+  } finally {
+    await server.dispose();
+  }
+}
+
 export const test = base.extend<Fixtures>({
-  server: async ({}, provide) => {
-    const server = new TestServer();
-    try {
-      await server.start();
-      await provide(server);
-    } finally {
-      await server.dispose();
-    }
-  },
+  server: async ({}, provide) => serve(provide),
   // Runs for every test, so no feature can start calling out unnoticed.
   external: [
     async ({ context, server }, provide) => {

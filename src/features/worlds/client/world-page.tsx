@@ -9,6 +9,7 @@ import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
+import { BookCover } from "@/features/library/client/cover";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "../shared/motifs";
 import { climateLabel, describePlanet, MOON_PAGES } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
@@ -35,9 +36,10 @@ function Place({ id }: { id: string }) {
   const found = useResource<BookWorld>(`/worlds/${id}`);
   return (
     <Loaded resource={book} what="this world">
-      {({ title, author, status }) => (
+      {({ title, author, status, cover }) => (
         <>
           <header className="row row-between">
+            <BookCover id={id} cover={cover} size="small" />
             <div className="grow stack-tight">
               <h1>{title}</h1>
               <p className="quiet">

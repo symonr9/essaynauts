@@ -126,6 +126,7 @@ export async function createBook(app: App, input: z.output<typeof bookInput>): P
   await app.write((tx) => {
     if (tx.select({ id: book.id }).from(book).where(own(app, id)).get()) return;
     insertBook(app, tx, { ...values, id }, details, "reader");
+    if (values.lookupKey) app.audit(tx, "book.added_from_open_library", id);
   });
   return getBook(app, id);
 }
@@ -184,6 +185,8 @@ export function getBook(app: App, id: string): Book {
     description: row.description,
     reflection: row.reflection,
     preferredEditionId: row.preferredEditionId,
+    cover: row.coverFile,
+    lookupKey: row.lookupKey,
     hidden: row.hiddenAt !== null,
     editions: editions.map(({ source, ...item }) => ({
       ...item,
@@ -238,6 +241,7 @@ export function listBooks(app: App, query: BookQuery): BookPage {
       status: book.status,
       rating: book.rating,
       finishedOn: book.finishedOn,
+      cover: book.coverFile,
       key: by,
     })
     .from(book)

@@ -155,6 +155,8 @@ export interface EssayBook {
   author: string;
   chosen: boolean;
   cited: boolean;
+  /** Names the book's cover when the server sends it. */
+  cover?: string | null;
 }
 
 export const displayTitle = (title: string) => title.trim() || "Untitled essay";
