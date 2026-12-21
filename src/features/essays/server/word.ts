@@ -251,7 +251,10 @@ export function wordFile(
           paragraph(
             (row.content ?? []).flatMap((cell, index): DocNode[] => [
               ...(index ? [{ type: "text", text: " | " }] : []),
-              ...(cell.content ?? []).flatMap((inside) => inside.content ?? []),
+              ...(cell.content ?? []).flatMap((inside, at): DocNode[] => [
+                ...(at ? [{ type: "text", text: " " }] : []),
+                ...(inside.content ?? []),
+              ]),
             ]),
             place,
           ),

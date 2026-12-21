@@ -257,6 +257,20 @@ describe("ED-03 downloads keep every word", () => {
     expect(xml.match(/cell/g)).toHaveLength(64);
   });
 
+  it("keeps paragraphs of a very wide table apart", () => {
+    const say = (text: string): DocNode => ({ type: "paragraph", content: [{ type: "text", text }] });
+    const cell = (...content: DocNode[]): DocNode => ({ type: "tableCell", content });
+    const cells = [cell(say("one"), say("two")), ...Array.from({ length: 63 }, () => cell(say("x")))];
+    const wide = {
+      type: "doc",
+      content: [{ type: "table", content: [{ type: "tableRow", content: cells }] }],
+    };
+    const text = unzip(wordFile("", wide, new Map()))
+      .get("word/document.xml")!
+      .toString();
+    expect(text.replace(/<[^>]+>/g, "")).toContain("one two | x");
+  });
+
   it("counts every use of a picture or footnote toward the size limit", () => {
     const limit = 200_000;
     const long = `Text.${"[^a]".repeat(200)}\n\n[^a]: ${"word ".repeat(400)}`;
