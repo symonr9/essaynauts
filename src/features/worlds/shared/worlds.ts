@@ -6,6 +6,7 @@ import { MOTIF_KEYS, type MotifKey } from "./motifs";
 import type { PlanetRecipe, Stage } from "./planet";
 import type { Tier } from "./random";
 import type { SpecimenRecipe } from "./specimens";
+import type { Wonder } from "./wonders";
 
 export const WORLD_VIEWS = [
   { value: "map", label: "Map", icon: "map" },
@@ -93,9 +94,10 @@ export const JOURNAL_SORTS = [
 ] as const;
 export type JournalSort = (typeof JOURNAL_SORTS)[number]["value"];
 export const JOURNAL_KINDS = [
-  { value: "both", label: "Fauna and Flora" },
+  { value: "both", label: "Everything" },
   { value: "fauna", label: "Fauna only" },
   { value: "flora", label: "Flora only" },
+  { value: "wonders", label: "Artifacts and skies" },
 ] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number]["value"];
 export const JOURNAL_VIEWS = [
@@ -139,6 +141,8 @@ export interface EssayCreature {
 }
 export interface EssayWorlds {
   creature: EssayCreature | null;
+  /** The celestial event found by completing it. */
+  event: Wonder | null;
   worlds: World[];
 }
 

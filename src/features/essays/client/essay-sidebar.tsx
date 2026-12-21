@@ -6,7 +6,7 @@ import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
-import { EssayCreature } from "@/features/worlds/client/essay-worlds";
+import { EssayCreature, EssayEvent } from "@/features/worlds/client/essay-worlds";
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -422,6 +422,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
             </Button>
           )}
         </div>
+        <EssayEvent event={worlds?.event ?? null} />
       </section>
       <TagEditor
         kind="essays"

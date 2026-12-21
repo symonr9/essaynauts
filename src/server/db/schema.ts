@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   blob,
   index,
@@ -418,6 +419,42 @@ export const specimen = sqliteTable(
     index("specimen_found").on(table.ownerId, table.foundAt),
     index("specimen_offer").on(table.bookId, table.offers, table.id),
     index("specimen_need").on(table.bookId, table.needs, table.id),
+  ],
+);
+
+/**
+ * An artifact from a reflection or a celestial event from an essay. These are things and moments, not residents, so
+ * they stay apart from the plants and creatures that live on worlds. Each is drawn once and kept.
+ */
+export const wonder = sqliteTable(
+  "wonder",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    kind: text("kind", { enum: ["artifact", "celestial"] }).notNull(),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    /** The second book of a celestial event. The two are kept in order, so a pair has one form. */
+    otherBookId: text("other_book_id").references(() => book.id),
+    /** Where it was found. The record stays when that writing is deleted. */
+    reflectionId: text("reflection_id").references(() => reflection.id, { onDelete: "set null" }),
+    essayId: text("essay_id").references(() => essay.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    recipe: text("recipe").notNull(),
+    foundAt: text("found_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("wonder_artifact")
+      .on(table.bookId)
+      .where(sql`${table.kind} = 'artifact'`),
+    uniqueIndex("wonder_pair")
+      .on(table.bookId, table.otherBookId)
+      .where(sql`${table.kind} = 'celestial'`),
+    uniqueIndex("wonder_essay").on(table.essayId),
+    index("wonder_reflection").on(table.reflectionId),
+    index("wonder_other_book").on(table.otherBookId),
+    index("wonder_found").on(table.ownerId, table.foundAt),
   ],
 );
 

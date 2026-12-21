@@ -12,6 +12,7 @@ import { effectiveMinimum } from "@/features/settings/shared/settings";
 import { isRange } from "@/features/notes/shared/anchor";
 import { linkPrompt, promptOf } from "@/features/prompts/server/prompts";
 import { freshSeed, settleCreature } from "@/features/worlds/server/settle";
+import { findEvent } from "@/features/worlds/server/wonders";
 import type { Db } from "@/server/db/library";
 import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
@@ -439,6 +440,12 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
       next.state = "complete";
       next.completedAt = now;
       app.audit(tx, "essay.complete", id);
+      findEvent(
+        app,
+        tx,
+        id,
+        booksOf(app, id).map((item) => item.id),
+      );
     }
     if (input.action === "draft" && current.state !== "draft") {
       next.state = "draft";

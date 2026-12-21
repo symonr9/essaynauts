@@ -128,7 +128,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await page.getByLabel("Home").selectOption("The Slow Harbor");
   await page.getByLabel("Found until").fill("2000-01-01");
   await page.getByRole("button", { name: "Show discoveries" }).click();
-  await expect(page.getByText("No discoveries match.")).toBeVisible();
+  await expect(page.getByText("No plants or creatures match.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(entries).toHaveCount(2);
   const species = await entries.first().getByRole("link").textContent();

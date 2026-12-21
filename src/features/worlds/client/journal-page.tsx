@@ -29,7 +29,8 @@ import {
   type Specimen,
   type WaitingFauna,
 } from "../shared/worlds";
-import { Portrait, Shadow } from "./art";
+import { type Wonder, WONDER_LABEL, type WonderPage } from "../shared/wonders";
+import { Portrait, Shadow, WonderArt } from "./art";
 import { Settling } from "./settling";
 
 interface Filters {
@@ -52,7 +53,7 @@ const withIcons = <Value extends string>(
   options: readonly { value: Value; label: string }[],
   icons: Record<Value, IconName>,
 ): SwitchOption<Value>[] => options.map((option) => ({ ...option, icon: icons[option.value] }));
-const KINDS = withIcons(JOURNAL_KINDS, { both: "journal", fauna: "fauna", flora: "flora" });
+const KINDS = withIcons(JOURNAL_KINDS, { both: "journal", fauna: "fauna", flora: "flora", wonders: "star" });
 const SORTS = withIcons(JOURNAL_SORTS, { found: "clock", name: "a-z", book: "book" });
 const VIEWS = withIcons(JOURNAL_VIEWS, { journal: "journal-book", grid: "grid", list: "rows" });
 
@@ -106,7 +107,7 @@ export function JournalPageView() {
             Open your worlds
           </Link>
         }
-        lead="Every plant and creature you have found, with your own observations."
+        lead="Everything you have found, with your own observations of plants and creatures."
       />
       <FilterBar
         label="Find discoveries"
@@ -179,11 +180,18 @@ export function JournalPageView() {
         <div className="journal" data-view={view}>
           <WorldTabs homes={homes} book={shown.book} onChoose={(book) => show({ book })} />
           <div className="journal-desk">
-            <Paged<JournalPage> path={`/journal?${query}`} what="discoveries">
-              {(page) => (
-                <Spread page={page} kind={shown.kind} view={view} filtered={narrowed} ribbon={<Ribbon />} />
-              )}
-            </Paged>
+            {shown.kind !== "wonders" && (
+              <Paged<JournalPage> path={`/journal?${query}`} what="discoveries">
+                {(page) => (
+                  <Spread page={page} kind={shown.kind} view={view} filtered={narrowed} ribbon={<Ribbon />} />
+                )}
+              </Paged>
+            )}
+            {(shown.kind === "wonders" || shown.kind === "both") && (
+              <Paged<WonderPage> path={`/wonders?${query}`} what="artifacts and events">
+                {(page) => <Wonders page={page} view={view} filtered={filtered} />}
+              </Paged>
+            )}
           </div>
         </div>
       </Settling>
@@ -256,7 +264,7 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
   if (!specimens.length && !waiting.length) {
     return filtered ? (
       <p className="empty quiet">
-        No discoveries match. Show Fauna and Flora, change the search or choose Clear filters.
+        No plants or creatures match. Show Everything, change the search or choose Clear filters.
       </p>
     ) : (
       <div className="journal-book" data-pages="1">
@@ -363,6 +371,57 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
         </p>
         <p className="small quiet">
           {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {foundOn(foundAt)}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+/** Artifacts and celestial events, on a leaf of their own because none of them lives on a world. */
+function Wonders({ page, view, filtered }: { page: WonderPage; view: JournalView; filtered: boolean }) {
+  const id = useId();
+  return (
+    <div className="journal-book" data-pages="1">
+      <section className="journal-leaf" aria-labelledby={id}>
+        <h2 id={id} className="journal-heading">
+          Artifacts and celestial events
+        </h2>
+        {page.wonders.length ? (
+          <ul className="journal-entries">
+            {page.wonders.map((wonder) => (
+              <WonderEntry key={wonder.id} wonder={wonder} view={view} />
+            ))}
+          </ul>
+        ) : (
+          <p className="quiet">
+            {filtered
+              ? "No artifacts or events match."
+              : "None yet. Save a reflection that uses a book’s Quote to find its artifact. Complete an essay about two books to see a celestial event."}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
+  const { name, kind, books, recipe, essay, foundAt } = wonder;
+  return (
+    <li className="specimen-card journal-entry">
+      <span className="sky journal-frame">
+        <WonderArt recipe={recipe} size={view === "grid" ? "medium" : "small"} />
+      </span>
+      <div className="journal-text">
+        <p className="journal-name serif">{name}</p>
+        <p>{recipe?.about ?? "Its picture cannot be shown."}</p>
+        <p className="small quiet">
+          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {foundOn(foundAt)}
+          {essay && (
+            <>
+              {" · "}
+              <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
+            </>
+          )}
         </p>
       </div>
     </li>

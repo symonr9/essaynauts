@@ -4,8 +4,9 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findWords } from "@/features/essays/server/essays";
 import { displayTitle } from "@/features/essays/shared/essays";
+import { findArtifacts } from "@/features/worlds/server/wonders";
 import { pageOf, readCursor } from "@/server/db/query";
-import { auditEvent, essay, note, reflection, reflectionEvidence, subject } from "@/server/db/schema";
+import { auditEvent, essay, note, reflection, reflectionEvidence, subject, wonder } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import {
@@ -57,6 +58,7 @@ export function listReflections(
     .where(matching)
     .get()!;
   const evidence = new Map<string, Evidence[]>();
+  const artifacts = new Map<string, string[]>();
   if (items.length) {
     const ids = items.map((item) => item.id);
     // Many passages can come from one long Quote, so each Quote is read once.
@@ -90,6 +92,14 @@ export function listReflections(
       });
       evidence.set(reflectionId, list);
     }
+    for (const { name, reflectionId } of app.db
+      .select({ name: wonder.name, reflectionId: wonder.reflectionId })
+      .from(wonder)
+      .where(inArray(wonder.reflectionId, ids))
+      .orderBy(asc(wonder.name))
+      .all()) {
+      artifacts.set(reflectionId!, [...(artifacts.get(reflectionId!) ?? []), name]);
+    }
   }
   return {
     reflections: items.map(({ reflection: row, noteText, essayTitle, subjectName }): Reflection => ({
@@ -110,6 +120,7 @@ export function listReflections(
       createdAt: row.createdAt,
       correctedAt: row.correctedAt,
       evidence: evidence.get(row.id) ?? [],
+      artifacts: artifacts.get(row.id) ?? [],
     })),
     next,
     total,
@@ -158,6 +169,12 @@ export async function createReflection(
         })
         .run();
     }
+    findArtifacts(
+      app,
+      tx,
+      id,
+      evidence.map((item) => item.noteId),
+    );
   });
   return getReflection(app, id);
 }

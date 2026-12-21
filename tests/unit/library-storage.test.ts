@@ -45,6 +45,7 @@ const SHIPPED: Record<string, string> = {
   "0007_layout.sql": "65ec19ab365b2d5a",
   "0008_book_search.sql": "8b305fc6efad6ccf",
   "0009_outlines.sql": "dab7ab6d1bbc7c87",
+  "0010_wonders.sql": "e8bb3ee6e043a76e",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -176,7 +177,7 @@ describe("LOCAL-02 migrations", () => {
     after.close();
   });
 
-  it("keeps essays when outlines add their tables", () => {
+  it("keeps essays when outlines and discoveries add their tables", () => {
     const location = place(temporaryRoot());
     const early = temporaryRoot();
     fs.cpSync("drizzle", early, { recursive: true });
@@ -194,7 +195,7 @@ describe("LOCAL-02 migrations", () => {
     before.close();
     const after = openLibrary(location);
     expect(after.sqlite.prepare("SELECT title FROM essay").pluck().all()).toEqual(["Kept"]);
-    for (const table of ["outline", "essay_outline"]) {
+    for (const table of ["outline", "essay_outline", "wonder"]) {
       expect(after.sqlite.prepare(`SELECT count(*) FROM ${table}`).pluck().get()).toBe(0);
     }
     after.close();

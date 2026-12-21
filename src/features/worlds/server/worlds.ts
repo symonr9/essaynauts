@@ -18,6 +18,7 @@ import {
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { outlineOf } from "../shared/fauna";
+import { eventOf } from "./wonders";
 import { makePlanet, moonsFor, type Stage } from "../shared/planet";
 import { encounter, type Offer } from "../shared/specimens";
 import type {
@@ -559,6 +560,7 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
   const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
   return {
     creature: reserved ? { outline: outlineOf(reserved.seed), found: found ? present(found) : null } : null,
+    event: eventOf(app, essayId),
     worlds: presentWorlds(app, rows),
   };
 }

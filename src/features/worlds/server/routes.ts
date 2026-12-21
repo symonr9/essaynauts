@@ -4,6 +4,7 @@ import { STATUSES } from "@/features/library/shared/library";
 import { route } from "@/server/http/api";
 import { influenceInput, JOURNAL_SORTS, observationInput, WORLD_KINDS, WORLD_SORTS } from "../shared/worlds";
 import { settle } from "./settle";
+import { listWonders } from "./wonders";
 import {
   chooseInfluence,
   getEssayWorlds,
@@ -21,6 +22,15 @@ const oneOf = <Value extends string>(options: readonly { value: Value }[], value
 const words = (query: URLSearchParams) => (query.get("q") ?? "").trim().slice(0, 200);
 
 const moment = (value: string | null) => z.iso.datetime().safeParse(value).data ?? null;
+
+const journalQuery = (query: URLSearchParams) => ({
+  search: words(query),
+  bookId: query.get("book"),
+  since: moment(query.get("since")),
+  until: moment(query.get("until")),
+  sort: oneOf(JOURNAL_SORTS, query.get("sort")) ?? "found",
+  after: query.get("after"),
+});
 
 export const worldRoutes = [
   route("POST /worlds/settle", {}, ({ app }) => settle(app)),
@@ -41,15 +51,11 @@ export const worldRoutes = [
   route("GET /journal", {}, ({ app, query }) => {
     const kind = query.get("kind");
     return listJournal(app, {
-      search: words(query),
+      ...journalQuery(query),
       kind: kind === "flora" || kind === "fauna" ? kind : null,
-      bookId: query.get("book"),
-      since: moment(query.get("since")),
-      until: moment(query.get("until")),
-      sort: oneOf(JOURNAL_SORTS, query.get("sort")) ?? "found",
-      after: query.get("after"),
     });
   }),
+  route("GET /wonders", {}, ({ app, query }) => listWonders(app, journalQuery(query))),
   route("GET /homes", {}, ({ app }) => listHomes(app)),
   route("GET /journal/:id", {}, ({ app, params }) => getSpecimen(app, params.id!)),
   route("PUT /journal/:id", { input: observationInput }, ({ app, params, input }) =>

@@ -230,6 +230,11 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
           Began from <Link href={`${ADDRESS[item.from.kind]}/${item.from.id}`}>{item.from.title}</Link>
         </p>
       )}
+      {item.artifacts.length > 0 && (
+        <p className="small quiet">
+          Artifact found: {item.artifacts.join(", ")}. <Link href="/journal">Open the Field Journal</Link>
+        </p>
+      )}
       {item.correctedAt && <p className="small quiet">Wording corrected {day(item.correctedAt)}</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">

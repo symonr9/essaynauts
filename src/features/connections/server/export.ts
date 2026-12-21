@@ -8,7 +8,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
 import { getNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
-import { book, connection, essay, note, specimen, subject } from "@/server/db/schema";
+import { book, connection, essay, note, specimen, subject, wonder } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { zip, type ZipEntry } from "@/server/zip";
@@ -322,6 +322,19 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       .from(specimen)
       .where(eq(specimen.ownerId, app.ownerId))
       .orderBy(asc(specimen.foundAt), asc(specimen.id))
+      .all(),
+    wonders: app.db
+      .select({
+        id: wonder.id,
+        kind: wonder.kind,
+        name: wonder.name,
+        book: wonder.bookId,
+        otherBook: wonder.otherBookId,
+        foundAt: wonder.foundAt,
+      })
+      .from(wonder)
+      .where(eq(wonder.ownerId, app.ownerId))
+      .orderBy(asc(wonder.foundAt), asc(wonder.id))
       .all(),
   };
   add("relationships.json", `${JSON.stringify(relationships, null, 2)}\n`);

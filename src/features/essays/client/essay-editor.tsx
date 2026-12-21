@@ -220,7 +220,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const [notice, setNotice] = useState<string | null>(null);
   const { data: worlds, busy: isArtBusy } = useEssayWorlds(
     essay.id,
-    JSON.stringify([essay.unlocked, essay.books.map((book) => book.id)]),
+    JSON.stringify([essay.unlocked, essay.state, essay.books.map((book) => book.id)]),
   );
   const [preview, setPreview] = useState(false);
   /** The headings to choose from while saving an outline. */

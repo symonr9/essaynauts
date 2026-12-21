@@ -6,7 +6,7 @@ import { api } from "@/ui/api";
 import { describeOutline } from "../shared/fauna";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
-import { Portrait, Shadow, SpecimenLink, WorldLink } from "./art";
+import { Portrait, Shadow, SpecimenLink, WonderArt, WorldLink } from "./art";
 import { settleAll } from "./settling";
 
 /**
@@ -58,6 +58,26 @@ export function Residents({ worlds, except }: { worlds: World[]; except: string 
         ))}
       </ul>
     </details>
+  );
+}
+
+/** The celestial event found by completing this essay. */
+export function EssayEvent({ event }: { event: EssayWorlds["event"] }) {
+  // The region stays in the page, so the find is announced when it arrives.
+  return (
+    <div className={event ? "essay-creature" : undefined} role="status">
+      {event && (
+        <>
+          <span className="sky">
+            <WonderArt recipe={event.recipe} />
+          </span>
+          <p>
+            You saw the {event.name}. <span className="quiet">Celestial event, in your </span>
+            <Link href="/journal">Field Journal</Link>
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 

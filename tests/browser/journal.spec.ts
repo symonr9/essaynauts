@@ -127,7 +127,7 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   await expect(flora).toHaveCount(0);
   await expect(names(page)).toHaveCount(2);
   await expect(page.locator("main .journal-locked")).toHaveCount(1);
-  await page.getByRole("button", { name: "Fauna and Flora" }).click();
+  await page.getByRole("button", { name: "Everything" }).click();
 
   // A world tab sets the Home filter, and Clear filters resets it with the search.
   const worlds = page.getByRole("group", { name: "Jump to a world" });
@@ -140,7 +140,7 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   await expect(page.getByLabel("Home")).toHaveValue(orchard.id);
   await page.getByLabel("Name, book or observation").fill("nothing like this");
   await page.getByRole("button", { name: "Show discoveries" }).click();
-  await expect(page.getByText("No discoveries match.")).toBeVisible();
+  await expect(page.getByText("No plants or creatures match.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Name, book or observation")).toHaveValue("");
   await expect(page.getByLabel("Home")).toHaveValue("");
@@ -150,7 +150,7 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   // The Filters panel takes the same fields the old form did.
   await page.getByLabel("Found until").fill("2000-01-01");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByText("No discoveries match.")).toBeVisible();
+  await expect(page.getByText("No plants or creatures match.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(names(page)).toHaveCount(5);
@@ -257,4 +257,49 @@ test("BW-23: names stay when art cannot be drawn, and nothing moves with reduced
       .filter((name) => typeof name === "string" && name.includes("journal")),
   );
   expect(moving).toEqual([]);
+});
+
+test("DISC-01 and DISC-02: an artifact and a celestial event are announced where they are found and kept in the journal", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page);
+  const books = [(await addBook(page, "Orchard")).id, (await addBook(page, "Harbor")).id];
+  await page.goto(`${server.url}/journal`);
+  await expect(page.getByText("Complete an essay about two books")).toBeVisible();
+  const words = "Leave the gate open.";
+  const note = await call<{ id: string }>(page, "POST", "/notes", {
+    kind: "quote",
+    text: words,
+    bookId: books[0],
+  });
+  const subject = await call<{ id: string }>(page, "POST", "/subjects", { name: "Trust" });
+  const saved = await call<{ artifacts: string[] }>(page, "POST", "/reflections", {
+    claim: "Patience is a choice.",
+    text: "It holds.",
+    from: { kind: "subject", id: subject.id },
+    evidence: [{ noteId: note.id, start: 0, end: words.length, words }],
+  });
+  await page.goto(`${server.url}/subjects/${subject.id}`);
+  await expect(page.getByText(`Artifact found: ${saved.artifacts[0]}.`)).toBeVisible();
+
+  const id = await addEssay(page, "Two gates", books, true);
+  await page.goto(`${server.url}/essays/${id}`);
+  await settle(page);
+  const complete = page.getByRole("button", { name: "Mark complete" });
+  await page.getByRole("tab", { name: "This essay" }).click();
+  await complete.click();
+  await expect(page.getByRole("status").filter({ hasText: "You saw the" })).toBeVisible();
+
+  await page.goto(`${server.url}/journal`);
+  const leaf = page.getByRole("region", { name: "Artifacts and celestial events" });
+  await expect(leaf.getByRole("listitem")).toHaveCount(2);
+  await expect(
+    leaf.getByText(/Celestial event · (Orchard and Harbor|Harbor and Orchard) · found/),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Artifacts and skies" }).click();
+  await expect(page.getByRole("heading", { name: "Fauna", exact: true })).toHaveCount(0);
+  await expect(leaf.getByRole("listitem")).toHaveCount(2);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

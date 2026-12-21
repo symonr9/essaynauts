@@ -142,6 +142,9 @@ When a limit or policy is open, use explicit test configuration where the produc
 | BW-22 | Generate a reproducible masked gallery and randomized review order. Have independent reviewers record matches and visible features before labels appear. | Follow the [evaluation plan](../phase-1/renderer-evaluation.md). Keep automated results separate from reader judgment. Record controls, outliers, scores and open questions. |
 | BW-23 | Jest and Playwright. Seed Fauna, Flora, locked drafts and an import discovery across two worlds. | Assert the same records and order in each view and sort, at most six waiting drafts newest first without archived ones, short observations, and the discoveries link. |
 | BW-24 | Jest. Hide a book with two residents. | Assert that lists, searches, order, entries and encounters leave out its title, and that showing the book restores it. |
+| DISC-01 | Jest and Playwright. Reflect on Quotes from two books, repeat the request and remove the reflection. | Assert one artifact for each book and that it survives. |
+| DISC-02 | Jest and Playwright. Complete essays about the same pair in both orders and about three books. | Assert one event for each essay and pair, and no hidden title. |
+| DISC-03 | Jest. Draw 200 seeded designs. | Assert repeatable output and all twelve shapes. |
 
 ## Accounts, sync, and recovery copies
 

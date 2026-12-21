@@ -110,6 +110,8 @@ export interface Reflection {
   createdAt: string;
   correctedAt: string | null;
   evidence: Evidence[];
+  /** Names of the artifacts found by saving it. */
+  artifacts: string[];
 }
 
 export interface ReflectionPage {

@@ -8,6 +8,7 @@ import { drawGlobe, type PlanetRecipe, planetColors, type Stage } from "../share
 import { type Raster, silhouette, toRgba } from "../shared/raster";
 import { drawScene, nowhere } from "../shared/scene";
 import { drawSpecimen } from "../shared/specimens";
+import { drawWonder, type WonderRecipe } from "../shared/wonders";
 import { shownName, type Specimen, type World } from "../shared/worlds";
 
 interface PixelsProps {
@@ -88,6 +89,14 @@ export function Portrait({ specimen: { recipe }, size = "small", label, moving }
       <Pixels raster={poses[1]} palette={recipe.colors} className={className} />
     </span>
   );
+}
+
+/** An artifact or a celestial event. The text beside it says what it is. */
+export function WonderArt({ recipe, size = "small" }: { recipe: WonderRecipe | null; size?: Size }) {
+  const raster = useMemo(() => recipe && drawWonder(recipe), [recipe]);
+  const className = `art-sprite-${size}`;
+  if (!recipe || !raster) return <span className={`art-missing ${className}`} aria-hidden="true" />;
+  return <Pixels raster={raster} palette={recipe.colors} className={className} />;
 }
 
 /** One flat color, so nothing but the outline shows. */

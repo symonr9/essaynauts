@@ -209,6 +209,12 @@ export const HELP_TOPICS = {
           "Search by name, book or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same.",
         ],
       },
+      {
+        body: [
+          "To find a book's artifact, save a reflection that uses a Quote from it. Each book has one.",
+          "To see a celestial event, complete an essay about two or more books. Each essay finds one, and each pair of books has its own. Artifacts and events stay when you delete the writing they came from.",
+        ],
+      },
     ],
   },
   settings: {
