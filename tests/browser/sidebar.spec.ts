@@ -13,7 +13,7 @@ async function begin(page: Page, base: string, quote: string, chapter = "") {
   const note = new URL(page.url()).pathname;
   await page.goto(`${base}/essays/new`);
   await page.getByLabel("Essay title").fill("Gates");
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   return note;
 }
 const textOf = (page: Page) => page.getByRole("textbox", { name: "Essay text" });
@@ -166,7 +166,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
   await page.keyboard.type(" through it.");
   await expect(text).toHaveText("I keep typing through it.");
   await expect(text).toBeFocused();
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
 
   await page.unroute("**/api/quotes?*");
   await side.getByLabel("Find a Quote").fill("harbor");

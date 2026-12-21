@@ -4,7 +4,7 @@ import { expect, openReady, test } from "./support/app";
 import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 const sidebar = (page: Page) => page.getByRole("complementary", { name: "Writing sidebar" });
 const toggle = (page: Page) => page.getByRole("button", { name: /^(Hide|Show) sidebar$/ });
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Formatting" });
@@ -62,7 +62,7 @@ test("ED-09: the header and toolbar stay in view, and one button in one place hi
   const shown = await box(toggle(page));
   for (const control of [
     page.getByLabel("Essay title"),
-    page.getByText("Saved on this device", { exact: true }),
+    page.getByText("Saved", { exact: true }),
     page.getByRole("button", { name: "Challenge my thinking", exact: true }),
     page.getByRole("button", { name: "Focus", exact: true }),
     page.getByRole("button", { name: "Essay options" }),
@@ -188,7 +188,7 @@ test("ED-09: focus keeps the title, save status and toolbar, and a short window 
   await expect(sidebar(page)).toBeHidden();
   await toEnd(page);
   await expect(page.getByLabel("Essay title")).toBeInViewport();
-  await expect(page.getByText("Saved on this device", { exact: true })).toBeInViewport();
+  await expect(page.getByText("Saved", { exact: true })).toBeInViewport();
   await expect(toolbar(page)).toBeInViewport();
   // The first Escape closes a keyboard tooltip and stays in focus. The next one leaves.
   const leave = page.getByRole("button", { name: "Leave focus" });

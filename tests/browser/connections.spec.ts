@@ -14,7 +14,7 @@ async function addNote(page: Page, base: string, text: string, kind = "thought")
 async function addEssay(page: Page, base: string, title: string) {
   await page.goto(`${base}/essays/new`);
   await page.getByLabel("Essay title").fill(title);
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   return new URL(page.url()).pathname;
 }
 

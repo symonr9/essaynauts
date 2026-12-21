@@ -64,7 +64,7 @@ test("DESK-01 and UI-01: the tour works by keyboard and remembers that it finish
 test("ED-04: Day survives a forced stop and stays in its own profile", async ({ server, page }) => {
   await openReady(server, page, "/settings");
   await page.getByRole("radio", { name: /Day/ }).click();
-  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await expect(page.getByText(/^Saved\.$/)).toBeVisible();
   await server.kill();
   await server.start();
   await server.open(page, "/settings");
@@ -90,7 +90,7 @@ test("W-01 and W-02: confirmed text survives, failed text stays in the field", a
   await word.fill("May");
   await page.getByRole("button", { name: "Save the word" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "out of space" })).toBeVisible();
-  await expect(page.getByText("Saved on this device.")).toHaveCount(0);
+  await expect(page.getByText(/^Saved\.$/)).toHaveCount(0);
   await expect(word).toHaveValue("May");
 
   await server.kill();

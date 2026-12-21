@@ -150,7 +150,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await page.goBack();
   await expect(page.getByLabel("Nickname")).toHaveValue("Pip");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pip");
 
   const path = new URL(page.url()).pathname;
@@ -191,7 +191,7 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   const text = page.getByRole("textbox", { name: "Essay text" });
   await text.click();
   await page.keyboard.type("The tide keeps its own clock.");
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await page.unroute("**/api/worlds/settle");
   await page.reload();
   await side.getByRole("tab", { name: "This essay" }).click();
@@ -208,7 +208,7 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
 
   await essayOption(page, "Edit Markdown");
   await page.getByLabel("Essay text in Markdown").fill("tide ".repeat(500));
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await side.getByRole("tab", { name: "This essay" }).click();
   await side.getByRole("button", { name: "Unlock Fauna" }).click();
   await expect(side.getByText(/^You found the/)).toContainText(

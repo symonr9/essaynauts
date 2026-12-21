@@ -194,7 +194,7 @@ function useSave({ book, onSaved, onReload }: FormProps) {
     try {
       const next = await api<Book>("PATCH", `/books/${book.id}`, { baseRevision: book.revision, ...values });
       onSaved(next);
-      setDone(`Saved on this device. ${describe(next)}`.trim());
+      setDone(`Saved. ${describe(next)}`.trim());
       return true;
     } catch (reason) {
       const stale = reason instanceof ApiError && reason.code === "stale_revision";
@@ -557,7 +557,7 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
             onSaved={(next) => {
               onChange(next);
               setEditing(null);
-              onNotice("Saved on this device.");
+              onNotice("Saved.");
             }}
           />
         )}

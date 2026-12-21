@@ -19,7 +19,7 @@ import { Shell } from "./shell/shell";
 
 export const metadata: Metadata = {
   title: { default: "Essaynauts", template: "%s | Essaynauts" },
-  description: "Read, gather evidence and write on this device.",
+  description: "Read, gather evidence and write.",
 };
 
 export const dynamic = "force-dynamic";
@@ -54,9 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {!allowed ? (
           <Gate title="Open Essaynauts from its icon">
             <p>This tab is not connected to your library.</p>
-            <p className="quiet">
-              Use the Start menu shortcut or the tray icon. Your saved work stays on this device.
-            </p>
+            <p className="quiet">Use the Start menu shortcut or the tray icon.</p>
           </Gate>
         ) : startup.status === "failed" ? (
           <Gate title="Your library did not open">

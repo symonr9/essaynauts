@@ -13,7 +13,7 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
     title: "Bring your books together",
     body: [
       "Essaynauts keeps the books you read, the lines you saved and what you thought about them.",
-      "Everything lives on this device. You need no account and no connection.",
+      "Add a book, save the lines that matter and find them again while you write.",
     ],
   },
   {
@@ -21,7 +21,7 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
     title: "Write with the evidence beside you",
     body: [
       "Keep exact words separate from your own notes. When you write, the source stays one step away.",
-      "You see Saved on this device only after your words reach the disk.",
+      "Saved appears only after your words reach the disk.",
     ],
   },
   {

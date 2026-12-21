@@ -251,7 +251,7 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
           </Button>
         )}
         <span role="status" className="small">
-          {draft.dirty ? "Not saved yet" : done ? "Saved on this device" : ""}
+          {draft.dirty ? "Not saved yet" : done ? "Saved" : ""}
         </span>
       </div>
     </form>

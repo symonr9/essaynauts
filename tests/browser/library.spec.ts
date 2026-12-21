@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { changeSettings, expect, openReady, test } from "./support/app";
 
-const saved = (page: Page) => expect(page.getByText("Saved on this device.", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
 async function addBook(page: Page, title: string, author = "") {
   await page.getByRole("button", { name: "Add a book" }).click();

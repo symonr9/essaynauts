@@ -5,7 +5,7 @@ import { essayOption } from "./support/essay";
 // O-04: keyboard and screen reader users keep their place, and problems stay in view.
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
 test("O-04: a failed save stays in view without flicker and gives focus back", async ({ server, page }) => {
   await openReady(server, page, "/essays/new");

@@ -5,7 +5,7 @@ import { essayOption } from "./support/essay";
 // Text must survive an essay closing while its save is late, refused or overtaken by another tab.
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
 /** Start from the list, so Back stays inside the application and skips the link guard. */
 async function write(server: TestServer, page: Page, text: string) {

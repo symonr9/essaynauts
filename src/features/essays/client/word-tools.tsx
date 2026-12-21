@@ -150,7 +150,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           ))}
         </ol>
       )}
-      <p className="small quiet">Words come from WordNet 3.1, kept on this device.</p>
+      <p className="small quiet">Words come from WordNet 3.1.</p>
     </section>
   );
 }

@@ -170,9 +170,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
               onChange(next);
               setEditing(false);
               const moved = next.highlights.some((item) => item.unplaced);
-              setNotice(
-                moved ? "Saved on this device. Some highlights need a new place." : "Saved on this device.",
-              );
+              setNotice(moved ? "Saved. Some highlights need a new place." : "Saved.");
             }}
             onCancel={() => setEditing(false)}
             onReload={onReload}
@@ -523,7 +521,7 @@ function HighlightComment(props: { item: Highlight; readOnly: boolean; run: High
         const box = event.currentTarget.querySelector("textarea");
         void run(
           () => api<Note>("PATCH", `/highlights/${item.id}`, { comment, baseComment: item.comment }),
-          "Saved on this device.",
+          "Saved.",
         ).then((ok) => {
           if (!ok) return;
           draft.clear({ comment });

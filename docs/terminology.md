@@ -32,7 +32,7 @@ Changing the preferred edition of a book leaves existing citations tied to the e
 | Trash | Private holding area for removed writing that the reader can restore or permanently delete. |
 | Revision | A recorded state of a draft that can be identified later. |
 | Recovery copy | A private copy that preserves work the application could not merge safely. |
-| Saved on this device | The device has committed the current draft to local storage. |
+| Saved | The device has committed the current draft to local storage. |
 | Synced | The service has acknowledged all saved changes, including any changes preserved in a recovery copy disclosed to the writer. |
 | Published | The writer has approved a particular revision and that version is publicly available. Later edits remain private. |
 

@@ -7,7 +7,7 @@ import { expect, openReady, test } from "./support/app";
 import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
 async function startEssay(page: Page, base: string, title: string, text: string) {
   await page.goto(`${base}/essays/new`);

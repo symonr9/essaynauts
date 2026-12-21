@@ -173,7 +173,7 @@ function Unreadable(props: {
 const LEAF = "\ufffc";
 
 const STATUS: Record<SaveState, string> = {
-  saved: "Saved on this device",
+  saved: "Saved",
   pending: "Not saved yet",
   saving: "Saving…",
   failed: "Not saved",

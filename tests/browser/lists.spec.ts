@@ -5,7 +5,7 @@ import { expect, openReady, test } from "./support/app";
 
 // TRASH-03, LIB-07 and UI-03 on the Essays and Worlds lists.
 
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
 /** Call the local API as the open tab would. */
 async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {

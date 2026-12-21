@@ -70,7 +70,7 @@ A [Note or Essay](decisions/0032-notes-and-essays.md) has a stable identity. Boo
 
 ## Save on the device first
 
-Show **Saved on this device** only after the write succeeds. If the device cannot save, keep the current text available for export. [Decision 0001](decisions/0001-local-saves.md)
+Show **Saved** only after the write succeeds. If the device cannot save, keep the current text available for export. [Decision 0001](decisions/0001-local-saves.md)
 
 [Offline reopening, failed writes, and export](test-suites/01-private-writing.md#first-milestone-smoke-test)
 

@@ -78,7 +78,7 @@ Development libraries are in `%LOCALAPPDATA%\Essaynauts Development`. Clear a sy
 
 ### Reproduce an issue with your library
 
-1. Prefer synthetic data. For private debugging, use a trusted checkout. Wait for **Saved on this device**, quit through the tray and stop any running snapshot session.
+1. Prefer synthetic data. For private debugging, use a trusted checkout. Wait for **Saved**, quit through the tray and stop any running snapshot session.
 2. Run `npm run dev:clone-library` and type yes. It makes a one-way copy and checks it before you can open it. To replace an earlier snapshot, run `npm run dev:clone-library -- --replace`. The ordinary development library stays untouched.
 3. Start `npm run dev:snapshot` after verification. Check the profile label. You can now reopen the installed application and compare both builds side by side.
 4. Keep edits in the snapshot. For example, renaming an essay there leaves the installed title unchanged. New personal edits appear only after a fresh clone. Keep private snapshots out of logs, screenshots, demos, test fixtures and external services.
@@ -144,7 +144,7 @@ Codex skips project hooks until you review and trust them. Claude Code loads the
 
 Use [sdlc-wiki](../.agents/skills/sdlc-wiki/SKILL.md) to check reusable answers against this checkout. Start with the [public save brief](wiki/local-saves.md). Try these requests.
 
-- **Context** — When can the editor say **Saved on this device**? Check [Decision 0001](decisions/0001-local-saves.md) and [ED-01, W-01 and W-02](test-suites/01-private-writing.md#first-milestone-smoke-test). Distinguish planned checks from results.
+- **Context** — When can the editor say **Saved**? Check [Decision 0001](decisions/0001-local-saves.md) and [ED-01, W-01 and W-02](test-suites/01-private-writing.md#first-milestone-smoke-test). Distinguish planned checks from results.
 - **Lint** — Would the answer survive a failed write? Flag any claim that export and reopen must show the same text after failure.
 - **Learn** — After an authorized edit changes recovery behavior, verify which text export and reopen preserve. Apply the [automatic maintenance rules](../AGENTS.md#automatic-project-wiki-maintenance) and update the brief only if the answer changes.
 

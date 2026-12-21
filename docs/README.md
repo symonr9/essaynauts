@@ -31,7 +31,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 
 ## Review the first milestone
 
-What happens if a writer closes the editor immediately after seeing **Saved on this device**?
+What happens if a writer closes the editor immediately after seeing **Saved**?
 
 1. Read [how local saves work](architecture.md#save-on-the-device-first). The editor should confirm a save only after the device has stored the draft.
 2. Check the [private writing scenarios](test-suites/01-private-writing.md#first-milestone-smoke-test). **ED-01** follows a draft through offline editing and export. **W-01** checks what survives a restart. **W-02** covers a failed write and the writer’s ability to export unsaved text.

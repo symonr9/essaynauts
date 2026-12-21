@@ -90,7 +90,6 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
     >
       <p>
         On Goodreads, open My Books, then Import and Export, and choose Export Library. Pick that file here.
-        It is read on this device and nothing is sent back to Goodreads.
       </p>
       <Field label="Goodreads export (CSV)" error={error}>
         {(control) => (

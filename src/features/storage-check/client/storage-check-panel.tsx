@@ -42,8 +42,8 @@ export function StorageCheckPanel() {
     <section className="panel stack" aria-labelledby="storage">
       <h2 id="storage">Storage check</h2>
       <p className="quiet">
-        Save a word, quit from the tray and open Essaynauts again. The same word should still be here. A copy
-        on this device cannot protect you if the device is lost.
+        Save a word, quit from the tray and open Essaynauts again. The same word should still be here. This
+        check does not protect you if the device is lost.
       </p>
       <Loaded resource={resource} what="the last check">
         {({ record }) => (
@@ -82,7 +82,7 @@ export function StorageCheckPanel() {
                 {busy ? "Saving…" : "Save the word"}
               </Button>
             </div>
-            {saved && <Message tone="good">Saved on this device.</Message>}
+            {saved && <Message tone="good">Saved.</Message>}
           </form>
         )}
       </Loaded>

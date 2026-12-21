@@ -1,6 +1,6 @@
 # When is a draft saved on this device?
 
-Show **Saved on this device** only after local storage commits the edit. Once sync exists, the same transaction must record the pending upload. The confirmation says nothing about whether a second device can open that edit.
+Show **Saved** only after local storage commits the edit. Once sync exists, the same transaction must record the pending upload. The confirmation says nothing about whether a second device can open that edit.
 
 Suppose the writer saves "April", changes it to "May" and the write fails. Export should still contain "May" while reopening the last confirmed save restores "April". The editor must identify which save succeeded.
 

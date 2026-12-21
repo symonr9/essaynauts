@@ -259,7 +259,7 @@ async function measurePages(page: Page, essayId: string, url: string) {
   await page.goto(`${url}/essays/${essayId}`);
 
   summarize("Type one letter", await typeLetters(page), 50);
-  await expect(page.getByText("Saved on this device").first()).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/).first()).toBeVisible();
 }
 
 /** The time from each key to the next frame that shows it, in the essay that is open. */

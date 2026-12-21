@@ -40,7 +40,7 @@ Use the [product terminology](terminology.md) for concepts shared by the interfa
 
 Use semantic HTML, visible focus, and keyboard controls. Follow the [accessibility review](accessibility.md) for both themes, zoom, and screen reader output. Start with Baseline Widely available browser features. Test fallbacks in the affected browsers.
 
-Use the same terms for the same state across the interface and documentation. Reserve **Saved on this device** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
+Use the same terms for the same state across the interface and documentation. Reserve **Saved** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
 
 ## Tests
 

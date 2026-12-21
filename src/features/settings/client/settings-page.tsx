@@ -26,7 +26,7 @@ export function SettingsPage() {
     setResult(null);
     try {
       await change(next);
-      setResult({ tone: "good", text: "Saved on this device." });
+      setResult({ tone: "good", text: "Saved." });
     } catch (error) {
       setResult({ tone: "bad", text: messageOf(error) });
     }

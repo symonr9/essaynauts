@@ -5,7 +5,7 @@ import { essayOption } from "./support/essay";
 
 /** The steps and expected words come from docs/phase-1/examples.md, written before the application. */
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 const QUOTE = "I left the gate open.";
 const CSV = "Book Id,Title,Author,Exclusive Shelf\n81001,The Orchard Gate,A. Vale,to-read";
 
@@ -57,7 +57,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("tab", { name: "Your reading" }).click();
     await page.getByLabel("Reading status").selectOption({ label });
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved on this device. Your reading grew", { exact: false })).toBeVisible();
+    await expect(page.getByText("Saved. Your reading grew", { exact: false })).toBeVisible();
   };
   await test.step("starts reading and keeps a Quote and a Note", async () => {
     await setStatus("Reading");
@@ -166,7 +166,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("link", { name: creature, exact: true }).click();
     await page.getByLabel("What you noticed").fill("It waits by the gate.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved on this device")).toBeVisible();
+    await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
     const entry = new URL(page.url()).pathname;
     await server.kill();
     await server.start();

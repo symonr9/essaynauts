@@ -141,7 +141,7 @@ test("UI-02: the settings page saves both layout choices", async ({ server, page
   await icons.check();
   await expect(collapse(page)).toHaveAttribute("aria-expanded", "false");
   await sidebar.uncheck();
-  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await expect(page.getByText(/^Saved\.$/)).toBeVisible();
   await page.reload();
   await expect(icons).toBeChecked();
   await expect(sidebar).not.toBeChecked();

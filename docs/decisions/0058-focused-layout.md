@@ -15,6 +15,7 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 5. **Ask before moving an essay.** Archive, unarchive, Trash and restore open a confirmation from the essay's menu. Permanent deletion keeps its own dialog.
 6. **Help is one page per area for now.** A question mark opens a short dialog from one catalog. Phase 2 can add guided pages there without touching the screens.
 7. **Home is a short summary.** One request returns counts, the essay to continue, up to four recent worlds, Field Journal progress and eight weeks of new Notes and essays. It returns titles and names only, and each part has a fixed limit. Four indexes in the layout migration keep its counts fast as a library grows.
+8. **Status and help text say what happened, not where.** The save status reads **Saved**, and the tour, import, word tools and sign-in gate drop lines about the device, accounts and connections. Messages that report a missing image or a full disk still name the device, because the reader has to act on it.
 
 ## Alternatives
 

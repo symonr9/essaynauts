@@ -4,7 +4,7 @@ import { expect, openReady, test } from "./support/app";
 import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
 async function startEssay(page: Page, title: string) {
   await page.getByLabel("Essay title").fill(title);
@@ -44,7 +44,7 @@ test("W-02 and SAVE-01: a failed save keeps the text open, downloadable and unco
   await server.fault("abort");
   await page.keyboard.type(" May");
   await expect(page.getByRole("alert").filter({ hasText: "out of space" })).toBeVisible();
-  await expect(page.getByText("Saved on this device", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
   expect((await downloaded(page)).text).toContain("April May");
   // Leaving is refused while the text is unsaved, and Quit is refused too.
   await page.getByRole("link", { name: "Home" }).click();
@@ -53,7 +53,7 @@ test("W-02 and SAVE-01: a failed save keeps the text open, downloadable and unco
   await server.fault("clear");
   // The refused Quit asks the tab to save once more. That save may succeed before Retry is needed.
   const status = page.locator(".save-status");
-  await expect(status).toHaveText(/^(Not saved|Saved on this device)$/);
+  await expect(status).toHaveText(/^(Not saved|Saved)$/);
   if ((await status.innerText()) === "Not saved") {
     await page
       .getByRole("button", { name: "Retry" })

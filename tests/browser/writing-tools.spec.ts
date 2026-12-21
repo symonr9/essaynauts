@@ -5,7 +5,7 @@ import { changeSettings, expect, openReady, test } from "./support/app";
 import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
-const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
+const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 const source = (page: Page) => page.getByLabel("Essay text in Markdown");
 
 async function download(page: Page) {

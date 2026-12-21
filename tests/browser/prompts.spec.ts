@@ -16,7 +16,7 @@ async function addEssay(page: Page, base: string, text: string) {
   await page.getByLabel("Essay title").fill("Loyalty");
   await page.getByRole("textbox", { name: "Essay text" }).click();
   await page.keyboard.type(text);
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   return new URL(page.url()).pathname;
 }
 
@@ -53,7 +53,7 @@ test("PRM-01 and PRM-02: a prompt stays within the chosen book and starts an emp
   await expect(page.getByRole("textbox", { name: "Essay text" })).toHaveText("");
   const essay = new URL(page.url()).pathname;
   await page.getByLabel("Essay title").fill("From a prompt");
-  await expect(page.getByText("Saved on this device")).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await server.stop();
   await server.start();
   await openReady(server, page, essay);
