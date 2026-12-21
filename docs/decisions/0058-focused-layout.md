@@ -44,6 +44,6 @@ Not checked: screen readers, Windows High Contrast in a real session, 200% zoom,
 
 Open:
 
-- Home's weeks are seven-day steps from the reader's local Monday. Across a daylight saving change a week boundary moves by an hour.
+- Fixed after review: Home's weeks were seven-day steps from the reader's first Monday. After a daylight saving change the last week ended an hour early, so work started in the last hour of Sunday was missing from the chart. The page now sends its nine local Mondays and the server counts between them.
 - Field Journal entries still show a hidden book's title, as they did before this change. The world tabs and the Home filter leave it out.
 - A failed book or link change is not shown if the writer has switched sidebar tabs while it was saving. A half-typed tag name or Quote search is lost when the sidebar hides.

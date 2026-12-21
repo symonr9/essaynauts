@@ -53,3 +53,16 @@ export function firstWeek(now: Date): Date {
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (ACTIVITY_WEEKS - 1) * 7);
   return start;
 }
+
+/**
+ * The nine Mondays that begin and end the eight weeks, each at midnight on the reader's calendar. Stepping by the
+ * calendar rather than by seven days of milliseconds keeps a week whole across a clock change.
+ */
+export function weekBounds(now: Date): Date[] {
+  const start = firstWeek(now);
+  return Array.from({ length: ACTIVITY_WEEKS + 1 }, (_, index) => {
+    const bound = new Date(start);
+    bound.setDate(start.getDate() + index * 7);
+    return bound;
+  });
+}

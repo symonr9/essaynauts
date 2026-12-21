@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { HomeSummary } from "@/features/home/shared/summary";
-import { WEEK_MS } from "@/features/home/shared/summary";
+import { WEEK_MS, weekBounds } from "@/features/home/shared/summary";
 import type { Book } from "@/features/library/shared/library";
 import { book, creature, essay, note, owner, specimen } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
@@ -150,6 +150,48 @@ describe("UI-04 Home summary", () => {
     expect(weeks.map((week) => week.essays)).toEqual([0, 2, 0, 0, 0, 0, 0, 0]);
     // A start the page cannot have meant falls back to the usual weeks.
     expect((await home("since=yesterday")).weeks).toHaveLength(8);
+  });
+
+  it("keeps the page's own week boundaries across a clock change", async () => {
+    // Pacific time: Mondays are 07:00 UTC until the clocks go back on 1 November, then 08:00 UTC.
+    const bounds = [
+      "2026-10-26T07:00:00.000Z",
+      ...Array.from({ length: 8 }, (_, index) =>
+        new Date(Date.parse("2026-11-02T08:00:00.000Z") + index * WEEK_MS).toISOString(),
+      ),
+    ];
+    // Sunday 20 December at 23:30 in Pacific time, the last hour of the last week.
+    noteAt("2026-12-21T07:30:00.000Z");
+    noteAt("2026-11-02T07:30:00.000Z");
+    const { weeks } = await home(`weeks=${encodeURIComponent(bounds.join(","))}`);
+    expect(weeks.map((week) => week.start)).toEqual(bounds.slice(0, 8));
+    expect(weeks.map((week) => week.notes)).toEqual([1, 0, 0, 0, 0, 0, 0, 1]);
+    const usual = (await home()).weeks.map((week) => week.start);
+    for (const wrong of [
+      bounds.slice(1),
+      [...bounds].reverse(),
+      bounds.map((bound, i) => (i === 4 ? "x" : bound)),
+    ]) {
+      const { weeks: fallback } = await home(`weeks=${encodeURIComponent(wrong.join(","))}`);
+      expect(fallback.map((week) => week.start)).toEqual(usual);
+    }
+  });
+
+  it("steps the page's weeks by its calendar, so a clock change keeps every Monday at midnight", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+    try {
+      const bounds = weekBounds(new Date("2026-12-21T07:30:00.000Z"));
+      expect(bounds.map((bound) => bound.toISOString())).toEqual([
+        "2026-10-26T07:00:00.000Z",
+        ...Array.from({ length: 8 }, (_, index) =>
+          new Date(Date.parse("2026-11-02T08:00:00.000Z") + index * WEEK_MS).toISOString(),
+        ),
+      ]);
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
 
   it("never counts another reader's records and bounds what a large library returns", async () => {

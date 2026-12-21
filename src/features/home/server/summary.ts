@@ -52,21 +52,30 @@ function worldsOf(app: App, where: ReturnType<typeof and>, limit: number): HomeW
     }));
 }
 
-/** The page sends the start of its own first week, so weeks follow the reader's calendar. */
-function weeksFrom(app: App, since: Date): HomeWeek[] {
-  const from = since.toISOString();
-  const until = new Date(since.getTime() + ACTIVITY_WEEKS * WEEK_MS).toISOString();
+/**
+ * Count Notes and essays between the week boundaries. The page names them on its own calendar, so a week that
+ * crosses a clock change is still Monday to Monday there.
+ */
+function weeksBetween(app: App, bounds: Date[]): HomeWeek[] {
+  const edges = bounds.map((bound) => bound.toISOString());
   // Stored moments are UTC ISO strings, so text comparison orders them and the range stays on the owner's rows.
+  const week = (table: typeof note | typeof essay) =>
+    sql<number>`case ${sql.join(
+      edges.slice(1, -1).map((edge, index) => sql`when ${table.createdAt} < ${edge} then ${index}`),
+      sql` `,
+    )} else ${ACTIVITY_WEEKS - 1} end`;
   const byWeek = (table: typeof note | typeof essay, kept: ReturnType<typeof and>) =>
     new Map(
       app.db
-        .select({
-          week: sql<number>`cast((strftime('%s', ${table.createdAt}) - strftime('%s', ${from})) / 604800 as integer)`,
-          total: sql<number>`count(*)`,
-        })
+        .select({ week: week(table), total: sql<number>`count(*)` })
         .from(table)
         .where(
-          and(eq(table.ownerId, app.ownerId), gte(table.createdAt, from), lt(table.createdAt, until), kept),
+          and(
+            eq(table.ownerId, app.ownerId),
+            gte(table.createdAt, edges[0]!),
+            lt(table.createdAt, edges.at(-1)!),
+            kept,
+          ),
         )
         .groupBy(sql`1`)
         .all()
@@ -75,12 +84,16 @@ function weeksFrom(app: App, since: Date): HomeWeek[] {
   // Trashed records are left out. An archived essay was still started that week.
   const notes = byWeek(note, and(isNull(note.trashedAt)));
   const essays = byWeek(essay, and(isNull(essay.trashedAt)));
-  return Array.from({ length: ACTIVITY_WEEKS }, (_, week) => ({
-    start: new Date(since.getTime() + week * WEEK_MS).toISOString(),
-    notes: notes.get(week) ?? 0,
-    essays: essays.get(week) ?? 0,
+  return Array.from({ length: ACTIVITY_WEEKS }, (_, index) => ({
+    start: edges[index]!,
+    notes: notes.get(index) ?? 0,
+    essays: essays.get(index) ?? 0,
   }));
 }
+
+/** Week boundaries seven days apart from one start, for a request that names only a start. */
+const stepsFrom = (start: Date) =>
+  Array.from({ length: ACTIVITY_WEEKS + 1 }, (_, index) => new Date(start.getTime() + index * WEEK_MS));
 
 /** Seven weeks before the start of this UTC week, for a request that names no start. */
 function defaultStart(now: Date): Date {
@@ -91,18 +104,33 @@ function defaultStart(now: Date): Date {
 
 /** A full moment with its offset, as the page sends it. Anything else falls back to UTC weeks. */
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
-const readStart = (value: string | null): Date | null => {
+const readMoment = (value: string | null): Date | null => {
   if (!value || !MOMENT.test(value)) return null;
   const at = new Date(value);
   const year = at.getUTCFullYear();
   return Number.isNaN(at.getTime()) || year < 1970 || year > 9000 ? null : at;
 };
 
+/** A clock change moves a local Monday by at most a couple of hours. */
+const SLACK_MS = 3 * 60 * 60 * 1000;
+/** Nine boundaries for eight weeks, in order, each about a week after the last. */
+function readBounds(value: string | null): Date[] | null {
+  const parts = value?.split(",") ?? [];
+  if (parts.length !== ACTIVITY_WEEKS + 1) return null;
+  const bounds = parts.map(readMoment);
+  for (const [index, bound] of bounds.entries()) {
+    if (!bound) return null;
+    const gap = index ? bound.getTime() - bounds[index - 1]!.getTime() : WEEK_MS;
+    if (Math.abs(gap - WEEK_MS) > SLACK_MS) return null;
+  }
+  return bounds as Date[];
+}
+
 /**
  * Everything Home shows. Each part is a count, a short list with a limit or one grouped range, so the work stays the same
  * size however many books, Notes and essays there are. Only titles and names leave this function, never written text.
  */
-export function getHomeSummary(app: App, since: string | null): HomeSummary {
+export function getHomeSummary(app: App, since: string | null, bounds: Date[] | null = null): HomeSummary {
   const owned = <Table extends typeof book | typeof note | typeof essay | typeof specimen>(table: Table) =>
     eq(table.ownerId, app.ownerId);
   const active = and(owned(essay), isNull(essay.trashedAt), isNull(essay.archivedAt));
@@ -214,10 +242,12 @@ export function getHomeSummary(app: App, since: string | null): HomeSummary {
           }
         : null,
     },
-    weeks: weeksFrom(app, readStart(since) ?? defaultStart(app.clock.now())),
+    weeks: weeksBetween(app, bounds ?? stepsFrom(readMoment(since) ?? defaultStart(app.clock.now()))),
   };
 }
 
 export const homeRoutes = [
-  route("GET /home", {}, ({ app, query }) => getHomeSummary(app, query.get("since"))),
+  route("GET /home", {}, ({ app, query }) =>
+    getHomeSummary(app, query.get("since"), readBounds(query.get("weeks"))),
+  ),
 ];

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
-import { firstWeek, type HomeSummary, type HomeWeek, type HomeWorld } from "@/features/home/shared/summary";
+import { weekBounds, type HomeSummary, type HomeWeek, type HomeWorld } from "@/features/home/shared/summary";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { Globe, Portrait } from "@/features/worlds/client/art";
 import { settleAll } from "@/features/worlds/client/settling";
@@ -39,8 +39,12 @@ const SHORTCUTS: { href: string; label: string; icon: IconName }[] = [
 
 function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   // Weeks begin on this device's Monday, so the chart matches the reader's own calendar.
-  const [since] = useState(() => firstWeek(new Date()).toISOString());
-  const resource = useResource<HomeSummary>(`/home?since=${encodeURIComponent(since)}`);
+  const [weeks] = useState(() =>
+    weekBounds(new Date())
+      .map((bound) => bound.toISOString())
+      .join(","),
+  );
+  const resource = useResource<HomeSummary>(`/home?weeks=${encodeURIComponent(weeks)}`);
   const { data, reload } = resource;
   const needsArt = Boolean(
     data && [...data.worlds, data.latest?.world].some((world) => world && !world.recipe),
