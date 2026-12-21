@@ -85,6 +85,19 @@ const restores = (app: App) =>
     .pluck()
     .get();
 
+const files = (folder: string) => fs.readdirSync(folder).sort();
+const DAY = 24 * 60 * 60_000;
+
+async function daily(): Promise<{ app: TestApp; browse: Browser; folder: string }> {
+  const { app, browse } = await filled();
+  const folder = temporaryRoot();
+  expect(await browse("PUT", "/backup/daily", { folder })).toMatchObject({
+    status: 200,
+    body: { daily: { folder, problem: null } },
+  });
+  return { app, browse, folder };
+}
+
 describe("BACKUP-01 make a backup and restore it", () => {
   it("brings books, pictures and settings to another computer", async () => {
     const { app, browse } = await filled();
@@ -463,19 +476,6 @@ describe("BACKUP-03 an interrupted restore", () => {
 });
 
 describe("BACKUP-04 daily backups", () => {
-  const files = (folder: string) => fs.readdirSync(folder).sort();
-  const DAY = 24 * 60 * 60_000;
-
-  async function daily(): Promise<{ app: TestApp; browse: Browser; folder: string }> {
-    const { app, browse } = await filled();
-    const folder = temporaryRoot();
-    expect(await browse("PUT", "/backup/daily", { folder })).toMatchObject({
-      status: 200,
-      body: { daily: { folder, problem: null } },
-    });
-    return { app, browse, folder };
-  }
-
   it("makes one at once, then one a day, and keeps seven", async () => {
     const { app, folder } = await daily();
     fs.writeFileSync(
@@ -525,7 +525,8 @@ describe("BACKUP-04 daily backups", () => {
     app.testClock.advance(DAY);
     await dailyBackup(app);
     expect(files(folder)).toHaveLength(7);
-    expect(files(folder)[0]).toContain("2026-01-06");
+    expect(files(folder)[0]).toContain("2026-01-05");
+    expect(files(folder)[1]).toContain("2026-01-06");
   });
 
   it("shows a problem when backups stop and the failure cannot be written down", async () => {
@@ -594,4 +595,136 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
   paused.mockRestore();
   await browse("PUT", `/books/${bookId}/cover`, png(5));
   expect(covers(app)).toHaveLength(1);
+});
+
+describe("BACKUP-01 pictures and older backups", () => {
+  const name = "The Lighthouse at the end of the island in winter.png";
+  /** An essay that shows one picture the reader named. */
+  async function illustrated() {
+    const { app, browse } = await filled();
+    const essay = (await browse("POST", "/essays", {})).body;
+    const picture = await browse(
+      "POST",
+      `/essays/${essay.id}/images?name=${encodeURIComponent(name)}`,
+      png(5),
+    );
+    expect(picture.status).toBe(200);
+    return { app, browse, essay, file: String(picture.body.src).slice("images/".length) };
+  }
+
+  it("restores an essay picture with a long name, stored now or by an earlier version", async () => {
+    const { app, browse, file } = await illustrated();
+    expect(file).not.toContain("--");
+    const older = file.replace(/-([0-9a-f]{8}\.png)$/, "--$1");
+    fs.renameSync(path.join(app.profile.assets, file), path.join(app.profile.assets, older));
+    app.library.sqlite.pragma("foreign_keys = OFF");
+    app.library.sqlite.prepare("UPDATE image SET file_name = ? WHERE file_name = ?").run(older, file);
+    app.library.sqlite.prepare("UPDATE essay_image SET file_name = ?").run(older);
+    app.library.sqlite.pragma("foreign_keys = ON");
+    const checked = await browse("POST", "/restore", await backupOf(browse));
+    expect(checked).toMatchObject({ status: 200, body: { backup: { images: 2 }, missing: 0 } });
+  });
+
+  it("measures pictures itself, so a false size cannot stop later backups", async () => {
+    const { browse } = await illustrated();
+    const bytes = altered(await backupOf(browse), (db) =>
+      db.exec("UPDATE image SET bytes = 9000000000000000"),
+    );
+    const checked = await browse("POST", "/restore", bytes);
+    await browse("POST", `/restore/${checked.body.id}/apply`);
+    expect((await browserFor(current())("POST", "/backup")).status).toBe(200);
+  });
+
+  it("keeps a damaged picture's file when a restore replaces the library", async () => {
+    const { app, browse, file } = await illustrated();
+    const bytes = await backupOf(browse);
+    fs.writeFileSync(path.join(app.profile.assets, file), "half a picture");
+    const checked = await browse("POST", "/restore", bytes);
+    expect((await browse("POST", `/restore/${checked.body.id}/apply`)).body.missing).toBe(1);
+    const kept = path.join(current().profile.recovery, "damaged-pictures", file);
+    expect(fs.readFileSync(kept, "utf8")).toBe("half a picture");
+  });
+
+  it("brings a backup from before outlines up to date, and names a full disk as the reason when it cannot", async () => {
+    const { browse } = await filled();
+    const bytes = altered(await backupOf(browse), (db) => {
+      db.exec("DROP TABLE wonder; DROP TABLE essay_outline; DROP TABLE outline;");
+      db.exec(
+        "DELETE FROM __drizzle_migrations WHERE rowid IN (SELECT rowid FROM __drizzle_migrations ORDER BY rowid DESC LIMIT 2)",
+      );
+    });
+    expect((await browse("POST", "/restore", bytes)).status).toBe(200);
+    jest.spyOn(fs, "statfsSync").mockReturnValue({ bavail: 1, bsize: 4096 } as fs.StatsFs);
+    expect(await browse("POST", "/restore", bytes)).toMatchObject({
+      status: 507,
+      body: { error: { code: "storage_full" } },
+    });
+  });
+
+  it("leaves no false entry when a restore could not be committed", async () => {
+    const { app, browse } = await filled();
+    const checked = await browse("POST", "/restore", await backupOf(browse));
+    const real = fs.renameSync;
+    const held = jest.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(to).endsWith("apply.json")) throw Object.assign(new Error("held"), { code: "EPERM" });
+      real(from, to);
+    });
+    expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(500);
+    held.mockRestore();
+    expect((await browserFor(current())("GET", "/backup")).body.earlier).toEqual([]);
+    expect(titles(current())).toEqual(titles(app));
+  });
+
+  it.each([
+    [
+      "an ID that hides a path",
+      "INSERT INTO outline SELECT CAST(x'78002F2E2E' AS TEXT), id, 'n', '[]', '2026-01-01' FROM owner",
+    ],
+    [
+      "a link that is a path",
+      "INSERT INTO audit_event (id, owner_id, at, action, object_id, outcome) SELECT 'a', id, '2026-01-01', 'x', '../settings', 'ok' FROM owner",
+    ],
+    [
+      "a table with its own check",
+      "ALTER TABLE outline RENAME TO spare; CREATE TABLE outline (id TEXT PRIMARY KEY, owner_id TEXT, name TEXT, sections TEXT, created_at TEXT, CHECK (length(hex(zeroblob(9))) > 1)); DROP TABLE spare",
+    ],
+    ["an index of its own", "CREATE INDEX slow ON book (length(hex(title)))"],
+  ])("refuses %s", async (_, change) => {
+    const { browse } = await filled();
+    const bytes = altered(await backupOf(browse), (db) => db.exec(change));
+    expect((await browse("POST", "/restore", bytes)).body.error.code).toBe("backup_damaged");
+  });
+
+  it("opens an essay whose saved hints cannot be read", async () => {
+    const { app, browse } = await filled();
+    const { id } = (await browse("POST", "/essays", { outline: "starter:close-reading" })).body;
+    expect(app.library.sqlite.prepare("UPDATE essay_outline SET sections = '{'").run().changes).toBe(1);
+    expect(await browse("GET", `/essays/${id}`)).toMatchObject({ status: 200, body: { outline: null } });
+  });
+});
+
+describe("BACKUP-03 what daily backups keep", () => {
+  it("keeps the last backup that held every picture", async () => {
+    const { app, folder } = await daily();
+    const first = files(folder)[0];
+    for (const name of fs.readdirSync(app.profile.assets)) fs.rmSync(path.join(app.profile.assets, name));
+    for (let day = 0; day < 9; day++) {
+      app.testClock.advance(DAY);
+      await dailyBackup(app);
+    }
+    expect(files(folder)[0]).toBe(first);
+    expect(files(folder)).toHaveLength(8);
+  });
+
+  it("keeps real days before files dated in the future", async () => {
+    const { app, folder } = await daily();
+    const prefix = `essaynauts-daily-${app.profile.id.slice(0, 8)}-`;
+    for (let day = 1; day < 9; day++)
+      fs.writeFileSync(path.join(folder, `${prefix}2099-01-0${day}.essaynauts`), "");
+    for (let day = 0; day < 2; day++) {
+      app.testClock.advance(DAY);
+      await dailyBackup(app);
+    }
+    expect(files(folder).filter((name) => name.includes("2026-"))).toHaveLength(3);
+  });
 });

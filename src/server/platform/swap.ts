@@ -38,6 +38,9 @@ function isThere(file: string): boolean {
 export const commitRestore = (root: string, id: string) =>
   writeDurably(path.join(root, FOLDER, MARKER), JSON.stringify({ id }));
 
+/** Throws when it cannot tell, so nobody removes a copy that may be needed. */
+export const isCommitted = (root: string) => isThere(path.join(root, FOLDER, MARKER));
+
 /**
  * Finish a restore that was committed, or clear one that was not. Every step can run again after a sudden stop.
  * The library being replaced was closed and copied to the recovery folder before the restore was committed.

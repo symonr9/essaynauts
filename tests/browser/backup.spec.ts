@@ -23,7 +23,7 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   expect(file.suggestedFilename()).toMatch(/^essaynauts-backup-\d{4}-\d{2}-\d{2}\.essaynauts$/);
   const saved = path.join(server.root, "saved.essaynauts");
   await file.saveAs(saved);
-  await expect(page.getByText("Your backup is in your downloads.")).toBeVisible();
+  await expect(page.getByText("Your backup is downloading.")).toBeVisible();
   await addBook(page, server, "Added after the backup");
 
   // Another page that stays open must not write into the restored library.
@@ -31,6 +31,11 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   await other.goto(`${server.url}/settings`);
   await expect(other.getByLabel("Start new essays with the writing sidebar shown")).toBeVisible();
   await expect(other.getByRole("button", { name: "Turn on daily backups" })).toBeVisible();
+
+  // An essay left open says what happened instead of staying quiet or claiming that Essaynauts is closing.
+  const writing = await page.context().newPage();
+  await writing.goto(`${server.url}/essays/new`);
+  await expect(writing.getByRole("textbox", { name: "Essay text" })).toBeVisible();
 
   await page.getByLabel("Backup file").setInputFiles(saved);
   await page.getByRole("button", { name: "Check this backup" }).click();
@@ -47,6 +52,11 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   await other.getByLabel("Start new essays with the writing sidebar shown").click();
   await expect(other.getByText("Your library was restored in another tab.")).toBeVisible();
   await other.close();
+  await expect(writing.getByText("Your library was restored in another tab.").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(writing.getByText("Essaynauts is closing")).toHaveCount(0);
+  await writing.close();
 
   await page.goto(`${server.url}/settings`);
   await page.getByRole("button", { name: /^Bring back the library replaced on/ }).click();

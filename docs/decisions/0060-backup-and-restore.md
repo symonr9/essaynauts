@@ -11,11 +11,11 @@ Everything a reader writes sits in one folder on one computer. Copies in the rec
 1. **One file.** A backup is a SQLite file that ends in `.essaynauts`. It holds a consistent copy of the library, including Trash, with every picture and its checksum in a table beside it. Its own mark in the file header stops it from being opened as a library.
 2. **Check it when it is made.** The copy must pass the integrity check and hold every picture that could be read. Missing pictures are counted and reported. No picture is deleted while a backup runs.
 3. **Restore replaces the whole library.** Nothing is merged. The reader first sees when the backup was made and what each library holds.
-4. **Trust nothing in the file.** Essaynauts creates its own empty tables and copies the rows into them, so the file's triggers, views and extra tables are left behind. A table must be an ordinary one with ordinary columns, and its values must have the kinds Essaynauts writes. A picture must be listed, match its checksum, have a name Essaynauts could have made and read as a picture. It is then written again without anything added to it.
-5. **Keep the library being replaced.** It is saved as a backup in the recovery folder before anything changes. If one of its pictures cannot be read, the restore stops. Settings can bring it back. The newest three are kept.
+4. **Trust nothing in the file.** Essaynauts creates its own empty tables and copies the rows into them, so the file's triggers, views and extra tables are left behind. A table must be an ordinary one with ordinary columns, and its values must have the kinds Essaynauts writes. A table or index that brings a rule of its own is refused, because checking the file would run it. A picture must be listed, match its checksum, have a name Essaynauts could have made and read as a picture. It is then written again without anything added to it.
+5. **Keep the library being replaced.** It is saved as a backup in the recovery folder before anything changes. If another program holds one of its pictures, the restore stops. A damaged picture cannot go in a backup, so its file is kept as it is in `damaged-pictures` in the recovery folder. Settings can bring it back. The newest three are kept.
 6. **Commit, then move.** The new library is built beside the old one on the same disk. A small marker commits the restore. If the application stops after that, the next start finishes it. If it stops earlier, nothing changed.
 7. **Close other pages' access.** Each restored library gets a new number. A page opened before the restore is refused until it reloads, so old text never lands in the new library. Restore first waits for open essays to save, and stops if some text cannot be saved.
-8. **Daily backups are optional.** The reader enters a folder. Essaynauts saves one backup each day it is open and keeps the last seven that this library made there. The folder is stored outside the database, so a backup never carries it to another computer. Home and Settings show a failure until a backup works, and also when the last one is more than two days old.
+8. **Daily backups are optional.** The reader enters a folder. Essaynauts saves one backup each day it is open and keeps the last seven that this library made there. If pictures go missing, it also keeps the last backup that held them all, however old it is. The folder is stored outside the database, so a backup never carries it to another computer. Home and Settings show a failure until a backup works, and also when the last one is more than two days old.
 
 ## Alternatives
 
@@ -31,6 +31,8 @@ Everything a reader writes sits in one folder on one computer. Copies in the rec
 
 Anyone with the file can read it, and the screen says so. A restore needs free space for the uploaded file, the new library and a copy of the old one. Backups are full copies, so seven days take about seven times the library. A backup from a newer version is refused until Essaynauts is updated. An older one is upgraded.
 
+After a restore, the audit history is the one the file held, followed by a record of the restore. Someone who edits a file can edit its history. This is accepted, because the file belongs to the reader.
+
 A library that no longer opens cannot be replaced from Settings. Move its data folder aside, open Essaynauts and restore into the empty library.
 
 ## Threat model
@@ -40,7 +42,7 @@ New flows: a chosen file into the server, the library out to a file, and schedul
 | ID | Threat | Score | Control | Check |
 | --- | --- | --- | --- | --- |
 | BR-T1 | Tampering. Triggers or views in a file run inside the library | 27 | Rows are copied into new tables. Virtual tables and computed columns are refused. Untrusted schema functions are off | BACKUP-02 |
-| BR-T2 | Elevation. A picture name writes outside the library | 28 | Strict name pattern and a new file only | BACKUP-02 |
+| BR-T2 | Elevation. A picture name writes outside the library | 28 | Strict name pattern and a new file only. IDs that could change an address are refused | BACKUP-02 |
 | BR-T3 | Tampering. A program is stored as a picture | 20 | Checksum, picture parsing and rewriting | BACKUP-02 |
 | BR-T4 | Tampering. A stop halfway leaves a mixed library | 31 | Marker and repeatable steps | BACKUP-03 |
 | BR-T5 | Tampering. An old page saves into the new library | 30 | Library number on every request that can change writing | BACKUP-01 |
@@ -53,6 +55,8 @@ New flows: a chosen file into the server, the library out to a file, and schedul
 | BR-T12 | Spoofing. Another site or program starts a backup or restore | 18 | The same [session checks](0049-local-session.md) as every request | LOCAL-01 |
 | BR-T13 | Repudiation. A replacement leaves no trace | 14 | Audit rows for backups, daily changes and restores, including one that finishes at the next start, without paths | BACKUP-01, BACKUP-03 |
 | BR-T14 | Elevation. A restored Link address opens another program | 20 | Only web addresses become links, whatever the library holds | BACKUP-02 |
+| BR-T15 | Denial. A false picture size stops every later backup | 21 | Sizes are measured again from the picture | BACKUP-02 |
+| BR-T16 | Denial. A slow rule in a table or index runs during the check | 18 | Only rules Essaynauts wrote may be in the file | BACKUP-02 |
 
 ## Verification
 

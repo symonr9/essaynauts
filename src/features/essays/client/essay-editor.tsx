@@ -55,6 +55,10 @@ import { attachImage, copyEssay, downloadAs, downloadEssay, downloadRaw } from "
 import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar } from "./toolbar";
 
+/** Shown while the server waits for every tab to save. */
+const PAUSED =
+  "Essaynauts is closing or restoring a backup. Your text is saved. You can write again when it is back.";
+
 /** One name per browser tab, so reopening an essay here never looks like a second writer. */
 const TAB = globalThis.crypto?.randomUUID?.() ?? "unnamed-tab";
 /** How many editors this tab has open for an essay. A reload briefly overlaps the old one with the new one. */
@@ -204,7 +208,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const [problem, setProblem] = useState<string | null>(null);
   const [recovered, setRecovered] = useState(false);
   const [writer, setWriter] = useState(true);
-  const [closing, setClosing] = useState(false);
+  /** Why the server is not taking changes from this page, if it is not. */
+  const [closing, setClosing] = useState<string | null>(null);
   const [words, setWords] = useState(loaded.wordCount);
   /** The text and citations as they were at the last pause in typing. */
   const [reviewed, setReviewed] = useState<{ doc: DocNode; citations: Citation[] } | null>(null);
@@ -236,7 +241,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const handedOver = useRef(false);
   /** A newer version is loading into this tab. Words typed now would belong to neither version. */
   const [isReplaced, setReplaced] = useState(false);
-  const readOnly = !writer || closing || isReplaced;
+  const readOnly = !writer || !!closing || isReplaced;
   const mayWrite = useRef(!readOnly);
   useEffect(() => {
     mayWrite.current = !readOnly;
@@ -344,9 +349,14 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         // Another tab saved since this one read the essay. Read it again before anyone types here.
         if (answer.writer && saver.settled && answer.revision > revision.current) return await overtake();
         setWriter(answer.writer);
-        setClosing(answer.quitting);
+        setClosing(answer.quitting ? PAUSED : null);
         if (answer.quitting && saver.dirty && (await saver.flush())) return await report();
-      } catch {
+      } catch (reason) {
+        // A restore replaced the library this page came from, so nothing here can be saved until it is loaded again.
+        if (!ended && reason instanceof ApiError && reason.code === "library_replaced") {
+          setClosing(messageOf(reason));
+          return;
+        }
         // Saving reports its own failure. The next report tries again.
       }
       if (!ended && mine === turn) timer = setTimeout(() => void report(), PRESENCE_MS);
@@ -773,7 +783,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const why = !writer
     ? "Another tab is writing this essay."
     : closing
-      ? "Essaynauts is closing."
+      ? closing
       : isReplaced
         ? "A newer version is opening."
         : undefined;
@@ -943,7 +953,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             </div>
           </Message>
         )}
-        {closing && <Message tone="warn">Essaynauts is closing. Open it again to keep writing.</Message>}
+        {closing && <Message tone="warn">{closing}</Message>}
         {notice && <Message>{notice}</Message>}
         {essay.prompt && (
           <aside className="essay-prompt" aria-label="Your prompt">

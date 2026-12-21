@@ -275,8 +275,8 @@ function TrashedNotes() {
                 >
                   <p>
                     This cannot be undone. Essaynauts removes their highlights, earlier wording and tags too.
-                    Essays and reflections keep the words they already copied. Files you downloaded, and
-                    library copies made before an upgrade, are not changed.
+                    Essays and reflections keep the words they already copied. Files you downloaded, backups,
+                    and library copies made before an upgrade or a restore, are not changed.
                   </p>
                 </EmptyTrash>
               </div>
@@ -320,7 +320,8 @@ function TrashedNotes() {
                 This cannot be undone. Essaynauts removes{" "}
                 {removing?.length === 1 ? "this Note" : `these ${removing?.length} Notes`} with its
                 highlights, earlier wording and tags. Essays and reflections keep the words they already
-                copied. Files you downloaded, and library copies made before an upgrade, are not changed.
+                copied. Files you downloaded, backups, and library copies made before an upgrade or a restore,
+                are not changed.
               </p>
               <ul className="stack-tight">
                 {removing?.slice(0, 10).map((note) => (

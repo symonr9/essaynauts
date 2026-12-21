@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { storageCode } from "../errors";
 import { ProfileError } from "../platform/profile";
+import { renamePatiently } from "../platform/swap";
 import { fold } from "./query";
 import * as schema from "./schema";
 
@@ -113,12 +114,14 @@ function copyBeforeUpgrade(sqlite: Database.Database, location: Location, from: 
         "Your library did not pass its check, so it was not upgraded.",
       );
     }
-    fs.renameSync(partial, target);
+    renamePatiently(partial, target);
   } finally {
     fs.rmSync(partial, { force: true });
   }
   for (const earlier of fs.readdirSync(location.recovery)) {
-    if (earlier.startsWith(prefix) && earlier !== name) fs.rmSync(path.join(location.recovery, earlier));
+    if (earlier.startsWith(prefix) && earlier !== name) {
+      fs.rmSync(path.join(location.recovery, earlier), { maxRetries: 5 });
+    }
   }
   return name;
 }

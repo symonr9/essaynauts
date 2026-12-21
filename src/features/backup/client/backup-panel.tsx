@@ -55,7 +55,7 @@ function MakeBackup() {
       setResult({
         tone: "good",
         text: [
-          "Your backup is in your downloads. Keep a copy on another drive or device.",
+          "Your backup is downloading. Check that it arrived, then keep a copy on another drive or device.",
           missing ? missingText(missing) : "",
         ]
           .join(" ")

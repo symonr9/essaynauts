@@ -6,12 +6,28 @@ import type { Db } from "@/server/db/library";
 import { essayOutline, outline } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { MAX_OUTLINES, type Outline, type outlineInput, type Section, STARTERS } from "../shared/outlines";
+import {
+  MAX_OUTLINES,
+  type Outline,
+  type outlineInput,
+  storedSections,
+  type Section,
+  STARTERS,
+} from "../shared/outlines";
+
+/** Read saved headings. A record this version cannot read is left out, because hints must never stop an essay from opening. */
+function readSections(stored: string): Section[] | null {
+  try {
+    return storedSections.safeParse(JSON.parse(stored)).data ?? null;
+  } catch {
+    return null;
+  }
+}
 
 const present = (row: typeof outline.$inferSelect): Outline => ({
   id: row.id,
   name: row.name,
-  sections: JSON.parse(row.sections) as Section[],
+  sections: readSections(row.sections) ?? [],
 });
 
 export const listOutlines = (app: App): { outlines: Outline[] } => ({
@@ -22,7 +38,8 @@ export const listOutlines = (app: App): { outlines: Outline[] } => ({
     .orderBy(desc(outline.createdAt), desc(outline.id))
     .limit(MAX_OUTLINES)
     .all()
-    .map(present),
+    .map(present)
+    .filter(({ sections }) => sections.length),
 });
 
 export function findOutline(app: App, id: string): Outline {
@@ -34,7 +51,9 @@ export function findOutline(app: App, id: string): Outline {
     .where(and(eq(outline.id, id), eq(outline.ownerId, app.ownerId)))
     .get();
   if (!row) throw notFound("outline");
-  return present(row);
+  const found = present(row);
+  if (!found.sections.length) throw notFound("outline");
+  return found;
 }
 
 export function saveOutline(app: App, input: z.output<typeof outlineInput>): Promise<Outline> {
@@ -88,5 +107,6 @@ export function linkOutline(tx: Db, essayId: string, { name, sections }: Outline
 
 export function outlineOf(app: App, essayId: string): Omit<Outline, "id"> | null {
   const row = app.db.select().from(essayOutline).where(eq(essayOutline.essayId, essayId)).get();
-  return row ? { name: row.name, sections: JSON.parse(row.sections) as Section[] } : null;
+  const sections = row && readSections(row.sections);
+  return sections ? { name: row.name, sections } : null;
 }

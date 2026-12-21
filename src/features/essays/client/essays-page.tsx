@@ -361,8 +361,8 @@ function EssayList({ view }: { view: EssayView }) {
                 >
                   <p>
                     This cannot be undone. Essaynauts removes their text, recovery copies, links, tags and
-                    images no other essay uses. Linked Notes and subjects stay. Files you downloaded, and
-                    library copies made before an upgrade, are not changed.
+                    images no other essay uses. Linked Notes and subjects stay. Files you downloaded, backups,
+                    and library copies made before an upgrade or a restore, are not changed.
                   </p>
                 </EmptyTrash>
               </div>
@@ -469,7 +469,8 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
       <p>
         This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
         uses. Its links and tags go too. Linked Notes and subjects stay, and your reflections stay without the
-        essay. Files you downloaded, and library copies made before an upgrade, are not changed.
+        essay. Files you downloaded, backups, and library copies made before an upgrade or a restore, are not
+        changed.
       </p>
       {essays?.some(({ id }) => hasDraft(newKey({ kind: "essay", id }))) && (
         <p>A reflection you began on one of these essays was not saved. It goes too.</p>

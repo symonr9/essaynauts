@@ -94,6 +94,11 @@ const section = z.strictObject({
     .pipe(z.string().min(1, "Every heading needs some text.")),
 });
 
+/** Headings as the library keeps them. */
+export const storedSections = z
+  .array(z.object({ level: z.number(), text: z.string(), hint: z.string().optional() }))
+  .min(1);
+
 export const outlineInput = z.strictObject({
   /** Chosen by the page, so a repeated request finds the record the first one made. */
   id: z.uuid().optional(),

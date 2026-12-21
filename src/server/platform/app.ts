@@ -73,7 +73,11 @@ export class App {
   write<T>(work: (tx: Db) => T): Promise<T> {
     if (this.closing) {
       return Promise.reject(
-        new AppError("closing", 503, "Essaynauts is closing. Open it again from its shortcut to save this."),
+        new AppError(
+          "closing",
+          503,
+          "Essaynauts is closing or restoring a backup, so this is not saved yet. If it closes, open it again from its shortcut.",
+        ),
       );
     }
     const running = this.commit(work);

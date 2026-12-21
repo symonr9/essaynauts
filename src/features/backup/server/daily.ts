@@ -21,7 +21,10 @@ const stored = z.object({
   lastAt: z.string().nullable(),
   problem: z.string().nullable(),
   missing: z.number(),
+  /** The last file that held every picture. It stays however old it gets, because newer ones lack something. */
+  complete: z.string().nullable().default(null),
 });
+type Stored = z.output<typeof stored>;
 const settingsFile = (app: App) => path.join(app.profile.root, "daily-backup.json");
 
 const HOUR = 60 * 60_000;
@@ -36,7 +39,7 @@ export function dailyStatus(app: App): DailyStatus | null {
   return isLate ? { ...status, problem: `No backup has reached ${status.folder} for two days.` } : status;
 }
 
-function readStatus(app: App): DailyStatus | null {
+function readStatus(app: App): Stored | null {
   try {
     return stored.parse(JSON.parse(fs.readFileSync(settingsFile(app), "utf8")));
   } catch (error) {
@@ -47,14 +50,15 @@ function readStatus(app: App): DailyStatus | null {
       lastAt: null,
       problem: "Your daily backup folder is not known. Choose it again.",
       missing: 0,
+      complete: null,
     };
   }
 }
 
-const record = (app: App, status: DailyStatus) => writeDurably(settingsFile(app), JSON.stringify(status));
+const record = (app: App, status: Stored) => writeDurably(settingsFile(app), JSON.stringify(status));
 
 /** Note how a backup went, unless the reader changed the folder or turned backups off while it ran. */
-function recordResult(app: App, status: DailyStatus): void {
+function recordResult(app: App, status: Stored): void {
   try {
     if (readStatus(app)?.folder === status.folder) record(app, status);
   } catch {
@@ -125,7 +129,7 @@ export async function chooseDaily(app: App, folder: string | null): Promise<void
     return;
   }
   const target = checkFolder(app, folder);
-  record(app, { folder: target, lastAt: null, problem: null, missing: 0 });
+  record(app, { folder: target, lastAt: null, problem: null, missing: 0, complete: null });
   await app.write((tx) => app.audit(tx, "backup.daily_on", null));
   // Make the first one now, so the reader sees whether it works.
   await dailyBackup(app);
@@ -153,6 +157,7 @@ export async function dailyBackup(app: App): Promise<void> {
   const prefix = `essaynauts-daily-${app.profile.id.slice(0, 8)}-`;
   const name = `${prefix}${today}${BACKUP_EXTENSION}`;
   const partial = path.join(status.folder, `${name}.partial`);
+  let { complete } = status;
   try {
     await app.maintain(async () => {
       const made = path.join(workFolder(app), `${randomUUID()}${BACKUP_EXTENSION}`);
@@ -176,13 +181,16 @@ export async function dailyBackup(app: App): Promise<void> {
           );
         }
         renamePatiently(partial, path.join(status.folder, name));
-        recordResult(app, { ...status, lastAt: now.toISOString(), problem: null, missing });
+        if (!missing) complete = name;
+        recordResult(app, { ...status, lastAt: now.toISOString(), problem: null, missing, complete });
       } finally {
         // Leftovers only take space, so they must not turn a good backup into a failed one.
         for (const file of [made, partial]) await fs.promises.rm(file, { force: true }).catch(() => {});
       }
     });
   } catch (error) {
+    // Essaynauts closed while it ran. The next start tries again.
+    if (!app.library.sqlite.open) return;
     const known = error instanceof AppError;
     // Another backup is running. The next try comes in a few minutes.
     if (known && error.code === "backup_busy") return;
@@ -194,13 +202,13 @@ export async function dailyBackup(app: App): Promise<void> {
   await app.write((tx) => app.audit(tx, "backup.daily_made", null)).catch(() => {});
   try {
     const all = (await fs.promises.readdir(status.folder)).filter(
-      (file) => file.startsWith(prefix) && file !== name,
+      (file) => file.startsWith(prefix) && file !== name && file !== complete,
     );
-    // Today's file always stays. The clock may once have been ahead, which leaves names that look newer.
+    // Today's file always stays. The clock may once have been ahead. Files dated after today go first.
+    const isLater = (file: string) => Number(file > name);
     const own = all
       .filter((file) => /^\d{4}-\d{2}-\d{2}\.essaynauts$/.test(file.slice(prefix.length)))
-      .sort()
-      .reverse();
+      .sort((a, b) => isLater(a) - isLater(b) || b.localeCompare(a));
     const unfinished = all.filter((file) =>
       /^\d{4}-\d{2}-\d{2}\.essaynauts\.partial$/.test(file.slice(prefix.length)),
     );

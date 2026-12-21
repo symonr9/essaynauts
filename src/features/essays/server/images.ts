@@ -169,8 +169,10 @@ const slug = (name: string) =>
     .normalize("NFKD")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40) || "image";
+    .replace(/^-/, "")
+    .slice(0, 40)
+    // Cutting the name short can leave a dash at its end.
+    .replace(/-$/, "") || "image";
 
 export const TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 

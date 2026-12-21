@@ -28,8 +28,8 @@ const TABLES = `
   CREATE TABLE backup (format INTEGER NOT NULL, made_at TEXT NOT NULL);
   CREATE TABLE backup_file (name TEXT PRIMARY KEY, sha256 TEXT NOT NULL, bytes BLOB NOT NULL);
 `;
-/** Names that storeImage makes. Anything else in a backup did not come from Essaynauts. */
-const PICTURE = /^[a-z0-9]+(-[a-z0-9]+)*-[0-9a-f]{8}\.(png|jpg|webp)$/;
+/** Names that storeImage makes. Earlier versions could leave two dashes together. Anything else did not come from Essaynauts. */
+const PICTURE = /^[a-z0-9][a-z0-9-]{0,80}-[0-9a-f]{8}\.(png|jpg|webp)$/;
 
 const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 
@@ -82,10 +82,15 @@ export function countLibrary(sqlite: Database.Database): LibraryCounts {
 }
 
 /**
- * Write a checked backup of the open library. Returns how many pictures were already missing or damaged. `whole` is
- * for a copy that is about to be the only one: a picture that exists but cannot be read then stops the work.
+ * Write a checked backup of the open library. Returns how many pictures were already missing or damaged. Pass a folder
+ * for damaged ones when this copy is about to be the only one. Their files are then kept there as they are, and a
+ * picture that exists but cannot be read stops the work.
  */
-export async function writeBackup(app: App, target: string, whole = false): Promise<{ missing: number }> {
+export async function writeBackup(
+  app: App,
+  target: string,
+  damagedFolder?: string,
+): Promise<{ missing: number }> {
   await needSpace(path.dirname(target), librarySize(app));
   let missing = 0;
   let copy: Database.Database | undefined;
@@ -103,7 +108,7 @@ export async function writeBackup(app: App, target: string, whole = false): Prom
     const add = copy.prepare("INSERT INTO backup_file VALUES (?, ?, ?)");
     const readBack = copy.prepare("SELECT bytes FROM backup_file WHERE name = ?").pluck();
     for (const name of copy.prepare("SELECT file_name FROM image").pluck().all() as string[]) {
-      const bytes = await readPicture(path.join(app.profile.assets, name), whole);
+      const bytes = await readPicture(path.join(app.profile.assets, name), damagedFolder);
       if (bytes) {
         const sum = hash(bytes);
         add.run(name, sum, bytes);
@@ -152,16 +157,23 @@ const isPicture = (bytes: Buffer) => {
 };
 
 /** A picture's bytes, or null when its file is gone or no longer a picture. */
-async function readPicture(file: string, whole: boolean): Promise<Buffer | null> {
+async function readPicture(file: string, damagedFolder?: string): Promise<Buffer | null> {
   for (let tries = 1; ; tries++) {
     try {
       const bytes = await fs.promises.readFile(file);
-      return isPicture(bytes) ? bytes : null;
+      if (isPicture(bytes)) return bytes;
+      if (damagedFolder) {
+        await fs.promises.mkdir(damagedFolder, { recursive: true });
+        const kept = path.join(damagedFolder, path.basename(file));
+        await fs.promises.writeFile(kept, bytes);
+        await syncFile(kept);
+      }
+      return null;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       // Another program, such as a virus scanner, may hold it for a moment.
       if (tries < 5) await wait(100 * tries);
-      else if (!whole) return null;
+      else if (!damagedFolder) return null;
       else {
         throw new AppError(
           "picture_unreadable",
@@ -185,12 +197,22 @@ function checkValues(db: Database.Database, table: string): boolean {
     if (kind === "integer") return [`typeof("${name}") NOT IN ('integer', 'null')`];
     return [];
   });
-  if (columns.some(({ name, type }) => name === "id" && type.toLowerCase() === "text")) {
-    wrong.push(`id GLOB '*${PLAIN_ID}*'`, `id IN ('', '.', '..')`);
+  for (const { name, type } of columns) {
+    if (type.toLowerCase() !== "text" || !/^id$|_id$/.test(name)) continue;
+    // GLOB stops at a zero character, so look for one apart.
+    wrong.push(`"${name}" GLOB '*${PLAIN_ID}*'`, `"${name}" IN ('', '.', '..')`, `instr("${name}", char(0))`);
   }
   if (!wrong.length) return true;
   return !db.prepare(`SELECT 1 FROM main."${table}" WHERE ${wrong.join(" OR ")} LIMIT 1`).get();
 }
+
+/** The tables and indexes someone wrote. SQLite's own indexes have no text. */
+const shapes = (db: Database.Database) =>
+  db
+    .prepare(
+      "SELECT type, name, tbl_name AS 'table', sql FROM main.sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL LIMIT 5000",
+    )
+    .all() as { type: string; name: string; table: string; sql: string }[];
 
 /**
  * Build a library from a backup in an empty folder. The file may come from anywhere, so none of its own tables,
@@ -226,7 +248,7 @@ export async function buildFromBackup(
       if (columns.some(({ hidden }) => hidden !== 0)) throw damaged();
     };
     ["backup", "backup_file", "__drizzle_migrations"].forEach(needTable);
-    const about = source.prepare("SELECT format, made_at AS madeAt FROM backup").all() as {
+    const about = source.prepare("SELECT format, made_at AS madeAt FROM backup LIMIT 2").all() as {
       format: number;
       madeAt: string;
     }[];
@@ -253,6 +275,13 @@ export async function buildFromBackup(
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
       .pluck()
       .all() as string[];
+    const ours = new Map(shapes(made).map(({ name, sql }) => [name, sql]));
+    for (const { type, name, table, sql } of shapes(source)) {
+      // The check below runs any rule a table or index brings, so only rules that Essaynauts wrote may be there.
+      if (!tables.includes(table)) continue;
+      const isOwn = type === "index" ? ours.get(name) === sql : !/\bcheck\b/i.test(sql);
+      if (!isOwn) throw damaged();
+    }
     for (const table of tables) {
       needTable(table);
       // One table at a time, so typing carries on. The pictures are checked one by one below.
@@ -279,11 +308,15 @@ export async function buildFromBackup(
     const find = target.prepare(
       "SELECT sha256, CASE WHEN typeof(bytes) = 'blob' AND length(bytes) <= ? THEN bytes END AS bytes FROM source.backup_file WHERE name = ?",
     );
+    // The file may claim any size for a picture, and a false one would stop every later backup for lack of space.
+    const measure = target.prepare("UPDATE main.image SET bytes = ? WHERE file_name = ?");
     for (const name of target.prepare("SELECT file_name FROM main.image").pluck().all() as string[]) {
       if (!PICTURE.test(name)) throw damaged();
       const kept = find.get(MAX_IMAGE_BYTES, name) as { sha256: string; bytes: Buffer | null } | undefined;
-      if (!kept) missing++;
-      else {
+      if (!kept) {
+        missing++;
+        measure.run(0, name);
+      } else {
         if (!kept.bytes || hash(kept.bytes) !== kept.sha256) throw damaged();
         let clean: Buffer;
         try {
@@ -295,6 +328,7 @@ export async function buildFromBackup(
         const picture = path.join(assets, name);
         await fs.promises.writeFile(picture, clean, { flag: "wx" });
         await syncFile(picture);
+        measure.run(clean.length, name);
       }
       await pause();
     }
@@ -322,6 +356,9 @@ export async function buildFromBackup(
     if (error instanceof AppError) throw error;
     const code = storageCode(error);
     if (code === "SQLITE_FULL" || code === "ENOSPC") throw storageError(error);
+    if (error instanceof LibraryError && ["storage_full", "upgrade_no_space"].includes(error.code)) {
+      throw storageError({ code: "ENOSPC" });
+    }
     if (error instanceof LibraryError || code.startsWith("SQLITE_")) throw damaged();
     throw storageError(error);
   }

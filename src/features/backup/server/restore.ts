@@ -4,7 +4,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { AppError, notFound, storageError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { commitRestore, RESTORE_ID, renamePatiently, restoreFolder } from "@/server/platform/swap";
+import {
+  commitRestore,
+  isCommitted,
+  RESTORE_ID,
+  renamePatiently,
+  restoreFolder,
+} from "@/server/platform/swap";
 import { BACKUP_EXTENSION, type CheckedRestore, EARLIER_KEPT } from "../shared/backup";
 import { buildFromBackup, countLibrary, librarySize, needSpace, writeBackup } from "./file";
 
@@ -102,9 +108,15 @@ export async function applyRestore(app: App, id: string) {
       await needSpace(recovery, librarySize(app));
       kept = `before-restore-${app.timestamp().replace(/[:.]/g, "-")}${BACKUP_EXTENSION}`;
       const partial = path.join(recovery, `${kept}.partial`);
-      ({ missing } = await writeBackup(app, partial, true));
+      ({ missing } = await writeBackup(app, partial, path.join(recovery, "damaged-pictures")));
       renamePatiently(partial, path.join(recovery, kept));
-      commitRestore(root, id);
+      try {
+        commitRestore(root, id);
+      } catch (error) {
+        // Nothing was replaced, so a copy in the list of earlier libraries would be untrue.
+        if (!isCommitted(root)) fs.rmSync(path.join(recovery, kept), { force: true });
+        throw error;
+      }
     }),
   );
   // The restore is done. A failure to record or tidy must not report it as failed.
