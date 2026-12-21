@@ -60,6 +60,8 @@ test("UI-02: a collapsed rail keeps its names, shows tooltips and survives a res
   const width = async () => (await rail(page).boundingBox())!.width;
   // The width may still be animating.
   await expect.poll(width).toBeLessThan(90);
+  // The rail changes before its setting is written, so wait for the save before quitting.
+  await expect.poll(() => saved(page)).toMatchObject({ railCollapsed: true });
 
   await server.kill();
   await server.start();
@@ -139,7 +141,7 @@ test("UI-02: the settings page saves both layout choices", async ({ server, page
   await icons.check();
   await expect(collapse(page)).toHaveAttribute("aria-expanded", "false");
   await sidebar.uncheck();
-  await expect(page.getByText("Saved on this device.")).toBeVisible();
+  await expect(page.getByText(/^Saved\.$/)).toBeVisible();
   await page.reload();
   await expect(icons).toBeChecked();
   await expect(sidebar).not.toBeChecked();
