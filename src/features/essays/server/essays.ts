@@ -57,7 +57,9 @@ import {
   type saveInput,
 } from "../shared/essays";
 import { asDoc } from "../shared/markdown";
+import { documentFrom } from "../shared/outlines";
 import { removeUnusedImages } from "./images";
+import { findOutline, linkOutline, outlineOf } from "./outlines";
 
 type Row = typeof essay.$inferSelect;
 
@@ -194,6 +196,7 @@ function present(app: App, row: Row): Essay {
       .where(and(eq(essayNote.essayId, row.id), isNull(note.trashedAt)))
       .all(),
     prompt: promptOf(app, row.id),
+    outline: outlineOf(app, row.id),
     content: read(app, row),
   };
 }
@@ -262,7 +265,9 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       .get();
     if (existing) return present(app, existing);
     const now = app.timestamp();
-    const content = JSON.stringify(emptyDocument());
+    const begun = input.outline === null ? null : findOutline(app, input.outline);
+    const document = begun ? documentFrom(begun.sections) : emptyDocument();
+    const content = JSON.stringify(document);
     const row: Row = {
       id,
       ownerId: app.ownerId,
@@ -274,7 +279,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       state: "draft",
       type: input.type,
       wordTarget: input.mini ? MINI_TARGET : null,
-      wordCount: 0,
+      wordCount: countWords(asDoc(document)),
       sidebarOpen: getSettings(app).sidebarStartsOpen,
       createdAt: now,
       modifiedAt: now,
@@ -289,6 +294,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       tx.insert(essayNote).values({ essayId: row.id, noteId: input.noteId }).run();
     }
     if (input.prompt) linkPrompt(app, tx, row.id, input.prompt);
+    if (begun) linkOutline(tx, row.id, begun);
     tx.insert(creature)
       .values({
         id: randomUUID(),

@@ -122,6 +122,7 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
     "Edit Markdown",
     "Download",
     "Copy text",
+    "Save as outline",
     "Essay settings",
   ]);
   await page.keyboard.press("Escape");

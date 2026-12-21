@@ -59,6 +59,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "All your essays are listed here. Start with a blank page, or choose a type such as Book review or Personal essay. A Mini-essay aims for 500 words, and you can write past it or remove the target.",
+          "Type or outline also offers outlines for a close reading, a comparison and a personal reflection. An outline adds headings, and its hints stay beside the essay. To reuse your own, open an essay and choose Save as outline from its options.",
           "Archive an essay to set it aside with its status and links. Trash holds essays you removed until you restore them or delete them forever.",
         ],
       },

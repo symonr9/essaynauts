@@ -33,6 +33,8 @@ import {
   saveEssay,
 } from "./essays";
 import { attachImage, imageResponse, MAX_IMAGE_BYTES, readImage } from "./images";
+import { deleteOutline, listOutlines, saveOutline } from "./outlines";
+import { outlineInput } from "../shared/outlines";
 import type { App } from "@/server/platform/app";
 import { draftIds, emptyTrashInput } from "@/server/trash";
 
@@ -73,6 +75,9 @@ function exportZip(app: App, title: string, document: EssayDocument): Response {
 const MOVES = z.enum(["archive", "unarchive", "trash", "restore"]);
 
 export const essayRoutes = [
+  route("GET /outlines", {}, ({ app }) => listOutlines(app)),
+  route("POST /outlines", { input: outlineInput }, ({ app, input }) => saveOutline(app, input)),
+  route("DELETE /outlines/:id", {}, ({ app, params }) => deleteOutline(app, params.id!)),
   route("GET /essays", {}, ({ app, query }) =>
     listEssays(app, {
       view: z.enum(VIEWS).catch("active").parse(query.get("view")),

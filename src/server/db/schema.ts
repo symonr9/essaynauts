@@ -694,3 +694,27 @@ export const essayPrompt = sqliteTable(
   },
   (table) => [index("essay_prompt_note").on(table.noteId)],
 );
+
+/** An outline the reader saved to begin essays from. It holds headings only, and no link to where they came from. */
+export const outline = sqliteTable(
+  "outline",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    name: text("name").notNull(),
+    /** A list of headings with their levels, as JSON. */
+    sections: text("sections").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("outline_owner").on(table.ownerId, table.createdAt)],
+);
+
+/** The hints an essay began with. A copy, so a later change to the outline never reaches the essay. */
+export const essayOutline = sqliteTable("essay_outline", {
+  essayId: text("essay_id")
+    .primaryKey()
+    .references(() => essay.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  /** A list of headings with their hints, as JSON. */
+  sections: text("sections").notNull(),
+});

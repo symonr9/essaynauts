@@ -3,6 +3,7 @@ import { type PromptQuote, promptRef } from "@/features/prompts/shared/prompts";
 import type { Tag } from "@/features/library/shared/library";
 import type { Citation } from "./citations";
 import { type EssayDocument, isEssayDocument } from "./document";
+import type { Outline } from "./outlines";
 
 export const ESSAY_TYPES = [
   { value: "review", label: "Book review", example: "What stayed with me after rereading a novel?" },
@@ -44,6 +45,8 @@ export const createInput = z.strictObject({
   noteId: z.string().min(1).max(64).nullable().default(null),
   /** The prompt this essay answers. It shows beside the essay and never in it. */
   prompt: promptRef.nullable().default(null),
+  /** An outline to begin from, either a saved one or one that comes with Essaynauts. */
+  outline: z.string().min(1).max(64).nullable().default(null),
 });
 
 export const saveInput = z.strictObject({
@@ -141,6 +144,8 @@ export interface Essay extends EssaySummary {
   startedFrom: { id: string; text: string }[];
   /** The prompt this essay began from. Its Quote is missing once that is in Trash or deleted. */
   prompt: { text: string; quote: PromptQuote | null } | null;
+  /** The hints this essay began with. */
+  outline: Omit<Outline, "id"> | null;
   content:
     | { status: "ready"; document: EssayDocument }
     /** Written by a newer version. Readable text is offered and nothing is saved over it. */

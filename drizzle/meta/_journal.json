@@ -64,6 +64,13 @@
       "when": 1797835888288,
       "tag": "0008_book_search",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797891665754,
+      "tag": "0009_outlines",
+      "breakpoints": true
     }
   ]
 }

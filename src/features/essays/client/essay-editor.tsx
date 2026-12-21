@@ -28,6 +28,8 @@ import {
 import { countWords, type DocNode, type EssayDocument, walk } from "../shared/document";
 import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
 import type { QuoteItem } from "@/features/notes/shared/notes";
+import { headingsOf, type Section } from "../shared/outlines";
+import { OutlinePreview, SaveOutline } from "./outlines";
 import { asDoc, quotationPoint, type Switched, switchMode, toMarkdown } from "../shared/markdown";
 import type { Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
@@ -221,6 +223,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     JSON.stringify([essay.unlocked, essay.books.map((book) => book.id)]),
   );
   const [preview, setPreview] = useState(false);
+  /** The headings to choose from while saving an outline. */
+  const [outlining, setOutlining] = useState<{ title: string; sections: Section[] } | null>(null);
   const [focus, setFocus] = useState(false);
   const source = useRef<HTMLTextAreaElement>(null);
   const revision = useRef(loaded.revision);
@@ -784,6 +788,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       icon: "copy",
       onSelect: () => void copyEssay(open.current.title, current()).then(setNotice),
     },
+    {
+      label: "Save as outline",
+      icon: "ordered",
+      onSelect: () => setOutlining({ title: open.current.title, sections: headingsOf(asDoc(current())) }),
+    },
     { label: "Essay settings", icon: "settings", divided: true, onSelect: () => void openSidebar("essay") },
   ];
 
@@ -952,6 +961,16 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             </details>
           </aside>
         )}
+        {essay.outline && (
+          <aside className="essay-prompt" aria-label="Your outline">
+            <details>
+              <summary>
+                <strong>Outline:</strong> <span className="clamp">{essay.outline.name}</span>
+              </summary>
+              <OutlinePreview sections={essay.outline.sections} label={`Hints for ${essay.outline.name}`} />
+            </details>
+          </aside>
+        )}
         <section className="panel essay-paper" aria-label="Essay">
           {document_.mode === "visual" ? (
             <VisualEditor
@@ -1048,6 +1067,15 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           <Button onClick={() => void download()}>Download</Button>
         </div>
       </Dialog>
+      <SaveOutline
+        sections={outlining?.sections ?? null}
+        title={outlining?.title ?? ""}
+        onClose={() => setOutlining(null)}
+        onSaved={(name) => {
+          setOutlining(null);
+          setNotice(`Saved the outline “${name}”. Choose it under Type or outline on the Essays page.`);
+        }}
+      />
       <Dialog title="Preview" open={preview} onClose={() => setPreview(false)} wide>
         {preview && <VisualEditor content={asDoc(document_)} readOnly preview />}
       </Dialog>

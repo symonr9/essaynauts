@@ -44,6 +44,7 @@ const SHIPPED: Record<string, string> = {
   "0006_worlds.sql": "da4f25a291754bea",
   "0007_layout.sql": "65ec19ab365b2d5a",
   "0008_book_search.sql": "8b305fc6efad6ccf",
+  "0009_outlines.sql": "dab7ab6d1bbc7c87",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -172,6 +173,30 @@ describe("LOCAL-02 migrations", () => {
     });
     const indexes = after.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all();
     expect(indexes).toContain("book_lookup");
+    after.close();
+  });
+
+  it("keeps essays when outlines add their tables", () => {
+    const location = place(temporaryRoot());
+    const early = temporaryRoot();
+    fs.cpSync("drizzle", early, { recursive: true });
+    const journal = path.join(early, "meta", "_journal.json");
+    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 9);
+    fs.writeFileSync(journal, JSON.stringify(kept));
+    const before = openLibrary(location, early);
+    const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
+    before.sqlite
+      .prepare(
+        "INSERT INTO essay (id, owner_id, title, revision, content, content_hash, state, word_count, sidebar_open, created_at, modified_at) VALUES ('e', ?, 'Kept', 1, '{}', '', 'draft', 0, 0, ?, ?)",
+      )
+      .run(owner, at, at);
+    before.close();
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT title FROM essay").pluck().all()).toEqual(["Kept"]);
+    for (const table of ["outline", "essay_outline"]) {
+      expect(after.sqlite.prepare(`SELECT count(*) FROM ${table}`).pluck().get()).toBe(0);
+    }
     after.close();
   });
 

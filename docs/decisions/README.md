@@ -49,7 +49,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0043. Writing invitations](0043-writing-invitations.md) | Accepted for Phase 1 | How can prompts stay fresh offline? |
 | [0044. Living worlds](0044-living-worlds.md) | Accepted for Phase 1 | How do reading, imports, odds and interactions change a world while Fauna stay the same? |
 | [0045. Tiptap and Markdown](0045-tiptap.md) | Accepted for Phase 1 | How do switching modes and pasting preserve text and evidence? |
-| [0046. Essay templates](0046-essay-templates.md) | Planned for Phase 2 | How can writers reuse an outline without copying private evidence? |
+| [0046. Essay outlines](0046-essay-templates.md) | In progress | How can writers reuse an outline without copying private evidence? |
 | [0047. Shared skills and hooks](0047-agent-hooks.md) | Accepted | How does a fresh checkout get the same guidance and checks in each assistant? |
 | [0048. SQLite driver](0048-sqlite-driver.md) | Proposed, in use | Which driver keeps a confirmed save and works offline on Windows? |
 | [0049. Local session](0049-local-session.md) | Proposed, in use | How does one browser tab reach the library while other pages cannot? |

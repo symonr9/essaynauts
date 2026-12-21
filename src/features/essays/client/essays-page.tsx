@@ -32,6 +32,7 @@ import {
   ESSAY_TYPES,
   typeLabel,
 } from "../shared/essays";
+import { OutlineChoice } from "./outlines";
 
 const EMPTY: Record<EssayView, string> = {
   active: "Your essays will appear here. Start with a blank page.",
@@ -108,7 +109,7 @@ export function EssaysPage() {
             <Link className="button" href="/prompts">
               Find a prompt
             </Link>
-            <Button onClick={() => setStarting(true)}>Choose a type</Button>
+            <Button onClick={() => setStarting(true)}>Type or outline</Button>
             <Link className="button" data-kind="primary" href="/essays/new">
               <Icon name="plus" />
               New essay
@@ -146,11 +147,12 @@ function StartForm({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [type, setType] = useState("");
   const [mini, setMini] = useState(false);
+  const [outline, setOutline] = useState("");
   const [error, setError] = useState<string | null>(null);
   const start = async () => {
     setError(null);
     try {
-      const essay = await create<Essay>("/essays", { type: type || null, mini });
+      const essay = await create<Essay>("/essays", { type: type || null, mini, outline: outline || null });
       router.push(`/essays/${essay.id}`);
     } catch (reason) {
       setError(messageOf(reason));
@@ -158,9 +160,10 @@ function StartForm({ onClose }: { onClose: () => void }) {
   };
   return (
     <>
+      <OutlineChoice value={outline} onChange={setOutline} />
       <fieldset className="stack-tight">
-        <legend className="visually-hidden">Essay type</legend>
-        {[{ value: "", label: "No type", example: "Begin with an empty page." }, ...ESSAY_TYPES].map(
+        <legend>Essay type</legend>
+        {[{ value: "", label: "No type", example: "Decide later, or never." }, ...ESSAY_TYPES].map(
           (option) => (
             <label key={option.value} className="choice">
               <input
