@@ -159,6 +159,8 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   await cards.first().getByRole("button", { name: "Correct wording" }).click();
   await page.getByLabel("What you think (required)").fill("Not when it saved him.");
   await other.getByRole("button", { name: "Save correction" }).click();
+  // The form holds the same words, so wait for it to close before trusting that they were saved.
+  await expect(other.getByRole("button", { name: "Save correction" })).toHaveCount(0);
   await expect(theirs).toContainText("From the other tab.");
   await other.close();
   await page.getByRole("button", { name: "Save correction" }).click();

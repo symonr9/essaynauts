@@ -162,7 +162,8 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   await test.step("finds two plants and one creature after a restart, with its observation", async () => {
     await setStatus("Finished");
     await page.goto(`${server.url}/journal`);
-    await expect(page.locator(".specimen-card")).toHaveCount(3);
+    // Two plants, one creature and the artifact found by weighing a Quote.
+    await expect(page.locator(".specimen-card")).toHaveCount(4);
     await page.getByRole("link", { name: creature, exact: true }).click();
     await page.getByLabel("What you noticed").fill("It waits by the gate.");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -181,7 +182,8 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
       named,
     );
     await page.goto(`${server.url}/journal`);
-    await expect(page.locator(".specimen-card")).toHaveCount(3);
+    // Two plants, one creature and the artifact found by weighing a Quote.
+    await expect(page.locator(".specimen-card")).toHaveCount(4);
     await page.goto(`${server.url}/worlds`);
     await expect(page.locator("main li .world-link")).toHaveCount(1);
   });
