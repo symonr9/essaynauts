@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import type { ImportSummary } from "@/features/imports/shared/imports";
 import { messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { FilterBar } from "@/ui/filter-bar";
+import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
+import { IconSwitch, type SwitchOption } from "@/ui/switch";
 import { useDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
@@ -16,7 +20,6 @@ import {
   type BookPage,
   type DiscoveryPage,
   type Sort,
-  SORTS,
   type Status,
   statusLabel,
   STATUSES,
@@ -26,14 +29,30 @@ import { TagManager, TagSelect } from "./tags";
 
 const START = { q: "", status: "" as Status | "", tag: "", sort: "recent" as Sort, hidden: false };
 
+const SORT_OPTIONS = [
+  { value: "recent", label: "Recently changed", icon: "clock" },
+  { value: "title", label: "Title A to Z", icon: "a-z" },
+  { value: "author", label: "Author A to Z", icon: "author" },
+  { value: "rating", label: "Highest rated", icon: "star" },
+] as const satisfies readonly SwitchOption<Sort>[];
+
+type View = "grid" | "rows";
+const VIEWS = [
+  { value: "grid", label: "Grid", icon: "grid" },
+  { value: "rows", label: "List", icon: "rows" },
+] as const satisfies readonly SwitchOption<View>[];
+
 export function LibraryPage() {
   const [shown, setShown] = useKept("library", START);
+  const [view, setView] = useKept<View>("library:layout", "grid");
   const [filters, setFilters] = useState(shown);
   const [tagVersion, setTagVersion] = useState(0);
   const [adding, setAdding] = useState(false);
   const [tagging, setTagging] = useState(false);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
-  const filtered = Boolean(shown.q || shown.status || shown.tag || shown.hidden);
+  // Counts what is applied, so the button matches the books on screen.
+  const active = [shown.status, shown.tag, shown.hidden].filter(Boolean).length;
+  const filtered = Boolean(shown.q) || active > 0;
   const query = new URLSearchParams({
     q: shown.q,
     status: shown.status,
@@ -41,28 +60,47 @@ export function LibraryPage() {
     sort: shown.sort,
     hidden: shown.hidden ? "1" : "",
   });
+  /** Sorting is not filtering: it applies at once and keeps unapplied filter changes as they are. */
+  const sortBy = (sort: Sort) => {
+    change({ sort });
+    setShown({ ...shown, sort });
+  };
   return (
     <>
-      <div className="row row-between">
-        <h1>Library</h1>
-        <div className="row">
-          <Link className="button" href="/library/import">
-            Import from Goodreads
-          </Link>
-          <Button kind="primary" icon="plus" onClick={() => setAdding(true)}>
-            Add a book
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Library"
+        icon={iconFor("/library")}
+        help="library"
+        actions={
+          <>
+            <Button kind="quiet" icon="adjust" onClick={() => setTagging(true)}>
+              Edit tags
+            </Button>
+            <Link className="button" href="/library/import">
+              Import from Goodreads
+            </Link>
+            <Button kind="primary" icon="plus" onClick={() => setAdding(true)}>
+              Add a book
+            </Button>
+          </>
+        }
+      />
       <Waiting />
-      <search>
-        <form
-          className="panel filters"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setShown(filters);
-          }}
-        >
+      <FilterBar
+        label="Find books"
+        keep="library"
+        active={active}
+        onSubmit={() => setShown(filters)}
+        onClear={
+          filtered
+            ? () => {
+                const cleared = { ...START, sort: shown.sort };
+                setFilters(cleared);
+                setShown(cleared);
+              }
+            : undefined
+        }
+        search={
           <Field label="Title, author or ISBN">
             {(control) => (
               <input
@@ -74,73 +112,46 @@ export function LibraryPage() {
               />
             )}
           </Field>
-          <Field label="Reading status">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.status}
-                onChange={(event) => change({ status: event.target.value as Status | "" })}
-              >
-                <option value="">Any status</option>
-                {STATUSES.map((status) => (
-                  <option key={status.value} value={status.value}>
-                    {status.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
-          <Field label="Sort by">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.sort}
-                onChange={(event) => change({ sort: event.target.value as Sort })}
-              >
-                {SORTS.map((sort) => (
-                  <option key={sort.value} value={sort.value}>
-                    {sort.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <div className="row">
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={filters.hidden}
-                onChange={(event) => change({ hidden: event.target.checked })}
-              />
-              Only hidden books
-            </label>
-            <Button type="submit" icon="search">
-              Show books
-            </Button>
-            {filtered && (
-              <Button
-                onClick={(event) => {
-                  event.currentTarget.form?.querySelector("input")?.focus();
-                  setFilters(START);
-                  setShown(START);
-                }}
-              >
-                Clear filters
-              </Button>
-            )}
-            <Button kind="quiet" onClick={() => setTagging(true)}>
-              Edit tags
-            </Button>
-          </div>
-        </form>
-      </search>
+        }
+        end={
+          <>
+            <IconSwitch label="Sort" value={shown.sort} options={SORT_OPTIONS} onChange={sortBy} />
+            <IconSwitch label="View" value={view} options={VIEWS} onChange={setView} />
+          </>
+        }
+      >
+        <Field label="Reading status">
+          {(control) => (
+            <select
+              {...control}
+              value={filters.status}
+              onChange={(event) => change({ status: event.target.value as Status | "" })}
+            >
+              <option value="">Any status</option>
+              {STATUSES.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
+        <label className="filter-check">
+          <input
+            type="checkbox"
+            checked={filters.hidden}
+            onChange={(event) => change({ hidden: event.target.checked })}
+          />
+          Only hidden books
+        </label>
+      </FilterBar>
       <Paged<BookPage> path={`/books?${query}`} what="books">
         {({ books }) =>
           books.length ? (
-            <ul className="grid">
+            <ul className={view === "grid" ? "grid" : "list-rows"} aria-label="Books">
               {books.map((book) => (
-                <li key={book.id} className="card">
+                <li key={book.id} className="card book-card">
                   <h2 className="serif">
                     <Link href={`/library/${book.id}`}>{book.title}</Link>
                   </h2>
@@ -155,7 +166,7 @@ export function LibraryPage() {
           ) : (
             <p className="empty quiet">
               {filtered
-                ? "No books match. Change the search, then choose Show books."
+                ? "No books match. Change the search or filters, or choose Clear filters."
                 : "Your books will appear here. Add one by hand or import a Goodreads export."}
             </p>
           )

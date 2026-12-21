@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 // O-04: keyboard and screen reader users keep their place, and problems stay in view.
 
@@ -8,10 +9,10 @@ const saved = (page: Page) => expect(page.getByText("Saved on this device", { ex
 
 test("O-04: a failed save stays in view without flicker and gives focus back", async ({ server, page }) => {
   await openReady(server, page, "/essays/new");
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   await page.getByLabel("Essay text in Markdown").fill("A line.\n\n".repeat(80));
   await saved(page);
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await saved(page);
   await page.evaluate(() => {
     const counts = { alerts: 0, spoken: 0 };
@@ -60,15 +61,22 @@ test("O-04: list actions move focus to the next essay", async ({ server, page })
     await saved(page);
   }
   await page.goto(`${server.url}/essays`);
-  await page.getByRole("button", { name: "Move to Trash: Second" }).press("Enter");
+  /** Open an essay's menu by keyboard and choose an item. */
+  const choose = async (title: string, item: string) => {
+    await page.getByRole("button", { name: `Actions for ${title}` }).press("Enter");
+    await page.getByRole("menuitem", { name: item }).press("Enter");
+  };
+  await choose("Second", "Move to Trash");
+  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).press("Enter");
   await expect(page.getByRole("link", { name: "Third" })).toBeFocused();
-  await page.getByRole("button", { name: "Move to Trash: Third" }).press("Enter");
+  await choose("Third", "Move to Trash");
+  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).press("Enter");
   await expect(page.getByRole("link", { name: "First" })).toBeFocused();
   await page.getByRole("tab", { name: "Trash" }).click();
-  await page.getByRole("button", { name: "Delete forever: Third" }).press("Enter");
+  await choose("Third", "Delete forever");
   await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).press("Enter");
   await expect(page.getByText("1 essay was deleted.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Restore: Second" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Actions for Second" })).toBeFocused();
 });
 
 test("O-04: the toolbar keeps one tab stop and its style menu keeps focus", async ({ server, page }) => {

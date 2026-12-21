@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import type { Essay } from "@/features/essays/shared/essays";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, ChoiceGroup, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useKept } from "@/ui/use-kept";
@@ -21,13 +23,17 @@ export function PromptsPage() {
   const [view, setView] = useKept<"find" | "saved">("prompts:view", "find");
   return (
     <>
-      <div className="row row-between">
-        <h1>Prompts</h1>
-        <Link className="button" href="/essays/new">
-          Start a blank essay
-        </Link>
-      </div>
-      <p className="quiet">A question or a small exercise to begin with. You never need one to write.</p>
+      <PageHeader
+        title="Prompts"
+        icon={iconFor("/prompts")}
+        help="prompts"
+        lead="A question or a small exercise to begin with. You never need one to write."
+        actions={
+          <Link className="button" href="/essays/new">
+            Start a blank essay
+          </Link>
+        }
+      />
       <Tabs
         label="Prompts"
         value={view}

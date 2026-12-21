@@ -1,0 +1,55 @@
+import type { MotifKey } from "@/features/worlds/shared/motifs";
+import type { PlanetRecipe, Stage } from "@/features/worlds/shared/planet";
+import type { Specimen } from "@/features/worlds/shared/worlds";
+
+/** Weeks of activity Home shows. The last one is the current week. */
+export const ACTIVITY_WEEKS = 8;
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Enough to draw a small Globe. The title is shown whether or not the picture can be drawn. */
+export interface HomeWorld {
+  bookId: string;
+  title: string;
+  recipe: PlanetRecipe | null;
+  influence: MotifKey | null;
+  stage: Stage;
+  moons: number;
+}
+
+/** The essay to continue. Holds its title and length, never its text. */
+export interface HomeEssay {
+  id: string;
+  title: string;
+  wordCount: number;
+  modifiedAt: string;
+  world: HomeWorld | null;
+}
+
+export interface HomeWeek {
+  /** The moment the week began, as the page asked for it. */
+  start: string;
+  notes: number;
+  essays: number;
+}
+
+/** Everything Home shows, from one request. */
+export interface HomeSummary {
+  counts: { books: number; notes: number; essays: number; fauna: number };
+  latest: HomeEssay | null;
+  worlds: HomeWorld[];
+  journal: {
+    fauna: number;
+    /** Fauna reserved by active essays and not yet found. */
+    waiting: number;
+    newest: Specimen | null;
+  };
+  weeks: HomeWeek[];
+}
+
+/** The start of the week that began 7 weeks before this one, on the reader's own calendar. Weeks start on Monday. */
+export function firstWeek(now: Date): Date {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (ACTIVITY_WEEKS - 1) * 7);
+  return start;
+}

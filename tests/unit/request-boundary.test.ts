@@ -216,6 +216,8 @@ describe("LOCAL-03 sessions", () => {
       motion: "system",
       completionMinimum: 500,
       welcomed: false,
+      railCollapsed: false,
+      sidebarStartsOpen: true,
     });
     await browse("PATCH", "/settings", { theme: "day" });
     expect(getSettings(other).theme).toBe("night");

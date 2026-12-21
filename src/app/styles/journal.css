@@ -1,0 +1,289 @@
+/* The Field Journal list: an open book in the journal view, plain cards and rows in the others. */
+@layer features {
+  .journal {
+    container-type: inline-size;
+    display: grid;
+    gap: var(--gap-3);
+    /* Paper that reads at night without glaring. Day uses the shared cream. */
+    --leaf: #221f2a;
+    --leaf-ink: #efe7d8;
+    --leaf-quiet: #c4baa9;
+    --leaf-line: #4a4452;
+    [data-theme="day"] & {
+      --leaf: var(--paper);
+      --leaf-ink: var(--paper-ink);
+      --leaf-quiet: var(--paper-quiet);
+      --leaf-line: #cdbf9f;
+    }
+  }
+  .journal-desk {
+    min-inline-size: 0;
+  }
+
+  /* World tabs. A row above the list, and ribbons down the book's edge on wide screens. */
+  .journal-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-1);
+  }
+  .journal-tab {
+    max-inline-size: 14rem;
+    min-block-size: 2.25rem;
+    padding: var(--gap-1) var(--gap-3);
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control) var(--round-control) 0 0;
+    background: var(--surface);
+    color: var(--quiet);
+    font: inherit;
+    font-size: var(--text-small);
+    cursor: pointer;
+    & span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    &:hover {
+      color: var(--ink);
+    }
+    &[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--selected);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .journal-book {
+    position: relative;
+    display: grid;
+    gap: var(--gap-5);
+  }
+  .journal-heading {
+    font-family: var(--font-read);
+    font-size: var(--text-large);
+  }
+  .journal-leaf {
+    display: grid;
+    gap: var(--gap-3);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .journal-entries {
+    display: grid;
+    gap: var(--gap-3);
+  }
+  .journal .specimen-card,
+  .journal-locked {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--gap-3);
+  }
+  .journal-text {
+    display: grid;
+    gap: var(--gap-1);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .journal-name {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-1);
+    font-size: var(--text-large);
+    line-height: 1.3;
+  }
+  .journal-observation {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    font-family: var(--font-read);
+    font-style: italic;
+  }
+  .journal-frame {
+    padding: var(--gap-1);
+  }
+  .journal-invite {
+    justify-items: start;
+  }
+
+  .journal-ribbon {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+    justify-self: start;
+    padding: var(--gap-1) var(--gap-4) var(--gap-1) var(--gap-3);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: var(--text-small);
+    font-weight: 600;
+    text-decoration: none;
+    /* A notched end, like a bookmark. */
+    clip-path: polygon(0 0, 100% 0, calc(100% - 0.6rem) 50%, 100% 100%, 0 100%);
+    &:hover {
+      text-decoration: underline;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+      clip-path: none;
+    }
+  }
+
+  /* Journal view: paper pages, a dashed gutter and pressed specimens. */
+  .journal[data-view="journal"] {
+    & .journal-book {
+      gap: 0;
+      padding: var(--gap-5) var(--gap-4);
+      border: 1px solid var(--leaf-line);
+      border-radius: var(--round-panel);
+      background: var(--leaf);
+      color: var(--leaf-ink);
+      box-shadow: 0 2px 0 var(--leaf-line);
+    }
+    & .journal-leaf {
+      padding: var(--gap-3) var(--gap-3);
+    }
+    & .journal-leaf + .journal-leaf {
+      border-block-start: 2px dashed var(--leaf-line);
+      padding-block-start: var(--gap-5);
+    }
+    & .journal-book .quiet {
+      color: var(--leaf-quiet);
+    }
+    & .journal-book a:not(.button, .journal-ribbon) {
+      color: inherit;
+    }
+    & .journal-heading {
+      padding-block-end: var(--gap-1);
+      border-block-end: 1px solid var(--leaf-line);
+      letter-spacing: 0.02em;
+    }
+    & .journal-entries {
+      gap: var(--gap-4);
+    }
+    & .journal-frame {
+      border: 1px solid var(--leaf-line);
+      border-radius: 4px;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+    }
+    & .journal-locked .journal-frame {
+      border-style: dashed;
+    }
+    & .journal-ribbon {
+      position: absolute;
+      inset-block-start: -1px;
+      inset-inline-end: var(--gap-5);
+      z-index: 1;
+      padding: var(--gap-2) var(--gap-3) var(--gap-4);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.6rem), 0 100%);
+    }
+    & .journal-ribbon + .journal-leaf {
+      padding-block-start: var(--gap-6);
+    }
+    /* Previous and Next turn the page. */
+    & nav[aria-label^="Pages of"] {
+      justify-content: space-between;
+      & .button {
+        border-color: var(--leaf-line);
+        background: var(--leaf);
+        color: var(--leaf-ink);
+      }
+      & .button:first-child {
+        border-radius: var(--round-panel) var(--round-control) var(--round-control) var(--round-panel);
+      }
+      & .button:last-child {
+        margin-inline-start: auto;
+        border-radius: var(--round-control) var(--round-panel) var(--round-panel) var(--round-control);
+      }
+    }
+  }
+
+  /* Grid and list views keep the sections with plain cards and rows. */
+  .journal[data-view="grid"] {
+    & .journal-entries {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+      gap: var(--gap-4);
+    }
+    & .specimen-card,
+    & .journal-locked {
+      padding: var(--gap-4);
+      border: 1px solid var(--line);
+      border-radius: var(--round-card);
+      background: var(--surface);
+    }
+  }
+  .journal[data-view="list"] {
+    & .journal-entries {
+      gap: 0;
+    }
+    & .specimen-card,
+    & .journal-locked {
+      align-items: center;
+      padding: var(--gap-2) 0;
+      border-block-end: 1px solid var(--line);
+    }
+    & .journal-observation {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    & .journal-name {
+      font-size: var(--text-body);
+    }
+  }
+
+  @container (min-width: 46rem) {
+    .journal[data-view="journal"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 0;
+      & .journal-desk {
+        grid-row: 1;
+        grid-column: 1;
+      }
+      /* Ribbons hang off the right edge of the book. */
+      & .journal-tabs {
+        grid-row: 1;
+        grid-column: 2;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        margin-block-start: var(--gap-6);
+      }
+      & .journal-tab {
+        max-inline-size: 11rem;
+        margin-inline-start: -1px;
+        border-radius: 0 var(--round-control) var(--round-control) 0;
+        text-align: start;
+      }
+      & .journal-book[data-pages="2"] {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        & .journal-leaf + .journal-leaf {
+          border-block-start: 0;
+          border-inline-start: 2px dashed var(--leaf-line);
+          padding-block-start: var(--gap-3);
+        }
+      }
+      & .journal-book[data-pages="2"]:has(.journal-ribbon) .journal-leaf {
+        padding-block-start: var(--gap-6);
+      }
+      & .journal-book[data-pages="1"] .journal-entries {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--gap-6);
+      }
+    }
+  }
+
+  /* High contrast removes fills and shadows, so a chosen world tab keeps a border and colour of its own. */
+  @media (forced-colors: active) {
+    .journal-tab[aria-pressed="true"] {
+      border: 2px solid Highlight;
+      color: Highlight;
+    }
+  }
+}

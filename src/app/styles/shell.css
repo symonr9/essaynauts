@@ -1,0 +1,186 @@
+/* The application shell: navigation rail, its foot and the collapsed icon rail. */
+@layer features {
+  .shell {
+    --rail-width: 13.5rem;
+    display: grid;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    min-block-size: 100dvh;
+    @media (prefers-reduced-motion: no-preference) {
+      [data-motion="system"] & {
+        transition: grid-template-columns 180ms ease-out;
+      }
+    }
+  }
+  .shell-main {
+    min-inline-size: 0;
+  }
+  .shell-alert {
+    display: flex;
+    gap: var(--gap-2);
+    align-items: center;
+    margin: 0;
+    padding: var(--gap-3) var(--gap-6) 0;
+    color: var(--bad);
+    font-weight: 600;
+  }
+
+  .rail {
+    position: sticky;
+    inset-block-start: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-5);
+    block-size: 100dvh;
+    padding: var(--gap-5) var(--gap-3);
+    border-inline-end: 1px solid var(--line);
+    background: var(--surface);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    padding-inline: var(--gap-3);
+    color: var(--ink);
+    font-size: 1.2rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .brand .icon {
+    color: var(--accent);
+    inline-size: 1.6rem;
+    block-size: 1.6rem;
+  }
+  .rail nav {
+    display: grid;
+    gap: var(--gap-1);
+  }
+  .rail-link {
+    display: flex;
+    gap: var(--gap-3);
+    align-items: center;
+    min-block-size: var(--target);
+    padding-inline: var(--gap-3);
+    border-radius: var(--round-control);
+    color: var(--quiet);
+    font-weight: 500;
+    text-decoration: none;
+    &:hover {
+      color: var(--ink);
+      background: var(--raised);
+    }
+    &[aria-current="page"] {
+      color: var(--ink);
+      background: var(--selected);
+      font-weight: 600;
+      box-shadow: inset 3px 0 var(--accent);
+    }
+  }
+
+  .rail-foot {
+    display: grid;
+    gap: var(--gap-2);
+    margin-block-start: auto;
+  }
+  .rail-tools {
+    display: flex;
+    gap: var(--gap-1);
+    align-items: center;
+    & > nav {
+      flex: 1;
+    }
+    & > .button {
+      flex: none;
+    }
+  }
+  .profile-label {
+    justify-self: start;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: 0.15rem 0.7rem;
+    border: 1px dashed var(--warn);
+    border-radius: 999px;
+    color: var(--warn);
+    font-size: var(--text-small);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  /* Icons only. The labels stay for screen readers and come back as tooltips. */
+  @media (width > 56rem) {
+    .shell[data-rail="collapsed"] {
+      --rail-width: 4rem;
+      & .rail {
+        padding-inline: var(--gap-2);
+      }
+      & .brand,
+      & .rail-link {
+        justify-content: center;
+        padding-inline: 0;
+      }
+      & .rail-label {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      & .rail-tools {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      & .rail-tools > .button {
+        inline-size: auto;
+      }
+      /* Cut short to fit. The full label stays in the text and its title. */
+      & .profile-label {
+        justify-self: stretch;
+        padding-inline: var(--gap-1);
+        overflow: hidden;
+        overflow-wrap: normal;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  }
+
+  /* A narrow window turns the rail into a strip above the page and always shows the labels. */
+  @media (max-width: 56rem) {
+    .shell {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+    }
+    .rail {
+      position: static;
+      block-size: auto;
+      flex-flow: row wrap;
+      gap: var(--gap-2);
+      padding: var(--gap-3);
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--line);
+    }
+    .rail nav {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .rail-link {
+      padding-inline: var(--gap-2);
+      gap: var(--gap-2);
+    }
+    .rail-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 0;
+    }
+    .rail-toggle {
+      display: none;
+    }
+    .shell-alert {
+      padding-inline: var(--gap-4);
+    }
+  }
+}

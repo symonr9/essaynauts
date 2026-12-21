@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
@@ -15,6 +16,7 @@ import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
+import { PageHeader } from "@/features/help/client/page-header";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useReady } from "@/ui/use-ready";
@@ -53,7 +55,7 @@ export function NewNotePage() {
           <Link href="/notes">Notes</Link>
         )}
       </p>
-      <h1>New Note</h1>
+      <PageHeader title="New Note" icon={iconFor("/notes")} help="notes" />
       {bookId ? (
         <Loaded resource={book} what="the book">
           {() => form}
@@ -126,33 +128,35 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const unplaced = note.highlights.filter((item) => item.unplaced).length;
   return (
     <>
-      <div className="row row-between">
-        <h1 ref={heading} tabIndex={-1}>
-          {kindLabel(note.kind)}
-        </h1>
-        {!editing && (
-          <div className="row">
-            {note.trashed ? (
-              <Button onClick={() => void move("restore", "This Note is restored.")}>Restore</Button>
-            ) : (
-              <>
-                <Button
-                  onClick={() => {
-                    setNotice(null);
-                    setEditing(true);
-                  }}
-                >
-                  Edit
-                </Button>
-                <Link className="button" href={`/essays/new?note=${note.id}`}>
-                  Start an essay from this
-                </Link>
-                <Button onClick={() => setTrashing(true)}>Move to Trash</Button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title={kindLabel(note.kind)}
+        icon={iconFor("/notes")}
+        headingRef={heading}
+        actions={
+          !editing && (
+            <>
+              {note.trashed ? (
+                <Button onClick={() => void move("restore", "This Note is restored.")}>Restore</Button>
+              ) : (
+                <>
+                  <Button
+                    onClick={() => {
+                      setNotice(null);
+                      setEditing(true);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Link className="button" href={`/essays/new?note=${note.id}`}>
+                    Start an essay from this
+                  </Link>
+                  <Button onClick={() => setTrashing(true)}>Move to Trash</Button>
+                </>
+              )}
+            </>
+          )
+        }
+      />
       {note.trashed && <Message tone="warn">This Note is in Trash.</Message>}
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}

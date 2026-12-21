@@ -8,7 +8,7 @@ type Kind = "primary" | "quiet" | "danger";
 interface ButtonProps extends ComponentProps<"button"> {
   kind?: Kind;
   icon?: IconName;
-  /** Show only the icon. The label stays available to assistive technology and as a tooltip. */
+  /** Show only the icon. The label is its accessible name and its tooltip. */
   iconOnly?: string;
   /** Keep focus and refuse another press while the action runs. */
   busy?: boolean;
@@ -25,7 +25,7 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
       data-kind={kind}
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
-      title={iconOnly ?? props.title}
+      data-tip={iconOnly}
       aria-disabled={unavailable}
       onClick={unavailable ? (event) => event.preventDefault() : props.onClick}
     >
@@ -89,7 +89,7 @@ export function ChoiceGroup<Value extends string>(props: ChoiceProps<Value>) {
             />
             <span>
               <strong>{option.label}</strong>
-              {option.hint && <span className="small quiet"> {option.hint}</span>}
+              {option.hint && <span className="choice-hint small quiet">{option.hint}</span>}
             </span>
           </label>
         ))}
@@ -142,8 +142,8 @@ export function Dialog({ title, open, onClose, wide, children }: DialogProps) {
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
-      // Start in the form. Without one, the browser starts at the first button.
-      dialog.querySelector<HTMLElement>("form :is(input, textarea, select)")?.focus();
+      // Start at the marked control or in the form. Without either, the browser starts at the first button.
+      dialog.querySelector<HTMLElement>("[data-autofocus], form :is(input, textarea, select)")?.focus();
     }
     if (!open && dialog.open) dialog.close();
   }, [open]);
@@ -176,20 +176,28 @@ interface ConfirmProps {
   open: boolean;
   /** Names what happens, such as "Delete tag". */
   action: string;
+  /** Danger for what is lost, primary for what can be undone, such as archiving. */
+  tone?: "danger" | "primary";
+  /** Names the safe choice, such as "Keep it here". */
+  cancel?: string;
   onClose: () => void;
   onConfirm: () => void;
   children: ReactNode;
 }
 
 /** Ask before something is lost. Focus starts on the safe choice. */
-export function Confirm({ title, open, action, onClose, onConfirm, children }: ConfirmProps) {
+export function Confirm(props: ConfirmProps) {
+  const { title, open, action, tone = "danger", cancel = "Cancel", onClose, onConfirm, children } = props;
   return (
     <Dialog title={title} open={open} onClose={onClose}>
       {children}
       <div className="row">
-        <Button onClick={onClose}>Cancel</Button>
+        {/* Focus starts on the safe choice. */}
+        <Button data-autofocus="" onClick={onClose}>
+          {cancel}
+        </Button>
         <Button
-          kind="danger"
+          kind={tone}
           onClick={() => {
             onClose();
             onConfirm();

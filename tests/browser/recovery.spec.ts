@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { expect, openReady, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
@@ -231,12 +232,12 @@ test("ED-02: switching views after a warning keeps a picture that arrived meanwh
 }) => {
   await openReady(server, page);
   await startEssay(page, server.url, "Harbor", "Before the picture.");
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   // An unfinished code block, so the switch asks first.
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("Before.\n\n```\ncode\n");
   await saved(page);
-  await page.getByRole("button", { name: "Edit visually" }).first().click();
+  await essayOption(page, "Edit visually");
   const dialog = page.getByRole("dialog", { name: "Before you switch" });
   await expect(dialog).toBeVisible();
   await source.evaluate((area: HTMLTextAreaElement) => {

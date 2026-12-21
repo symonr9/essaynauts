@@ -1,0 +1,238 @@
+/* Shared controls: tooltip, menu, icon switch, filter bar, page header and help. */
+@layer parts {
+  .tooltip {
+    position: fixed;
+    z-index: 50;
+    max-inline-size: min(20rem, calc(100vw - 1rem));
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
+    background: var(--raised);
+    color: var(--ink);
+    font-size: var(--text-small);
+    font-weight: 600;
+    line-height: 1.35;
+    /* The popover's own centring would fight the script's placement. */
+    margin: 0;
+    inset: auto;
+    overflow: visible;
+    translate: -50% 0;
+    pointer-events: auto;
+    &[data-side="above"] {
+      translate: -50% -100%;
+    }
+    &[data-side="end"] {
+      translate: 0 -50%;
+    }
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    z-index: 40;
+    min-inline-size: 12rem;
+    max-inline-size: min(20rem, calc(100vw - 1rem));
+    padding: var(--gap-1);
+    border: 1px solid var(--edge);
+    border-radius: var(--round-card);
+    background: var(--raised);
+    color: var(--ink);
+    &[hidden] {
+      display: none;
+    }
+    & hr {
+      margin: var(--gap-1) 0;
+      border: 0;
+      border-block-start: 1px solid var(--line);
+    }
+    & [role="menuitem"] {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-2);
+      inline-size: 100%;
+      min-block-size: 2.5rem;
+      padding: 0.4rem 0.6rem;
+      border: 0;
+      border-radius: var(--round-control);
+      background: transparent;
+      color: inherit;
+      font-weight: 600;
+      text-align: start;
+      cursor: pointer;
+      &:focus {
+        outline: none;
+        background: var(--selected);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      &[data-kind="danger"] {
+        color: var(--bad);
+      }
+      &[aria-disabled="true"] {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+    & .menu-why {
+      display: block;
+      padding: 0 0.6rem var(--gap-1) 2.35rem;
+    }
+  }
+  @supports not selector(:popover-open) {
+    .menu[popover] {
+      display: none;
+    }
+  }
+
+  .switch-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+  }
+  .switch {
+    display: inline-flex;
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .switch-button {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border: 0;
+    background: transparent;
+    color: var(--quiet);
+    cursor: pointer;
+    & + & {
+      border-inline-start: 1px solid var(--line);
+    }
+    &:hover {
+      color: var(--ink);
+      background: var(--selected);
+    }
+    &[aria-pressed="true"] {
+      color: var(--ink);
+      background: var(--selected);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .filter-bar {
+    display: block;
+    & form {
+      display: grid;
+      gap: var(--gap-3);
+    }
+  }
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    align-items: end;
+  }
+  .filter-search {
+    flex: 1 1 16rem;
+    min-inline-size: 0;
+  }
+  .filter-end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-3);
+    margin-inline-start: auto;
+  }
+  .filter-count {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.4rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: var(--text-small);
+  }
+  .filter-panel {
+    display: grid;
+    gap: var(--gap-3);
+    padding: var(--gap-4);
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--surface);
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .page-header {
+    display: grid;
+    gap: var(--gap-1);
+  }
+  .page-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-2) var(--gap-3);
+  }
+  .page-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+    & .icon {
+      color: var(--accent);
+    }
+  }
+  .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    margin-inline-start: auto;
+  }
+  .help-button {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border: 1px solid var(--edge);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--quiet);
+    cursor: pointer;
+    &:hover {
+      color: var(--ink);
+      background: var(--selected);
+    }
+    & .icon {
+      inline-size: 1.1rem;
+      block-size: 1.1rem;
+    }
+  }
+  .help-example {
+    padding: var(--gap-3);
+    border-inline-start: 3px solid var(--accent);
+    background: var(--selected);
+  }
+  .choice-hint {
+    display: block;
+    margin-block-start: var(--gap-1);
+    font-weight: 400;
+  }
+
+  /* High contrast removes fills and shadows, so a chosen switch keeps a border and colour of its own. */
+  @media (forced-colors: active) {
+    .switch-button[aria-pressed="true"] {
+      border: 2px solid Highlight;
+      color: Highlight;
+    }
+  }
+}

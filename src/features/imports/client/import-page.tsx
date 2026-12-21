@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import { statusLabel, type Status } from "@/features/library/shared/library";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { Loaded } from "@/ui/loaded";
+import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
 import { useResource } from "@/ui/use-resource";
 import {
@@ -31,7 +33,7 @@ export function ImportPage() {
       <p className="small">
         <Link href="/library">Library</Link>
       </p>
-      <h1>Import from Goodreads</h1>
+      <PageHeader title="Import from Goodreads" icon={iconFor("/library")} help="library" />
       <Loaded resource={open} what="your import">
         {({ current }) => <Import initial={current} />}
       </Loaded>

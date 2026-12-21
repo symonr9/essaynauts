@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Status } from "@/features/library/shared/library";
+import type { IconName } from "@/ui/icon";
 import type { Outline } from "./fauna";
 import { MOTIF_KEYS, type MotifKey } from "./motifs";
 import type { PlanetRecipe, Stage } from "./planet";
@@ -7,11 +8,11 @@ import type { Tier } from "./random";
 import type { SpecimenRecipe } from "./specimens";
 
 export const WORLD_VIEWS = [
-  { value: "map", label: "Map" },
-  { value: "grid", label: "Compact grid" },
-  { value: "cards", label: "Relaxed cards" },
-  { value: "list", label: "List" },
-] as const;
+  { value: "map", label: "Map", icon: "map" },
+  { value: "grid", label: "Compact grid", icon: "grid" },
+  { value: "cards", label: "Relaxed cards", icon: "cards" },
+  { value: "list", label: "List", icon: "rows" },
+] as const satisfies readonly { value: string; label: string; icon: IconName }[];
 export type WorldView = (typeof WORLD_VIEWS)[number]["value"];
 export const WORLD_KINDS = [
   { value: "all", label: "Planets and systems" },
@@ -20,9 +21,9 @@ export const WORLD_KINDS = [
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
 export const WORLD_SORTS = [
-  { value: "added", label: "Date added" },
-  { value: "title", label: "Title" },
-] as const;
+  { value: "added", label: "Date added", icon: "clock" },
+  { value: "title", label: "Title", icon: "a-z" },
+] as const satisfies readonly { value: string; label: string; icon: IconName }[];
 export type WorldSort = (typeof WORLD_SORTS)[number]["value"];
 
 export interface Specimen {
@@ -88,8 +89,33 @@ export const JOURNAL_SORTS = [
   { value: "book", label: "Book" },
 ] as const;
 export type JournalSort = (typeof JOURNAL_SORTS)[number]["value"];
+export const JOURNAL_KINDS = [
+  { value: "both", label: "Fauna and Flora" },
+  { value: "fauna", label: "Fauna only" },
+  { value: "flora", label: "Flora only" },
+] as const;
+export type JournalKind = (typeof JOURNAL_KINDS)[number]["value"];
+export const JOURNAL_VIEWS = [
+  { value: "journal", label: "Journal" },
+  { value: "grid", label: "Grid" },
+  { value: "list", label: "List" },
+] as const;
+export type JournalView = (typeof JOURNAL_VIEWS)[number]["value"];
+/** How much of an observation a list shows. The entry's own page has all of it. */
+export const OBSERVATION_EXCERPT = 280;
+export interface JournalEntry extends Specimen {
+  /** The start of the reader's observation, at most OBSERVATION_EXCERPT characters and one more to show it goes on. */
+  observation: string;
+}
+/** A creature still hiding in a draft. Only its outline is known. */
+export interface WaitingFauna {
+  essay: { id: string; title: string };
+  outline: Outline;
+}
 export interface JournalPage {
-  specimens: Specimen[];
+  specimens: JournalEntry[];
+  /** Only on the first page of an unfiltered list that includes Fauna. */
+  waiting: WaitingFauna[];
   total: number;
   next: string | null;
 }

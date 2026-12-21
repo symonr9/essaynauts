@@ -10,6 +10,7 @@ import {
   type BookWorld,
   type EssayWorlds,
   type JournalPage,
+  OBSERVATION_EXCERPT,
   readSeries,
   type Settled,
   type SpecimenPage,
@@ -628,4 +629,46 @@ describe("BW-13 rarity after choosing for variety", () => {
     expect(Math.abs(share("mythical") - 0.02)).toBeLessThan(0.016);
     if (process.env.SHOW_TIMES) console.log(`${size} creatures settled in ${ms} ms`);
   }, 60_000);
+});
+
+describe("BW-23 the Field Journal's waiting Fauna", () => {
+  it("lists at most six locked drafts, newest first, and drops them once unlocked, archived or filtered", async () => {
+    const drafts: string[] = [];
+    for (let at = 0; at < 8; at++) {
+      drafts.push(await unlock([], false));
+      app.testClock.advance(60_000);
+    }
+    const newestFirst = [...drafts].reverse();
+    const first = await journal();
+    expect(first.waiting.map((item) => item.essay.id)).toEqual(newestFirst.slice(0, 6));
+    expect(first.waiting.every((item) => item.outline)).toBe(true);
+    // A draft's words never come back with its creature.
+    expect(Object.keys(first.waiting[0]!.essay).sort()).toEqual(["id", "title"]);
+
+    // Put away one of the newest, so only the filter can keep it out.
+    await ok("POST", `/essays/${newestFirst[1]}/move/archive`);
+    app.db
+      .update(creature)
+      .set({ unlockedAt: app.timestamp() })
+      .where(eq(creature.essayId, newestFirst[0]!))
+      .run();
+    expect((await journal()).waiting.map((item) => item.essay.id)).toEqual(newestFirst.slice(2, 8));
+    expect((await journal("kind=flora")).waiting).toEqual([]);
+    expect((await journal("q=anything")).waiting).toEqual([]);
+  });
+
+  it("leaves a hidden book out of the world tabs", async () => {
+    const [kept, hidden] = [await addBook("Kept Shore"), await addBook("Hidden Harbor")];
+    resident({ id: "f-kept", bookId: kept.id });
+    resident({ id: "f-hidden", bookId: hidden.id });
+    await ok("POST", `/books/${hidden.id}/hide`);
+    const { homes } = await ok("GET", "/homes");
+    expect(homes).toEqual([{ id: kept.id, title: "Kept Shore" }]);
+  });
+
+  it("cuts long observations to a short excerpt", async () => {
+    const id = resident({ id: "f-long", observation: "a".repeat(2_000) });
+    const [entry] = (await journal()).specimens.filter((item) => item.id === id);
+    expect(entry!.observation!.length).toBeLessThanOrEqual(OBSERVATION_EXCERPT + 1);
+  });
 });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
+import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
@@ -14,7 +15,8 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
-import { type Essay, ESSAY_TYPES } from "../shared/essays";
+import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
+import { EssayBooks } from "./essay-books";
 import { SourceCard } from "./source-card";
 import { type EssayText, WordTools } from "./word-tools";
 
@@ -33,12 +35,14 @@ interface SidebarProps {
   findLoose: (quotes: QuoteItem[]) => LooseReference[];
   /** Goes up when the links of this essay change. */
   linked: number;
+  onLinked: () => void;
   onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
   onTags: (tags: Essay["tags"]) => void;
+  onBooks: (books: EssayBook[]) => void;
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
-  /** The creature that this essay keeps hidden until it is unlocked. */
-  creature: EssayWorlds["creature"];
+  /** Art for the books and the creature this essay keeps hidden until it is unlocked. */
+  worlds: EssayWorlds | null;
   isArtBusy: boolean;
 }
 
@@ -59,7 +63,7 @@ export function EssaySidebar(props: SidebarProps) {
     rescueFocus(() => message.current);
   };
   return (
-    <aside className="panel stack essay-sidebar" aria-label="Writing sidebar">
+    <aside id="essay-sidebar" className="panel stack essay-sidebar" aria-label="Writing sidebar">
       <div className="narrow-only">
         <Button
           icon="back"
@@ -287,18 +291,32 @@ function emptyText(query: string, scope: string): string {
   if (scope === "books") {
     return "No saved Quote comes from this essay’s books yet. Add a book to the essay, or choose All quotes.";
   }
-  if (scope === "links") return "No Quote is linked to this essay yet. Use Linked writing to add one.";
+  if (scope === "links") return "No Quote is linked to this essay yet. Link one under This essay.";
   return "No Quote is linked to this subject yet.";
 }
 
 function Details(props: SidebarProps & { attempt: Attempt }) {
-  const { essay, wordCount, readOnly, onChange, onAction, attempt } = props;
+  const { essay, wordCount, readOnly, onChange, onAction, attempt, worlds, isArtBusy } = props;
   const short = essay.minimum - wordCount;
   const act = (action: "unlock" | "complete" | "draft", done: string) => () => {
     if (!readOnly) void attempt(() => onAction(action), done);
   };
   return (
     <>
+      <EssayBooks
+        essayId={essay.id}
+        books={essay.books}
+        startedFrom={essay.startedFrom}
+        readOnly={readOnly}
+        onChange={props.onBooks}
+        worlds={worlds}
+      />
+      <details className="card essay-links">
+        <summary>
+          <strong>Linked writing</strong>
+        </summary>
+        <LinkedWriting kind="essay" id={essay.id} readOnly={readOnly} onChange={props.onLinked} />
+      </details>
       <div className="field">
         <label htmlFor="essay-type">Essay type</label>
         <select
@@ -339,7 +357,18 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
         <p>
           <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
         </p>
-        <EssayCreature creature={props.creature} unlocked={essay.unlocked} busy={props.isArtBusy} announce />
+        {worlds ? (
+          <EssayCreature creature={worlds.creature} unlocked={essay.unlocked} busy={isArtBusy} announce />
+        ) : (
+          isArtBusy && (
+            // Keep the creature's place, so its arrival never moves something the writer is about to press.
+            <div className="essay-creature" aria-hidden="true">
+              <span className="sky">
+                <span className="art-sprite-medium" />
+              </span>
+            </div>
+          )
+        )}
         {short > 0 && (essay.state === "draft" || !essay.unlocked) && (
           <p className="small quiet">
             {short} more {short === 1 ? "word" : "words"} to reach your minimum of {essay.minimum}. Saving and

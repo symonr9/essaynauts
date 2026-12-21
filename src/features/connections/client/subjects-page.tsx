@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import { api, messageOf } from "@/ui/api";
 import { Button, Field, Tabs } from "@/ui/controls";
+import { FilterBar } from "@/ui/filter-bar";
+import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
 import { useDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
@@ -15,7 +18,7 @@ export function SubjectsPage() {
   const [view, setView] = useKept<"subjects" | "reflections">("subjects:view", "subjects");
   return (
     <>
-      <h1>Subjects</h1>
+      <PageHeader title="Subjects" icon={iconFor("/subjects")} help="subjects" />
       <Tabs
         label="Subjects"
         value={view}
@@ -77,14 +80,20 @@ function AllSubjects() {
           Add subject
         </Button>
       </form>
-      <search>
-        <form
-          className="row row-end"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQuery(search);
-          }}
-        >
+      <FilterBar
+        label="Find subjects"
+        keep="subjects"
+        active={0}
+        onSubmit={() => setQuery(search)}
+        onClear={
+          query
+            ? () => {
+                setSearch("");
+                setQuery("");
+              }
+            : undefined
+        }
+        search={
           <Field label="Find a subject">
             {(control) => (
               <input
@@ -96,11 +105,8 @@ function AllSubjects() {
               />
             )}
           </Field>
-          <Button type="submit" icon="search">
-            Show subjects
-          </Button>
-        </form>
-      </search>
+        }
+      />
       <Paged<SubjectPage> path={`/subjects?q=${encodeURIComponent(query)}`} what="subjects">
         {({ subjects }) =>
           subjects.length ? (

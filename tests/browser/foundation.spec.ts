@@ -192,6 +192,8 @@ test("reduced motion shows the final state at once", async ({ server, page }) =>
 
 test("O-04: the skip link keeps the layout and reaches the page", async ({ server, page }) => {
   await openReady(server, page);
+  // Home finishes loading its summary first.
+  await expect(page.getByRole("list", { name: "Your library" })).toBeVisible();
   const before = await page.locator("main").boundingBox();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();

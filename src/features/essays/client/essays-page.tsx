@@ -8,9 +8,15 @@ import { newKey } from "@/features/connections/client/reflections";
 import { forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { iconFor } from "@/app/shell/destinations";
+import { Button, Confirm, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { FilterBar } from "@/ui/filter-bar";
+import { Icon, type IconName } from "@/ui/icon";
+import { ActionMenu, type MenuItem } from "@/ui/menu";
+import { PageHeader } from "@/features/help/client/page-header";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
+import { IconSwitch, type SwitchOption } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import {
@@ -31,23 +37,83 @@ const EMPTY: Record<EssayView, string> = {
   trash: "Trash is empty.",
 };
 
+const SORTS: readonly SwitchOption<EssaySort>[] = ESSAY_SORTS.map((option) => ({
+  ...option,
+  icon: option.value === "recent" ? "clock" : "a-z",
+}));
+type Layout = "grid" | "list";
+const LAYOUTS: readonly SwitchOption<Layout>[] = [
+  { value: "grid", label: "Grid", icon: "grid" },
+  { value: "list", label: "List", icon: "rows" },
+];
+
+type MoveName = "archive" | "unarchive" | "trash" | "restore";
+interface Move {
+  action: string;
+  icon: IconName;
+  title: (name: string) => string;
+  text: string;
+  tone: "primary" | "danger";
+  done: string;
+}
+/** Each move asks first. Trash is the only one that takes an essay out of reach, so it alone reads as danger. */
+const MOVES: Record<MoveName, Move> = {
+  archive: {
+    action: "Archive",
+    icon: "archive",
+    title: (name) => `Archive "${name}"?`,
+    text: "Archived essays keep their status and links. You can unarchive it at any time.",
+    tone: "primary",
+    done: "is archived.",
+  },
+  unarchive: {
+    action: "Unarchive",
+    icon: "unarchive",
+    title: (name) => `Unarchive "${name}"?`,
+    text: "It goes back to your essays with its status and links.",
+    tone: "primary",
+    done: "is back with your essays.",
+  },
+  trash: {
+    action: "Move to Trash",
+    icon: "trash",
+    title: (name) => `Move "${name}" to Trash?`,
+    text: "Trash keeps its links, reflections and Fauna with it. They return if you restore it.",
+    tone: "danger",
+    done: "is in Trash.",
+  },
+  restore: {
+    action: "Restore",
+    icon: "restore",
+    title: (name) => `Restore "${name}"?`,
+    text: "It comes back with its links, reflections and Fauna.",
+    tone: "primary",
+    done: "is restored.",
+  },
+};
+
 export function EssaysPage() {
   const [view, setView] = useKept<EssayView>("essays:view", "active");
   const [starting, setStarting] = useState(false);
   return (
     <>
-      <div className="row row-between">
-        <h1>My essays</h1>
-        <div className="row">
-          <Link className="button" href="/prompts">
-            Find a prompt
-          </Link>
-          <Button onClick={() => setStarting(true)}>Choose a type</Button>
-          <Link className="button" data-kind="primary" href="/essays/new">
-            New essay
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="My essays"
+        icon={iconFor("/essays")}
+        help="essays"
+        actions={
+          <>
+            <Link className="button" href="/prompts">
+              Find a prompt
+            </Link>
+            <Button onClick={() => setStarting(true)}>Choose a type</Button>
+            <Link className="button" data-kind="primary" href="/essays/new">
+              <Icon name="plus" />
+              New essay
+            </Link>
+          </>
+        }
+      />
       <Tabs
         label="Essays"
         value={view}
@@ -102,7 +168,8 @@ function StartForm({ onClose }: { onClose: () => void }) {
                 onChange={() => setType(option.value)}
               />
               <span>
-                <strong>{option.label}</strong> <span className="small quiet">{option.example}</span>
+                <strong>{option.label}</strong>
+                <span className="choice-hint small quiet">{option.example}</span>
               </span>
             </label>
           ),
@@ -111,8 +178,10 @@ function StartForm({ onClose }: { onClose: () => void }) {
       <label className="choice">
         <input type="checkbox" checked={mini} onChange={(event) => setMini(event.target.checked)} />
         <span>
-          <strong>Mini-essay</strong>{" "}
-          <span className="small quiet">Aim for 500 words. You can write more or remove the target.</span>
+          <strong>Mini-essay</strong>
+          <span className="choice-hint small quiet">
+            Aim for 500 words. You can write more or remove the target.
+          </span>
         </span>
       </label>
       {error && <Message tone="bad">{error}</Message>}
@@ -127,10 +196,14 @@ function StartForm({ onClose }: { onClose: () => void }) {
 }
 
 function EssayList({ view }: { view: EssayView }) {
+  const router = useRouter();
   const [tag, setTag] = useKept(`essays:${view}:tag`, "");
   const [query, setQuery] = useKept(`essays:${view}:search`, "");
+  // What the reader has typed or chosen but not yet applied.
   const [search, setSearch] = useState(query);
+  const [tagChoice, setTagChoice] = useState(tag);
   const [sort, setSort] = useKept<EssaySort>("essays:sort", "recent");
+  const [layout, setLayout] = useKept<Layout>("essays:layout", "grid");
   const [after, setAfter] = useState<string[]>([]);
   const cursor = after.at(-1);
   const page = useResource<EssayPage>(
@@ -139,6 +212,7 @@ function EssayList({ view }: { view: EssayView }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<EssaySummary[] | null>(null);
+  const [asking, setAsking] = useState<{ essay: EssaySummary; name: MoveName } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Read the list again and move focus to whatever took the removed essay's place. */
   const reload = async (position: number) => {
@@ -149,50 +223,55 @@ function EssayList({ view }: { view: EssayView }) {
       return row?.querySelector<HTMLElement>("a, button") ?? list.current;
     });
   };
-  const move = async (essay: EssaySummary, name: string, done: string) => {
+  const move = async (essay: EssaySummary, name: MoveName) => {
     setError(null);
     setNotice(null);
     const position = page.data?.essays.findIndex((item) => item.id === essay.id) ?? 0;
     try {
+      // The essay may be open in another tab. The move still applies there, and this list reads it again.
       await api("POST", `/essays/${essay.id}/move/${name}`);
-      setNotice(`${displayTitle(essay.title)} ${done}`);
+      setNotice(`${displayTitle(essay.title)} ${MOVES[name].done}`);
       await reload(position);
     } catch (reason) {
       setError(messageOf(reason));
     }
   };
-  const actions = (essay: EssaySummary) => {
-    const name = displayTitle(essay.title);
-    const button = (label: string, run: () => void, danger = false) => (
-      <Button key={label} kind={danger ? "danger" : undefined} aria-label={`${label}: ${name}`} onClick={run}>
-        {label}
-      </Button>
-    );
-    const trash = () => button("Move to Trash", () => void move(essay, "trash", "is in Trash."));
-    if (view === "active")
-      return [button("Archive", () => void move(essay, "archive", "is archived.")), trash()];
-    if (view === "archive") {
-      return [button("Unarchive", () => void move(essay, "unarchive", "is back with your essays.")), trash()];
+  const actions = (essay: EssaySummary): MenuItem[] => {
+    const ask = (name: MoveName, more: Partial<MenuItem> = {}): MenuItem => ({
+      label: MOVES[name].action,
+      icon: MOVES[name].icon,
+      onSelect: () => setAsking({ essay, name }),
+      ...more,
+    });
+    if (view === "trash") {
+      return [
+        ask("restore"),
+        {
+          label: "Delete forever",
+          icon: "trash",
+          danger: true,
+          divided: true,
+          onSelect: () => setRemoving([essay]),
+        },
+      ];
     }
     return [
-      button("Restore", () => void move(essay, "restore", "is restored.")),
-      button("Delete forever", () => setRemoving([essay]), true),
+      { label: "Open", icon: "essay", onSelect: () => router.push(`/essays/${essay.id}`) },
+      ask(view === "active" ? "archive" : "unarchive"),
+      ask("trash", { danger: true, divided: true }),
     ];
   };
+  const restart = () => setAfter([]);
+  const filtered = Boolean(query || tag);
+  const asked = asking && MOVES[asking.name];
   return (
     <>
       {error && <Message tone="bad">{error}</Message>}
       <Notice>{notice}</Notice>
-      {view !== "trash" && (
-        <form
-          role="search"
-          className="filters"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQuery(search.trim());
-            setAfter([]);
-          }}
-        >
+      <FilterBar
+        label="Find essays"
+        keep={`essays:${view}`}
+        search={
           <Field label="Search titles">
             {(control) => (
               <input
@@ -204,42 +283,41 @@ function EssayList({ view }: { view: EssayView }) {
               />
             )}
           </Field>
-          <TagSelect
-            value={tag}
-            onChange={(next) => {
-              setTag(next);
-              setAfter([]);
-            }}
-          />
-          <Field label="Sort by">
-            {(control) => (
-              <select
-                {...control}
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value as EssaySort);
-                  setAfter([]);
-                }}
-              >
-                {ESSAY_SORTS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Button type="submit" icon="search">
-            Search
-          </Button>
-        </form>
-      )}
-      {view !== "trash" && (
-        <p className="small quiet">
-          Moving an essay to Trash keeps its links, reflections and Fauna with it. They return if you restore
-          it.
-        </p>
-      )}
+        }
+        active={tag ? 1 : 0}
+        onSubmit={() => {
+          setQuery(search.trim());
+          setTag(tagChoice);
+          restart();
+        }}
+        onClear={
+          filtered
+            ? () => {
+                setSearch("");
+                setTagChoice("");
+                setQuery("");
+                setTag("");
+                restart();
+              }
+            : undefined
+        }
+        end={
+          <>
+            <IconSwitch
+              label="Sort"
+              value={sort}
+              options={SORTS}
+              onChange={(next) => {
+                setSort(next);
+                restart();
+              }}
+            />
+            <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+          </>
+        }
+      >
+        {view !== "trash" && <TagSelect value={tagChoice} onChange={setTagChoice} />}
+      </FilterBar>
       <Loaded resource={page} what="essays">
         {({ essays, next }) => (
           <div ref={list} tabIndex={-1} className="stack focus-target">
@@ -247,7 +325,7 @@ function EssayList({ view }: { view: EssayView }) {
               <p className="empty quiet">
                 {after.length
                   ? "Nothing is left on this page. Choose Previous page to go back."
-                  : query || tag
+                  : filtered
                     ? "No essay here matches. Change the title or tag, then search again."
                     : EMPTY[view]}
               </p>
@@ -259,31 +337,35 @@ function EssayList({ view }: { view: EssayView }) {
                 </Button>
               </div>
             )}
-            <ul className="stack-tight">
-              {essays.map((essay) => (
-                <li key={essay.id} className="card row row-between">
-                  <div className="grow">
+            {/* The same essays in the same order, whichever way they are shown. */}
+            <ul className={`essay-${layout}`}>
+              {essays.map((essay) => {
+                const name = displayTitle(essay.title);
+                return (
+                  <li key={essay.id} className="essay-card">
                     <h2 className="serif">
-                      {view === "trash" ? (
-                        displayTitle(essay.title)
-                      ) : (
-                        <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
-                      )}
+                      {view === "trash" ? name : <Link href={`/essays/${essay.id}`}>{name}</Link>}
                     </h2>
-                    <p className="small quiet">
-                      {[
-                        essay.state === "complete" ? "Complete" : "Draft",
-                        typeLabel(essay.type),
-                        `${essay.wordCount} ${essay.wordCount === 1 ? "word" : "words"}`,
-                        `Changed ${new Date(essay.modifiedAt).toLocaleDateString()}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                    <p className="essay-meta small quiet">
+                      <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
+                      <span>
+                        {[
+                          typeLabel(essay.type),
+                          `${essay.wordCount} ${essay.wordCount === 1 ? "word" : "words"}`,
+                          `Changed ${new Date(essay.modifiedAt).toLocaleDateString()}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </p>
-                  </div>
-                  <div className="row">{actions(essay)}</div>
-                </li>
-              ))}
+                    <ActionMenu
+                      className="essay-actions"
+                      label={`Actions for ${name}`}
+                      items={actions(essay)}
+                    />
+                  </li>
+                );
+              })}
             </ul>
             <div className="row">
               {after.length > 0 && (
@@ -294,6 +376,19 @@ function EssayList({ view }: { view: EssayView }) {
           </div>
         )}
       </Loaded>
+      <Confirm
+        title={asking && asked ? asked.title(displayTitle(asking.essay.title)) : ""}
+        open={asking !== null}
+        action={asked?.action ?? ""}
+        tone={asked?.tone ?? "primary"}
+        cancel="Keep it here"
+        onClose={() => setAsking(null)}
+        onConfirm={() => {
+          if (asking) void move(asking.essay, asking.name);
+        }}
+      >
+        <p>{asked?.text}</p>
+      </Confirm>
       <DeleteDialog
         essays={removing}
         onClose={() => setRemoving(null)}

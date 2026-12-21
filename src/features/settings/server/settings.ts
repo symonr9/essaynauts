@@ -14,6 +14,8 @@ const defaults = (app: App): Row => ({
   motion: "system",
   completionMinimum: 500,
   welcomedAt: null,
+  railCollapsed: false,
+  sidebarStartsOpen: true,
   updatedAt: app.timestamp(),
 });
 
@@ -25,6 +27,8 @@ const present = (row: Row): Settings => ({
   motion: row.motion,
   completionMinimum: row.completionMinimum,
   welcomed: row.welcomedAt !== null,
+  railCollapsed: row.railCollapsed,
+  sidebarStartsOpen: row.sidebarStartsOpen,
 });
 
 export const getSettings = (app: App): Settings => present(read(app));

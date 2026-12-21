@@ -60,10 +60,10 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await openReady(server, page, "/library");
   const search = page.getByLabel("Title, author or ISBN");
   await search.fill("nothing like it");
-  await page.getByRole("button", { name: "Show books" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("No books match.", { exact: false })).toBeVisible();
   await search.fill("vale");
-  await page.getByRole("button", { name: "Show books" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
   await expect(page.getByText("Finished 2026-02-18")).toBeVisible();
   await expect(page.getByRole("img", { name: "Rated 4 of 5" })).toBeVisible();
@@ -123,6 +123,8 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   const quoted = page.getByRole("textbox", { name: "Essay text", exact: true }).locator("blockquote");
   await expect(quoted).toContainText("He nodded");
   await expect(quoted).not.toContainText("He knows");
+  // Books live under This essay in the sidebar.
+  await page.getByRole("tab", { name: "This essay" }).click();
   await expect(page.locator("summary", { hasText: "Books in this essay" })).toContainText("1");
 });
 
@@ -155,13 +157,16 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await expect(dialog.getByText("Renamed to quiet.")).toBeVisible();
 
   await page.goto(`${server.url}/notes`);
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Tag").selectOption({ label: "quiet" });
-  await page.getByRole("button", { name: "Show Notes" }).click();
+  await page.getByRole("button", { name: "Apply filters" }).click();
   await page.getByRole("link", { name: /Nobody says it/ }).click();
   await page.getByRole("button", { name: "Remove tag quiet" }).click();
   await expect(page.getByLabel("Add a tag")).toBeFocused();
   await page.goto(`${server.url}/essays`);
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Tag").selectOption({ label: "quiet" });
+  await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: "Untitled essay" })).toBeVisible();
 });
 
@@ -191,6 +196,7 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   const note = page.url();
 
   await page.getByRole("link", { name: "Start an essay from this" }).click();
+  await page.getByRole("tab", { name: "This essay" }).click();
   await expect(page.getByText("Began from")).toBeVisible();
   await page.goto(note);
   await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
@@ -393,7 +399,7 @@ test("LIB-03: deleting a tag asks first, and a list keeps its filters when the r
   await expect(page.getByRole("button", { name: "Remove tag silence" })).toBeVisible();
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
   await page.getByLabel("Title, author or ISBN").fill("orchard");
-  await page.getByRole("button", { name: "Show books" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("1 book", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();

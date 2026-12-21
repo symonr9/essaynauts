@@ -42,6 +42,7 @@ const SHIPPED: Record<string, string> = {
   "0004_connections.sql": "859541279bc57aa3",
   "0005_prompts.sql": "ac4e0b69f98cddd3",
   "0006_worlds.sql": "da4f25a291754bea",
+  "0007_layout.sql": "65ec19ab365b2d5a",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -92,6 +93,45 @@ describe("LOCAL-02 migrations", () => {
       { status: "unread", rating: null, revision: 1 },
     ]);
     expect(after.sqlite.prepare("SELECT book_id FROM planet").pluck().all()).toEqual(["b"]);
+    after.close();
+  });
+
+  it("keeps saved settings and essays when the layout release adds its columns and indexes", () => {
+    const location = place(temporaryRoot());
+    const early = temporaryRoot();
+    fs.cpSync("drizzle", early, { recursive: true });
+    const journal = path.join(early, "meta", "_journal.json");
+    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+    kept.entries = kept.entries.filter((entry: { tag: string }) => entry.tag !== "0007_layout");
+    fs.writeFileSync(journal, JSON.stringify(kept));
+    const before = openLibrary(location, early);
+    const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
+    before.sqlite
+      .prepare(
+        "INSERT INTO reader_settings (owner_id, revision, theme, motion, completion_minimum, updated_at) VALUES (?, 3, 'day', 'reduced', 300, ?)",
+      )
+      .run(owner, at);
+    before.sqlite
+      .prepare(
+        "INSERT INTO essay (id, owner_id, title, revision, content, content_hash, state, word_count, sidebar_open, created_at, modified_at) VALUES ('e', ?, 'Kept', 1, '{}', '', 'draft', 0, 0, ?, ?)",
+      )
+      .run(owner, at, at);
+    before.close();
+
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT * FROM reader_settings").get()).toMatchObject({
+      revision: 3,
+      theme: "day",
+      motion: "reduced",
+      completion_minimum: 300,
+      rail_collapsed: 0,
+      sidebar_starts_open: 1,
+    });
+    expect(after.sqlite.prepare("SELECT sidebar_open FROM essay WHERE id = 'e'").pluck().get()).toBe(0);
+    const indexes = after.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all();
+    expect(indexes).toEqual(
+      expect.arrayContaining(["note_started", "essay_started", "book_changed", "creature_waiting"]),
+    );
     after.close();
   });
 

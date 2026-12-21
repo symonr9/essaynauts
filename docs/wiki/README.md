@@ -12,7 +12,7 @@ Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts 
 
 ## Can I edit raw Markdown?
 
-Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown, and inserts all or part of a saved Quote in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
+Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the essay options menu in the header, and inserts all or part of a saved Quote in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
 
 ## Does looking up a word send my draft anywhere?
 
@@ -69,6 +69,10 @@ Open the [stage status](../phase-1/README.md#stage-handoff) and take the first o
 ### Does an essay need artwork before it can be saved?
 
 No. The essay is saved first and its picture is made afterward. If the picture fails, the words and the unlock are safe, and the creature appears on a later visit. BW-06 in `tests/browser/worlds.spec.ts` holds the picture back and keeps typing. Restoring an essay from [Trash](../decisions/0040-trash.md) brings back the same creature.
+
+### Can a client component check for a browser feature while it renders?
+
+Not if the answer changes the markup. The server renders without the feature, so hydration keeps the server's attributes while the browser's answer says otherwise. During the [focused layout](../decisions/0058-focused-layout.md) work the tooltip took the popover path, called `showPopover` on an element without a `popover` attribute and crashed every page. Read the answer with `useSyncExternalStore` and a server snapshot of `false`, as `src/ui/tooltip.tsx` and `src/ui/menu.tsx` do, so hydration matches and the browser's value follows. The full browser suite caught the crash, because every page showed the error screen.
 
 ### Can I switch between the installed app and my development build?
 

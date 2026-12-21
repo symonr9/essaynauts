@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, openReady, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
@@ -10,11 +11,8 @@ async function startEssay(page: Page, title: string) {
   await body(page).click();
 }
 
-async function downloaded(page: Page, name = "Download") {
-  const [file] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name, exact: true }).click(),
-  ]);
+async function downloaded(page: Page) {
+  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
   return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
 }
 
@@ -99,18 +97,18 @@ test("ED-08: unfinished Markdown survives, warns before switching and converts w
 }) => {
   await openReady(server, page, "/essays/new");
   await startEssay(page, "Source");
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("- one\n  - two\n\nWaiting.[^gate]");
   await saved(page);
   await page.reload();
   await expect(source).toHaveValue("- one\n  - two\n\nWaiting.[^gate]");
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await expect(page.getByRole("dialog")).toContainText("Footnote gate has no text yet");
   await page.getByRole("button", { name: "Stay here" }).click();
   await source.fill("- one\n  - two\n\nWaiting.[^gate]\n\n[^gate]: Who waits?");
   await saved(page);
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await expect(body(page).getByRole("listitem").filter({ hasText: "two" }).last()).toBeVisible();
   await expect(body(page).locator("sup")).toHaveText("[gate]");
   await saved(page);
@@ -144,20 +142,26 @@ test("TRASH-01: an essay goes to Trash, returns and is deleted only after a choi
   await openReady(server, page, "/essays/new");
   await startEssay(page, "Kept");
   await page.evaluate(() => navigator.clipboard?.writeText("").catch(() => {}));
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   await page.getByLabel("Essay text in Markdown").fill("gate ".repeat(500));
   await saved(page);
   await page.getByRole("tab", { name: "This essay" }).click();
   await page.getByRole("button", { name: "Unlock Fauna" }).click();
   await expect(page.getByText("Fauna unlocked")).toBeVisible();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
-  await page.getByRole("button", { name: "Move to Trash: Kept" }).click();
+  const choose = async (item: string) => {
+    await page.getByRole("button", { name: "Actions for Kept" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  await choose("Move to Trash");
+  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
-  await page.getByRole("button", { name: "Delete forever: Kept" }).click();
+  await choose("Delete forever");
   const confirm = page.getByRole("dialog").getByRole("button", { name: "Delete forever" });
   await expect(confirm).toHaveAttribute("aria-disabled", "true");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Restore: Kept" }).click();
+  await choose("Restore");
+  await page.getByRole("dialog").getByRole("button", { name: "Restore" }).click();
   await page.getByRole("tab", { name: "Essays" }).click();
   await expect(page.getByRole("link", { name: "Kept" })).toBeVisible();
 });
@@ -204,10 +208,10 @@ test("ED-01: a table can be added to a reopened essay that ends with a footnote"
   page.on("pageerror", (error) => errors.push(error.message));
   await openReady(server, page, "/essays/new");
   await startEssay(page, "Ends with a note");
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   await page.getByLabel("Essay text in Markdown").fill("Waiting.[^1]\n\n[^1]: Who waits?");
   await saved(page);
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await expect(body(page).locator("aside")).toHaveText("Who waits?");
   await saved(page);
   await page.reload();

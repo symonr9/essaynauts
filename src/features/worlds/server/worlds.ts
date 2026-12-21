@@ -24,6 +24,7 @@ import type {
   BookWorld,
   EssayWorlds,
   influenceInput,
+  JournalEntry,
   JournalPage,
   JournalSort,
   observationInput,
@@ -35,7 +36,9 @@ import type {
   WorldKind,
   WorldPage,
   WorldSort,
+  WaitingFauna,
 } from "../shared/worlds";
+import { OBSERVATION_EXCERPT } from "../shared/worlds";
 import { readMotif, readPlanet, readSpecimen } from "./settle";
 
 const PAGE_SIZE = 48;
@@ -44,6 +47,8 @@ const PREVIEWS = 3;
 const PLACES = 60;
 /** More books than a list of choices can hold comfortably. The search finds the rest by title. */
 const HOMES = 2000;
+/** Hidden creatures the journal points to. Every draft has one, so the most recent few stand for the rest. */
+const WAITING = 6;
 
 const lines = (contents: string | null) =>
   (contents ?? "")
@@ -353,6 +358,8 @@ export function listHomes(app: App): { homes: { id: string; title: string }[] } 
     .where(
       and(
         eq(book.ownerId, app.ownerId),
+        // A hidden book stays out of the tabs and the Home filter, as it stays off the map.
+        isNull(book.hiddenAt),
         sql`exists (select 1 from ${specimen} where ${specimen.bookId} = ${book.id})`,
       ),
     )
@@ -386,7 +393,12 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
       : undefined,
   );
   const rows = app.db
-    .select({ ...specimenColumns, key: by })
+    .select({
+      ...specimenColumns,
+      // One character past the excerpt tells the page that the observation goes on.
+      observation: sql<string>`substr(${specimen.observation}, 1, ${OBSERVATION_EXCERPT + 1})`,
+      key: by,
+    })
     .from(specimen)
     .leftJoin(book, eq(book.id, specimen.bookId))
     .where(and(matching, readCursor(query.after, by, specimen.id, down)))
@@ -400,7 +412,31 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
     .leftJoin(book, eq(book.id, specimen.bookId))
     .where(matching)
     .get()!;
-  return { specimens: items.map(present), total, next };
+  const unfiltered = !query.search && !query.bookId && !query.since && !query.until;
+  const waiting = !query.after && unfiltered && query.kind !== "flora" ? waitingFauna(app) : [];
+  const specimens = items.map((row): JournalEntry => ({ ...present(row), observation: row.observation }));
+  return { specimens, waiting, total, next };
+}
+
+/** Creatures still hiding in drafts, most recently written first. Only their outlines leave the server. */
+function waitingFauna(app: App): WaitingFauna[] {
+  return app.db
+    .select({ seed: creature.seed, id: essay.id, title: essay.title })
+    .from(essay)
+    .innerJoin(creature, eq(creature.essayId, essay.id))
+    .where(
+      and(
+        eq(essay.ownerId, app.ownerId),
+        isNull(essay.trashedAt),
+        isNull(essay.archivedAt),
+        eq(essay.state, "draft"),
+        isNull(creature.unlockedAt),
+      ),
+    )
+    .orderBy(desc(essay.modifiedAt), asc(essay.id))
+    .limit(WAITING)
+    .all()
+    .map(({ seed, id, title }) => ({ essay: { id, title }, outline: outlineOf(seed) }));
 }
 
 /** How many neighbors one giver can have scenes with. */

@@ -27,6 +27,8 @@ export const readerSettings = sqliteTable("reader_settings", {
   motion: text("motion", { enum: ["system", "reduced", "paused"] }).notNull(),
   welcomedAt: text("welcomed_at"),
   completionMinimum: integer("completion_minimum").notNull().default(500),
+  railCollapsed: integer("rail_collapsed", { mode: "boolean" }).notNull().default(false),
+  sidebarStartsOpen: integer("sidebar_starts_open", { mode: "boolean" }).notNull().default(true),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -83,6 +85,7 @@ export const book = sqliteTable(
   (table) => [
     index("book_title").on(table.ownerId, table.title),
     index("book_series").on(table.ownerId, table.series, table.seriesPlace),
+    index("book_changed").on(table.ownerId, table.updatedAt),
   ],
 );
 
@@ -171,6 +174,7 @@ export const note = sqliteTable(
   (table) => [
     index("note_recent").on(table.ownerId, table.trashedAt, table.updatedAt),
     index("note_source").on(table.bookId),
+    index("note_started").on(table.ownerId, table.createdAt),
   ],
 );
 
@@ -289,7 +293,10 @@ export const essay = sqliteTable(
     archivedAt: text("archived_at"),
     trashedAt: text("trashed_at"),
   },
-  (table) => [index("essay_recent").on(table.ownerId, table.trashedAt, table.archivedAt, table.modifiedAt)],
+  (table) => [
+    index("essay_recent").on(table.ownerId, table.trashedAt, table.archivedAt, table.modifiedAt),
+    index("essay_started").on(table.ownerId, table.createdAt),
+  ],
 );
 
 /** A link from a label in the essay to the exact words it quotes. Keeps its own copy of those words. */
@@ -366,7 +373,10 @@ export const creature = sqliteTable(
     /** What the essay was about when the creature appeared. Holds record IDs and no writing. */
     context: text("context"),
   },
-  (table) => [uniqueIndex("creature_essay").on(table.essayId)],
+  (table) => [
+    uniqueIndex("creature_essay").on(table.essayId),
+    index("creature_waiting").on(table.ownerId, table.unlockedAt),
+  ],
 );
 
 /**

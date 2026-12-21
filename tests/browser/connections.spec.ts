@@ -50,6 +50,7 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
   await expect(region(page, "Linked writing").getByRole("link", { name: "The gatekeeper" })).toBeVisible();
 
   await page.goto(server.url + study);
+  await page.getByRole("tab", { name: "This essay" }).click();
   await page.locator("summary", { hasText: "Linked writing" }).click();
   await page.getByRole("button", { name: "Link writing" }).click();
   await pick(page, "Link writing", "Nobody checked the rope.", "Notes");
@@ -72,6 +73,7 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
     region(page, "Main essay").getByRole("link", { name: "The keeper of the gate" }),
   ).toBeVisible();
   await page.goto(server.url + study);
+  await page.getByRole("tab", { name: "This essay" }).click();
   await page.locator("summary", { hasText: "Linked writing" }).click();
   await page.getByRole("button", { name: "Unlink Who waits" }).click();
   await expect(page.getByText("Unlinked. Nothing was deleted.")).toBeVisible();
@@ -89,6 +91,7 @@ test("ED-06: a link from unsaved text waits for the save, and a failed save keep
   await addNote(page, server.url, "The lantern went out.");
   const note = new URL(page.url()).pathname;
   const essay = await addEssay(page, server.url, "Lantern");
+  await page.getByRole("tab", { name: "This essay" }).click();
   await page.locator("summary", { hasText: "Linked writing" }).click();
   await page.getByRole("button", { name: "Link writing" }).click();
   await pick(page, "Link writing", "The lantern went out.", "Notes");

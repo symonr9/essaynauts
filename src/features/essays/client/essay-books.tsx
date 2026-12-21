@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
-import { WorldLink } from "@/features/worlds/client/art";
-import { EssayCreature, Residents } from "@/features/worlds/client/essay-worlds";
-import type { EssayWorlds } from "@/features/worlds/shared/worlds";
+import { Globe, Portrait, Shadow, WorldLink } from "@/features/worlds/client/art";
+import { Residents } from "@/features/worlds/client/essay-worlds";
+import { type EssayWorlds, shownName } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
 import type { Essay, EssayBook } from "../shared/essays";
@@ -18,8 +18,6 @@ interface EssayBooksProps {
   onChange: (books: EssayBook[]) => void;
   /** Art for these books. Names stay readable without it. */
   worlds: EssayWorlds | null;
-  isArtBusy: boolean;
-  unlocked: boolean;
 }
 
 /** Whether the header is folded, remembered in this browser. It says nothing about the books. */
@@ -43,7 +41,7 @@ const remembered = {
 
 /** The books this essay is about. Each one appears once, whether it was chosen, cited or both. */
 export function EssayBooks(props: EssayBooksProps) {
-  const { essayId, books, startedFrom, readOnly, onChange, worlds, isArtBusy, unlocked } = props;
+  const { essayId, books, startedFrom, readOnly, onChange, worlds } = props;
   const [open, setOpen] = useState(() => !remembered.read());
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,18 +88,7 @@ export function EssayBooks(props: EssayBooksProps) {
             })}
           </ul>
         )}
-        {!worlds && isArtBusy && (
-          // Keep the creature's place, so its arrival never moves something the writer is about to press.
-          <div className="essay-creature" aria-hidden="true">
-            <span className="art-sprite-small" />
-          </div>
-        )}
-        {worlds && (
-          <>
-            <EssayCreature creature={worlds.creature} unlocked={unlocked} busy={isArtBusy} />
-            <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />
-          </>
-        )}
+        {worlds && <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />}
         {startedFrom.map((note) => (
           <p key={note.id} className="small">
             Began from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a Note"}</Link>
@@ -122,5 +109,63 @@ export function EssayBooks(props: EssayBooksProps) {
         onPick={(next) => void choose(next)}
       />
     </details>
+  );
+}
+
+interface EssayPillProps {
+  books: EssayBook[];
+  worlds: EssayWorlds | null;
+  isArtBusy: boolean;
+  unlocked: boolean;
+  onOpen: () => void;
+}
+
+/** How many worlds the header shows before it counts the rest. */
+const SHOWN = 3;
+
+/** The essay's worlds and Fauna in small, for the header. The names are its accessible name. */
+export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayPillProps) {
+  if (!books.length) return null;
+  const creature = worlds?.creature;
+  const fauna = creature?.found
+    ? `Fauna: ${shownName(creature.found)}`
+    : creature
+      ? unlocked
+        ? "Fauna: coming out"
+        : "Fauna: hiding nearby"
+      : null;
+  // Say where it leads as well as what it shows.
+  const label = [`Open This essay. Books: ${books.map((book) => book.title).join(", ")}`, fauna]
+    .filter(Boolean)
+    .join(". ");
+  const rest = books.length - SHOWN;
+  return (
+    <button type="button" className="button essay-pill" aria-label={label} data-tip={label} onClick={onOpen}>
+      {books.slice(0, SHOWN).map((book) => {
+        const world = worlds?.worlds.find((item) => item.bookId === book.id);
+        // Until the art arrives, or where it is off, each book keeps an empty place of the same size.
+        return world ? (
+          <Globe
+            key={book.id}
+            recipe={world.recipe}
+            stage={world.stage}
+            influence={world.influence}
+            moons={world.moons}
+          />
+        ) : (
+          <span key={book.id} className="art-missing art-globe-small" aria-hidden="true" />
+        );
+      })}
+      {rest > 0 && <span aria-hidden="true">+{rest}</span>}
+      {creature ? (
+        creature.found ? (
+          <Portrait specimen={creature.found} />
+        ) : (
+          <Shadow outline={creature.outline} />
+        )
+      ) : (
+        isArtBusy && <span className="art-missing art-sprite-small" aria-hidden="true" />
+      )}
+    </button>
   );
 }

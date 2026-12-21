@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 /** Save a Quote through the form, then open a new essay with its sidebar showing. */
 async function begin(page: Page, base: string, quote: string, chapter = "") {
@@ -175,14 +176,17 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
   await side.getByRole("button", { name: "Search" }).click();
   await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
   await expect(
-    side.getByText("No Quote is linked to this essay yet. Use Linked writing to add one."),
+    side.getByText("No Quote is linked to this essay yet. Link one under This essay."),
   ).toBeVisible();
-  await page.locator("summary", { hasText: "Linked writing" }).click();
-  await page.getByRole("button", { name: "Link writing" }).click();
+  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.locator("summary", { hasText: "Linked writing" }).click();
+  await side.getByRole("button", { name: "Link writing" }).click();
   const picker = page.getByRole("dialog", { name: "Link writing" });
   await picker.getByLabel("Look in").selectOption({ label: "Notes" });
   await picker.getByRole("button", { name: "The lantern went out." }).click();
   await expect(page.getByText("Linked. It shows on both.")).toBeVisible();
+  await side.getByRole("tab", { name: "Sources" }).click();
+  await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
   await expect(side.getByText("The lantern went out.")).toBeVisible();
   await page.route("**/api/quotes?*", (route) => route.abort());
   await side.getByLabel("Find a Quote").fill("rope");
@@ -214,7 +218,7 @@ test("SIDE-01: inserting a Quote never costs the writer any words", async ({ ser
   await expect(text).toContainText("Keep this word");
 
   // Markdown: the Quote goes after a code block, and one undo takes it out again.
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("Before\n\n```\ncode here\n```\n\nAfter");
   await source.evaluate((box: HTMLTextAreaElement) => box.setSelectionRange(16, 16));
@@ -231,7 +235,7 @@ test("SIDE-01: inserting a Quote never costs the writer any words", async ({ ser
   });
   await side.getByRole("button", { name: /^Insert Quote/ }).click();
   await expect.poll(() => release.length).toBe(1);
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await expect(text).toContainText("After");
   release.forEach((run) => run());
   await expect(text.locator("blockquote")).toHaveCount(1);

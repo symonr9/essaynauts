@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { JournalPage } from "../../src/features/worlds/shared/worlds";
 import { changeSettings, expect, openReady, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 /** Call the local API as the open tab would. */
 async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
@@ -50,9 +51,10 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   await expect(titles).toHaveText(order);
   expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
 
-  await page.getByLabel("Sort by").selectOption("title");
+  await page.getByRole("group", { name: "Sort" }).getByRole("button", { name: "Title" }).click();
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Kind").selectOption("system");
-  await page.getByRole("button", { name: "Show worlds" }).click();
+  await page.getByRole("button", { name: "Apply filters" }).click();
   const systems = ["The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"];
   for (const view of ["Compact grid", "Relaxed cards", "List", "Map"]) {
     await page.getByRole("button", { name: view }).click();
@@ -122,6 +124,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   for (const [at, { tier }] of specimens.entries()) {
     await expect(entries.nth(at)).toContainText(`${tier[0]!.toUpperCase()}${tier.slice(1)} Flora`);
   }
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Home").selectOption("The Slow Harbor");
   await page.getByLabel("Found until").fill("2000-01-01");
   await page.getByRole("button", { name: "Show discoveries" }).click();
@@ -169,11 +172,15 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await openReady(server, page, "/");
   const { id } = await addBook(page, "The Slow Harbor", { status: "reading" });
   await page.goto(`${server.url}/essays/new?book=${id}`);
-  const header = page.locator(".essay-books").filter({ hasText: "Books in this essay" });
-  await expect(header.getByRole("link", { name: "The world of The Slow Harbor" })).toBeVisible();
-  await expect(header.getByText(/^Hiding nearby\./)).toBeVisible();
-  const outline = await header.locator(".essay-creature p").textContent();
-  await expect(header).not.toContainText(/Common|Rare|Mythical/);
+  // Books and the creature live under This essay in the sidebar.
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  const books = side.locator(".essay-books");
+  const creature = side.locator(".essay-creature");
+  await side.getByRole("tab", { name: "This essay" }).click();
+  await expect(books.getByRole("link", { name: "The world of The Slow Harbor" })).toBeVisible();
+  await expect(creature.getByText(/^Hiding nearby\./)).toBeVisible();
+  const outline = await creature.locator("p").textContent();
+  await expect(creature).not.toContainText(/Common|Rare|Mythical/);
   expect(await painted(page, ".essay-creature")).toMatchObject({ colors: 1 });
 
   // Art that never arrives holds back neither the text nor its save.
@@ -187,16 +194,19 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await expect(page.getByText("Saved on this device")).toBeVisible();
   await page.unroute("**/api/worlds/settle");
   await page.reload();
-  await expect(header.locator(".essay-creature p")).toHaveText(outline!);
+  await side.getByRole("tab", { name: "This essay" }).click();
+  await expect(creature.locator("p")).toHaveText(outline!);
 
-  await header.getByText("Books in this essay").click();
-  await expect(header.getByText(/^Hiding nearby\./)).toBeHidden();
+  const world = books.getByRole("link", { name: "The world of The Slow Harbor" });
+  await books.getByText("Books in this essay").click();
+  await expect(world).toBeHidden();
   await page.reload();
   await expect(text).toContainText("The tide keeps its own clock.");
-  await expect(header.getByText(/^Hiding nearby\./)).toBeHidden();
+  await side.getByRole("tab", { name: "This essay" }).click();
+  await expect(books.getByText("Books in this essay")).toBeVisible();
+  await expect(world).toBeHidden();
 
-  const side = page.getByRole("complementary", { name: "Writing sidebar" });
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   await page.getByLabel("Essay text in Markdown").fill("tide ".repeat(500));
   await expect(page.getByText("Saved on this device")).toBeVisible();
   await side.getByRole("tab", { name: "This essay" }).click();
@@ -208,8 +218,7 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await expect(side.getByText("Complete", { exact: true })).toBeVisible();
   const name = await side.locator(".essay-creature a").textContent();
   await page.goto(`${server.url}/journal`);
-  await page.getByLabel("Kind").selectOption("fauna");
-  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await page.getByRole("button", { name: "Fauna only" }).click();
   await expect(page.locator(".specimen-card")).toHaveCount(1);
   await expect(page.locator(".specimen-card a")).toHaveText(name!);
 });
@@ -285,10 +294,12 @@ test("BW-06: a late creature never moves what the writer reaches for", async ({ 
     await route.continue();
   });
   await page.reload();
-  const links = page.locator("summary", { hasText: "Linked writing" });
-  await expect(page.getByRole("button", { name: "Add books" })).toBeVisible();
-  const before = await links.boundingBox();
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  await side.getByRole("tab", { name: "This essay" }).click();
+  const target = side.getByRole("button", { name: "Unlock Fauna" });
+  await expect(side.getByRole("button", { name: "Add books" })).toBeVisible();
+  const before = await target.boundingBox();
   release();
-  await expect(page.getByText("Hiding nearby.", { exact: false }).first()).toBeVisible();
-  expect((await links.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+  await expect(side.getByText("Hiding nearby.", { exact: false })).toBeVisible();
+  expect((await target.boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });

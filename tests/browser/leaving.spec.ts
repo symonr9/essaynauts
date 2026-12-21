@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openReady, test, type TestServer } from "./support/app";
+import { essayOption } from "./support/essay";
 
 // Text must survive an essay closing while its save is late, refused or overtaken by another tab.
 
@@ -174,7 +175,9 @@ test("SAVE-02: a reading tab cannot change the essay", async ({ server, page, co
   });
   await second.goto(page.url());
   await expect(second.getByText("Another tab is writing")).toBeVisible();
-  await second.getByRole("button", { name: "Edit Markdown" }).click({ force: true });
+  await second.getByRole("button", { name: "Essay options" }).click();
+  await second.getByRole("menuitem", { name: "Edit Markdown" }).click({ force: true });
+  await second.keyboard.press("Escape");
   await second.getByRole("tab", { name: "This essay" }).click();
   await second.getByRole("button", { name: "Set a 500-word target" }).click({ force: true });
   await second.waitForTimeout(800);
@@ -187,7 +190,7 @@ test("ED-07: a lost reply to Mark complete can be retried and writing continues"
   page,
 }) => {
   await openReady(server, page, "/essays/new");
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("gate ".repeat(500));
   await saved(page);

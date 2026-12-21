@@ -524,89 +524,12 @@
     }
   }
 
-  .shell {
-    display: grid;
-    grid-template-columns: 13.5rem minmax(0, 1fr);
-    min-block-size: 100dvh;
-  }
-  .rail {
-    position: sticky;
-    inset-block-start: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--gap-5);
-    block-size: 100dvh;
-    padding: var(--gap-5) var(--gap-3);
-    border-inline-end: 1px solid var(--line);
-    background: var(--surface);
-    overflow-y: auto;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: var(--gap-2);
-    padding-inline: var(--gap-3);
-    color: var(--ink);
-    font-size: 1.2rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .brand .icon {
-    color: var(--accent);
-    inline-size: 1.6rem;
-    block-size: 1.6rem;
-  }
-  .rail nav {
-    display: grid;
-    gap: var(--gap-1);
-  }
-  .rail nav:last-of-type {
-    margin-block-start: auto;
-  }
-  .rail-link {
-    display: flex;
-    gap: var(--gap-3);
-    align-items: center;
-    min-block-size: var(--target);
-    padding-inline: var(--gap-3);
-    border-radius: var(--round-control);
-    color: var(--quiet);
-    font-weight: 500;
-    text-decoration: none;
-    &:hover {
-      color: var(--ink);
-      background: var(--raised);
-    }
-    &[aria-current="page"] {
-      color: var(--ink);
-      background: var(--selected);
-      font-weight: 600;
-      box-shadow: inset 3px 0 var(--accent);
-    }
-  }
-  .topbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--gap-3);
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--gap-3) var(--gap-6);
-    border-block-end: 1px solid var(--line);
-  }
   .content {
     display: grid;
     gap: var(--gap-5);
     align-content: start;
     padding: var(--gap-5) var(--gap-6) var(--gap-6);
     max-inline-size: 90rem;
-  }
-  .profile-label {
-    padding: 0.15rem 0.7rem;
-    border: 1px dashed var(--warn);
-    border-radius: 999px;
-    color: var(--warn);
-    font-size: var(--text-small);
-    font-weight: 600;
   }
   .gate {
     display: grid;
@@ -619,32 +542,7 @@
   }
 
   @media (max-width: 56rem) {
-    .shell {
-      grid-template-columns: minmax(0, 1fr);
-      align-content: start;
-    }
-    .rail {
-      position: static;
-      block-size: auto;
-      flex-flow: row wrap;
-      gap: var(--gap-2);
-      padding: var(--gap-3);
-      border-inline-end: 0;
-      border-block-end: 1px solid var(--line);
-    }
-    .rail nav {
-      display: flex;
-      flex-wrap: wrap;
-    }
-    .rail nav:last-of-type {
-      margin: 0;
-    }
-    .rail-link {
-      padding-inline: var(--gap-2);
-      gap: var(--gap-2);
-    }
-    .content,
-    .topbar {
+    .content {
       padding-inline: var(--gap-4);
     }
     .split {
@@ -715,39 +613,8 @@
 }
 
 @layer features {
-  .essay-layout {
-    display: grid;
-    gap: var(--gap-5);
-    align-items: start;
-    &[data-sidebar] {
-      grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-    }
-  }
-  .essay-back {
-    grid-column: 1;
-  }
-  .essay-paper {
-    display: grid;
-    gap: var(--gap-4);
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .essay-books[open] > summary {
-    margin-block-end: var(--gap-2);
-  }
   .note-card {
     block-size: 100%;
-  }
-  .narrow-only {
-    display: none;
-  }
-  .essay-sidebar {
-    overflow-wrap: anywhere;
-  }
-  /* Stays in view beside whichever card was used. */
-  .sidebar-notice {
-    position: sticky;
-    inset-block-start: 0.5rem;
-    z-index: 1;
   }
   .drag-handle {
     display: inline-grid;
@@ -769,18 +636,6 @@
     font-size: 1.05rem;
     min-block-size: 10rem;
   }
-  .essay-title {
-    inline-size: 100%;
-    padding: var(--gap-2);
-    border: 0;
-    border-radius: var(--round-control);
-    background: transparent;
-    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
-    &::placeholder {
-      color: var(--quiet);
-      opacity: 1;
-    }
-  }
   .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -797,14 +652,6 @@
     & [aria-pressed="true"] {
       color: var(--ink);
       box-shadow: inset 0 0 0 2px var(--accent);
-    }
-  }
-  /* A short window needs its height for the text, so the toolbar scrolls away there. */
-  @media (min-height: 32rem) {
-    .toolbar[aria-label="Formatting"] {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 2;
     }
   }
   .selection-tools {
@@ -951,18 +798,10 @@
     & .shell {
       grid-template-columns: minmax(0, 1fr);
     }
-    & :is(.rail, .topbar, .essay-sidebar, .essay-back, .essay-books) {
+    & :is(.rail, .essay-sidebar, .essay-back) {
       display: none;
     }
     & .essay-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 70rem) {
-    .narrow-only {
-      display: inline-flex;
-    }
-    .essay-layout[data-sidebar] {
       grid-template-columns: minmax(0, 1fr);
     }
   }
@@ -981,9 +820,6 @@
   .sky.row {
     display: flex;
     justify-content: center;
-  }
-  .essay-books .sky {
-    padding: 0;
   }
   .art,
   .art-missing,

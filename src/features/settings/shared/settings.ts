@@ -8,6 +8,8 @@ export const settingsChange = z.strictObject({
   motion: z.enum(MOTIONS).optional(),
   completionMinimum: z.int().min(0).max(100_000).optional(),
   welcomed: z.literal(true).optional(),
+  railCollapsed: z.boolean().optional(),
+  sidebarStartsOpen: z.boolean().optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
 
@@ -17,6 +19,10 @@ export interface Settings {
   /** As the reader entered it. Use effectiveMinimum for decisions. */
   completionMinimum: number;
   welcomed: boolean;
+  /** Whether the navigation rail shows only its icons. */
+  railCollapsed: boolean;
+  /** Whether a new essay opens with the writing sidebar shown. */
+  sidebarStartsOpen: boolean;
 }
 
 export const LOWEST_MINIMUM = 100;

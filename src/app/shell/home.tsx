@@ -1,8 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { displayTitle } from "@/features/essays/shared/essays";
+import { firstWeek, type HomeSummary, type HomeWeek, type HomeWorld } from "@/features/home/shared/summary";
 import { useSettings } from "@/features/settings/client/settings-context";
+import { Globe, Portrait } from "@/features/worlds/client/art";
+import { settleAll } from "@/features/worlds/client/settling";
+import { shownName } from "@/features/worlds/shared/worlds";
+import { Icon, type IconName } from "@/ui/icon";
+import { Loaded } from "@/ui/loaded";
+import { PageHeader } from "@/features/help/client/page-header";
+import { useResource } from "@/ui/use-resource";
+import { iconFor } from "./destinations";
 import { Tour } from "./tour";
 
 export function Home() {
@@ -14,40 +24,264 @@ export function Home() {
     if (toured.current && settings.welcomed) heading.current?.focus();
   }, [settings.welcomed]);
   if (!settings.welcomed) return <Tour />;
+  return <Overview headingRef={heading} />;
+}
+
+const plural = (total: number, one: string, many = `${one}s`) => `${total} ${total === 1 ? one : many}`;
+
+const SHORTCUTS: { href: string; label: string; icon: IconName }[] = [
+  { href: "/library", label: "Library", icon: iconFor("/library") },
+  { href: "/essays", label: "Essays", icon: iconFor("/essays") },
+  { href: "/worlds", label: "Worlds", icon: iconFor("/worlds") },
+  { href: "/example", label: "Guided example", icon: "book" },
+  { href: "/welcome", label: "Take the tour again", icon: "help" },
+];
+
+function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
+  // Weeks begin on this device's Monday, so the chart matches the reader's own calendar.
+  const [since] = useState(() => firstWeek(new Date()).toISOString());
+  const resource = useResource<HomeSummary>(`/home?since=${encodeURIComponent(since)}`);
+  const { data, reload } = resource;
+  const needsArt = Boolean(
+    data && [...data.worlds, data.latest?.world].some((world) => world && !world.recipe),
+  );
+  const asked = useRef(false);
+  useEffect(() => {
+    // A new world gets its design after it is added. Ask once, then show what arrived. Titles show meanwhile.
+    if (!needsArt || asked.current) return;
+    asked.current = true;
+    settleAll()
+      .then(() => reload())
+      .catch(() => {});
+  }, [needsArt, reload]);
+  return (
+    <div className="stack home">
+      <PageHeader
+        title="Make something of what you read."
+        icon={iconFor("/")}
+        help="home"
+        headingRef={headingRef}
+        actions={
+          <>
+            <Link className="button" href="/prompts">
+              <Icon name="prompt" />
+              Find a prompt
+            </Link>
+            <Link className="button" data-kind="primary" href="/essays/new">
+              <Icon name="plus" />
+              New essay
+            </Link>
+          </>
+        }
+      />
+      <Loaded resource={resource} what="your library">
+        {(summary) => <Summary summary={summary} />}
+      </Loaded>
+      <nav aria-label="Shortcuts" className="home-shortcuts">
+        {SHORTCUTS.map(({ href, label, icon }) => (
+          <Link key={href} className="chip" href={href}>
+            <Icon name={icon} />
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function Summary({ summary }: { summary: HomeSummary }) {
+  const { counts, latest, worlds, journal, weeks } = summary;
+  const isEmpty = !counts.books && !counts.notes && !counts.essays;
   return (
     <>
-      <section className="panel stack">
-        <h1 ref={heading} tabIndex={-1}>
-          Make something of what you read.
-        </h1>
-        <p className="quiet">Your library stays on this device and works without a connection.</p>
-        <div className="row">
-          <Link className="button" data-kind="primary" href="/essays/new">
-            Start a blank essay
-          </Link>
-          <Link className="button" href="/prompts">
-            Find a prompt
-          </Link>
-          <Link className="button" href="/library">
-            Open my library
-          </Link>
-          <Link className="button" href="/essays">
-            Open my essays
-          </Link>
-          <Link className="button" href="/worlds">
-            Visit my worlds
-          </Link>
-          <Link className="button" href="/example">
-            Try the guided example
-          </Link>
-          <Link className="button" href="/welcome">
-            Take the tour again
-          </Link>
-          <Link className="button" href="/settings">
-            Open settings
-          </Link>
-        </div>
-      </section>
+      {latest && <Latest essay={latest} />}
+      <ul className="home-counts" aria-label="Your library">
+        <li>
+          {counts.books ? (
+            <Count total={counts.books} noun={counts.books === 1 ? "book" : "books"} />
+          ) : (
+            <Link href="/library">Add your first book</Link>
+          )}
+        </li>
+        <li>
+          {counts.notes ? (
+            <Count total={counts.notes} noun={counts.notes === 1 ? "Note" : "Notes"} />
+          ) : (
+            <Link href="/notes/new">Save your first Note</Link>
+          )}
+        </li>
+        <li>
+          {counts.essays ? (
+            <Count total={counts.essays} noun={counts.essays === 1 ? "essay" : "essays"} />
+          ) : (
+            <Link href="/essays/new">Start an essay</Link>
+          )}
+        </li>
+        <li>
+          {counts.fauna ? (
+            <Count total={counts.fauna} noun="Fauna found" />
+          ) : (
+            <span className="quiet">No Fauna yet</span>
+          )}
+        </li>
+      </ul>
+      {!isEmpty && (
+        <>
+          <div className="home-cards">
+            <RecentWorlds worlds={worlds} />
+            <Journal journal={journal} />
+          </div>
+          <Activity weeks={weeks} />
+        </>
+      )}
     </>
+  );
+}
+
+/** The number leads, so the item reads as one phrase such as "3 books". */
+function Count({ total, noun }: { total: number; noun: string }) {
+  return (
+    <>
+      <strong className="home-count">{total}</strong> <span>{noun}</span>
+    </>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = `home-${title.toLowerCase().replaceAll(/\W+/g, "-")}`;
+  return (
+    <section className="panel stack-tight home-card" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Thumbnail({ world }: { world: HomeWorld }) {
+  const { recipe, stage, moons, influence } = world;
+  return (
+    <span className="sky home-globe">
+      <Globe recipe={recipe} stage={stage} moons={moons} influence={influence} />
+    </span>
+  );
+}
+
+function Latest({ essay }: { essay: NonNullable<HomeSummary["latest"]> }) {
+  return (
+    <Section title="Continue writing">
+      <Link className="home-latest" href={`/essays/${essay.id}`}>
+        {essay.world && <Thumbnail world={essay.world} />}
+        <span className="stack-tight">
+          <span className="serif home-latest-title">{displayTitle(essay.title)}</span>
+          <span className="small quiet">
+            {plural(essay.wordCount, "word")}
+            {essay.world && ` · ${essay.world.title}`}
+          </span>
+        </span>
+      </Link>
+    </Section>
+  );
+}
+
+function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
+  return (
+    <Section title="Recent worlds">
+      {worlds.length ? (
+        <ul className="home-worlds">
+          {worlds.map((world) => (
+            <li key={world.bookId}>
+              <Link className="world-link" href={`/worlds/${world.bookId}`}>
+                <Thumbnail world={world} />
+                <span className="small">{world.title}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="quiet">Your first world appears when you add a book.</p>
+      )}
+      <Link href="/worlds">All worlds</Link>
+    </Section>
+  );
+}
+
+function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary["journal"] }) {
+  return (
+    <Section title="Field Journal">
+      <p>
+        {fauna ? `${fauna} Fauna found` : "No Fauna found yet"}
+        {waiting > 0 && <span className="quiet">{` · ${waiting} waiting in your drafts`}</span>}
+      </p>
+      {fauna + waiting > 0 && (
+        <progress
+          className="home-progress"
+          value={fauna}
+          max={fauna + waiting}
+          aria-label={`${fauna} of ${fauna + waiting} Fauna found`}
+        />
+      )}
+      {newest ? (
+        <p className="home-newest">
+          <span className="sky">
+            <Portrait specimen={newest} />
+          </span>
+          <span className="small">
+            Newest: <strong>{shownName(newest)}</strong>
+            {newest.book && ` from ${newest.book.title}`}
+          </span>
+        </p>
+      ) : (
+        <p className="small quiet">Write an essay to meet your first Fauna.</p>
+      )}
+      <Link href="/journal">Open the Field Journal</Link>
+    </Section>
+  );
+}
+
+const weekOf = (week: HomeWeek) =>
+  new Date(week.start).toLocaleDateString(undefined, { dateStyle: "medium" });
+
+/** Bars for the eye, and a table with the same numbers for screen readers. */
+function Activity({ weeks }: { weeks: HomeWeek[] }) {
+  const tallest = Math.max(1, ...weeks.map((week) => week.notes + week.essays));
+  return (
+    <Section title="Your last 8 weeks">
+      <p className="small quiet home-legend" aria-hidden="true">
+        <span className="home-key" data-kind="notes" />
+        <span>Notes</span>
+        <span className="home-key" data-kind="essays" />
+        <span>Essays started</span>
+      </p>
+      <ol className="home-bars" aria-hidden="true">
+        {weeks.map((week, index) => (
+          <li key={week.start}>
+            <span className="home-bar">
+              <span data-kind="notes" style={{ blockSize: `${(week.notes / tallest) * 100}%` }} />
+              <span data-kind="essays" style={{ blockSize: `${(week.essays / tallest) * 100}%` }} />
+            </span>
+            <span className="small quiet">{index === weeks.length - 1 ? "This week" : ""}</span>
+          </li>
+        ))}
+      </ol>
+      <table className="visually-hidden">
+        <caption>Notes and essays started each week</caption>
+        <thead>
+          <tr>
+            <th scope="col">Week of</th>
+            <th scope="col">Notes</th>
+            <th scope="col">Essays</th>
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week) => (
+            <tr key={week.start}>
+              <th scope="row">{weekOf(week)}</th>
+              <td>{week.notes}</td>
+              <td>{week.essays}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
   );
 }

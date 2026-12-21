@@ -1,0 +1,60 @@
+/* The Essays list: one card per essay, as a grid or a list, in the same order. */
+@layer features {
+  .essay-grid {
+    display: grid;
+    gap: var(--gap-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  }
+  .essay-list {
+    display: grid;
+    gap: var(--gap-2);
+    container-type: inline-size;
+  }
+  .essay-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title actions"
+      "meta meta";
+    gap: var(--gap-2) var(--gap-3);
+    align-items: start;
+    padding: var(--gap-3) var(--gap-4);
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--raised);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    & h2 {
+      grid-area: title;
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    & .essay-actions {
+      grid-area: actions;
+    }
+  }
+  .essay-meta {
+    grid-area: meta;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-1) var(--gap-2);
+    margin: 0;
+  }
+  /* A list row puts the details beside the title where there is room. */
+  .essay-list > .essay-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title actions"
+      "meta actions";
+    padding-block: var(--gap-2);
+    gap: var(--gap-1) var(--gap-3);
+    align-items: center;
+  }
+  @container (min-width: 40rem) {
+    .essay-list > .essay-card {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas: "title meta actions";
+    }
+  }
+}

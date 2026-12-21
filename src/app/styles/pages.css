@@ -1,0 +1,35 @@
+/* List pages: the List view and checkboxes behind Filters. */
+@layer features {
+  /* One item per line, in the same order as the grid. */
+  .list-rows {
+    display: grid;
+    gap: var(--gap-2);
+    & > li > .card,
+    & > .card {
+      padding-block: var(--gap-3);
+    }
+  }
+  .list-rows .book-card {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--gap-4);
+    & h2 {
+      font-size: var(--text-large);
+    }
+    & p {
+      margin: 0;
+    }
+  }
+  @media (width < 40rem) {
+    .list-rows .book-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .filter-check {
+    display: flex;
+    gap: var(--gap-2);
+    align-items: center;
+    min-block-size: var(--target);
+  }
+}

@@ -1,0 +1,189 @@
+/**
+ * Short help for each part of the application, opened from its question mark button.
+ * Phase 1 gives each topic one page. Phase 2 adds guided pages without changing the pages that open them.
+ */
+export interface HelpPage {
+  /** Paragraphs, in order. */
+  body: string[];
+  /** An optional worked example, shown set apart from the text. */
+  example?: string;
+}
+
+export interface HelpTopic {
+  title: string;
+  pages: HelpPage[];
+}
+
+export const HELP_TOPICS = {
+  home: {
+    title: "Home",
+    pages: [
+      {
+        body: [
+          "Home shows where you left off: the essay to continue, what your library holds, your newest worlds and Fauna, and what you started each week.",
+          "Start a new essay or find a prompt from the top. New here? Try the guided example, or take the tour again.",
+        ],
+      },
+    ],
+  },
+  library: {
+    title: "Library",
+    pages: [
+      {
+        body: [
+          "Your library holds the books you read. Add one by hand, where only the title is needed, or import a Goodreads export.",
+          "Set each book's reading status as you go. Starting a book and finishing it each change its world and bring a new Flora. Open a book to add editions, see its Notes and essays, or hide it.",
+        ],
+        example:
+          "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",
+      },
+    ],
+  },
+  notes: {
+    title: "Notes",
+    pages: [
+      {
+        body: [
+          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to books and subjects.",
+          "A Quote keeps the exact words from the page and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
+        ],
+        example:
+          "Save a Quote with page 17, then write why it matters in Your thoughts about it. Later, cite it in an essay and the essay keeps those exact words.",
+      },
+    ],
+  },
+  essays: {
+    title: "Essays",
+    pages: [
+      {
+        body: [
+          "All your essays are listed here. Start with a blank page, or choose a type such as Book review or Personal essay. A Mini-essay aims for 500 words, and you can write past it or remove the target.",
+          "Archive an essay to set it aside with its status and links. Trash holds essays you removed until you restore them or delete them forever.",
+        ],
+      },
+    ],
+  },
+  writing: {
+    title: "Writing an essay",
+    pages: [
+      {
+        body: [
+          "Write in the page and use the toolbar to format. The header shows the title and whether your text is saved. Focus hides the navigation and the sidebar so only the essay is left.",
+          "The sidebar button at the end of the header shows or hides the sidebar, where you find Quotes, look up words and test a claim. The options menu holds Edit Markdown, Preview, Download and Copy.",
+        ],
+        example:
+          "Select a sentence you are unsure of and choose Challenge my thinking. The sidebar opens with that sentence as your claim.",
+      },
+    ],
+  },
+  sources: {
+    title: "Sources",
+    pages: [
+      {
+        body: [
+          "Sources lists the Quotes your essay cites and whether each still matches what you saved. It also points out quoted words that match a Quote but are not linked to it.",
+          "Find a Quote and add it, or just part of it, with its source. Use the button, the keyboard or drag it into the essay. Look in narrows the search to this essay's books or linked Quotes.",
+        ],
+      },
+    ],
+  },
+  words: {
+    title: "Words",
+    pages: [
+      {
+        body: [
+          "Select a word in your essay, or type one, to see its meanings and other words to use. Choose one to replace the word you looked up. Undo brings the old word back.",
+          "Check this essay finds doubled words and words that return soon in one paragraph. Whether to change them is up to you.",
+        ],
+        example:
+          "Look up “gates” and you see choices for “gate”, such as “entrance”. Fix the ending yourself after you choose.",
+      },
+    ],
+  },
+  challenge: {
+    title: "Challenge my thinking",
+    pages: [
+      {
+        body: [
+          "Test a claim you hold against what you saved. Select a claim in your essay or write one, then weigh passages that support it and passages that do not.",
+          "A question about your reasoning can help. Then say where that leaves the claim: keep it, qualify it, change it or leave it open. Your reflection is saved with the date, and your essay stays as it is.",
+        ],
+        example:
+          "Claim: “Breaking a promise always shows disloyalty.” Add the Quote where a character breaks a promise to protect a friend, then decide whether the claim needs a qualification.",
+      },
+    ],
+  },
+  "this-essay": {
+    title: "This essay",
+    pages: [
+      {
+        body: [
+          "This essay holds its details: its type, its word target, tags, linked writing, its books and the creatures it brought.",
+          "Once the essay reaches your minimum length, you can unlock its Fauna while it is still a Draft, or mark it complete. A complete essay stays editable, and you can return it to Draft.",
+        ],
+      },
+    ],
+  },
+  subjects: {
+    title: "Subjects",
+    pages: [
+      {
+        body: [
+          "A subject gathers your Notes and essays on one topic. Link writing to it, then open the subject to see everything in one place.",
+          "Choose the main essay that says most about the subject. Reflections show how your thinking about it has changed, and you can start a challenge from here.",
+        ],
+        example: "Make a subject called “trust” and link a Quote, an Anecdote and two essays to it.",
+      },
+    ],
+  },
+  prompts: {
+    title: "Prompts",
+    pages: [
+      {
+        body: [
+          "A prompt is a question or a small exercise to begin with. You never need one to write.",
+          "Choose what it should be about: anything you have begun, books you choose or a reading period. Start a draft to get an empty essay with the prompt beside it. You can also save it for later or choose Show another.",
+        ],
+        example:
+          "Choose two books you finished this year. A prompt might ask you to compare how each one ends.",
+      },
+    ],
+  },
+  worlds: {
+    title: "Worlds",
+    pages: [
+      {
+        body: [
+          "Each book in your library is a world. Its landmark comes from what the book is about.",
+          "Reading changes it: starting and finishing a book each grow something new and bring a Flora. Writing about the book brings Fauna to live there. You can add one thing that stayed with you, and it appears in the distance.",
+        ],
+        example:
+          "A book about a lighthouse becomes a harbor world. Starting and finishing the book each change the harbor, and the lighthouse stays where it is.",
+      },
+    ],
+  },
+  journal: {
+    title: "Field Journal",
+    pages: [
+      {
+        body: [
+          "The Field Journal keeps every Flora and Fauna you have found, with when you found it.",
+          "Search by name, book or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same.",
+        ],
+      },
+    ],
+  },
+  settings: {
+    title: "Settings",
+    pages: [
+      {
+        body: [
+          "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
+          "Download your writing as a ZIP of Markdown files. Essaynauts cannot read it back in, so it is not a backup.",
+        ],
+      },
+    ],
+  },
+} satisfies Record<string, HelpTopic>;
+
+export type HelpTopicId = keyof typeof HELP_TOPICS;

@@ -61,6 +61,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0055. Prompts and challenges](0055-prompts-and-challenges.md) | Proposed, in use | How can the app help someone begin or test a claim without claiming to know their books? |
 | [0056. Drawn worlds](0056-drawn-worlds.md) | Proposed, in use | How can every reader find worlds and creatures of their own, offline and unchanged by updates? |
 | [0057. Desktop window](0057-desktop-window.md) | Accepted for Windows | Why does the installed app open in its own window, and what happens when it closes? |
+| [0058. Focused layout](0058-focused-layout.md) | Proposed, in progress | How does the essay keep its room, and which controls do all pages share? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

@@ -12,6 +12,7 @@ import { Button, Dialog, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { guardLeaving } from "@/ui/leave-guard";
 import { Loaded } from "@/ui/loaded";
+import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import {
@@ -27,12 +28,12 @@ import { countWords, type DocNode, type EssayDocument, walk } from "../shared/do
 import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { asDoc, quotationPoint, type Switched, switchMode, toMarkdown } from "../shared/markdown";
-import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import type { Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
 import { asClaim } from "@/features/connections/shared/connections";
 import { useEssayWorlds } from "@/features/worlds/client/essay-worlds";
-import { EssayBooks } from "./essay-books";
+import { HelpButton } from "@/features/help/client/help-button";
+import { EssayPill } from "./essay-books";
 import { EssaySidebar, type SidebarTab } from "./essay-sidebar";
 import {
   claim,
@@ -63,6 +64,8 @@ const isUncertain = (error: unknown, isRepeat = false) =>
   error instanceof ApiError &&
   (error.status === 0 || (isRepeat && ([401, 403].includes(error.status) || error.status >= 500)));
 const MARKER = "\uE000";
+/** How much of the window the header and toolbar cover. The caret is kept clear of them. */
+let covered = 112;
 
 interface Saved {
   revision: number;
@@ -439,7 +442,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   }, [document_, editor]);
 
   const askSwitch = async () => {
-    if (readOnly || !(await queue.current!.flush())) return;
+    if (readOnly) return;
+    if (!(await queue.current!.flush())) {
+      setNotice("The editor stays as it is until your text saves. Try the save again, then switch.");
+      return;
+    }
     const next = switchMode(current());
     if (next.issues.length) setSwitching(next);
     else applySwitch(next);
@@ -733,12 +740,104 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source"));
   };
   const download = async () => setNotice(await downloadEssay(open.current.title, current()));
+  /** Show the sidebar on one tab. Its first focusable place is where the writer arrives. */
+  const openSidebar = async (next: SidebarTab, arrive?: string) => {
+    setTab(next);
+    try {
+      if (!essay.sidebarOpen) await setup({ sidebarOpen: true });
+    } catch (error) {
+      setNotice(messageOf(error));
+      return;
+    }
+    focusSoon(arrive ?? '.essay-sidebar [role="tab"][aria-selected="true"]');
+  };
+  const challenge = () => {
+    // Selected words become the claim. With nothing selected, the reader writes one.
+    const claim = essayText.passage();
+    const fresh = { question: nextChallenge() };
+    setReflecting((before) => (claim ? { ...fresh, claim } : (before ?? fresh)));
+    // A form that is already open does not take focus by itself.
+    void openSidebar("challenge", '.essay-sidebar form[aria-label="New reflection"] textarea');
+  };
+  /** Why this tab cannot change the text now, if it cannot. */
+  const why = !writer
+    ? "Another tab is writing this essay."
+    : closing
+      ? "Essaynauts is closing."
+      : isReplaced
+        ? "A newer version is opening."
+        : undefined;
+  const options: MenuItem[] = [
+    document_.mode === "visual"
+      ? { label: "Edit Markdown", icon: "code", onSelect: () => void askSwitch(), unavailable: why }
+      : { label: "Edit visually", icon: "essay", onSelect: () => void askSwitch(), unavailable: why },
+    ...(document_.mode === "source"
+      ? [{ label: "Preview", icon: "preview", onSelect: () => setPreview(true) } satisfies MenuItem]
+      : []),
+    { label: "Download", icon: "download", onSelect: () => void download() },
+    {
+      label: "Copy text",
+      icon: "copy",
+      onSelect: () => void copyEssay(open.current.title, current()).then(setNotice),
+    },
+    { label: "Essay settings", icon: "settings", divided: true, onSelect: () => void openSidebar("essay") },
+  ];
+
+  // The sidebar sits under the header, and the caret and focus stay clear of both bars.
+  const bars = useRef<HTMLDivElement>(null);
+  const layout = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = bars.current;
+    const root = document.documentElement;
+    if (!element) return;
+    const measure = () => {
+      const header = element.querySelector(".essay-header")?.getBoundingClientRect().height ?? 0;
+      const stuck = getComputedStyle(element).position === "sticky";
+      const height = stuck ? element.getBoundingClientRect().height : 0;
+      covered = height + 16;
+      layout.current?.style.setProperty("--essay-header", `${stuck ? header : 0}px`);
+      // What scrolls into view below the bars stops clear of them. The bars' own controls never scroll the page.
+      if (stuck) root.style.setProperty("--essay-bars", `${height + 8}px`);
+      else root.style.removeProperty("--essay-bars");
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(element);
+    addEventListener("resize", measure, { passive: true });
+    return () => {
+      watch.disconnect();
+      removeEventListener("resize", measure);
+      root.style.removeProperty("--essay-bars");
+      covered = 112;
+    };
+  }, []);
 
   return (
-    <div className="essay-layout" data-sidebar={essay.sidebarOpen ? "" : undefined}>
-      <div className="stack essay-main">
-        <div className="row row-between">
+    <div ref={layout} className="essay-layout" data-sidebar={essay.sidebarOpen && !focus ? "" : undefined}>
+      <div ref={bars} className="essay-bars">
+        <div className="essay-header">
           <h1 className="visually-hidden">{displayTitle(title)}</h1>
+          <input
+            className="essay-title serif"
+            aria-label="Essay title"
+            placeholder="Untitled essay"
+            maxLength={300}
+            value={title}
+            readOnly={readOnly}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              open.current.title = event.target.value;
+              changed();
+            }}
+          />
+          {!focus && (
+            <EssayPill
+              books={essay.books}
+              worlds={worlds}
+              isArtBusy={isArtBusy}
+              unlocked={essay.unlocked}
+              onOpen={() => void openSidebar("essay")}
+            />
+          )}
           <span className="save-status" data-state={shown}>
             <Icon name={shown === "failed" ? "warn" : shown === "saved" ? "check" : "info"} />
             {STATUS[shown]}
@@ -747,39 +846,18 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           <span className="visually-hidden" role="status">
             {recovered && !problem ? "Your text is saved again." : ""}
           </span>
-          <div className="row">
-            <Button onClick={() => void askSwitch()} aria-disabled={readOnly}>
-              {document_.mode === "visual" ? "Edit Markdown" : "Edit visually"}
-            </Button>
-            {document_.mode === "source" && <Button onClick={() => setPreview(true)}>Preview</Button>}
-            <Button icon="download" onClick={() => void download()}>
-              Download
-            </Button>
+          <div className="row essay-actions">
             {!focus && (
-              <Button
-                onClick={() => {
-                  // Selected words become the claim. With nothing selected, the reader writes one.
-                  const claim = essayText.passage();
-                  const fresh = { question: nextChallenge() };
-                  setReflecting((before) => (claim ? { ...fresh, claim } : (before ?? fresh)));
-                  setTab("challenge");
-                  // A form that is already open does not take focus by itself.
-                  requestAnimationFrame(() =>
-                    document
-                      .querySelector<HTMLElement>('.essay-sidebar form[aria-label="New reflection"] textarea')
-                      ?.focus(),
-                  );
-                  if (!essay.sidebarOpen) {
-                    setup({ sidebarOpen: true }).catch((error) => setNotice(messageOf(error)));
-                  }
-                }}
-              >
-                Challenge my thinking
-              </Button>
+              <Button kind="quiet" icon="challenge" iconOnly="Challenge my thinking" onClick={challenge} />
             )}
-            <Button icon="focus" onClick={() => setFocus(!focus)}>
-              {focus ? "Leave focus" : "Focus"}
-            </Button>
+            <Button
+              kind="quiet"
+              icon="focus"
+              iconOnly={focus ? "Leave focus" : "Focus"}
+              onClick={() => setFocus(!focus)}
+            />
+            {!focus && <HelpButton topic="writing" />}
+            {!focus && <ActionMenu label="Essay options" items={options} />}
             {!focus && essay.sidebarOpen && (
               <Button
                 className="narrow-only"
@@ -794,9 +872,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             )}
             {!focus && (
               <Button
-                icon="panel"
+                kind="quiet"
+                icon={essay.sidebarOpen ? "panel" : "panel-open"}
                 iconOnly={essay.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
                 aria-expanded={essay.sidebarOpen}
+                aria-controls={essay.sidebarOpen ? "essay-sidebar" : undefined}
                 onClick={() =>
                   void setup({ sidebarOpen: !essay.sidebarOpen }).catch((error) =>
                     setNotice(messageOf(error)),
@@ -806,6 +886,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             )}
           </div>
         </div>
+        {editor && !readOnly && document_.mode === "visual" && (
+          <EditorToolbar editor={editor} onAttach={attach} />
+        )}
+      </div>
+      <div className="stack essay-main">
         {restored && status !== "saved" && (
           <Message tone="warn">This text was not saved when you left. It is open here again.</Message>
         )}
@@ -843,54 +928,27 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         )}
         {closing && <Message tone="warn">Essaynauts is closing. Open it again to keep writing.</Message>}
         {notice && <Message>{notice}</Message>}
-        <EssayBooks
-          essayId={essay.id}
-          books={essay.books}
-          startedFrom={essay.startedFrom}
-          readOnly={readOnly}
-          onChange={(books) => setEssay((before) => ({ ...before, books }))}
-          worlds={worlds}
-          isArtBusy={isArtBusy}
-          unlocked={essay.unlocked}
-        />
         {essay.prompt && (
-          <aside className="card stack-tight" aria-label="Your prompt">
-            <p className="serif prose">{essay.prompt.text}</p>
-            {essay.prompt.quote && (
-              <p className="small">
-                About{" "}
-                <Link href={`/notes/${essay.prompt.quote.noteId}`}>
-                  <q dir="auto">{essay.prompt.quote.text.slice(0, 120)}</q>
-                </Link>
-              </p>
-            )}
+          <aside className="essay-prompt" aria-label="Your prompt">
+            <details>
+              <summary>
+                <strong>Prompt:</strong> <span className="clamp">{firstWords(essay.prompt.text)}</span>
+              </summary>
+              <div className="stack-tight">
+                <p className="serif prose">{essay.prompt.text}</p>
+                {essay.prompt.quote && (
+                  <p className="small">
+                    About{" "}
+                    <Link href={`/notes/${essay.prompt.quote.noteId}`}>
+                      <q dir="auto">{essay.prompt.quote.text.slice(0, 120)}</q>
+                    </Link>
+                  </p>
+                )}
+              </div>
+            </details>
           </aside>
         )}
-        <details className="card essay-books">
-          <summary>
-            <strong>Linked writing</strong>
-          </summary>
-          <LinkedWriting
-            kind="essay"
-            id={essay.id}
-            readOnly={readOnly}
-            onChange={() => setLinked((count) => count + 1)}
-          />
-        </details>
         <section className="panel essay-paper" aria-label="Essay">
-          <input
-            className="essay-title serif"
-            aria-label="Essay title"
-            placeholder="Untitled essay"
-            maxLength={300}
-            value={title}
-            readOnly={readOnly}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              open.current.title = event.target.value;
-              changed();
-            }}
-          />
           {document_.mode === "visual" ? (
             <VisualEditor
               content={document_.content}
@@ -958,11 +1016,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onReflect={setReflecting}
           findLoose={findLoose}
           linked={linked}
+          onLinked={() => setLinked((count) => count + 1)}
           onRelink={relink}
           onChange={setup}
           onTags={(tags) => setEssay((before) => ({ ...before, tags }))}
+          onBooks={(books) => setEssay((before) => ({ ...before, books }))}
           onAction={act}
-          creature={worlds?.creature ?? null}
+          worlds={worlds}
           isArtBusy={isArtBusy}
         />
       )}
@@ -991,6 +1051,21 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       </p>
     </div>
   );
+}
+
+/** Focus an element that is about to appear, such as the sidebar after it opens. */
+function focusSoon(selector: string, frames = 10) {
+  requestAnimationFrame(() => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (element) element.focus();
+    else if (frames > 1) focusSoon(selector, frames - 1);
+  });
+}
+
+/** The start of a prompt, for its folded line. */
+function firstWords(text: string): string {
+  const words = text.trim().split(/\s+/);
+  return words.length > 8 ? `${words.slice(0, 8).join(" ")}…` : text.trim();
 }
 
 function textLength(node: DocNode): number {
@@ -1040,9 +1115,23 @@ function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach, o
         "aria-label": preview ? "Preview" : "Essay text",
         dir: "auto",
       },
-      // Keep the caret clear of the toolbar that stays at the top.
-      scrollThreshold: { top: 96, right: 0, bottom: 96, left: 0 },
-      scrollMargin: { top: 112, right: 5, bottom: 112, left: 5 },
+      // Keep the caret clear of the header and toolbar that stay at the top. Read each time, as they wrap.
+      scrollThreshold: {
+        get top() {
+          return covered;
+        },
+        right: 0,
+        bottom: 96,
+        left: 0,
+      },
+      scrollMargin: {
+        get top() {
+          return covered + 16;
+        },
+        right: 5,
+        bottom: 112,
+        left: 5,
+      },
       transformPastedHTML: cleanPaste,
       handlePaste: (_, event) => attachFiles(event.clipboardData?.files),
       handleDrop: (view, event) => {
@@ -1085,10 +1174,5 @@ function VisualEditor({ content, readOnly, preview, onReady, onEdit, onAttach, o
   useEffect(() => {
     if (editor && editor.isEditable === readOnly) editor.setEditable(!readOnly, false);
   }, [editor, readOnly]);
-  return (
-    <>
-      {editor && !readOnly && onAttach && <EditorToolbar editor={editor} onAttach={onAttach} />}
-      <EditorContent editor={editor} />
-    </>
-  );
+  return <EditorContent editor={editor} />;
 }

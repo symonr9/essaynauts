@@ -269,7 +269,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       type: input.type,
       wordTarget: input.mini ? MINI_TARGET : null,
       wordCount: 0,
-      sidebarOpen: true,
+      sidebarOpen: getSettings(app).sidebarStartsOpen,
       createdAt: now,
       modifiedAt: now,
       completedAt: null,

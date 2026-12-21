@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
+import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
@@ -55,9 +57,7 @@ export function DiscoveriesPage() {
       <p className="small">
         <Link href="/library">Library</Link>
       </p>
-      <h1 ref={heading} tabIndex={-1}>
-        Discoveries
-      </h1>
+      <PageHeader title="Discoveries" icon={iconFor("/library")} help="library" headingRef={heading} />
       {error && <Message tone="bad">{error}</Message>}
       <Notice>{notice}</Notice>
       <Loaded resource={resource} what="discoveries">

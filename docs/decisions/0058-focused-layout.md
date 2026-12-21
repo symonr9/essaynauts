@@ -1,0 +1,49 @@
+# 0058. Give the essay room and share one set of controls
+
+**Status** Proposed, in progress on `feat/focused-layout`. The maintainer approved the direction and the mockups on 2026-12-20. Revises the screen layout in [0041](0041-prototype-and-components.md) and the sidebar placement in [0054](0054-writing-sidebar.md).
+
+## Context
+
+A writer scrolling a long essay lost the title and the sidebar, while a top bar, a prompt card, a books panel and linked writing took room above the text. List pages showed every filter at once, used text buttons to change views and archived or trashed an essay on one click. Each page solved these problems its own way.
+
+## Decision
+
+1. **The essay keeps one thin header in view.** Title, book and Fauna art, save status, Challenge, Focus, the sidebar toggle and an options menu stay at the top with the formatting toolbar. Edit Markdown, Preview, Download and Copy move into the options menu.
+2. **One sidebar toggle, in one place.** The button at the end of the header hides and shows the sidebar. The sidebar has no close button of its own. It stays beside the writing position and scrolls on its own. Linked writing, books and residents move into its This essay tab. A setting chooses whether new essays start with it shown.
+3. **No top bar.** The theme switch and the profile label move to the foot of the navigation rail, which collapses to icons. The rail's state is a reader setting, because the desktop window starts each launch with an empty browser profile.
+4. **Shared controls.** Every page uses the same icon tooltip, overflow menu, icon switch for views and sort orders and filter bar from `src/ui`, and the same page header and help button from `src/features/help`. Search stays in view and other fields sit behind Filters, which shows how many apply. Icons come from lucide-react behind the existing `Icon` names.
+5. **Ask before moving an essay.** Archive, unarchive, Trash and restore open a confirmation from the essay's menu. Permanent deletion keeps its own dialog.
+6. **Help is one page per area for now.** A question mark opens a short dialog from one catalog. Phase 2 can add guided pages there without touching the screens.
+7. **Home is a short summary.** One request returns counts, the essay to continue, up to four recent worlds, Field Journal progress and eight weeks of new Notes and essays. It returns titles and names only, and each part has a fixed limit. Four indexes in the layout migration keep its counts fast as a library grows.
+
+## Alternatives
+
+| Option | Reason against it now |
+| --- | --- |
+| Material UI icons | They need `@mui/material` and Emotion, a second styling system for icons alone. |
+| Native `title` tooltips | They do not appear on keyboard focus and cannot be dismissed with Escape (WCAG 1.4.13). |
+| Popover hints and anchor positioning only | Interest invokers and anchor positioning are not yet widely available. The controls use the popover where present and position themselves from script. |
+| Remember layout in browser storage | The desktop window clears its profile at every start. |
+
+## Consequences
+
+Tests that found controls by their old text buttons need the menus, switches and new names. Each list page takes the shared filter bar, so a change to it reaches every page at once.
+
+## Verification
+
+Cases: UI-02, UI-03, UI-04 and ED-09 in [private writing](../test-suites/01-private-writing.md), SIDE-05 in [the writing sidebar](../test-suites/03-writing-sidebar.md), LIB-07 in [the library](../test-suites/02-library-and-imports.md), BW-23 in [Book Worlds](../test-suites/05-book-worlds.md) and TRASH-03 in [files and privacy](../test-suites/07-files-and-privacy.md).
+
+Results on 2026-12-20, from the `feat/focused-layout` working tree on Windows 11 with Playwright's Chromium:
+
+- The 27 new browser checks failed on a build made before the page changes. Only the UI-03 choice-detail check passed there, because that shared change was already in the build.
+- On the final build all 115 browser checks and 319 Jest tests passed. The editor and the Essays list were checked in both themes at 1440, 720 and 320 pixels wide, and the Field Journal at 320.
+- Two Jest checks were confirmed to fail when the archived-draft filter or the hidden-book rule was removed.
+- One full run failed CHAL-02 once. It passed 10 of 10 repeated runs on this build and on the earlier build, so the cause is unknown.
+
+Not checked: screen readers, Windows High Contrast in a real session, 200% zoom, and browsers other than Chromium.
+
+Open:
+
+- Home's weeks are seven-day steps from the reader's local Monday. Across a daylight saving change a week boundary moves by an hour.
+- Field Journal entries still show a hidden book's title, as they did before this change. The world tabs and the Home filter leave it out.
+- A failed book or link change is not shown if the writer has switched sidebar tabs while it was saving. A half-typed tag name or Quote search is lost when the sidebar hides.

@@ -5,6 +5,13 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/lora/wght-italic.css";
 import "./globals.css";
+import "./styles/ui.css";
+import "./styles/lists.css";
+import "./styles/pages.css";
+import "./styles/shell.css";
+import "./styles/essay.css";
+import "./styles/home.css";
+import "./styles/journal.css";
 import { SettingsProvider } from "@/features/settings/client/settings-context";
 import { getSettings } from "@/features/settings/server/settings";
 import { getStartup } from "@/server/platform/app";
@@ -33,7 +40,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const settings =
     allowed && startup.status === "ready"
       ? getSettings(startup.app)
-      : ({ theme: "night", motion: "system", completionMinimum: 500, welcomed: false } as const);
+      : ({
+          theme: "night",
+          motion: "system",
+          completionMinimum: 500,
+          welcomed: false,
+          railCollapsed: false,
+          sidebarStartsOpen: true,
+        } as const);
   return (
     <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>
       <body>

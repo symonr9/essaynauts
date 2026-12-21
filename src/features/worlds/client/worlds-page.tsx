@@ -3,8 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { type DiscoveryPage, type Status, STATUSES, statusLabel } from "@/features/library/shared/library";
-import { Button, Field, Message } from "@/ui/controls";
+import { iconFor } from "@/app/shell/destinations";
+import { Field, Message } from "@/ui/controls";
+import { FilterBar } from "@/ui/filter-bar";
+import { Icon } from "@/ui/icon";
+import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
+import { IconSwitch } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { climateLabel, describePlanet } from "../shared/planet";
@@ -36,27 +41,30 @@ export function WorldsPage() {
   const [shown, setShown] = useKept<Filters>("worlds:shown", START);
   const [filters, setFilters] = useState(shown);
   const change = (next: Partial<Filters>) => setFilters((current) => ({ ...current, ...next }));
-  const filtered = JSON.stringify(shown) !== JSON.stringify(START);
+  // Sort is a switch beside Filters, so clearing leaves it alone and it never counts as a filter.
+  const filtered = shown.q !== START.q || shown.status !== START.status || shown.kind !== START.kind;
+  const active = Number(shown.status !== START.status) + Number(shown.kind !== START.kind);
   const query = new URLSearchParams(Object.entries(shown).filter(([, value]) => value));
   return (
     <>
-      <div className="row row-between">
-        <h1>Worlds</h1>
-        <Link className="button" href="/journal">
-          Open the Field Journal
-        </Link>
-      </div>
-      <p className="quiet">Each book is a world. Reading changes it, and writing brings creatures to it.</p>
+      <PageHeader
+        title="Worlds"
+        icon={iconFor("/worlds")}
+        help="worlds"
+        lead="Each book is a world. Reading changes it, and writing brings creatures to it."
+        actions={
+          <Link className="button" href="/journal">
+            <Icon name="journal-book" />
+            Open the Field Journal
+          </Link>
+        }
+      />
       <Unopened />
-      <search>
-        <form
-          className="panel filters"
-          aria-label="Find worlds"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setShown(filters);
-          }}
-        >
+      <FilterBar
+        label="Find worlds"
+        keep="worlds"
+        submitLabel="Show worlds"
+        search={
           <Field label="Title, author or series">
             {(control) => (
               <input
@@ -68,69 +76,57 @@ export function WorldsPage() {
               />
             )}
           </Field>
-          <Field label="Reading status">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.status}
-                onChange={(event) => change({ status: event.target.value as Status | "" })}
-              >
-                <option value="">Any status</option>
-                <Options options={STATUSES} />
-              </select>
-            )}
-          </Field>
-          <Field label="Kind">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.kind}
-                onChange={(event) => change({ kind: event.target.value as WorldKind })}
-              >
-                <Options options={WORLD_KINDS} />
-              </select>
-            )}
-          </Field>
-          <Field label="Sort by">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.sort}
-                onChange={(event) => change({ sort: event.target.value as WorldSort })}
-              >
-                <Options options={WORLD_SORTS} />
-              </select>
-            )}
-          </Field>
-          <div className="row">
-            <Button type="submit" icon="search">
-              Show worlds
-            </Button>
-            {filtered && (
-              <Button
-                onClick={(event) => {
-                  event.currentTarget.form?.querySelector("input")?.focus();
-                  setFilters(START);
-                  setShown(START);
-                }}
-              >
-                Clear filters
-              </Button>
-            )}
-          </div>
-        </form>
-      </search>
-      <div className="row" role="group" aria-label="View">
-        {WORLD_VIEWS.map((option) => (
-          <Button
-            key={option.value}
-            aria-pressed={view === option.value}
-            onClick={() => setView(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
+        }
+        active={active}
+        onSubmit={() => setShown(filters)}
+        onClear={
+          filtered
+            ? () => {
+                const next = { ...START, sort: shown.sort };
+                setFilters(next);
+                setShown(next);
+              }
+            : undefined
+        }
+        end={
+          <>
+            <IconSwitch
+              label="Sort"
+              value={shown.sort}
+              options={WORLD_SORTS}
+              onChange={(sort) => {
+                change({ sort });
+                setShown({ ...shown, sort });
+              }}
+            />
+            <IconSwitch label="View" value={view} options={WORLD_VIEWS} onChange={setView} />
+          </>
+        }
+      >
+        <Field label="Reading status">
+          {(control) => (
+            <select
+              {...control}
+              value={filters.status}
+              onChange={(event) => change({ status: event.target.value as Status | "" })}
+            >
+              <option value="">Any status</option>
+              <Options options={STATUSES} />
+            </select>
+          )}
+        </Field>
+        <Field label="Kind">
+          {(control) => (
+            <select
+              {...control}
+              value={filters.kind}
+              onChange={(event) => change({ kind: event.target.value as WorldKind })}
+            >
+              <Options options={WORLD_KINDS} />
+            </select>
+          )}
+        </Field>
+      </FilterBar>
       <Settling>
         <Paged<WorldPage> path={`/worlds?${query}`} what="worlds">
           {({ worlds }) =>
@@ -139,7 +135,7 @@ export function WorldsPage() {
             ) : (
               <p className="empty quiet">
                 {filtered
-                  ? "No worlds match. Change the search, then choose Show worlds."
+                  ? "No worlds match. Change the search or choose Clear filters."
                   : "Your first world appears when you add a book to your library."}
               </p>
             )

@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
+import { PageHeader } from "@/features/help/client/page-header";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import { type Resource, useResource } from "@/ui/use-resource";
@@ -80,15 +82,17 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
           onSave={(name) => change({ name }, "Subject renamed. Its links are unchanged.")}
         />
       ) : (
-        <div className="row row-between">
-          <h1 ref={heading} tabIndex={-1}>
-            {subject.name}
-          </h1>
-          <div className="row">
-            <Button onClick={() => setRenaming(true)}>Rename</Button>
-            <Button onClick={() => setDeleting(true)}>Delete</Button>
-          </div>
-        </div>
+        <PageHeader
+          title={subject.name}
+          icon={iconFor("/subjects")}
+          headingRef={heading}
+          actions={
+            <>
+              <Button onClick={() => setRenaming(true)}>Rename</Button>
+              <Button onClick={() => setDeleting(true)}>Delete</Button>
+            </>
+          }
+        />
       )}
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}

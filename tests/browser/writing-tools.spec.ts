@@ -2,16 +2,14 @@ import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { changeSettings, expect, openReady, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved on this device", { exact: true })).toBeVisible();
 const source = (page: Page) => page.getByLabel("Essay text in Markdown");
 
 async function download(page: Page) {
-  const [file] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("button", { name: "Download", exact: true }).click(),
-  ]);
+  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
   return { name: file.suggestedFilename(), bytes: fs.readFileSync(await file.path()) };
 }
 
@@ -49,7 +47,7 @@ test("ED-01 and ED-08: a Quote stays linked after a restart, and a renamed one c
   await expect(body(page).locator("blockquote")).toContainText("I left the gate open.");
   await expect(linked).toContainText("Matches its source");
 
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   const text = await source(page).inputValue();
   expect(text).toContain("[^orchard]");
   await source(page).fill(text.replaceAll("[^orchard]", "[^vale]"));
@@ -95,11 +93,11 @@ test("FILE-01 and FILE-03: an attached image keeps its description and opens fro
   await page.reload();
   await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
   // Moving an image inside the essay uses the same paste path as a web page.
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   await source(page).press("Control+End");
   await page.keyboard.type("\n\n<aside>kept</aside>");
   await saved(page);
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await expect(body(page).locator("[data-raw]")).toHaveText("<aside>kept</aside>");
   // The Windows build of this test browser returns an empty clipboard, even for plain text.
   if (browserName !== "webkit") {
@@ -190,12 +188,12 @@ test("ED-03 and AUTO-06: formatting works from the toolbar, a selection and the 
 test("O-04: the editor and essay list fit a narrow window in both themes", async ({ server, page }, info) => {
   await openReady(server, page, "/essays/new");
   await page.getByLabel("Essay title").fill("What we owe the people who wait");
-  await page.getByRole("button", { name: "Edit Markdown" }).click();
+  await essayOption(page, "Edit Markdown");
   await source(page).fill(
     "Waiting.[^1]\n\n| Action | Question |\n| --- | --- |\n| Waiting | For whom? |\n\n[^1]: Who?",
   );
   await saved(page);
-  await page.getByRole("button", { name: "Edit visually" }).click();
+  await essayOption(page, "Edit visually");
   await saved(page);
   const editor = page.url();
   for (const theme of ["night", "day"]) {

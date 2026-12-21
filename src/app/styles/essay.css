@@ -1,0 +1,183 @@
+/* The essay workspace: header, toolbar, text and sidebar. */
+@layer features {
+  .essay-layout {
+    /* The essay's width when it has the page to itself. */
+    --essay-width: 50rem;
+    display: grid;
+    gap: var(--gap-3) var(--gap-5);
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    &[data-sidebar] {
+      grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    }
+  }
+
+  /* The header spans the sidebar too, so its last button sits at the sidebar's corner either way. */
+  .essay-bars {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    z-index: 2;
+    /* The toolbar row is empty above the sidebar. Let the sidebar show and take clicks there. */
+    pointer-events: none;
+    & > * {
+      pointer-events: auto;
+    }
+    & > .toolbar {
+      grid-column: 1;
+    }
+  }
+  /* A short window needs its height for the text, so both bars scroll away there. */
+  @media (min-height: 32rem) {
+    .essay-bars {
+      position: sticky;
+      inset-block-start: 0;
+    }
+  }
+  /* Anything focused or found below the bars stops clear of them. */
+  .essay-main *,
+  .essay-sidebar * {
+    scroll-margin-block-start: var(--essay-bars, 0px);
+  }
+  .essay-header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2) var(--gap-3);
+    min-inline-size: 0;
+    padding-block: var(--gap-2);
+    border-block-end: 1px solid var(--line);
+    background: var(--page);
+  }
+  .essay-title {
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+    padding: var(--gap-1) var(--gap-2);
+    border: 0;
+    border-radius: var(--round-control);
+    background: transparent;
+    font-size: var(--text-title);
+    text-overflow: ellipsis;
+    &::placeholder {
+      color: var(--quiet);
+      opacity: 1;
+    }
+  }
+  .essay-header .save-status {
+    flex: none;
+    white-space: nowrap;
+  }
+  .essay-actions {
+    flex: none;
+    gap: var(--gap-1);
+    margin-inline-start: auto;
+  }
+
+  /* Small art on its own night sky, so its colors read the same in both themes. */
+  .essay-pill {
+    flex: none;
+    gap: var(--gap-1);
+    padding-inline: var(--gap-2);
+    border-radius: 999px;
+    background: #11101a;
+    color: #e9e6f5;
+    font-size: var(--text-small);
+    &:hover {
+      background: #22203a;
+    }
+    & :is(.art, .art-missing) {
+      inline-size: 1.75rem;
+      block-size: 1.75rem;
+    }
+    & .art-missing {
+      border-width: 1px;
+    }
+  }
+
+  .essay-main {
+    grid-column: 1;
+  }
+  .essay-back {
+    grid-column: 1;
+  }
+  /* Without the sidebar, the text sits in the middle at a comfortable width. */
+  .essay-layout:not([data-sidebar]) :is(.essay-main, .essay-bars > .toolbar, .essay-back) {
+    justify-self: center;
+    inline-size: min(100%, var(--essay-width));
+  }
+  .essay-paper {
+    display: grid;
+    gap: var(--gap-4);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .essay-prompt summary {
+    display: flex;
+    gap: var(--gap-2);
+    padding-block: var(--gap-1);
+    cursor: pointer;
+    & .clamp {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+      color: var(--quiet);
+    }
+  }
+  .essay-prompt details[open] > summary {
+    margin-block-end: var(--gap-2);
+  }
+
+  /*
+   * The sidebar stays beside the writing position under the header, and scrolls on its own.
+   * It leaves room for the page's bottom padding, so the end of the page never pushes it under the header.
+   */
+  .essay-sidebar {
+    position: sticky;
+    inset-block-start: var(--essay-header, 0px);
+    max-block-size: calc(100dvh - var(--essay-header, 0px) - var(--gap-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  /* Stays in view beside whichever card was used. */
+  .sidebar-notice {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+  .essay-sidebar :is(.essay-books, .essay-links)[open] > summary {
+    margin-block-end: var(--gap-2);
+  }
+  .essay-books .sky {
+    padding: 0;
+  }
+
+  .narrow-only {
+    display: none;
+  }
+  @media (max-width: 70rem) {
+    .narrow-only {
+      display: inline-flex;
+    }
+    .essay-layout[data-sidebar] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .essay-sidebar {
+      position: static;
+      max-block-size: none;
+      overflow-y: visible;
+    }
+  }
+  /* Below this the title has its own line, so the actions never squeeze it. */
+  @media (max-width: 56rem) {
+    .essay-header {
+      flex-wrap: wrap;
+    }
+    .essay-title {
+      flex-basis: 100%;
+    }
+    .essay-actions {
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+  }
+}

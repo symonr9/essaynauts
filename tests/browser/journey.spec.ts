@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, test } from "./support/app";
+import { essayOption } from "./support/essay";
 
 /** The steps and expected words come from docs/phase-1/examples.md, written before the application. */
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
@@ -128,10 +129,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   });
 
   await test.step("exports the same words, structure and source", async () => {
-    const [file] = await Promise.all([
-      page.waitForEvent("download"),
-      page.getByRole("button", { name: "Download", exact: true }).click(),
-    ]);
+    const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
     const markdown = fs.readFileSync(await file.path(), "utf8");
     expect(markdown).toContain("# Trust");
     expect(markdown).toContain("Leaving the gate open proves trust.");
@@ -144,7 +142,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await openBook();
     await page.getByRole("link", { name: "Start an essay" }).click();
     const side = page.getByRole("complementary", { name: "Writing sidebar" });
-    await page.getByRole("button", { name: "Edit Markdown" }).click();
+    await essayOption(page, "Edit Markdown");
     const source = page.getByLabel("Essay text in Markdown");
     await source.fill("gate ".repeat(499));
     await saved(page);
@@ -177,7 +175,11 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("heading", { level: 1, name: creature })).toBeVisible();
     await expect(page.getByLabel("What you noticed")).toHaveValue("It waits by the gate.");
     await page.goto(server.url + essay);
-    await expect(page.locator(".essay-creature").first()).toContainText(creature);
+    // The header names the essay's creature.
+    const named = new RegExp(`Fauna: ${creature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+    await expect(page.getByRole("button", { name: /^Open This essay\. Books: / })).toHaveAccessibleName(
+      named,
+    );
     await page.goto(`${server.url}/journal`);
     await expect(page.locator(".specimen-card")).toHaveCount(3);
     await page.goto(`${server.url}/worlds`);

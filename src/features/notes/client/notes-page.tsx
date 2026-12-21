@@ -2,18 +2,21 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
 import { newKey } from "@/features/connections/client/reflections";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { FilterBar } from "@/ui/filter-bar";
+import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged } from "@/ui/paged";
+import { IconSwitch, type SwitchOption } from "@/ui/switch";
 import { forgetDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
 import type { Resource } from "@/ui/use-resource";
 import {
   kindLabel,
   KINDS,
-  NOTE_SORTS,
   type NoteKind,
   type NotePage,
   type NoteSort,
@@ -28,12 +31,16 @@ export function NotesPage() {
   const [view, setView] = useKept<View>("notes:view", "all");
   return (
     <>
-      <div className="row row-between">
-        <h1>Notes</h1>
-        <Link className="button" data-kind="primary" href="/notes/new">
-          New Note
-        </Link>
-      </div>
+      <PageHeader
+        title="Notes"
+        icon={iconFor("/notes")}
+        help="notes"
+        actions={
+          <Link className="button" data-kind="primary" href="/notes/new">
+            New Note
+          </Link>
+        }
+      />
       <Tabs
         label="Notes"
         value={view}
@@ -54,20 +61,45 @@ export function NotesPage() {
 
 const START = { q: "", kind: "" as NoteKind | "", tag: "", sort: "recent" as NoteSort };
 
+const SORT_OPTIONS = [
+  { value: "recent", label: "Recently changed", icon: "clock" },
+  { value: "oldest", label: "Oldest first", icon: "oldest" },
+] as const satisfies readonly SwitchOption<NoteSort>[];
+
+type Layout = "grid" | "rows";
+const LAYOUTS = [
+  { value: "grid", label: "Grid", icon: "grid" },
+  { value: "rows", label: "List", icon: "rows" },
+] as const satisfies readonly SwitchOption<Layout>[];
+
 function AllNotes() {
   const [shown, setShown] = useKept("notes", START);
+  const [layout, setLayout] = useKept<Layout>("notes:layout", "grid");
   const [filters, setFilters] = useState(shown);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
+  const active = [shown.kind, shown.tag].filter(Boolean).length;
+  const filtered = Boolean(shown.q) || active > 0;
+  const sortBy = (sort: NoteSort) => {
+    change({ sort });
+    setShown({ ...shown, sort });
+  };
   return (
     <>
-      <search>
-        <form
-          className="filters"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setShown(filters);
-          }}
-        >
+      <FilterBar
+        label="Find Notes"
+        keep="notes"
+        active={active}
+        onSubmit={() => setShown(filters)}
+        onClear={
+          filtered
+            ? () => {
+                const cleared = { ...START, sort: shown.sort };
+                setFilters(cleared);
+                setShown(cleared);
+              }
+            : undefined
+        }
+        search={
           <Field label="Find words or a source">
             {(control) => (
               <input
@@ -79,49 +111,36 @@ function AllNotes() {
               />
             )}
           </Field>
-          <Field label="Kind">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.kind}
-                onChange={(event) => change({ kind: event.target.value as NoteKind | "" })}
-              >
-                <option value="">Any kind</option>
-                {KINDS.map((kind) => (
-                  <option key={kind.value} value={kind.value}>
-                    {kind.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
-          <Field label="Sort by">
-            {(control) => (
-              <select
-                {...control}
-                value={filters.sort}
-                onChange={(event) => change({ sort: event.target.value as NoteSort })}
-              >
-                {NOTE_SORTS.map((sort) => (
-                  <option key={sort.value} value={sort.value}>
-                    {sort.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <div className="row">
-            <Button type="submit" icon="search">
-              Show Notes
-            </Button>
-          </div>
-        </form>
-      </search>
+        }
+        end={
+          <>
+            <IconSwitch label="Sort" value={shown.sort} options={SORT_OPTIONS} onChange={sortBy} />
+            <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+          </>
+        }
+      >
+        <Field label="Kind">
+          {(control) => (
+            <select
+              {...control}
+              value={filters.kind}
+              onChange={(event) => change({ kind: event.target.value as NoteKind | "" })}
+            >
+              <option value="">Any kind</option>
+              {KINDS.map((kind) => (
+                <option key={kind.value} value={kind.value}>
+                  {kind.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
+      </FilterBar>
       <Paged<NotePage> path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
         {({ notes }) =>
           notes.length ? (
-            <ul className="grid">
+            <ul className={layout === "grid" ? "grid" : "list-rows"} aria-label="Notes">
               {notes.map((note) => (
                 <li key={note.id}>
                   <NoteCard note={note} />
@@ -130,8 +149,8 @@ function AllNotes() {
             </ul>
           ) : (
             <p className="empty quiet">
-              {shown.q || shown.kind || shown.tag
-                ? "No Notes match. Change the search, then choose Show Notes."
+              {filtered
+                ? "No Notes match. Change the search or filters, or choose Clear filters."
                 : "Save a thought, a Quote, a memory or a link. They will appear here."}
             </p>
           )
@@ -146,14 +165,20 @@ function AllQuotes() {
   const [search, setSearch] = useState(query);
   return (
     <>
-      <search>
-        <form
-          className="filters"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setQuery(search);
-          }}
-        >
+      <FilterBar
+        label="Find Quotes"
+        keep="quotes"
+        active={0}
+        onSubmit={() => setQuery(search)}
+        onClear={
+          query
+            ? () => {
+                setSearch("");
+                setQuery("");
+              }
+            : undefined
+        }
+        search={
           <Field label="Find words in your Quotes">
             {(control) => (
               <input
@@ -165,13 +190,8 @@ function AllQuotes() {
               />
             )}
           </Field>
-          <div className="row">
-            <Button type="submit" icon="search">
-              Show Quotes
-            </Button>
-          </div>
-        </form>
-      </search>
+        }
+      />
       <p className="small quiet">Every Quote and highlight appears once, newest first.</p>
       <Paged<QuotePage> path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
         {({ quotes }) =>
