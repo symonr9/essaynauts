@@ -212,7 +212,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "To find a book's artifact, save a reflection that uses a Quote from it. Each book has one.",
-          "To see a celestial event, complete an essay about two or more books. Each essay finds one, and each pair of books has its own. Artifacts and events stay when you delete the writing they came from.",
+          "To see a celestial event, complete an essay about two or more books. Each essay finds at most one, and each pair of books gives one. Artifacts and events stay when you delete the writing they came from.",
         ],
       },
     ],

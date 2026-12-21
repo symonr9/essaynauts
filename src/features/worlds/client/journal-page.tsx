@@ -270,7 +270,7 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
       <div className="journal-book" data-pages="1">
         {ribbon}
         <div className="journal-leaf journal-invite">
-          <p className="serif">Your journal is waiting for its first entry.</p>
+          <p className="serif">Your first plant or creature is still out there.</p>
           <p>
             Start a book to find your first plant. Reach the minimum length in an essay, then choose Unlock
             Fauna to find its creature.
