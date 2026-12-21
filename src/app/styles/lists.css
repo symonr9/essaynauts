@@ -58,3 +58,9 @@
     }
   }
 }
+
+/* The question scrolls its own list, so its buttons stay in reach. */
+.trash-fauna {
+  max-block-size: 40vh;
+  overflow-y: auto;
+}

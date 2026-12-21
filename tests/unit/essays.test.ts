@@ -428,4 +428,39 @@ describe("TRASH-01 and TRASH-02", () => {
     }
     expect((await open(ids[2]!)).unlocked).toBe(true);
   });
+
+  it("TRASH-04: empties every page of Trash and leaves what arrived later", async () => {
+    const ids: string[] = [];
+    for (let index = 0; index < 105; index++) ids.push((await create({ title: `T${index}` })).id);
+    const [later, untouched] = [await create(), await create()];
+    const [kept, dropped] = [ids[0]!, ids[1]!];
+    for (const id of [kept, dropped]) await save(id, 1, words(500), { action: "unlock" });
+    for (const id of ids) await browse("POST", `/essays/${id}/move/trash`);
+    const asked = (await browse("GET", "/trash/essays")).body;
+    expect(asked).toEqual({ at: expect.any(String), total: 105, fauna: expect.any(Array) });
+    expect(asked.fauna.map((item: { id: string }) => item.id).sort()).toEqual([kept, dropped].sort());
+    clock.advance(1000);
+    await browse("POST", `/essays/${later.id}/move/trash`);
+
+    const empty = () => browse("POST", "/trash/essays/empty", { before: asked.at, removeFauna: [dropped] });
+    app.faults.abortWrites = true;
+    expect((await empty()).status).toBe(507);
+    app.faults.abortWrites = false;
+    expect((await browse("GET", "/trash/essays")).body.total).toBe(106);
+    const first = (await empty()).body;
+    expect(first).toMatchObject({ left: 5, creatures: expect.any(Array), pendingImages: 0 });
+    expect(first.removed).toHaveLength(100);
+    expect((await empty()).body).toMatchObject({ left: 0 });
+    expect((await browse("GET", "/essays?view=trash")).body.essays).toMatchObject([{ id: later.id }]);
+    expect((await open(untouched.id)).id).toBe(untouched.id);
+    // The found creature stays without its essay. The ones nobody found go.
+    expect(
+      app.db
+        .select()
+        .from(creature)
+        .all()
+        .filter((row) => row.essayId === null),
+    ).toHaveLength(1);
+    expect((await browse("POST", "/trash/essays/empty", { before: "x" })).status).toBe(400);
+  });
 });

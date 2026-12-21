@@ -1,6 +1,7 @@
 import "server-only";
 import { AppError } from "@/server/errors";
 import { route } from "@/server/http/api";
+import { emptyTrashInput } from "@/server/trash";
 import {
   highlightChange,
   highlightInput,
@@ -14,8 +15,10 @@ import {
   addHighlight,
   changeHighlight,
   changeNote,
+  countNoteTrash,
   createNote,
   deleteNotes,
+  emptyNoteTrash,
   getNote,
   listNotes,
   listQuotes,
@@ -41,6 +44,10 @@ export const noteRoutes = [
   ),
   route("POST /notes", { input: noteInput, maxBytes }, ({ app, input }) => createNote(app, input)),
   route("POST /notes/delete", { input: noteDeleteInput }, ({ app, input }) => deleteNotes(app, input)),
+  route("GET /trash/notes", {}, ({ app }) => countNoteTrash(app)),
+  route("POST /trash/notes/empty", { input: emptyTrashInput }, ({ app, input }) =>
+    emptyNoteTrash(app, input),
+  ),
   route("GET /notes/:id", {}, ({ app, params }) => getNote(app, params.id!)),
   route("PATCH /notes/:id", { input: noteChange, maxBytes }, ({ app, params, input }) =>
     changeNote(app, params.id!, input),

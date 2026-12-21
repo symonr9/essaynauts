@@ -21,8 +21,10 @@ import {
   changeEssay,
   chooseBooks,
   citeQuote,
+  countTrash,
   createEssay,
   deleteEssays,
+  emptyTrash,
   getEssay,
   listEssays,
   type Move,
@@ -32,6 +34,7 @@ import {
 } from "./essays";
 import { attachImage, imageResponse, MAX_IMAGE_BYTES, readImage } from "./images";
 import type { App } from "@/server/platform/app";
+import { emptyTrashInput } from "@/server/trash";
 
 /** The ZIP is built in memory, so bound it well below what would disturb open essays. */
 const MAX_EXPORT_BYTES = 200 * 1024 * 1024;
@@ -114,4 +117,6 @@ export const essayRoutes = [
   ),
   route("GET /images/:name", {}, ({ app, params }) => imageResponse(app, params.name!)),
   route("POST /trash/delete", { input: deleteInput }, ({ app, input }) => deleteEssays(app, input)),
+  route("GET /trash/essays", {}, ({ app }) => countTrash(app)),
+  route("POST /trash/essays/empty", { input: emptyTrashInput }, ({ app, input }) => emptyTrash(app, input)),
 ];

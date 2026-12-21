@@ -21,4 +21,4 @@ Mark missing references as unavailable without exposing trashed text. Before ext
 
 ## Consequences and verification
 
-Trash consumes space. Revisit retention when measured growth warrants it. Bound listing and cleanup work. A failed operation must be retryable without losing independent records. Check [TRASH-01 and TRASH-02](../test-suites/07-files-and-privacy.md), [BW-08](../test-suites/05-book-worlds.md) and [WIKI-04](../test-suites/04-reading-prompts.md).
+Trash consumes space. Revisit retention when measured growth warrants it. Bound listing and cleanup work. A failed operation must be retryable without losing independent records. Emptying removes 100 records a request and leaves alone what reached Trash after the question. Check [TRASH-01, TRASH-02 and TRASH-04](../test-suites/07-files-and-privacy.md), [BW-08](../test-suites/05-book-worlds.md) and [WIKI-04](../test-suites/04-reading-prompts.md).

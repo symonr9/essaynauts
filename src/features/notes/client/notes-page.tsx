@@ -7,6 +7,7 @@ import { newKey } from "@/features/connections/client/reflections";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged } from "@/ui/paged";
@@ -255,13 +256,28 @@ function TrashedNotes() {
       {error && <Message tone="bad">{error}</Message>}
       <Notice>{notice}</Notice>
       <Paged<NotePage> path="/notes?view=trash" what="Notes in Trash">
-        {({ notes }, { reload }: Resource<NotePage>) => (
+        {({ notes }, { reload }: Resource<NotePage>, first) => (
           <>
             {notes.length > 0 ? (
               <div>
-                <Button kind="danger" onClick={() => setRemoving(notes)}>
-                  Delete all {notes.length} shown
-                </Button>
+                <EmptyTrash
+                  kind="notes"
+                  one="Note"
+                  onRemoved={({ removed }) => {
+                    for (const id of removed) forgetDraft(newKey({ kind: "note", id }));
+                  }}
+                  onDone={async (count) => {
+                    setNotice(`${count} ${count === 1 ? "Note was" : "Notes were"} deleted.`);
+                    await first();
+                    focusRow(list.current, 0);
+                  }}
+                >
+                  <p>
+                    This cannot be undone. Essaynauts removes their highlights, earlier wording and tags too.
+                    Essays and reflections keep the words they already copied. Files you downloaded, and
+                    library copies made before an upgrade, are not changed.
+                  </p>
+                </EmptyTrash>
               </div>
             ) : (
               <p className="empty quiet">Trash is empty.</p>

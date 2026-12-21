@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
 import { attachTag, hasTag, tagsOf } from "@/features/library/server/tags";
@@ -23,6 +23,8 @@ import {
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
+import { EMPTY_BATCH, type EmptyTrash } from "@/server/trash";
+import type { Emptied, TrashCount } from "@/ui/empty-trash";
 import { follow, isRange } from "../shared/anchor";
 import {
   describePlace,
@@ -481,4 +483,31 @@ export async function deleteNotes(app: App, input: z.output<typeof noteDeleteInp
   });
   app.library.forget();
   return { removed: input.ids.length };
+}
+
+/** What emptying Trash would remove now. */
+export function countNoteTrash(app: App): TrashCount {
+  const at = app.timestamp();
+  const { total } = app.db
+    .select({ total: count() })
+    .from(note)
+    .where(and(eq(note.ownerId, app.ownerId), lte(note.trashedAt, at)))
+    .get()!;
+  return { at, total, fauna: [] };
+}
+
+/** Remove the next batch of what the reader was asked about. */
+export async function emptyNoteTrash(app: App, input: EmptyTrash): Promise<Emptied> {
+  const inTrash = and(eq(note.ownerId, app.ownerId), lte(note.trashedAt, input.before));
+  const removed = app.db
+    .select({ id: note.id })
+    .from(note)
+    .where(inTrash)
+    .orderBy(asc(note.trashedAt), asc(note.id))
+    .limit(EMPTY_BATCH)
+    .all()
+    .map(({ id }) => id);
+  if (removed.length) await deleteNotes(app, { ids: removed });
+  const left = app.db.select({ total: count() }).from(note).where(inTrash).get()!.total;
+  return { removed, creatures: [], left, pendingImages: 0 };
 }

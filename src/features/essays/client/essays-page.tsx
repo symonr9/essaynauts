@@ -10,6 +10,7 @@ import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { iconFor } from "@/app/shell/destinations";
 import { Button, Confirm, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { Icon, type IconName } from "@/ui/icon";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
@@ -236,6 +237,15 @@ function EssayList({ view }: { view: EssayView }) {
       setError(messageOf(reason));
     }
   };
+  const removed = async (count: number, pendingImages: number, position: number) => {
+    const done = `${count} ${count === 1 ? "essay was" : "essays were"} deleted.`;
+    setNotice(
+      pendingImages
+        ? `${done} Another program is using an image from it. Essaynauts will remove that file at the next start.`
+        : done,
+    );
+    await reload(position);
+  };
   const actions = (essay: EssaySummary): MenuItem[] => {
     const ask = (name: MoveName, more: Partial<MenuItem> = {}): MenuItem => ({
       label: MOVES[name].action,
@@ -332,9 +342,24 @@ function EssayList({ view }: { view: EssayView }) {
             )}
             {view === "trash" && essays.length > 0 && (
               <div>
-                <Button kind="danger" onClick={() => setRemoving(essays)}>
-                  Delete all {essays.length} shown
-                </Button>
+                <EmptyTrash
+                  kind="essays"
+                  one="essay"
+                  onRemoved={({ removed, creatures }) => {
+                    for (const id of creatures) forgetDraft(`journal:${id}`);
+                    for (const id of removed) forgetDraft(newKey({ kind: "essay", id }));
+                  }}
+                  onDone={async (count, pendingImages) => {
+                    setAfter([]);
+                    await removed(count, pendingImages, 0);
+                  }}
+                >
+                  <p>
+                    This cannot be undone. Essaynauts removes their text, recovery copies, links, tags and
+                    images no other essay uses. Linked Notes and subjects stay. Files you downloaded, and
+                    library copies made before an upgrade, are not changed.
+                  </p>
+                </EmptyTrash>
               </div>
             )}
             {/* The same essays in the same order, whichever way they are shown. */}
@@ -395,13 +420,7 @@ function EssayList({ view }: { view: EssayView }) {
         onDone={async (count, pendingImages) => {
           const position = page.data?.essays.findIndex((item) => item.id === removing?.[0]?.id) ?? 0;
           setRemoving(null);
-          const done = `${count} ${count === 1 ? "essay was" : "essays were"} deleted.`;
-          setNotice(
-            pendingImages
-              ? `${done} Another program is using an image from it. Essaynauts will remove that file at the next start.`
-              : done,
-          );
-          await reload(position);
+          await removed(count, pendingImages, position);
         }}
       />
     </>

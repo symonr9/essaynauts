@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, lte, ne, sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { z } from "zod";
@@ -31,6 +31,8 @@ import {
 } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
+import { EMPTY_BATCH, type EmptyTrash, FAUNA_LISTED } from "@/server/trash";
+import type { Emptied, TrashCount } from "@/ui/empty-trash";
 import type { Citation } from "../shared/citations";
 import {
   countWords,
@@ -541,6 +543,45 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
   const pendingImages = await removeUnusedImages(app).catch(() => 1);
   app.library.forget();
   return { removed: input.items.length, pendingImages, creatures: removedCreatures };
+}
+
+/** What emptying Trash would remove now. */
+export function countTrash(app: App): TrashCount {
+  const at = app.timestamp();
+  const row = app.db
+    .select({ total: count() })
+    .from(essay)
+    .where(and(eq(essay.ownerId, app.ownerId), lte(essay.trashedAt, at)))
+    .get()!;
+  const fauna = app.db
+    .select({ id: essay.id, title: essay.title })
+    .from(essay)
+    .innerJoin(creature, eq(creature.essayId, essay.id))
+    .where(and(eq(essay.ownerId, app.ownerId), lte(essay.trashedAt, at), isNotNull(creature.unlockedAt)))
+    .orderBy(asc(essay.trashedAt), asc(essay.id))
+    .limit(FAUNA_LISTED)
+    .all();
+  return { at, total: row.total, fauna };
+}
+
+/** Remove the next batch of what the reader was asked about. */
+export async function emptyTrash(app: App, input: EmptyTrash): Promise<Emptied> {
+  const inTrash = and(eq(essay.ownerId, app.ownerId), lte(essay.trashedAt, input.before));
+  const batch = app.db
+    .select({ id: essay.id })
+    .from(essay)
+    .where(inTrash)
+    .orderBy(asc(essay.trashedAt), asc(essay.id))
+    .limit(EMPTY_BATCH)
+    .all();
+  const removed = batch.map(({ id }) => id);
+  const { pendingImages, creatures } = removed.length
+    ? await deleteEssays(app, {
+        items: removed.map((id) => ({ id, keepCreature: !input.removeFauna.includes(id) })),
+      })
+    : { pendingImages: 0, creatures: [] };
+  const left = app.db.select({ total: count() }).from(essay).where(inTrash).get()!.total;
+  return { removed, creatures, left, pendingImages };
 }
 
 /** "A. Vale, The Orchard Gate, p. 17." Uses only what the reader recorded. */

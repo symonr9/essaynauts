@@ -3,7 +3,7 @@ import type { Book } from "../../src/features/library/shared/library";
 import type { EssayPage } from "../../src/features/essays/shared/essays";
 import { expect, openReady, test } from "./support/app";
 
-// TRASH-03, LIB-07 and UI-03 on the Essays and Worlds lists.
+// TRASH-03, TRASH-04, LIB-07 and UI-03 on the Essays and Worlds lists.
 
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
@@ -102,6 +102,30 @@ test("TRASH-03 and UI-03: the essay menu works by keyboard and an untitled essay
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   expect(await stored(page, "trash")).toEqual([]);
+});
+
+test("TRASH-04: Empty Trash removes every page after one question", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  for (let index = 0; index < 33; index++) {
+    const { id } = await call<{ id: string }>(page, "POST", "/essays", { title: `Essay ${index}` });
+    await call(page, "POST", `/essays/${id}/move/trash`);
+  }
+  await page.goto(`${server.url}/essays`);
+  await page.getByRole("tab", { name: "Trash" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.locator("main .essay-card")).toHaveCount(3);
+  const open = page.getByRole("button", { name: "Empty Trash" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Delete 33 essays forever?" });
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await expect(page.locator("main .essay-card")).toHaveCount(3);
+  await open.click();
+  await dialog.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByText("33 essays were deleted.")).toBeVisible();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+  await expect(page.locator("main :focus")).toHaveCount(1);
 });
 
 test("LIB-07: essays keep search in view and the same order in grid and list", async ({ server, page }) => {
