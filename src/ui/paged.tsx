@@ -85,10 +85,13 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
 }
 
 /** After an item leaves a list, put focus on the item that took its place. */
-export function focusRow(list: HTMLElement | null, position: number): void {
+/** About two seconds, for a list that goes back to its first page before the button that emptied it leaves. */
+export const SLOW_LIST = 120;
+
+export function focusRow(list: HTMLElement | null, position: number, frames?: number): void {
   rescueFocus(() => {
     const rows = list?.querySelectorAll("li") ?? [];
     const row = rows[Math.min(position, rows.length - 1)];
     return row?.querySelector<HTMLElement>("a, button") ?? list;
-  });
+  }, frames);
 }

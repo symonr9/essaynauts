@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
 import { newKey } from "@/features/connections/client/reflections";
-import { forgetDraft, hasDraft } from "@/ui/use-draft";
+import { draftsUnder, forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { iconFor } from "@/app/shell/destinations";
@@ -16,6 +16,7 @@ import { Icon, type IconName } from "@/ui/icon";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Loaded } from "@/ui/loaded";
+import { SLOW_LIST } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { IconSwitch, type SwitchOption } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
@@ -216,13 +217,13 @@ function EssayList({ view }: { view: EssayView }) {
   const [asking, setAsking] = useState<{ essay: EssaySummary; name: MoveName } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Read the list again and move focus to whatever took the removed essay's place. */
-  const reload = async (position: number) => {
+  const reload = async (position: number, frames?: number) => {
     await page.reload();
     rescueFocus(() => {
       const rows = list.current?.querySelectorAll("li") ?? [];
       const row = rows[Math.min(position, rows.length - 1)];
       return row?.querySelector<HTMLElement>("a, button") ?? list.current;
-    });
+    }, frames);
   };
   const move = async (essay: EssaySummary, name: MoveName) => {
     setError(null);
@@ -237,14 +238,14 @@ function EssayList({ view }: { view: EssayView }) {
       setError(messageOf(reason));
     }
   };
-  const removed = async (count: number, pendingImages: number, position: number) => {
+  const removed = async (count: number, pendingImages: number, position: number, frames?: number) => {
     const done = `${count} ${count === 1 ? "essay was" : "essays were"} deleted.`;
     setNotice(
       pendingImages
         ? `${done} Another program is using an image from it. Essaynauts will remove that file at the next start.`
         : done,
     );
-    await reload(position);
+    await reload(position, frames);
   };
   const actions = (essay: EssaySummary): MenuItem[] => {
     const ask = (name: MoveName, more: Partial<MenuItem> = {}): MenuItem => ({
@@ -345,13 +346,14 @@ function EssayList({ view }: { view: EssayView }) {
                 <EmptyTrash
                   kind="essays"
                   one="essay"
+                  drafts={() => draftsUnder(newKey({ kind: "essay", id: "" }))}
                   onRemoved={({ removed, creatures }) => {
                     for (const id of creatures) forgetDraft(`journal:${id}`);
                     for (const id of removed) forgetDraft(newKey({ kind: "essay", id }));
                   }}
                   onDone={async (count, pendingImages) => {
                     setAfter([]);
-                    await removed(count, pendingImages, 0);
+                    await removed(count, pendingImages, 0, SLOW_LIST);
                   }}
                 >
                   <p>

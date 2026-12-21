@@ -78,8 +78,10 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim()) return;
+            // Clear it now, so a sidebar closed and opened before the reply does not offer the same tag again.
+            setName("");
             void change(api("POST", `/tagged/${kind}/${id}`, { name }), `Added ${name.trim()}.`).then(
-              (ok) => ok && setName(""),
+              (ok) => ok || setName(name),
             );
           }}
         >

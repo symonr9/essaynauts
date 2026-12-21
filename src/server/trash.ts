@@ -1,6 +1,10 @@
 import "server-only";
 import { z } from "zod";
 
+/** The records a page holds unsaved text about, from its address. */
+export const draftIds = (query: URLSearchParams) =>
+  (query.get("drafts") ?? "").split(",").filter(Boolean).slice(0, 100);
+
 /** Trash as it was when the reader was asked. What arrived later stays. */
 export const emptyTrashInput = z.strictObject({
   before: z.iso.datetime(),

@@ -437,7 +437,13 @@ describe("TRASH-01 and TRASH-02", () => {
     for (const id of [kept, dropped]) await save(id, 1, words(500), { action: "unlock" });
     for (const id of ids) await browse("POST", `/essays/${id}/move/trash`);
     const asked = (await browse("GET", "/trash/essays")).body;
-    expect(asked).toEqual({ at: expect.any(String), total: 105, fauna: expect.any(Array) });
+    expect(asked).toMatchObject({ total: 105, faunaTotal: 2, hasDraft: false });
+    const withDraft = async (id: string) =>
+      (await browse("GET", `/trash/essays?drafts=x,${id}`)).body.hasDraft;
+    expect([await withDraft(kept), await withDraft(later.id)]).toEqual([true, false]);
+    const creatureOf = (id: string) =>
+      app.db.select().from(creature).where(eq(creature.essayId, id)).get()!.id;
+    const [keptCreature, droppedCreature] = [creatureOf(kept), creatureOf(dropped)];
     expect(asked.fauna.map((item: { id: string }) => item.id).sort()).toEqual([kept, dropped].sort());
     clock.advance(1000);
     await browse("POST", `/essays/${later.id}/move/trash`);
@@ -453,14 +459,12 @@ describe("TRASH-01 and TRASH-02", () => {
     expect((await empty()).body).toMatchObject({ left: 0 });
     expect((await browse("GET", "/essays?view=trash")).body.essays).toMatchObject([{ id: later.id }]);
     expect((await open(untouched.id)).id).toBe(untouched.id);
-    // The found creature stays without its essay. The ones nobody found go.
-    expect(
-      app.db
-        .select()
-        .from(creature)
-        .all()
-        .filter((row) => row.essayId === null),
-    ).toHaveLength(1);
+    // The creature the reader kept stays without its essay. The other goes.
+    expect(first.creatures).toContain(droppedCreature);
+    expect(first.creatures).not.toContain(keptCreature);
+    const left = app.db.select().from(creature).all();
+    expect(left.filter((row) => row.essayId === null).map((row) => row.id)).toEqual([keptCreature]);
+    expect(left.map((row) => row.id)).not.toContain(droppedCreature);
     expect((await browse("POST", "/trash/essays/empty", { before: "x" })).status).toBe(400);
   });
 });

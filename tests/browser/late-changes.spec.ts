@@ -86,3 +86,18 @@ test("CHAL-01: words selected a moment before the press still become the claim",
   });
   await expect(page.getByLabel("The claim (required)")).toHaveValue("Leaving the gate open proves trust.");
 });
+
+test("CHAL-01: a newer selection replaces one the editor already knew", async ({ server, page }) => {
+  await openReady(server, page, "/essays/new");
+  await page.waitForURL(/essays\/(?!new)/);
+  await page.getByRole("textbox", { name: "Essay text" }).click();
+  await page.keyboard.type("Leaving the gate open proves trust.");
+  await page.keyboard.press("Home");
+  for (let index = 0; index < "Leaving".length; index++) await page.keyboard.press("Shift+ArrowRight");
+  await page.evaluate(() => {
+    const words = document.querySelector(".essay-text p")!.firstChild!;
+    getSelection()!.setBaseAndExtent(words, 8, words, 21);
+    document.querySelector<HTMLElement>('.essay-header [aria-label="Challenge my thinking"]')!.click();
+  });
+  await expect(page.getByLabel("The claim (required)")).toHaveValue("the gate open");
+});

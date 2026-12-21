@@ -44,6 +44,10 @@ function watch() {
 /** Some earlier text for this form is waiting in the tab. */
 export const hasDraft = (key: string) => drafts.has(key);
 
+/** The rest of each waiting draft's key after this start, such as the IDs behind "reflection:new:essay:". */
+export const draftsUnder = (start: string): string[] =>
+  [...drafts.keys()].filter((key) => key.startsWith(start)).map((key) => key.slice(start.length));
+
 /** Let go of text whose record was deleted, because no screen can show it again. */
 export function forgetDraft(key: string): void {
   drafts.delete(key);

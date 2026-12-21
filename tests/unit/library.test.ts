@@ -497,6 +497,23 @@ describe("TRASH-01 Notes", () => {
     expect(after.citations[0]).toMatchObject({ text: "Unique marker words" });
     expect((await ok("GET", `/books/${item.id}`)).title).toBe("The Orchard Gate");
   });
+
+  it("TRASH-04: empties the Notes Trash and leaves what arrived later", async () => {
+    const add = async () => (await ok("POST", "/notes", { kind: "thought", text: "Gate" })).id as string;
+    const [old, late, kept] = [await add(), await add(), await add()];
+    await ok("POST", `/notes/${old}/trash`);
+    const asked = await ok("GET", `/trash/notes?drafts=${old}`);
+    expect(asked).toMatchObject({ total: 1, fauna: [], hasDraft: true });
+    expect((await ok("GET", `/trash/notes?drafts=${kept}`)).hasDraft).toBe(false);
+    app.testClock.advance(1000);
+    await ok("POST", `/notes/${late}/trash`);
+    expect(await ok("POST", "/trash/notes/empty", { before: asked.at })).toMatchObject({
+      removed: [old],
+      left: 0,
+    });
+    expect((await ok("GET", "/trash/notes")).total).toBe(1);
+    expect((await ok("GET", `/notes/${kept}`)).id).toBe(kept);
+  });
 });
 
 describe("E01 scoped exact search", () => {

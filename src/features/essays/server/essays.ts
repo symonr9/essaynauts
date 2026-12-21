@@ -63,6 +63,8 @@ type Row = typeof essay.$inferSelect;
 
 const PAGE_SIZE = 30;
 const POINT_EVERY_MS = 5 * 60_000;
+/** Far above any essay that can be saved. A damaged or altered point must not unpack without end. */
+const MAX_POINT_BYTES = 32 * 1024 * 1024;
 const POINT_KEEP_MS = 24 * 60 * 60_000;
 
 const hashOf = (title: string, content: string) =>
@@ -141,7 +143,9 @@ function latestFallback(app: App, essayId: string) {
     .all();
   for (const point of points) {
     try {
-      const document = parse(gunzipSync(point.content).toString("utf8"));
+      const document = parse(
+        gunzipSync(point.content, { maxOutputLength: MAX_POINT_BYTES }).toString("utf8"),
+      );
       if (document) return { document, at: point.createdAt };
     } catch {
       // An unreadable point is skipped. An older one may still open.
@@ -546,22 +550,32 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
 }
 
 /** What emptying Trash would remove now. */
-export function countTrash(app: App): TrashCount {
+export function countTrash(app: App, drafts: string[] = []): TrashCount {
   const at = app.timestamp();
-  const row = app.db
-    .select({ total: count() })
-    .from(essay)
-    .where(and(eq(essay.ownerId, app.ownerId), lte(essay.trashedAt, at)))
-    .get()!;
+  const inTrash = and(eq(essay.ownerId, app.ownerId), lte(essay.trashedAt, at));
+  const total = (where = inTrash) => app.db.select({ total: count() }).from(essay).where(where).get()!.total;
+  const found = and(inTrash, isNotNull(creature.unlockedAt));
   const fauna = app.db
     .select({ id: essay.id, title: essay.title })
     .from(essay)
     .innerJoin(creature, eq(creature.essayId, essay.id))
-    .where(and(eq(essay.ownerId, app.ownerId), lte(essay.trashedAt, at), isNotNull(creature.unlockedAt)))
+    .where(found)
     .orderBy(asc(essay.trashedAt), asc(essay.id))
     .limit(FAUNA_LISTED)
     .all();
-  return { at, total: row.total, fauna };
+  const faunaTotal = app.db
+    .select({ total: count() })
+    .from(essay)
+    .innerJoin(creature, eq(creature.essayId, essay.id))
+    .where(found)
+    .get()!.total;
+  return {
+    at,
+    total: total(),
+    fauna,
+    faunaTotal,
+    hasDraft: total(and(inTrash, inArray(essay.id, drafts))) > 0,
+  };
 }
 
 /** Remove the next batch of what the reader was asked about. */

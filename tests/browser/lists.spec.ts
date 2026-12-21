@@ -128,6 +128,43 @@ test("TRASH-04: Empty Trash removes every page after one question", async ({ ser
   await expect(page.locator("main :focus")).toHaveCount(1);
 });
 
+test("TRASH-04: a stopped Empty Trash updates the list, counts on retry and names an unsaved reflection", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const ids: string[] = [];
+  for (let index = 0; index < 101; index++) {
+    ids.push((await call<{ id: string }>(page, "POST", "/essays", { title: `Essay ${index}` })).id);
+  }
+  // The draft lives in this tab, so every move from here stays inside the app.
+  await page.goto(`${server.url}/essays/${ids[0]}`);
+  await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+  await page.getByLabel("The claim (required)").fill("An unsaved claim.");
+  for (const id of ids) await call(page, "POST", `/essays/${id}/move/trash`);
+  await page.getByRole("link", { name: "All essays" }).click();
+  await page.getByRole("tab", { name: "Trash" }).click();
+  let posts = 0;
+  await page.route("**/api/trash/essays/empty", (route) =>
+    ++posts === 2
+      ? route.fulfill({ status: 500, json: { error: { code: "x", message: "It stopped." } } })
+      : route.continue(),
+  );
+  await page.getByRole("button", { name: "Empty Trash" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Delete 101 essays forever?");
+  await expect(dialog).toContainText("A reflection you began on one of these was not saved.");
+  await dialog.getByRole("button", { name: "Delete forever" }).click();
+  await expect(dialog).toContainText("100 essays were deleted before it stopped.");
+  await expect(dialog).toContainText("Delete 1 essay forever?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("main .essay-card")).toHaveCount(1);
+  await page.getByRole("button", { name: "Empty Trash" }).click();
+  await dialog.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByText("1 essay was deleted.")).toBeVisible();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+});
+
 test("LIB-07: essays keep search in view and the same order in grid and list", async ({ server, page }) => {
   await writeEssays(server, page, ["Bell", "Ash", "Cove"]);
   await page.goto(`${server.url}/essays`);

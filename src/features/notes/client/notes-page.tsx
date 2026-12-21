@@ -10,9 +10,9 @@ import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { PageHeader } from "@/features/help/client/page-header";
-import { focusRow, Paged } from "@/ui/paged";
+import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
 import { IconSwitch, type SwitchOption } from "@/ui/switch";
-import { forgetDraft } from "@/ui/use-draft";
+import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
 import type { Resource } from "@/ui/use-resource";
 import {
@@ -263,13 +263,14 @@ function TrashedNotes() {
                 <EmptyTrash
                   kind="notes"
                   one="Note"
+                  drafts={() => draftsUnder(newKey({ kind: "note", id: "" }))}
                   onRemoved={({ removed }) => {
                     for (const id of removed) forgetDraft(newKey({ kind: "note", id }));
                   }}
                   onDone={async (count) => {
                     setNotice(`${count} ${count === 1 ? "Note was" : "Notes were"} deleted.`);
                     await first();
-                    focusRow(list.current, 0);
+                    focusRow(list.current, 0, SLOW_LIST);
                   }}
                 >
                   <p>

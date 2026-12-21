@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
 import { attachTag, hasTag, tagsOf } from "@/features/library/server/tags";
@@ -486,14 +486,12 @@ export async function deleteNotes(app: App, input: z.output<typeof noteDeleteInp
 }
 
 /** What emptying Trash would remove now. */
-export function countNoteTrash(app: App): TrashCount {
+export function countNoteTrash(app: App, drafts: string[] = []): TrashCount {
   const at = app.timestamp();
-  const { total } = app.db
-    .select({ total: count() })
-    .from(note)
-    .where(and(eq(note.ownerId, app.ownerId), lte(note.trashedAt, at)))
-    .get()!;
-  return { at, total, fauna: [] };
+  const inTrash = and(eq(note.ownerId, app.ownerId), lte(note.trashedAt, at));
+  const total = (where = inTrash) => app.db.select({ total: count() }).from(note).where(where).get()!.total;
+  const hasDraft = total(and(inTrash, inArray(note.id, drafts))) > 0;
+  return { at, total: total(), fauna: [], faunaTotal: 0, hasDraft };
 }
 
 /** Remove the next batch of what the reader was asked about. */

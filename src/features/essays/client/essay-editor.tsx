@@ -3,6 +3,7 @@
 import type { TextBlock } from "@/features/words/shared/repetition";
 import { cleanWord } from "@/features/words/shared/words";
 import { Selection, TextSelection } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -642,11 +643,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       const { doc, selection } = editor.state;
       const words = (from: number, to: number) =>
         doc.textBetween(from, to, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : ""));
-      if (selection.empty) {
-        const late = lateSelection(editor);
-        return late ? asClaim(words(late.from, late.to)) : "";
+      // Selected table cells are several ranges, which only the editor knows.
+      if (!(selection instanceof CellSelection)) {
+        const shown = shownSelection(editor);
+        if (shown) return asClaim(words(shown.from, shown.to));
       }
-      // Selected table cells are several ranges.
       return asClaim(selection.ranges.map(({ $from, $to }) => words($from.pos, $to.pos)).join("\n"));
     },
     blocks: () => {
@@ -1061,9 +1062,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
  * What the page shows as selected when the editor has not heard of it. Browsers report a selection a moment later, so a
  * quick press can come first.
  */
-function lateSelection({ view }: Editor): { from: number; to: number } | null {
+function shownSelection({ view }: Editor): { from: number; to: number } | null {
   const { anchorNode, anchorOffset, focusNode, focusOffset, isCollapsed } = getSelection() ?? {};
-  if (isCollapsed !== false || !anchorNode || !focusNode) return null;
+  if (isCollapsed === undefined || !anchorNode || !focusNode) return null;
   if (!view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return null;
   const ends = [view.posAtDOM(anchorNode, anchorOffset!), view.posAtDOM(focusNode, focusOffset!)];
   return { from: Math.min(...ends), to: Math.max(...ends) };
