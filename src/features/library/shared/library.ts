@@ -95,7 +95,7 @@ export const bookChange = z.strictObject({
   seriesPlace: z.number().min(0).max(999).nullable().optional(),
   description: optional(5000).optional(),
   reflection: optional(50_000).optional(),
-  preferredEditionId: z.string().max(64).optional(),
+  preferredEditionId: z.string().min(1).max(64).optional(),
 });
 
 export interface Edition {

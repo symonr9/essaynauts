@@ -21,8 +21,9 @@ export class LibraryError extends Error {
     message: string,
     /** File name inside the profile's recovery directory. Never an absolute path. */
     readonly recoveryCopy?: string,
+    cause?: unknown,
   ) {
-    super(message);
+    super(message, { cause });
     this.name = "LibraryError";
   }
 }
@@ -154,7 +155,8 @@ function upgrade(sqlite: Database.Database, location: Location, folder: string):
         if ((sqlite.pragma("foreign_key_check") as unknown[]).length) throw new Error("Broken references");
       })
       .immediate();
-  } catch {
+  } catch (error) {
+    if (["SQLITE_FULL", "ENOSPC"].includes(storageCode(error))) throw error;
     throw new LibraryError(
       "upgrade_failed",
       recoveryCopy
@@ -236,6 +238,8 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
     throw new LibraryError(
       "library_unreadable",
       "Essaynauts could not open this library. It was not replaced. Keep the data folder as it is.",
+      undefined,
+      error,
     );
   }
 }

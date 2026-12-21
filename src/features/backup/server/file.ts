@@ -206,11 +206,14 @@ function checkValues(db: Database.Database, table: string): boolean {
   return !db.prepare(`SELECT 1 FROM main."${table}" WHERE ${wrong.join(" OR ")} LIMIT 1`).get();
 }
 
+/** Far more than Essaynauts makes. */
+const MAX_SHAPES = 1000;
+
 /** The tables and indexes someone wrote. SQLite's own indexes have no text. */
 const shapes = (db: Database.Database) =>
   db
     .prepare(
-      "SELECT type, name, tbl_name AS 'table', sql FROM main.sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL LIMIT 5000",
+      `SELECT lower(type) AS type, name, lower(tbl_name) AS 'table', sql FROM main.sqlite_master WHERE lower(type) IN ('table', 'index') AND sql IS NOT NULL LIMIT ${MAX_SHAPES + 1}`,
     )
     .all() as { type: string; name: string; table: string; sql: string }[];
 
@@ -276,7 +279,9 @@ export async function buildFromBackup(
       .pluck()
       .all() as string[];
     const ours = new Map(shapes(made).map(({ name, sql }) => [name, sql]));
-    for (const { type, name, table, sql } of shapes(source)) {
+    const theirs = shapes(source);
+    if (theirs.length > MAX_SHAPES) throw damaged();
+    for (const { type, name, table, sql } of theirs) {
       // The check below runs any rule a table or index brings, so only rules that Essaynauts wrote may be there.
       if (!tables.includes(table)) continue;
       const isOwn = type === "index" ? ours.get(name) === sql : !/\bcheck\b/i.test(sql);
@@ -358,6 +363,13 @@ export async function buildFromBackup(
     if (code === "SQLITE_FULL" || code === "ENOSPC") throw storageError(error);
     if (error instanceof LibraryError && ["storage_full", "upgrade_no_space"].includes(error.code)) {
       throw storageError({ code: "ENOSPC" });
+    }
+    // Another program can hold a file for a moment. That says nothing about the backup.
+    if (
+      error instanceof LibraryError &&
+      ["EPERM", "EACCES", "EBUSY"].includes(storageCode(error.cause ?? {}))
+    ) {
+      throw storageError(error.cause);
     }
     if (error instanceof LibraryError || code.startsWith("SQLITE_")) throw damaged();
     throw storageError(error);

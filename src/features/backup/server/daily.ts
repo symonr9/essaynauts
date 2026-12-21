@@ -23,6 +23,8 @@ const stored = z.object({
   missing: z.number(),
   /** The last file that held every picture. It stays however old it gets, because newer ones lack something. */
   complete: z.string().nullable().default(null),
+  /** Kept when turned off, so turning it on again in the same folder still protects that file. */
+  isOn: z.boolean().default(true),
 });
 type Stored = z.output<typeof stored>;
 const settingsFile = (app: App) => path.join(app.profile.root, "daily-backup.json");
@@ -32,7 +34,8 @@ const HOUR = 60 * 60_000;
 /** The status to show. An old date is a problem of its own, because a failure cannot always be written down. */
 export function dailyStatus(app: App): DailyStatus | null {
   const status = readStatus(app);
-  if (!status?.lastAt || status.problem) return status;
+  if (!status?.isOn) return null;
+  if (!status.lastAt || status.problem) return status;
   const now = app.clock.now().getTime();
   // After days away, give the first backup time to run before calling it late.
   const isLate = now - Date.parse(status.lastAt) > 48 * HOUR && now - app.openedAt > HOUR;
@@ -51,6 +54,7 @@ function readStatus(app: App): Stored | null {
       problem: "Your daily backup folder is not known. Choose it again.",
       missing: 0,
       complete: null,
+      isOn: true,
     };
   }
 }
@@ -60,7 +64,8 @@ const record = (app: App, status: Stored) => writeDurably(settingsFile(app), JSO
 /** Note how a backup went, unless the reader changed the folder or turned backups off while it ran. */
 function recordResult(app: App, status: Stored): void {
   try {
-    if (readStatus(app)?.folder === status.folder) record(app, status);
+    const now = readStatus(app);
+    if (now?.isOn && now.folder === status.folder) record(app, status);
   } catch {
     // The profile's disk may be full. dailyStatus notices when the last success is too old.
   }
@@ -123,13 +128,16 @@ function checkFolder(app: App, folder: string): string {
 }
 
 export async function chooseDaily(app: App, folder: string | null): Promise<void> {
+  const before = readStatus(app);
   if (folder === null) {
-    fs.rmSync(settingsFile(app), { force: true });
+    if (before?.folder) record(app, { ...before, isOn: false });
+    else fs.rmSync(settingsFile(app), { force: true });
     await app.write((tx) => app.audit(tx, "backup.daily_off", null));
     return;
   }
   const target = checkFolder(app, folder);
-  record(app, { folder: target, lastAt: null, problem: null, missing: 0, complete: null });
+  const complete = before?.folder === target ? before.complete : null;
+  record(app, { folder: target, lastAt: null, problem: null, missing: 0, complete, isOn: true });
   await app.write((tx) => app.audit(tx, "backup.daily_on", null));
   // Make the first one now, so the reader sees whether it works.
   await dailyBackup(app);
@@ -149,7 +157,7 @@ const sum = async (file: string) => {
 /** Make today's backup if there is a folder and today has none yet. Never throws, and records what went wrong. */
 export async function dailyBackup(app: App): Promise<void> {
   const status = readStatus(app);
-  if (!status?.folder) return;
+  if (!status?.folder || !status.isOn) return;
   const now = app.clock.now();
   const today = dayOf(now);
   if (status.lastAt && dayOf(new Date(status.lastAt)) === today) return;
@@ -180,7 +188,9 @@ export async function dailyBackup(app: App): Promise<void> {
             "The copy in your backup folder did not match. It was removed.",
           );
         }
-        renamePatiently(partial, path.join(status.folder, name));
+        // Today's file may be the last that held every picture. Keep it, and save a new one tomorrow.
+        const isKept = missing > 0 && name === complete && fs.existsSync(path.join(status.folder, name));
+        if (!isKept) renamePatiently(partial, path.join(status.folder, name));
         if (!missing) complete = name;
         recordResult(app, { ...status, lastAt: now.toISOString(), problem: null, missing, complete });
       } finally {

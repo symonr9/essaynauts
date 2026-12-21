@@ -5,6 +5,7 @@ import path from "node:path";
 import { dailyBackup, tidyBackups } from "@/features/backup/server/daily";
 import type { CheckedRestore } from "@/features/backup/shared/backup";
 import { getSettings } from "@/features/settings/server/settings";
+import { seed } from "@/server/fixtures/fixtures";
 import { checkIntegrity } from "@/server/db/library";
 import { type App, getStartup, start, type Startup } from "@/server/platform/app";
 import { commitRestore, finishRestore, restoreFolder } from "@/server/platform/swap";
@@ -688,6 +689,10 @@ describe("BACKUP-01 pictures and older backups", () => {
       "a table with its own check",
       "ALTER TABLE outline RENAME TO spare; CREATE TABLE outline (id TEXT PRIMARY KEY, owner_id TEXT, name TEXT, sections TEXT, created_at TEXT, CHECK (length(hex(zeroblob(9))) > 1)); DROP TABLE spare",
     ],
+    [
+      "an index hidden behind many tables",
+      `BEGIN; ${Array.from({ length: 5001 }, (_, at) => `CREATE TABLE extra_${at} (a);`).join("")} CREATE INDEX slow ON book (length(hex(title))); COMMIT`,
+    ],
     ["an index of its own", "CREATE INDEX slow ON book (length(hex(title)))"],
   ])("refuses %s", async (_, change) => {
     const { browse } = await filled();
@@ -703,7 +708,67 @@ describe("BACKUP-01 pictures and older backups", () => {
   });
 });
 
-describe("BACKUP-03 what daily backups keep", () => {
+describe("BACKUP-02 what a sound backup must never trip over", () => {
+  it("restores a library with every kind of record", async () => {
+    const app = open();
+    await seed(app);
+    const browse = browserFor(app);
+    const checked = await browse("POST", "/restore", await backupOf(browse));
+    expect(checked.status).toBe(200);
+    expect(checked.body.backup).toEqual(checked.body.current);
+  });
+
+  it("refuses an index whose kind is spelled another way", async () => {
+    const { browse } = await filled();
+    const file = altered(await backupOf(browse), (db) => {
+      db.exec("CREATE INDEX slow ON book (length(hex(title)))");
+      db.unsafeMode(true);
+      db.pragma("writable_schema = ON");
+      db.exec("UPDATE sqlite_master SET type = 'INDEX', tbl_name = 'BOOK' WHERE name = 'slow'");
+    });
+    expect((await browse("POST", "/restore", file)).body.error.code).toBe("backup_damaged");
+  });
+
+  it("never stores an empty preferred edition", async () => {
+    const { browse, bookId } = await filled();
+    expect((await browse("PATCH", `/books/${bookId}`, { preferredEditionId: "" })).status).toBe(400);
+  });
+
+  it("does not call a backup damaged when another program holds its upgrade copy", async () => {
+    const { browse } = await filled();
+    const bytes = altered(await backupOf(browse), (db) => {
+      db.exec("DROP TABLE wonder");
+      db.exec("DELETE FROM __drizzle_migrations WHERE rowid = (SELECT max(rowid) FROM __drizzle_migrations)");
+    });
+    const real = fs.renameSync;
+    jest.spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(to).includes("before-upgrade-")) throw Object.assign(new Error("held"), { code: "EPERM" });
+      real(from, to);
+    });
+    expect((await browse("POST", "/restore", bytes)).body.error.code).toBe("storage_failed");
+  });
+});
+
+describe("BACKUP-04 what daily backups keep", () => {
+  it.each([
+    ["the folder is chosen again", false],
+    ["daily backups are turned off and on", true],
+  ])("keeps the last whole backup when %s", async (_, off) => {
+    const { app, browse, folder } = await daily();
+    const first = files(folder)[0]!;
+    const whole = sha(fs.readFileSync(path.join(folder, first)));
+    for (const name of fs.readdirSync(app.profile.assets)) fs.rmSync(path.join(app.profile.assets, name));
+    if (off) await browse("PUT", "/backup/daily", { folder: null });
+    const again = await browse("PUT", "/backup/daily", { folder });
+    expect(again.body.daily).toMatchObject({ missing: 1, problem: null });
+    for (let day = 0; day < 9; day++) {
+      app.testClock.advance(DAY);
+      await dailyBackup(app);
+    }
+    expect(files(folder)).toHaveLength(8);
+    expect(sha(fs.readFileSync(path.join(folder, first)))).toBe(whole);
+  });
+
   it("keeps the last backup that held every picture", async () => {
     const { app, folder } = await daily();
     const first = files(folder)[0];

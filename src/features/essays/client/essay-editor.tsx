@@ -56,8 +56,7 @@ import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar } from "./toolbar";
 
 /** Shown while the server waits for every tab to save. */
-const PAUSED =
-  "Essaynauts is closing or restoring a backup. Your text is saved. You can write again when it is back.";
+const PAUSED = "Essaynauts is closing or restoring a backup. You can write again when it is back.";
 
 /** One name per browser tab, so reopening an essay here never looks like a second writer. */
 const TAB = globalThis.crypto?.randomUUID?.() ?? "unnamed-tab";
