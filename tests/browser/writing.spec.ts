@@ -12,7 +12,7 @@ async function startEssay(page: Page, title: string) {
 }
 
 async function downloaded(page: Page) {
-  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
+  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download Markdown")]);
   return { name: file.suggestedFilename(), text: fs.readFileSync(await file.path(), "utf8") };
 }
 

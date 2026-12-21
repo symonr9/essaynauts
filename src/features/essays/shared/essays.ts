@@ -101,6 +101,8 @@ export const deleteInput = z.strictObject({
 });
 
 export const exportInput = z.strictObject({
+  /** Markdown in a ZIP with its images, one web page, or a Word document. */
+  format: z.enum(["markdown", "web", "word"]).default("markdown"),
   title: z.string().max(300),
   document: z.custom<EssayDocument>(isEssayDocument, "This essay could not be prepared."),
 });

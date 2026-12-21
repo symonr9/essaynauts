@@ -1,6 +1,6 @@
 /**
  * Short help for each part of the application, opened from its question mark button.
- * Phase 1 gives each topic one page. Phase 2 adds guided pages without changing the pages that open them.
+ * The first page says what a part is for. Later pages are guides, one task each.
  */
 export interface HelpPage {
   /** Paragraphs, in order. */
@@ -38,6 +38,12 @@ export const HELP_TOPICS = {
         example:
           "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",
       },
+      {
+        body: [
+          "To bring in a Goodreads shelf, first export your library from Goodreads. Then choose Import from Goodreads on the Library page, pick the file and look over the list.",
+          "Mark which books you want and check any that may already be here. Nothing is added until you confirm. You can stop and come back later.",
+        ],
+      },
     ],
   },
   notes: {
@@ -50,6 +56,18 @@ export const HELP_TOPICS = {
         ],
         example:
           "Save a Quote with page 17, then write why it matters in Your thoughts about it. Later, cite it in an essay and the essay keeps those exact words.",
+      },
+      {
+        body: [
+          "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose the book and add the page.",
+          "Write your own thoughts below it. To use only part of a long Quote, open it and highlight those words. The highlight can be cited by itself.",
+        ],
+      },
+      {
+        body: [
+          "To use a Quote in an essay, open the essay and its sidebar. Under Sources, search for a word from the Quote and add it.",
+          "The essay gets the exact words and a reference. If you change those words later, Sources tells you they no longer match.",
+        ],
       },
     ],
   },
@@ -71,10 +89,22 @@ export const HELP_TOPICS = {
       {
         body: [
           "Write in the page and use the toolbar to format. The header shows the title and whether your text is saved. Focus hides the navigation and the sidebar so only the essay is left.",
-          "The sidebar button at the end of the header shows or hides the sidebar, where you find Quotes, look up words and test a claim. The options menu holds Edit Markdown, Preview, Download and Copy.",
+          "The sidebar button at the end of the header shows or hides the sidebar, where you find Quotes, look up words and test a claim. The options menu holds Edit Markdown, Preview, downloads and Copy text.",
         ],
         example:
           "Select a sentence you are unsure of and choose Challenge my thinking. The sidebar opens with that sentence as your claim.",
+      },
+      {
+        body: [
+          "To begin with a structure, go to Essays and choose Type or outline. Pick an outline to see its headings, then start writing. Hints open from the line above the text.",
+          "To save your own, choose Save as outline from the essay's options and leave out any heading you do not want. Only the headings are saved.",
+        ],
+      },
+      {
+        body: [
+          "To make a PDF, choose Download to print from the options menu. Open the file, choose Print in your browser and pick Save as PDF.",
+          "Download for Word gives you a document with Word's own headings and footnotes. Download Markdown gives you plain text, with any images in a ZIP. Each one is a copy, so changes there do not come back to Essaynauts.",
+        ],
       },
     ],
   },
@@ -135,6 +165,12 @@ export const HELP_TOPICS = {
           "Choose the main essay that says most about the subject. Reflections show how your thinking about it has changed, and you can start a challenge from here.",
         ],
         example: "Make a subject called “trust” and link a Quote, an Anecdote and two essays to it.",
+      },
+      {
+        body: [
+          "To follow one idea, type its name under New subject on the Subjects page. Open a Note or essay about it and link it to the subject.",
+          "When you have a few, open the subject and start a challenge. Write the claim, add the Quotes it rests on and save where you stand. Months later, add a new reflection and compare the two.",
+        ],
       },
     ],
   },

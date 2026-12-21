@@ -16,7 +16,7 @@ import {
   saveInput,
   VIEWS,
 } from "../shared/essays";
-import { exportMarkdown } from "../shared/markdown";
+import { asDoc, exportMarkdown } from "../shared/markdown";
 import {
   changeEssay,
   chooseBooks,
@@ -32,7 +32,10 @@ import {
   reportPresence,
   saveEssay,
 } from "./essays";
-import { attachImage, imageResponse, MAX_IMAGE_BYTES, readImage } from "./images";
+import type { Picture } from "./export-parts";
+import { attachImage, imageResponse, MAX_IMAGE_BYTES, pictureSize, readImage, TYPES } from "./images";
+import { webPage } from "./web-page";
+import { WORD_TYPE, wordFile } from "./word";
 import { deleteOutline, listOutlines, saveOutline } from "./outlines";
 import { outlineInput } from "../shared/outlines";
 import type { App } from "@/server/platform/app";
@@ -72,6 +75,37 @@ function exportZip(app: App, title: string, document: EssayDocument): Response {
   });
 }
 
+/** One file to read, print or edit elsewhere. Its pictures are inside it. */
+function exportFile(app: App, format: "web" | "word", title: string, document: EssayDocument): Response {
+  const pictures = new Map<string, Picture>();
+  const names = imageNames(document);
+  let total = 0;
+  for (const name of names) {
+    const bytes = readImage(app, name);
+    const size = bytes && pictureSize(bytes);
+    if (!size) continue;
+    total += bytes.length;
+    if (total > MAX_EXPORT_BYTES) {
+      throw new AppError("too_large", 413, "The images in this essay are too large for one file.");
+    }
+    pictures.set(name, { bytes, type: TYPES[name.split(".").pop() as keyof typeof TYPES], ...size });
+  }
+  const doc = asDoc(document);
+  const [body, type, shown] =
+    format === "word"
+      ? [wordFile(title.trim(), doc, pictures), WORD_TYPE, (name: string) => !name.endsWith(".webp")]
+      : [webPage(title.trim(), doc, pictures), "text/html; charset=utf-8", () => true];
+  const missing = names.filter((name) => !pictures.has(name) || !shown(name)).length;
+  return new Response(body, {
+    headers: {
+      "content-type": type,
+      // The page saves this file. It must never open as a page of Essaynauts itself.
+      "content-disposition": "attachment",
+      "x-missing-images": String(missing),
+    },
+  });
+}
+
 const MOVES = z.enum(["archive", "unarchive", "trash", "restore"]);
 
 export const essayRoutes = [
@@ -89,7 +123,9 @@ export const essayRoutes = [
   ),
   route("POST /essays", { input: createInput }, ({ app, input }) => createEssay(app, input)),
   route("POST /essays/export", { input: exportInput, maxBytes: MAX_ESSAY_BYTES }, ({ app, input }) =>
-    exportZip(app, input.title, input.document),
+    input.format === "markdown"
+      ? exportZip(app, input.title, input.document)
+      : exportFile(app, input.format, input.title, input.document),
   ),
   route("GET /essays/:id", {}, ({ app, params }) => getEssay(app, params.id!)),
   route("PUT /essays/:id", { input: saveInput, maxBytes: MAX_ESSAY_BYTES }, ({ app, params, input }) =>

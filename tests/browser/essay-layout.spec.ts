@@ -120,7 +120,9 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText([
     "Edit Markdown",
-    "Download",
+    "Download Markdown",
+    "Download for Word",
+    "Download to print",
     "Copy text",
     "Save as outline",
     "Essay settings",
@@ -128,7 +130,7 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Essay options" })).toBeFocused();
 
-  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
+  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download Markdown")]);
   expect(fs.readFileSync(await file.path(), "utf8")).toContain("The gate stays open.");
 
   await essayOption(page, "Copy text");
@@ -159,7 +161,10 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   await unavailable.click({ force: true });
   await second.keyboard.press("Escape");
   await expect(second.getByLabel("Essay text in Markdown")).toBeVisible();
-  const [copy] = await Promise.all([second.waitForEvent("download"), essayOption(second, "Download")]);
+  const [copy] = await Promise.all([
+    second.waitForEvent("download"),
+    essayOption(second, "Download Markdown"),
+  ]);
   expect(fs.readFileSync(await copy.path(), "utf8")).toContain("The gate stays open.");
 });
 

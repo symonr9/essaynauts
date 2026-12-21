@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { expect, openReady, test } from "./support/app";
 import { essayOption } from "./support/essay";
 
@@ -44,4 +45,25 @@ test("OUTL-01 and OUTL-02: begin from an outline, save your own and begin from t
   await page.getByRole("button", { name: "Delete outline", exact: true }).click();
   await expect(dialog.getByLabel("Begin with")).toHaveValue("");
   await expect(dialog.getByRole("option", { name: "Pairs" })).toHaveCount(0);
+});
+
+test("ED-03: Word and print downloads hold the open text, and the page to print is readable", async ({
+  server,
+  page,
+  context,
+}) => {
+  await openReady(server, page, "/essays/new");
+  await page.getByLabel("Essay title").fill("Two lighthouses");
+  await page.getByRole("textbox", { name: "Essay text" }).click();
+  await page.keyboard.type("The gate stays open.");
+  const [word] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download for Word")]);
+  expect(word.suggestedFilename()).toBe("Two lighthouses.docx");
+  const [web] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download to print")]);
+  expect(web.suggestedFilename()).toBe("Two lighthouses.html");
+  const file = test.info().outputPath("essay.html");
+  await web.saveAs(file);
+  const copy = await context.newPage();
+  await copy.setContent(fs.readFileSync(file, "utf8"));
+  await expect(copy.getByRole("heading", { level: 1 })).toHaveText("Two lighthouses");
+  await expect(copy.getByText("The gate stays open.")).toBeVisible();
 });

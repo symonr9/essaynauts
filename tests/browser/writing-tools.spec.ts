@@ -9,7 +9,7 @@ const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).t
 const source = (page: Page) => page.getByLabel("Essay text in Markdown");
 
 async function download(page: Page) {
-  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
+  const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download Markdown")]);
   return { name: file.suggestedFilename(), bytes: fs.readFileSync(await file.path()) };
 }
 

@@ -51,7 +51,7 @@ import {
 import { cleanPaste, essayExtensions } from "./extensions";
 import { droppedQuote, isQuoteDrag } from "./quote-drag";
 import { type EssayText, MAX_WORD, type TextPlace } from "./word-tools";
-import { attachImage, copyEssay, downloadEssay, downloadRaw } from "./files";
+import { attachImage, copyEssay, downloadAs, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar } from "./toolbar";
 
@@ -748,6 +748,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source"));
   };
   const download = async () => setNotice(await downloadEssay(open.current.title, current()));
+  const downloadFile = async (format: "word" | "web") =>
+    setNotice(await downloadAs(format, open.current.title, current()));
   /** Show the sidebar on one tab. Its first focusable place is where the writer arrives. */
   const openSidebar = async (next: SidebarTab, arrive?: string) => {
     setTab(next);
@@ -782,7 +784,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     ...(document_.mode === "source"
       ? [{ label: "Preview", icon: "preview", onSelect: () => setPreview(true) } satisfies MenuItem]
       : []),
-    { label: "Download", icon: "download", onSelect: () => void download() },
+    { label: "Download Markdown", icon: "download", divided: true, onSelect: () => void download() },
+    { label: "Download for Word", icon: "download", onSelect: () => void downloadFile("word") },
+    { label: "Download to print", icon: "download", onSelect: () => void downloadFile("web") },
     {
       label: "Copy text",
       icon: "copy",

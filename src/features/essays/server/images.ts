@@ -153,6 +153,16 @@ export function cleanImage(input: Buffer, maxSide = MAX_IMAGE_SIDE): CleanImage 
   return result;
 }
 
+/** A stored picture's size, or null when its file is no longer a picture. */
+export function pictureSize(bytes: Buffer): { width: number; height: number } | null {
+  try {
+    const { width, height } = cleanImage(bytes);
+    return { width, height };
+  } catch {
+    return null;
+  }
+}
+
 const slug = (name: string) =>
   name
     .replace(/\.[^.]*$/, "")

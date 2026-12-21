@@ -129,7 +129,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   });
 
   await test.step("exports the same words, structure and source", async () => {
-    const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download")]);
+    const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download Markdown")]);
     const markdown = fs.readFileSync(await file.path(), "utf8");
     expect(markdown).toContain("# Trust");
     expect(markdown).toContain("Leaving the gate open proves trust.");

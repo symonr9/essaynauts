@@ -64,6 +64,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0058. Focused layout](0058-focused-layout.md) | Proposed, in progress | How does the essay keep its room, and which controls do all pages share? |
 | [0059. Open Library search](0059-open-library-search.md) | Proposed, in progress | How can a reader find a book and its cover without making the core workflow depend on a service? |
 | [0060. Backup and restore](0060-backup-and-restore.md) | Proposed, in progress | How can a reader keep a copy elsewhere and bring it back without losing what they have? |
+| [0061. Essay files](0061-essay-files.md) | In progress | How does an essay reach Word, print or PDF without a new dependency? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

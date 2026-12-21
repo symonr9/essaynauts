@@ -1,4 +1,4 @@
-import { api, apiFile } from "@/ui/api";
+import { api, apiFile, messageOf } from "@/ui/api";
 import { download } from "@/ui/download";
 import { type EssayDocument, imageNames } from "../shared/document";
 import { displayTitle } from "../shared/essays";
@@ -49,6 +49,25 @@ export async function downloadEssay(title: string, document: EssayDocument): Pro
   } catch {
     download(text(), `${name}.md`);
     return "The images could not be packaged, so only the text is downloading.";
+  }
+}
+
+const FILES = {
+  word: { ending: "docx", done: "Download started. Open the file in Word or another word processor." },
+  web: { ending: "html", done: "Download started. Open the file, then print it or save it as a PDF." },
+};
+
+/** Download the open text as one file with its images inside, to read or edit in another program. */
+export async function downloadAs(format: keyof typeof FILES, title: string, document: EssayDocument) {
+  const { ending, done } = FILES[format];
+  try {
+    download(
+      await apiFile("POST", "/essays/export", { format, title, document }),
+      `${fileName(title)}.${ending}`,
+    );
+    return done;
+  } catch (error) {
+    return `${messageOf(error)} You can still download the Markdown.`;
   }
 }
 
