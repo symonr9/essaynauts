@@ -484,6 +484,14 @@ export function switchMode(document: EssayDocument): Switched {
 export const asDoc = (document: EssayDocument): DocNode =>
   document.mode === "visual" ? document.content : readSource(document.content).doc;
 
+/** What a download in another format leaves out or changes, in words for the writer. */
+export const lossesOf = (document: EssayDocument): string[] =>
+  document.mode === "visual"
+    ? []
+    : readSource(document.content)
+        .issues.filter(({ kind }) => kind === "changes")
+        .map(({ message }) => message);
+
 /** Readable Markdown for a download. Source mode gives back exactly what the writer typed. */
 export function exportMarkdown(title: string, document: EssayDocument): string {
   const body = document.mode === "source" ? document.content : toMarkdown(document.content);

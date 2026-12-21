@@ -1,6 +1,6 @@
 import "server-only";
 import { type DocNode, LOCAL_IMAGE, plainText } from "../shared/document";
-import { footnotes, type Picture, SAFE_LINK } from "./export-parts";
+import { budget, footnotes, MAX_EXPORT_BYTES, type Picture, SAFE_LINK } from "./export-parts";
 
 const escape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -19,16 +19,25 @@ const STYLE = `
   li > p { margin: 0.2em 0; }
   .tasks { list-style: none; padding-inline-start: 0; }
   .tasks > li { display: flex; gap: 0.5em; }
+  .tasks p:first-child { margin-top: 0; }
+  th > p, td > p { margin: 0; }
+  .notes li > p { display: inline; }
   .notes { margin-top: 3em; border-top: 1px solid #999; font-size: 0.9em; }
   a { color: #1a4f8b; }
   img, table, blockquote, pre { break-inside: avoid; }
   @page { margin: 2.2cm; }
-  @media print { body { max-width: none; margin: 0; padding: 0; font-size: 11.5pt; } a { color: inherit; } }
+  @media print { body { max-width: none; margin: 0; padding: 0; font-size: 11.5pt; } a { color: inherit; } .back { display: none; } }
 `;
 
 /** One HTML file with its pictures inside. It has no script and loads nothing from anywhere. */
-export function webPage(title: string, doc: DocNode, pictures: ReadonlyMap<string, Picture>): string {
+export function webPage(
+  title: string,
+  doc: DocNode,
+  pictures: ReadonlyMap<string, Picture>,
+  limit = MAX_EXPORT_BYTES,
+): string {
   const notes = footnotes(doc);
+  const spend = budget(limit);
   const seen = new Set<number>();
 
   const inline = (node: DocNode): string => {
@@ -37,6 +46,8 @@ export function webPage(title: string, doc: DocNode, pictures: ReadonlyMap<strin
     if (node.type === "image") {
       const alt = escape(String(node.attrs?.alt ?? ""));
       const picture = pictures.get(LOCAL_IMAGE.exec(String(node.attrs?.src ?? ""))?.[1] ?? "");
+      // Base64 takes a third more room.
+      if (picture) spend((picture.bytes.length * 4) / 3);
       return picture
         ? `<img alt="${alt}" src="data:${picture.type};base64,${picture.bytes.toString("base64")}">`
         : `<em>[Image not included${alt && `: ${alt}`}]</em>`;
@@ -96,7 +107,7 @@ export function webPage(title: string, doc: DocNode, pictures: ReadonlyMap<strin
       case "bulletList":
         return `<ul>${blocks(node.content)}</ul>`;
       case "orderedList":
-        return `<ol start="${Number(node.attrs?.start ?? 1) || 1}">${blocks(node.content)}</ol>`;
+        return `<ol start="${Number(node.attrs?.start ?? 1)}">${blocks(node.content)}</ol>`;
       case "taskList":
         return `<ul class="tasks">${blocks(node.content)}</ul>`;
       case "listItem":
@@ -118,7 +129,9 @@ export function webPage(title: string, doc: DocNode, pictures: ReadonlyMap<strin
   const body = blocks(doc.content);
   const list = notes.list
     .map(({ number, content }) => {
-      const back = seen.has(number) ? ` <a href="#ref-${number}" aria-label="Back to the text">↩</a>` : "";
+      const back = seen.has(number)
+        ? ` <a class="back" href="#ref-${number}" aria-label="Back to the text">↩</a>`
+        : "";
       return `<li id="note-${number}">${blocks(content)}${back}</li>`;
     })
     .join("\n");

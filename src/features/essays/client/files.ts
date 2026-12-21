@@ -2,7 +2,7 @@ import { api, apiFile, messageOf } from "@/ui/api";
 import { download } from "@/ui/download";
 import { type EssayDocument, imageNames } from "../shared/document";
 import { displayTitle } from "../shared/essays";
-import { exportMarkdown } from "../shared/markdown";
+import { exportMarkdown, lossesOf } from "../shared/markdown";
 
 export const loadImage = (name: string) => apiFile("GET", `/images/${name}`);
 
@@ -65,7 +65,10 @@ export async function downloadAs(format: keyof typeof FILES, title: string, docu
       await apiFile("POST", "/essays/export", { format, title, document }),
       `${fileName(title)}.${ending}`,
     );
-    return done;
+    const losses = lossesOf(document);
+    if (!losses.length) return done;
+    const more = losses.length > 1 ? ` There are ${losses.length - 1} more like this.` : "";
+    return `${done} Some of your Markdown has no place in this file. ${losses[0]}${more} Download Markdown keeps everything.`;
   } catch (error) {
     return `${messageOf(error)} You can still download the Markdown.`;
   }

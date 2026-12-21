@@ -1,7 +1,7 @@
 import "server-only";
 import { zip } from "@/server/zip";
 import { type DocNode, LOCAL_IMAGE, plainText } from "../shared/document";
-import { footnotes, type Picture, SAFE_LINK } from "./export-parts";
+import { budget, footnotes, MAX_EXPORT_BYTES, type Picture, SAFE_LINK } from "./export-parts";
 
 /** XML allows only some characters. Others, such as a stray control code, would make Word refuse the whole file. */
 const escape = (text: string) =>
@@ -28,6 +28,8 @@ const WIDEST = 5.9 * 914_400;
 const TALLEST = 8 * 914_400;
 /** The deepest list Word can hold. */
 const LEVELS = 9;
+/** The widest table Word can hold. A wider one becomes lines of text. */
+const MAX_COLUMNS = 63;
 
 const STYLES = `${HEAD}<w:styles ${W}>
 <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Times New Roman"/><w:sz w:val="23"/><w:szCs w:val="23"/></w:rPr></w:rPrDefault>
@@ -59,8 +61,11 @@ interface Place {
   style?: string;
   align?: string;
   bold?: boolean;
-  /** Pictures and links in a footnote belong to another part of the file. */
-  part: "document" | "footnotes";
+  /**
+   * Pictures and links in a footnote belong to another part of the file. Notes without a place follow the essay, and
+   * neither they nor footnotes can hold a footnote.
+   */
+  part: "document" | "footnotes" | "rest";
 }
 
 /** Write a Word document. Footnotes, lists, tables and headings are Word's own, so they can be edited there. */
@@ -68,15 +73,20 @@ export function wordFile(
   title: string,
   doc: DocNode,
   pictures: ReadonlyMap<string, Picture>,
+  limit = MAX_EXPORT_BYTES,
 ): Buffer<ArrayBuffer> {
   const notes = footnotes(doc);
   const links = { document: new Map<string, string>(), footnotes: new Map<string, string>() };
   const media = new Map<string, Picture>();
   const lists: { ordered: boolean; start: number }[] = [];
   const written: string[] = [];
+  /** Entries that have a place in the file. */
+  const placed = new Set<number>();
+  const spend = budget(limit);
   let drawings = 0;
 
-  const link = (part: Place["part"], kind: string, target: string) => {
+  const link = (place: Place["part"], kind: string, target: string) => {
+    const part = place === "footnotes" ? "footnotes" : "document";
     const key = `${kind} ${target}`;
     const known = links[part].get(key);
     if (known) return known;
@@ -119,14 +129,18 @@ export function wordFile(
     if (node.type === "footnoteReference") {
       const label = String(node.attrs?.label ?? "");
       const number = notes.numberOf(label);
-      if (!number || place.part === "footnotes") return run(`[${label}]`);
+      if (!number || place.part !== "document") return run(`[${label}]`);
       // Word cannot point two references at one note, so a repeated one gets its own copy.
-      written.push(note(notes.list[number - 1]!.content, written.length + 1));
+      const text = note(notes.list[number - 1]!.content, written.length + 1);
+      spend(text.length);
+      written.push(text);
+      placed.add(number);
       return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${written.length}"/></w:r>`;
     }
     const marks = new Map((node.marks ?? []).map((mark) => [mark.type, mark.attrs]));
     const href = String(marks.get("link")?.href ?? "");
-    const isLink = SAFE_LINK.test(href);
+    // Word refuses a file with an address it cannot read.
+    const isLink = SAFE_LINK.test(href) && URL.canParse(href);
     const isCode = marks.has("code") || node.type === "rawInline";
     // The schema fixes this order.
     const properties = [
@@ -138,12 +152,17 @@ export function wordFile(
       isRtl && "<w:rtl/>",
     ];
     const text = run(node.text ?? String(node.attrs?.value ?? ""), properties.filter(Boolean).join(""));
-    return isLink ? `<w:hyperlink r:id="${link(place.part, "hyperlink", href)}">${text}</w:hyperlink>` : text;
+    return isLink
+      ? `<w:hyperlink r:id="${link(place.part, "hyperlink", new URL(href).href)}">${text}</w:hyperlink>`
+      : text;
   };
 
   const paragraph = (nodes: DocNode[], place: Place, more = "") => {
     const isRtl = RTL.test(nodes.map((node) => plainText(node)).join(""));
     const { item, depth } = place;
+    // In a right-to-left paragraph Word reads "left" as the side where a line begins.
+    const mirrored: Record<string, string> = { left: "right", right: "left" };
+    const align = place.align && isRtl ? (mirrored[place.align] ?? place.align) : place.align;
     const properties = [
       place.style && `<w:pStyle w:val="${place.style}"/>`,
       item?.isFirst &&
@@ -151,7 +170,7 @@ export function wordFile(
       more,
       isRtl && "<w:bidi/>",
       item && !item.isFirst && `<w:ind w:left="${Math.min(depth, LEVELS) * 480}"/>`,
-      place.align && `<w:jc w:val="${place.align}"/>`,
+      align && `<w:jc w:val="${align}"/>`,
     ].filter(Boolean);
     if (item) item.isFirst = false;
     const content = nodes.map((node) => inline(node, place, isRtl)).join("");
@@ -168,7 +187,7 @@ export function wordFile(
   const list = (node: DocNode, place: Place): string => {
     const isTask = node.type === "taskList";
     if (!isTask) {
-      lists.push({ ordered: node.type === "orderedList", start: Number(node.attrs?.start ?? 1) || 1 });
+      lists.push({ ordered: node.type === "orderedList", start: Number(node.attrs?.start ?? 1) });
     }
     const own = lists.length;
     const depth = place.depth + 1;
@@ -226,6 +245,19 @@ export function wordFile(
       widest = Math.max(widest, column);
       return `<w:tr>${cells.join("") || "<w:tc><w:p/></w:tc>"}</w:tr>`;
     });
+    if (widest > MAX_COLUMNS) {
+      return (node.content ?? [])
+        .map((row) =>
+          paragraph(
+            (row.content ?? []).flatMap((cell, index): DocNode[] => [
+              ...(index ? [{ type: "text", text: " | " }] : []),
+              ...(cell.content ?? []).flatMap((inside) => inside.content ?? []),
+            ]),
+            place,
+          ),
+        )
+        .join("");
+    }
     const edges = ["top", "left", "bottom", "right", "insideH", "insideV"]
       .map((side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`)
       .join("");
@@ -279,13 +311,21 @@ export function wordFile(
   const place: Place = { depth: 0, part: "document" };
   const heading = title ? paragraph([{ type: "text", text: title }], { ...place, style: "Title" }) : "";
   const text = blocks(doc.content, place);
-  // An entry that nothing refers to has no place in the text, so it follows the essay.
-  const unused = notes.list
-    .filter(({ isUsed }) => !isUsed)
-    .map(({ content }) => blocks(content, { ...place, style: "FootnoteText" }))
+  // An entry that the text never refers to has no place in it, so it follows the essay under its label.
+  const rest = notes.list
+    .filter(({ number }) => !placed.has(number))
+    .map(({ label, content }) => {
+      const mark: DocNode = { type: "text", text: `[${label}] ` };
+      const [first, ...others] = content;
+      const labelled =
+        first?.type === "paragraph"
+          ? [{ ...first, content: [mark, ...(first.content ?? [])] }, ...others]
+          : [{ type: "paragraph", content: [mark] }, ...content];
+      return blocks(labelled, { ...place, style: "FootnoteText", part: "rest" });
+    })
     .join("");
 
-  const relationships = (part: Place["part"], fixed = "") =>
+  const relationships = (part: keyof typeof links, fixed = "") =>
     Buffer.from(
       `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${fixed}${[
         ...links[part],
@@ -328,7 +368,7 @@ export function wordFile(
     {
       name: "word/document.xml",
       bytes: Buffer.from(
-        `${HEAD}<w:document ${SPACES}><w:body>${heading}${text}${unused}<w:sectPr><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
+        `${HEAD}<w:document ${SPACES}><w:body>${heading}${text}${rest}<w:sectPr><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`,
       ),
     },
     {

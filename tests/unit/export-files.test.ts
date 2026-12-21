@@ -4,7 +4,7 @@ import type { Picture } from "@/features/essays/server/export-parts";
 import { webPage } from "@/features/essays/server/web-page";
 import { wordFile } from "@/features/essays/server/word";
 import type { DocNode } from "@/features/essays/shared/document";
-import { fromSource } from "@/features/essays/shared/markdown";
+import { fromSource, lossesOf } from "@/features/essays/shared/markdown";
 import { png } from "./support/images";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
 
@@ -200,5 +200,71 @@ describe("ED-03 a Word document of an essay", () => {
     if (!folder) return;
     fs.writeFileSync(path.join(folder, "gates.docx"), wordFile("Gates & <walls>", doc, pictures));
     fs.writeFileSync(path.join(folder, "gates.html"), webPage("Gates & <walls>", doc, pictures));
+  });
+});
+
+describe("ED-03 downloads keep every word", () => {
+  const read = (source: string) => {
+    const parsed = fromSource(source).doc;
+    const files = unzip(wordFile("", parsed, new Map()));
+    const xml = files.get("word/document.xml")!.toString("utf8");
+    expectSoundXml(xml);
+    expectSoundXml(files.get("word/footnotes.xml")!.toString("utf8"));
+    return { web: webPage("", parsed, new Map()), xml, word: [...files.values()].map(String).join("") };
+  };
+
+  it.each([
+    ["one footnote refers to another", "Text.[^a]\n\n[^a]: See[^b].\n\n[^b]: Deeper words."],
+    ["a footnote only refers to itself", "Text.\n\n[^b]: Deeper words.[^b]"],
+    ["two footnotes share a label", "Text.[^a]\n\n[^a]: First.\n\n[^a]: Deeper words."],
+  ])("when %s", (_, source) => {
+    const { web, word } = read(source);
+    expect(web.match(/Deeper words\./g)).toHaveLength(1);
+    expect(word.match(/Deeper words\./g)).toHaveLength(1);
+  });
+
+  it("names Markdown that has no place in another format", () => {
+    const document = (content: string) => ({ v: 1 as const, mode: "source" as const, content });
+    expect(lossesOf(document("| A |\n| - |\n| x | lost |"))).toHaveLength(1);
+    expect(lossesOf(document("Text.\n\n[site]: https://example.com"))).toHaveLength(1);
+    expect(lossesOf(document("Plain *text*."))).toEqual([]);
+  });
+
+  it("keeps a list that begins at zero", () => {
+    const { web, word } = read("0. none\n1. one");
+    expect(web).toContain('start="0"');
+    expect(word).toContain('w:val="0"');
+  });
+
+  it("leaves an address that Word cannot read as text, and a table that is too wide as lines", () => {
+    const bad: DocNode = {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "gate", marks: [{ type: "link", attrs: { href: "http://a b[" } }] },
+          ],
+        },
+      ],
+    };
+    const files = unzip(wordFile("", bad, new Map()));
+    expect(files.get("word/document.xml")!.toString()).toContain("gate");
+    expect(files.get("word/document.xml")!.toString()).not.toContain("w:hyperlink");
+    const row = (text: string) => `|${` ${text} |`.repeat(64)}`;
+    const { xml } = read([row("a"), row("-"), row("cell")].join("\n"));
+    expect(xml).not.toContain("<w:tbl>");
+    expect(xml.match(/cell/g)).toHaveLength(64);
+  });
+
+  it("counts every use of a picture or footnote toward the size limit", () => {
+    const limit = 200_000;
+    const long = `Text.${"[^a]".repeat(200)}\n\n[^a]: ${"word ".repeat(400)}`;
+    expect(() => wordFile("", fromSource(long).doc, new Map(), limit)).toThrow("too large");
+    const picture = new Map([[NAME, { ...pictures.get(NAME)!, bytes: Buffer.alloc(10_000) }]]);
+    const gallery = fromSource(`![Gate](images/${NAME})\n\n`.repeat(50)).doc;
+    expect(() => webPage("", gallery, picture, limit)).toThrow("too large");
+    // Word stores a repeated picture once.
+    expect(wordFile("", gallery, picture, limit).length).toBeLessThan(limit);
   });
 });

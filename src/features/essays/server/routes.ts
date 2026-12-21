@@ -32,7 +32,7 @@ import {
   reportPresence,
   saveEssay,
 } from "./essays";
-import type { Picture } from "./export-parts";
+import { MAX_EXPORT_BYTES, type Picture } from "./export-parts";
 import { attachImage, imageResponse, MAX_IMAGE_BYTES, pictureSize, readImage, TYPES } from "./images";
 import { webPage } from "./web-page";
 import { WORD_TYPE, wordFile } from "./word";
@@ -40,9 +40,6 @@ import { deleteOutline, listOutlines, saveOutline } from "./outlines";
 import { outlineInput } from "../shared/outlines";
 import type { App } from "@/server/platform/app";
 import { draftIds, emptyTrashInput } from "@/server/trash";
-
-/** The ZIP is built in memory, so bound it well below what would disturb open essays. */
-const MAX_EXPORT_BYTES = 200 * 1024 * 1024;
 
 /** Package exactly the text that was sent, with the images it names. Missing images are listed, not hidden. */
 function exportZip(app: App, title: string, document: EssayDocument): Response {

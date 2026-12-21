@@ -1,4 +1,5 @@
 import "server-only";
+import { AppError } from "@/server/errors";
 import { type DocNode, walk } from "../shared/document";
 
 export interface Picture {
@@ -12,26 +13,41 @@ export interface Picture {
 /** Addresses that may stay links in a file the reader opens somewhere else. */
 export const SAFE_LINK = /^(https?:|mailto:)/i;
 
-/** Number footnotes in the order the text refers to them. Entries nothing refers to come last, so none is lost. */
+/** As much as one download may hold. */
+export const MAX_EXPORT_BYTES = 200 * 1024 * 1024;
+
+/** Count what goes into a file. The same picture or footnote can be used many times, and each use takes room. */
+export function budget(limit: number) {
+  let used = 0;
+  return (size: number) => {
+    used += size;
+    if (used > limit) throw new AppError("too_large", 413, "This essay is too large for one file.");
+  };
+}
+
+/**
+ * Number footnotes in the order the text refers to them. Entries nothing refers to come last, and so does a second
+ * entry with the same label, so none is lost.
+ */
 export function footnotes(doc: DocNode) {
   const entries = new Map<string, DocNode[]>();
-  const order: string[] = [];
+  const spare: { label: string; content: DocNode[] }[] = [];
+  const order = new Set<string>();
   const nameOf = (node: DocNode) => String(node.attrs?.label ?? "").toLowerCase();
   walk(doc, (node) => {
-    if (node.type === "footnoteDefinition" && !entries.has(nameOf(node))) {
-      entries.set(nameOf(node), node.content ?? []);
+    if (node.type === "footnoteDefinition") {
+      const content = node.content ?? [];
+      if (entries.has(nameOf(node))) spare.push({ label: nameOf(node), content });
+      else entries.set(nameOf(node), content);
     }
-    if (node.type === "footnoteReference" && !order.includes(nameOf(node))) order.push(nameOf(node));
+    if (node.type === "footnoteReference") order.add(nameOf(node));
   });
-  const used = order.filter((label) => entries.has(label));
-  const labels = [...used, ...[...entries.keys()].filter((label) => !used.includes(label))];
+  const labels = [...new Set([...[...order].filter((label) => entries.has(label)), ...entries.keys()])];
+  const numbers = new Map(labels.map((label, index) => [label, index + 1]));
+  const all = [...labels.map((label) => ({ label, content: entries.get(label)! })), ...spare];
   return {
     /** The note's number, or 0 when the text refers to an entry that is not there. */
-    numberOf: (label: string) => labels.indexOf(label.toLowerCase()) + 1,
-    list: labels.map((label, index) => ({
-      number: index + 1,
-      content: entries.get(label)!,
-      isUsed: index < used.length,
-    })),
+    numberOf: (label: string) => numbers.get(label.toLowerCase()) ?? 0,
+    list: all.map((entry, index) => ({ ...entry, number: index + 1 })),
   };
 }
