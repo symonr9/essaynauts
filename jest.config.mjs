@@ -1,3 +1,7 @@
+// One zone with clock changes, so date tests give the same result on every computer. A test cannot set this itself,
+// because Jest gives it a copy of `process.env`.
+process.env.TZ = "America/Los_Angeles";
+
 /** @type {import("jest").Config} */
 const config = {
   testEnvironment: "node",

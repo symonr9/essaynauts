@@ -178,20 +178,14 @@ describe("UI-04 Home summary", () => {
   });
 
   it("steps the page's weeks by its calendar, so a clock change keeps every Monday at midnight", () => {
-    const zone = process.env.TZ;
-    process.env.TZ = "America/Los_Angeles";
-    try {
-      const bounds = weekBounds(new Date("2026-12-21T07:30:00.000Z"));
-      expect(bounds.map((bound) => bound.toISOString())).toEqual([
-        "2026-10-26T07:00:00.000Z",
-        ...Array.from({ length: 8 }, (_, index) =>
-          new Date(Date.parse("2026-11-02T08:00:00.000Z") + index * WEEK_MS).toISOString(),
-        ),
-      ]);
-    } finally {
-      if (zone === undefined) delete process.env.TZ;
-      else process.env.TZ = zone;
-    }
+    // The zone is set in jest.config.mjs.
+    const bounds = weekBounds(new Date("2026-12-21T07:30:00.000Z"));
+    expect(bounds.map((bound) => bound.toISOString())).toEqual([
+      "2026-10-26T07:00:00.000Z",
+      ...Array.from({ length: 8 }, (_, index) =>
+        new Date(Date.parse("2026-11-02T08:00:00.000Z") + index * WEEK_MS).toISOString(),
+      ),
+    ]);
   });
 
   it("never counts another reader's records and bounds what a large library returns", async () => {
