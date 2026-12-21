@@ -34,7 +34,11 @@ You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#w
 
 ### Will my creature evolve?
 
-[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities). [Phase 2](../roadmap.md#phase-2-discoveries) will explore additional discoveries such as ruins and celestial events.
+[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).
+
+### Can I find anything besides plants and creatures?
+
+Yes. A reflection that rests on a book's Quote finds that book's artifact. Completing an essay about two books finds a celestial event. Each is found once, and it stays if you delete the writing it came from. [Decision 0062](../decisions/0062-more-discoveries.md) gives the rules and proposes others that are not built. DISC-01 and DISC-02 in `tests/unit/wonders.test.ts` check them.
 
 ### How will we check the artwork?
 
@@ -81,6 +85,10 @@ From the server, never the page, and only when the reader asks. [Open Library se
 ### Can I switch between the installed app and my development build?
 
 Yes. The installed app opens in [its own window](../decisions/0057-desktop-window.md), and the checkout opens in your browser. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two windows using the same installed server still show one build. To compare different builds, check the development profile label.
+
+### Can I get my library back after losing a device?
+
+Only from a backup you kept somewhere else. Settings can download the whole library as one file or save one each day to a folder you choose. A restore replaces the library on the device and keeps the replaced one beside it. The file is not encrypted, so anyone who has it can read it. [Decision 0060](../decisions/0060-backup-and-restore.md) explains the limits, and `tests/unit/backup.test.ts` interrupts a restore at each step. The writing export is for reading elsewhere and cannot be restored.
 
 ### Can I run Essaynauts on macOS or Linux?
 

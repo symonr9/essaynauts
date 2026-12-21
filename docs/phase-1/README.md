@@ -10,7 +10,7 @@ Use the [modular monolith](../decisions/0012-application-workers.md), [autosave 
 
 - Work without login, hosted services, models, browser persistence or external connectivity. Support an installed application with its own durable local store. Keep the web interface compatible with modern browsers under the [development guide](../development.md).
 - Include lightweight [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) in 1F and the welcome tour. Use curated questions, scoped keyword search, manual links and optional dated reflections. Keep automatic critique and model integration out of this workflow.
-- The developer snapshot is a private working copy. Phase 2 covers [essay templates](../decisions/0046-essay-templates.md), deeper guides, reader-facing whole-library transfer, backup and restore, automatic backup options and more export formats. Keep individual Markdown export and the linked writing checks in scope. Use one writable tab per essay locally. Defer cloud conflict handling, collaborative editing and SaaS to the later service phase.
+- The developer snapshot is a private working copy. Phase 2 covers [essay outlines](../decisions/0046-essay-templates.md), deeper guides, [backup and restore](../decisions/0060-backup-and-restore.md) and [more export formats](../decisions/0061-essay-files.md). Keep individual Markdown export and the linked writing checks in scope. Use one writable tab per essay locally. Defer cloud conflict handling, collaborative editing and SaaS to the later service phase.
 - Optional local inference remains a proposal. Evaluate a user-configured local HTTP endpoint separately. Keep all model features off without setup. Never silently redirect to a hosted service. Require separate approval of data flows and provider contracts before integration.
 
 ## Implementation backlog
@@ -97,7 +97,7 @@ Keep the [accepted save guarantees](../decisions/0015-revision-storage.md). Veri
 | Second tab | Offer read-only access and return to the active editor. Reject stale writes server-side and preserve conflicting text for copying. | Race two writes to the same revision and reopen the winner. |
 | Upgrade failure | Verify a pre-migration copy before altering the library. Stop on insufficient space. Offer a compatible recovery path and never silently initialize an empty library. | Interrupt migration in an isolated profile and verify old writing and assets. |
 
-Internal recovery points share the device's failure risks. Reader-managed library backups and restore remain Phase 2 work.
+Internal recovery points share the device's failure risks. A [backup kept elsewhere](../decisions/0060-backup-and-restore.md) covers those.
 
 ## Stage handoff
 
