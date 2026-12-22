@@ -4,30 +4,31 @@ import Link from "next/link";
 import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import type { ImportSummary } from "@/features/imports/shared/imports";
+import {
+  WORLD_KINDS,
+  WORLD_VIEWS,
+  type WorldBookPage,
+  type WorldKind,
+  type WorldView,
+} from "@/features/worlds/shared/worlds";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
-import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortSwitch } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
-import {
-  type BookPage,
-  type DiscoveryPage,
-  type Sort,
-  type Status,
-  statusLabel,
-  STATUSES,
-} from "../shared/library";
+import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
 import { AddBook } from "./add-book";
-import { BookCover } from "./cover";
+import { LibraryList } from "./library-list";
 import { TagManager, TagSelect } from "./tags";
 
 const START = {
   q: "",
   status: "" as Status | "",
   tag: "",
+  kind: "all" as WorldKind,
   sort: "recent" as Sort,
   dir: "desc" as Direction,
   hidden: false,
@@ -41,27 +42,23 @@ const SORT_OPTIONS = [
   { value: "rating", label: "Rating", icon: "star", first: "desc" },
 ] as const satisfies readonly SortOption<Sort>[];
 
-type View = "grid" | "rows";
-const VIEWS = [
-  { value: "grid", label: "Grid", icon: "grid" },
-  { value: "rows", label: "List", icon: "rows" },
-] as const satisfies readonly SwitchOption<View>[];
-
 export function LibraryPage() {
   const [shown, setShown] = useKept("library", START);
-  const [view, setView] = useKept<View>("library:layout", "grid");
+  const [view, setView] = useKept<WorldView>("library:view", "cards");
   const [filters, setFilters] = useState(shown);
   const [tagVersion, setTagVersion] = useState(0);
   const [adding, setAdding] = useState(false);
   const [tagging, setTagging] = useState(false);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   // Counts what is applied, so the button matches the books on screen.
-  const active = [shown.status, shown.tag, shown.hidden].filter(Boolean).length;
+  const active = [shown.status, shown.tag, shown.hidden, shown.kind !== START.kind].filter(Boolean).length;
   const filtered = Boolean(shown.q) || active > 0;
   const query = new URLSearchParams({
     q: shown.q,
     status: shown.status,
     tag: shown.tag,
+    kind: shown.kind,
+    worlds: "1",
     sort: shown.sort,
     dir: shown.dir,
     hidden: shown.hidden ? "1" : "",
@@ -77,6 +74,7 @@ export function LibraryPage() {
         title="Library"
         icon={iconFor("/library")}
         help="library"
+        lead="Each book is a world. Reading changes it, and writing brings creatures to it."
         actions={
           <>
             <Button kind="quiet" icon="adjust" onClick={() => setTagging(true)}>
@@ -108,7 +106,7 @@ export function LibraryPage() {
         }
         search={
           <SearchBox
-            label="Search by title, author or ISBN"
+            label="Search by title, author, series or ISBN"
             value={filters.q}
             onChange={(q) => change({ q })}
           />
@@ -116,7 +114,7 @@ export function LibraryPage() {
         end={
           <>
             <SortSwitch value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
-            <IconSwitch label="View" value={view} options={VIEWS} onChange={setView} />
+            <IconSwitch label="View" value={view} options={WORLD_VIEWS} onChange={setView} />
           </>
         }
       >
@@ -136,6 +134,21 @@ export function LibraryPage() {
             </select>
           )}
         </Field>
+        <Field label="Kind of world">
+          {(control) => (
+            <select
+              {...control}
+              value={filters.kind}
+              onChange={(event) => change({ kind: event.target.value as WorldKind })}
+            >
+              {WORLD_KINDS.map((kind) => (
+                <option key={kind.value} value={kind.value}>
+                  {kind.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
         <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
         <label className="filter-check">
           <input
@@ -146,24 +159,10 @@ export function LibraryPage() {
           Only hidden books
         </label>
       </FilterBar>
-      <Paged<BookPage> path={`/books?${query}`} what="books">
-        {({ books }) =>
+      <Paged<WorldBookPage> path={`/books?${query}`} what="books">
+        {({ books }, { reload }) =>
           books.length ? (
-            <ul className={view === "grid" ? "grid" : "list-rows"} aria-label="Books">
-              {books.map((book) => (
-                <li key={book.id} className="card book-card">
-                  <BookCover id={book.id} cover={book.cover} size={view === "grid" ? "small" : "tiny"} />
-                  <h2 className="serif">
-                    <Link href={`/library/${book.id}`}>{book.title}</Link>
-                  </h2>
-                  <p className="quiet">{book.author || "Author not recorded"}</p>
-                  <p className="row small">
-                    <span className="badge">{statusLabel(book.status)}</span>
-                    <Stars rating={book.rating} />
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <LibraryList books={books} view={view} reload={reload} />
           ) : (
             <p className="empty quiet">
               {filtered
@@ -185,16 +184,6 @@ export function LibraryPage() {
         <TagManager />
       </Dialog>
     </>
-  );
-}
-
-export function Stars({ rating }: { rating: number | null }) {
-  if (!rating) return null;
-  return (
-    <span className="stars" role="img" aria-label={`Rated ${rating} of 5`}>
-      {"★".repeat(rating)}
-      {"☆".repeat(5 - rating)}
-    </span>
   );
 }
 

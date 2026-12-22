@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
-import { WorldPageView } from "@/features/worlds/client/world-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "World" };
-
+/** A world is part of its book. Older links still lead there. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <WorldPageView key={id} id={id} />;
+  redirect(`/library/${encodeURIComponent(id)}?tab=world`);
 }

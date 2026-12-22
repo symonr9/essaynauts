@@ -12,7 +12,7 @@ import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
 import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
-import { Portrait, Scene, SpecimenLink } from "./art";
+import { Portrait, Scene, SpecimenLink, worldPath } from "./art";
 import { KIND_LABEL } from "./journal-page";
 import { Settling } from "./settling";
 
@@ -105,7 +105,7 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
           <p className="small">
             {book ? (
               <>
-                Lives in <Link href={`/worlds/${book.id}`}>{book.title}</Link>
+                Lives in <Link href={worldPath(book.id)}>{book.title}</Link>
               </>
             ) : specimen.inHidden ? (
               "Lives in a hidden book"

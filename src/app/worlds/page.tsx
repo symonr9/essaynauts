@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { WorldsPage } from "@/features/worlds/client/worlds-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Worlds" };
-
+/** Worlds are part of the library. Older links still lead there. */
 export default function Page() {
-  return <WorldsPage />;
+  redirect("/library");
 }

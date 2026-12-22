@@ -1,7 +1,6 @@
 import { z } from "zod";
-import type { Status } from "@/features/library/shared/library";
+import type { BookSummary, Status } from "@/features/library/shared/library";
 import type { IconName } from "@/ui/icon";
-import type { SortOption } from "@/ui/switch";
 import type { Outline } from "./fauna";
 import { MOTIF_KEYS, type MotifKey } from "./motifs";
 import type { PlanetRecipe, Stage } from "./planet";
@@ -22,11 +21,6 @@ export const WORLD_KINDS = [
   { value: "system", label: "Systems" },
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
-export const WORLD_SORTS = [
-  { value: "added", label: "Date added", icon: "added", first: "desc" },
-  { value: "title", label: "Title", icon: "a-z", first: "asc" },
-] as const satisfies readonly SortOption<string>[];
-export type WorldSort = (typeof WORLD_SORTS)[number]["value"];
 
 export interface Specimen {
   id: string;
@@ -60,8 +54,12 @@ export interface World {
   previews: Specimen[];
 }
 
-export interface WorldPage {
-  worlds: World[];
+/** A book beside its world. A world the reader has not revealed yet is null. */
+export interface WorldBook extends BookSummary {
+  world: World | null;
+}
+export interface WorldBookPage {
+  books: WorldBook[];
   total: number;
   next: string | null;
 }
@@ -139,6 +137,13 @@ export interface SpecimenPage extends Specimen {
 export interface EssayCreature {
   outline: Outline;
   found: Specimen | null;
+}
+/** What an essay's card shows. Books the reader hid are left out. */
+export interface EssayArt {
+  books: { id: string; title: string; cover: string | null; world: World | null }[];
+  /** How many more books it has than the card shows. */
+  more: number;
+  creature: EssayCreature | null;
 }
 export interface EssayWorlds {
   creature: EssayCreature | null;

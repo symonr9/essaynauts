@@ -70,7 +70,9 @@ const author = z.string().trim().max(300);
 const status = z.enum(STATUSES.map((option) => option.value) as [Status, ...Status[]]);
 const firstYear = z.int().min(0).max(9999).nullable();
 const seriesPlace = z.number().min(0).max(999).nullable();
-const rating = z.int().min(1).max(5).nullable();
+/** Half stars count, so 3.5 is a rating. No rating is null, never 0. */
+const rating = z.number().min(0.5).max(5).multipleOf(0.5).nullable();
+const readCount = z.int().min(0).max(999);
 
 export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
 export const tagKey = (name: string) => cleanTag(name).toLowerCase();
@@ -92,6 +94,12 @@ export const bookInput = z.strictObject({
   series: optional(200).default(null),
   seriesPlace: seriesPlace.default(null),
   firstYear: firstYear.default(null),
+  rating: rating.default(null),
+  startedOn: calendarDate.nullable().default(null),
+  finishedOn: calendarDate.nullable().default(null),
+  /** 0 when the reader did not say. A finished book then counts as read once. */
+  readCount: readCount.default(0),
+  reflection: optional(50_000).default(null),
   tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
   /** The Open Library work the reader picked, kept so the book can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
@@ -105,7 +113,7 @@ export const bookChange = z.strictObject({
   rating: rating.optional(),
   startedOn: calendarDate.nullable().optional(),
   finishedOn: calendarDate.nullable().optional(),
-  readCount: z.int().min(0).max(999).optional(),
+  readCount: readCount.optional(),
   genre: optional(200).optional(),
   series: optional(200).optional(),
   seriesPlace: seriesPlace.optional(),

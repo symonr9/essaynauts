@@ -19,10 +19,11 @@ import {
   NO_FACTS,
   typedOver,
 } from "../shared/fill";
-import { type Book, cleanTag, type Status, STATUSES } from "../shared/library";
+import { type Book, cleanTag } from "../shared/library";
 import { BookSearch } from "./book-search";
-import { FoundCover, noteCoverMissed } from "./cover";
+import { COVER_TYPE_ERROR, COVER_TYPES, FoundCover, isCoverType, noteCoverMissed, saveCover } from "./cover";
 import { EditionFields, editionValues, type EditionValues } from "./edition-fields";
+import { NO_READING, ReadingFields, readingValues } from "./reading-fields";
 import { TagChips } from "./tags";
 
 const NEW_BOOK = {
@@ -31,7 +32,7 @@ const NEW_BOOK = {
   from: { facts: {}, tags: [] } as Filled["from"],
   /** A tag typed and not added yet. */
   tag: "",
-  status: "unread" as Status,
+  ...NO_READING,
   /** The works in an anthology. No search result says. */
   contents: "",
   /** The Open Library work the details came from, if the reader chose a search result. */
@@ -59,10 +60,13 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
   const create = useCreate("book:new");
   const router = useRouter();
   const draft = useDraft("book:new", NEW_BOOK);
-  const { facts, tags, tag, status, contents, lookupKey, details, coverId, coverLeftOut } = draft.value;
+  const { facts, tags, tag, contents, lookupKey, details, coverId, coverLeftOut } = draft.value;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  /** The reader's own picture. The browser cannot keep it with the typed words, so leaving the form lets it go. */
+  const [ownCover, setOwnCover] = useState<File | null>(null);
+  const [coverError, setCoverError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<{ found: Found; isbn: string | null } | null>(null);
   const titleField = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -161,7 +165,8 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
       const book = await create<Book>("/books", {
         title: facts.title,
         author: facts.author,
-        status,
+        ...readingValues(draft.value),
+        readCount: Number(draft.value.readCount),
         description: facts.description,
         genre: facts.genre,
         series: facts.series,
@@ -171,11 +176,11 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         edition: editionValues(edition),
         lookupKey,
       });
-      if (chosenCover !== null) {
-        // The book is kept either way. Its page says when the cover could not come with it.
-        await api("POST", `/books/${book.id}/cover/lookup`, { coverId: chosenCover }).catch(() =>
-          noteCoverMissed(book.id),
-        );
+      // The book is kept either way. Its page says when the cover could not come with it.
+      const missed = () => noteCoverMissed(book.id);
+      if (ownCover) await saveCover(book.id, ownCover).catch(missed);
+      else if (chosenCover !== null) {
+        await api("POST", `/books/${book.id}/cover/lookup`, { coverId: chosenCover }).catch(missed);
       }
       draft.clear();
       router.push(`/library/${book.id}`);
@@ -278,19 +283,29 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
             />
           )}
         </Field>
-        <Field label="Reading status">
+        <h3>Your reading</h3>
+        <ReadingFields value={draft.value} onChange={set} />
+        <h3>More about it</h3>
+        <Field
+          label="Cover picture"
+          hint={
+            coverId !== null && !coverLeftOut ? "Used in place of the cover from Open Library." : undefined
+          }
+          error={coverError}
+        >
           {(control) => (
-            <select
+            <input
               {...control}
-              value={status}
-              onChange={(event) => set({ status: event.target.value as Status })}
-            >
-              {STATUSES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              type="file"
+              accept={COVER_TYPES}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                const isUsable = !file || isCoverType(file);
+                setCoverError(isUsable ? null : COVER_TYPE_ERROR);
+                setOwnCover(isUsable ? file : null);
+                if (!isUsable) event.target.value = "";
+              }}
+            />
           )}
         </Field>
         <TagChips
@@ -307,8 +322,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
             }))
           }
         />
-        {/* Opens with a chosen result, so what was filled in can be seen. */}
-        <details key={lookupKey ? "found" : "typed"} open={lookupKey !== null}>
+        <details open>
           <summary>Series and edition</summary>
           <div className="stack">
             <div className="grid">

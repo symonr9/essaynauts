@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/library";
 import {
@@ -21,13 +21,14 @@ import type {
   bookChange,
   bookInput,
   BookPage,
+  BookSummary,
   DiscoveryPage,
   editionChange,
   editionInput,
   newEditionInput,
   Sort,
 } from "../shared/library";
-import { readSeries } from "@/features/worlds/shared/worlds";
+import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
 type Row = typeof book.$inferSelect;
@@ -222,14 +223,39 @@ export interface BookQuery {
   sort: Sort;
   down?: boolean;
   hidden: boolean;
+  /** Systems are books in a series and anthologies. Every other book is a planet of its own. */
+  kind?: WorldKind;
   after: string | null;
+}
+
+const summaryColumns = {
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  status: book.status,
+  rating: book.rating,
+  finishedOn: book.finishedOn,
+  cover: book.coverFile,
+};
+
+/** What a list shows of these books, in the order given. */
+export function summariesOf(app: App, ids: string[]): BookSummary[] {
+  if (!ids.length) return [];
+  const rows = app.db
+    .select(summaryColumns)
+    .from(book)
+    .where(and(eq(book.ownerId, app.ownerId), inArray(book.id, ids)))
+    .all();
+  return ids.flatMap((id) => rows.find((row) => row.id === id) ?? []);
 }
 
 export function listBooks(app: App, query: BookQuery): BookPage {
   const { by, down: usual } = ORDER[query.sort];
   const down = query.down ?? usual;
+  const isSystem = sql`(${book.series} is not null or exists (select 1 from ${edition} where ${edition.id} = ${book.preferredEditionId} and ${edition.contents} is not null))`;
   const matching = and(
     eq(book.ownerId, app.ownerId),
+    { all: undefined, system: isSystem, planet: sql`not ${isSystem}` }[query.kind ?? "all"],
     query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),
     query.status ? eq(book.status, query.status) : undefined,
     query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
@@ -237,21 +263,13 @@ export function listBooks(app: App, query: BookQuery): BookPage {
       ? or(
           contains(book.title, query.search),
           contains(book.author, query.search),
+          contains(sql`coalesce(${book.series}, '')`, query.search),
           sql`exists (select 1 from ${edition} where ${edition.bookId} = ${book.id} and ${edition.isbn} = ${query.search.replace(/[\s-]/g, "").toUpperCase()})`,
         )
       : undefined,
   );
   const rows = app.db
-    .select({
-      id: book.id,
-      title: book.title,
-      author: book.author,
-      status: book.status,
-      rating: book.rating,
-      finishedOn: book.finishedOn,
-      cover: book.coverFile,
-      key: by,
-    })
+    .select({ ...summaryColumns, key: by })
     .from(book)
     .where(and(matching, readCursor(query.after, by, book.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(book.id) : asc(book.id))

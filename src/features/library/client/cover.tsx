@@ -163,6 +163,15 @@ async function shrink(file: Blob): Promise<Blob> {
   );
 }
 
+export const COVER_TYPES = TYPES.join();
+export const isCoverType = (file: Blob) => TYPES.includes(file.type);
+export const COVER_TYPE_ERROR = "Choose a PNG, JPEG or WebP picture.";
+
+/** Store a book's cover. The server reports an unreadable picture, so one that cannot be redrawn is sent as it is. */
+export async function saveCover(bookId: string, file: Blob): Promise<{ cover: string }> {
+  return api("PUT", `/books/${bookId}/cover`, await shrink(file).catch(() => file));
+}
+
 interface CoverFieldProps {
   bookId: string;
   title: string;
@@ -195,16 +204,12 @@ export function CoverField({ bookId, title, cover, onChange }: CoverFieldProps) 
   };
   const upload = (file: Blob) => {
     if (busy) return;
-    if (!TYPES.includes(file.type)) {
+    if (!isCoverType(file)) {
       setDone("");
-      setError("Choose a PNG, JPEG or WebP picture.");
+      setError(COVER_TYPE_ERROR);
       return;
     }
-    // The server reports an unreadable or oversized picture, so send the original when it cannot be redrawn.
-    void run(async () => {
-      const blob = await shrink(file).catch(() => file);
-      return api<{ cover: string }>("PUT", `/books/${bookId}/cover`, blob);
-    }, "Cover saved.");
+    void run(() => saveCover(bookId, file), "Cover saved.");
   };
   const paste = (event: ClipboardEvent<HTMLElement>) => {
     // The confirmation sits inside this area in React's tree, and a paste there is not meant for the cover.
@@ -239,7 +244,7 @@ export function CoverField({ bookId, title, cover, onChange }: CoverFieldProps) 
           id={`${id}-file`}
           className="visually-hidden"
           type="file"
-          accept="image/png,image/jpeg,image/webp"
+          accept={COVER_TYPES}
           tabIndex={-1}
           aria-hidden="true"
           onChange={(event) => {

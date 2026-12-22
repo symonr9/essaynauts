@@ -1,8 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { findBook } from "@/features/library/server/books";
-import type { Status } from "@/features/library/shared/library";
+import { findBook, summariesOf } from "@/features/library/server/books";
+import type { BookPage, BookSummary, Status } from "@/features/library/shared/library";
 import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
   book,
@@ -23,6 +23,7 @@ import { makePlanet, moonsFor, type Stage } from "../shared/planet";
 import { encounter, type Offer } from "../shared/specimens";
 import type {
   BookWorld,
+  EssayArt,
   EssayWorlds,
   influenceInput,
   JournalEntry,
@@ -34,9 +35,8 @@ import type {
   SpecimenPage,
   System,
   World,
-  WorldKind,
-  WorldPage,
-  WorldSort,
+  WorldBook,
+  WorldBookPage,
   WaitingFauna,
 } from "../shared/worlds";
 import { OBSERVATION_EXCERPT } from "../shared/worlds";
@@ -181,51 +181,26 @@ const selectWorlds = (app: App, where: SQL | undefined) =>
     .leftJoin(edition, eq(edition.id, book.preferredEditionId))
     .where(and(ready(app), where));
 
-export interface WorldQuery {
-  search: string;
-  status: Status | null;
-  kind: WorldKind;
-  sort: WorldSort;
-  down?: boolean;
-  after: string | null;
+/** Add each book's world to a page of books. It is null until the reader has revealed it and it has a design. */
+export const withWorlds = (app: App, { books, ...page }: BookPage): WorldBookPage => ({
+  ...page,
+  books: beside(app, books),
+});
+
+export const cardsOf = (app: App, bookIds: string[]): WorldBook[] => beside(app, summariesOf(app, bookIds));
+
+function beside(app: App, books: BookSummary[]): WorldBook[] {
+  const worlds = worldsBy(
+    app,
+    books.map(({ id }) => id),
+  );
+  return books.map((item) => ({ ...item, world: worlds.get(item.id) ?? null }));
 }
 
-export function listWorlds(app: App, query: WorldQuery): WorldPage {
-  const down = query.down ?? query.sort === "added";
-  const by = query.sort === "added" ? sql`${book.createdAt}` : sql`fold(${book.title})`;
-  const isSystem = sql`(${book.series} is not null or ${edition.contents} is not null)`;
-  const kind = { all: undefined, system: isSystem, planet: sql`not ${isSystem}` }[query.kind];
-  const matching = and(
-    ready(app),
-    isNull(book.hiddenAt),
-    query.status ? eq(book.status, query.status) : undefined,
-    kind,
-    query.search
-      ? or(
-          contains(book.title, query.search),
-          contains(book.author, query.search),
-          contains(sql`coalesce(${book.series}, '')`, query.search),
-        )
-      : undefined,
-  );
-  const rows = app.db
-    .select({ ...worldColumns, key: by })
-    .from(book)
-    .innerJoin(planet, eq(planet.bookId, book.id))
-    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
-    .where(and(matching, readCursor(query.after, by, book.id, down)))
-    .orderBy(down ? desc(by) : asc(by), down ? desc(book.id) : asc(book.id))
-    .limit(PAGE_SIZE + 1)
-    .all();
-  const { items, next } = pageOf(rows, PAGE_SIZE);
-  const { total } = app.db
-    .select({ total: sql<number>`count(*)` })
-    .from(book)
-    .innerJoin(planet, eq(planet.bookId, book.id))
-    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
-    .where(matching)
-    .get()!;
-  return { worlds: presentWorlds(app, items), total, next };
+function worldsBy(app: App, bookIds: string[]): Map<string, World> {
+  if (!bookIds.length) return new Map();
+  const rows = selectWorlds(app, inArray(book.id, bookIds)).all();
+  return new Map(presentWorlds(app, rows).map((world) => [world.bookId, world]));
 }
 
 export function getWorld(app: App, bookId: string): BookWorld {
@@ -538,6 +513,80 @@ export async function observe(
       .run();
   });
   return getSpecimen(app, id);
+}
+
+/** An essay's card shows this many of its books. The rest are counted. */
+const CARD_BOOKS = 2;
+
+/**
+ * The books, worlds and creature of each essay on one page of the list. A fixed number of queries serves the page, and
+ * a book the reader hid is left out, as it is from every other list.
+ */
+export function artOf(app: App, essayIds: string[]): Map<string, EssayArt> {
+  if (!essayIds.length) return new Map();
+  const visible = and(eq(book.ownerId, app.ownerId), isNull(book.hiddenAt));
+  const columns = { id: book.id, title: book.title, cover: book.coverFile };
+  const chosen = app.db
+    .select({ essayId: essayBook.essayId, ...columns })
+    .from(essayBook)
+    .innerJoin(book, eq(book.id, essayBook.bookId))
+    .where(and(inArray(essayBook.essayId, essayIds), visible))
+    .orderBy(asc(essayBook.addedAt), asc(book.title), asc(book.id))
+    .all();
+  const cited = app.db
+    .selectDistinct({ essayId: essayCitation.essayId, ...columns })
+    .from(essayCitation)
+    .innerJoin(book, eq(book.id, essayCitation.bookId))
+    .where(and(inArray(essayCitation.essayId, essayIds), visible))
+    .orderBy(asc(book.title), asc(book.id))
+    .all();
+  const linked = new Map<string, Map<string, (typeof chosen)[number]>>(essayIds.map((id) => [id, new Map()]));
+  for (const item of [...chosen, ...cited]) {
+    const books = linked.get(item.essayId)!;
+    if (!books.has(item.id)) books.set(item.id, item);
+  }
+  const shown = new Map([...linked].map(([id, books]) => [id, [...books.values()].slice(0, CARD_BOOKS)]));
+  const worlds = worldsBy(app, [...new Set([...shown.values()].flat().map(({ id }) => id))]);
+  const creatures = new Map(
+    app.db
+      .select({
+        seed: creature.seed,
+        essayId: creature.essayId,
+        unlockedAt: creature.unlockedAt,
+        id: creature.id,
+      })
+      .from(creature)
+      .where(and(eq(creature.ownerId, app.ownerId), inArray(creature.essayId, essayIds)))
+      .all()
+      .map((row) => [row.essayId, row]),
+  );
+  const ids = [...creatures.values()].flatMap(({ id, unlockedAt }) => (unlockedAt ? [id] : []));
+  const found = new Map(
+    (ids.length
+      ? app.db
+          .select(specimenColumns)
+          .from(specimen)
+          .leftJoin(book, eq(book.id, specimen.bookId))
+          .where(and(eq(specimen.ownerId, app.ownerId), inArray(specimen.id, ids)))
+          .all()
+      : []
+    ).map((row) => [row.id, present(row)]),
+  );
+  return new Map(
+    essayIds.map((essayId) => {
+      const own = creatures.get(essayId);
+      return [
+        essayId,
+        {
+          books: shown
+            .get(essayId)!
+            .map(({ id, title, cover }) => ({ id, title, cover, world: worlds.get(id) ?? null })),
+          more: linked.get(essayId)!.size - shown.get(essayId)!.length,
+          creature: own ? { outline: outlineOf(own.seed), found: found.get(own.id) ?? null } : null,
+        },
+      ];
+    }),
+  );
 }
 
 /** What the writer sees above an essay. A creature that is still hidden shares its outline and nothing else. */

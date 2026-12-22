@@ -70,6 +70,7 @@ export const book = sqliteTable(
     status: text("status", { enum: ["unread", "reading", "finished", "stopped"] })
       .notNull()
       .default("unread"),
+    /** From 0.5 to 5 in half steps. SQLite keeps 3.5 exactly in an integer column, so older libraries need no change. */
     rating: integer("rating"),
     /** Calendar dates as the reader wrote them, with no time zone. */
     startedOn: text("started_on"),

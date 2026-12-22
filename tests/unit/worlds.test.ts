@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import type { EssayPage } from "@/features/essays/shared/essays";
 import type { Book } from "@/features/library/shared/library";
 import { settle } from "@/features/worlds/server/settle";
 import { drawFauna, outlineOf } from "@/features/worlds/shared/fauna";
@@ -15,7 +16,7 @@ import {
   type Settled,
   type SpecimenPage,
   type System,
-  type WorldPage,
+  type WorldBookPage,
 } from "@/features/worlds/shared/worlds";
 import { book, creature, essay, milestone, owner, planet, specimen } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
@@ -47,7 +48,7 @@ const setStatus = async (id: string, status: string): Promise<Book> => {
   return ok("PATCH", `/books/${id}`, { baseRevision: revision, status });
 };
 const world = (id: string): Promise<BookWorld> => ok("GET", `/worlds/${id}`);
-const worlds = (query = ""): Promise<WorldPage> => ok("GET", `/worlds?${query}`);
+const library = (query = ""): Promise<WorldBookPage> => ok("GET", `/books?worlds=1&${query}`);
 const journal = (query = ""): Promise<JournalPage> => ok("GET", `/journal?${query}`);
 
 /** Start an essay and unlock its creature, as the editor does at the minimum. */
@@ -121,7 +122,7 @@ describe("BW-04 and BW-15 a world grows with reading", () => {
     await settleAll();
     expect(await world(made.id)).toEqual({ world: null, waiting: 3 });
     expect((await journal()).total).toBe(0);
-    expect((await worlds()).total).toBe(0);
+    expect((await library()).books).toMatchObject([{ id: made.id, world: null }]);
     await ok("POST", "/discoveries/reveal");
     await settleAll();
     expect((await world(made.id)).world).toMatchObject({ stage: 2, residents: 2 });
@@ -457,17 +458,56 @@ describe("BW-01, BW-02 and BW-03 the map", () => {
     app.testClock.advance(1000);
     await addBook("Gamma", { status: "finished" });
     await settleAll();
-    const titles = async (query: string) => (await worlds(query)).worlds.map((item) => item.title);
-    expect(await titles("")).toEqual(["Gamma", "Alpha", "Beta (Set, #1)"]);
+    const titles = async (query: string) => (await library(query)).books.map((item) => item.title);
+    expect(await titles("sort=added")).toEqual(["Gamma", "Alpha", "Beta (Set, #1)"]);
     expect(await titles("sort=title")).toEqual(["Alpha", "Beta (Set, #1)", "Gamma"]);
     expect(await titles("sort=title&dir=desc")).toEqual(["Gamma", "Beta (Set, #1)", "Alpha"]);
-    expect(await titles("dir=asc")).toEqual(["Beta (Set, #1)", "Alpha", "Gamma"]);
+    expect(await titles("sort=added&dir=asc")).toEqual(["Beta (Set, #1)", "Alpha", "Gamma"]);
     expect(await titles("kind=system")).toEqual(["Beta (Set, #1)"]);
     expect(await titles("kind=planet&sort=title")).toEqual(["Alpha", "Gamma"]);
     expect(await titles("status=finished")).toEqual(["Gamma"]);
-    expect((await worlds("status=finished")).worlds[0]!.previews).toHaveLength(2);
+    expect((await library("status=finished")).books[0]!.world!.previews).toHaveLength(2);
+    expect(await titles("q=set")).toEqual(["Beta (Set, #1)"]);
     await ok("POST", `/books/${alone.id}/hide`);
     expect(await titles("sort=title")).toEqual(["Beta (Set, #1)", "Gamma"]);
+  });
+});
+
+describe("BW-25 what an essay's card shows", () => {
+  const cards = async (query = ""): Promise<EssayPage> => ok("GET", `/essays?art=1&${query}`);
+
+  it("shows its books, their worlds and its own creature", async () => {
+    const one = await addBook("One", { status: "finished" });
+    const two = await addBook("Two");
+    const three = await addBook("Three");
+    const id = await unlock([one.id, two.id, three.id]);
+    const { id: plain } = await ok("POST", "/essays", {});
+    await settleAll();
+    const { essays } = await cards();
+    const found = essays.find((item) => item.id === id)!.art!;
+    expect(found).toMatchObject({
+      books: [
+        { title: "One", cover: null, world: { bookId: one.id, recipe: expect.any(Object) } },
+        // Books added together stand by title, as they do on the essay.
+        { title: "Three", world: { bookId: three.id } },
+      ],
+      more: 1,
+      creature: { found: { recipe: expect.any(Object) } },
+    });
+    expect(essays.find((item) => item.id === plain)!.art).toMatchObject({ books: [], more: 0 });
+    expect((await ok("GET", "/essays")).essays[0].art).toBeUndefined();
+    await ok("POST", `/books/${one.id}/hide`);
+    const after = (await cards()).essays.find((item) => item.id === id)!.art!;
+    expect(after).toMatchObject({ books: [{ title: "Three" }, { title: "Two" }], more: 0 });
+    await ok("POST", `/essays/${id}/move/trash`);
+    expect((await cards("view=trash")).essays[0]!.art).toBeUndefined();
+  });
+
+  it("keeps a creature that is still hiding as an outline", async () => {
+    await unlock([(await addBook("One")).id], false);
+    await settleAll();
+    const [card] = (await cards()).essays;
+    expect(card!.art!.creature).toMatchObject({ found: null, outline: expect.any(Object) });
   });
 });
 
@@ -591,7 +631,7 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     ] as const) {
       expect({ url, status: (await browse(method, url, body)).status }).toEqual({ url, status: 404 });
     }
-    expect((await worlds()).total).toBe(0);
+    expect((await library()).total).toBe(0);
     expect((await journal()).total).toBe(0);
     app.db.update(planet).set({ recipe: null }).run();
     expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });

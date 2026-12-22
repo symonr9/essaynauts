@@ -44,7 +44,7 @@ export function DiscoveriesPage() {
       setNotice(
         one
           ? `${FOUND[one.kind]} ${one.title}.`
-          : `You revealed ${things(before.planets, before.flora)}. Find them in Worlds and the Field Journal.`,
+          : `You revealed ${things(before.planets, before.flora)}. Find them in your library and the Field Journal.`,
       );
       if (next.planets + next.flora) focusRow(list.current, position);
       else rescueFocus(() => heading.current);
@@ -93,7 +93,7 @@ export function DiscoveriesPage() {
             <div className="empty stack-tight">
               <p className="quiet">You have seen everything you found.</p>
               <p className="row">
-                <Link href="/worlds">Open your worlds</Link>
+                <Link href="/library">Open your library</Link>
                 <Link href="/journal">Open the Field Journal</Link>
               </p>
             </div>

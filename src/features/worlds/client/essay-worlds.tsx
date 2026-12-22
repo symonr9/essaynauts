@@ -6,7 +6,7 @@ import { api } from "@/ui/api";
 import { describeOutline } from "../shared/fauna";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
-import { Portrait, Shadow, SpecimenLink, WonderArt, WorldLink } from "./art";
+import { Globe, Portrait, Shadow, SpecimenLink, WonderArt, WorldLink } from "./art";
 import { settleAll } from "./settling";
 
 /**
@@ -31,10 +31,45 @@ function useArt<T>(path: string, version: string): { data: T | null; busy: boole
 export const useEssayWorlds = (essayId: string, version: string) =>
   useArt<EssayWorlds>(`/essays/${essayId}/worlds`, version);
 
+/** A planet that was not designed yet when its page was read. */
+export function LateGlobe({ bookId }: { bookId: string }) {
+  const world = useArt<BookWorld>(`/worlds/${bookId}`, "").data?.world;
+  return (
+    <Globe
+      recipe={world?.recipe ?? null}
+      stage={world?.stage ?? 0}
+      moons={world?.moons}
+      influence={world?.influence}
+    />
+  );
+}
+
 /** The world that belongs to one book, as a link. Nothing shows until the reader has revealed it. */
 export function BookWorldLink({ bookId, version = "" }: { bookId: string; version?: string }) {
   const found = useArt<BookWorld>(`/worlds/${bookId}`, version).data;
   return found?.world ? <WorldLink world={found.world} label={`The world of ${found.world.title}`} /> : null;
+}
+
+/** A book's world and who lives there, in one row. Each leads to its own page. */
+export function BookWorldArt({ bookId, version }: { bookId: string; version: string }) {
+  const world = useArt<BookWorld>(`/worlds/${bookId}`, version).data?.world;
+  if (!world) return null;
+  return (
+    <div className="sky row book-worldly" role="group" aria-label="This world">
+      <WorldLink world={world} label={`The world of ${world.title}`} />
+      {world.previews.map((specimen) => (
+        <Link
+          key={specimen.id}
+          className="art-link"
+          href={`/journal/${specimen.id}`}
+          aria-label={shownName(specimen)}
+          title={shownName(specimen)}
+        >
+          <Portrait specimen={specimen} />
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 /** One discovery as a link, once it has a design. */

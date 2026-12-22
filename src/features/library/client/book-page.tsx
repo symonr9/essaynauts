@@ -1,33 +1,36 @@
 "use client";
 
 import Link from "next/link";
+import { useTab } from "@/ui/use-tab";
 import { useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteCard } from "@/features/notes/client/note-card";
-import { BookWorldLink } from "@/features/worlds/client/essay-worlds";
+import { BookWorldView } from "@/features/worlds/client/book-world";
+import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
 import type { NotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
+import { Stars } from "@/ui/rating";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
-import {
-  type Book,
-  describeEdition,
-  type Edition,
-  type Status,
-  STATUSES,
-  statusLabel,
-} from "../shared/library";
+import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
-import { Stars } from "./library-page";
+import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
-type View = "notes" | "reading" | "details";
+const VIEWS = [
+  { value: "notes", label: "Quotes and Notes" },
+  { value: "world", label: "World" },
+  { value: "reading", label: "Your reading" },
+  { value: "details", label: "Book details" },
+] as const;
+type View = (typeof VIEWS)[number]["value"];
 
 export function BookPageView({ id }: { id: string }) {
   const resource = useResource<Book>(`/books/${id}`);
@@ -45,7 +48,9 @@ interface DetailProps {
 }
 
 function Detail({ book, onChange, onReload }: DetailProps) {
-  const [view, setView] = useState<View>("notes");
+  const [view, setView] = useTab<View>(`book:${book.id}`, VIEWS);
+  /** Goes up when the reader adds something to this world. */
+  const [grown, setGrown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [coverMissed] = useState(() => takeCoverMissed(book.id));
@@ -71,9 +76,9 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       <header className="panel stack">
         <div className="row row-between">
           <BookCover id={book.id} cover={book.cover} size="small" />
-          <BookWorldLink
+          <BookWorldArt
             bookId={book.id}
-            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages])}
+            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown])}
           />
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
@@ -107,17 +112,11 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       </header>
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
-      <Tabs
-        label="About this book"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "notes", label: "Quotes and Notes" },
-          { value: "reading", label: "Your reading" },
-          { value: "details", label: "Book details" },
-        ]}
-      >
+      <Tabs label="About this book" value={view} onChange={setView} options={[...VIEWS]}>
         {view === "notes" && <BookNotes book={book} />}
+        {view === "world" && (
+          <BookWorldView bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
+        )}
         {view === "reading" && <Reading key={book.id} book={book} onSaved={onChange} onReload={onReload} />}
         {view === "details" && (
           <>
@@ -157,6 +156,16 @@ function BookNotes({ book }: { book: Book }) {
           <p className="prose">{book.reflection}</p>
         </section>
       )}
+      <div className="row">
+        <Link className="button" href={`/notes/new?kind=quote&book=${book.id}`}>
+          <Icon name="plus" />
+          Save a Quote
+        </Link>
+        <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
+          <Icon name="plus" />
+          Add a Note
+        </Link>
+      </div>
       <Paged<NotePage> path={`/notes?book=${book.id}`} what="Notes">
         {({ notes }) =>
           notes.length ? (
@@ -172,9 +181,15 @@ function BookNotes({ book }: { book: Book }) {
           )
         }
       </Paged>
-      {book.essays.length > 0 && (
-        <section className="stack-tight" aria-label="Essays about this book">
+      <section className="stack-tight" aria-label="Essays about this book">
+        <div className="row row-between">
           <h2>Essays</h2>
+          <Link className="button" href={`/essays/new?book=${book.id}`}>
+            <Icon name="plus" />
+            Start an essay
+          </Link>
+        </div>
+        {book.essays.length > 0 ? (
           <ul className="stack-tight">
             {book.essays.map((essay) => (
               <li key={essay.id}>
@@ -182,8 +197,10 @@ function BookNotes({ book }: { book: Book }) {
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        ) : (
+          <p className="quiet">Essays about this book will appear here.</p>
+        )}
+      </section>
     </>
   );
 }
@@ -273,26 +290,15 @@ function FormActions<T>({ draft, form }: FormActionsProps<T>) {
   );
 }
 
-const readingOf = (book: Book) => ({
-  status: book.status,
-  rating: book.rating?.toString() ?? "",
-  startedOn: book.startedOn ?? "",
-  finishedOn: book.finishedOn ?? "",
-  reflection: book.reflection ?? "",
-});
-
 function Reading(props: FormProps) {
   const { book } = props;
-  const draft = useDraft(`reading:${book.id}`, readingOf(book));
+  const draft = useDraft(`reading:${book.id}`, readingText(book));
   const { save, ...form } = useSave(props);
   const { value, set } = draft;
   const submit = async () => {
-    const values = {
-      ...value,
-      rating: value.rating ? Number(value.rating) : null,
-      startedOn: value.startedOn || null,
-      finishedOn: value.finishedOn || null,
-    };
+    // The count is sent only when the reader changed it, so a first finish still adds one.
+    const readCount = Number(value.readCount);
+    const values = { ...readingValues(value), ...(readCount !== book.readCount && { readCount }) };
     const found = ({ discoveries }: Book) => Number(discoveries.started) + Number(discoveries.finished);
     const saved = await save(values, (next) => {
       const gained = found(next) - found(book);
@@ -310,73 +316,11 @@ function Reading(props: FormProps) {
         if (!form.busy) void submit();
       }}
     >
-      <div className="grid">
-        <Field label="Reading status" hint="A first start or finish stays recorded if you change this later.">
-          {(control) => (
-            <select
-              {...control}
-              value={value.status}
-              onChange={(event) => set({ status: event.target.value as Status })}
-            >
-              {STATUSES.map((status) => (
-                <option key={status.value} value={status.value}>
-                  {status.label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Rating">
-          {(control) => (
-            <select
-              {...control}
-              value={value.rating}
-              onChange={(event) => set({ rating: event.target.value })}
-            >
-              <option value="">No rating</option>
-              {[1, 2, 3, 4, 5].map((rating) => (
-                <option key={rating} value={rating}>
-                  {rating} of 5
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Started on">
-          {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={value.startedOn}
-              onChange={(event) => set({ startedOn: event.target.value })}
-            />
-          )}
-        </Field>
-        <Field
-          label="Finished on"
-          hint={book.readCount > 1 ? `You have read this ${book.readCount} times.` : undefined}
-        >
-          {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={value.finishedOn}
-              onChange={(event) => set({ finishedOn: event.target.value })}
-            />
-          )}
-        </Field>
-      </div>
-      <Field label="Your reflection" hint="Private. It is never added to an essay by itself.">
-        {(control) => (
-          <textarea
-            {...control}
-            dir="auto"
-            maxLength={50_000}
-            value={value.reflection}
-            onChange={(event) => set({ reflection: event.target.value })}
-          />
-        )}
-      </Field>
+      <ReadingFields
+        value={value}
+        onChange={set}
+        statusHint="A first start or finish stays recorded if you change this later."
+      />
       <FormActions draft={draft} form={form} />
     </form>
   );

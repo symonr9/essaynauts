@@ -70,6 +70,18 @@ describe("LIB-01 books and editions", () => {
     expect(await titles("q=moths")).toEqual([]);
   });
 
+  it("keeps what the reader already knows about a new book, down to half a star", async () => {
+    const reading = { rating: 3.5, startedOn: "2026-01-02", finishedOn: "2026-02-18", reflection: "Slow." };
+    const added = await addBook({ status: "finished", ...reading });
+    reopen();
+    expect(await ok("GET", `/books/${added.id}`)).toMatchObject({ ...reading, readCount: 1 });
+    expect(await addBook({ status: "finished", readCount: 3 })).toMatchObject({ readCount: 3 });
+    expect(await titles("sort=rating")).toHaveLength(2);
+    for (const rating of [0, 0.25, 3.3, 5.5]) {
+      expect((await browse("POST", "/books", { title: "Wrong", rating })).status).toBe(400);
+    }
+  });
+
   it("finds accented names and ISBNs however they are typed", async () => {
     await addBook({ title: "Été", author: "Zoë", edition: { isbn: "0-00-000001-0" } });
     expect(await titles("q=ete")).toEqual(["Été"]);
@@ -151,7 +163,7 @@ describe("LIB-01 books and editions", () => {
         expect(await all(list, `sort=${sort}&dir=desc`)).toEqual(up.toReversed());
       }
     }
-    for (const list of ["books", "notes", "essays", "worlds", "journal", "wonders"])
+    for (const list of ["books", "notes", "essays", "journal", "wonders"])
       for (const dir of ["sideways", "constructor"])
         expect((await browse("GET", `/${list}?dir=${dir}`)).status).toBe(400);
   });

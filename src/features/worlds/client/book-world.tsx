@@ -2,75 +2,64 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { type Book, statusLabel } from "@/features/library/shared/library";
 import { api, messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
-import { BookCover } from "@/features/library/client/cover";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "../shared/motifs";
 import { climateLabel, describePlanet, MOON_PAGES } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld, JournalPage, Slot, System, World } from "../shared/worlds";
-import { Globe, Scene } from "./art";
+import { Globe, Scene, worldPath } from "./art";
 import { SpecimenList } from "./journal-page";
 import { Settling } from "./settling";
 
-export function WorldPageView({ id }: { id: string }) {
+interface BookWorldProps {
+  bookId: string;
+  /** The reader added something, so other pictures of this world are out of date. */
+  onChange: () => void;
+}
+
+/** A book's planet, its system and who lives there. */
+export function BookWorldView(props: BookWorldProps) {
   return (
-    <>
-      <p className="small">
-        <Link href="/worlds">Worlds</Link>
-      </p>
-      <Settling>
-        <Place id={id} />
-      </Settling>
-    </>
+    <Settling>
+      <Place {...props} />
+    </Settling>
   );
 }
 
-function Place({ id }: { id: string }) {
-  const book = useResource<Book>(`/books/${id}`);
-  const found = useResource<BookWorld>(`/worlds/${id}`);
+function Place({ bookId, onChange }: BookWorldProps) {
+  const found = useResource<BookWorld>(`/worlds/${bookId}`);
   return (
-    <Loaded resource={book} what="this world">
-      {({ title, author, status, cover }) => (
+    <Loaded resource={found} what="this world">
+      {({ world, waiting }) => (
         <>
-          <header className="row row-between">
-            <BookCover id={id} cover={cover} size="small" />
-            <div className="grow stack-tight">
-              <h1>{title}</h1>
-              <p className="quiet">
-                {author || "Author not recorded"} · {statusLabel(status)}
+          {waiting > 0 && (
+            <Message>
+              <p>
+                {world
+                  ? "Something new is waiting to be seen here."
+                  : "This world came with an import, and you have not seen it yet."}
               </p>
-            </div>
-            <Link className="button" href={`/library/${id}`}>
-              Open this book
-            </Link>
-          </header>
-          <Loaded resource={found} what="this world">
-            {({ world, waiting }) => (
-              <>
-                {waiting > 0 && (
-                  <Message>
-                    <p>
-                      {world
-                        ? "Something new is waiting to be seen here."
-                        : "This world came with an import, and you have not seen it yet."}
-                    </p>
-                    <div>
-                      <Link className="button" href="/library/discoveries">
-                        Open your discoveries
-                      </Link>
-                    </div>
-                  </Message>
-                )}
-                {world && <Landscape world={world} onChange={found.set} />}
-              </>
-            )}
-          </Loaded>
+              <div>
+                <Link className="button" href="/library/discoveries">
+                  Open your discoveries
+                </Link>
+              </div>
+            </Message>
+          )}
+          {world && (
+            <Landscape
+              world={world}
+              onChange={(next) => {
+                found.set(next);
+                onChange();
+              }}
+            />
+          )}
         </>
       )}
     </Loaded>
@@ -298,7 +287,7 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
             return (
               <li key={slot.bookId ?? `${place}:${at}`} aria-current={isHere ? "true" : undefined}>
                 {slot.bookId && !isHere ? (
-                  <Link className="world-link" href={`/worlds/${slot.bookId}`}>
+                  <Link className="world-link" href={worldPath(slot.bookId)}>
                     {body}
                   </Link>
                 ) : (

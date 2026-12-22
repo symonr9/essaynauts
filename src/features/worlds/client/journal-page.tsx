@@ -108,9 +108,9 @@ export function JournalPageView() {
         icon={iconFor("/journal")}
         help="journal"
         actions={
-          <Link className="button" href="/worlds">
-            <Icon name="worlds" />
-            Open your worlds
+          <Link className="button" href="/library">
+            <Icon name="library" />
+            Open your library
           </Link>
         }
         lead="Everything you have found, with your own observations of plants and creatures."

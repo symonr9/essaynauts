@@ -32,6 +32,8 @@ import { coverFromOpenLibrary, coverResponse, removeCover, uploadCover } from ".
 import { readLimited } from "@/server/http/api";
 import { MAX_IMAGE_BYTES } from "@/features/essays/server/images";
 import { coverFromLookup } from "@/features/lookup/shared/lookup";
+import { withWorlds } from "@/features/worlds/server/worlds";
+import { WORLD_KINDS, type WorldKind } from "@/features/worlds/shared/worlds";
 
 const oneOf = <Value extends string>(options: readonly { value: Value }[], value: string | null) =>
   options.find((option) => option.value === value)?.value ?? null;
@@ -43,17 +45,20 @@ function tagged(kind: string | undefined): Tagged {
 }
 
 export const libraryRoutes = [
-  route("GET /books", {}, ({ app, query }) =>
-    listBooks(app, {
+  route("GET /books", {}, ({ app, query }) => {
+    const page = listBooks(app, {
       search: (query.get("q") ?? "").trim().slice(0, 200),
       status: oneOf<Status>(STATUSES, query.get("status")),
       tagId: query.get("tag"),
       sort: oneOf<Sort>(SORTS, query.get("sort")) ?? "recent",
       down: readDown(query),
       hidden: query.get("hidden") === "1",
+      kind: oneOf<WorldKind>(WORLD_KINDS, query.get("kind")) ?? "all",
       after: query.get("after"),
-    }),
-  ),
+    });
+    // Lists that only name books leave the art out.
+    return query.get("worlds") === "1" ? withWorlds(app, page) : page;
+  }),
   route("POST /books", { input: bookInput }, ({ app, input }) => createBook(app, input)),
   route("GET /books/:id", {}, ({ app, params }) => getBook(app, params.id!)),
   route("PATCH /books/:id", { input: bookChange }, ({ app, params, input }) =>

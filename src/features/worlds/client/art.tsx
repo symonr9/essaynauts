@@ -140,11 +140,14 @@ export function SpecimenLink({ specimen }: { specimen: Specimen }) {
   );
 }
 
-/** A small world that leads to its page. */
+/** Where a book shows its world. */
+export const worldPath = (bookId: string) => `/library/${bookId}?tab=world`;
+
+/** A small world that leads to its place in the book. */
 export function WorldLink({ world, label }: { world: World; label: string }) {
   const { recipe, stage, influence, moons, bookId } = world;
   return (
-    <Link className="art-link" href={`/worlds/${bookId}`} aria-label={label} title={label}>
+    <Link className="art-link" href={worldPath(bookId)} aria-label={label} title={label}>
       <span className="sky">
         <Globe recipe={recipe} stage={stage} influence={influence} moons={moons} />
       </span>
