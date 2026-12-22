@@ -4,14 +4,15 @@ Every medium uses the existing book record. A new `medium` field says what it is
 
 ## Stored fields
 
-Proposed changes to `src/server/db/schema.ts`:
+Columns in `src/server/db/schema.ts`, added by `drizzle/0015_other_media.sql`:
 
 | Table | New column | Purpose |
 | --- | --- | --- |
 | `book` | `medium`, text, `book`, `film`, `show` or `game`, not null, default `book` | What the work is. Existing rows become books. |
 | `book` | `facts`, text, nullable | JSON for details only one medium has. Checked by a schema for that medium. |
-| `import_batch` and `import_link` | `source`, text, not null, default `goodreads` | Which service a file came from. See [imports](imports.md). |
-| `image` or `book` | Cover source and its link | Credit and takedowns. Choose the place in stage 2, when web covers arrive. |
+| `import_batch` | `source`, text, not null, default `goodreads` | Which service a file came from. A link needs no column, because its key starts with the service. See [imports](imports.md). |
+| `book` | `cover_source`, text, nullable | `uploaded` or `openlibrary:` and a cover number, for credit and takedowns. Covers saved before this column have none. |
+| `reader_settings` | `image_search`, text, not null, default `google` | The search engine for covers, or the reader's own address. |
 
 Use the name `medium`. The library list already has a filter called `kind`, for planets and systems, and Notes have a `kind` too.
 
@@ -33,16 +34,17 @@ Keep the names `book`, `bookId` and `/books` in code, routes and storage. Notes,
 ### Details in facts
 
 ```text
-film  { v: 1, runtime, countries[], languages[], cast[] }
+film  { v: 1, runtime, countries, languages, cast }
 show  { v: 1, network, seasons, episodes, endYear, state, runtime }
-game  { v: 1, platforms[], publisher, modes[], hours, form, parent }
+game  { v: 1, platforms, publisher, modes, hours, form, parent }
 ```
 
 - `v` is the version of the shape. Keep reading old versions after a change.
-- `state` is `running`, `ended` or `unknown`.
-- `form` is `game`, `expansion`, `remake`, `remaster` or `bundle`. `parent` is the title or key of the game it belongs to.
+- Lists such as `cast` are plain text with commas, so a reader can type them in one box.
+- `state` is `running` or `ended`. Unknown is empty.
+- `form` is `game`, `expansion`, `remake` or `remaster`. `parent` is the title of the game it belongs to, typed by the reader.
 - `hours` is typed by the reader. No source fills it.
-- Every field is optional. Limit list lengths and text the way `bookInput` limits its fields.
+- Every field is optional. Text is at most 500 characters.
 - A value that fails its schema must not stop the record from opening. Show the record without those details and keep the stored text.
 
 ## Status words
@@ -56,7 +58,7 @@ The stored values stay `unread`, `reading`, `finished` and `stopped`.
 | `finished` | Finished | Watched | Finished | Finished |
 | `stopped` | Set aside | Set aside | Set aside | Set aside |
 
-Put every label for a medium in one shared module, for example `src/features/library/shared/media.ts`. Screens ask it for words. No component should test the medium to choose text. `statusLabel` in `library.ts` then takes the medium as well.
+Put every label for a medium in one shared module, `src/features/library/shared/media.ts`. Screens ask it for words. No component should test the medium to choose text. `statusLabel` in `library.ts` then takes the medium as well.
 
 Where a list mixes media, say **Library** and **Add to library**. A search of `src` found about 48 files with book wording a reader can see. The most lines are in `prompts/shared/catalog.ts`, `help/shared/topics.ts`, `library/client/book-page.tsx`, `prompts/client/prompts.tsx`, `notes/client/note-form.tsx` and `library/client/library-page.tsx`.
 
@@ -72,7 +74,7 @@ Compare in this order and stop at the first match:
 
 1. The same source key, such as `tvmaze:82`.
 2. The same medium, folded title and year, when both have a year.
-3. The same medium, folded title and creator. For movies and games, a different year means a different work.
+3. The same medium, folded title and creator. For movies and games, a different year means a different work. For shows a year apart may be the same show, because sources disagree, so the reader is asked when no creator settles it.
 
 A title alone never proves a match. A match without a creator or year is a question for the reader. *Dune* the novel and *Dune* the film are never duplicates, and two films of one title are two entries.
 

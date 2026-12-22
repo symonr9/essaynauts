@@ -83,7 +83,7 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 ### Other media
 
-Planned. See the [build plan](../other-media/build-plan.md) for the stage each case belongs to.
+Built, with the [open parts](02-library-and-imports.md#other-media) listed beside the cases. Search tests answer with synthetic records in the shape each service sends.
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
@@ -98,10 +98,10 @@ Planned. See the [build plan](../other-media/build-plan.md) for the stage each c
 | MED-09 | Jest and Playwright. Offer three synthetic covers and make one time out. | Assert the stored picture and source, one stored file, a 404 for an unlisted cover and a saved work. |
 | MED-10 | Playwright in Chromium with clipboard permission granted and denied. Use synthetic PNG, text and oversized files. | Assert the cleaned bytes, the message for each case, no clipboard read before the press and an unchanged cover after a failure. |
 | MED-11 | Jest for address building. Playwright with a stand-in search page. | Compare exact addresses, refusals, `noopener`, the saved setting and no address in diagnostics. |
-| MED-12 | Jest. Capture the request for each hostile title and answer with synthetic records. | Assert the encoded request, the kept type filter and the mapped form and parent. |
+| MED-12 | Jest. Capture the request for each hostile title and answer with synthetic records. | Assert the encoded request, the kept type filter and the mapped form. |
 | MED-13 | Jest. Use files dated 1 February, 1 March and 15 February. | Assert `missing`, `careful` and proposals for each source, with the existing import tests unedited. |
 | MED-14 | Jest and Playwright. Use synthetic files with the confirmed columns. | Assert ratings, dates, counts, tags, distinct works and an empty second proposal. |
-| MED-15 | Jest. Use synthetic files with the confirmed columns, and one row for each odd case. | Assert converted ratings, medium, skipped count, an empty watched date and a valid row beside a broken one. |
+| MED-15 | Jest. Use synthetic IMDb files with the reported columns, and one row for each odd case. | Assert converted ratings, medium, skipped count, an empty watched date, a valid row beside a broken one and a second preview without changes. |
 | MED-16 | Jest and Playwright. Seed one work of each medium with a Quote and capture model requests with a stub. | Assert offered prompt keys, labels, the request fields and moons for each medium. |
 
 ## Writing sidebar and word tools
@@ -189,7 +189,7 @@ Planned. See the [build plan](../other-media/build-plan.md) for the stage each c
 | BW-27 | Jest. Unlock an essay that dwells on one theme, quotes another and links two books. | Assert the stored theme names, the order of sources in the design and no trace of the quoted theme or of any writing. |
 | BW-28 | Jest and Playwright. Draw thousands of fixed seeds at each end of every control. Save settings, add books and unlock Fauna. | Assert shapes, colors, odds within 1.5 points and unchanged earlier recipes. In the browser, assert that the sample changes, the slider keeps focus and the values return after a reload. |
 | BW-29 | Jest and Playwright. Request drafts, keep one, send a false tier, an unknown shape and the reader's influence. | Assert that drafts save nothing, the tier is corrected, bad designs are refused and undo returns the exact first picture. |
-| BW-30 | Jest. Capture the request and return known and unknown books. | Assert that only the title and author are sent, the saved names, and that a new title removes them. |
+| BW-30 | Jest. Capture the request and return known and unknown books. | Assert that only the medium, title and creator are sent, with the year for other media, the saved names, and that a new title removes them. |
 | DISC-01 | Jest and Playwright. Reflect on Quotes from two books, repeat the request and remove the reflection. | Assert one artifact for each book and that it survives. |
 | DISC-02 | Jest and Playwright. Complete essays about the same pair in both orders and about three books. | Assert one event for each essay and pair, and no hidden title. |
 | DISC-03 | Jest. Draw 200 seeded designs. | Assert repeatable output and all twelve shapes. |

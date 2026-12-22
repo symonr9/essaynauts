@@ -1,6 +1,21 @@
 # Build plan
 
-Six stages, each a pull request that is useful by itself. Do not combine them. Line counts are estimates based on the size of the current book search and import, and include tests.
+Six stages, planned as separate pull requests. The maintainer then asked for one pull request into the phase 2 branch, so they were built together. The stages below keep the original plan and its reasons.
+
+## What was built
+
+| Stage | State | Left to do |
+| --- | --- | --- |
+| 1. Add by hand | Built | None known |
+| 2. Find a cover | Built | Try Firefox, Safari and the Windows app by hand, and open each built-in search address |
+| 3. Shared lookup and TV search | Built. TVmaze and Open Library answered real searches. | None known |
+| 4. Movie and game search | Built. See the [trial](search-and-covers.md#the-search-trial). | Agree hosted use with Wikimedia |
+| 5. File imports | Letterboxd and IMDb built from reported columns | Try a real export of each. Grouvee waits for a real file. |
+| 6. Prompts, worlds and Ask | Built. No new prompts were added, and shows have no moons. | The maintainer decides on moons for seasons |
+
+`tests/unit/media*.test.ts` and `tests/browser/media.spec.ts` hold the checks. The [case list](../test-suites/02-library-and-imports.md#other-media) says which cases have gaps.
+
+## The original plan
 
 | Stage | Reader gets | Estimated lines | Waits for |
 | --- | --- | ---: | --- |
@@ -72,13 +87,13 @@ Done when the existing book search checks pass unedited, a show arrives with its
 
 ## Stage 4. Movie and game search
 
-Run the [trial](search-and-covers.md#trial-before-building-movie-and-game-search) first and record its results in Decision 0068. Then build the Wikidata provider, with a Wikipedia description fetched only for the picked result.
+Run the [trial](search-and-covers.md#the-search-trial) first and record its results in Decision 0068. Then build the Wikidata provider, with a Wikipedia description fetched only for the picked result.
 
 Done when the trial titles still give the right work in the first 12 results through the built provider, and ports, expansions and remakes follow the [game rules](#games). Cases MED-08 and MED-12.
 
 ## Stage 5. File imports
 
-Fix the [four faults](imports.md#fix-these-first), with Goodreads tests unedited. Then add Letterboxd, IMDb and Grouvee in that order, each with a synthetic file that copies the structure of a real one. Never commit a real export.
+Fix the [four faults](imports.md#faults-that-were-fixed-first), with Goodreads tests unedited. Then add Letterboxd, IMDb and Grouvee in that order, each with a synthetic file that copies the structure of a real one. Never commit a real export.
 
 Done when importing the same file twice changes nothing, sources do not affect one another, and Goodreads results are identical. Cases MED-13 to MED-15.
 
@@ -106,8 +121,8 @@ Done when no screen, prompt or model instruction calls a movie a book. Case MED-
 
 - A port is a version of the same game.
 - A remake or remaster is its own entry in the same series.
-- An expansion can be added by itself and names its parent.
-- Leave bundles out of search results at first.
+- An expansion can be added by itself. The reader names its parent.
+- A bundle that Wikidata lists as a game compilation can be found and is one entry.
 - A game without an ending can stay at Playing. Never suggest that it needs finishing.
 
 ### Every medium

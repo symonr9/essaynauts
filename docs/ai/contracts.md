@@ -28,7 +28,7 @@ Select a known schema before parsing. Reject oversized responses, duplicate keys
 - **GroundedQuestion** — Select v1 outside the payload. Reject blank strings and unmapped references. Check the requested scope, including distinct books where required. Render fields as plain text and label the connection as a model interpretation. Load quotations from saved records only. Schema validity alone cannot establish that a question fits the evidence.
 
 - **GroundedAnswer** — Each point names one to four passages. Refuse the reply when a name is unknown or when a quotation of three words or more is not in those passages. No points and a sentence in `missing` means the passages do not answer.
-- **BookResearch** — Keep nothing when `known` is false. The names only choose pictures for a planet and are never shown as facts from the book.
+- **BookResearch** — Keep nothing when `known` is false. The names only choose pictures for a planet and are never shown as facts from the work. The request names the medium, and the year for anything but a book, so a film is not mistaken for its novel.
 - **Search reply** — Results are already in order. `score` orders them and says nothing about truth. `byMeaning` is false when only words were compared.
 
 A malformed model reply is dropped and not asked for again. `tests/unit/answers.test.ts` checks that the three model contracts match the code.

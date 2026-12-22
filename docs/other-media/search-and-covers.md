@@ -42,22 +42,17 @@ Wikidata is uneven for lesser-known works, so expect gaps and leave them empty. 
 
 ## One lookup with several providers
 
-`open-library.ts` already does the hard part. It checks redirects against an exact host list, limits bytes and time, spaces requests, cleans pictures and serves covers only for results it offered. Split it in two commits:
-
-1. Move the shared parts to their own module. Change no behavior. Every LIB-20 to LIB-27 check must pass unedited.
-2. Add a provider with only what differs.
+`open-library.ts` already does the hard part. It checks redirects against an exact host list, limits bytes and time, spaces requests, cleans pictures and serves covers only for results it offered. `service.ts` now holds the shared parts. LIB-20 to LIB-27 passed unedited after that move. Each provider adds only what differs:
 
 ```ts
-interface Provider {
-  name: "openlibrary" | "tvmaze" | "wikidata";
-  media: readonly Medium[];
-  hosts: readonly string[];
-  key: RegExp;
+interface Service {
+  id: string;
+  name: string;
+  noun: string;
+  origins: (network: Network) => (string | null)[];
+  allows: (url: URL) => boolean;
+  contact: (url: URL) => boolean;
   spacing: number;
-  search(text: string, page: number): Promise<Found[]>;
-  details(key: string): Promise<FoundDetails>;
-  covers?(key: string): Promise<FoundCover[]>;
-  link(key: string): string;
 }
 ```
 
@@ -71,11 +66,13 @@ interface Provider {
 
 ### Share-alike text
 
-Descriptions from TVmaze and Wikipedia are CC BY-SA. Store the source name and link with the description, apart from the reader's writing. When a reader edits it, keep the credit. Name the source wherever an export contains the text. Decide what a public essay may include before [public sharing](../test-suites/08-public-sharing.md) exists.
+Descriptions from TVmaze and Wikipedia are CC BY-SA. The source key of the work gives the name and link, so the credit stays when a reader edits the text. Name the source wherever an export contains the text. Decide what a public essay may include before [public sharing](../test-suites/08-public-sharing.md) exists.
 
-## Trial before building movie and game search
+## The search trial
 
-Wikidata was not made for picking a movie from a list. Test it with 20 movies and 20 games before writing the provider. Include:
+**Not scored yet.** The searches are being recorded from Wikidata.
+
+Wikidata was not made for picking a movie from a list, so the trial uses 20 movies and 20 games. They include:
 
 - remakes with one title, such as *Funny Games* from 1997 and 2007
 - a film named after its book, such as *Dune*
@@ -83,27 +80,25 @@ Wikidata was not made for picking a movie from a list. Test it with 20 movies an
 - titles with numbers or other scripts, such as *8½* or *千と千尋の神隠し*
 - a game with ports, a remake and a remaster
 - an expansion and a bundle
-- a release from the last three months
+- recent releases
 
 Go ahead if the right work is in the first 12 results for at least 18 of each 20, with a year and creator. This threshold is a proposal. If it fails, leave movies and games to manual entry and imports, and return to the maintainer with the results.
 
-`wbsearchentities` searches text but cannot filter by type. `haswbstatement` filters by type in the ordinary search. Try both. The type numbers for films (`Q11424`) and video games (`Q7889`) still need checking against Wikidata.
+The provider uses `haswbstatement`, which filters the ordinary search by type. `wbsearchentities` cannot filter by type. All 14 type numbers in `wikidata.ts` were checked against their names on Wikidata.
 
 ## Choosing a cover
 
 The same picker appears in two places:
 
-- **Add to library**, below the details. Book covers load as soon as the reader picks a search result.
-- **Book details** on the work's page, behind **Change cover**.
+- **Add to library**, below the details. Book covers load as soon as the reader picks a search result. The details page loads them after **Covers from Open Library**.
+- **Book details** on the work's page, in the **Cover** box.
 
 ```text
 Cover
-6 covers from Open Library        (books only)
-
-[cover] [cover] [cover] [cover] [cover] [cover] [its planet]
+[cover] [cover] [cover] [cover] [cover] [cover]        (books only)
 
 ( Search the web )  [ Paste cover ]   Search with [ Google v ]
-Right-click a picture there, choose Copy image, then press Paste cover.
+In the search, open a picture and choose Copy image. Then come back and choose Paste cover.
 ```
 
 | Medium | Covers the app can offer |
@@ -155,8 +150,8 @@ A test page in Chromium confirmed three steps. A site with Google's kind of bloc
 
 The app needs no extra browser. It uses the WebView2 engine that Windows keeps up to date.
 
-- `Window.cs` sends outside links to the default browser, so **Search the web** opens an ordinary tab. Start with that.
-- `Window.cs` denies every permission request, so **Paste cover** will fail. Allow reading the clipboard only for the app's own address and only after a click, and keep denying everything else. Ctrl+V should work without this, but nobody has tried it.
+- `Window.cs` sends outside links to the default browser, so **Search the web** opens an ordinary tab.
+- `Window.cs` allows reading the clipboard only for the app's own address and only after a click. It denies every other permission. Nobody has tried **Paste cover** or Ctrl+V in the packaged app yet.
 - A search window inside the Windows app is possible later. It would bring outside pages into the application and needs its own security review.
 
 ### Is it legal?

@@ -1,6 +1,6 @@
 # 0068. Use free sources for other media and let readers bring covers
 
-**Status** Proposed. Nothing is built. On 2026-12-22 the maintainer asked for free and open sources that suit a paid product, no Twitch account, no paid covers, and an easy way to bring in a cover with a search engine the reader chooses. After comparing what other services offer, they confirmed the same day to plan for free sources only, with a web search for covers. The sources and the design are this record's proposal. Read the live terms before accepting it.
+**Status** Proposed, in progress on a branch for phase 2. On 2026-12-22 the maintainer asked for free and open sources that suit a paid product, no Twitch account, no paid covers, and an easy way to bring in a cover with a search engine the reader chooses. After comparing what other services offer, they confirmed the same day to plan for free sources only, with a web search for covers. The sources and the design are this record's proposal. Read the live terms before accepting it for a hosted release.
 
 ## Context
 
@@ -11,7 +11,7 @@ Details have open sources. Covers mostly do not, because posters and game art ar
 ## Decision
 
 1. **Three open sources.** Use TVmaze for TV shows, Wikidata for movies and games, and Wikipedia for their descriptions. None needs a key or an account. Credit and link each one.
-2. **Prove movie and game search first.** Run the [trial](../other-media/search-and-covers.md#trial-before-building-movie-and-game-search) before building on Wikidata.
+2. **Prove movie and game search first.** Run the [trial](../other-media/search-and-covers.md#the-search-trial) before building on Wikidata.
 3. **One lookup, several providers.** Share the network limits, redirect checks and picture cleaning of book search. Each provider adds its own hosts, limits and field mapping.
 4. **Let readers bring covers from the web.** This is the main way to get a cover for every medium, and it needs no API. **Search the web** opens the reader's search engine in its own window. **Paste cover** saves a copied picture. Upload, drop and keyboard paste also work. The same picker appears when adding a work and on its details page.
 5. **Offer more covers for books.** The picker also shows several Open Library covers. Other media have no source the app may offer. Leave out TVmaze posters unless it agrees that readers may save copies.
@@ -38,21 +38,21 @@ Movies and games will often start without a cover. Copying and pasting takes a f
 
 ## Threat model
 
-New boundaries: the local server to TVmaze, Wikidata and Wikipedia, and the reader's clipboard to the app. The threats in [0059](0059-open-library-search.md#threat-model) apply to each provider. This is a design review. Repeat STRIDE against the code in stages 2 to 5.
+New boundaries: the local server to TVmaze, Wikidata and Wikipedia, and the reader's clipboard to the app. The threats in [0059](0059-open-library-search.md#threat-model) apply to each provider. A separate reviewer checked each threat against the code. MED-10 on Windows still needs a person.
 
-| ID | Type | Threat | Planned control | Planned check |
+| ID | Type | Threat | Control | Check |
 | --- | --- | --- | --- | --- |
 | MS-T1 | Spoofing | A redirect sends a request to another provider or host | Exact host list for each provider, HTTPS only, each hop checked | MED-07 |
 | MS-T2 | Tampering | Search text changes a Wikidata query | Escape operators, and keep the type filter outside reader text | MED-12 |
 | MS-T3 | Tampering | A summary carries markup, links or hidden characters | Remove markup and hidden characters, limit length, show plain text | MED-07 |
 | MS-T4 | Tampering | A pasted or dropped file is not a picture, or strains the server | The byte and size limits and `cleanImage`, as for uploads | MED-10 |
 | MS-T5 | Tampering | A custom search address runs a script or leaves HTTPS | Require `https://` and `%s`, encode the words, open with `noopener` | MED-11 |
-| MS-T6 | Repudiation | Nobody can tell where a disputed cover came from | Store the source and link, and audit each change without the title | MED-09 |
+| MS-T6 | Repudiation | Nobody can tell where a disputed cover came from | Store the Open Library cover number, or that the reader brought it, and audit each change without the title. The app never learns the site of a pasted picture. | MED-09 |
 | MS-T7 | Information disclosure | Diagnostics or audit rows hold a title or search address | Record actions only | MED-07, MED-11 |
 | MS-T8 | Information disclosure | The clipboard is read without the reader asking | Read only after pressing **Paste cover**, take only a picture, and ignore everything else | MED-10 |
 | MS-T9 | Information disclosure | The Windows app allows more permissions than intended | Allow clipboard reading for the app's own address only, and deny the rest | MED-10, by hand on Windows |
 | MS-T10 | Denial of service | One slow provider blocks search for all | A queue, deadline and limit for each provider | MED-07 |
-| MS-T11 | Elevation of privilege | The page asks the server to fetch any record or picture | Serve only recently offered results, with a strict key for each provider | MED-07, MED-09 |
+| MS-T11 | Elevation of privilege | The page asks the server to fetch any record or picture | Serve only recently offered results and works in the library, with a strict key for each provider | MED-07, MED-09 |
 
 The search engine sees the title a reader searches for. That is part of choosing to search the web, and the request comes from the reader's own browser.
 
@@ -60,7 +60,9 @@ The search engine sees the title a reader searches for. That is part of choosing
 
 - A test page in Chromium refused to load a site with Google's kind of block in a frame, opened a side window and read a copied PNG after one press. Firefox, Safari, the Windows app and the real search sites were not tried.
 - Provider terms come from search extracts because the providers' sites could not be opened. Treat them as unconfirmed.
-- Planned checks are MED-07 to MED-12 in [the library suite](../test-suites/02-library-and-imports.md#other-media).
+- The movie and game trial is [not scored yet](../other-media/search-and-covers.md#the-search-trial).
+- TVmaze and Open Library answered real searches through the built code. Shows arrived with creators, seasons and network. *Dune* offered 47 covers.
+- MED-07 to MED-12 in [the library suite](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is open.
 
 ## Revisit
 

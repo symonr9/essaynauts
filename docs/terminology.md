@@ -6,13 +6,14 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 
 | Term | Meaning |
 | --- | --- |
-| Book | A work in the reader’s library. A book can have several editions. |
-| Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
+| Work | Anything in the reader’s library. Its medium is a book, movie, TV show or game. Code and storage call every work a `book`. See [Decision 0067](decisions/0067-other-media.md). |
+| Book | A work of the book medium. A book can have several editions. |
+| Edition | A particular publication of a book. Page numbers and ISBNs belong to the edition. Other media say Version, such as a director’s cut. |
 | Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |
-| Flora | Plants discovered when a reader starts and finishes a book. Each represents a unique species in that collection. |
+| Flora | Plants discovered when a reader starts and finishes a work. Each represents a unique species in that collection. |
 | Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
-| Artifact | An object found with the first saved reflection that rests on a Quote from a book. |
-| Celestial event | A sight found by completing an essay about two or more books. |
+| Artifact | An object found with the first saved reflection that rests on a Quote from a work. |
+| Celestial event | A sight found by completing an essay about two or more works. |
 | Field Journal | The reader’s private collection of discoveries and observations. |
 | Backlink | An incoming link from another record the reader can access. |
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |

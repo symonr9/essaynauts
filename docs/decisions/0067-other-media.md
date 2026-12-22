@@ -1,6 +1,6 @@
 # 0067. Keep movies, TV shows and games in the same library
 
-**Status** Proposed. Nothing is built. On 2026-12-22 the maintainer chose the same features and discovery rules as books and one entry for each TV show, and asked for the plan to be recorded while implementation waits. The storage design is this record's proposal.
+**Status** Proposed, in progress on a branch for phase 2. On 2026-12-22 the maintainer chose the same features and discovery rules as books and one entry for each TV show, then asked for the plan to be built in one pull request. The storage design is this record's proposal, to be settled in that review.
 
 ## Context
 
@@ -34,9 +34,9 @@ Code will say `book` for a movie, which new contributors must learn. The JSON fi
 
 ## Verification
 
-An experiment added the two `book` columns in a copy of the code. The [results](../other-media/records.md#what-was-tried) show a small migration, a clean type check and three unit tests that need a new entry in their lists. No browser test ran, and no part of the interface exists.
+An experiment added the two `book` columns in a copy of the code. The [results](../other-media/records.md#what-was-tried) show a small migration, a clean type check and three unit tests that needed a new entry in their lists.
 
-Planned checks are MED-01 to MED-06 and MED-16 in [the library suite](../test-suites/02-library-and-imports.md#other-media).
+MED-01 to MED-06 and MED-16 in [the library suite](../test-suites/02-library-and-imports.md#other-media) check the built feature and list what is open. A test upgrades a library from the release before and compares every earlier column.
 
 ## Revisit
 

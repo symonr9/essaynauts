@@ -44,7 +44,15 @@ Make sure a reader can build a private library, keep exact quotations, and refre
 
 ## Other media
 
-These cases are planned with the [movies, TV shows and games design](../other-media/README.md). None has run, and the feature is not built.
+These cases belong to the [movies, TV shows and games design](../other-media/README.md). The checks are in `tests/unit/media*.test.ts` and `tests/browser/media.spec.ts` unless a row names another file. These parts are still open:
+
+- **MED-01 and MED-06** — No browser check adds dates and a reflection to another medium, or finishes one essay about a novel, a film and a game.
+- **MED-07** — No test covers an oversized reply or a missing network from TVmaze. The shared limits are tested with Open Library in LIB-20 to LIB-27.
+- **MED-08** — Search was tried live and with recorded replies. The recordings are not in the repository, so the count is not repeated by a test.
+- **MED-10** — A drop is not checked in the add form. Firefox, Safari and the Windows app need a person.
+- **MED-11** — No check opens a search engine. A person needs to open each built-in address.
+- **MED-12** — A remake and a remaster are tested. A port, an expansion and a bundle are not.
+- **MED-14 and MED-15** — The files are synthetic and follow reported columns. No real export was tried. Grouvee is not built.
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
@@ -59,10 +67,10 @@ These cases are planned with the [movies, TV shows and games design](../other-me
 | MED-09 | Pick a different cover when adding a book and on its details page. Ask for a cover no result named. Make one fail. | Both places show the same picker. The chosen cover replaces the old one and keeps its source. Unlisted covers are refused, and a failure still saves the work. | Jest and Playwright. |
 | MED-10 | Paste a picture with the button, the keyboard and a drop, in both places. Repeat with text on the clipboard, permission refused, an oversized picture and a renamed text file. | A picture becomes the cover. Each other case explains what to do and keeps the old cover. The clipboard is read only after a press. | Playwright, then by hand in Firefox, Safari and the Windows app. |
 | MED-11 | Choose each search engine and a custom address. Try a script address, plain HTTP and one without %s. Use a title with an ampersand, quotes and another script. | The search opens outside the app with the words encoded. Bad addresses are refused, and the choice is remembered. | Jest and Playwright. |
-| MED-12 | Search movies and games with operators, quotes and other scripts in the title. Include a port, an expansion, a remake and a bundle. | The words are searched as text. Remakes are separate, an expansion names its parent and bundles are left out. | Jest with recorded replies. |
+| MED-12 | Search movies and games with operators, quotes and other scripts in the title. Include a port, an expansion, a remake and a bundle. | The words are searched as text. Remakes are separate, an expansion and a remaster say what they are, and one kind of work never appears in a search for another. | Jest with recorded replies. |
 | MED-13 | Import Goodreads, then a film file, then an older and a newer Goodreads file. | Each source counts only its own missing entries and compares only its own dates. Goodreads results match those from before this change. | Jest. |
-| MED-14 | Import Letterboxd ratings and diary files with a rewatch, a half star, two films of one title and no director. Import them again. | One entry for each film with the latest date, the number of viewings and its tags. The second import changes nothing. | Jest and Playwright. |
-| MED-15 | Import IMDb and Grouvee files with movies, shows, episodes, odd ratings and broken JSON cells. | Ratings convert to half stars, episodes are skipped with a count, a rating date is not a watched date and a broken cell stays empty. | Jest. |
+| MED-14 | Import a Letterboxd ratings file and then a diary file, in either order, with a rewatch, a half star, two films of one title and no director. Import them again. | One entry for each film with the latest date, the number of viewings and its tags. The second import changes nothing. | Jest and Playwright. |
+| MED-15 | Import an IMDb file with movies, shows, episodes and odd ratings. Import it again after typing another director. | Ratings convert to half stars, episodes are skipped with a count and a rating date is not a watched date. The second import changes nothing. | Jest. |
 | MED-16 | Ask for prompts, open worlds, search and ask a question in a library of all four media. | No text calls a movie, show or game a book. Page prompts appear only for books. World research names the medium and year. | Jest and Playwright. |
 
 ## Highlights and browsing

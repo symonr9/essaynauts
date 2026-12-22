@@ -1,14 +1,13 @@
 # Movies, TV shows and games
 
-A reader should be able to add a movie, TV show or video game the way they add a book, then rate it, keep notes, quote it and write about it beside other works. This folder is the plan. **Nothing here is built.** The maintainer asked on 2026-12-22 for the design to be written down and for implementation to wait.
+A reader should be able to add a movie, TV show or video game the way they add a book, then rate it, keep notes, quote it and write about it beside other works. This folder describes how that works and why. The maintainer asked for the design on 2026-12-22, then the same day for all six stages in one pull request. [What was built](build-plan.md#what-was-built) lists the state of each stage.
 
 ## Before you start
 
-1. Confirm with the maintainer that implementation should begin. The pause is theirs to lift.
-2. Check that the application code is on your base branch. This plan was written against commit `2f52abb` of `feat/visual-updates`, which was still in pull request 5. If that branch has merged, start from `main`.
-3. Read [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md). They say what is settled and what is still proposed.
-4. Open [the build plan](build-plan.md) and take the first stage that is not done. Stage 1 needs no outside service.
-5. Recheck any file or function named here before relying on it. Names were correct at `2f52abb`.
+1. Read [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md). They say what is settled and what is still proposed.
+2. Check [what was built](build-plan.md#what-was-built) for the open checks.
+3. Words that depend on the medium live in `src/features/library/shared/media.ts`. Change them there.
+4. Each service has one file in `src/features/lookup/server/`. `service.ts` holds the limits they share.
 
 ## Where to look
 
@@ -17,8 +16,8 @@ A reader should be able to add a movie, TV show or video game the way they add a
 | What was decided, and why? | [0067. Other media](../decisions/0067-other-media.md) and [0068. Sources and covers](../decisions/0068-media-sources.md) |
 | What is stored, and what does each screen say? | [Records and wording](records.md) |
 | Where do details and covers come from? | [Search and covers](search-and-covers.md) |
-| How do Letterboxd, IMDb and Grouvee files come in? | [Imports](imports.md) |
-| What do I build first, and how do I know it works? | [Build plan](build-plan.md) |
+| How do Letterboxd and IMDb files come in? | [Imports](imports.md) |
+| What was built, and what is left? | [Build plan](build-plan.md) |
 | Which cases must pass? | [Other media cases](../test-suites/02-library-and-imports.md#other-media) |
 
 ## What the maintainer has settled
@@ -36,12 +35,11 @@ A reader should be able to add a movie, TV show or video game the way they add a
 
 | Question | Who or what settles it |
 | --- | --- |
-| Is Wikidata search good enough to pick a movie or game? | [The search trial](search-and-covers.md#trial-before-building-movie-and-game-search) before stage 4 |
 | May a paid service use Open Library at scale and store its covers? | An answer from Open Library before a hosted release |
-| Which columns do real Letterboxd, IMDb and Grouvee files have? | A real export of each before stage 5 |
+| Which columns do real Letterboxd, IMDb and Grouvee files have? | A real export of each. The readers were built from reported columns. |
 | Do cover uploads and share-alike text need changes to the terms? | A lawyer, before charging. See [Decision 0029](../decisions/0029-copyright.md). |
-| Should shows have moons for their seasons? | The maintainer, in stage 6 |
+| Should shows have moons for their seasons? | The maintainer. They have none now, as other media have no pages. |
 
 ## How sure is this?
 
-The storage and import findings come from [experiments](records.md#what-was-tried) in a copy of the code. Provider terms are weaker. The providers' own sites could not be opened during research, so terms come from search extracts, some of them years old. Read each live page and record its date before building on it.
+The storage and import findings come from [experiments](records.md#what-was-tried) in a copy of the code. TVmaze, Wikidata and Open Library were then tried with real titles. Provider terms are weaker. The pages that hold them could not be opened, so terms come from search extracts, some of them years old. Read each live page before a hosted release.

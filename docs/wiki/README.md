@@ -74,7 +74,7 @@ Yes, if one offers something the other needs, such as shelter or light. The tier
 
 ### Can I add movies, TV shows and games?
 
-Not yet. The library holds books. The [plan](../other-media/README.md) gives other media the same ratings, notes, essays and discoveries, with one entry for each TV show. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) are proposals. The planned checks are MED-01 to MED-16.
+Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays and discoveries as books, with one entry for each TV show. Add one by hand, search TVmaze for shows or Wikidata for movies and games, or import a Letterboxd or IMDb file. No key or account is needed. Covers come from a web search in your own browser, because most posters have no free source. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) give the reasons. [MED-01 to MED-16](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is still open.
 
 ### Must a writing prompt be a question?
 
