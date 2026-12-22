@@ -259,9 +259,18 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
+    /* Icons stand on their own, without a box. All of them share one size. */
     &[data-icon-only] {
       inline-size: 2.5rem;
       padding: 0;
+      border-color: transparent;
+      &:not([data-kind]) {
+        background: transparent;
+        color: var(--accent);
+      }
+      &:hover {
+        background: var(--selected);
+      }
     }
   }
 
@@ -490,10 +499,30 @@
 
   .tabs {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--gap-4);
+    /* One row that scrolls sideways when there is no room, with a fade where more tabs wait. */
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: 2rem;
+    overscroll-behavior-x: contain;
     border-block-end: 1px solid var(--line);
+    @supports (animation-timeline: scroll()) {
+      mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--fade-start),
+        #000 calc(100% - var(--fade-end)),
+        transparent
+      );
+      animation: tabs-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
     & [role="tab"] {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-1);
+      white-space: nowrap;
       padding: var(--gap-2) 0;
       min-block-size: 2.5rem;
       border: 0;
@@ -502,6 +531,9 @@
       color: var(--quiet);
       font-weight: 600;
       cursor: pointer;
+      &:focus-visible {
+        outline-offset: -2px;
+      }
     }
     & [aria-selected="true"] {
       color: var(--accent);
@@ -643,15 +675,23 @@
     padding-block: var(--gap-2);
     border-block: 1px solid var(--line);
     background: var(--surface);
-    & select {
-      min-block-size: 2.5rem;
-      border: 1px solid var(--edge);
-      border-radius: var(--round-control);
-      background: var(--page);
-    }
+    align-items: center;
     & [aria-pressed="true"] {
       color: var(--ink);
-      box-shadow: inset 0 0 0 2px var(--accent);
+      background: var(--selected);
+      border-color: transparent;
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    & .menu-current {
+      inline-size: 6.5rem;
+      text-align: start;
+    }
+  }
+  .toolbar-views {
+    display: inline-flex;
+    margin-inline-start: auto;
+    & .button {
+      padding-inline: var(--gap-2);
     }
   }
   .selection-tools {
@@ -798,11 +838,17 @@
     & .shell {
       grid-template-columns: minmax(0, 1fr);
     }
-    & :is(.rail, .essay-sidebar, .essay-back) {
+    & :is(.rail, .essay-back) {
       display: none;
     }
+    & .content {
+      max-inline-size: none;
+    }
     & .essay-layout {
-      grid-template-columns: minmax(0, 1fr);
+      --essay-width: 100%;
+    }
+    & .essay-text {
+      max-inline-size: none;
     }
   }
 }
@@ -1023,6 +1069,15 @@
     & p {
       flex: 1 1 10rem;
     }
+    /* Words stay beside the art here, so their arrival never moves the buttons below. */
+    .essay-sidebar & {
+      flex-wrap: nowrap;
+      & p {
+        flex: 1 1 0;
+        min-inline-size: 0;
+        font-size: var(--text-small);
+      }
+    }
   }
   /* Two still drawings in one place. The second shows only while the gesture plays. */
   .gesture {
@@ -1088,5 +1143,31 @@
       inline-size: 192px;
       block-size: 192px;
     }
+  }
+}
+
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes tabs-fade {
+  0% {
+    --fade-start: 0px;
+    --fade-end: 2rem;
+  }
+  10%,
+  90% {
+    --fade-start: 2rem;
+    --fade-end: 2rem;
+  }
+  100% {
+    --fade-start: 2rem;
+    --fade-end: 0px;
   }
 }

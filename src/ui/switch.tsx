@@ -19,7 +19,55 @@ interface IconSwitchProps<Value extends string> {
   hideLabel?: boolean;
 }
 
-/** A row of icon buttons where one is pressed. Used for views, sort orders and kinds. */
+export type Direction = "asc" | "desc";
+export interface SortOption<Value extends string> extends SwitchOption<Value> {
+  /** The direction a first press gives, such as newest first for a date. */
+  first: Direction;
+}
+
+interface SortSwitchProps<Value extends string> {
+  value: Value;
+  dir: Direction;
+  options: readonly SortOption<Value>[];
+  onChange: (value: Value, dir: Direction) => void;
+}
+
+const SPOKEN: Record<Direction, string> = { asc: "ascending", desc: "descending" };
+
+/** Sort orders as icon buttons. Pressing the chosen one again turns it around, and its arrow shows which way it runs. */
+export function SortSwitch<Value extends string>({ value, dir, options, onChange }: SortSwitchProps<Value>) {
+  return (
+    <div className="switch-field">
+      <span className="switch-caption small quiet" aria-hidden="true">
+        Sort
+      </span>
+      <div className="switch" role="group" aria-label="Sort">
+        {options.map((option) => {
+          const chosen = option.value === value;
+          const shown = chosen ? dir : option.first;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className="switch-button"
+              aria-label={`${option.label}, ${SPOKEN[shown]}`}
+              data-tip={`${option.label} ${shown.toUpperCase()}`}
+              // The words change with the press, so the tooltip comes back to say the new direction.
+              data-tip-live=""
+              aria-pressed={chosen}
+              onClick={() => onChange(option.value, chosen ? (dir === "asc" ? "desc" : "asc") : option.first)}
+            >
+              <Icon name={option.icon} />
+              {chosen && <Icon name={dir === "asc" ? "up" : "down"} />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** A row of icon buttons where one is pressed. Used for views and kinds. */
 export function IconSwitch<Value extends string>(props: IconSwitchProps<Value>) {
   const { label, value, options, onChange, hideLabel } = props;
   return (

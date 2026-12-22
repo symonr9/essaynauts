@@ -62,7 +62,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 export interface Draft<T> {
   value: T;
-  set: (change: Partial<T>) => void;
+  /** Give a function when the change depends on other values, which may be newer than the ones on screen. */
+  set: (change: Partial<T> | ((now: T) => Partial<T>)) => void;
   /** Something here differs from what is saved. */
   dirty: boolean;
   /** This text was typed on an earlier visit. */
@@ -90,8 +91,9 @@ export function useDraft<T extends object>(key: string, saved: T): Draft<T> {
   }, [key, edits, dirty]);
   return {
     value: { ...saved, ...edits.changed },
-    set: (change) =>
+    set: (next) =>
       setEdits(({ changed: before, began }) => {
+        const change = typeof next === "function" ? next({ ...saved, ...before }) : next;
         const start = Object.fromEntries(Object.keys(change).map((name) => [name, stored[name]]));
         const after = { changed: { ...before, ...change }, began: { ...start, ...began } };
         // A field typed back to its saved value is not a change any more.

@@ -1,14 +1,20 @@
 import {
   Archive,
   ArchiveRestore,
+  ArrowDown,
   ArrowDownAZ,
   ArrowLeft,
   ArrowRight,
+  ArrowUp,
+  BadgeCheck,
   Bold,
   BookOpen,
   BookOpenText,
+  BookA,
+  CalendarPlus,
   Check,
   ChevronDown,
+  Hash,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -66,7 +72,6 @@ import {
   Upload,
   X,
   Scale,
-  ClockArrowUp,
   UserPen,
 } from "lucide-react";
 
@@ -137,7 +142,12 @@ const ICONS = {
   "chevron-left": ChevronLeft,
   "chevron-right": ChevronRight,
   author: UserPen,
-  oldest: ClockArrowUp,
+  up: ArrowUp,
+  down: ArrowDown,
+  added: CalendarPlus,
+  dictionary: BookA,
+  complete: BadgeCheck,
+  markdown: Hash,
   upload: Upload,
 } satisfies Record<string, LucideIcon>;
 

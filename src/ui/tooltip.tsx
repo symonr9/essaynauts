@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
  * The text repeats the control's accessible name, so it stays hidden from assistive technology.
  * Escape hides it, the pointer can rest on it, and it stays until interest moves away (WCAG 1.4.13).
  */
-const SHOW_MS = 400;
+const SHOW_MS = 150;
 const HIDE_MS = 120;
 const GAP = 6;
 
@@ -89,7 +89,8 @@ export function TooltipLayer() {
     const focus = (event: FocusEvent) => {
       const trigger = tipOf(event.target);
       // Only keyboard focus shows it. A click focuses the button too, and the tooltip would then cover the result.
-      if (trigger && (event.target as Element).matches(":focus-visible")) show(trigger, 0);
+      // A box that explains the field inside it stays quiet while someone types there.
+      if (trigger === event.target && trigger?.matches(":focus-visible")) show(trigger, 0);
       else if (current) hide();
     };
     const key = (event: KeyboardEvent) => {
@@ -103,6 +104,15 @@ export function TooltipLayer() {
         hide();
       }
     };
+    /** A control whose words changed with the press says the new ones. */
+    const pressed = (event: MouseEvent) => {
+      const trigger = tipOf(event.target);
+      if (trigger?.dataset.tipLive === undefined) return;
+      requestAnimationFrame(() => {
+        if (trigger.matches(":hover, :focus-visible")) show(trigger, 0);
+      });
+    };
+    document.addEventListener("click", pressed);
     document.addEventListener("pointerover", over);
     document.addEventListener("focusin", focus);
     document.addEventListener("focusout", leave);
@@ -121,6 +131,7 @@ export function TooltipLayer() {
       document.documentElement.removeEventListener("pointerleave", leave);
       clearTimeout(showing);
       clearTimeout(hiding);
+      document.removeEventListener("click", pressed);
       document.removeEventListener("pointerover", over);
       document.removeEventListener("focusin", focus);
       document.removeEventListener("focusout", leave);

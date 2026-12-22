@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, type ReactNode, useEffect, useId, useRef } from "react";
+import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import { Icon, type IconName } from "./icon";
 
 type Kind = "primary" | "quiet" | "danger";
@@ -130,11 +130,13 @@ interface DialogProps {
   open: boolean;
   onClose: () => void;
   wide?: boolean;
+  /** Close when the reader clicks outside. Only for something to read, never for words they typed. */
+  dismissible?: boolean;
   children: ReactNode;
 }
 
 /** Native modal dialog. The browser contains focus, handles Escape and returns focus when it closes. */
-export function Dialog({ title, open, onClose, wide, children }: DialogProps) {
+export function Dialog({ title, open, onClose, wide, dismissible, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -147,9 +149,18 @@ export function Dialog({ title, open, onClose, wide, children }: DialogProps) {
     }
     if (!open && dialog.open) dialog.close();
   }, [open]);
+  // Safari has no closedby yet, so a press outside is found by hand there.
+  const outside = (event: MouseEvent<HTMLDialogElement>) => {
+    if (!dismissible || "closedBy" in HTMLDialogElement.prototype || event.target !== ref.current) return;
+    const { left, right, top, bottom } = ref.current.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    if (x < left || x > right || y < top || y > bottom) ref.current.close();
+  };
   return (
     <dialog
       ref={ref}
+      closedby={dismissible ? "any" : undefined}
+      onClick={outside}
       className="dialog"
       data-wide={wide ? "" : undefined}
       aria-labelledby={id}
@@ -213,7 +224,7 @@ export function Confirm(props: ConfirmProps) {
 interface TabsProps<Value extends string> {
   label: string;
   value: Value;
-  options: { value: Value; label: string }[];
+  options: { value: Value; label: string; icon?: IconName }[];
   onChange: (value: Value) => void;
   children: ReactNode;
 }
@@ -222,6 +233,14 @@ interface TabsProps<Value extends string> {
 export function Tabs<Value extends string>({ label, value, options, onChange, children }: TabsProps<Value>) {
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
+  // The row scrolls sideways when it is narrow, so the chosen tab always comes into view.
+  useEffect(() => {
+    const tabs = list.current;
+    const tab = tabs?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (tabs && tab && tabs.scrollWidth > tabs.clientWidth) {
+      tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [value]);
   const move = (step: number) => {
     const index = options.findIndex((option) => option.value === value);
     const next = options[(index + step + options.length) % options.length]!;
@@ -254,6 +273,7 @@ export function Tabs<Value extends string>({ label, value, options, onChange, ch
             tabIndex={option.value === value ? 0 : -1}
             onClick={() => onChange(option.value)}
           >
+            {option.icon && <Icon name={option.icon} />}
             {option.label}
           </button>
         ))}

@@ -10,7 +10,7 @@ interface FilterBarProps {
   label: string;
   /** Remembers whether the panel is open while this tab stays open. */
   keep: string;
-  /** The search field, always in view. */
+  /** The search box, always in view. Its own button submits this form. */
   search: ReactNode;
   /** Fields behind the Filters button. Leave out when a page has only a search. */
   children?: ReactNode;
@@ -21,12 +21,11 @@ interface FilterBarProps {
   onClear?: () => void;
   /** Controls that sit at the end of the row, such as a sort or view switch. */
   end?: ReactNode;
-  submitLabel?: string;
 }
 
 /** Search in the row, everything else behind one Filters button. Every list page uses it. */
 export function FilterBar(props: FilterBarProps) {
-  const { label, keep, search, children, active, onSubmit, onClear, end, submitLabel = "Search" } = props;
+  const { label, keep, search, children, active, onSubmit, onClear, end } = props;
   const id = useId();
   const [open, setOpen] = useKept(`${keep}:filters-open`, false);
   const submit = (event: FormEvent) => {
@@ -38,9 +37,6 @@ export function FilterBar(props: FilterBarProps) {
       <form aria-label={label} onSubmit={submit}>
         <div className="filter-row">
           <div className="filter-search">{search}</div>
-          <Button type="submit" icon="search">
-            {submitLabel}
-          </Button>
           {children && (
             <button
               type="button"

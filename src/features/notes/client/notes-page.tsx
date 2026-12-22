@@ -9,9 +9,10 @@ import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
+import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
-import { IconSwitch, type SwitchOption } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
 import type { Resource } from "@/ui/use-resource";
@@ -60,12 +61,18 @@ export function NotesPage() {
   );
 }
 
-const START = { q: "", kind: "" as NoteKind | "", tag: "", sort: "recent" as NoteSort };
+const START = {
+  q: "",
+  kind: "" as NoteKind | "",
+  tag: "",
+  sort: "recent" as NoteSort,
+  dir: "desc" as Direction,
+};
 
 const SORT_OPTIONS = [
-  { value: "recent", label: "Recently changed", icon: "clock" },
-  { value: "oldest", label: "Oldest first", icon: "oldest" },
-] as const satisfies readonly SwitchOption<NoteSort>[];
+  { value: "recent", label: "Date changed", icon: "clock", first: "desc" },
+  { value: "added", label: "Date added", icon: "added", first: "desc" },
+] as const satisfies readonly SortOption<NoteSort>[];
 
 type Layout = "grid" | "rows";
 const LAYOUTS = [
@@ -80,9 +87,9 @@ function AllNotes() {
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   const active = [shown.kind, shown.tag].filter(Boolean).length;
   const filtered = Boolean(shown.q) || active > 0;
-  const sortBy = (sort: NoteSort) => {
-    change({ sort });
-    setShown({ ...shown, sort });
+  const sortBy = (sort: NoteSort, dir: Direction) => {
+    change({ sort, dir });
+    setShown({ ...shown, sort, dir });
   };
   return (
     <>
@@ -94,28 +101,18 @@ function AllNotes() {
         onClear={
           filtered
             ? () => {
-                const cleared = { ...START, sort: shown.sort };
+                const cleared = { ...START, sort: shown.sort, dir: shown.dir };
                 setFilters(cleared);
                 setShown(cleared);
               }
             : undefined
         }
         search={
-          <Field label="Find words or a source">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                autoComplete="off"
-                value={filters.q}
-                onChange={(event) => change({ q: event.target.value })}
-              />
-            )}
-          </Field>
+          <SearchBox label="Search by words or source" value={filters.q} onChange={(q) => change({ q })} />
         }
         end={
           <>
-            <IconSwitch label="Sort" value={shown.sort} options={SORT_OPTIONS} onChange={sortBy} />
+            <SortSwitch value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
             <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
           </>
         }
@@ -179,19 +176,7 @@ function AllQuotes() {
               }
             : undefined
         }
-        search={
-          <Field label="Find words in your Quotes">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                autoComplete="off"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            )}
-          </Field>
-        }
+        search={<SearchBox label="Search your Quotes" value={search} onChange={setSearch} />}
       />
       <p className="small quiet">Every Quote and highlight appears once, newest first.</p>
       <Paged<QuotePage> path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">

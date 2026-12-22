@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Icon, type IconName } from "./icon";
 
 export interface MenuItem {
@@ -12,6 +20,12 @@ export interface MenuItem {
   unavailable?: string;
   /** Start a new group with a separator. */
   divided?: boolean;
+  /** One of several where a single one is chosen. */
+  checked?: boolean;
+  /** Show the words as they will look in the text. */
+  look?: string;
+  /** The keys that do the same. */
+  keys?: string;
 }
 
 interface ActionMenuProps {
@@ -21,6 +35,8 @@ interface ActionMenuProps {
   items: MenuItem[];
   /** Show text beside the icon. */
   text?: string;
+  /** Show the text and an arrow, as a choice with a current value. */
+  choice?: boolean;
   className?: string;
 }
 
@@ -35,7 +51,7 @@ const GAP = 4;
  * Uses the native popover for the top layer and light dismiss where the browser has it,
  * and positions itself from script because anchor positioning is not yet widely available.
  */
-export function ActionMenu({ label, icon = "more", items, text, className }: ActionMenuProps) {
+export function ActionMenu({ label, icon = "more", items, text, choice, className }: ActionMenuProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -47,14 +63,14 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
   // The server page has no popover, so hydration starts without one and the browser's answer follows.
   const native = useSyncExternalStore(subscribeNever, supportsPopover, serverHasNone);
 
-  const entries = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+  const entries = () => [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? [])];
   const close = (refocus = true) => {
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
 
   /** Place the menu by its trigger. Returns false once the trigger has left the window. */
-  const place = () => {
+  const place = useCallback(() => {
     const element = menu.current;
     const button = trigger.current;
     if (!element || !button) return false;
@@ -63,11 +79,13 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
     const width = element.offsetWidth;
     const height = element.offsetHeight;
     const below = rect.bottom + GAP + height <= innerHeight || rect.top - GAP - height < 0;
-    const left = Math.min(Math.max(GAP, rect.right - width), innerWidth - width - GAP);
+    // A choice opens under its own words. Other menus end where their button ends.
+    const start = choice ? rect.left : rect.right - width;
+    const left = Math.min(Math.max(GAP, start), innerWidth - width - GAP);
     element.style.left = `${left}px`;
     element.style.top = `${below ? rect.bottom + GAP : rect.top - GAP - height}px`;
     return true;
-  };
+  }, [choice]);
 
   useLayoutEffect(() => {
     const element = menu.current;
@@ -75,12 +93,15 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
     if (open) {
       if (native && !element.matches(":popover-open")) element.showPopover();
       place();
-      if (enter.current) entries()[0]?.focus();
+      if (enter.current) {
+        const all = entries();
+        (all.find((item) => item.ariaChecked === "true") ?? all[0])?.focus();
+      }
       enter.current = false;
     } else if (native && element.matches(":popover-open")) {
       element.hidePopover();
     }
-  }, [open, native]);
+  }, [open, native, place]);
 
   useEffect(() => {
     const element = menu.current;
@@ -120,7 +141,7 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
       removeEventListener("resize", away);
       removeEventListener("scroll", follow, { capture: true });
     };
-  }, [open, native]);
+  }, [open, native, place]);
 
   const move = (event: React.KeyboardEvent) => {
     const list = entries();
@@ -151,8 +172,9 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
         id={`${id}-trigger`}
         className={["button", className].filter(Boolean).join(" ")}
         data-icon-only={text ? undefined : ""}
-        aria-label={text ? undefined : label}
-        data-tip={text ? undefined : label}
+        data-kind="quiet"
+        aria-label={choice ? `${label}: ${text}` : text ? undefined : label}
+        data-tip={text && !choice ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={`${id}-menu`}
@@ -163,6 +185,11 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
             keyed.current = performance.now();
             if (open) entries()[0]?.focus();
             else setOpen(true);
+          } else if (event.key === "Escape" && open) {
+            // This Escape only closes the menu. Listeners on the window, such as Focus, never see it.
+            event.preventDefault();
+            event.stopPropagation();
+            close();
           }
         }}
         onClick={() => {
@@ -172,8 +199,9 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
           setOpen(!open);
         }}
       >
-        <Icon name={icon} />
-        {text}
+        {!choice && <Icon name={icon} />}
+        {choice ? <span className="menu-current">{text}</span> : text}
+        {choice && <Icon name="chevron-down" />}
       </button>
       <div
         ref={menu}
@@ -185,7 +213,7 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
         hidden={native ? undefined : !open}
         onKeyDown={move}
         onPointerMove={(event) => {
-          const item = (event.target as Element).closest<HTMLElement>('[role="menuitem"]');
+          const item = (event.target as Element).closest<HTMLElement>('[role^="menuitem"]');
           if (item && document.activeElement !== item) item.focus({ preventScroll: true });
         }}
       >
@@ -196,7 +224,9 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
               {item.divided && <hr aria-hidden="true" />}
               <button
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.checked}
+                aria-keyshortcuts={item.keys}
                 tabIndex={-1}
                 data-kind={item.danger ? "danger" : undefined}
                 aria-disabled={item.unavailable ? true : undefined}
@@ -207,8 +237,17 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
                   item.onSelect();
                 }}
               >
-                {item.icon ? <Icon name={item.icon} /> : <span className="icon" aria-hidden="true" />}
-                <span>{item.label}</span>
+                {item.icon || item.checked ? (
+                  <Icon name={item.icon ?? "check"} />
+                ) : (
+                  <span className="icon" aria-hidden="true" />
+                )}
+                <span data-look={item.look}>{item.label}</span>
+                {item.keys && (
+                  <kbd className="menu-keys small quiet" aria-hidden="true">
+                    {item.keys.replaceAll("Control", "Ctrl").replaceAll("Meta", "⌘")}
+                  </kbd>
+                )}
               </button>
               {item.unavailable && (
                 <span id={`${id}-why-${index}`} className="menu-why small quiet">

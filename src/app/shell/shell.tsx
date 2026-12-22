@@ -32,16 +32,21 @@ function RailLink({ href, label, icon, collapsed }: Destination & { collapsed: b
 function ThemeButton({ report }: { report: Report }) {
   const { settings, change } = useSettings();
   const night = settings.theme === "night";
+  const name = `${night ? "Night" : "Day"} theme. Switch to ${night ? "Day" : "Night"}`;
   return (
-    <Button
-      kind="quiet"
-      icon={night ? "moon" : "sun"}
-      iconOnly={`${night ? "Night" : "Day"} theme. Switch to ${night ? "Day" : "Night"}`}
+    <button
+      type="button"
+      className="rail-link rail-theme"
+      aria-label={name}
+      data-tip={name}
       onClick={() => {
         report(null);
         change({ theme: night ? "day" : "night" }).catch((reason) => report(messageOf(reason)));
       }}
-    />
+    >
+      <Icon name={night ? "moon" : "sun"} />
+      <span className="rail-label">{night ? "Night" : "Day"} theme</span>
+    </button>
   );
 }
 
@@ -112,8 +117,8 @@ export function Shell({ profileLabel, children }: { profileLabel: string | null;
               {profile}
             </p>
           )}
+          <ThemeButton report={setError} />
           <div className="rail-tools">
-            <ThemeButton report={setError} />
             <nav aria-label="Application">
               <RailLink {...SETTINGS} collapsed={collapsed} />
             </nav>

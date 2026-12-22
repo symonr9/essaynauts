@@ -20,17 +20,18 @@ test("SIDE-06: typed tags and searches stay while the sidebar is hidden", async 
   await openReady(server, page, "/essays/new");
   await page.waitForURL(/essays\/(?!new)/);
   const side = sidebar(page);
-  await side.getByLabel("Find a Quote").fill("half a sea");
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Sources" }).click();
+  await side.getByLabel("Search saved Quotes").fill("half a sea");
+  await side.getByRole("tab", { name: "Properties" }).click();
   await side.getByLabel("Add a tag").fill("tid");
   await page.getByRole("button", { name: "Hide sidebar" }).click();
   await expect(side).toHaveCount(0);
   await page.getByRole("button", { name: "Show sidebar" }).click();
   await expect(side.getByLabel("Add a tag")).toHaveValue("tid");
   await side.getByRole("tab", { name: "Sources" }).click();
-  await expect(side.getByLabel("Find a Quote")).toHaveValue("half a sea");
+  await expect(side.getByLabel("Search saved Quotes")).toHaveValue("half a sea");
   // Adding the tag uses the typed name up.
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await side.getByLabel("Add a tag").fill("tide");
   await side.getByRole("button", { name: "Add tag" }).click();
   await expect(side.getByRole("button", { name: "Remove tag tide" })).toBeVisible();
@@ -52,7 +53,7 @@ test("SIDE-06: a change that fails late is still reported", async ({ server, pag
     });
   });
   const change = async () => {
-    await side.getByRole("tab", { name: "This essay" }).click();
+    await side.getByRole("tab", { name: "Properties" }).click();
     const sent = page.waitForRequest("**/api/essays/*/books");
     await side.getByRole("button", { name: /^(Add|Change) books$/ }).click();
     const picker = page.getByRole("dialog", { name: "Which books is this essay about?" });
@@ -61,7 +62,7 @@ test("SIDE-06: a change that fails late is still reported", async ({ server, pag
     await sent;
   };
   await change();
-  await side.getByRole("tab", { name: "Words" }).click();
+  await side.getByRole("tab", { name: "Dictionary" }).click();
   answer();
   await expect(side.getByRole("alert")).toHaveText("The books were not saved.");
 

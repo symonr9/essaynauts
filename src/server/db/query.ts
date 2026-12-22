@@ -8,6 +8,16 @@ export const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, 
 export const contains = (column: SQLWrapper, search: string) =>
   sql`instr(fold(${column}), ${fold(search)}) > 0`;
 
+/** The direction a list was asked for. Without one, each sort keeps its own. */
+export function readDown(query: URLSearchParams): boolean | undefined {
+  const dir = query.get("dir");
+  if (dir === null) return undefined;
+  if (dir !== "asc" && dir !== "desc") {
+    throw new AppError("invalid_input", 400, "Choose an order from the list.");
+  }
+  return dir === "desc";
+}
+
 /** Continue a list after the last item shown. Works with any single sort value plus an ID. */
 export function readCursor(
   cursor: string | null,

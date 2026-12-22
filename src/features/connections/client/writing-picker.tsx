@@ -6,6 +6,7 @@ import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
+import { SearchBox } from "@/ui/search-box";
 import { cleanName, type Linkable, nameKey, type Subject, type SubjectPage } from "../shared/connections";
 
 export interface Picked {
@@ -81,21 +82,7 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
             )}
           </Field>
         )}
-        <Field label="Find words">
-          {(control) => (
-            <input
-              {...control}
-              type="search"
-              autoComplete="off"
-              maxLength={120}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          )}
-        </Field>
-        <Button type="submit" icon="search">
-          Search
-        </Button>
+        <SearchBox label="Search by words" value={search} onChange={setSearch} maxLength={120} />
       </form>
       {error && <Message tone="bad">{error}</Message>}
       <Paged<AnyPage> path={`${LISTS[kind]}${new URLSearchParams({ q: query })}`} what={KIND_LABEL[kind]}>

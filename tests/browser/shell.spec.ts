@@ -40,6 +40,10 @@ test("UI-02: the rail foot follows the links in keyboard order", async ({ server
   await rail(page).getByRole("link", { name: "Field Journal" }).focus();
   await page.keyboard.press("Tab");
   await expect(theme(page)).toBeFocused();
+  // The theme has a row of its own above Settings.
+  const row = (await theme(page).boundingBox())!;
+  const settings = (await rail(page).getByRole("link", { name: "Settings" }).boundingBox())!;
+  expect(row.y + row.height).toBeLessThanOrEqual(settings.y);
   await page.keyboard.press("Tab");
   await expect(rail(page).getByRole("link", { name: "Settings" })).toBeFocused();
   await page.keyboard.press("Tab");

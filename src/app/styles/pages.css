@@ -65,7 +65,7 @@
     }
     /* Smaller than a Library card, so a row of results stays easy to scan. */
     &[data-size="result"] {
-      block-size: 5rem;
+      block-size: 7rem;
     }
     &[data-size="large"] {
       block-size: 12rem;
@@ -101,25 +101,49 @@
   .found-status:empty {
     display: none;
   }
+  /* Two rows at a time. Cards all take one size, so the rows line up and covers load only as they come into view. */
+  .found-scroll {
+    --found-card: 13.5rem;
+    container-type: inline-size;
+    max-block-size: calc(2 * var(--found-card) + 5rem);
+    padding: var(--gap-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--page);
+  }
   .found-grid {
     display: grid;
-    gap: var(--gap-3);
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 7rem), 1fr));
+    gap: var(--gap-2);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: var(--found-card);
+    @container (inline-size >= 24rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @container (inline-size >= 34rem) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @container (inline-size >= 44rem) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
   .found-card {
-    display: grid;
-    gap: var(--gap-1);
-    align-content: start;
-    justify-items: start;
+    position: relative;
     min-inline-size: 0;
   }
   .found-choose {
     display: grid;
-    gap: var(--gap-1);
+    grid-template-rows: auto auto auto 1fr;
+    gap: 2px;
     justify-items: start;
+    align-content: start;
     inline-size: 100%;
+    block-size: 100%;
     padding: var(--gap-2);
-    border: 1px solid var(--edge);
+    overflow: hidden;
+    border: 1px solid transparent;
     border-radius: var(--round-card);
     background: var(--raised);
     color: inherit;
@@ -129,40 +153,61 @@
     &:hover {
       border-color: var(--accent);
     }
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    /* The colour changes and the width stays, so a chosen card never moves its neighbours. */
     &[aria-pressed="true"] {
       border-color: var(--accent);
       background: var(--selected);
-      box-shadow: inset 0 0 0 1px var(--accent);
     }
     & > .cover {
       justify-self: center;
+      margin-block-end: var(--gap-1);
     }
   }
   .found-title,
   .found-authors {
     display: -webkit-box;
     overflow: hidden;
+    font-size: var(--text-small);
+    line-height: 1.3;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-  }
-  .found-authors {
     -webkit-line-clamp: 2;
     line-clamp: 2;
+  }
+  .found-authors {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .found-authors,
+  .found-year {
     color: var(--quiet);
     font-size: var(--text-small);
   }
-  .found-chosen-mark {
-    display: inline-flex;
-    align-items: center;
+  .found-year {
+    align-self: end;
+  }
+  .found-mark,
+  .found-owned {
+    position: absolute;
+    inset-block-start: var(--gap-1);
+  }
+  .found-mark {
+    inset-inline-end: var(--gap-1);
+    display: grid;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .found-owned {
+    inset-inline-start: var(--gap-1);
+  }
+  .found-more {
+    display: grid;
+    justify-items: center;
     gap: var(--gap-1);
-    color: var(--accent);
-    font-weight: 600;
+    padding-block-start: var(--gap-2);
+  }
+  .add-book {
+    scroll-margin-block-start: var(--gap-4);
   }
   .found-chosen {
     padding: var(--gap-2) var(--gap-3);

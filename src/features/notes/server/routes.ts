@@ -1,6 +1,7 @@
 import "server-only";
 import { AppError } from "@/server/errors";
 import { route } from "@/server/http/api";
+import { readDown } from "@/server/db/query";
 import { draftIds, emptyTrashInput } from "@/server/trash";
 import {
   highlightChange,
@@ -37,7 +38,8 @@ export const noteRoutes = [
       kind: KINDS.find((kind) => kind.value === query.get("kind"))?.value ?? null,
       tagId: query.get("tag"),
       bookId: query.get("book"),
-      sort: query.get("sort") === "oldest" ? "oldest" : "recent",
+      sort: query.get("sort") === "added" ? "added" : "recent",
+      down: readDown(query),
       view: query.get("view") === "trash" ? "trash" : "active",
       after: query.get("after"),
     }),

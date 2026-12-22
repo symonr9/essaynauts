@@ -83,7 +83,16 @@
     gap: var(--gap-2);
     margin-block-start: auto;
   }
+  .rail-theme {
+    inline-size: 100%;
+    border: 0;
+    background: transparent;
+    text-align: start;
+    cursor: pointer;
+  }
   .rail-tools {
+    padding-block-start: var(--gap-2);
+    border-block-start: 1px solid var(--line);
     display: flex;
     gap: var(--gap-1);
     align-items: center;
@@ -178,6 +187,13 @@
     }
     .rail-toggle {
       display: none;
+    }
+    .rail-theme {
+      inline-size: auto;
+    }
+    .rail-tools {
+      padding: 0;
+      border: 0;
     }
     .shell-alert {
       padding-inline: var(--gap-4);

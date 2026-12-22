@@ -178,17 +178,21 @@ test("LIB-07: essays keep search in view and the same order in grid and list", a
   await expect(page.getByLabel("Tag")).toBeVisible();
 
   const sort = page.getByRole("group", { name: "Sort" });
-  await expect(sort.getByRole("button", { name: "Recently changed" })).toHaveAttribute(
+  await expect(sort.getByRole("button", { name: "Date changed, descending" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
   await expect(titles).toHaveText(["Cove", "Ash", "Bell"]);
   await sort.getByRole("button", { name: "Title" }).click();
   await expect(sort.getByRole("button", { name: "Title" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sort.getByRole("button", { name: "Recently changed" })).toHaveAttribute(
+  await expect(sort.getByRole("button", { name: "Date changed, descending" })).toHaveAttribute(
     "aria-pressed",
     "false",
   );
+  await expect(titles).toHaveText(["Ash", "Bell", "Cove"]);
+  await sort.getByRole("button", { name: "Title" }).click();
+  await expect(titles).toHaveText(["Cove", "Bell", "Ash"]);
+  await sort.getByRole("button", { name: "Title" }).click();
   await expect(titles).toHaveText(["Ash", "Bell", "Cove"]);
 
   const view = page.getByRole("group", { name: "View" });
@@ -229,6 +233,10 @@ test("LIB-07 and UI-03: worlds search in view, filter behind Filters and switch 
   await sort.getByRole("button", { name: "Title" }).click();
   const byTitle = ["A Winter Orchard", "The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"];
   await expect(titles).toHaveText(byTitle);
+  await sort.getByRole("button", { name: "Title" }).click();
+  await expect(titles).toHaveText(byTitle.toReversed());
+  await sort.getByRole("button", { name: "Title" }).click();
+  await expect(titles).toHaveText(byTitle);
 
   const view = page.getByRole("group", { name: "View" });
   await expect(view.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
@@ -240,7 +248,7 @@ test("LIB-07 and UI-03: worlds search in view, filter behind Filters and switch 
   }
 
   await page.getByLabel("Title, author or series").fill("harbor");
-  await page.getByRole("button", { name: "Show worlds" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(titles).toHaveText(["The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"]);
 
   const filters = page.getByRole("button", { name: /^Filters/ });

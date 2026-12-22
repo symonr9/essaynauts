@@ -111,8 +111,8 @@ export interface NoteSummary {
 }
 
 export const NOTE_SORTS = [
-  { value: "recent", label: "Recently changed" },
-  { value: "oldest", label: "Oldest first" },
+  { value: "recent", label: "Date changed" },
+  { value: "added", label: "Date added" },
 ] as const;
 export type NoteSort = (typeof NOTE_SORTS)[number]["value"];
 

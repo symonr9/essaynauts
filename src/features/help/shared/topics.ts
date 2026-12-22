@@ -88,8 +88,8 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Write in the page and use the toolbar to format. The header shows the title and whether your text is saved. Focus hides the navigation and the sidebar so only the essay is left.",
-          "The sidebar button at the end of the header shows or hides the sidebar, where you find Quotes, look up words and test a claim. The options menu holds Edit Markdown, Preview, downloads and Copy text.",
+          "Write in the page and use the toolbar to format. At the end of the toolbar, choose Visual or Markdown at any time. In Markdown, Preview shows the finished page in the same place.",
+          "Focus gives the essay the whole window. The sidebar button at the end of the header shows or hides the sidebar, where you find Quotes, look up words and test a claim. The options menu holds downloads and Copy text.",
         ],
         example:
           "Select a sentence you are unsure of and choose Challenge my thinking. The sidebar opens with that sentence as your claim.",
@@ -120,7 +120,7 @@ export const HELP_TOPICS = {
     ],
   },
   words: {
-    title: "Words",
+    title: "Dictionary",
     pages: [
       {
         body: [
@@ -146,11 +146,11 @@ export const HELP_TOPICS = {
     ],
   },
   "this-essay": {
-    title: "This essay",
+    title: "Properties",
     pages: [
       {
         body: [
-          "This essay holds its details: its type, its word target, tags, linked writing, its books and the creatures it brought.",
+          "Properties holds what surrounds the essay: its type, its Flora and Fauna, its books, linked writing, its word target and tags.",
           "Once the essay reaches your minimum length, you can unlock its Fauna while it is still a Draft, or mark it complete. A complete essay stays editable, and you can return it to Draft.",
         ],
       },

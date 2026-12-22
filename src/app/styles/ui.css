@@ -3,6 +3,7 @@
   .tooltip {
     position: fixed;
     z-index: 50;
+    inline-size: max-content;
     max-inline-size: min(20rem, calc(100vw - 1rem));
     padding: 0.3rem 0.55rem;
     border: 1px solid var(--edge);
@@ -35,6 +36,7 @@
     margin: 0;
     z-index: 40;
     min-inline-size: 12rem;
+    inline-size: max-content;
     max-inline-size: min(20rem, calc(100vw - 1rem));
     padding: var(--gap-1);
     border: 1px solid var(--edge);
@@ -49,7 +51,32 @@
       border: 0;
       border-block-start: 1px solid var(--line);
     }
-    & [role="menuitem"] {
+    & [data-look] {
+      line-height: 1.2;
+    }
+    & [data-look="h1"] {
+      font: 600 1.6rem/1.2 var(--font-read);
+    }
+    & [data-look="h2"] {
+      font: 600 1.35rem/1.2 var(--font-read);
+    }
+    & [data-look="h3"] {
+      font: 600 1.15rem/1.2 var(--font-read);
+    }
+    & [data-look="h4"] {
+      font: 600 1rem/1.2 var(--font-read);
+    }
+    & [data-look="codeBlock"] {
+      font-family: var(--font-code);
+    }
+    & .menu-keys {
+      margin-inline-start: auto;
+      padding-inline-start: var(--gap-4);
+      font-family: inherit;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    & [role^="menuitem"] {
       display: flex;
       align-items: center;
       gap: var(--gap-2);
@@ -97,22 +124,23 @@
   }
   .switch {
     display: inline-flex;
-    border: 1px solid var(--edge);
-    border-radius: var(--round-control);
-    overflow: hidden;
-    background: var(--surface);
+    gap: 2px;
   }
   .switch-button {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
     block-size: 2.5rem;
     border: 0;
+    border-radius: var(--round-control);
     background: transparent;
     color: var(--quiet);
     cursor: pointer;
-    & + & {
-      border-inline-start: 1px solid var(--line);
+    /* The arrow that shows which way a sort runs. */
+    & .icon + .icon {
+      inline-size: 0.9em;
+      block-size: 0.9em;
     }
     &:hover {
       color: var(--ink);
@@ -140,11 +168,71 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--gap-2);
-    align-items: end;
+    align-items: center;
   }
   .filter-search {
-    flex: 1 1 16rem;
+    flex: 0 1 18rem;
     min-inline-size: 0;
+  }
+  .search-field {
+    flex: 0 1 18rem;
+    display: grid;
+    gap: var(--gap-1);
+    min-inline-size: min(100%, 12rem);
+    &[data-wide] {
+      flex: 1 1 100%;
+    }
+    & .field-error {
+      color: var(--bad);
+      font-size: var(--text-small);
+      font-weight: 600;
+    }
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
+    background: var(--page);
+    &:has([aria-invalid="true"]) {
+      border-color: var(--bad);
+    }
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    & input {
+      flex: 1;
+      min-inline-size: 0;
+      block-size: 2.4rem;
+      padding: 0 0 0 0.75rem;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      &:focus-visible {
+        outline: none;
+      }
+      &::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+    }
+    & button {
+      display: grid;
+      place-items: center;
+      flex: none;
+      inline-size: 2.4rem;
+      block-size: 2.4rem;
+      border: 0;
+      border-radius: var(--round-control);
+      background: transparent;
+      color: var(--quiet);
+      cursor: pointer;
+      &:hover {
+        color: var(--ink);
+      }
+    }
   }
   .filter-end {
     display: flex;
@@ -197,25 +285,6 @@
     flex-wrap: wrap;
     gap: var(--gap-2);
     margin-inline-start: auto;
-  }
-  .help-button {
-    display: inline-grid;
-    place-items: center;
-    inline-size: 2rem;
-    block-size: 2rem;
-    border: 1px solid var(--edge);
-    border-radius: 50%;
-    background: transparent;
-    color: var(--quiet);
-    cursor: pointer;
-    &:hover {
-      color: var(--ink);
-      background: var(--selected);
-    }
-    & .icon {
-      inline-size: 1.1rem;
-      block-size: 1.1rem;
-    }
   }
   .help-example {
     padding: var(--gap-3);

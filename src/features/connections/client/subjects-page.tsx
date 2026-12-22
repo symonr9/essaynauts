@@ -7,6 +7,7 @@ import { iconFor } from "@/app/shell/destinations";
 import { api, messageOf } from "@/ui/api";
 import { Button, Field, Tabs } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
+import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
 import { useDraft } from "@/ui/use-draft";
@@ -93,19 +94,7 @@ function AllSubjects() {
               }
             : undefined
         }
-        search={
-          <Field label="Find a subject">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                autoComplete="off"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            )}
-          </Field>
-        }
+        search={<SearchBox label="Search subjects" value={search} onChange={setSearch} />}
       />
       <Paged<SubjectPage> path={`/subjects?q=${encodeURIComponent(query)}`} what="subjects">
         {({ subjects }) =>

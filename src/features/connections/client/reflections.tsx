@@ -7,6 +7,7 @@ import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
+import { SearchBox } from "@/ui/search-box";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import {
@@ -414,7 +415,7 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
   const add = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   // Other words make another reflection, so they need another ID.
-  const set: typeof draft.set = (change) => {
+  const set = (change: Partial<typeof EMPTY>) => {
     if (busy) return;
     draft.set({ ...value, ...change, id: "" });
     setTouched(true);
@@ -601,20 +602,7 @@ function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem
           setQuery(search);
         }}
       >
-        <Field label="Find words in your Quotes">
-          {(control) => (
-            <input
-              {...control}
-              type="search"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          )}
-        </Field>
-        <Button type="submit" icon="search">
-          Search
-        </Button>
+        <SearchBox label="Search your Quotes" value={search} onChange={setSearch} />
       </form>
       <Field label="Look in">
         {(control) => (

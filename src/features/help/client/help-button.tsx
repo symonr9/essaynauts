@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Button, Dialog } from "@/ui/controls";
-import { Icon } from "@/ui/icon";
 import { HELP_TOPICS, type HelpTopic, type HelpTopicId } from "../shared/topics";
 
 /** A question mark that opens a short explanation of one part of the application. */
@@ -14,20 +13,17 @@ export function HelpButton({ topic }: { topic: HelpTopicId }) {
   const name = `About ${title}`;
   return (
     <>
-      <button
-        type="button"
-        className="help-button"
-        aria-label={name}
-        data-tip={name}
+      <Button
+        kind="quiet"
+        icon="help"
+        iconOnly={name}
         aria-haspopup="dialog"
         onClick={() => {
           setIndex(0);
           setOpen(true);
         }}
-      >
-        <Icon name="help" />
-      </button>
-      <Dialog title={title} open={open} onClose={() => setOpen(false)}>
+      />
+      <Dialog title={title} open={open} onClose={() => setOpen(false)} dismissible>
         <div className="stack help-page">
           {page.body.map((text) => (
             <p key={text}>{text}</p>

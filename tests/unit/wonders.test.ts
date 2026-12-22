@@ -129,7 +129,14 @@ describe("DISC-02 a celestial event comes from an essay about two books", () => 
     const quotes: string[] = [];
     for (let at = 0; at < 30; at++) quotes.push(await addNote("quote", await addBook(`Book ${at}`)));
     for (const quote of quotes) await reflect([quote]);
-    for (const sort of ["found", "name", "book"]) {
+    for (const sort of [
+      "found&dir=asc",
+      "found&dir=desc",
+      "name&dir=desc",
+      "book&dir=desc",
+      "name",
+      "book",
+    ]) {
       const first: WonderPage = await ok("GET", `/wonders?sort=${sort}`);
       const second = await wonders(`sort=${sort}&after=${encodeURIComponent(first.next!)}`);
       expect(first.total).toBe(30);

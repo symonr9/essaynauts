@@ -204,6 +204,7 @@ export function getNote(app: App, id: string): Note {
 
 export interface NoteQuery {
   sort: NoteSort;
+  down?: boolean;
   search: string;
   kind: NoteKind | null;
   tagId: string | null;
@@ -219,8 +220,8 @@ const PREVIEW = 1200;
 export function listNotes(app: App, query: NoteQuery): NotePage {
   const { bookId, search } = query;
   const searched = [note.text, note.commentary, note.attribution, note.url, book.title, book.author];
-  const down = query.sort !== "oldest";
-  const by = down ? note.updatedAt : note.createdAt;
+  const down = query.down ?? true;
+  const by = query.sort === "added" ? note.createdAt : note.updatedAt;
   const matching = and(
     eq(note.ownerId, app.ownerId),
     query.view === "trash" ? isNotNull(note.trashedAt) : isNull(note.trashedAt),
