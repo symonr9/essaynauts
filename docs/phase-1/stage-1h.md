@@ -13,7 +13,7 @@ Phase 1 works end to end from an installed copy on a development computer. It is
 
 | Task | Status | Evidence and remaining work |
 | --- | --- | --- |
-| H01 | Needs human | `tests/browser/journey.spec.ts` follows the main path of the [offline journey](examples.md) on the installed files and refuses every outside browser request. Some [steps](#steps-the-installed-journey-leaves-out) are left out. The tray menu and a clean computer need a person. |
+| H01 | Needs human | `tests/browser/journey.spec.ts` follows the main path of the [offline journey](examples.md) on the installed files and refuses every outside browser request. One [step](#steps-the-installed-journey-leaves-out) is left out. The tray menu and a clean computer need a person. |
 | H02 | Needs human | The worlds checks pass on the installed files, and the [large library](#large-library) was measured. BW-22 needs two reviewers. |
 | H03 | Needs human | Four separate reviews covered all of Phase 1, and four more read the fixes and this record. Their [findings](#what-the-final-reviews-found) are fixed or listed below. |
 
@@ -25,7 +25,7 @@ The [checklist](README.md#release-checklist) stays unticked until a person confi
 | --- | --- | --- |
 | Installer | Install, start, upgrade while running, interrupted upgrade, return to the earlier version and removal | A clean Windows computer, the tray by keyboard, a signed installer |
 | Profiles and migrations | DESK-02 and LOCAL-01 through LOCAL-05. A failed upgrade leaves the library unchanged. | A failing upgrade through the installer itself |
-| Offline journey | The main path on the installed files, including a forced stop and the exported Markdown | The [left out steps](#steps-the-installed-journey-leaves-out), a run with the computer's network off, and opening the export in other programs |
+| Offline journey | The main path on the installed files, including a forced stop and the exported Markdown | The [left out step](#steps-the-installed-journey-leaves-out), a run with the computer's network off, and opening the export in other programs |
 | Failed save and upgrade | Retry, copy and download after a failed save. A clear page after a failed upgrade. | A full disk and sudden power loss |
 | Accessibility | Keyboard, focus, contrast, zoom, reflow, both themes and reduced motion. Chromium runs on the development computer and the installed files. Firefox and WebKit run in [CI](https://github.com/symonr9/essaynauts/actions/workflows/checks.yml). | A screen reader, an input method editor and a touch screen |
 | Large library | [Measured below](#large-library) | Several [required measurements](#not-measured), agreed gates and the slowest computer to support |
@@ -33,14 +33,9 @@ The [checklist](README.md#release-checklist) stays unticked until a person confi
 
 ## Steps the installed journey leaves out
 
-- The guided example in the welcome tour.
-- Bold text and a table, and linking the Note to Trust.
-- Finding the passage by searching for its words.
-- A challenge with only an unrelated Note.
-- A failed save while following a backlink.
-- [The planet that changes](examples.md#revisit-a-changed-planet).
+[The planet that changes](examples.md#revisit-a-changed-planet) is the one step left out. Checks on the source cover parts of it.
 
-Checks on the source cover parts of these. Nobody has run the list as one journey.
+`journey.spec.ts` has a second journey since 2026-12-22. It covers the guided example, bold text and a table, linking a Note to Trust, finding a passage by its words, a challenge beside an unrelated Note, and a failed save while following a link. The two journeys use separate libraries. Nobody has run the whole list in one.
 
 ## Large library
 

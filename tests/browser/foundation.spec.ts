@@ -105,6 +105,28 @@ test("W-02: a failed settings save keeps the typed value, and the last confirmed
     expect(server.output).not.toContain(secret);
 });
 
+test("W-02: quick changes to one setting are saved in the order they were made", async ({ server, page }) => {
+  await openReady(server, page, "/settings");
+  // The first save is slow to leave. The second must still be the one that stays.
+  let isFirst = true;
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "PATCH" && isFirst) {
+      isFirst = false;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    await route.continue();
+  });
+  const replies: string[] = [];
+  page.on("response", (reply) => {
+    if (reply.request().method() === "PATCH") replies.push(reply.url());
+  });
+  await page.getByRole("radio", { name: /^Dreamlike/ }).check();
+  await page.getByRole("radio", { name: /^Naturalist/ }).check();
+  await expect.poll(() => replies.length).toBe(2);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /^Naturalist/ })).toBeChecked();
+});
+
 test("LOCAL-01: a tab without a session sees no library", async ({ server, page, browser }) => {
   await openReady(server, page);
   const stranger = await browser.newPage();

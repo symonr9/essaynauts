@@ -8,7 +8,7 @@ These stage 1F checks cover [independent judgment](../decisions/0027-challenge-m
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
-| CHAL-01 | Challenge “Breaking a promise always shows disloyalty.” Inspect a saved scene where a promise is broken to protect a friend. Record why the claim still holds or needs a qualification. Reopen offline. | The reader can recover their reasoning and inspect the exact source. The draft stays unchanged. Both conclusions are allowed. | Use the keyboard, compare source revision and selected text, then reload and compare the draft and reflection separately. |
+| CHAL-01 | Challenge “Breaking a promise always shows disloyalty.” Inspect a saved scene where a promise is broken to protect a friend. Record why the claim still holds or needs a qualification. Reopen offline. On a Note, let its links arrive while the button is being pressed. | The reader can recover their reasoning and inspect the exact source. The draft stays unchanged. Both conclusions are allowed. A press asks the question even when the page is still loading. | Use the keyboard, compare source revision and selected text, then reload and compare the draft and reflection separately. |
 | CHAL-02 | Choose only a passage unrelated to loyalty. Keep a strong counterexample outside the selection. Press **Challenge my thinking** and dismiss the question. | A question appears at once beside the writer's own words, with nothing to fill in first. No invented disagreement, claim of proof or out-of-scope passage appears. Dismissal leaves the draft and notes intact. | Inspect reads and rendered references. Compare saved content before and after. |
 
 ## Subjects and intellectual history

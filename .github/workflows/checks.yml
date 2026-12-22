@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -24,19 +24,63 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - name: Check the application
+      - run: npx playwright install --with-deps chromium
+      - name: Check the application in Chromium
         run: npm run verify
+      - name: Keep evidence from synthetic browser runs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-evidence-chromium
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # One job for each browser, so all three together never meet the time limit of one job.
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run build
+      - name: Check the application in ${{ matrix.browser }}
+        run: npm run test:browser -- --project=${{ matrix.browser }}
         env:
           ALL_BROWSERS: '1'
       - name: Keep evidence from synthetic browser runs
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: browser-evidence
+          name: browser-evidence-${{ matrix.browser }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
+
+  # The rules for main require a check with this name. It must run even when a job above fails or is cancelled,
+  # because GitHub counts a skipped check as passed.
+  verify:
+    if: always()
+    needs: [checks, browsers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every check above
+        run: test "$CHECKS" = success && test "$BROWSERS" = success
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          BROWSERS: ${{ needs.browsers.result }}
 
   windows-package:
     runs-on: windows-2025

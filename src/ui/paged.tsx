@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./controls";
 import { Loaded } from "./loaded";
 import { rescueFocus } from "./rescue-focus";
@@ -49,7 +49,8 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
     { keep: true },
   );
   const total = resource.data?.total;
-  useEffect(() => {
+  // Before the browser draws, so the count and its list appear together and nothing moves under a press.
+  useLayoutEffect(() => {
     if (total !== undefined) onTotal(total);
   }, [total, onTotal]);
   const top = useRef<HTMLDivElement>(null);
