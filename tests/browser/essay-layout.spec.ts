@@ -108,8 +108,10 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   server,
   page,
   context,
+  browserName,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
+  // Only Chromium knows these names. In WebKit, asking once stops every later tab from opening.
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openReady(server, page, "/essays/new");
   await page.getByLabel("Essay title").fill("Options");
   await body(page).click();

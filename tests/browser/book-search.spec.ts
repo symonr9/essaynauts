@@ -392,9 +392,10 @@ test("Pastes a cover into the cover area", async ({ server, page }) => {
   await area.evaluate((element, data) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array(data)], "pasted.png", { type: "image/png" }));
-    element.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true }),
-    );
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+    // Firefox leaves files out of a paste event that a script makes, so hand them over directly.
+    Object.defineProperty(event, "clipboardData", { value: transfer });
+    element.dispatchEvent(event);
   }, bytes);
   await expect(area.getByText("Cover saved.")).toBeVisible();
   await drawn(area.locator("img"), 1);

@@ -19,6 +19,9 @@ import {
   type TestApp,
 } from "./support/library";
 
+// Each test writes and checks whole libraries, which takes several seconds on a slow disk.
+jest.setTimeout(60_000);
+
 const opened: App[] = [];
 const open = (root?: string) => {
   const app = openTestApp(root);

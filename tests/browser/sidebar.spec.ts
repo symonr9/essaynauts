@@ -41,6 +41,8 @@ test("SIDE-01: whole or selected words go in by button, keyboard or drag, and le
   server,
   page,
 }) => {
+  // Tall enough that nothing scrolls. Otherwise the toolbar can cover the place where the Quote is dropped.
+  await page.setViewportSize({ width: 1280, height: 1100 });
   await openReady(server, page, "/");
   const note = await begin(page, server.url, "I left the gate open all night.", "3");
   const side = sidebar(page);
@@ -220,6 +222,8 @@ test("SIDE-01: inserting a Quote never costs the writer any words", async ({ ser
   // Markdown: the Quote goes after a code block, and one undo takes it out again.
   await essayOption(page, "Edit Markdown");
   const source = page.getByLabel("Essay text in Markdown");
+  // The new view places its caret once. Typing before that would join the old text.
+  await expect(source).toBeFocused();
   await source.fill("Before\n\n```\ncode here\n```\n\nAfter");
   await source.evaluate((box: HTMLTextAreaElement) => box.setSelectionRange(16, 16));
   await side.getByRole("button", { name: /^Insert Quote/ }).click();
