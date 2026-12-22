@@ -285,6 +285,23 @@ describe("MED-13 one library, several sources", () => {
     },
   );
 
+  it("remembers which film the reader picked while a rating is still open", async () => {
+    const [p, q] = ["2026-01-01,Tidewrack,2001,film-p,4", "2026-01-01,Tidewrack,2001,film-q,2"];
+    let summary = await preview(ratings(p, q));
+    const choose = async (choice: object) => {
+      const { generation } = await ok("POST", `/imports/${summary.id}/choices`, {
+        generation: summary.generation,
+        rows: [{ line: 3, ...choice }],
+      });
+      summary = await ok("POST", `/imports/${summary.id}/apply`, { generation });
+    };
+    await choose({ target: { line: 2 } });
+    expect(works().map(({ rating }) => rating)).toEqual([4]);
+    await choose({ selected: true, fields: { rating: "use" } });
+    expect(works().map(({ rating }) => rating)).toEqual([2]);
+    expect((await preview(ratings(p, q))).kinds.choose).toBeUndefined();
+  });
+
   it.each(["", "8"])("asks again when the library changed after the preview (rating %j)", async (rating) => {
     const row = (id: string, year: number) =>
       `${id},${rating},2026-01-01,Tidewrack,u,Movie,6,90,${year},Drama,1,${year}-01-01,Ada Vale`;

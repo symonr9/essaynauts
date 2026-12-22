@@ -741,6 +741,8 @@ export async function applyImport(
         const proposal = known
           ? proposeFor(row.incoming!, fresh.books.get(known)!, fresh, batch.careful)
           : proposeAgain(row.incoming!, row.line, fresh, batch.careful, waiting);
+        // The work that the reader picked stays picked. Only the answers about its values are asked again.
+        const picked = known && row.choice.target ? { target: { bookId: known } } : {};
         const mine = waiting.find((one) => one.line === row.line);
         if (mine) mine.bookId = proposal.bookId;
         const settled = !APPLICABLE.includes(proposal.kind);
@@ -748,7 +750,7 @@ export async function applyImport(
         tx.update(importRow)
           .set({
             proposal: JSON.stringify(proposal),
-            choice: "{}",
+            choice: JSON.stringify(picked),
             selected: false,
             // Both sides may agree by now, which leaves nothing to ask.
             result: settled ? "skipped" : "conflict",
