@@ -98,6 +98,16 @@ export function plainText(node: DocNode, separator = "\n"): string {
   return children.map((child) => plainText(child, separator)).join(blocks ? separator : "");
 }
 
+const NOT_OWN = new Set(["blockquote", "footnoteDefinition", "heading", "codeBlock"]);
+
+/** The paragraphs the writer wrote. Headings, code, quoted passages and sources are left out. */
+export function ownWords(node: DocNode): string[] {
+  if (NOT_OWN.has(node.type)) return [];
+  const children = node.content ?? [];
+  if (children.length && isInline(children[0]!)) return [plainText(node)];
+  return children.flatMap(ownWords);
+}
+
 export function walk(
   node: DocNode,
   visit: (node: DocNode, parents: DocNode[]) => void,

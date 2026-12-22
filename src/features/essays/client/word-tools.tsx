@@ -22,6 +22,8 @@ export interface EssayText {
   /** Everything selected, or nothing. */
   passage: () => string;
   blocks: () => TextBlock[];
+  /** The paragraphs the writer wrote, without headings, code, quoted passages or sources. */
+  ownWords: () => string[];
   /** Select words in the essay. False when the text there has changed. */
   show: (place: TextPlace) => boolean;
   replace: (place: TextPlace, text: string) => boolean;

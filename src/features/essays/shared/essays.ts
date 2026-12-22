@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { type PromptQuote, promptRef } from "@/features/prompts/shared/prompts";
 import type { Tag } from "@/features/library/shared/library";
+import type { EssayArt } from "@/features/worlds/shared/worlds";
 import type { Citation } from "./citations";
 import { type EssayDocument, isEssayDocument } from "./document";
 import type { Outline } from "./outlines";
@@ -118,6 +119,8 @@ export interface EssaySummary {
   wordCount: number;
   modifiedAt: string;
   unlocked: boolean;
+  /** Only in a list that asked for it. */
+  art?: EssayArt;
 }
 
 export const ESSAY_SORTS = [

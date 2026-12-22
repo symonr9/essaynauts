@@ -39,6 +39,7 @@ import { webPage } from "./web-page";
 import { WORD_TYPE, wordFile } from "./word";
 import { deleteOutline, listOutlines, saveOutline } from "./outlines";
 import { outlineInput } from "../shared/outlines";
+import { artOf } from "@/features/worlds/server/worlds";
 import type { App } from "@/server/platform/app";
 import { draftIds, emptyTrashInput } from "@/server/trash";
 
@@ -110,16 +111,24 @@ export const essayRoutes = [
   route("GET /outlines", {}, ({ app }) => listOutlines(app)),
   route("POST /outlines", { input: outlineInput }, ({ app, input }) => saveOutline(app, input)),
   route("DELETE /outlines/:id", {}, ({ app, params }) => deleteOutline(app, params.id!)),
-  route("GET /essays", {}, ({ app, query }) =>
-    listEssays(app, {
-      view: z.enum(VIEWS).catch("active").parse(query.get("view")),
+  route("GET /essays", {}, ({ app, query }) => {
+    const view = z.enum(VIEWS).catch("active").parse(query.get("view"));
+    const page = listEssays(app, {
+      view,
       after: query.get("after"),
       search: (query.get("q") ?? "").slice(0, 200),
       tagId: query.get("tag"),
       sort: query.get("sort") === "title" ? "title" : "recent",
       down: readDown(query),
-    }),
-  ),
+    });
+    // Only the cards draw art. What an essay in Trash found stays with it until it is restored.
+    if (query.get("art") !== "1" || view === "trash") return page;
+    const art = artOf(
+      app,
+      page.essays.map(({ id }) => id),
+    );
+    return { ...page, essays: page.essays.map((essay) => ({ ...essay, art: art.get(essay.id) })) };
+  }),
   route("POST /essays", { input: createInput }, ({ app, input }) => createEssay(app, input)),
   route("POST /essays/export", { input: exportInput, maxBytes: MAX_ESSAY_BYTES }, ({ app, input }) =>
     input.format === "markdown"

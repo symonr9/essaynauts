@@ -2,10 +2,12 @@
 
 import type { TextBlock } from "@/features/words/shared/repetition";
 import { cleanWord } from "@/features/words/shared/words";
+import type { Node as DocumentNode } from "@tiptap/pm/model";
 import { Selection, TextSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type KeyboardEvent as KeyPress, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, apiBeacon, ApiError, messageOf } from "@/ui/api";
@@ -14,7 +16,8 @@ import { Icon } from "@/ui/icon";
 import { guardLeaving } from "@/ui/leave-guard";
 import { Loaded } from "@/ui/loaded";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
-import { rescueFocus } from "@/ui/rescue-focus";
+import { focusSoon, rescueFocus } from "@/ui/rescue-focus";
+import { leaveFor } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import {
   checkCitations,
@@ -25,7 +28,7 @@ import {
   freeLabel,
   type LooseReference,
 } from "../shared/citations";
-import { countWords, type DocNode, type EssayDocument, walk } from "../shared/document";
+import { countWords, type DocNode, type EssayDocument, ownWords, walk } from "../shared/document";
 import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { headingsOf, type Section } from "../shared/outlines";
@@ -33,12 +36,13 @@ import { OutlinePreview, SaveOutline } from "./outlines";
 import { asDoc, quotationPoint, switchMode, toMarkdown } from "../shared/markdown";
 import { continueLine, type InlineMark, setBlock, type TextEdit, toggleMark } from "../shared/markdown-edit";
 import type { Start } from "@/features/connections/client/reflections";
-import { nextChallenge } from "@/features/connections/shared/challenges";
-import { asClaim } from "@/features/connections/shared/connections";
+import { type Challenge, challenge } from "@/features/connections/shared/challenges";
+import { asClaim, MAX_CLAIM } from "@/features/connections/shared/connections";
 import { useEssayWorlds } from "@/features/worlds/client/essay-worlds";
 import { HelpButton } from "@/features/help/client/help-button";
 import { EssayPill } from "./essay-books";
-import { EssaySidebar, type SidebarTab } from "./essay-sidebar";
+import { essayMaterial, EssaySidebar, type SidebarTab } from "./essay-sidebar";
+import { MOVES, moveEssay, moveItem, type MoveName, MoveQuestion } from "./moves";
 import {
   claim,
   discardOvertaken,
@@ -225,6 +229,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const origin = useRef<{ before: EssayDocument; edits: number } | null>(null);
   const edits = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Why the essay could not move. */
+  const [moveError, setMoveError] = useState<string | null>(null);
   const { data: worlds, busy: isArtBusy } = useEssayWorlds(
     essay.id,
     JSON.stringify([essay.unlocked, essay.state, essay.books.map((book) => book.id)]),
@@ -247,7 +253,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const handedOver = useRef(false);
   /** A newer version is loading into this tab. Words typed now would belong to neither version. */
   const [isReplaced, setReplaced] = useState(false);
-  const readOnly = !writer || !!closing || isReplaced;
+  /** The essay is on its way elsewhere. Words typed now could miss it. */
+  const [isLeaving, setLeaving] = useState(false);
+  const readOnly = !writer || !!closing || isReplaced || isLeaving;
   const mayWrite = useRef(!readOnly);
   useEffect(() => {
     mayWrite.current = !readOnly;
@@ -257,6 +265,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const [linked, setLinked] = useState(0);
   const [tab, setTab] = useState<SidebarTab>("essay");
   const [reflecting, setReflecting] = useState<Start | null>(null);
+  const [asked, setAsked] = useState<Challenge | null>(null);
+  const router = useRouter();
+  /** The move the writer is being asked about. */
+  const [moving, setMoving] = useState<MoveName | null>(null);
 
   /** The open text right now, including edits that React has not rendered. */
   const current = useCallback((): EssayDocument => {
@@ -731,8 +743,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       }
       if (!editor) return "";
       const { doc, selection } = editor.state;
-      const words = (from: number, to: number) =>
-        doc.textBetween(from, to, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : ""));
+      const words = (from: number, to: number) => wordsOf(doc, from, to);
       // Selected table cells are several ranges, which only the editor knows.
       if (!(selection instanceof CellSelection)) {
         const shown = shownSelection(editor);
@@ -757,6 +768,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       }
       return blocks;
     },
+    ownWords: () => ownWords(asDoc(current())),
     show: (place) => {
       if (!isStill(place)) return false;
       if (open.current.document.mode === "source") {
@@ -789,7 +801,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   };
   const attach = async (file: File) => {
     try {
-      return (await attachImage(essay.id, file)).src;
+      const { src } = await attachImage(essay.id, file);
+      if (mayWrite.current) return src;
+      setNotice("The image was not added, because this essay can no longer be changed here.");
+      return null;
     } catch (error) {
       setNotice(messageOf(error));
       return null;
@@ -849,13 +864,30 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     }
     focusSoon(arrive ?? '.essay-sidebar [role="tab"][aria-selected="true"]');
   };
-  const challenge = () => {
-    // Selected words become the claim. With nothing selected, the reader writes one.
-    const claim = essayText.passage();
-    const fresh = { question: nextChallenge() };
-    setReflecting((before) => (claim ? { ...fresh, claim } : (before ?? fresh)));
-    // A form that is already open does not take focus by itself.
-    void openSidebar("challenge", '.essay-sidebar form[aria-label="New reflection"] textarea');
+  const challengeWriting = () => {
+    // The words are read before the sidebar takes the focus. Each press asks about something else.
+    setAsked(challenge(essayMaterial(essayText), MAX_CLAIM, asked));
+    void openSidebar("challenge", ".essay-sidebar [data-question]");
+  };
+  const move = async (name: MoveName) => {
+    setNotice(null);
+    setMoveError(null);
+    setLeaving(true);
+    try {
+      // The text is safe before the essay goes anywhere.
+      if (!(await queue.current!.flush()))
+        throw new ApiError("unsaved", 0, "Save your text first, then retry.");
+      await moveEssay(essay.id, name);
+      if (name === "trash") {
+        leaveFor("essays:arrival", `${displayTitle(open.current.title)} ${MOVES[name].done}`);
+        return router.push("/essays?tab=active");
+      }
+      setEssay((before) => ({ ...before, place: name === "archive" ? "archive" : "active" }));
+      setNotice(`This essay ${MOVES[name].done}`);
+    } catch (error) {
+      setMoveError(messageOf(error));
+    }
+    setLeaving(false);
   };
   const isPreview = document_.mode === "source" && preview;
   const view = document_.mode === "visual" ? "visual" : isPreview ? "preview" : "markdown";
@@ -866,7 +898,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       ? closing
       : isReplaced
         ? "A newer version is opening."
-        : undefined;
+        : isLeaving
+          ? "This essay is moving."
+          : undefined;
   const options: MenuItem[] = [
     { label: "Download Markdown", icon: "download", onSelect: () => void download() },
     { label: "Download for Word", icon: "download", onSelect: () => void downloadFile("word") },
@@ -882,6 +916,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       onSelect: () => setOutlining({ title: open.current.title, sections: headingsOf(asDoc(current())) }),
     },
     { label: "Properties", icon: "adjust", divided: true, onSelect: () => void openSidebar("essay") },
+    ...([essay.place === "archive" ? "unarchive" : "archive", "trash"] as const).map((name) =>
+      moveItem(name, () => setMoving(name)),
+    ),
   ];
 
   // The sidebar sits under the header, and the caret and focus stay clear of both bars.
@@ -948,7 +985,12 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           </span>
           <div className="row essay-actions">
             {!focus && (
-              <Button kind="quiet" icon="challenge" iconOnly="Challenge my thinking" onClick={challenge} />
+              <Button
+                kind="quiet"
+                icon="challenge"
+                iconOnly="Challenge my thinking"
+                onClick={challengeWriting}
+              />
             )}
             <Button
               kind="quiet"
@@ -1039,7 +1081,20 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           </Message>
         )}
         {closing && <Message tone="warn">{closing}</Message>}
-        {notice && <Message>{notice}</Message>}
+        {(notice || moveError) && (
+          <div className="essay-notice">
+            {moveError ? <Message tone="bad">{moveError}</Message> : <Message>{notice}</Message>}
+            <Button
+              kind="quiet"
+              icon="close"
+              iconOnly="Dismiss message"
+              onClick={() => {
+                setNotice(null);
+                setMoveError(null);
+              }}
+            />
+          </div>
+        )}
         {essay.prompt && (
           <aside className="essay-prompt" aria-label="Your prompt">
             <details>
@@ -1141,6 +1196,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onTab={setTab}
           reflecting={reflecting}
           onReflect={setReflecting}
+          asked={asked}
+          onAsk={setAsked}
           findLoose={findLoose}
           linked={linked}
           onLinked={() => setLinked((count) => count + 1)}
@@ -1154,6 +1211,14 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onLate={setNotice}
         />
       )}
+      <MoveQuestion
+        essay={moving && { title }}
+        name={moving ?? "trash"}
+        onClose={() => setMoving(null)}
+        onConfirm={() => {
+          if (moving) void move(moving);
+        }}
+      />
       <SaveOutline
         sections={outlining?.sections ?? null}
         title={outlining?.title ?? ""}
@@ -1164,11 +1229,15 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         }}
       />
       <p className="small essay-back">
-        <Link href="/essays">All essays</Link>
+        <Link href="/essays?tab=active">All essays</Link>
       </p>
     </div>
   );
 }
+
+/** Text without the marks that stand for images and footnotes. */
+const wordsOf = (node: DocumentNode, from: number, to: number) =>
+  node.textBetween(from, to, "\n", (leaf) => (leaf.type.name === "hardBreak" ? "\n" : ""));
 
 /**
  * What the page shows as selected when the editor has not heard of it. Browsers report a selection a moment later, so a
@@ -1180,15 +1249,6 @@ function shownSelection({ view }: Editor): { from: number; to: number } | null {
   if (!view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return null;
   const ends = [view.posAtDOM(anchorNode, anchorOffset!), view.posAtDOM(focusNode, focusOffset!)];
   return { from: Math.min(...ends), to: Math.max(...ends) };
-}
-
-/** Focus an element that is about to appear, such as the sidebar after it opens. */
-function focusSoon(selector: string, frames = 10) {
-  requestAnimationFrame(() => {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (element) element.focus();
-    else if (frames > 1) focusSoon(selector, frames - 1);
-  });
 }
 
 /** The start of a prompt, for its folded line. */

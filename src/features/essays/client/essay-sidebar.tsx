@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
+import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
 import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/essay-worlds";
@@ -29,6 +30,9 @@ interface SidebarProps {
   onTab: (tab: SidebarTab) => void;
   /** The open reflection, kept by the editor so selected words can start one. */
   reflecting: Start | null;
+  /** The question shown under Challenge. */
+  asked: Question | null;
+  onAsk: (asked: Question | null) => void;
   onReflect: (start: Start | null) => void;
   wordCount: number;
   citations: CitationState[];
@@ -265,25 +269,25 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   );
 }
 
-/** Test a claim beside the essay. Nothing here changes the essay. */
-function Challenge({ essay, text, reflecting, onReflect }: SidebarProps) {
+/** What a question can be about: the selected words, or any sentence of the essay. */
+export const essayMaterial = (text: EssayText): Material => ({
+  selected: text.passage(),
+  texts: text.ownWords(),
+});
+
+/** Test the writing beside the essay. Nothing here changes the essay. */
+function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: SidebarProps) {
   return (
     <section className="stack-tight" aria-label="Challenge my thinking">
       <h2 className="small">Challenge my thinking</h2>
-      <p className="small quiet">
-        Select a claim in your essay first, or write one in the form. Look at what you saved and decide what
-        you think. Your essay stays as it is.
-      </p>
+      {!asked && (
+        <p className="small quiet">Get a question about something you wrote. Select words to choose which.</p>
+      )}
       <Reflections
         from={{ kind: "essay", id: essay.id }}
-        form={[
-          reflecting,
-          (start) => {
-            // Selected words become the claim.
-            const claim = start?.question && !start.claim ? text.passage() : "";
-            onReflect(claim ? { ...start, claim } : start);
-          },
-        ]}
+        form={[reflecting, onReflect]}
+        asked={[asked, onAsk]}
+        material={() => essayMaterial(text)}
       />
     </section>
   );
