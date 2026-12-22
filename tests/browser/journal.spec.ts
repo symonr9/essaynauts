@@ -107,7 +107,11 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   );
 
   // Sort and view are switches beside the search, and every combination keeps one order.
-  const sorts = { "Newest first": "found", Name: "name", Book: "book" } as const;
+  const sorts = {
+    "Name, ascending": "name",
+    "Date found, descending": "found",
+    "Book, ascending": "book",
+  } as const;
   for (const [sort, value] of Object.entries(sorts)) {
     await page.getByRole("button", { name: sort, exact: true }).click();
     const order = await expected(page, `sort=${value}`);
@@ -139,7 +143,7 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(page.getByLabel("Home")).toHaveValue(orchard.id);
   await page.getByLabel("Name, book or observation").fill("nothing like this");
-  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("No plants or creatures match.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Name, book or observation")).toHaveValue("");
@@ -248,7 +252,7 @@ test("BW-23: names stay when art cannot be drawn, and nothing moves with reduced
     await page.getByRole("button", { name: view, exact: true }).click();
     await expect(names(page)).toHaveCount(2);
   }
-  await page.getByRole("button", { name: "Name", exact: true }).click();
+  await page.getByRole("button", { name: "Name, ascending", exact: true }).click();
   const moving = await page.evaluate(() =>
     document
       .getAnimations()
@@ -287,7 +291,7 @@ test("DISC-01 and DISC-02: an artifact and a celestial event are announced where
   await page.goto(`${server.url}/essays/${id}`);
   await settle(page);
   const complete = page.getByRole("button", { name: "Mark complete" });
-  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.getByRole("tab", { name: "Properties" }).click();
   await complete.click();
   await expect(page.getByRole("status").filter({ hasText: "You saw the" })).toBeVisible();
 

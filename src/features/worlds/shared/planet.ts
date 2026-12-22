@@ -11,6 +11,7 @@ import {
   type MotifKey,
   motifOf,
   readCues,
+  readPlot,
   TERRAINS,
 } from "./motifs";
 import { drawTier, random, TIERS } from "./random";
@@ -28,6 +29,10 @@ export const planetRecipe = z.strictObject({
   motif: z.enum(MOTIF_KEYS),
   /** The word that shaped the world. Without one, the world is imagined. */
   cue: z.strictObject({ word: z.string().max(60), from: z.enum(CUE_PLACES) }).nullable(),
+  /** A second place or object from the book, far off. Worlds made before this, or with only one cue, have none. */
+  far: z
+    .strictObject({ motif: z.enum(MOTIF_KEYS), word: z.string().max(60), from: z.enum(CUE_PLACES) })
+    .optional(),
   shell: z.enum(SHELLS),
   terrain: z.enum(TERRAINS),
   climate: z.enum(CLIMATES),
@@ -45,7 +50,9 @@ export type PlanetRecipe = z.infer<typeof planetRecipe>;
 export type Stage = 0 | 1 | 2;
 
 export function makePlanet(seed: string, details: BookDetails): PlanetRecipe {
-  const [cue] = readCues(details);
+  const [cue, far] = readCues(details);
+  // The book sets the weather, the land and what changes. Where it says nothing, the landmark suggests them.
+  const plot = readPlot(details);
   const key = cue?.motif ?? random(seed, "motif").pick(MOTIF_KEYS);
   const motif = motifOf(key);
   const tier = drawTier(seed);
@@ -55,10 +62,11 @@ export function makePlanet(seed: string, details: BookDetails): PlanetRecipe {
     v: 1,
     motif: key,
     cue: cue ? { word: cue.word.slice(0, 60), from: cue.from } : null,
+    ...(far && { far: { motif: far.motif, word: far.word.slice(0, 60), from: far.from } }),
     shell: random(seed, "shell").pick(SHELLS),
-    terrain: random(seed, "terrain").pick(motif.terrains),
-    climate: random(seed, "climate").pick(motif.climates),
-    change: random(seed, "change").pick(motif.changes),
+    terrain: plot.terrain ?? random(seed, "terrain").pick(motif.terrains),
+    climate: plot.climate ?? random(seed, "climate").pick(motif.climates),
+    change: plot.change ?? random(seed, "change").pick(motif.changes),
     feature: random(seed, "feature").pick<(typeof FEATURES)[number]>(features),
     tier,
     lean: place.int(-6, 6),
@@ -272,6 +280,12 @@ export function drawGlobe(
     let edge = 0;
     while (edge < CY && !shell.has(side, edge)) edge++;
     placeLandmark(art, { motif: influence, mirrored: false }, side, edge + 2, 0.5);
+  }
+  if (recipe.far) {
+    const side = CX + (recipe.lean > 0 ? -18 : 18);
+    let edge = 0;
+    while (edge < CY && !shell.has(side, edge)) edge++;
+    placeLandmark(art, { motif: recipe.far.motif, mirrored: true }, side, edge + 2, 0.5);
   }
   placeLandmark(art, recipe, spot, ground);
   for (let moon = 0; moon < Math.min(6, moons); moon++) {
@@ -517,6 +531,14 @@ export interface PlanetText {
   influence: string | null;
 }
 
+type Cued = NonNullable<PlanetRecipe["cue"]>;
+/** Name the words that shaped a world and where the reader can find them. */
+function source(cue: Cued, far: Cued | undefined): string {
+  if (!far) return `the word “${cue.word}” in ${FROM[cue.from]}`;
+  if (far.from === cue.from) return `the words “${cue.word}” and “${far.word}” in ${FROM[cue.from]}`;
+  return `the words “${cue.word}” in ${FROM[cue.from]} and “${far.word}” in ${FROM[far.from]}`;
+}
+
 /** Say what the picture shows, and how much of it came from the book. */
 export function describePlanet(
   recipe: PlanetRecipe,
@@ -524,12 +546,14 @@ export function describePlanet(
   influence: MotifKey | null = null,
 ): PlanetText {
   const { place, landmark: name } = motifOf(recipe.motif);
+  const { cue, far } = recipe;
+  const beyond = far ? `, with ${motifOf(far.motif).landmark} far off` : "";
   return {
-    landscape: `${upper(name)} ${name.startsWith("three ") ? "rise" : "rises"} over ${place}.`,
+    landscape: `${upper(name)} ${name.startsWith("three ") ? "rise" : "rises"} over ${place}${beyond}.`,
     change: CHANGE_TEXT[recipe.change][stage],
     feature: FEATURE_TEXT[recipe.feature],
-    why: recipe.cue
-      ? `Imagined from the word “${recipe.cue.word}” in ${FROM[recipe.cue.from]}.`
+    why: cue
+      ? `Imagined from ${source(cue, far)}.`
       : "Imagined freely, because nothing in the book’s details named a place or an object.",
     influence: influence
       ? `${upper(motifOf(influence).landmark)} stands in the distance, because something like it stayed with you.`

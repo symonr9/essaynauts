@@ -168,11 +168,12 @@ interface WonderQuery {
   since: string | null;
   until: string | null;
   sort: JournalSort;
+  down?: boolean;
   after: string | null;
 }
 
 export function listWonders(app: App, query: WonderQuery): WonderPage {
-  const down = query.sort === "found";
+  const down = query.down ?? query.sort === "found";
   const by = {
     found: sql`${wonder.foundAt}`,
     name: sql`fold(${wonder.name})`,

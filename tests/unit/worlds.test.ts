@@ -460,6 +460,8 @@ describe("BW-01, BW-02 and BW-03 the map", () => {
     const titles = async (query: string) => (await worlds(query)).worlds.map((item) => item.title);
     expect(await titles("")).toEqual(["Gamma", "Alpha", "Beta (Set, #1)"]);
     expect(await titles("sort=title")).toEqual(["Alpha", "Beta (Set, #1)", "Gamma"]);
+    expect(await titles("sort=title&dir=desc")).toEqual(["Gamma", "Beta (Set, #1)", "Alpha"]);
+    expect(await titles("dir=asc")).toEqual(["Beta (Set, #1)", "Alpha", "Gamma"]);
     expect(await titles("kind=system")).toEqual(["Beta (Set, #1)"]);
     expect(await titles("kind=planet&sort=title")).toEqual(["Alpha", "Gamma"]);
     expect(await titles("status=finished")).toEqual(["Gamma"]);
@@ -502,6 +504,8 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     expect(await ids("")).toEqual(["3", "2", "1"]);
     expect(await ids("sort=name")).toEqual(["3", "1", "2"]);
     expect(await ids("sort=book")).toEqual(["3", "2", "1"]);
+    expect(await ids("dir=asc")).toEqual(["1", "2", "3"]);
+    expect(await ids("sort=name&dir=desc")).toEqual(["2", "1", "3"]);
     expect(await ids(`book=${sea.id}`)).toEqual(["1"]);
     expect(await ids("since=2026-01-06T00:00:00.000Z&until=2026-01-07T00:00:00.000Z")).toEqual(["2"]);
     expect((await ok("GET", "/homes")).homes.map((home: { title: string }) => home.title)).toEqual([

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Status } from "@/features/library/shared/library";
 import type { IconName } from "@/ui/icon";
+import type { SortOption } from "@/ui/switch";
 import type { Outline } from "./fauna";
 import { MOTIF_KEYS, type MotifKey } from "./motifs";
 import type { PlanetRecipe, Stage } from "./planet";
@@ -22,9 +23,9 @@ export const WORLD_KINDS = [
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
 export const WORLD_SORTS = [
-  { value: "added", label: "Date added", icon: "clock" },
-  { value: "title", label: "Title", icon: "a-z" },
-] as const satisfies readonly { value: string; label: string; icon: IconName }[];
+  { value: "added", label: "Date added", icon: "added", first: "desc" },
+  { value: "title", label: "Title", icon: "a-z", first: "asc" },
+] as const satisfies readonly SortOption<string>[];
 export type WorldSort = (typeof WORLD_SORTS)[number]["value"];
 
 export interface Specimen {
@@ -88,7 +89,7 @@ export interface System {
 }
 
 export const JOURNAL_SORTS = [
-  { value: "found", label: "Newest first" },
+  { value: "found", label: "Date found" },
   { value: "name", label: "Name" },
   { value: "book", label: "Book" },
 ] as const;

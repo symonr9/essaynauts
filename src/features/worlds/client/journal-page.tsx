@@ -7,10 +7,11 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import type { DiscoveryPage } from "@/features/library/shared/library";
 import { Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
+import { SearchBox } from "@/ui/search-box";
 import { Icon, type IconName } from "@/ui/icon";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
-import { IconSwitch, type SwitchOption } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
@@ -42,8 +43,9 @@ interface Filters {
   /** Changed by the switches, which show their choice at once. */
   kind: JournalKind;
   sort: JournalSort;
+  dir: Direction;
 }
-const START: Filters = { q: "", book: "", since: "", until: "", kind: "both", sort: "found" };
+const START: Filters = { q: "", book: "", since: "", until: "", kind: "both", sort: "found", dir: "desc" };
 /** The fields behind Filters. The search and the switches are counted apart. */
 const HIDDEN = ["book", "since", "until"] as const;
 /** World tabs at the edge of the journal. The Home filter reaches the rest. */
@@ -54,7 +56,11 @@ const withIcons = <Value extends string>(
   icons: Record<Value, IconName>,
 ): SwitchOption<Value>[] => options.map((option) => ({ ...option, icon: icons[option.value] }));
 const KINDS = withIcons(JOURNAL_KINDS, { both: "journal", fauna: "fauna", flora: "flora", wonders: "star" });
-const SORTS = withIcons(JOURNAL_SORTS, { found: "clock", name: "a-z", book: "book" });
+const SORTS: SortOption<JournalSort>[] = withIcons(JOURNAL_SORTS, {
+  found: "clock",
+  name: "a-z",
+  book: "book",
+}).map((option) => ({ ...option, first: option.value === "found" ? "desc" : "asc" }));
 const VIEWS = withIcons(JOURNAL_VIEWS, { journal: "journal-book", grid: "grid", list: "rows" });
 
 /** The moment a day begins on this device, some days later. */
@@ -82,7 +88,7 @@ export function JournalPageView() {
   /** Showing one kind can empty the page too, and then the journal is not new, only narrowed. */
   const narrowed = filtered || shown.kind !== "both";
   const clear = () => {
-    const kept = { ...START, kind: shown.kind, sort: shown.sort };
+    const kept = { ...START, kind: shown.kind, sort: shown.sort, dir: shown.dir };
     setFilters(kept);
     setShown(kept);
   };
@@ -112,27 +118,25 @@ export function JournalPageView() {
       <FilterBar
         label="Find discoveries"
         keep="journal"
-        submitLabel="Show discoveries"
         active={active}
-        onSubmit={() => setShown({ ...filters, kind: shown.kind, sort: shown.sort })}
+        onSubmit={() => setShown({ ...filters, kind: shown.kind, sort: shown.sort, dir: shown.dir })}
         onClear={filtered ? clear : undefined}
         search={
-          <Field label="Name, book or observation">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                autoComplete="off"
-                value={filters.q}
-                onChange={(event) => change({ q: event.target.value })}
-              />
-            )}
-          </Field>
+          <SearchBox
+            label="Search by name, book or observation"
+            value={filters.q}
+            onChange={(q) => change({ q })}
+          />
         }
         end={
           <>
             <IconSwitch label="Show" value={shown.kind} options={KINDS} onChange={(kind) => show({ kind })} />
-            <IconSwitch label="Sort" value={shown.sort} options={SORTS} onChange={(sort) => show({ sort })} />
+            <SortSwitch
+              value={shown.sort}
+              dir={shown.dir}
+              options={SORTS}
+              onChange={(sort, dir) => show({ sort, dir })}
+            />
             <IconSwitch label="View" value={view} options={VIEWS} onChange={setView} />
           </>
         }

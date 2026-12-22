@@ -186,12 +186,13 @@ export interface WorldQuery {
   status: Status | null;
   kind: WorldKind;
   sort: WorldSort;
+  down?: boolean;
   after: string | null;
 }
 
 export function listWorlds(app: App, query: WorldQuery): WorldPage {
-  const down = query.sort === "added";
-  const by = down ? sql`${book.createdAt}` : sql`fold(${book.title})`;
+  const down = query.down ?? query.sort === "added";
+  const by = query.sort === "added" ? sql`${book.createdAt}` : sql`fold(${book.title})`;
   const isSystem = sql`(${book.series} is not null or ${edition.contents} is not null)`;
   const kind = { all: undefined, system: isSystem, planet: sql`not ${isSystem}` }[query.kind];
   const matching = and(
@@ -351,6 +352,7 @@ export interface JournalQuery {
   since: string | null;
   until: string | null;
   sort: JournalSort;
+  down?: boolean;
   after: string | null;
 }
 
@@ -374,7 +376,7 @@ export function listHomes(app: App): { homes: { id: string; title: string }[] } 
 }
 
 export function listJournal(app: App, query: JournalQuery): JournalPage {
-  const down = query.sort === "found";
+  const down = query.down ?? query.sort === "found";
   const by = {
     found: sql`${specimen.foundAt}`,
     name: sql`fold(case when ${specimen.nickname} = '' then ${specimen.name} else ${specimen.nickname} end)`,

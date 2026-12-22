@@ -66,6 +66,7 @@ export function drawScene(
   art.flat(far, LAND.landShade);
   art.part(art.mask().rect(0, GROUND_LINE, width - 1, height), GROUND, null);
 
+  if (home.far) placeLandmark(art, { motif: home.far.motif, mirrored: true }, 140, 58, 0.5);
   if (influence) placeLandmark(art, { motif: influence, mirrored: false }, 84, 58, 0.5);
   const [main] = residents;
   const by = main?.size === "vast" ? 1 : main?.size === "large" ? 2 : 3;

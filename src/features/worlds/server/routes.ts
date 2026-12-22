@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { STATUSES } from "@/features/library/shared/library";
 import { route } from "@/server/http/api";
+import { readDown } from "@/server/db/query";
 import { influenceInput, JOURNAL_SORTS, observationInput, WORLD_KINDS, WORLD_SORTS } from "../shared/worlds";
 import { settle } from "./settle";
 import { listWonders } from "./wonders";
@@ -29,6 +30,7 @@ const journalQuery = (query: URLSearchParams) => ({
   since: moment(query.get("since")),
   until: moment(query.get("until")),
   sort: oneOf(JOURNAL_SORTS, query.get("sort")) ?? "found",
+  down: readDown(query),
   after: query.get("after"),
 });
 
@@ -40,6 +42,7 @@ export const worldRoutes = [
       status: oneOf(STATUSES, query.get("status")),
       kind: oneOf(WORLD_KINDS, query.get("kind")) ?? "all",
       sort: oneOf(WORLD_SORTS, query.get("sort")) ?? "added",
+      down: readDown(query),
       after: query.get("after"),
     }),
   ),

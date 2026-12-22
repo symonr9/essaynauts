@@ -75,7 +75,8 @@ export const MOTIFS = {
   }),
   desert: motif({
     label: "A dry, open distance",
-    words: "desert deserts dune dunes sand sands oasis drought camel arid",
+    words:
+      "desert deserts dune dunes sand sands sandworm sandworms spice oasis drought camel caravan nomad nomads arid",
     place: "a dune field that moves at night",
     landmark: "a leaning stone needle",
     thing: "smooth pebble",
@@ -193,7 +194,7 @@ export const MOTIFS = {
   ember: motif({
     label: "Fire, war or what was lost",
     words:
-      "fire fires ash ashes burning flame flames smoke war wars battle soldier soldiers army revolution ruin ruins bomb weapon weapons empire king kings queen throne",
+      "fire fires ash ashes burning flame flames smoke war wars battle soldier soldiers army revolution ruin ruins bomb weapon weapons empire emperor king kings queen throne duke noble nobles heir dynasty",
     place: "warm ground under old ash",
     landmark: "a broken gate that still stands",
     thing: "warm cinder",
@@ -244,6 +245,65 @@ export type MotifKey = keyof typeof MOTIFS;
 export const MOTIF_KEYS = Object.keys(MOTIFS) as [MotifKey, ...MotifKey[]];
 export const motifOf = (key: MotifKey): Motif => MOTIFS[key];
 
+/**
+ * Words that say little about one particular book. Blurbs are full of them, so they count only when nothing better is
+ * there.
+ */
+const PLAIN = new Set(
+  (
+    "time times hour hours year years century day days past history night nights house houses home homes family families " +
+    "mother father daughter son sister sisters brother brothers room rooms door book books reader readers reading story " +
+    "stories author writing page pages city cities town towns street streets love lover lovers mind minds secret secrets " +
+    "stranger water world worlds planet planets universe space journey journeys travel travels path walk walking field fields wood woods hill well wells post school"
+  ).split(" "),
+);
+/** Praise and shelving notes that would otherwise look like a town, a clock or a library. */
+const PRAISE = [
+  /\bnew york times\b|\b(best ?-?sell(er|ing)|winner of)\b[^.!?\n]{0,40}/gi,
+  /\b[^.!?\n]{0,40}\b(best ?-?sell(er|ing)|book club)\b/gi,
+  /\b(this|the|first|second|third|debut|new) (book|novel|story|volume)\b/gi,
+  // Prizes are written as names, so "a prize worth killing for" stays part of the plot.
+  /(\b\p{Lu}[\p{L}’']+ ){1,4}(Award|Prize|Medal)\b/gu,
+];
+
+/** What the weather of a plot sounds like. */
+const WEATHER: Record<Climate, string> = {
+  lagoon:
+    "island islands lagoon reef tropical sea ocean beach sunlit summer pirate pirates mermaid whale coral",
+  dusk: "night nights midnight murder ghost ghosts gothic vampire vampires detective noir crime shadow shadows darkness dark space stars haunted funeral",
+  ember:
+    "fire fires war wars battle volcano volcanic burning flame flames dragon dragons revolution ash ruin ruins hell furnace apocalypse apocalyptic bomb rebellion",
+  moss: "forest forests garden gardens farm village countryside woods jungle meadow orchard swamp animals rabbit rabbits hobbit spring",
+  frost: "winter snow ice frozen arctic antarctic glacier icy cold frost blizzard north siberia",
+  dune: "desert deserts dune dunes sand arid drought sandworm sandworms spice nomad nomads egypt sahara camel frontier western cowboy",
+  storm:
+    "storm storms hurricane tempest shipwreck sailor sailors whaling rain flood thunder lightning typhoon wind monster revenge",
+  rose: "love romance romantic marriage wedding courtship ball garden rose roses paris childhood friendship affair passion",
+};
+/** What the land of a plot looks like. */
+const LAY: Record<Terrain, string> = {
+  atolls: "island islands archipelago lagoon reef sea ocean voyage sailor sailors pirate pirates",
+  continent: "kingdom empire continent nation country forest forests land realm dynasty wilderness",
+  belts: "desert deserts dune dunes sand river rivers prairie plains road highway railway gas",
+  terraces: "city town village farm orchard vineyard mountain mountains tower towers castle hill hills",
+  split:
+    "war wars border betrayal betrayed divided exile revolution civil rival rivals twins feud secret enemy enemies",
+  cap: "winter snow ice arctic antarctic summit mountain mountains north glacier alone isolated station",
+};
+/** What a plot promises will change by its end. */
+const TURN: Record<Change, string> = {
+  bridge:
+    "friendship journey quest peace stranger strangers alliance reunion search across border meets together",
+  lights:
+    "secret secrets mystery truth discovery discovers city knowledge school science detective memory murder reveals",
+  bloom: "garden farm growing childhood recovery healing hope spring ecology orchard birth survival forest",
+  thaw: "winter grief ice loneliness lonely loss silence curse sleep cold frozen forgiveness",
+  flood: "desert flood river sea storm water rain drought ocean prophecy destiny uprising",
+};
+const wordsOf = <Key extends string>(lists: Record<Key, string>) =>
+  new Map((Object.keys(lists) as Key[]).map((key) => [key, new Set(lists[key].split(" "))]));
+const [WEATHER_WORDS, LAY_WORDS, TURN_WORDS] = [wordsOf(WEATHER), wordsOf(LAY), wordsOf(TURN)];
+
 const BY_WORD = new Map<string, MotifKey>(
   MOTIF_KEYS.flatMap((key) => MOTIFS[key].words.split(" ").map((word) => [word, key] as const)),
 );
@@ -264,27 +324,61 @@ export interface Cue {
   from: (typeof CUE_PLACES)[number];
 }
 
+const textOf = (details: BookDetails) => ({
+  description: PRAISE.reduce(
+    (text, praise) => text.replace(praise, " "),
+    (details.description ?? "").slice(0, 5000),
+  ),
+  tags: details.tags.join(" "),
+  genre: details.genre ?? "",
+  title: details.title,
+});
+const wordsIn = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
+
 /** Cues in order of trust. What the reader wrote about the book comes before a word in its title. */
 export function readCues(details: BookDetails): Cue[] {
   const found: Cue[] = [];
-  const text = {
-    description: (details.description ?? "").slice(0, 5000),
-    tags: details.tags.join(" "),
-    genre: details.genre ?? "",
-    title: details.title,
-  };
+  const text = textOf(details);
   for (const from of CUE_PLACES) {
-    const counts = new Map<MotifKey, { word: string; count: number }>();
-    for (const word of text[from].toLowerCase().match(/\p{L}+/gu) ?? []) {
+    const counts = new Map<MotifKey, { word: string; count: number; most: number }>();
+    for (const word of wordsIn(text[from])) {
       const key = BY_WORD.get(word);
       if (!key) continue;
       const seen = counts.get(key);
-      if (seen) seen.count += 1;
-      else counts.set(key, { word, count: 1 });
+      const count = PLAIN.has(word) ? 1 : 4;
+      // The page names the word that says the most.
+      if (seen)
+        counts.set(key, {
+          word: count > seen.most ? word : seen.word,
+          count: seen.count + count,
+          most: Math.max(count, seen.most),
+        });
+      else counts.set(key, { word, count, most: count });
     }
     for (const [key, { word }] of [...counts].sort((a, b) => b[1].count - a[1].count)) {
       if (!found.some((cue) => cue.motif === key)) found.push({ motif: key, word, from });
     }
   }
   return found;
+}
+
+export interface Plot {
+  climate: Climate | null;
+  terrain: Terrain | null;
+  change: Change | null;
+}
+
+/** The weather, land and turning point that the book's own words suggest most often. Null means they say nothing. */
+export function readPlot(details: BookDetails): Plot {
+  const words = Object.values(textOf(details)).flatMap(wordsIn);
+  const most = <Key extends string>(lists: Map<Key, Set<string>>): Key | null => {
+    let best: Key | null = null;
+    let score = 0;
+    for (const [key, list] of lists) {
+      const count = words.filter((word) => list.has(word)).length;
+      if (count > score) [best, score] = [key, count];
+    }
+    return best;
+  };
+  return { climate: most(WEATHER_WORDS), terrain: most(LAY_WORDS), change: most(TURN_WORDS) };
 }

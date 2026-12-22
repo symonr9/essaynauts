@@ -6,10 +6,11 @@ import { type DiscoveryPage, type Status, STATUSES, statusLabel } from "@/featur
 import { iconFor } from "@/app/shell/destinations";
 import { Field, Message } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
+import { SearchBox } from "@/ui/search-box";
 import { Icon } from "@/ui/icon";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
-import { IconSwitch } from "@/ui/switch";
+import { type Direction, IconSwitch, SortSwitch } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { climateLabel, describePlanet } from "../shared/planet";
@@ -31,8 +32,9 @@ interface Filters {
   status: Status | "";
   kind: WorldKind;
   sort: WorldSort;
+  dir: Direction;
 }
-const START: Filters = { q: "", status: "", kind: "all", sort: "added" };
+const START: Filters = { q: "", status: "", kind: "all", sort: "added", dir: "desc" };
 
 const count = (total: number, one: string) => `${total} ${one}${total === 1 ? "" : "s"}`;
 
@@ -63,26 +65,19 @@ export function WorldsPage() {
       <FilterBar
         label="Find worlds"
         keep="worlds"
-        submitLabel="Show worlds"
         search={
-          <Field label="Title, author or series">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                autoComplete="off"
-                value={filters.q}
-                onChange={(event) => change({ q: event.target.value })}
-              />
-            )}
-          </Field>
+          <SearchBox
+            label="Search by title, author or series"
+            value={filters.q}
+            onChange={(q) => change({ q })}
+          />
         }
         active={active}
         onSubmit={() => setShown(filters)}
         onClear={
           filtered
             ? () => {
-                const next = { ...START, sort: shown.sort };
+                const next = { ...START, sort: shown.sort, dir: shown.dir };
                 setFilters(next);
                 setShown(next);
               }
@@ -90,13 +85,13 @@ export function WorldsPage() {
         }
         end={
           <>
-            <IconSwitch
-              label="Sort"
+            <SortSwitch
               value={shown.sort}
+              dir={shown.dir}
               options={WORLD_SORTS}
-              onChange={(sort) => {
-                change({ sort });
-                setShown({ ...shown, sort });
+              onChange={(sort, dir) => {
+                change({ sort, dir });
+                setShown({ ...shown, sort, dir });
               }}
             />
             <IconSwitch label="View" value={view} options={WORLD_VIEWS} onChange={setView} />

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { JournalPage } from "../../src/features/worlds/shared/worlds";
 import { changeSettings, expect, openReady, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { writeIn } from "./support/essay";
 
 /** Call the local API as the open tab would. */
 async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
@@ -51,7 +51,10 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   await expect(titles).toHaveText(order);
   expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
 
-  await page.getByRole("group", { name: "Sort" }).getByRole("button", { name: "Title" }).click();
+  await page
+    .getByRole("group", { name: "Sort" })
+    .getByRole("button", { name: /^Title/ })
+    .click();
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Kind").selectOption("system");
   await page.getByRole("button", { name: "Apply filters" }).click();
@@ -127,7 +130,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Home").selectOption("The Slow Harbor");
   await page.getByLabel("Found until").fill("2000-01-01");
-  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("No plants or creatures match.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(entries).toHaveCount(2);
@@ -160,7 +163,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await expect(page.getByLabel("What you noticed")).toHaveValue("It leans toward the window.");
   await page.goto(`${server.url}/journal`);
   await page.getByLabel("Name, book or observation").fill("toward the window");
-  await page.getByRole("button", { name: "Show discoveries" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(entries).toHaveCount(1);
   await expect(entries).toContainText(species!);
 });
@@ -172,11 +175,11 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await openReady(server, page, "/");
   const { id } = await addBook(page, "The Slow Harbor", { status: "reading" });
   await page.goto(`${server.url}/essays/new?book=${id}`);
-  // Books and the creature live under This essay in the sidebar.
+  // Books and the creature live under Properties in the sidebar.
   const side = page.getByRole("complementary", { name: "Writing sidebar" });
   const books = side.locator(".essay-books");
   const creature = side.locator(".essay-creature");
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await expect(books.getByRole("link", { name: "The world of The Slow Harbor" })).toBeVisible();
   await expect(creature.getByText(/^Hiding nearby\./)).toBeVisible();
   const outline = await creature.locator("p").textContent();
@@ -194,7 +197,7 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await page.unroute("**/api/worlds/settle");
   await page.reload();
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await expect(creature.locator("p")).toHaveText(outline!);
 
   const world = books.getByRole("link", { name: "The world of The Slow Harbor" });
@@ -202,14 +205,14 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await expect(world).toBeHidden();
   await page.reload();
   await expect(text).toContainText("The tide keeps its own clock.");
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await expect(books.getByText("Books in this essay")).toBeVisible();
   await expect(world).toBeHidden();
 
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   await page.getByLabel("Essay text in Markdown").fill("tide ".repeat(500));
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await side.getByRole("button", { name: "Unlock Fauna" }).click();
   await expect(side.getByText(/^You found the/)).toContainText(
     /(Common|Rare|Mythical) Fauna, living in The Slow Harbor/,
@@ -295,7 +298,7 @@ test("BW-06: a late creature never moves what the writer reaches for", async ({ 
   });
   await page.reload();
   const side = page.getByRole("complementary", { name: "Writing sidebar" });
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   const target = side.getByRole("button", { name: "Unlock Fauna" });
   await expect(side.getByRole("button", { name: "Add books" })).toBeVisible();
   const before = await target.boundingBox();

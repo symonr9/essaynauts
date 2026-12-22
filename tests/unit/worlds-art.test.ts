@@ -11,7 +11,7 @@ import {
 } from "@/features/worlds/shared/fauna";
 import { BLOOMS, drawFlora, FLORA_PLANS, type Growth } from "@/features/worlds/shared/flora";
 import { landmark, WONDERS } from "@/features/worlds/shared/landmarks";
-import { CHANGES, MOTIF_KEYS, motifOf, readCues } from "@/features/worlds/shared/motifs";
+import { CHANGES, MOTIF_KEYS, motifOf, readCues, readPlot } from "@/features/worlds/shared/motifs";
 import {
   describePlanet,
   drawGlobe,
@@ -19,6 +19,7 @@ import {
   makePlanet,
   moonsFor,
   planetColors,
+  planetRecipe,
   type PlanetRecipe,
 } from "@/features/worlds/shared/planet";
 import { drawTier, random, tierOf } from "@/features/worlds/shared/random";
@@ -240,6 +241,42 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
     const other = makePlanet("reader 1", details("A Winter Crossing"));
     expect(other.motif).toBe("winter");
     expect(makePlanet("reader 1", book)).toEqual(worlds[0]);
+  });
+
+  it("follows the plot: its weather, its land, what changes, and a second place far off", () => {
+    const dune = details("Dune", {
+      description:
+        "Set on the desert planet Arrakis, Dune is the story of the heir to a noble family. Coveted across the known universe, the spice is a prize worth killing for.",
+    });
+    expect(readPlot(dune)).toMatchObject({ climate: "dune", terrain: "belts" });
+    const worlds = spread(1, 20).map((reader) => makePlanet(`reader ${reader}`, dune));
+    for (const world of worlds) {
+      expect(world).toMatchObject({ motif: "desert", climate: "dune", terrain: "belts" });
+      expect(world.far).toEqual({ motif: "ember", word: "heir", from: "description" });
+      expect(planetRecipe.parse(JSON.parse(JSON.stringify(world)))).toEqual(world);
+      // The far place is drawn, not only described.
+      const alone = { ...world, far: undefined };
+      expect(drawGlobe(world, 0).data).not.toEqual(drawGlobe(alone, 0).data);
+    }
+    expect(describePlanet(worlds[0]!, 0)).toMatchObject({
+      landscape: expect.stringContaining("with a broken gate that still stands far off"),
+      why: "Imagined from the words “desert” and “heir” in the description.",
+    });
+    const winter = details("X", { description: "An envoy crosses the ice to a frozen kingdom of snow." });
+    expect(makePlanet("reader 1", winter)).toMatchObject({
+      motif: "winter",
+      climate: "frost",
+      terrain: "cap",
+    });
+  });
+
+  it("does not mistake praise on a cover for the plot", () => {
+    const praised = details("X", {
+      description:
+        "The #1 New York Times bestseller. A story of two years in a lighthouse. Winner of the Orchard Book Award.",
+    });
+    expect(readCues(praised)[0]).toMatchObject({ motif: "beacon", word: "lighthouse" });
+    expect(readCues(praised).map((cue) => cue.motif)).not.toContain("orchard");
   });
 
   it("says when nothing in the book shaped a world, and never claims a plot", () => {
