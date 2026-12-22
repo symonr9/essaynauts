@@ -236,11 +236,14 @@ async function newPage() {
   });
   return context.newPage();
 }
-async function readWord(address) {
+/** The value saved at the start. Later steps look for it to show that saved work survived. */
+const KEPT = "harbor@example.com";
+const keptField = (page) => page.getByLabel("Contact email for Open Library (optional)");
+async function readKept(address) {
   const page = await newPage();
   await page.goto(address);
   await page.goto(new URL("/settings", address).href);
-  const text = await page.getByText("Last saved word:").innerText();
+  const text = await keptField(page).inputValue();
   await page.close();
   return text;
 }
@@ -274,7 +277,7 @@ try {
       .sort();
     must(names.join() === "Essaynauts.exe,node.exe", `Unexpected processes: ${names}`);
   });
-  await step("DESK-01", "shows the welcome tour and saves a word offline", async () => {
+  await step("DESK-01", "shows the welcome tour and saves a setting offline", async () => {
     const page = await newPage();
     await page.goto(current.address);
     // The first button does nothing until the page's script is running, so press it until the page turns.
@@ -291,9 +294,13 @@ try {
     );
     await page.goto(new URL("/settings", current.address).href);
     await page.getByRole("radio", { name: /Day/ }).click();
-    await page.getByLabel("Word to save").fill("harbor");
-    await page.getByRole("button", { name: "Save the word" }).click();
-    await page.getByText("Last saved word: harbor").waitFor();
+    await page.getByText("Saved.", { exact: true }).waitFor();
+    await keptField(page).fill(KEPT);
+    const saved = page.waitForResponse(
+      (reply) => reply.url().endsWith("/api/settings") && reply.request().method() !== "GET",
+    );
+    await page.getByRole("button", { name: "Save the email" }).click();
+    must((await saved).ok(), "The setting was not saved");
     await page.close();
     observe();
   });
@@ -343,7 +350,7 @@ try {
         .join() === before,
       "Process set changed",
     );
-    must((await readWord(again.address)).includes("harbor"), "The word is missing");
+    must((await readKept(again.address)) === KEPT, "The saved setting is missing");
   });
   await step("LOCAL-03", "runs beside a checkout profile in the same browser", async () => {
     const key = randomBytes(32).toString("hex");
@@ -365,13 +372,13 @@ try {
       await waitReady(client, () => other.exitCode === null);
       const page = await newPage();
       await page.goto(`http://127.0.0.1:${port}/open?ticket=${client.ticket()}&next=/settings`);
-      await page.getByText("Nothing saved yet.").waitFor();
+      must((await keptField(page).inputValue()) === "", "A saved setting leaked between profiles");
       must(
         (await page.locator("html").getAttribute("data-theme")) === "night",
         "Settings leaked between profiles",
       );
       await page.goto(`http://127.0.0.1:${current.port}/settings`);
-      await page.getByText("Last saved word: harbor").waitFor();
+      must((await keptField(page).inputValue()) === KEPT, "The saved setting is missing");
       await page.close();
     } finally {
       other.kill();
@@ -382,7 +389,7 @@ try {
     await until(() => owned().length === 0, "the server to end with its launcher");
     await freshBrowser();
     current = await launch();
-    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await readKept(current.address)) === KEPT, "The saved setting is missing");
   });
   await step("DESK-02", "a stopped server is reported and never called a save", async () => {
     const before = lines().length;
@@ -391,7 +398,7 @@ try {
     must(/stopped unexpectedly/.test(line), line);
     await until(() => owned().length === 0, "the launcher to leave");
     current = await launch();
-    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await readKept(current.address)) === KEPT, "The saved setting is missing");
   });
   await step("DESK-02", "quits cleanly on request", async () => {
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
@@ -446,7 +453,7 @@ try {
     ])
       must(started.includes(part), `The engine started without ${part}`);
     await page.goto(new URL("/settings", page.url()).href);
-    must((await page.getByText("Last saved word:").innerText()).includes("harbor"), "The word is missing");
+    must((await keptField(page).inputValue()) === KEPT, "The saved setting is missing");
     const before = lines().length;
     must((await run(launcherFile, [])) === 0, "The second start failed");
     await until(() => lines()[before] === "window\treturned /", "the open window to come back");
@@ -727,7 +734,7 @@ try {
     must(owned().length === 0, "The earlier version is still running");
     current = await launch();
     must(runningVersion() === newVersion, "The new version did not start");
-    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await readKept(current.address)) === KEPT, "The saved setting is missing");
   });
   await step("DESK-01", "recovers after an upgrade is interrupted", async () => {
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
@@ -745,11 +752,11 @@ try {
     must(hash() === before, "The library changed");
     current = await launch();
     must(runningVersion() === newVersion, "The earlier version did not start again");
-    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await readKept(current.address)) === KEPT, "The saved setting is missing");
     must((await run(interrupting, silent)) === 0, "The repeated upgrade failed");
     current = await launch();
     must(runningVersion() === "9.9.9", "The repeated upgrade did not take effect");
-    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await readKept(current.address)) === KEPT, "The saved setting is missing");
     must(fs.readdirSync(path.join(install, "versions")).join() === "9.9.9", "Old program files remain");
     observe();
   });
@@ -757,7 +764,7 @@ try {
     must((await run(setup, silent)) === 0, "The earlier version did not install");
     current = await launch();
     must(runningVersion() !== "9.9.9", "The newer version is still in use");
-    must((await readWord(current.address)).includes("harbor"), "The word is missing");
+    must((await readKept(current.address)) === KEPT, "The saved setting is missing");
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
   });
   await step("DESK-01", "uninstalls the program and keeps the library", async () => {

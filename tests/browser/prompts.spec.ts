@@ -188,8 +188,14 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
     await route.continue();
   });
   await form.getByRole("button", { name: "Save reflection" }).click();
-  await text.press("Control+Home");
-  await text.press("Shift+End");
+  // Just after the text gets focus, the editor may put its earlier selection back over the keys pressed here.
+  await text.focus();
+  await expect(async () => {
+    await page.keyboard.press("Control+Home");
+    await page.keyboard.press("Shift+End");
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe("Loyalty has a price.");
+  }).toPass({ timeout: 10_000 });
   await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
   await expect(form.getByLabel("What you think (required)")).toHaveValue("Saved slowly.");
   release();
