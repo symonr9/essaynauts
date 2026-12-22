@@ -229,6 +229,14 @@ test("MED-09: a book here already can take another of its covers", async ({ serv
   await area.getByRole("button", { name: "Cover 2 of 2" }).click();
   await expect(area.getByText("Cover saved.")).toBeVisible();
   await expect(area.getByRole("button", { name: "Cover 2 of 2" })).toHaveAttribute("aria-pressed", "true");
+  // A cover that could not be saved is not shown as chosen, and can be tried again.
+  await page.route("**/cover/lookup", (route) => route.abort(), { times: 1 });
+  const first = area.getByRole("button", { name: "Cover 1 of 2" });
+  await first.click();
+  await expect(area.getByRole("alert")).toBeVisible();
+  await expect(first).toHaveAttribute("aria-pressed", "false");
+  await first.click();
+  await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("header img")).toHaveCount(1);
 });
 

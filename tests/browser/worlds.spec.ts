@@ -75,9 +75,9 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   await expect(page).toHaveURL(/\?tab=world$/);
   const system = page.getByRole("region", { name: "The Harbors system" });
   await expect(system.getByRole("listitem")).toHaveText([
-    /Volume 1.*The Slow Harbor/,
-    /Volume 2.*Not in your library/,
-    /Volume 3.*The Night Ferry/,
+    /Number 1.*The Slow Harbor/,
+    /Number 2.*Not in your library/,
+    /Number 3.*The Night Ferry/,
   ]);
   await expect(page.getByRole("list", { name: "How it changed" })).not.toContainText("not yet");
   await system.getByRole("link", { name: /The Slow Harbor/ }).click();

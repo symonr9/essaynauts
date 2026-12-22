@@ -19,7 +19,7 @@ interface CoverChoicesProps {
 export function CoverChoices({ covers, chosen, busy, onChoose }: CoverChoicesProps) {
   const [isLong, setIsLong] = useState(false);
   const list = useRef<HTMLUListElement>(null);
-  if (covers.length < 2 && !(covers.length === 1 && chosen !== covers[0])) return null;
+  if (!covers.length) return null;
   return (
     <div className="stack-tight" role="group" aria-label="Covers from Open Library">
       <ul ref={list} className="row cover-choices" role="list">
@@ -57,16 +57,16 @@ export function CoverChoices({ covers, chosen, busy, onChoose }: CoverChoicesPro
 
 interface WorkCoversProps {
   work: string;
+  chosen: number | null;
   busy: boolean;
   onChoose: (coverId: number) => void;
   onProblem: (text: string) => void;
 }
 
 /** The same choice for a book already in the library, asked for only when the reader wants it. */
-export function WorkCovers({ work, busy, onChoose, onProblem }: WorkCoversProps) {
+export function WorkCovers({ work, chosen, busy, onChoose, onProblem }: WorkCoversProps) {
   const [covers, setCovers] = useState<number[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [chosen, setChosen] = useState<number | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const load = async () => {
     setIsLoading(true);
@@ -84,15 +84,7 @@ export function WorkCovers({ work, busy, onChoose, onProblem }: WorkCoversProps)
   return (
     <div ref={area}>
       {covers ? (
-        <CoverChoices
-          covers={covers}
-          chosen={chosen}
-          busy={busy}
-          onChoose={(id) => {
-            setChosen(id);
-            onChoose(id);
-          }}
-        />
+        <CoverChoices covers={covers} chosen={chosen} busy={busy} onChoose={onChoose} />
       ) : (
         <Button icon="library" busy={isLoading} onClick={() => void load()}>
           Covers from Open Library

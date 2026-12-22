@@ -228,6 +228,25 @@ describe("MED-13 one library, several sources", () => {
     expect(works()).toEqual(kept);
   });
 
+  it("asks before joining two entries that one service keeps apart", async () => {
+    const first = "tt1,7,2026-01-01,Tidewrack,u,Movie,6,90,2001,Drama,1,2001-01-01,";
+    const second = "tt2,7,2026-01-01,Tidewrack,u,Movie,6,90,2001,Drama,1,2001-01-01,";
+    await ok("POST", "/books", { medium: "film", title: "Tidewrack", firstYear: 2001 });
+    const kinds = async (text: string) => (await preview(text)).kinds;
+    // Both rows fit the one here. Only the first may take it without a question.
+    expect(await kinds(imdb(first, second))).toEqual({ update: 1, choose: 1 });
+    await run(imdb(first));
+    expect(await kinds(imdb(first, second))).toEqual({ same: 1, choose: 1 });
+    const summary = await preview(imdb(second));
+    const { generation } = await ok("POST", `/imports/${summary.id}/choices`, {
+      generation: summary.generation,
+      rows: [{ line: 2, target: "new" }],
+    });
+    await ok("POST", `/imports/${summary.id}/apply`, { generation });
+    expect(works()).toHaveLength(2);
+    expect(await kinds(imdb(first, second))).toEqual({ same: 2 });
+  });
+
   it("asks when a show's year is one off, and lets go of research once a year arrives", async () => {
     await ok("POST", "/books", { medium: "show", title: "Slow Tide", firstYear: 2004 });
     const { id } = await ok("POST", "/books", { medium: "film", title: "Harbor Light", author: "Ada Vale" });

@@ -340,7 +340,10 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
     if (checked === null) throw new AppError("invalid_input", 400, "One of these details does not fit.");
     if (isOther && kind !== "book") {
       // Only a book has these. The one edition is all there is, or the medium could not change.
-      tx.update(edition).set({ isbn: null, pages: null, contents: null }).where(eq(edition.bookId, id)).run();
+      tx.update(edition)
+        .set({ isbn: null, pages: null, contents: null, publisher: null })
+        .where(eq(edition.bookId, id))
+        .run();
     }
     const finishing =
       changes.status === "finished" &&

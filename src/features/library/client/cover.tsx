@@ -211,12 +211,15 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
   const [removing, setRemoving] = useState(false);
+  /** The offered cover that was saved last, until another takes its place. */
+  const [picked, setPicked] = useState<number | null>(null);
   const run = async (work: () => Promise<{ cover: string | null }>, said: string, then?: () => void) => {
     setBusy(true);
     setError(null);
     setDone("");
     try {
       onChange((await work()).cover);
+      setPicked(null);
       setDone(said);
       then?.();
     } catch (reason) {
@@ -270,9 +273,14 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
         {work && (
           <WorkCovers
             work={work}
+            chosen={picked}
             busy={busy}
             onChoose={(coverId) =>
-              void run(() => api("POST", `/books/${bookId}/cover/lookup`, { coverId }), "Cover saved.")
+              void run(
+                () => api("POST", `/books/${bookId}/cover/lookup`, { coverId }),
+                "Cover saved.",
+                () => setPicked(coverId),
+              )
             }
             onProblem={refuse}
           />

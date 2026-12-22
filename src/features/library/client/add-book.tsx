@@ -391,7 +391,10 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
           </span>
           <div className="stack-tight">
             <CoverChoices
-              covers={ownCover ? [] : covers}
+              // One cover that is already chosen leaves nothing to choose.
+              covers={
+                ownCover || (covers.length === 1 && covers[0] === coverId && !coverLeftOut) ? [] : covers
+              }
               chosen={coverLeftOut ? null : coverId}
               busy={busy}
               onChoose={(next) => set({ coverId: next, coverLeftOut: false })}

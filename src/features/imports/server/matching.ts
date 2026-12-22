@@ -277,11 +277,22 @@ function propose(
   if (link) return proposeFor(incoming, index.books.get(link.bookId)!, index, careful);
 
   const medium = mediumOf(incoming);
+  const before = earlier.get(`work:${keyOf(medium, incoming.title, incoming.author)}`);
+  const isOther =
+    medium !== "book" && before?.incoming && isSameWork(medium, incoming, before.incoming) === false;
+  const twin = isOther ? undefined : before;
   const byIsbn = index.withIsbn(incoming);
   const byWork = index.withWork(incoming);
   if (medium !== "book") {
     const same = byWork.filter((row) => isSameWork(medium, incoming, row));
-    if (same.length === 1) return proposeFor(incoming, same[0]!, index, careful);
+    // A service names each work once, so another name from the same service is another work or a question.
+    const service = incoming.sourceKey.split(":")[0]!;
+    const isTaken = (id: string) =>
+      (index.linksOf.get(id) ?? []).some(({ sourceKey }) => sourceKey.startsWith(`${service}:`));
+    const [only] = same;
+    if (only && same.length === 1 && !isTaken(only.id) && !twin) {
+      return proposeFor(incoming, only, index, careful);
+    }
   }
   if (byIsbn.length === 1 && byWork.some((item) => item.id === byIsbn[0]!.id)) {
     return proposeFor(incoming, byIsbn[0]!, index, careful);
@@ -294,10 +305,6 @@ function propose(
   ) {
     return proposeFor(incoming, byWork[0]!, index, careful);
   }
-  const before = earlier.get(`work:${keyOf(medium, incoming.title, incoming.author)}`);
-  const isOther =
-    medium !== "book" && before?.incoming && isSameWork(medium, incoming, before.incoming) === false;
-  const twin = isOther ? undefined : before;
   const candidates = [...new Set([...byIsbn, ...byWork])].slice(0, MAX_SAME_WORK).map(inLibrary);
   if (twin?.incoming) {
     candidates.push({
