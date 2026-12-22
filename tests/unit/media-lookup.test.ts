@@ -215,6 +215,21 @@ describe("MED-07 TV shows from TVmaze", () => {
     expect((await browse("GET", "/lookup/books?medium=podcast&q=a")).status).toBe(400);
   });
 
+  it("does not let one slow service hold up another", async () => {
+    answer = wikidata({ Q100: FILM });
+    const quick = app.network.fetch;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    app.network.fetch = async (...args) => {
+      if (String(args[0]).includes("tvmaze")) await held;
+      return quick(...args);
+    };
+    const slow = browse("GET", "/lookup/books?medium=show&q=a");
+    expect((await search("film")).results).toHaveLength(1);
+    release();
+    await slow;
+  });
+
   it("asks nothing once search is off, and forgets what it offered", async () => {
     answer = tvmaze;
     await search("show");
@@ -257,6 +272,20 @@ describe("MED-08 movies and games from Wikidata", () => {
     const { results } = await search("game", "Salt Road");
     expect(results[0]).toMatchObject({ title: "Salt Road", authors: ["A. Vale"], year: 2011 });
     expect((await details("wikidata:Q200")).facts).toEqual({ platforms: "PC", form: "remaster" });
+  });
+
+  it("keeps the kind of work out of the reader's reach", async () => {
+    answer = wikidata({});
+    for (const [medium, kind, other] of [
+      ["film", "Q11424", "Q7889"],
+      ["game", "Q7889", "Q11424"],
+    ] as const) {
+      calls = [];
+      await search(medium, 'Her" haswbstatement:P31=Q5 | -insource:/x/');
+      const asked = calls[0]!.url.searchParams.get("srsearch")!;
+      expect(asked).toMatch(new RegExp(`^[^:"|/]* haswbstatement:P31=${kind}(\\|P31=Q\\d+)*$`));
+      expect(asked).not.toContain(`P31=${other}`);
+    }
   });
 
   it("treats everything the reader types as words", async () => {
@@ -324,6 +353,8 @@ describe("MED-10 covers of a book", () => {
           ? new Response(new Uint8Array(png()))
           : undefined;
     expect((await browse("GET", "/lookup/covers/7")).status).toBe(404);
+    expect((await browse("GET", "/lookup/covers?work=/works/OL1W")).status).toBe(404);
+    await ok("POST", "/books", { title: "Harbor Light", lookupKey: "/works/OL1W" });
     expect(await ok("GET", "/lookup/covers?work=/works/OL1W")).toEqual({ covers: [5, 7] });
     expect((await browse("GET", "/lookup/covers/7")).status).toBe(200);
     expect((await browse("GET", "/lookup/covers/8")).status).toBe(404);

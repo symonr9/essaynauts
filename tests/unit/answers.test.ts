@@ -102,9 +102,33 @@ describe("ASK-01 answers that rest on saved passages", () => {
     expect(JSON.parse(content)).toEqual({
       question: "What did the bishop do with the candlesticks?",
       passages: [
-        { id: "source_1", kind: "Quote", from: "V. Hugo", text: "The bishop gave him the candlesticks." },
+        {
+          id: "source_1",
+          kind: "Quote",
+          from: "V. Hugo",
+          text: "The bishop gave him the candlesticks.",
+        },
       ],
     });
+  });
+
+  it("says whether a Quote is from the novel or from its film", async () => {
+    await withOllama();
+    for (const medium of ["book", "film"]) {
+      const { id } = await ok("POST", "/books", { medium, title: "Candle" });
+      await note("quote", `The candlesticks in the ${medium}.`, { bookId: id });
+    }
+    reply = () => ollamaSays({ points: [point("Both.", "source_1")], missing: null });
+    await ok("POST", "/answers/ask", { question: "What of the candlesticks?" });
+    const messages = sent.at(-1)!.body.messages as { content: string }[];
+    const { passages } = JSON.parse(messages.at(-1)!.content) as {
+      passages: { text: string; kind: string; medium: string }[];
+    };
+    const quotes = passages.filter(({ kind }) => kind === "Quote");
+    expect(quotes.map(({ medium, text }) => [medium, text.split(" ").pop()]).sort()).toEqual([
+      ["Book", "book."],
+      ["Movie", "film."],
+    ]);
   });
 
   it("sends the Quote together with the reader's thoughts on it", async () => {
@@ -517,6 +541,31 @@ describe("BW-30 research for a world", () => {
       creator: "A. Vale",
     });
     expect(await ok("DELETE", `/worlds/${id}/research`)).toEqual({ research: null });
+  });
+
+  it("names a film with its year, and keeps nothing when that changed meanwhile", async () => {
+    await withOllama();
+    const id = await add({ medium: "film", firstYear: 1997 });
+    let isChanged = false;
+    const real = app.network.fetch;
+    app.network.fetch = async (...args) => {
+      const answer = await real(...args);
+      if (!isChanged && sent.length) {
+        isChanged = true;
+        await ok("PATCH", `/books/${id}`, { baseRevision: 1, firstYear: 2007 });
+      }
+      return answer;
+    };
+    reply = () => ollamaSays(known);
+    expect((await browse("POST", `/worlds/${id}/research`)).body.error.code).toBe("answer_stale");
+    expect(await ok("GET", `/worlds/${id}/research`)).toEqual({ research: null });
+    const messages = sent[0]!.body.messages as { content: string }[];
+    expect(JSON.parse(messages[1]!.content)).toEqual({
+      medium: "Movie",
+      title: "The Orchard Gate",
+      creator: "A. Vale",
+      year: 1997,
+    });
   });
 
   it("keeps nothing for a book the model does not know, and drops research when the book changes", async () => {

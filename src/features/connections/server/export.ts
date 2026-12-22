@@ -6,6 +6,7 @@ import { checkCitations } from "@/features/essays/shared/citations";
 import { type DocNode, imageNames } from "@/features/essays/shared/document";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
+import { wordsFor } from "@/features/library/shared/media";
 import { getNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
 import { book, connection, essay, note, specimen, subject, wonder } from "@/server/db/schema";
@@ -136,7 +137,9 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     const { path, title } = places.get(key)!;
     const source = [
       item.source?.author,
-      item.source?.title,
+      item.source && item.source.medium !== "book"
+        ? `${item.source.title} (${wordsFor(item.source.medium).noun})`
+        : item.source?.title,
       item.edition?.label,
       item.place,
       item.attribution,

@@ -210,6 +210,41 @@ describe("MED-13 one library, several sources", () => {
     expect(editions).toHaveLength(1);
   });
 
+  it("changes nothing when the same file comes again, whatever the reader had typed", async () => {
+    await ok("POST", "/books", { medium: "film", title: "Tidewrack", firstYear: 2001 });
+    await ok("POST", "/books", { medium: "film", title: "Harbor Light", firstYear: 1997, author: "Vale" });
+    const file = imdb(
+      "tt1,7,2026-01-01,Tidewrack,u,Movie,6,90,2001,Drama,1,2001-01-01,I. Corvane",
+      "tt2,8,2026-01-01,Harbor Light,u,Movie,6,90,1997,Drama,1,1997-01-01,Ada Vale",
+    );
+    await run(file);
+    const kept = works();
+    // A missing director is filled in. One the reader typed stays. Finished works were finished once.
+    expect(kept.map(({ author, readCount, status }) => [author, readCount, status])).toEqual([
+      ["Vale", 1, "finished"],
+      ["I. Corvane", 1, "finished"],
+    ]);
+    expect((await preview(file)).kinds).toEqual({ same: 2 });
+    expect(works()).toEqual(kept);
+  });
+
+  it("asks when a show's year is one off, and lets go of research once a year arrives", async () => {
+    await ok("POST", "/books", { medium: "show", title: "Slow Tide", firstYear: 2004 });
+    const { id } = await ok("POST", "/books", { medium: "film", title: "Harbor Light", author: "Ada Vale" });
+    app.db.update(book).set({ research: "a lake" }).run();
+    const summary = await preview(
+      imdb(
+        "tt1,7,2026-01-01,Slow Tide,u,TV Series,6,50,2005,Drama,1,2005-01-01,",
+        "tt2,8,2026-01-01,Harbor Light,u,Movie,6,90,1997,Drama,1,1997-01-01,Ada Vale",
+      ),
+    );
+    expect((await rowsOf(summary)).map((row: { proposal: { kind: string } }) => row.proposal.kind)[0]).toBe(
+      "choose",
+    );
+    await ok("POST", `/imports/${summary.id}/apply`, { generation: summary.generation });
+    expect(works().find((work) => work.id === id)).toMatchObject({ firstYear: 1997, research: null });
+  });
+
   it.each([
     ["ratings first", [0, 1]],
     ["diary first", [1, 0]],

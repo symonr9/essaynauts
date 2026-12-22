@@ -49,7 +49,7 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
       ) : asking.busy ? (
         <div className="row small">
           <span className="working" aria-hidden="true" />
-          <span>{nameOf(settings)} is thinking about this book…</span>
+          <span>{nameOf(settings)} is thinking about this…</span>
           <Button
             onClick={() => {
               asking.stop();

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, type SQL, 
 import type { z } from "zod";
 import { findBook, summariesOf } from "@/features/library/server/books";
 import type { BookPage, BookSummary, Status } from "@/features/library/shared/library";
+import type { Medium } from "@/features/library/shared/media";
 import { contains, pageOf, readCursor } from "@/server/db/query";
 import {
   book,
@@ -63,6 +64,7 @@ const reached = (kind: "started" | "finished") =>
 const worldColumns = {
   id: book.id,
   bookId: book.id,
+  medium: book.medium,
   title: book.title,
   author: book.author,
   status: book.status,
@@ -78,6 +80,7 @@ const worldColumns = {
 };
 interface WorldRow {
   bookId: string;
+  medium: Medium;
   title: string;
   author: string;
   status: Status;
@@ -154,6 +157,7 @@ function presentWorlds(app: App, rows: WorldRow[]): World[] {
   );
   return rows.map((row) => ({
     bookId: row.bookId,
+    medium: row.medium,
     title: row.title,
     author: row.author,
     status: row.status,

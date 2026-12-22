@@ -345,9 +345,7 @@ function Reading(props: FormProps) {
     const found = ({ discoveries }: Book) => Number(discoveries.started) + Number(discoveries.finished);
     const saved = await save(values, (next) => {
       const gained = found(next) - found(book);
-      return gained
-        ? `Your reading grew ${gained === 1 ? "a new Flora" : "two new Flora"} in this world.`
-        : "";
+      return gained ? `${gained === 1 ? "A new Flora" : "Two new Flora"} grew in this world.` : "";
     });
     if (saved) draft.clear(value);
   };
@@ -382,6 +380,9 @@ const aboutOf = (book: Book) => ({
   firstYear: book.firstYear?.toString() ?? "",
 });
 
+const isSameFacts = (one: Record<string, string>, other: Record<string, string>) =>
+  Object.keys(other).every((name) => one[name] === other[name]);
+
 function About(props: FormProps) {
   const { book } = props;
   const draft = useDraft(`about:${book.id}`, aboutOf(book));
@@ -395,7 +396,8 @@ function About(props: FormProps) {
       ...rest,
       seriesPlace,
       firstYear,
-      facts: factsFrom(medium, facts),
+      // Sent only when changed, so details this version cannot read stay as they are.
+      ...(isSameFacts(facts, factsText(medium, book.facts)) ? {} : { facts: factsFrom(medium, facts) }),
       ...(medium !== book.medium && { medium }),
     };
     if (await save(sent)) draft.clear(value);

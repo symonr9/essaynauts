@@ -107,13 +107,13 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
   await page.getByRole("button", { name: "Custom" }).click();
   await page.getByRole("radio", { name: "Nothing from my library" }).check();
   await expect(prompt(page).getByRole("article")).toHaveCount(0);
-  await page.getByRole("radio", { name: "A reading period" }).check();
+  await page.getByRole("radio", { name: "A period of time" }).check();
   // Until both days are set, the choice before it still counts.
   await page.getByRole("tab", { name: "Archive" }).click();
   await page.getByRole("tab", { name: "New prompt" }).click();
   await expect(prompt(page).locator(".quote-text")).not.toBeEmpty();
   await page.getByRole("button", { name: "Custom" }).click();
-  await page.getByRole("radio", { name: "A reading period" }).check();
+  await page.getByRole("radio", { name: "A period of time" }).check();
   await page.getByLabel("First day").fill("2020-01-01");
   await page.getByLabel("Last day").fill("2020-12-31");
   await page.getByRole("button", { name: "Use this period" }).click();

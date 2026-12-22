@@ -79,7 +79,7 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
     /Volume 2.*Not in your library/,
     /Volume 3.*The Night Ferry/,
   ]);
-  await expect(page.getByRole("list", { name: "How reading changed it" })).not.toContainText("not yet");
+  await expect(page.getByRole("list", { name: "How it changed" })).not.toContainText("not yet");
   await system.getByRole("link", { name: /The Slow Harbor/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Slow Harbor (Harbors, #1)");
   await expect(page.getByRole("tab", { name: "World" })).toHaveAttribute("aria-selected", "true");

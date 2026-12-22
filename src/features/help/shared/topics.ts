@@ -81,15 +81,15 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to books and subjects.",
-          "A Quote keeps the exact words from the page and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
+          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects.",
+          "A Quote keeps the exact words from the source and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
         ],
         example:
           "Save a Quote with page 17, then write why it matters in Your thoughts about it. Later, cite it in an essay and the essay keeps those exact words.",
       },
       {
         body: [
-          "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose the book and add the page.",
+          "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose where it is from and add the place, such as a page.",
           "Write your own thoughts below it. To use only part of a long Quote, open it and highlight those words. The highlight can be cited by itself.",
         ],
       },

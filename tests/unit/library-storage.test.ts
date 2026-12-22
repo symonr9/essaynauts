@@ -182,6 +182,34 @@ describe("LOCAL-02 migrations", () => {
     after.close();
   });
 
+  it("MED-02 makes every work a book when other media arrive, and changes nothing else", () => {
+    const location = place(temporaryRoot());
+    const early = temporaryRoot();
+    fs.cpSync("drizzle", early, { recursive: true });
+    const journal = path.join(early, "meta", "_journal.json");
+    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 15);
+    fs.writeFileSync(journal, JSON.stringify(kept));
+    const before = openLibrary(location, early);
+    const at = "2026-01-01T00:00:00.000Z";
+    before.sqlite
+      .prepare(
+        "INSERT INTO book (id, owner_id, title, author, rating, research, created_at, updated_at) VALUES ('b', ?, 'Kept', 'A. Vale', 4.5, 'a lake', ?, ?)",
+      )
+      .run(before.ownerId, at, at);
+    const was = before.sqlite.prepare("SELECT * FROM book").get() as object;
+    before.close();
+
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT * FROM book").get()).toEqual({
+      ...was,
+      medium: "book",
+      facts: null,
+      cover_source: null,
+    });
+    after.close();
+  });
+
   it("keeps essays when outlines and discoveries add their tables", () => {
     const location = place(temporaryRoot());
     const early = temporaryRoot();

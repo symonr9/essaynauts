@@ -606,6 +606,13 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       applied[field] = incoming[field];
     }
   }
+  if (!link && current.medium !== "book") {
+    // Joined although the file names it in another way. The reader's own words stay, now and next time.
+    for (const field of ["title", "author"] as const) {
+      const isOpen = changes.some((change) => change.field === field);
+      if (incoming[field] && applied[field] === undefined && !isOpen) declined[field] = incoming[field];
+    }
+  }
   const editionId = link?.editionId ?? addEdition(app, tx, bookId, incoming);
   const links = tx
     .select()
@@ -631,10 +638,19 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   saveLink(app, tx, batch, incoming, { bookId, editionId }, { ...applied, ...brought }, declined);
   const firstYear = current.firstYear ?? fills;
   const revision = current.revision + 1;
+  const isOtherMedium = current.medium !== "book";
+  // A file of ratings has no count, and a finished work was finished at least once.
+  const isFirstFinish =
+    isOtherMedium && updates.status === "finished" && !current.readCount && !updates.readCount;
+  // The names found for its world may belong to another film of the same title.
+  const isAnother =
+    isOtherMedium && Boolean(updates.title || updates.author || firstYear !== current.firstYear);
   if (Object.keys(updates).length || firstYear !== current.firstYear) {
     tx.update(book)
       .set({
         ...(updates as Partial<typeof book.$inferInsert>),
+        ...(isFirstFinish && { readCount: 1 }),
+        ...(isAnother && { research: null }),
         firstYear,
         revision,
         updatedAt: app.timestamp(),

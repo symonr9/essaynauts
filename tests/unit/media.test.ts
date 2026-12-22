@@ -159,7 +159,7 @@ describe("MED-04 finishing again", () => {
 });
 
 describe("MED-06 finding other media", () => {
-  it("filters by medium together with a status, and exports what each work is", async () => {
+  it("filters by medium together with a status, and names each in a list", async () => {
     for (const medium of MEDIA) {
       await add({ medium, title: `${medium} one`, status: "reading" });
       await add({ medium, title: `${medium} two` });

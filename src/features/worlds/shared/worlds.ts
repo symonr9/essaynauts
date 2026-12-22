@@ -40,6 +40,7 @@ export interface Specimen {
 
 export interface World {
   bookId: string;
+  medium: Medium;
   title: string;
   author: string;
   status: Status;

@@ -53,7 +53,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
   const isCard = view === "grid" || view === "cards";
   return (
     <ul
-      className={isMap ? "sky world-map" : `world-${view}`}
+      className={`library-list ${isMap ? "sky world-map" : `world-${view}`}`}
       data-theme={isMap ? "night" : undefined}
       aria-label="Your library"
     >

@@ -106,6 +106,7 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await copyPicture(page);
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
+  await expect(dialog.getByText("Cover added. It is saved when you add the movie.")).toBeAttached();
   await dialog.getByLabel("Status", { exact: true }).selectOption({ label: "Watched" });
   await dialog.getByRole("button", { name: "Add movie", exact: true }).click();
 
@@ -114,6 +115,10 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await expect(page.getByText("Movie · A. Vale · 1997")).toBeVisible();
   await page.getByRole("tab", { name: "Movie details" }).click();
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("109");
+  await page.getByRole("tab", { name: "World" }).click();
+  await expect(page.getByRole("list", { name: "How it changed" })).toContainText("Finished");
+  // Moons count the pages of a book.
+  await expect(page.getByText(/moon/i)).toHaveCount(0);
 
   await page.goto(`${server.url}/library`);
   await page.getByRole("button", { name: /^Filters/ }).click();
@@ -140,6 +145,47 @@ test("MED-10: a paste without a picture says what to do, and typed words stay", 
     dialog.getByRole("alert").getByText("There is no picture to paste.", { exact: false }),
   ).toBeVisible();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("Salt Road");
+});
+
+test("MED-10: the clipboard is read only after a press, and a refusal keeps the cover", async ({
+  server,
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const seen = window as unknown as { reads: number };
+    seen.reads = 0;
+    navigator.clipboard.read = () => {
+      seen.reads++;
+      return Promise.reject(new DOMException("No", "NotAllowedError"));
+    };
+  });
+  await openReady(server, page, "/library");
+  const { id } = await call(page, "POST", "/books", { medium: "film", title: "Harbor Light" });
+  await page.goto(`${server.url}/library/${id}?tab=details`);
+  const area = page.getByRole("group", { name: "Cover", exact: true });
+  await area.locator('input[type="file"]').setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: png(20, 30),
+  });
+  await expect(area.getByText("Cover saved.")).toBeVisible();
+  const reads = () => page.evaluate(() => (window as unknown as { reads: number }).reads);
+  expect(await reads()).toBe(0);
+  await area.getByRole("button", { name: "Paste cover" }).click();
+  await expect(area.getByText(/Ctrl\+V/)).toBeVisible();
+  expect(await reads()).toBe(1);
+  await expect(page.locator("header img")).toHaveCount(1);
+});
+
+test("LIB-07: the menu of a library card sits in its corner", async ({ server, page }) => {
+  await openReady(server, page, "/library");
+  await call(page, "POST", "/books", { medium: "game", title: "Salt Road" });
+  await page.reload();
+  const card = page.getByRole("list", { name: "Your library" }).getByRole("listitem").first();
+  const outer = (await card.boundingBox())!;
+  const menu = (await card.locator(".card-menu").boundingBox())!;
+  expect(menu.y - outer.y).toBeLessThan(12);
+  expect(outer.x + outer.width - menu.x - menu.width).toBeLessThan(12);
 });
 
 test("MED-07: a show is found, filled in and credited", async ({ server, page, sources }) => {
@@ -177,7 +223,9 @@ test("MED-09: a book here already can take another of its covers", async ({ serv
   const { id } = await call(page, "POST", "/books", { title: "Harbor Light", lookupKey: "/works/OL9W" });
   await page.goto(`${server.url}/library/${id}?tab=details`);
   const area = page.getByRole("group", { name: "Cover", exact: true });
-  await area.getByRole("button", { name: "Covers from Open Library" }).click();
+  await area.getByRole("button", { name: "Covers from Open Library" }).press("Enter");
+  // The covers take the button's place, so the keyboard goes on from the first one.
+  await expect(area.getByRole("button", { name: "Cover 1 of 2" })).toBeFocused();
   await area.getByRole("button", { name: "Cover 2 of 2" }).click();
   await expect(area.getByText("Cover saved.")).toBeVisible();
   await expect(area.getByRole("button", { name: "Cover 2 of 2" })).toHaveAttribute("aria-pressed", "true");

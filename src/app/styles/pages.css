@@ -399,7 +399,7 @@
     flex-wrap: nowrap;
     align-items: flex-start;
   }
-  [aria-label="Books"] > li {
+  .library-list > li {
     position: relative;
     & > .card-menu {
       position: absolute;

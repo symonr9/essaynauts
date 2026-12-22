@@ -346,7 +346,7 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
         options={[
           { value: "any", label: "Anything", hint: "Something you have begun, or with a saved Quote." },
           { value: "books", label: "Works I choose" },
-          { value: "period", label: "A reading period" },
+          { value: "period", label: "A period of time" },
           { value: "none", label: "Nothing from my library" },
         ]}
       />

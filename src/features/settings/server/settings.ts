@@ -74,6 +74,9 @@ export async function changeSettings(app: App, change: SettingsChange): Promise<
         null,
       );
     }
+    if (values.imageSearch !== undefined && values.imageSearch !== current.imageSearch) {
+      app.audit(tx, "settings.image_search_changed", null);
+    }
     tx.insert(readerSettings)
       .values(next)
       .onConflictDoUpdate({ target: readerSettings.ownerId, set: next })

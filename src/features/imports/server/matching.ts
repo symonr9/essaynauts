@@ -38,11 +38,16 @@ const keyOf = (medium: Medium, title: string, author: string) =>
 
 /** Whether two films, shows or games with one title are one work. Null when nothing settles it. */
 function isSameWork(
+  medium: Medium,
   a: { author: string; firstYear?: number | null },
   b: { author: string; firstYear?: number | null },
 ): boolean | null {
   // A remake has the title of the first film and another year.
-  if (a.firstYear && b.firstYear) return a.firstYear === b.firstYear;
+  if (a.firstYear && b.firstYear) {
+    if (a.firstYear === b.firstYear) return true;
+    // Sources can disagree by a year about when a show began.
+    if (medium !== "show" || Math.abs(a.firstYear - b.firstYear) > 1) return false;
+  }
   return a.author && plain(a.author) === plain(b.author) ? true : null;
 }
 
@@ -112,7 +117,13 @@ export class LibraryIndex {
   withWork(incoming: Incoming): Book[] {
     const medium = mediumOf(incoming);
     const same = this.works.get(keyOf(medium, incoming.title, incoming.author)) ?? [];
-    return medium === "book" ? same : same.filter((row) => isSameWork(incoming, row) !== false);
+    if (medium === "book") return same;
+    const found: Book[] = [];
+    for (const row of same) {
+      if (isSameWork(medium, incoming, row) !== false) found.push(row);
+      if (found.length > MAX_SAME_WORK) break;
+    }
+    return found;
   }
 
   /** True when the book has a known edition and it is not this one. */
@@ -181,6 +192,8 @@ export function compare(
   };
   // Without an earlier import there is no reason to prefer the file's spelling of a title or name.
   if (link) (["title", "author"] as const).forEach(consider);
+  // A film file often names no director, so a work can meet a second service without one.
+  else if (current.medium !== "book" && !current.author) consider("author");
   (["status", "rating", "finishedOn"] as const).forEach(consider);
   // Essaynauts counts finishes as well, so only a higher number in the file can add anything.
   const { readCount } = incoming;
@@ -267,7 +280,7 @@ function propose(
   const byIsbn = index.withIsbn(incoming);
   const byWork = index.withWork(incoming);
   if (medium !== "book") {
-    const same = byWork.filter((row) => isSameWork(incoming, row));
+    const same = byWork.filter((row) => isSameWork(medium, incoming, row));
     if (same.length === 1) return proposeFor(incoming, same[0]!, index, careful);
   }
   if (byIsbn.length === 1 && byWork.some((item) => item.id === byIsbn[0]!.id)) {
@@ -282,7 +295,8 @@ function propose(
     return proposeFor(incoming, byWork[0]!, index, careful);
   }
   const before = earlier.get(`work:${keyOf(medium, incoming.title, incoming.author)}`);
-  const isOther = medium !== "book" && before?.incoming && isSameWork(incoming, before.incoming) === false;
+  const isOther =
+    medium !== "book" && before?.incoming && isSameWork(medium, incoming, before.incoming) === false;
   const twin = isOther ? undefined : before;
   const candidates = [...new Set([...byIsbn, ...byWork])].slice(0, MAX_SAME_WORK).map(inLibrary);
   if (twin?.incoming) {

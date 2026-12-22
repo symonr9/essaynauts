@@ -46,7 +46,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await preview(page, server.url);
     await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
     await page.getByRole("link", { name: "See what you found" }).click();
-    await expect(page.getByText("1 world from your books.", { exact: false })).toBeVisible();
+    await expect(page.getByText("1 world from your library.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Reveal all" }).click();
     await expect(page.getByText("You have seen everything you found.")).toBeVisible();
   });
@@ -61,7 +61,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("tab", { name: "Your reading" }).click();
     await page.getByLabel("Reading status").selectOption({ label });
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved. Your reading grew", { exact: false })).toBeVisible();
+    await expect(page.getByText("Saved. A new Flora grew", { exact: false })).toBeVisible();
   };
   await test.step("starts reading and keeps a Quote and a Note", async () => {
     await setStatus("Reading");

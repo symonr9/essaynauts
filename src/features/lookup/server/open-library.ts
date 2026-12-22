@@ -1,5 +1,7 @@
 import "server-only";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { book } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { cleanIsbn, isIsbn } from "@/features/library/shared/library";
@@ -29,6 +31,7 @@ import {
   searchOf,
   searchTurn,
   type Service,
+  stateOf,
   stillOn,
   trim,
   turnOf,
@@ -214,6 +217,15 @@ const readCovers = (work: Record<string, unknown> | null): number[] =>
 export async function workCovers(app: App, key: string): Promise<{ covers: number[] }> {
   if (!getSettings(app).bookSearch) forgetLookups(app);
   ready(app, OPEN_LIBRARY);
+  // Only for a book in the library or a recent result, so the page cannot ask the server for any record.
+  const isKnown =
+    stateOf(app, OPEN_LIBRARY).works.has(key) ||
+    app.db
+      .select({ id: book.id })
+      .from(book)
+      .where(and(eq(book.ownerId, app.ownerId), eq(book.lookupKey, key)))
+      .get();
+  if (!isKnown) throw new AppError("not_found", 404, "Search for the book again to see its covers.");
   const turn = turnOf(app);
   const done = await searchTurn(app, OPEN_LIBRARY);
   let covers: number[];

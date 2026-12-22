@@ -49,6 +49,8 @@ export function CoverTools({ subject, busy, onPicture, onProblem }: CoverToolsPr
   const { settings, change } = useSettings();
   const [engine, setEngine] = useState<string | null>(null);
   const chosen = engine ?? settings.imageSearch;
+  /** Stays in the list after another engine is picked, so the reader can go back to it. */
+  const [own] = useState(isOwnAddress(settings.imageSearch) ? settings.imageSearch : null);
   const paste = async () => {
     let file: File | null;
     try {
@@ -102,9 +104,7 @@ export function CoverTools({ subject, busy, onPicture, onProblem }: CoverToolsPr
                   {label}
                 </option>
               ))}
-              {isOwnAddress(settings.imageSearch) && (
-                <option value={settings.imageSearch}>Your own address</option>
-              )}
+              {own && <option value={own}>Your own address</option>}
             </select>
           )}
         </Field>

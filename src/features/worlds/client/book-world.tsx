@@ -67,10 +67,10 @@ function Place({ bookId, onChange }: BookWorldProps) {
   );
 }
 
-const STAGES = ["Added to your library", "Reading started", "Reading finished"];
+const STAGES = ["Added to your library", "Started", "Finished"];
 
 function Landscape({ world, onChange }: { world: World; onChange: (next: BookWorld) => void }) {
-  const { recipe, stage, influence, moons, previews, bookId, title } = world;
+  const { recipe, stage, influence, moons, previews, bookId, title, medium } = world;
   const text = recipe && describePlanet(recipe, stage, influence);
   const view = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -121,7 +121,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               This world’s picture cannot be shown. Your library and its discoveries are safe.
             </Message>
           )}
-          <ol className="world-steps small" aria-label="How reading changed it">
+          <ol className="world-steps small" aria-label="How it changed">
             {STAGES.map((label, step) => (
               <li key={label} data-done={step <= stage ? "" : undefined}>
                 {label}
@@ -129,11 +129,13 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               </li>
             ))}
           </ol>
-          <p className="small quiet">
-            {moons
-              ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages of your preferred edition, up to six.`
-              : "No moons, because your preferred edition has no page count."}
-          </p>
+          {medium === "book" && (
+            <p className="small quiet">
+              {moons
+                ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages of your preferred edition, up to six.`
+                : "No moons, because your preferred edition has no page count."}
+            </p>
+          )}
           {recipe && (
             <div className="row">
               <Button icon="random" onClick={() => setIsOpen(true)}>
@@ -284,7 +286,7 @@ function SystemView({ bookId }: { bookId: string }) {
           title={`The ${data.series.name} system`}
           slots={data.series.slots}
           here={bookId}
-          what="Volume"
+          what="Number"
         />
       )}
       {data.contents && <Orbits title="Works in this edition" slots={data.contents.slots} what="Work" />}

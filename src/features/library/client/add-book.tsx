@@ -93,6 +93,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
     if (problem || !isUsable) return;
     setOwnCover(file);
     setPreview(file && URL.createObjectURL(file));
+    setSaid(file ? `Cover added. It is saved when you add the ${words.noun}.` : "Cover removed.");
   };
   const titleField = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -511,7 +512,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         onClose={() => setReplacing(null)}
         onConfirm={() => replacing && fill(replacing.found, replacing.isbn)}
       >
-        <p>The title and author change. Anything else you typed stays.</p>
+        <p>The title and {words.creator.toLowerCase()} change. Anything else you typed stays.</p>
       </Confirm>
     </div>
   );

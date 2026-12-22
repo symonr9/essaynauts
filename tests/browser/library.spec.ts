@@ -44,7 +44,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await page.getByLabel("Finished on").fill("2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(/Your reading grew/)).toBeVisible();
+  await expect(page.getByText(/new Flora grew/)).toBeVisible();
 
   await page.getByRole("tab", { name: "Book details" }).click();
   await page.getByRole("button", { name: "Add an edition" }).click();
@@ -267,9 +267,9 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeFocused();
   await page.getByRole("link", { name: "See what you found" }).click();
-  await expect(page.getByText("1 world and 2 Flora from your books.", { exact: false })).toBeVisible();
+  await expect(page.getByText("1 world and 2 Flora from your library.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: /^Reveal: A new world/ }).click();
-  await expect(page.getByText("2 Flora from your books.", { exact: false })).toBeVisible();
+  await expect(page.getByText("2 Flora from your library.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Reveal all" }).click();
   await expect(page.getByText("You have seen everything you found.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();

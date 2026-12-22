@@ -28,6 +28,8 @@ export interface LiveRecord {
   /** Something that happened to the reader. It never leaves for a model unless they said it may. */
   isPrivate: boolean;
   books: { id: string; title: string; author: string }[];
+  /** What a Quote, a highlight or a library entry is from. Others can be about several works. */
+  medium?: Medium;
   tags: string[];
   passages: Passage[];
   /** The Quote or highlight that the reader's thoughts here are about. */
@@ -99,6 +101,8 @@ const sourceOf = (row: Row) =>
     .filter(Boolean)
     .join(", ");
 
+const mediumOf = (row: Row) => (row.medium && !row.bookHidden ? { medium: row.medium as Medium } : {});
+
 /** Read one record. Returns null when it was deleted, moved to Trash or hidden. */
 export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord | null {
   const { sqlite } = app.library;
@@ -127,6 +131,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       source: sourceOf(row),
       place: noteKind === "quote" ? "quote" : "note",
       isPrivate: noteKind === "anecdote",
+      ...mediumOf(row),
       books: [...bookOf(row), ...about],
       tags: tags("note_tag", "note_id"),
       passages: [...passages(row.text), ...passages(row.commentary, noteKind === "quote")],
@@ -146,6 +151,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       source: sourceOf(row),
       place: "quote",
       isPrivate: row.kind === "anecdote",
+      ...mediumOf(row),
       books: bookOf(row),
       tags: [],
       passages: [...passages(row.text), ...passages(row.comment, true)],
@@ -213,6 +219,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
     id,
     root: { kind, id },
     label: wordsFor(row.medium as Medium).label,
+    medium: row.medium as Medium,
     source: [row.author, row.title].filter(Boolean).join(", "),
     place: "book",
     isPrivate: false,
