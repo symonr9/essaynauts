@@ -66,7 +66,8 @@ export function Tour() {
     setError(null);
     try {
       if (!settings.welcomed) await change({ welcomed: true });
-      router.push(next);
+      // Home shows itself once the tour is done. Going there again would load the page twice.
+      if (location.pathname !== next) router.push(next);
     } catch (reason) {
       setError(messageOf(reason));
     }

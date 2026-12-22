@@ -162,6 +162,8 @@ test("CHAL-01: a claim from the essay is weighed against a chosen Quote, and the
   const asked = region(page, "A question for you");
   await expect(asked).toContainText(claim);
   await expect(asked.locator(".challenge-question")).toContainText("“always”");
+  // Focus moves to the question just after it appears. A key pressed before that would be lost.
+  await expect(asked.locator("[data-question]")).toBeFocused();
   const form = page.getByRole("form", { name: "New reflection" });
   await expect(form).toHaveCount(0);
   await asked.getByRole("button", { name: "Another question" }).press("Enter");
