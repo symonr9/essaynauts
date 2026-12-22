@@ -266,6 +266,8 @@ function propose(
   earlier: Map<string, ParsedRow>,
   /** Earlier rows with this title. */
   titled: readonly ParsedRow[],
+  /** Works that other rows of the file already have. */
+  claimed: ReadonlySet<string>,
 ): Proposal {
   const { incoming } = row;
   if (!incoming) return { ...bare, kind: "invalid", reason: row.problem };
@@ -291,6 +293,7 @@ function propose(
     // A service names each work once, so another name from the same service is another work or a question.
     const service = incoming.sourceKey.split(":")[0]!;
     const isTaken = (id: string) =>
+      claimed.has(id) ||
       (index.linksOf.get(id) ?? []).some(({ sourceKey }) => sourceKey.startsWith(`${service}:`));
     const [only] = same;
     if (only && same.length === 1 && !isTaken(only.id) && !twin) {
@@ -332,9 +335,11 @@ export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: bool
   const titled = new Map<string, Map<number | null, ParsedRow>>();
   const titleOf = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
   const joined = new Map<string, number>();
+  const claimed = new Set<string>();
   return rows.map((row) => {
     const alike = row.incoming && titled.get(titleOf(row.incoming));
-    let proposal = propose(row, index, careful, earlier, alike ? [...alike.values()] : []);
+    let proposal = propose(row, index, careful, earlier, alike ? [...alike.values()] : [], claimed);
+    if (proposal.bookId) claimed.add(proposal.bookId);
     if (row.incoming && proposal.bookId && !index.links.has(row.incoming.sourceKey)) {
       const count = (joined.get(proposal.bookId) ?? 0) + 1;
       joined.set(proposal.bookId, count);
@@ -363,15 +368,16 @@ export function proposeAgain(
   line: number,
   index: LibraryIndex,
   careful: boolean,
-  waiting: { line: number; incoming: Incoming }[],
+  waiting: { line: number; incoming: Incoming; bookId: string | null }[],
 ): Proposal {
   const keyFor = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
   const key = keyFor(incoming);
   const twin = waiting.find(
     (row) => row.line < line && keyFor(row.incoming) === key && mayBeTwin(incoming, row.incoming),
   );
-  const titled = twin ? [{ ...twin, problem: null }] : [];
-  return propose({ incoming, line, problem: null }, index, careful, new Map(), titled);
+  const titled = twin ? [{ line: twin.line, incoming: twin.incoming, problem: null }] : [];
+  const claimed = new Set(waiting.flatMap((row) => (row.line !== line && row.bookId ? [row.bookId] : [])));
+  return propose({ incoming, line, problem: null }, index, careful, new Map(), titled, claimed);
 }
 
 /** Re-read a row after the reader picked the book it belongs to. Keeps the list so the pick can change. */

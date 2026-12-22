@@ -63,7 +63,12 @@ export function readLetterboxd(rows: CsvRow[]): ParsedRow[] {
       continue;
     }
     // Two films can share a title and a year. The link then tells them apart.
-    const sourceKey = before && before.link !== link ? `${name}|${link}` : name;
+    // Both then go by it, so their order in a later file makes no difference.
+    let sourceKey = name;
+    if (before) {
+      before.incoming.sourceKey = before.link === link ? before.incoming.sourceKey : `${name}|${before.link}`;
+      sourceKey = before.link === link ? before.incoming.sourceKey : `${name}|${link}`;
+    }
     const at = films.has(sourceKey) ? `${sourceKey}|${line}` : sourceKey;
     films.set(at, {
       line,

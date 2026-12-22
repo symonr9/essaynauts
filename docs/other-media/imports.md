@@ -40,7 +40,7 @@ The export is a ZIP. The reader unzips it and imports `ratings.csv` and `diary.c
 - Ratings run from 0.5 to 5 and match ours exactly.
 - There is no director. It stays empty until the reader or an IMDb file fills it.
 - The diary has one row for each viewing. They become one film with the latest watched date, a count of viewings and all tags.
-- The link in a diary row may name the viewing and not the film. The two files meet on title and year. The link separates two films only when a file rates both under one title and year. In that rare case the first row keeps the plain key, so a later file that lists them in another order can swap them.
+- The link in a diary row may name the viewing and not the film. The two files meet on title and year. The link separates two films only when a file rates both under one title and year. Both then carry their link in the key, so their order in a later file does not matter.
 - A diary rating belongs to one day, so only `ratings.csv` sets the rating.
 - `watched.csv` and `watchlist.csv` look alike and hold no rating or date. They are refused with a message that names the right files.
 - Letterboxd says [exported dates follow New Zealand time](https://st.letterboxd.com/about/faq/), so some may be a day late. They are kept as they are. The preview does not mention it yet.

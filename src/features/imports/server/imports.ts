@@ -722,7 +722,7 @@ export async function applyImport(
         )
         .orderBy(asc(importRow.line))
         .all()
-        .map((row) => ({ line: row.line, incoming: present(row).incoming! }));
+        .map((row) => ({ line: row.line, incoming: present(row).incoming!, bookId: row.bookId }));
       for (const stored of tx
         .select()
         .from(importRow)

@@ -261,6 +261,46 @@ describe("MED-13 one library, several sources", () => {
     ]);
   });
 
+  it.each([
+    ["rated films, one without a year here", "film", null, "Movie", 1997, 2007, "8"],
+    ["unrated films, one without a year here", "film", null, "Movie", 1997, 2007, ""],
+    ["shows a year either side of the one here", "show", 2004, "TV Series", 2003, 2005, "8"],
+  ])(
+    "never gives one work to two entries that differ: %s",
+    async (_name, medium, here, type, one, two, rating) => {
+      await ok("POST", "/books", { medium, title: "Tidewrack", firstYear: here, author: "Ada Vale" });
+      const row = (id: string, year: number) =>
+        `${id},${rating},2026-01-01,Tidewrack,u,${type},6,90,${year},Drama,1,${year}-01-01,Ada Vale`;
+      for (const rows of [
+        [row("tt1", one), row("tt2", two)],
+        [row("tt2", two), row("tt1", one)],
+      ]) {
+        const summary = await preview(imdb(...rows));
+        const kinds = (await rowsOf(summary)).map(
+          (item: { proposal: { kind: string } }) => item.proposal.kind,
+        );
+        expect(kinds).toEqual([rating ? "update" : expect.stringMatching(/update|connect/), "choose"]);
+        await ok("POST", `/imports/${summary.id}/end`);
+      }
+    },
+  );
+
+  it("knows two films of one title and year by their links, whatever their order", async () => {
+    const [p, q] = ["2026-01-01,Tidewrack,2001,film-p,4", "2026-01-01,Tidewrack,2001,film-q,2"];
+    const summary = await preview(ratings(p, q));
+    const { generation } = await ok("POST", `/imports/${summary.id}/choices`, {
+      generation: summary.generation,
+      rows: [{ line: 3, target: "new" }],
+    });
+    await ok("POST", `/imports/${summary.id}/apply`, { generation });
+    expect(
+      works()
+        .map(({ rating }) => rating)
+        .sort(),
+    ).toEqual([2, 4]);
+    expect((await preview(ratings(q, p))).kinds).toEqual({ same: 2 });
+  });
+
   it("asks when a show's year is one off, and lets go of research once a year arrives", async () => {
     await ok("POST", "/books", { medium: "show", title: "Slow Tide", firstYear: 2004 });
     const { id } = await ok("POST", "/books", { medium: "film", title: "Harbor Light", author: "Ada Vale" });
