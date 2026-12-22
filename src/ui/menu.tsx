@@ -167,6 +167,8 @@ export function ActionMenu({ label, icon = "more", items, text, className }: Act
         }}
         onClick={() => {
           if (performance.now() - keyed.current < 500) return;
+          // Safari does not focus a clicked button. Escape and a closing menu return focus to it, so it needs focus first.
+          trigger.current?.focus();
           setOpen(!open);
         }}
       >
