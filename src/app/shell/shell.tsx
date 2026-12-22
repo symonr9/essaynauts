@@ -13,9 +13,10 @@ import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
 
 type Report = (error: string | null) => void;
 
-function RailLink({ href, label, icon, collapsed }: Destination & { collapsed: boolean }) {
+function RailLink({ href, label, icon, also, collapsed }: Destination & { collapsed: boolean }) {
   const pathname = usePathname();
-  const current = href === "/" ? pathname === "/" : pathname.startsWith(href);
+  const current =
+    href === "/" ? pathname === "/" : pathname.startsWith(href) || Boolean(also && pathname.startsWith(also));
   return (
     <Link
       className="rail-link"

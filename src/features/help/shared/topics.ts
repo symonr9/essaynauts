@@ -21,7 +21,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Home shows where you left off: the essay to continue, what your library holds, your newest worlds and Fauna, and what you started each week.",
-          "Start a new essay or find a prompt from the top. New here? Try the guided example, or take the tour again.",
+          "Choose New to add an essay, a book or a Note, or New prompt for a question to start from. New here? Try the guided example, or take the tour again.",
         ],
       },
     ],
@@ -33,10 +33,18 @@ export const HELP_TOPICS = {
         body: [
           "Your library holds the books you read. Add one by hand, where only the title is needed, or import a Goodreads export.",
           "When you add a book, you can search Open Library by title, author or ISBN. Choose a result to fill in its details and cover, then change anything before you add it. Upload or paste a cover on the book's page under Book details. You can turn search off in Settings.",
-          "Set each book's reading status as you go. Starting a book and finishing it each change its world and bring a new Flora. Open a book to add editions, see its Notes and essays, or hide it.",
+          "Set each book's reading status as you go, and rate it in half stars. Open a book to see its world, its Notes and its essays, add editions or hide it.",
         ],
         example:
           "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",
+      },
+      {
+        body: [
+          "Each book is a world, and its landmark comes from what the book is about. Starting and finishing a book each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
+          "Choose World on a book's page to look around. You can add one thing that stayed with you, and it appears in the distance.",
+        ],
+        example:
+          "A book about a lighthouse becomes a harbor world. Starting and finishing the book each change the harbor, and the lighthouse stays where it is.",
       },
       {
         body: [
@@ -69,6 +77,13 @@ export const HELP_TOPICS = {
           "The essay gets the exact words and a reference. If you change those words later, Sources tells you they no longer match.",
         ],
       },
+      {
+        body: [
+          "A subject gathers your Notes and essays on one topic. Choose All subjects, type a name under New subject, then link writing to it. Open the subject to see everything in one place and choose the main essay about it.",
+          "All reflections shows what you thought and when. Months later, add a new reflection and compare the two.",
+        ],
+        example: "Make a subject called “trust” and link a Quote, an Anecdote and two essays to it.",
+      },
     ],
   },
   essays: {
@@ -79,6 +94,12 @@ export const HELP_TOPICS = {
           "All your essays are listed here. Start with a blank page, or choose a type such as Book review or Personal essay. A Mini-essay aims for 500 words, and you can write past it or remove the target.",
           "Type or outline also offers outlines for a close reading, a comparison and a personal reflection. An outline adds headings, and its hints stay beside the essay. To reuse your own, open an essay and choose Save as outline from its options.",
           "Archive an essay to set it aside with its status and links. Trash holds essays you removed until you restore them or delete them forever.",
+        ],
+      },
+      {
+        body: [
+          "New prompt shows a question or a small exercise at once, beside a book of yours. You never need one to write. Choose New prompt for different words or Random book for a different book.",
+          "Custom narrows it to books you choose, a reading period or no book at all. Start a draft to get an empty essay with the prompt beside it, or save the prompt for later.",
         ],
       },
     ],
@@ -92,7 +113,7 @@ export const HELP_TOPICS = {
           "Focus gives the essay the whole window. The sidebar button at the end of the header shows or hides the sidebar, where you find Quotes, look up words and test a claim. The options menu holds downloads and Copy text.",
         ],
         example:
-          "Select a sentence you are unsure of and choose Challenge my thinking. The sidebar opens with that sentence as your claim.",
+          "Select a sentence you are unsure of and choose Challenge my thinking. The sidebar opens with a question about that sentence.",
       },
       {
         body: [
@@ -137,11 +158,11 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Test a claim you hold against what you saved. Select a claim in your essay or write one, then weigh passages that support it and passages that do not.",
-          "A question about your reasoning can help. Then say where that leaves the claim: keep it, qualify it, change it or leave it open. Your reflection is saved with the date, and your essay stays as it is.",
+          "Press Challenge my thinking to get a question about something you wrote. Is it true in every circumstance? What does it leave out? Select words first to choose what the question is about.",
+          "Then change your essay, or ask another question. To keep your answer, choose Write down what you think. There you can weigh saved passages and say where that leaves the claim. The reflection is saved with the date.",
         ],
         example:
-          "Claim: “Breaking a promise always shows disloyalty.” Add the Quote where a character breaks a promise to protect a friend, then decide whether the claim needs a qualification.",
+          "You wrote “Breaking a promise always shows disloyalty.” The question asks whether “always” has an exception. You think of a promise broken to protect a friend, and rewrite the sentence.",
       },
     ],
   },
@@ -153,50 +174,6 @@ export const HELP_TOPICS = {
           "Properties holds what surrounds the essay: its type, its Flora and Fauna, its books, linked writing, its word target and tags.",
           "Once the essay reaches your minimum length, you can unlock its Fauna while it is still a Draft, or mark it complete. A complete essay stays editable, and you can return it to Draft.",
         ],
-      },
-    ],
-  },
-  subjects: {
-    title: "Subjects",
-    pages: [
-      {
-        body: [
-          "A subject gathers your Notes and essays on one topic. Link writing to it, then open the subject to see everything in one place.",
-          "Choose the main essay that says most about the subject. Reflections show how your thinking about it has changed, and you can start a challenge from here.",
-        ],
-        example: "Make a subject called “trust” and link a Quote, an Anecdote and two essays to it.",
-      },
-      {
-        body: [
-          "To follow one idea, type its name under New subject on the Subjects page. Open a Note or essay about it and link it to the subject.",
-          "When you have a few, open the subject and start a challenge. Write the claim, add the Quotes it rests on and save where you stand. Months later, add a new reflection and compare the two.",
-        ],
-      },
-    ],
-  },
-  prompts: {
-    title: "Prompts",
-    pages: [
-      {
-        body: [
-          "A prompt is a question or a small exercise to begin with. You never need one to write.",
-          "Choose what it should be about: anything you have begun, books you choose or a reading period. Start a draft to get an empty essay with the prompt beside it. You can also save it for later or choose Show another.",
-        ],
-        example:
-          "Choose two books you finished this year. A prompt might ask you to compare how each one ends.",
-      },
-    ],
-  },
-  worlds: {
-    title: "Worlds",
-    pages: [
-      {
-        body: [
-          "Each book in your library is a world. Its landmark comes from what the book is about.",
-          "Reading changes it: starting and finishing a book each grow something new and bring a Flora. Writing about the book brings Fauna to live there. You can add one thing that stayed with you, and it appears in the distance.",
-        ],
-        example:
-          "A book about a lighthouse becomes a harbor world. Starting and finishing the book each change the harbor, and the lighthouse stays where it is.",
       },
     ],
   },

@@ -188,8 +188,10 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
     ? app.db
         .select({ bookId: essayBook.bookId })
         .from(essayBook)
+        .innerJoin(book, eq(book.id, essayBook.bookId))
         .where(eq(essayBook.essayId, recent.id))
-        .orderBy(asc(essayBook.addedAt), asc(essayBook.bookId))
+        // The same order as on the essay itself, also when books were added together.
+        .orderBy(asc(essayBook.addedAt), asc(book.title), asc(essayBook.bookId))
         .limit(1)
         .get()
     : undefined;

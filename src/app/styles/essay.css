@@ -1,14 +1,12 @@
 /* The essay workspace: header, toolbar, text and sidebar. */
 @layer features {
   .essay-layout {
-    /* The essay's width when it has the page to itself. */
-    --essay-width: 50rem;
     display: grid;
-    gap: var(--gap-3) var(--gap-5);
+    gap: var(--gap-3) var(--gap-4);
     align-items: start;
     grid-template-columns: minmax(0, 1fr);
     &[data-sidebar] {
-      grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem);
     }
   }
 
@@ -84,21 +82,16 @@
     border-inline-start: 1px solid var(--line);
   }
 
-  /* What the essay is on one side, finishing it on the other. */
+  /* What the essay is, then finishing it. */
   .essay-state {
-    display: flex;
-    align-items: end;
-    gap: var(--gap-3);
-    & .field {
-      flex: 1;
-      min-inline-size: 0;
-    }
+    display: grid;
+    gap: var(--gap-2);
   }
   .essay-finish {
-    flex: none;
-    display: grid;
-    justify-items: end;
-    gap: var(--gap-1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-2);
   }
 
   /* Small art on its own night sky, so its colors read the same in both themes. */
@@ -125,15 +118,47 @@
   .essay-main {
     grid-column: 1;
   }
+  /* What an action did stays in view wherever the writer is in the text. */
+  .essay-notice {
+    position: sticky;
+    inset-block-start: var(--essay-bars, 0px);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    border-radius: var(--round-control);
+    background: var(--page);
+    & > .message {
+      flex: 1;
+      min-inline-size: 0;
+    }
+  }
   .essay-back {
     grid-column: 1;
   }
-  /* Without the sidebar, the text sits in the middle at a comfortable width. */
-  .essay-layout:not([data-sidebar]) :is(.essay-main, .essay-back) {
-    justify-self: center;
-    inline-size: min(100%, var(--essay-width));
+  .essay-sidebar.panel {
+    padding: var(--gap-3);
+  }
+  /* The icon sits above its name, so all four tabs fit in a narrow sidebar. */
+  .essay-sidebar .tabs {
+    gap: 0;
+    & > button {
+      display: grid;
+      flex: 1 1 0;
+      justify-items: center;
+      gap: 2px;
+      min-inline-size: 0;
+      padding: var(--gap-1) 2px;
+      font-size: 0.75rem;
+    }
+  }
+  .essay-sidebar .panel {
+    padding: var(--gap-3);
+  }
+  .challenge-question {
+    font-size: var(--text-large);
   }
   .essay-paper {
+    padding: var(--gap-3);
     display: grid;
     gap: var(--gap-4);
     grid-template-columns: minmax(0, 1fr);

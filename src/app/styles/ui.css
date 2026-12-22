@@ -117,6 +117,83 @@
     }
   }
 
+  /* Stars are one filled strip cut to shape, so a half is as easy to show as a whole. */
+  .stars,
+  .rating-stars {
+    --star: 1rem;
+    --star-empty: color-mix(in oklab, var(--edge) 45%, var(--surface));
+    --fill: calc(var(--rating) * var(--star));
+    --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z'/%3E%3C/svg%3E");
+    --strip: linear-gradient(to right, var(--warn) var(--fill), var(--star-empty) var(--fill));
+  }
+  .stars {
+    display: inline-block;
+    flex: none;
+    inline-size: calc(5 * var(--star));
+    block-size: var(--star);
+    background: var(--strip);
+    mask: var(--shape) 0 0 / var(--star) 100% repeat-x;
+  }
+  .rating {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-1);
+    min-block-size: var(--target);
+  }
+  .rating-text {
+    min-inline-size: 4.5rem;
+  }
+  .rating-clear[data-empty] {
+    visibility: hidden;
+  }
+  /*
+   * A slider drawn as stars. Its thumb is invisible and half a star wide, so each step lands on half a star. The track
+   * begins half a star early, and that first part means no rating.
+   */
+  .rating-stars {
+    --star: 2rem;
+    appearance: none;
+    flex: none;
+    inline-size: calc(5.5 * var(--star));
+    block-size: var(--star);
+    margin-inline-start: calc(var(--star) / -2);
+    border-radius: var(--round-control);
+    background: none;
+    cursor: pointer;
+    touch-action: pan-y;
+    &::-webkit-slider-runnable-track {
+      block-size: var(--star);
+      background: var(--strip) calc(var(--star) / 2) 0 / calc(5 * var(--star)) 100% no-repeat;
+      mask: var(--shape) calc(var(--star) / 2) 0 / var(--star) 100% repeat-x;
+      forced-color-adjust: none;
+    }
+    &::-moz-range-track {
+      block-size: var(--star);
+      background: var(--strip) calc(var(--star) / 2) 0 / calc(5 * var(--star)) 100% no-repeat;
+      mask: var(--shape) calc(var(--star) / 2) 0 / var(--star) 100% repeat-x;
+      forced-color-adjust: none;
+    }
+    &::-webkit-slider-thumb {
+      appearance: none;
+      inline-size: calc(var(--star) / 2);
+      block-size: var(--star);
+      opacity: 0;
+    }
+    &::-moz-range-thumb {
+      inline-size: calc(var(--star) / 2);
+      block-size: var(--star);
+      border: 0;
+      opacity: 0;
+    }
+  }
+  @media (forced-colors: active) {
+    .stars,
+    .rating-stars {
+      --strip: linear-gradient(to right, CanvasText var(--fill), GrayText var(--fill));
+      forced-color-adjust: none;
+    }
+  }
+
   .switch-field {
     display: inline-flex;
     align-items: center;

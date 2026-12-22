@@ -15,7 +15,8 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "title actions"
-      "meta meta";
+      "meta meta"
+      "art art";
     gap: var(--gap-2) var(--gap-3);
     align-items: start;
     padding: var(--gap-3) var(--gap-4);
@@ -33,6 +34,29 @@
       grid-area: actions;
     }
   }
+  /* The menu sits in the card's corner and takes no more room than its dots. */
+  .essay-grid .essay-actions.button {
+    margin-block-start: calc(var(--gap-1) - var(--gap-3));
+    margin-inline-end: calc(var(--gap-1) - var(--gap-4));
+    inline-size: 2rem;
+    min-block-size: 2rem;
+    block-size: 2rem;
+  }
+  .essay-artwork {
+    grid-area: art;
+    display: grid;
+    gap: var(--gap-1);
+    & > p {
+      margin: 0;
+    }
+  }
+  .essay-sky {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-2);
+  }
   .essay-meta {
     grid-area: meta;
     display: flex;
@@ -46,7 +70,8 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "title actions"
-      "meta actions";
+      "meta actions"
+      "art actions";
     padding-block: var(--gap-2);
     gap: var(--gap-1) var(--gap-3);
     align-items: center;
@@ -54,7 +79,9 @@
   @container (min-width: 40rem) {
     .essay-list > .essay-card {
       grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-areas: "title meta actions";
+      grid-template-areas:
+        "title meta actions"
+        "art art actions";
     }
   }
 }

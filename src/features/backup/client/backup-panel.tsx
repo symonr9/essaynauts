@@ -135,6 +135,7 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
               spellCheck={false}
               maxLength={500}
               value={folder}
+              data-long=""
               onChange={(event) => {
                 setFolder(event.target.value);
                 setError(null);

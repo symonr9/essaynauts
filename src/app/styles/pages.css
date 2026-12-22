@@ -9,43 +9,24 @@
       padding-block: var(--gap-3);
     }
   }
-  /* The cover sits beside the title, the author and the status. */
-  .book-card {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--gap-4);
-    & > .cover {
-      grid-row: span 3;
-    }
-    & > :not(.cover) {
-      grid-column: 2;
+  /* A prompt beside the book it is about. */
+  .prompt-offer {
+    display: grid;
+    gap: var(--gap-4);
+    align-items: start;
+    @media (width >= 60rem) {
+      grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
     }
   }
-  .list-rows .book-card {
-    grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) auto;
-    align-items: center;
-    & > .cover {
-      grid-row: auto;
-    }
-    & > :not(.cover) {
-      grid-column: auto;
-    }
-    & h2 {
-      font-size: var(--text-large);
-    }
-    & p {
-      margin: 0;
-    }
+  .prompt-card {
+    min-block-size: 14rem;
+    align-content: space-between;
   }
-  @media (width < 40rem) {
-    .list-rows .book-card {
-      grid-template-columns: auto minmax(0, 1fr);
-      & > .cover {
-        grid-row: span 3;
-      }
-      & > :not(.cover) {
-        grid-column: 2;
-      }
-    }
+  .prompt-tools {
+    gap: 0;
+  }
+  .prompt-book .book-art {
+    justify-content: space-evenly;
   }
 
   /* A cover keeps the shape of a book whether or not its picture has arrived. */

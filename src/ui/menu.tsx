@@ -38,6 +38,8 @@ interface ActionMenuProps {
   /** Show the text and an arrow, as a choice with a current value. */
   choice?: boolean;
   className?: string;
+  /** How the trigger looks. A page's main button is primary. */
+  kind?: "quiet" | "primary";
 }
 
 const subscribeNever = () => () => {};
@@ -51,7 +53,7 @@ const GAP = 4;
  * Uses the native popover for the top layer and light dismiss where the browser has it,
  * and positions itself from script because anchor positioning is not yet widely available.
  */
-export function ActionMenu({ label, icon = "more", items, text, choice, className }: ActionMenuProps) {
+export function ActionMenu({ label, icon = "more", items, text, choice, className, kind }: ActionMenuProps) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -172,7 +174,7 @@ export function ActionMenu({ label, icon = "more", items, text, choice, classNam
         id={`${id}-trigger`}
         className={["button", className].filter(Boolean).join(" ")}
         data-icon-only={text ? undefined : ""}
-        data-kind="quiet"
+        data-kind={kind ?? "quiet"}
         aria-label={choice ? `${label}: ${text}` : text ? undefined : label}
         data-tip={text && !choice ? undefined : label}
         aria-haspopup="menu"

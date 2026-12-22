@@ -282,7 +282,7 @@
     & > legend {
       font-weight: 600;
     }
-    & :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    & :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
       inline-size: 100%;
       min-block-size: var(--target);
       padding: 0.5rem 0.75rem;
@@ -290,6 +290,24 @@
       border-radius: var(--round-control);
       background: var(--page);
       color: var(--ink);
+    }
+    /* A field is as wide as what it is likely to hold. Only writing takes the whole row. */
+    & > input {
+      max-inline-size: 28rem;
+      &:is([inputmode="numeric"], [inputmode="decimal"]) {
+        max-inline-size: 9rem;
+      }
+      &[type="date"] {
+        max-inline-size: 12rem;
+      }
+      &[data-long] {
+        max-inline-size: 40rem;
+      }
+    }
+    & > select {
+      inline-size: fit-content;
+      min-inline-size: min(100%, 12rem);
+      max-inline-size: min(100%, 28rem);
     }
     & textarea {
       min-block-size: 6rem;
@@ -433,7 +451,12 @@
   .row-end {
     align-items: end;
     & > .field {
-      flex: 1 1 10rem;
+      flex: 0 1 28rem;
+      min-inline-size: min(100%, 10rem);
+      /* A short field takes only its own width, so the button stays beside it. */
+      &:has(> :is(select, [type="date"], [inputmode="numeric"], [inputmode="decimal"])) {
+        flex-basis: auto;
+      }
     }
   }
   .filters {
@@ -461,10 +484,6 @@
     -webkit-line-clamp: 6;
     line-clamp: 6;
     overflow-wrap: anywhere;
-  }
-  .stars {
-    color: var(--warn);
-    letter-spacing: 0.1em;
   }
   .button-wide {
     inline-size: 100%;
@@ -562,6 +581,11 @@
     align-content: start;
     padding: var(--gap-5) var(--gap-6) var(--gap-6);
     max-inline-size: 90rem;
+    /* An essay uses the whole window. */
+    &:has(.essay-layout) {
+      max-inline-size: none;
+      padding-inline: var(--gap-4);
+    }
   }
   .gate {
     display: grid;
@@ -712,10 +736,8 @@
   }
   .essay-text {
     position: relative;
-    max-inline-size: 42rem;
-    min-block-size: 45vh;
-    margin-inline: auto;
-    padding: var(--gap-2);
+    min-block-size: 65vh;
+    padding-block: var(--gap-2);
     font-size: var(--text-large);
     line-height: 1.75;
     white-space: pre-wrap;
@@ -840,15 +862,6 @@
     }
     & :is(.rail, .essay-back) {
       display: none;
-    }
-    & .content {
-      max-inline-size: none;
-    }
-    & .essay-layout {
-      --essay-width: 100%;
-    }
-    & .essay-text {
-      max-inline-size: none;
     }
   }
 }
@@ -980,7 +993,42 @@
   .world-grid {
     display: grid;
     gap: var(--gap-3);
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  }
+  .world-grid > li,
+  .world-cards > li {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: var(--gap-2);
+    text-align: center;
+    & p {
+      margin: 0;
+      justify-content: center;
+    }
+    & .world-link,
+    & .book-art {
+      inline-size: 100%;
+    }
+  }
+  /* A cover beside the planet it grew into. */
+  .book-art {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-2);
+  }
+  /* On the map the planet leads, and the cover is a small label on it. */
+  .world-map .book-art {
+    display: grid;
+    & > * {
+      grid-area: 1 / 1;
+    }
+    & > .cover {
+      z-index: 1;
+      place-self: end;
+    }
   }
   .world-cards {
     display: grid;

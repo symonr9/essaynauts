@@ -8,6 +8,8 @@ import {
   ArrowUp,
   BadgeCheck,
   Bold,
+  Bookmark,
+  BookmarkCheck,
   BookOpen,
   BookOpenText,
   BookA,
@@ -21,9 +23,11 @@ import {
   Clock,
   Code,
   Copy,
+  Dices,
   Download,
   EllipsisVertical,
   Eye,
+  EyeOff,
   ExternalLink,
   Filter,
   Focus,
@@ -76,6 +80,10 @@ import {
 } from "lucide-react";
 
 const ICONS = {
+  random: Dices,
+  save: Bookmark,
+  saved: BookmarkCheck,
+  never: EyeOff,
   home: House,
   library: Library,
   quote: Quote,
