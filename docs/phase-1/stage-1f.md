@@ -34,7 +34,7 @@ Also open for the stage:
 
 | Part | Location |
 | --- | --- |
-| Prompt catalog, choice and page | `src/features/prompts` |
+| Prompt catalog, choice and tabs | `src/features/prompts` |
 | Challenge questions | `src/features/connections/shared/challenges.ts` |
 | Challenge form | `src/features/connections/client/reflections.tsx` |
 | Tour and guided example | `src/app/shell` |

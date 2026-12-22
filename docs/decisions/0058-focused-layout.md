@@ -17,6 +17,10 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 7. **Home is a short summary.** One request returns counts, the essay to continue, up to four recent worlds, Field Journal progress and eight weeks of new Notes and essays. It returns titles and names only, and each part has a fixed limit. Four indexes in the layout migration keep its counts fast as a library grows.
 8. **Status and help text say what happened, not where.** The save status reads **Saved**, and the tour, import, word tools and sign-in gate drop lines about the device, accounts and connections. Messages that report a missing image or a full disk still name the device, because the reader has to act on it.
 
+**Revised on 2026-12-21.** The essay text fills its panel at every window width, with a small margin, and the sidebar is narrower. The options menu can archive or delete the essay, and both ask first. **Delete** moves it to Trash. Home puts **Continue writing** beside four counts, with recent worlds and the Field Journal underneath. Fields for short values such as a number, an email address or a folder keep a short width. The maintainer asked for this and for the pages in [0063](0063-fewer-pages.md).
+
+The full-width text makes long lines on a wide screen. The maintainer prefers the room. Revisit if readers find long lines tiring.
+
 ## Alternatives
 
 | Option | Reason against it now |

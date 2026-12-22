@@ -16,12 +16,14 @@ A reader adds a book about a lighthouse, reads it and writes two essays on it. T
 4. **The reader can add one thing that stayed with them.** It appears in the distance, and later discoveries may take after it. Nothing already there changes. The choice is optional and made once.
 5. **A title such as "The Second Tide (Tides, #2)" names its series.** The reader can correct this on the book's page. A title with two series uses the first. A missing volume keeps an open place, and a hidden one keeps its place without its title. The works in an anthology are typed into its edition, one per line.
 
+**Revised on 2026-12-21.** A world is a tab of its book's page and the library shows planets beside covers. See [0063](0063-fewer-pages.md). An essay's card shows the cover, planet and Flora of its first book, with the essay's own Fauna or its outline.
+
 ### Discoveries
 
 1. **The recipe is saved, not the picture.** Each recipe has a version. It holds every choice and all of the words, so a later release can draw better without changing what someone found.
 2. **The tier comes from the starting value alone.** Nothing that happens later can change it.
 3. **Each discovery is a new species in that reader's library.** The app compares outlines, mirrored outlines, markings and behavior. It tries up to 72 designs and prefers habits the last 32 discoveries did not have. If none is distinct, the discovery stays owed and the page says so.
-4. **Designs are made after a save, never during it.** The Worlds pages ask for them in batches of 40. Typing, saving, importing and exporting never wait. With many to make, the page opens first and offers to show the rest when they are ready.
+4. **Designs are made after a save, never during it.** The library, book, essay and Field Journal pages ask for them in batches of 40. Typing, saving, importing and exporting never wait. With many to make, the page opens first and offers to show the rest when they are ready.
 5. **A hidden creature is only an outline.** The server sends the outline and nothing else until the writer unlocks it. If the essay is about several books, each has the same chance of being its home. That is settled at unlock and never moves.
 6. **Two residents can share something.** One offers what another needs. Both entries tell the same story. A newcomer never takes over a pair the reader knows. The story stops if one of them leaves.
 7. **An imported world stays closed until the reader opens it.** Finding a creature there does not open it. The creature's entry still names the book.

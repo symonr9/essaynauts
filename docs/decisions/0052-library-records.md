@@ -18,6 +18,9 @@ A reader rates a book, saves a passage and highlights one sentence in it. Later 
 8. **Goodreads shelves become tags.** The reading shelves (`read`, `currently-reading`, `to-read`) set the status and are left out. Other shelves are added as the reader wrote them. A book gets tags from a file until it has 20, and a file brings its 200 most used shelves. The original publication year fills an empty **First published**. For a book that is already there, the preview names each tag and the year before anything is added. A tag or year that an applied import brought or matched, and the reader then removed, is not put back by a later one, whichever row of the file has it. A file that is older than the last one, or has no date, adds neither. So does a row with a question the reader left for later.
 9. **Unsaved form text stays in the tab.** It survives moving between pages, warns before the tab closes and makes Quit wait. If the same field changed elsewhere, the form says so before replacing it.
 
+10. **Ratings go in half steps.** A reader can give 3.5 of 5 stars by clicking, dragging or using the arrow keys. The value is stored as the number itself, so whole ratings from before and from Goodreads stay as they are.
+11. **Adding a book takes everything at once.** The form covers the rating, status, dates, times read, reflection, tags, edition and cover. Only the title is required.
+
 ## Threats and checks
 
 Scope covers the CSV file, the preview, the new records and the unsaved form report. Sessions and requests are covered in [0049](0049-local-session.md) and essay text in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.

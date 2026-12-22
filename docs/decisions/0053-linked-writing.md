@@ -16,6 +16,8 @@ A reader links a Thought to a character study, makes the study the main essay on
 6. **Reflections outlive what they came from.** Deleting the subject or Quote keeps the reflection with its copied words. It says when the Quote has changed or is gone.
 7. **The export is for reading.** It holds one Markdown file for each Note, essay, subject and reflection, the images, and `relationships.json` with the IDs that connect them. Trash is left out, including links to it. Essaynauts cannot read the export back in.
 
+**Revised on 2026-12-21.** Subjects and reflections are tabs of the Notes page. See [0063](0063-fewer-pages.md).
+
 ## Threats and checks
 
 Scope covers the new records and the export. Sessions and requests are covered in [0049](0049-local-session.md). Scores use DREAD out of 50 and describe the risk before the control.

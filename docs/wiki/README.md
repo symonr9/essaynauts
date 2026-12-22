@@ -8,7 +8,7 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 ## Can I challenge a claim without AI?
 
-Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts from selected essay text, a highlight, a Note or a subject. It asks a question, then shows your linked passages. You choose whether to look further. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
+Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts from an essay, a highlight, a Note or a subject. One press shows some of the words there and a question about them, with nothing to fill in. If you decide to write an answer, you can add passages you saved. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
 
 ## Can I edit raw Markdown?
 
