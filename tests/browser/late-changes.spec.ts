@@ -21,7 +21,7 @@ test("SIDE-06: typed tags and searches stay while the sidebar is hidden", async 
   await page.waitForURL(/essays\/(?!new)/);
   const side = sidebar(page);
   await side.getByRole("tab", { name: "Sources" }).click();
-  await side.getByLabel("Search saved Quotes").fill("half a sea");
+  await side.getByLabel("Search your library").fill("half a sea");
   await side.getByRole("tab", { name: "Properties" }).click();
   await side.getByLabel("Add a tag").fill("tid");
   await page.getByRole("button", { name: "Hide sidebar" }).click();
@@ -29,7 +29,7 @@ test("SIDE-06: typed tags and searches stay while the sidebar is hidden", async 
   await page.getByRole("button", { name: "Show sidebar" }).click();
   await expect(side.getByLabel("Add a tag")).toHaveValue("tid");
   await side.getByRole("tab", { name: "Sources" }).click();
-  await expect(side.getByLabel("Search saved Quotes")).toHaveValue("half a sea");
+  await expect(side.getByLabel("Search your library")).toHaveValue("half a sea");
   // Adding the tag uses the typed name up.
   await side.getByRole("tab", { name: "Properties" }).click();
   await side.getByLabel("Add a tag").fill("tide");

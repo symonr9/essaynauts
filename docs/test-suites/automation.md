@@ -102,6 +102,7 @@ When a limit or policy is open, use explicit test configuration where the produc
 | SIDE-04 | Integration. Capture outbound requests using fake provider endpoints. Search marked private content and explicitly look up a fixture ISBN. | The catalog receives the expected public identifier. No captured catalog or model request contains marked draft text or passage content. Revisit this expectation if a separate external embedding policy is approved. |
 | SIDE-05 | Playwright. Seed a long essay with a linked Note and two books. Scroll to the end. | Assert the sidebar stays in the viewport, scrolls separately and holds linked writing and books under Properties. |
 | SIDE-06 | Playwright. Hold one book change and fail it after the tab closes and after the sidebar closes. | Assert the typed tag and search on return, one alert in the sidebar and one message above the essay. |
+| SIDE-07 | Jest over a temporary library, and Playwright. | Assert which results carry a Quote, that the open essay is absent, the inserted words and no request to a provider. |
 
 ## Reading prompts and AI jobs
 

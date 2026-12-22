@@ -162,6 +162,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
     await route.continue();
   });
   await side.getByRole("tab", { name: "Sources" }).click();
+  await side.getByLabel("Look in").selectOption({ label: "All quotes" });
   await side.getByLabel("Search saved Quotes").fill("lantern");
   await side.getByRole("button", { name: "Search" }).click();
   await text.click();
