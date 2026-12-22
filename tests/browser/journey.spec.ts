@@ -51,7 +51,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
 
   const openBook = async () => {
     await page.goto(`${server.url}/library`);
-    await page.getByRole("link", { name: "The Orchard Gate", exact: true }).click();
+    await page.getByRole("link", { name: "The Orchard Gate" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();
   };
   const setStatus = async (label: string) => {
@@ -63,13 +63,13 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   };
   await test.step("starts reading and keeps a Quote and a Note", async () => {
     await setStatus("Reading");
-    await page.getByRole("link", { name: "Save a Quote" }).click();
+    await page.getByRole("link", { name: "Save a Quote" }).first().click();
     await page.getByLabel("Exact words (required)").fill(QUOTE);
     await page.getByLabel("Page", { exact: true }).fill("17");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(/p\. 17/)).toBeVisible();
     await openBook();
-    await page.getByRole("link", { name: "Add a Note" }).click();
+    await page.getByRole("link", { name: "Add a Note" }).first().click();
     await page.getByLabel("Your thought (required)").fill("Who was expected to return?");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
@@ -86,13 +86,12 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("tab", { name: /Notes/ }).click();
     await expect(page.getByText("Who was expected to return?")).toBeVisible();
     await expect(page.getByText(QUOTE)).toBeVisible();
-    await page.goto(`${server.url}/worlds`);
+    await page.goto(`${server.url}/library`);
     await expect(page.locator("main li .world-link")).toHaveCount(1);
   });
 
   await test.step("starts an empty essay from a prompt about the book and cites the passage", async () => {
     await page.goto(`${server.url}/prompts`);
-    await page.getByRole("button", { name: "Show a prompt" }).click();
     await region(page, "Your prompt")
       .getByRole("button", { name: /^Start a draft/ })
       .click();
@@ -119,6 +118,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     const before = await text.innerText();
     await text.locator("p", { hasText: "proves trust" }).click({ clickCount: 3 });
     await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+    await page.getByRole("button", { name: "Write down what you think" }).click();
     const form = page.getByRole("form", { name: "New reflection" });
     await expect(form.getByLabel("The claim (required)")).toHaveValue("Leaving the gate open proves trust.");
     await form.getByRole("button", { name: "Add a Quote" }).click();
@@ -143,7 +143,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   let creature = "";
   const essay = await test.step("unlocks one creature at 500 words and not before", async () => {
     await openBook();
-    await page.getByRole("link", { name: "Start an essay" }).click();
+    await page.getByRole("link", { name: "Start an essay" }).first().click();
     const side = page.getByRole("complementary", { name: "Writing sidebar" });
     await writeIn(page, "Markdown");
     const source = page.getByLabel("Essay text in Markdown");
@@ -187,7 +187,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.goto(`${server.url}/journal`);
     // Two plants, one creature and the artifact found by weighing a Quote.
     await expect(page.locator(".specimen-card")).toHaveCount(4);
-    await page.goto(`${server.url}/worlds`);
+    await page.goto(`${server.url}/library`);
     await expect(page.locator("main li .world-link")).toHaveCount(1);
   });
   expect(external).toEqual([]);

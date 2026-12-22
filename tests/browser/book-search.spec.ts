@@ -526,7 +526,7 @@ async function bookWithCover(server: TestServer, page: Page) {
 
 test("Shows a book's cover on its world and in the book picker", async ({ server, page }) => {
   const { book, essay } = await bookWithCover(server, page);
-  await page.goto(`${server.url}/worlds/${book.id}`);
+  await page.goto(`${server.url}/library/${book.id}?tab=world`);
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Clock" })).toBeVisible();
   await drawn(page.locator("header img"), 1);
 
@@ -543,6 +543,8 @@ test("Shows a book's cover among the books in an essay", async ({ server, page }
   await page.goto(`${server.url}/essays/${essay.id}`);
   const side = page.getByRole("complementary", { name: "Writing sidebar" });
   await side.getByRole("tab", { name: "Properties" }).click();
+  // A cover loads once it is near the part of the sidebar in view.
+  await side.locator("details.essay-books").scrollIntoViewIfNeeded();
   await drawn(side.locator("details.essay-books").locator("img"), 1);
 });
 

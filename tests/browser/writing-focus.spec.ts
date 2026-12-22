@@ -66,10 +66,10 @@ test("O-04: list actions move focus to the next essay", async ({ server, page })
     await page.getByRole("button", { name: `Actions for ${title}` }).press("Enter");
     await page.getByRole("menuitem", { name: item }).press("Enter");
   };
-  await choose("Second", "Move to Trash");
+  await choose("Second", "Delete");
   await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).press("Enter");
   await expect(page.getByRole("link", { name: "Third" })).toBeFocused();
-  await choose("Third", "Move to Trash");
+  await choose("Third", "Delete");
   await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).press("Enter");
   await expect(page.getByRole("link", { name: "First" })).toBeFocused();
   await page.getByRole("tab", { name: "Trash" }).click();

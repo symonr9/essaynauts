@@ -45,7 +45,7 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
 
   await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
   await expect(page.getByRole("button", { name: "About Library" })).toBeVisible();
-  const search = page.getByLabel("Title, author or ISBN");
+  const search = page.getByLabel("Search by title, author, series or ISBN");
   await expect(search).toBeVisible();
   await expect(page.getByLabel("Reading status")).toBeHidden();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
@@ -202,16 +202,25 @@ test("LIB-07: Notes filter by kind behind Filters and sort and view by icon", as
   await expect(sortButton(page, "Date added, ascending")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("LIB-07: subjects and prompts show their icon titles and help, with search alone in view", async ({
+test("LIB-07: subjects sit with Notes and prompts with essays, with search alone in view", async ({
   server,
   page,
 }) => {
   await openReady(server, page, "/subjects");
-  await expect(page.getByRole("heading", { level: 1, name: "Subjects" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "About Subjects" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText([
+    "All Notes",
+    "All quotes",
+    "All subjects",
+    "All reflections",
+    "Trash",
+  ]);
+  await expect(page.getByRole("tab", { name: "All subjects" })).toHaveAttribute("aria-selected", "true");
   await page.getByLabel("New subject").fill("The sea");
   await page.getByRole("button", { name: "Add subject" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The sea" })).toBeVisible();
+  const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
   await page.goto(`${server.url}/subjects`);
   // Subjects have nothing to filter but their names.
   await expect(filtersButton(page)).toHaveCount(0);
@@ -222,15 +231,23 @@ test("LIB-07: subjects and prompts show their icon titles and help, with search 
   await expect(page.getByRole("link", { name: "The sea" })).toBeVisible();
 
   await page.goto(`${server.url}/prompts`);
-  await expect(page.getByRole("heading", { level: 1, name: "Prompts" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "About Prompts" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "My essays" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText([
+    "Essays",
+    "New prompt",
+    "Saved prompts",
+    "Archive",
+    "Trash",
+  ]);
+  await expect(page.getByRole("tab", { name: "New prompt" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("UI-03: a choice's detail sits on its own line under the label", async ({ server, page }) => {
   await openReady(server, page, "/prompts");
-  const anything = page.locator("label.choice", { hasText: "Anything" });
+  await page.getByRole("button", { name: "Custom" }).click();
+  const anything = page.locator("label.choice", { hasText: "Any book" });
   await expectBelow(
-    anything.getByText("Anything", { exact: true }),
-    anything.getByText("Any book you have begun, or no book at all."),
+    anything.getByText("Any book", { exact: true }),
+    anything.getByText("One you have begun, or one with a saved Quote."),
   );
 });

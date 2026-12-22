@@ -23,15 +23,15 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   await openReady(server, page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make something of what you read.");
   const header = page.locator(".page-header");
-  await expect(header.getByRole("link", { name: "Find a prompt" })).toBeVisible();
-  await expect(header.getByRole("link", { name: "New essay" })).toHaveAttribute("href", "/essays/new");
-  await expect(page.getByRole("link", { name: "Add your first book" })).toBeVisible();
+  await expect(header.getByRole("link", { name: "New prompt" })).toBeVisible();
+  await expect(header.getByRole("button", { name: /^New/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add your first book" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start an essay" })).toBeVisible();
   await expect(page.locator("main").getByText(/^0$/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your last 8 weeks" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Continue writing" })).toHaveCount(0);
   const links = page.getByRole("navigation", { name: "Shortcuts" });
-  for (const name of ["Library", "Essays", "Worlds", "Guided example", "Take the tour again"]) {
+  for (const name of ["Library", "Essays", "Guided example", "Take the tour again"]) {
     await expect(links.getByRole("link", { name })).toBeVisible();
   }
 });
@@ -67,7 +67,7 @@ test("UI-04: Home matches the seeded library and keeps names when pictures canno
     /No Fauna yet/,
   ]);
   await expect(section(page, "Recent worlds").getByRole("link", { name: "The Orchard Gate" })).toBeVisible();
-  await expect(section(page, "Recent worlds").getByRole("link", { name: "All worlds" })).toBeVisible();
+  await expect(section(page, "Recent worlds").getByRole("link", { name: "Open the library" })).toBeVisible();
   const journal = section(page, "Field Journal");
   await expect(journal).toContainText("1 waiting in your drafts");
   await expect(journal.getByRole("link", { name: "Open the Field Journal" })).toBeVisible();
@@ -77,4 +77,43 @@ test("UI-04: Home matches the seeded library and keeps names when pictures canno
   await expect(weeks.getByRole("row")).toHaveCount(9);
   await expect(weeks.getByRole("row").last().getByRole("cell")).toHaveText(["0", "1"]);
   await expect(weeks.getByRole("row").nth(1).getByRole("cell")).toHaveText(["0", "0"]);
+});
+
+test("UI-05: New leads to each form, and the first row is the essay beside four counts", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page);
+  const pick = async (name: string) => {
+    await page.getByRole("button", { name: /^New/ }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await pick("Book");
+  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await dialog.getByLabel("Title (required)").fill("The Harbor Lamp");
+  await dialog.getByRole("button", { name: "Add book", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The Harbor Lamp" })).toBeVisible();
+  await page.goto(server.url);
+  await pick("Note");
+  await expect(page).toHaveURL(/\/notes\/new$/);
+  await page.goto(server.url);
+  await pick("Essay");
+  await expect(page.getByRole("textbox", { name: "Essay text" })).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(server.url);
+  const [essay, counts, worlds] = await Promise.all(
+    [
+      section(page, "Continue writing"),
+      page.getByRole("list", { name: "Your library" }),
+      section(page, "Recent worlds"),
+    ].map(async (part) => (await part.boundingBox())!),
+  );
+  expect(essay!.width).toBeCloseTo(counts!.width, 0);
+  expect(essay!.y).toBeCloseTo(counts!.y, 0);
+  expect(worlds!.y).toBeGreaterThan(essay!.y + essay!.height);
+  const cards = await page.getByRole("list", { name: "Your library" }).getByRole("listitem").all();
+  const boxes = await Promise.all(cards.map(async (card) => (await card.boundingBox())!));
+  expect(new Set(boxes.map(({ x }) => Math.round(x))).size).toBe(2);
+  expect(new Set(boxes.map(({ y }) => Math.round(y))).size).toBe(2);
 });

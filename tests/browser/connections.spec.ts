@@ -188,7 +188,7 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   await page.goto(server.url + subject);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Delete subject" }).click();
-  await expect(page).toHaveURL(`${server.url}/subjects`);
+  await expect(page).toHaveURL(`${server.url}/notes?tab=subjects`);
   await page.getByRole("tab", { name: "All reflections" }).click();
   await expect(page.getByText("It does.")).toBeVisible();
 });

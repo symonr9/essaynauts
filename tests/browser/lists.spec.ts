@@ -50,7 +50,7 @@ test("TRASH-03: each move asks first, names the essay and cancel changes nothing
   const steps = [
     { tab: "Essays", item: "Archive", title: 'Archive "Second"?', from: "active", to: "archive" },
     { tab: "Archive", item: "Unarchive", title: 'Unarchive "Second"?', from: "archive", to: "active" },
-    { tab: "Essays", item: "Move to Trash", title: 'Move "Second" to Trash?', from: "active", to: "trash" },
+    { tab: "Essays", item: "Delete", title: 'Delete "Second"?', from: "active", to: "trash" },
     { tab: "Trash", item: "Restore", title: 'Restore "Second"?', from: "trash", to: "active" },
   ] as const;
   for (const step of steps) {
@@ -64,7 +64,10 @@ test("TRASH-03: each move asks first, names the essay and cancel changes nothing
     expect(await stored(page, step.from)).toContain("Second");
 
     await choose(page, "Second", step.item);
-    await page.getByRole("dialog", { name: step.title }).getByRole("button", { name: step.item }).click();
+    await page
+      .getByRole("dialog", { name: step.title })
+      .getByRole("button", { name: step.item === "Delete" ? "Move to Trash" : step.item })
+      .click();
     await expect(page.getByRole("status").filter({ hasText: "Second" })).toBeVisible();
     expect(await stored(page, step.to)).toContain("Second");
     expect(await stored(page, step.from)).not.toContain("Second");
@@ -89,7 +92,7 @@ test("TRASH-03 and UI-03: the essay menu works by keyboard and an untitled essay
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Archive" })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page.getByRole("menuitem", { name: "Move to Trash" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -97,7 +100,7 @@ test("TRASH-03 and UI-03: the essay menu works by keyboard and an untitled essay
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: 'Move "Untitled essay" to Trash?' });
+  const dialog = page.getByRole("dialog", { name: 'Delete "Untitled essay"?' });
   await expect(dialog).toContainText("Fauna");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -140,6 +143,7 @@ test("TRASH-04: a stopped Empty Trash updates the list, counts on retry and name
   // The draft lives in this tab, so every move from here stays inside the app.
   await page.goto(`${server.url}/essays/${ids[0]}`);
   await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+  await page.getByRole("button", { name: "Write down what you think" }).click();
   await page.getByLabel("The claim (required)").fill("An unsaved claim.");
   for (const id of ids) await call(page, "POST", `/essays/${id}/move/trash`);
   await page.getByRole("link", { name: "All essays" }).click();
@@ -214,11 +218,11 @@ test("LIB-07: essays keep search in view and the same order in grid and list", a
   await expect(page.getByText("Archived essays keep their status and links.")).toBeVisible();
 });
 
-test("LIB-07 and UI-03: worlds search in view, filter behind Filters and switch by icon", async ({
+test("LIB-07 and UI-03: the library searches in view, filters behind Filters and switches by icon", async ({
   server,
   page,
 }) => {
-  await openReady(server, page, "/worlds");
+  await openReady(server, page, "/library");
   const addBook = (title: string, more: object = {}) =>
     call<Book>(page, "POST", "/books", { title, author: "A. Vale", ...more });
   await addBook("The Night Ferry (Harbors, #3)", { status: "finished" });
@@ -239,7 +243,7 @@ test("LIB-07 and UI-03: worlds search in view, filter behind Filters and switch 
   await expect(titles).toHaveText(byTitle);
 
   const view = page.getByRole("group", { name: "View" });
-  await expect(view.getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
+  await expect(view.getByRole("button", { name: "Relaxed cards" })).toHaveAttribute("aria-pressed", "true");
   for (const name of ["Compact grid", "Relaxed cards", "List", "Map"]) {
     await view.getByRole("button", { name }).click();
     await expect(view.locator('[aria-pressed="true"]')).toHaveCount(1);
@@ -247,7 +251,7 @@ test("LIB-07 and UI-03: worlds search in view, filter behind Filters and switch 
     await expect(titles).toHaveText(byTitle);
   }
 
-  await page.getByLabel("Title, author or series").fill("harbor");
+  await page.getByLabel("Search by title, author, series or ISBN").fill("harbor");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(titles).toHaveText(["The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"]);
 
@@ -261,7 +265,47 @@ test("LIB-07 and UI-03: worlds search in view, filter behind Filters and switch 
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(titles).toHaveText(byTitle);
-  await expect(page.getByLabel("Title, author or series")).toHaveValue("");
+  await expect(page.getByLabel("Search by title, author, series or ISBN")).toHaveValue("");
   await expect(filters).not.toContainText("1");
   await expect(sort.getByRole("button", { name: "Title" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("BW-25: an essay's card shows its book, that world and its creature, with the menu in its corner", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const book = await call<Book>(page, "POST", "/books", { title: "The Slow Harbor", status: "finished" });
+  await call(page, "POST", "/essays", { title: "Tides", books: [book.id] });
+  await page.goto(`${server.url}/essays`);
+  const card = page.locator(".essay-card");
+  await expect(card.getByText("About The Slow Harbor")).toBeVisible();
+  // The planet, two plants and the outline of the creature that is still hiding.
+  await expect(card.locator("canvas")).toHaveCount(4);
+  const [edge, menu] = [(await card.boundingBox())!, (await menuButton(page, "Tides").boundingBox())!];
+  expect(menu.width).toBeLessThanOrEqual(32);
+  expect(edge.x + edge.width - (menu.x + menu.width)).toBeLessThanOrEqual(8);
+  expect(menu.y - edge.y).toBeLessThanOrEqual(8);
+});
+
+test("BW-25: art that arrives late never brings back an earlier order", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  for (const title of ["Alpha", "Beta"]) {
+    const book = await call<Book>(page, "POST", "/books", { title: `Book ${title}` });
+    await call(page, "POST", "/essays", { title, books: [book.id] });
+  }
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/worlds/settle", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`${server.url}/essays`);
+  const titles = page.locator("main .essay-card h2");
+  await expect(titles).toHaveText(["Beta", "Alpha"]);
+  await page.getByRole("group", { name: "Sort" }).getByRole("button", { name: "Title" }).click();
+  await expect(titles).toHaveText(["Alpha", "Beta"]);
+  release();
+  await expect(page.locator(".essay-card canvas").first()).toBeVisible();
+  await expect(titles).toHaveText(["Alpha", "Beta"]);
 });

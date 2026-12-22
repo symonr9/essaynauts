@@ -156,7 +156,7 @@ test("TRASH-01: an essay goes to Trash, returns and is deleted only after a choi
     await page.getByRole("button", { name: "Actions for Kept" }).click();
     await page.getByRole("menuitem", { name: item }).click();
   };
-  await choose("Move to Trash");
+  await choose("Delete");
   await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
   await choose("Delete forever");

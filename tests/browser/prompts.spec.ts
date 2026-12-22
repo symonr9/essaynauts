@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
+import { writeIn } from "./support/essay";
 
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
 const prompt = (page: Page) => region(page, "Your prompt");
@@ -20,32 +21,33 @@ async function addEssay(page: Page, base: string, text: string) {
   return new URL(page.url()).pathname;
 }
 
-test("PRM-01 and PRM-02: a prompt stays within the chosen book and starts an empty draft", async ({
+test("PRM-01 and PRM-02: a prompt is there at once, beside its book, and starts an empty draft", async ({
   server,
   page,
 }) => {
   await server.kill();
   server.seed();
   await server.start();
-  await openReady(server, page, "/prompts");
-  await page.getByRole("radio", { name: /Books I choose/ }).check();
-  await page.getByRole("button", { name: "Show a prompt" }).click();
-  await expect(page.getByText("Choose at least one book first.")).toBeVisible();
-  await page.getByRole("button", { name: "Choose books" }).click();
-  const box = page.getByRole("dialog", { name: "Choose books" });
-  await box.getByRole("checkbox").first().check();
-  await box.getByRole("button", { name: "Done" }).click();
-  await page.getByRole("button", { name: "Show a prompt" }).click();
-  await expect(prompt(page)).toBeFocused();
-  await expect(prompt(page)).toContainText("From the books you chose: 1 book and 1 saved Quote.");
+  await openReady(server, page, "/essays?tab=prompt");
+  const card = prompt(page).getByRole("article", { name: "The Orchard Gate" });
+  await expect(prompt(page).locator(".quote-text")).not.toBeEmpty();
+  await expect(card).toContainText("A. Vale");
+  await expect(card.locator("canvas")).toBeVisible();
+  await expect(card.getByRole("link", { name: "View The Orchard Gate" })).toBeVisible();
+  // Nothing asks what it should be about until the reader wants to say.
+  const custom = page.getByRole("form", { name: "What the prompt is about" });
+  await expect(custom).toHaveCount(0);
 
   const words = await prompt(page).locator(".quote-text").textContent();
   await page.getByRole("button", { name: "Save for later" }).click();
-  await expect(page.getByText("Saved. Find it under Saved.")).toBeVisible();
-  await page.getByRole("button", { name: "Show another" }).click();
+  await expect(page.getByText("Saved. Find it under Saved prompts.")).toBeVisible();
+  const again = page.getByRole("button", { name: "New prompt" });
+  await again.press("Enter");
   await expect(prompt(page).locator(".quote-text")).not.toHaveText(words!);
+  await expect(again).toBeFocused();
+  await expect(card).toBeVisible();
 
-  await page.getByRole("tab", { name: "Saved" }).click();
+  await page.getByRole("tab", { name: "Saved prompts" }).click();
   const saved = page.getByRole("list", { name: "Saved prompts" });
   await expect(saved).toContainText(words!);
   await saved.getByRole("button", { name: /^Start a draft/ }).click();
@@ -59,41 +61,82 @@ test("PRM-01 and PRM-02: a prompt stays within the chosen book and starts an emp
   await openReady(server, page, essay);
   await expect(page.getByRole("complementary", { name: "Your prompt" })).toContainText(words!);
 
-  await page.goto(`${server.url}/prompts`);
-  await page.getByRole("tab", { name: "Saved" }).click();
+  await page.goto(`${server.url}/essays?tab=saved`);
   await saved.getByRole("button", { name: /^Remove/ }).click();
   await expect(page.getByText("Prompts you save for later appear here.")).toBeVisible();
+});
+
+test("PRM-05: another book or none is one press away", async ({ server, page }) => {
+  await openReady(server, page, "/library");
+  for (const title of ["The Harbor Lamp", "The Night Ferry"]) {
+    await page.goto(`${server.url}/library`);
+    await page.getByRole("button", { name: "Add a book" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a book" });
+    await dialog.getByLabel("Title (required)").fill(title);
+    await dialog.getByLabel("Reading status").selectOption("finished");
+    await dialog.getByRole("button", { name: "Add book", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  }
+  await page.goto(`${server.url}/essays?tab=prompt`);
+  const first = prompt(page).getByRole("article").first().getByRole("heading");
+  const title = await first.textContent();
+  await page.getByRole("button", { name: "Random book" }).click();
+  await expect(first).not.toHaveText(title!);
+
+  const kept = await prompt(page).locator(".quote-text").textContent();
+  await page.getByRole("button", { name: "Change book" }).click();
+  const box = page.getByRole("dialog", { name: "Choose books" });
+  await box.getByRole("checkbox", { name: new RegExp(title!) }).check();
+  await box.getByRole("button", { name: "Done" }).click();
+  await expect(prompt(page).getByRole("article")).toHaveCount(1);
+  await expect(first).toHaveText(title!);
+  // Choosing a book keeps the question, and one chosen book still leaves a way to a random one.
+  await expect(prompt(page).locator(".quote-text")).toHaveText(kept!);
+  await page.getByRole("button", { name: "Random book" }).click();
+  await expect(first).not.toHaveText(title!);
+  await expect(prompt(page).locator(".quote-text")).toHaveText(kept!);
+
+  await page.getByRole("button", { name: "Custom" }).click();
+  await page.getByRole("radio", { name: "No book" }).check();
+  await expect(prompt(page).getByRole("article")).toHaveCount(0);
+  await page.getByRole("radio", { name: "A reading period" }).check();
+  // Until both days are set, the choice before it still counts.
+  await page.getByRole("tab", { name: "Archive" }).click();
+  await page.getByRole("tab", { name: "New prompt" }).click();
+  await expect(prompt(page).locator(".quote-text")).not.toBeEmpty();
+  await page.getByRole("button", { name: "Custom" }).click();
+  await page.getByRole("radio", { name: "A reading period" }).check();
+  await page.getByLabel("First day").fill("2020-01-01");
+  await page.getByLabel("Last day").fill("2020-12-31");
+  await page.getByRole("button", { name: "Use this period" }).click();
+  await expect(prompt(page)).toContainText("No prompt fits this choice.");
+  await expect(prompt(page)).toContainText("2 books without reading dates are left out.");
 });
 
 test("PRM-04: a prompt set aside stays away, and an empty library still gets a question", async ({
   server,
   page,
 }) => {
-  await openReady(server, page, "/prompts");
-  await expect(page.getByRole("link", { name: "Start a blank essay" })).toBeVisible();
-  await page.getByRole("button", { name: "Show a prompt" }).click();
-  await expect(prompt(page)).toContainText("This one needs no book.");
-  const words = await prompt(page).locator(".quote-text").textContent();
+  await openReady(server, page, "/essays?tab=prompt");
+  const text = prompt(page).locator(".quote-text");
+  const words = await text.textContent();
   await page.getByRole("button", { name: "Do not show this again" }).press("Enter");
   await expect(page.getByText("That prompt will not come up again.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Undo: allow that prompt again" })).toBeFocused();
-  const seen: (string | null)[] = [];
-  while (seen.length < 60) {
-    const answered = page.waitForResponse((reply) => reply.url().endsWith("/api/prompts/next"));
-    await page.getByRole("button", { name: /^Show (a prompt|another)$/ }).click();
-    const next = (await (await answered).json()) as { prompt: { text: string } | null };
-    if (!next.prompt) break;
-    seen.push(next.prompt.text);
+  // Another one takes its place at once.
+  await expect(text).not.toHaveText(words!);
+  const seen = new Set<string>();
+  const again = page.getByRole("button", { name: "New prompt" });
+  for (let turn = 0; turn < 20; turn++) {
+    const before = await text.textContent();
+    seen.add(before!);
+    await again.click();
+    await expect(text).not.toHaveText(before!);
   }
-  expect(seen.length).toBeGreaterThan(3);
-  expect(new Set(seen).size).toBe(seen.length);
+  expect(seen.size).toBeGreaterThan(3);
   expect(seen).not.toContain(words);
-  await expect(prompt(page)).toContainText("You have seen every prompt that fits.");
-  await page.getByRole("button", { name: "Go through them again" }).click();
-  await expect(prompt(page).getByRole("button", { name: "Start a draft" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
-  await prompt(page).getByRole("button", { name: "Show another" }).press("Enter");
-  await expect(prompt(page).getByRole("button", { name: "Start a draft" })).toBeVisible();
+  await page.getByRole("button", { name: "Do not show this again" }).click();
+  await page.getByRole("button", { name: "Undo: allow that prompt again" }).click();
+  await expect(page.getByText("It can come up again.")).toBeVisible();
 });
 
 test("CHAL-01: a claim from the essay is weighed against a chosen Quote, and the draft never changes", async ({
@@ -107,7 +150,15 @@ test("CHAL-01: a claim from the essay is weighed against a chosen Quote, and the
   const text = page.getByRole("textbox", { name: "Essay text" });
   await text.press("Control+a");
   await page.getByRole("button", { name: "Challenge my thinking" }).first().press("Enter");
+  // The question comes first, with nothing to fill in.
+  const asked = region(page, "A question for you");
+  await expect(asked).toContainText(claim);
+  await expect(asked.locator(".challenge-question")).toContainText("“always”");
   const form = page.getByRole("form", { name: "New reflection" });
+  await expect(form).toHaveCount(0);
+  await asked.getByRole("button", { name: "Another question" }).press("Enter");
+  await expect(asked.locator(".challenge-question")).not.toContainText("“always”");
+  await asked.getByRole("button", { name: "Write down what you think" }).press("Enter");
   await expect(form.getByLabel("The claim (required)")).toHaveValue(claim);
   await expect(form.getByLabel("The claim (required)")).toBeFocused();
   const question = region(page, "A question about the claim").locator("p");
@@ -124,7 +175,7 @@ test("CHAL-01: a claim from the essay is weighed against a chosen Quote, and the
   await box.getByRole("button", { name: /She broke her word/ }).press("Enter");
   await form.getByLabel("What you think (required)").fill("I need to say who was owed loyalty.");
   await form.getByLabel("It needs a qualification").check();
-  const asked = await question.textContent();
+  const kept = await question.textContent();
   await form.getByRole("button", { name: "Save reflection" }).press("Enter");
   await expect(page.getByText("Reflection saved with today’s date.")).toBeVisible();
   await expect(text).toHaveText(claim);
@@ -139,10 +190,16 @@ test("CHAL-01: a claim from the essay is weighed against a chosen Quote, and the
     .locator("li.card")
     .first();
   await expect(card).toContainText("It needs a qualification");
-  await expect(card).toContainText(asked!);
+  await expect(card).toContainText(kept!);
   await card.locator("summary").click();
   await expect(card.locator("blockquote")).toHaveText("She broke her word to keep him safe.");
 });
+
+/** Ask about the selected words and open the form with them. */
+async function weigh(page: Page) {
+  await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+  await page.getByRole("button", { name: "Write down what you think" }).click();
+}
 
 test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, page }) => {
   await openReady(server, page, "/");
@@ -150,18 +207,22 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
   await addEssay(page, server.url, "Loyalty has a price.");
   const text = page.getByRole("textbox", { name: "Essay text" });
   await page.getByRole("tab", { name: "Challenge" }).click();
-  await text.press("Control+a");
   const start = region(page, "Challenge my thinking").getByRole("button", { name: "Challenge my thinking" });
   await start.click();
+  const asked = region(page, "A question for you");
+  await expect(asked).toContainText("Loyalty has a price.");
+  await expect(asked).not.toContainText("The soup was cold.");
+  await asked.getByRole("button", { name: "Done" }).click();
+  await expect(asked).toHaveCount(0);
+  await expect(start).toBeFocused();
   const form = page.getByRole("form", { name: "New reflection" });
-  await expect(form).not.toContainText("The soup was cold.");
+  await weigh(page);
   await form.getByRole("button", { name: "Close" }).click();
   await expect(form).toBeHidden();
-  await expect(start).toBeFocused();
   await expect(page.getByRole("button", { name: "Continue your reflection" })).toHaveCount(0);
 
   // A reflection already begun is never replaced by the next claim.
-  await start.click();
+  await weigh(page);
   await form.getByLabel("What you think (required)").fill("Only sometimes.");
   await form.getByRole("button", { name: "Close" }).click();
   await text.press("Control+End");
@@ -171,7 +232,7 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
   await page.keyboard.type("second line");
   await page.keyboard.press("Shift+Home");
   await page.keyboard.press("Shift+ArrowUp");
-  await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+  await weigh(page);
   await expect(form.getByLabel("What you think (required)")).toHaveValue("Only sometimes.");
   await expect(form).toContainText("You began this reflection earlier.");
   await form.getByRole("button", { name: "Discard reflection" }).click();
@@ -179,7 +240,7 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
   await expect(form).toBeHidden();
 
   // Lines stay apart in the claim, and saving one challenge keeps the next.
-  await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+  await weigh(page);
   await expect(form.getByLabel("The claim (required)")).toHaveValue("First line\nsecond line");
   await form.getByLabel("What you think (required)").fill("Saved slowly.");
   let release = () => {};
@@ -196,7 +257,7 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
     await page.waitForTimeout(100);
     expect(await page.evaluate(() => getSelection()!.toString())).toBe("Loyalty has a price.");
   }).toPass({ timeout: 10_000 });
-  await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
+  await weigh(page);
   await expect(form.getByLabel("What you think (required)")).toHaveValue("Saved slowly.");
   release();
   await expect(page.getByText("Reflection saved with today’s date.")).toBeVisible();
@@ -220,6 +281,9 @@ test("WIKI-03: a highlight, a Note and a subject can each start a challenge", as
   await box.getByRole("button", { name: "Save highlight" }).click();
   await expect(page.getByText("Highlight saved.")).toBeVisible();
   await page.getByRole("button", { name: "Challenge my thinking about: Nobody thanked her." }).click();
+  await expect(region(page, "A question for you")).toContainText("Nobody thanked her.");
+  await expect(page.locator("[data-question]")).toBeFocused();
+  await page.getByRole("button", { name: "Write down what you think" }).click();
   const form = page.getByRole("form", { name: "New reflection" });
   await expect(form.locator("q")).toHaveText("Nobody thanked her.");
   await form.getByLabel("The claim (required)").fill("Kindness goes unseen.");
@@ -233,6 +297,8 @@ test("WIKI-03: a highlight, a Note and a subject can each start a challenge", as
   await region(page, "Reflections")
     .getByRole("button", { name: "Challenge my thinking", exact: true })
     .click();
+  await expect(region(page, "A question for you")).toContainText("The Quote says");
+  await page.getByRole("button", { name: "Write down what you think" }).click();
   await expect(form.locator("q")).toHaveText("She broke her word to keep him safe. Nobody thanked her.");
   await form.getByRole("button", { name: "Close" }).click();
 
@@ -240,6 +306,7 @@ test("WIKI-03: a highlight, a Note and a subject can each start a challenge", as
   await page.getByLabel("New subject").fill("Trust");
   await page.getByRole("button", { name: "Add subject" }).click();
   await region(page, "Reflections").getByRole("button", { name: "Challenge my thinking" }).click();
+  await page.getByRole("button", { name: "Write down what you think" }).click();
   await expect(form.getByLabel("The claim (required)")).toHaveValue("");
   await expect(region(page, "A question about the claim").locator("p")).not.toBeEmpty();
 });
@@ -247,23 +314,42 @@ test("WIKI-03: a highlight, a Note and a subject can each start a challenge", as
 test("PRM-02: a Quote moved to Trash is gone from Prompts", async ({ server, page }) => {
   await openReady(server, page, "/");
   await addQuote(page, server.url, "The gate stood open.");
-  await page.getByRole("link", { name: "Prompts", exact: true }).click();
-  await page.getByRole("button", { name: "Show a prompt" }).click();
+  await page.goto(`${server.url}/essays?tab=prompt`);
   const shown = prompt(page).getByText("The gate stood open.");
-  await expect(prompt(page)).toBeFocused();
+  const text = prompt(page).locator(".quote-text");
+  // Words from no book in the library come up beside the prompts that need no book.
   for (let turn = 0; turn < 120 && !(await shown.count()); turn++) {
-    // Wait until the next one is drawn, or the turn after it could pass the Quote by.
-    const before = await prompt(page).innerText();
-    await prompt(page).getByRole("button", { name: "Show another" }).click();
-    await expect.poll(() => prompt(page).innerText()).not.toBe(before);
-    await expect(prompt(page)).toBeFocused();
+    const before = await text.textContent();
+    await page.getByRole("button", { name: "New prompt" }).click();
+    await expect(text).not.toHaveText(before!);
   }
   await expect(shown).toBeVisible();
   await page.getByRole("link", { name: "Open the Quote" }).click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
   await expect(page).toHaveURL(/notes$/);
-  await page.getByRole("link", { name: "Prompts", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Show a prompt" })).toBeVisible();
+  await page.getByRole("link", { name: "Essays", exact: true }).click();
+  await page.getByRole("tab", { name: "New prompt" }).click();
+  await expect(text).not.toBeEmpty();
   await expect(page.getByText("The gate stood open.")).toHaveCount(0);
+});
+
+test("CHAL-01: a question is about the writer's words, never a cited passage or a heading", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/essays/new");
+  await writeIn(page, "Markdown");
+  const markdown =
+    "# Promises are always kept here\n\n> Nobody ever breaks a promise in this town.\n\nThe gate stood open last night.";
+  await page.getByLabel("Essay text in Markdown").fill(markdown);
+  await page.getByRole("tab", { name: "Challenge" }).click();
+  const asked = region(page, "A question for you");
+  const start = region(page, "Challenge my thinking").getByRole("button", { name: "Challenge my thinking" });
+  await start.click();
+  await expect(asked.locator("blockquote")).toHaveText("The gate stood open last night.");
+  await asked.getByRole("button", { name: "Done" }).click();
+  await writeIn(page, "Visual");
+  await start.click();
+  await expect(asked.locator("blockquote")).toHaveText("The gate stood open last night.");
 });

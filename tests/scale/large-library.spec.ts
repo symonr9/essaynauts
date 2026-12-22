@@ -169,10 +169,13 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     summarize(name, times, target);
   };
   await repeat("Find essays by title", 300, (at) => call("GET", `/essays?q=Essay+${at * 211}`));
+  await repeat("List essays with their art", 300, () => call("GET", "/essays?art=1"));
   await repeat("Find Quotes by words", 300, (at) => call("GET", `/quotes?q=marker${at * 11}x2`));
   await repeat("Find Quotes with no match", 300, () => call("GET", "/quotes?q=nothing-like-this"));
   await repeat("List books", 300, () => call("GET", "/books"));
-  await repeat("List worlds", 300, (at) => call("GET", `/worlds?sort=${at % 2 ? "title" : "added"}`));
+  await repeat("List books with their worlds", 300, (at) =>
+    call("GET", `/books?worlds=1&sort=${at % 2 ? "title" : "added"}`),
+  );
   await repeat("Open the crowded world", 300, () => call("GET", `/worlds/${books[0]}`));
   await repeat("List the Field Journal", 300, () => call("GET", "/journal"));
   await repeat("Offer a prompt", 300, () => call("POST", "/prompts/next", { selection: {} }));
@@ -240,8 +243,7 @@ async function measurePages(page: Page, essayId: string, url: string) {
     }
     summarize(name, times, target);
   };
-  await visit("Show the books page", "/library", "main li", 1000);
-  await visit("Show the worlds page", "/worlds", "main li .world-link", 1000);
+  await visit("Show the library with its worlds", "/library", "main li .world-link", 1000);
   await visit("Show the Field Journal", "/journal", "main li", 1000);
   const opening: number[] = [];
   for (let at = 0; at < 20; at++) {

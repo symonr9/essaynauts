@@ -40,15 +40,16 @@ const painted = (page: Page, selector: string) =>
 const picture = (canvas: HTMLCanvasElement) => canvas.toDataURL();
 
 test("BW-01 and BW-03: every view shows the same worlds in the same order", async ({ server, page }) => {
-  await openReady(server, page, "/worlds");
-  await expect(page.getByText("Your first world appears when you add a book")).toBeVisible();
-  const third = await addBook(page, "The Night Ferry (Harbors, #3)", { status: "finished" });
+  await openReady(server, page, "/library");
+  await addBook(page, "The Night Ferry (Harbors, #3)", { status: "finished" });
   await addBook(page, "A Winter Orchard", { status: "reading" });
   await addBook(page, "The Slow Harbor (Harbors, #1)");
   await page.reload();
   const titles = page.locator("main li .world-link .serif");
   const order = ["The Slow Harbor (Harbors, #1)", "A Winter Orchard", "The Night Ferry (Harbors, #3)"];
   await expect(titles).toHaveText(order);
+  await page.getByRole("button", { name: "Map" }).click();
+  await expect.poll(() => page.locator(".world-map canvas").count()).toBe(3);
   expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
 
   await page
@@ -56,7 +57,7 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
     .getByRole("button", { name: /^Title/ })
     .click();
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Kind").selectOption("system");
+  await page.getByLabel("Kind of world").selectOption("system");
   await page.getByRole("button", { name: "Apply filters" }).click();
   const systems = ["The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"];
   for (const view of ["Compact grid", "Relaxed cards", "List", "Map"]) {
@@ -68,6 +69,10 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   await expect(page.locator("main li").first()).toContainText("2 residents");
 
   await page.getByRole("link", { name: "The Night Ferry (Harbors, #3)" }).press("Enter");
+  // The book and its world are one page. The cover, the planet and who lives there lead it.
+  await expect(page.getByRole("group", { name: "This world" }).getByRole("link")).toHaveCount(3);
+  await page.getByRole("tab", { name: "World" }).click();
+  await expect(page).toHaveURL(/\?tab=world$/);
   const system = page.getByRole("region", { name: "The Harbors system" });
   await expect(system.getByRole("listitem")).toHaveText([
     /Volume 1.*The Slow Harbor/,
@@ -75,11 +80,11 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
     /Volume 3.*The Night Ferry/,
   ]);
   await expect(page.getByRole("list", { name: "How reading changed it" })).not.toContainText("not yet");
-  await page.getByRole("link", { name: "Open this book" }).click();
-  await expect(page).toHaveURL(new RegExp(`/library/${third.id}$`));
-  await expect(page.getByRole("link", { name: /^The world of/ })).toBeVisible();
+  await system.getByRole("link", { name: /The Slow Harbor/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("The Slow Harbor (Harbors, #1)");
+  await expect(page.getByRole("tab", { name: "World" })).toHaveAttribute("aria-selected", "true");
 
-  await page.getByRole("link", { name: "Worlds", exact: true }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).first().click();
   await expect(titles).toHaveText(systems);
   await expect(page.getByRole("button", { name: "Relaxed cards" })).toHaveAttribute("aria-pressed", "true");
 });
@@ -88,10 +93,11 @@ test("BW-03 and BW-09: names and links work when pictures cannot be drawn", asyn
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-  await openReady(server, page, "/worlds");
+  await openReady(server, page, "/library");
   await addBook(page, "The Last Orchard", { status: "reading" });
   await page.reload();
   await page.getByRole("link", { name: "The Last Orchard" }).click();
+  await page.getByRole("tab", { name: "World" }).click();
   await expect(page.getByText("rises over an orchard in uneven rows")).toBeVisible();
   await page.locator(".specimen-card a").click();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -99,9 +105,9 @@ test("BW-03 and BW-09: names and links work when pictures cannot be drawn", asyn
 });
 
 test("BW-21: a reader adds one thing that stayed with them", async ({ server, page }) => {
-  await openReady(server, page, "/worlds");
+  await openReady(server, page, "/library");
   const { id } = await addBook(page, "The Winter Crossing");
-  await page.goto(`${server.url}/worlds/${id}`);
+  await page.goto(`${server.url}/library/${id}?tab=world`);
   const view = page.getByRole("region", { name: "This world" });
   const plain = await page.locator(".world-view canvas").first().evaluate(picture);
   const before = await painted(page, ".world-view");
@@ -148,8 +154,8 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("form").getByRole("alert")).toContainText("What you typed is still here.");
   await server.fault("clear");
-  await page.getByRole("link", { name: "Worlds", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Worlds" })).toBeVisible();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel("Nickname")).toHaveValue("Pip");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -233,7 +239,7 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
       .first()
       .evaluate((item) => getComputedStyle(item).animationName);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await openReady(server, page, "/worlds");
+  await openReady(server, page, "/library");
   await changeSettings(server, page, { motion: "system" });
   await addBook(page, "A Winter Orchard", { status: "reading" });
   await page.reload();
@@ -262,7 +268,7 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
 });
 
 test("O-03: worlds and entries fit a narrow window in both themes", async ({ server, page }) => {
-  await openReady(server, page, "/worlds");
+  await openReady(server, page, "/library");
   const { id } = await addBook(page, "The Night Ferry (Harbors, #3)", {
     status: "finished",
     edition: { contents: "The Bell\nA Letter", pages: 900 },
@@ -273,7 +279,7 @@ test("O-03: worlds and entries fit a narrow window in both themes", async ({ ser
     page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   for (const theme of ["day", "night"]) {
     await changeSettings(server, page, { theme });
-    for (const path of ["/worlds", `/worlds/${id}`, "/journal"]) {
+    for (const path of ["/library", `/library/${id}?tab=world`, "/journal"]) {
       await page.goto(server.url + path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("main canvas").first()).toBeVisible();
@@ -305,4 +311,13 @@ test("BW-06: a late creature never moves what the writer reaches for", async ({ 
   release();
   await expect(side.getByText("Hiding nearby.", { exact: false })).toBeVisible();
   expect((await target.boundingBox())!.y).toBeCloseTo(before!.y, 0);
+});
+
+test("BW-26: older addresses of worlds lead to the library", async ({ server, page }) => {
+  await openReady(server, page, "/worlds");
+  await expect(page).toHaveURL(`${server.url}/library`);
+  const { id } = await addBook(page, "The Slow Harbor");
+  await page.goto(`${server.url}/worlds/${id}`);
+  await expect(page).toHaveURL(`${server.url}/library/${id}?tab=world`);
+  await expect(page.getByRole("region", { name: "This world" })).toBeVisible();
 });
