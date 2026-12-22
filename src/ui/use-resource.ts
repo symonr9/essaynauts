@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "./api";
+import { afterPress } from "./press";
 
 export interface Resource<T> {
   data: T | undefined;
@@ -21,7 +22,8 @@ function keepList(path: string, data: unknown) {
 }
 
 /**
- * Load one resource. Earlier data stays visible while a newer request runs, and late replies are dropped.
+ * Load one resource. Earlier data stays visible while a newer request runs, and late replies are dropped. A reply that
+ * arrives during a press shows once the press ends.
  * A list that is kept shows its last answer while it is read again. Forms never use this, because they start from what
  * they are given.
  */
@@ -46,10 +48,12 @@ export function useResource<T>(path: string | null, { keep = false } = {}): Reso
     setState((current) => ({ ...current, path, loading: true, error: null }));
     try {
       const data = await api<T>("GET", path, undefined, controller.signal);
+      await afterPress();
       if (controller.signal.aborted) return;
       if (keep) keepList(path, data);
       setState({ path, data, error: null, loading: false });
     } catch (error) {
+      await afterPress();
       if (!controller.signal.aborted) {
         setState((current) => ({ ...current, path, error: messageOf(error), loading: false }));
       }

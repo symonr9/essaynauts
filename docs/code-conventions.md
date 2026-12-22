@@ -44,6 +44,8 @@ Keep the search box on the Search page narrower than the page. It may fill the w
 
 Let a link take the press when its picture can arrive late. Browsers drop a click when the pressed element leaves the page before release. BW-03 checks this in the library.
 
+Load lists and records with `useResource`. It holds a reply that arrives during a press until the press ends, for at most two seconds, so nothing moves under the pointer. CHAL-01 in `note-press.spec.ts` checks this on a Note.
+
 Use the same terms for the same state across the interface and documentation. Reserve **Saved** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
 
 ## Tests
