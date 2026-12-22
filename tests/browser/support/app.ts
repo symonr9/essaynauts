@@ -134,7 +134,33 @@ export async function serve(provide: (server: TestServer) => Promise<void>, opti
   }
 }
 
+/**
+ * The server sends a page before React runs in it. What is typed or pressed in between shows but does nothing, and a slow
+ * computer makes that moment long. Wait until React holds every control.
+ */
+async function waitUntilLive(page: Page) {
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("main :is(input, textarea, select, button)")].every((control) =>
+      Object.keys(control).some((key) => key.startsWith("__reactProps")),
+    ),
+  );
+}
+
 export const test = base.extend<Fixtures>({
+  page: async ({ page }, provide) => {
+    const [goto, reload] = [page.goto.bind(page), page.reload.bind(page)];
+    page.goto = async (...where) => {
+      const reply = await goto(...where);
+      await waitUntilLive(page);
+      return reply;
+    };
+    page.reload = async (...how) => {
+      const reply = await reload(...how);
+      await waitUntilLive(page);
+      return reply;
+    };
+    await provide(page);
+  },
   server: async ({}, provide) => serve(provide),
   // Runs for every test, so no feature can start calling out unnoticed.
   external: [
