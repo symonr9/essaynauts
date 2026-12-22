@@ -254,12 +254,18 @@ export function proposeFor(
   return { ...bare, kind, reason, bookId: current.id, changes, adds };
 }
 
+/** Whether an earlier row of the file may name the same work. A book is found by its whole key already. */
+const mayBeTwin = (one: Incoming, other: Incoming) =>
+  mediumOf(one) === "book" || isSameWork(mediumOf(one), one, other) !== false;
+
 /** Decide what one row would do. Anything uncertain becomes a question with its candidates. */
 function propose(
   row: ParsedRow,
   index: LibraryIndex,
   careful: boolean,
   earlier: Map<string, ParsedRow>,
+  /** Earlier rows with this title. */
+  titled: readonly ParsedRow[],
 ): Proposal {
   const { incoming } = row;
   if (!incoming) return { ...bare, kind: "invalid", reason: row.problem };
@@ -277,10 +283,7 @@ function propose(
   if (link) return proposeFor(incoming, index.books.get(link.bookId)!, index, careful);
 
   const medium = mediumOf(incoming);
-  const before = earlier.get(`work:${keyOf(medium, incoming.title, incoming.author)}`);
-  const isOther =
-    medium !== "book" && before?.incoming && isSameWork(medium, incoming, before.incoming) === false;
-  const twin = isOther ? undefined : before;
+  const twin = titled.find((one) => one.incoming && mayBeTwin(incoming, one.incoming));
   const byIsbn = index.withIsbn(incoming);
   const byWork = index.withWork(incoming);
   if (medium !== "book") {
@@ -325,9 +328,13 @@ function propose(
 
 export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: boolean): Proposal[] {
   const earlier = new Map<string, ParsedRow>();
+  /** By title. One row stands for all of its year, and for a book the first row is enough. */
+  const titled = new Map<string, Map<number | null, ParsedRow>>();
+  const titleOf = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
   const joined = new Map<string, number>();
   return rows.map((row) => {
-    let proposal = propose(row, index, careful, earlier);
+    const alike = row.incoming && titled.get(titleOf(row.incoming));
+    let proposal = propose(row, index, careful, earlier, alike ? [...alike.values()] : []);
     if (row.incoming && proposal.bookId && !index.links.has(row.incoming.sourceKey)) {
       const count = (joined.get(proposal.bookId) ?? 0) + 1;
       joined.set(proposal.bookId, count);
@@ -338,9 +345,10 @@ export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: bool
     }
     if (row.incoming && proposal.kind !== "repeat") {
       earlier.set(row.incoming.sourceKey, row);
-      const { title, author } = row.incoming;
-      const work = `work:${keyOf(mediumOf(row.incoming), title, author)}`;
-      if (!earlier.has(work)) earlier.set(work, row);
+      const year = mediumOf(row.incoming) === "book" ? null : (row.incoming.firstYear ?? null);
+      const years = alike ?? new Map<number | null, ParsedRow>();
+      if (!years.has(year)) years.set(year, row);
+      titled.set(titleOf(row.incoming), years);
     }
     return proposal;
   });
@@ -359,9 +367,11 @@ export function proposeAgain(
 ): Proposal {
   const keyFor = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
   const key = keyFor(incoming);
-  const twin = waiting.find((row) => row.line < line && keyFor(row.incoming) === key);
-  const earlier = new Map(twin ? [[`work:${key}`, { ...twin, problem: null }]] : []);
-  return propose({ incoming, line, problem: null }, index, careful, earlier);
+  const twin = waiting.find(
+    (row) => row.line < line && keyFor(row.incoming) === key && mayBeTwin(incoming, row.incoming),
+  );
+  const titled = twin ? [{ ...twin, problem: null }] : [];
+  return propose({ incoming, line, problem: null }, index, careful, new Map(), titled);
 }
 
 /** Re-read a row after the reader picked the book it belongs to. Keeps the list so the pick can change. */

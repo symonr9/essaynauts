@@ -7,6 +7,7 @@ import { useSettings } from "@/features/settings/client/settings-context";
 import { type Found, type FoundDetails, sourceFor } from "@/features/lookup/shared/lookup";
 import { api, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { Icon } from "@/ui/icon";
 import { useCreate } from "@/ui/use-create";
 import { useDraft } from "@/ui/use-draft";
@@ -397,7 +398,10 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
               }
               chosen={coverLeftOut ? null : coverId}
               busy={busy}
-              onChoose={(next) => set({ coverId: next, coverLeftOut: false })}
+              onChoose={(next) => {
+                set({ coverId: next, coverLeftOut: false });
+                rescueFocus(() => coverInput.current);
+              }}
             />
             <CoverTools
               subject={{ title: facts.title, creator: facts.author, year: facts.firstYear, medium }}

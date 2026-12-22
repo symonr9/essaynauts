@@ -247,6 +247,20 @@ describe("MED-13 one library, several sources", () => {
     expect(await kinds(imdb(first, second))).toEqual({ same: 2 });
   });
 
+  it("asks although a film of another year with that title comes first", async () => {
+    await ok("POST", "/books", { medium: "film", title: "Tidewrack", firstYear: 2007, author: "Ada Vale" });
+    const row = (id: string, year: number, rating = "") =>
+      `${id},${rating},2026-01-01,Tidewrack,u,Movie,6,90,${year},Drama,1,${year}-01-01,Ada Vale`;
+    const summary = await preview(imdb(row("tt1", 1997), row("tt2", 2007, "8"), row("tt3", 2007, "6")));
+    expect(summary.kinds).toEqual({ new: 1, update: 1, choose: 1 });
+    await ok("POST", `/imports/${summary.id}/apply`, { generation: summary.generation });
+    // The third row waits. It never reaches the film that the second one took.
+    expect(works().map(({ firstYear, rating }) => [firstYear, rating])).toEqual([
+      [1997, null],
+      [2007, 4],
+    ]);
+  });
+
   it("asks when a show's year is one off, and lets go of research once a year arrives", async () => {
     await ok("POST", "/books", { medium: "show", title: "Slow Tide", firstYear: 2004 });
     const { id } = await ok("POST", "/books", { medium: "film", title: "Harbor Light", author: "Ada Vale" });
