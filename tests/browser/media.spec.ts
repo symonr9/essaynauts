@@ -68,15 +68,24 @@ const call = (page: Page, method: string, url: string, data?: object) =>
     },
     [method, url, data && JSON.stringify(data)] as const,
   );
-/** Copy a picture as the reader would from a search. */
-const copyPicture = (page: Page) =>
-  page.evaluate(
-    async (data) => {
-      const blob = new Blob([new Uint8Array(data)], { type: "image/png" });
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+/**
+ * Copy a picture, or words when there is none, as the reader would. Only Chromium can grant the clipboard to a test, so
+ * the other browsers answer the app's read with the same content.
+ */
+async function copy(page: Page, browserName: string, picture: Buffer | null) {
+  const isReal = browserName === "chromium";
+  if (isReal) await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(
+    async ([data, real]) => {
+      const type = data ? "image/png" : "text/plain";
+      const blob = new Blob([data ? new Uint8Array(data) : "just words"], { type });
+      if (real) return navigator.clipboard.write([new ClipboardItem({ [type]: blob })]);
+      const item = { types: [type], getType: async () => blob } as unknown as ClipboardItem;
+      navigator.clipboard.read = async () => [item];
     },
-    [...png(24, 36)],
+    [picture && [...picture], isReal] as const,
   );
+}
 /** Nothing is wider than the page. */
 const expectNoSpill = async (page: Page) =>
   expect(
@@ -86,9 +95,8 @@ const expectNoSpill = async (page: Page) =>
 test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied cover, and found again", async ({
   server,
   page,
-  context,
+  browserName,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openReady(server, page, "/library");
   const dialog = await openAdd(page, "Movie");
   // Details that belong to other media are not asked for.
@@ -103,7 +111,7 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   expect(address.searchParams.get("q")).toBe("Harbor Light 1997 movie poster");
   await expect(link).toHaveAttribute("rel", /noopener/);
 
-  await copyPicture(page);
+  await copy(page, browserName, png(24, 36));
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await expect(dialog.getByText("Cover added. It is saved when you add the movie.")).toBeAttached();
@@ -133,13 +141,12 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
 test("MED-10: a paste without a picture says what to do, and typed words stay", async ({
   server,
   page,
-  context,
+  browserName,
 }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await openReady(server, page, "/library");
   const dialog = await openAdd(page, "Game");
   await dialog.getByLabel("Title (required)").fill("Salt Road");
-  await page.evaluate(() => navigator.clipboard.writeText("just words"));
+  await copy(page, browserName, null);
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await expect(
     dialog.getByRole("alert").getByText("There is no picture to paste.", { exact: false }),
