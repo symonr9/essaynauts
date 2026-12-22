@@ -1,4 +1,5 @@
 import "server-only";
+import { answerRoutes } from "@/features/answers/server/routes";
 import { backupRoutes } from "@/features/backup/server/routes";
 import { connectionRoutes } from "@/features/connections/server/routes";
 import { essayRoutes } from "@/features/essays/server/routes";
@@ -8,6 +9,7 @@ import { libraryRoutes } from "@/features/library/server/routes";
 import { lookupRoutes } from "@/features/lookup/server/routes";
 import { noteRoutes } from "@/features/notes/server/routes";
 import { promptRoutes } from "@/features/prompts/server/routes";
+import { searchRoutes } from "@/features/search/server/routes";
 import { settingsRoutes } from "@/features/settings/server/settings";
 import { storageCheckRoutes } from "@/features/storage-check/server/storage-check";
 import { wordRoutes } from "@/features/words/server/routes";
@@ -26,6 +28,8 @@ export const routes: Route[] = [
   ...noteRoutes,
   ...importRoutes,
   ...connectionRoutes,
+  ...searchRoutes,
+  ...answerRoutes,
   ...wordRoutes,
   ...promptRoutes,
   ...worldRoutes,

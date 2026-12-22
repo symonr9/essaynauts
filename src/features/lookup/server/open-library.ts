@@ -5,6 +5,7 @@ import { book } from "@/server/db/schema";
 import { fold } from "@/server/db/query";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
+import { readBody } from "@/server/platform/network";
 import { cleanIsbn, isIsbn } from "@/features/library/shared/library";
 import { cleanImage, type CleanImage } from "@/features/essays/server/images";
 import { getSettings } from "@/features/settings/server/settings";
@@ -142,26 +143,6 @@ function agent(app: App, url: URL): string {
   return contact && (theirs || url.origin === app.network.search) ? `${name} (${contact})` : name;
 }
 
-/** Read at most limit bytes of the decoded body. A larger reply is refused, whatever it claims to be. */
-async function readBody(reply: Response, limit: number): Promise<Buffer> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = reply.body?.getReader();
-  if (!reader) return Buffer.alloc(0);
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      // Not awaited: the rest of the body is unwanted, and stopping it need not hold up the reply.
-      void reader.cancel().catch(() => {});
-      throw unreadable();
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks);
-}
-
 const deadline = (app: App) => AbortSignal.timeout(app.network.deadline ?? DEADLINE_MS);
 
 async function get(
@@ -202,7 +183,7 @@ async function get(
       if (reply.status === 429 || reply.status >= 500) throw busy();
       if (reply.status === 404 && accept === "image/*") throw noCover();
       if (!reply.ok) throw unreadable();
-      return await readBody(reply, limit);
+      return await readBody(reply, limit, unreadable);
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw signal.aborted ? busy() : offline();

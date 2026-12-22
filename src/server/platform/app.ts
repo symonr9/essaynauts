@@ -42,6 +42,12 @@ export class App {
   /** While a backup copies pictures, none may be deleted. */
   keepFiles = false;
   readonly openedAt: number;
+  /** Called after every committed write, so search can catch up. */
+  onWrite: (() => void) | null = null;
+  /** The search of this library, made when it is first needed. */
+  finder: unknown = null;
+  /** Work to end when this library closes, such as open files and threads. */
+  readonly closers: (() => void)[] = [];
   /** Outside lookups. Tests replace it with a stand-in. */
   network: Network;
 
@@ -103,7 +109,7 @@ export class App {
   private async commit<T>(work: (tx: Db) => T): Promise<T> {
     if (this.faults.hold) await this.faults.hold;
     try {
-      return this.db.transaction(
+      const saved = this.db.transaction(
         (tx) => {
           const result = work(tx as unknown as Db);
           if (this.faults.abortWrites) throw Object.assign(new Error("Injected"), { code: "SQLITE_FULL" });
@@ -111,6 +117,8 @@ export class App {
         },
         { behavior: "immediate" },
       );
+      this.onWrite?.();
+      return saved;
     } catch (error) {
       if (error instanceof AppError) throw error;
       report({ event: "write_failed", code: storageCode(error) });
@@ -160,7 +168,7 @@ export class App {
     // Nothing below waits, so no request can meet a half-changed library.
     let library: Library | undefined;
     try {
-      this.library.close();
+      this.end();
       finishRestore(this.profile.root);
       library = openLibrary(this.profile);
       const next = new App(this.profile, library, this.sessions, this.clock, this.unlock);
@@ -189,8 +197,14 @@ export class App {
       .run();
   }
 
-  close(): void {
+  private end(): void {
+    this.onWrite = null;
+    for (const work of this.closers.splice(0)) work();
     this.library.close();
+  }
+
+  close(): void {
+    this.end();
     this.unlock();
   }
 }

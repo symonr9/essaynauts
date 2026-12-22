@@ -11,6 +11,7 @@ export interface Destination {
 /** List a destination only once it works. Page titles take their icons from here too. */
 export const DESTINATIONS = [
   { href: "/", label: "Home", icon: "home" },
+  { href: "/search", label: "Search", icon: "search" },
   { href: "/library", label: "Library", icon: "library" },
   { href: "/notes", label: "Notes", icon: "quote", also: "/subjects" },
   { href: "/essays", label: "Essays", icon: "essay" },

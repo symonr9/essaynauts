@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { AppError, notFound, storageError } from "@/server/errors";
+import { finderOf } from "@/features/search/server/finder";
 import type { App } from "@/server/platform/app";
 import {
   commitRestore,
@@ -121,6 +122,12 @@ export async function applyRestore(app: App, id: string) {
   );
   // The restore is done. A failure to record or tidy must not report it as failed.
   await next.write((tx) => next.audit(tx, "library.restored", null)).catch(() => {});
+  try {
+    // The words of the library that was replaced leave the search index now, and not at the next search.
+    finderOf(next);
+  } catch {
+    // A search tries again.
+  }
   try {
     // The clock may have been set back, so the newest name is not always the copy just made.
     const older = listEarlier(next).filter(({ name }) => name !== kept);

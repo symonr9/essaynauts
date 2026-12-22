@@ -22,6 +22,7 @@ import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
 import { EssayBooks } from "./essay-books";
 import { SourceCard } from "./source-card";
+import { Suggested } from "./suggested";
 import { type EssayText, WordTools } from "./word-tools";
 
 interface SidebarProps {
@@ -218,6 +219,12 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           </ul>
         </section>
       )}
+      <Suggested
+        essayId={props.essay.id}
+        text={props.text}
+        readOnly={readOnly}
+        onInsert={(part) => void attempt(() => onCite(part), "Quote added to your essay with its source.")}
+      />
       <section className="stack-tight" aria-label="Saved Quotes">
         <h2 className="small">Saved Quotes</h2>
         <form

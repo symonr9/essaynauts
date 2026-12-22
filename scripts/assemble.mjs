@@ -14,6 +14,15 @@ for (const entry of ["server.js", "package.json", "node_modules", build]) {
 fs.cpSync(path.join(build, "static"), path.join(target, build, "static"), { recursive: true });
 fs.cpSync("drizzle", path.join(target, "drizzle"), { recursive: true });
 writeWords(path.join(target, "words"));
+// The thread that reads passages for meaning, with its runtime. The model itself is downloaded by the reader.
+const search = path.join(target, "search");
+fs.mkdirSync(search);
+for (const file of ["worker.mjs", "LICENSE.txt"]) {
+  fs.copyFileSync(path.join("packaging/search", file), path.join(search, file));
+}
+for (const file of ["ort.node.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
+  fs.copyFileSync(path.join("node_modules/onnxruntime-web/dist", file), path.join(search, file));
+}
 if (fs.existsSync("public")) fs.cpSync("public", path.join(target, "public"), { recursive: true });
 
 fs.copyFileSync("packaging/start.cjs", path.join(target, "start.cjs"));
@@ -67,6 +76,7 @@ const unexpected = fs
         "node_modules",
         "drizzle",
         "words",
+        "search",
         "public",
         build,
       ].includes(name),

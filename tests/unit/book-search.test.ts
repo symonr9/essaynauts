@@ -44,6 +44,9 @@ function online(table: Record<string, Answer>, spacing = 0) {
     },
     search: "https://openlibrary.org",
     covers: "https://covers.openlibrary.org",
+    models: null,
+    claude: null,
+    ollama: null,
     spacing,
   };
 }

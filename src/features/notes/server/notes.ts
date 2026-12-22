@@ -38,6 +38,7 @@ import {
   type NotePage,
   type NoteSort,
   type NoteView,
+  type QuoteItem,
   type QuotePage,
   type quoteScope,
 } from "../shared/notes";
@@ -291,6 +292,79 @@ function inScope(
     or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${note.bookId}))`;
 }
 
+const isOpenQuote = (app: App) =>
+  and(eq(note.ownerId, app.ownerId), eq(note.kind, "quote"), isNull(note.trashedAt));
+const quoteShared = {
+  noteId: note.id,
+  chapter: note.chapter,
+  page: note.page,
+  book: sourceBook,
+  attribution: note.attribution,
+  edition,
+};
+const quotePassages = (app: App) =>
+  app.db
+    .select({
+      ...quoteShared,
+      id: note.id,
+      key: note.createdAt,
+      start: sql<number>`0`,
+      end: sql<number | null>`null`,
+      text: note.text,
+      comment: note.commentary,
+    })
+    .from(note)
+    .leftJoin(book, eq(book.id, note.bookId))
+    .leftJoin(edition, eq(edition.id, note.editionId));
+const quoteMarks = (app: App) =>
+  app.db
+    .select({
+      ...quoteShared,
+      id: highlight.id,
+      key: highlight.createdAt,
+      start: highlight.start,
+      end: highlight.end,
+      text: highlight.text,
+      comment: highlight.comment,
+    })
+    .from(highlight)
+    .innerJoin(note, eq(note.id, highlight.noteId))
+    .leftJoin(book, eq(book.id, note.bookId))
+    .leftJoin(edition, eq(edition.id, note.editionId));
+
+type QuoteRow = Omit<ReturnType<ReturnType<typeof quotePassages>["all"]>[number], "key">;
+function quoteItem(row: QuoteRow): QuoteItem {
+  const { chapter, page, edition: from } = row;
+  const { id, noteId, book: source, attribution, start, text, comment } = row;
+  return {
+    id,
+    noteId,
+    book: source,
+    attribution,
+    start,
+    text,
+    comment,
+    edition: from && describeEdition(from),
+    end: row.end ?? text.length,
+    highlighted: row.end !== null,
+    place: describePlace(chapter, page),
+  };
+}
+
+/** One Quote or highlight as the essay sidebar shows it, or null when it can no longer be cited. */
+export function findQuote(app: App, kind: "note" | "highlight", id: string): QuoteItem | null {
+  const row =
+    kind === "note"
+      ? quotePassages(app)
+          .where(and(isOpenQuote(app), eq(note.id, id)))
+          .get()
+      : quoteMarks(app)
+          .where(and(isOpenQuote(app), eq(highlight.unplaced, false), eq(highlight.id, id)))
+          .get();
+  if (!row) return null;
+  return quoteItem(row);
+}
+
 /**
  * Page through every Quote and highlight once. The order uses the moment each was saved, which never changes, so an
  * edit while the reader pages cannot repeat or hide an entry.
@@ -301,20 +375,7 @@ export function listQuotes(
   after: string | null,
   scope: z.output<typeof quoteScope> = {},
 ): QuotePage {
-  const shared = {
-    noteId: note.id,
-    chapter: note.chapter,
-    page: note.page,
-    book: sourceBook,
-    attribution: note.attribution,
-    edition,
-  };
-  const eligible = and(
-    eq(note.ownerId, app.ownerId),
-    eq(note.kind, "quote"),
-    isNull(note.trashedAt),
-    inScope(app, scope),
-  );
+  const eligible = and(isOpenQuote(app), inScope(app, scope));
   const matching = (...columns: Parameters<typeof contains>[0][]) =>
     search
       ? or(
@@ -335,37 +396,12 @@ export function listQuotes(
       .leftJoin(book, eq(book.id, note.bookId))
       .where(inMarked)
       .get()!.count;
-  const passages = app.db
-    .select({
-      ...shared,
-      id: note.id,
-      key: note.createdAt,
-      start: sql<number>`0`,
-      end: sql<number | null>`null`,
-      text: note.text,
-      comment: note.commentary,
-    })
-    .from(note)
-    .leftJoin(book, eq(book.id, note.bookId))
-    .leftJoin(edition, eq(edition.id, note.editionId))
+  const passages = quotePassages(app)
     .where(and(inPassages, readCursor(after, note.createdAt, note.id, true)))
     .orderBy(desc(note.createdAt), desc(note.id))
     .limit(PAGE_SIZE + 1)
     .all();
-  const marked = app.db
-    .select({
-      ...shared,
-      id: highlight.id,
-      key: highlight.createdAt,
-      start: highlight.start,
-      end: highlight.end,
-      text: highlight.text,
-      comment: highlight.comment,
-    })
-    .from(highlight)
-    .innerJoin(note, eq(note.id, highlight.noteId))
-    .leftJoin(book, eq(book.id, note.bookId))
-    .leftJoin(edition, eq(edition.id, note.editionId))
+  const marked = quoteMarks(app)
     .where(and(inMarked, readCursor(after, highlight.createdAt, highlight.id, true)))
     .orderBy(desc(highlight.createdAt), desc(highlight.id))
     .limit(PAGE_SIZE + 1)
@@ -374,13 +410,7 @@ export function listQuotes(
   const merged = [...passages, ...marked].sort((a, b) => (rank(a) < rank(b) ? 1 : -1));
   const { items, next } = pageOf(merged, PAGE_SIZE);
   return {
-    quotes: items.map(({ chapter, page, edition: from, ...item }) => ({
-      ...item,
-      edition: from && describeEdition(from),
-      end: item.end ?? item.text.length,
-      highlighted: item.end !== null,
-      place: describePlace(chapter, page),
-    })),
+    quotes: items.map(quoteItem),
     next,
     total,
   };

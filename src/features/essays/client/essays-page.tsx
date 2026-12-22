@@ -178,6 +178,7 @@ function EssayList({ view }: { view: EssayView }) {
   const cursor = after.at(-1);
   const page = useResource<EssayPage>(
     `/essays?art=1&view=${view}&sort=${sort}&dir=${dir}${tag ? `&tag=${tag}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
+    { keep: true },
   );
   const list = useRef<HTMLDivElement>(null);
   useArrivingArt(missingArt(page.data?.essays), page.reload);

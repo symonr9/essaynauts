@@ -26,6 +26,13 @@ export async function register() {
       }, every).unref();
     repeat(24 * 60 * 60_000, expireImports);
     repeat(15 * 60_000, dailyBackup);
+    // Search catches up with the library in the background. If it cannot, a search tries again and says so.
+    const { finderOf } = await import("./features/search/server/finder");
+    try {
+      finderOf(startup.app);
+    } catch {
+      // The library still opens.
+    }
     // Let the first page load before copying the library.
     setTimeout(() => {
       const app = current();

@@ -21,6 +21,8 @@ export interface EssayText {
   selected: () => TextPlace | null;
   /** Everything selected, or nothing. */
   passage: () => string;
+  /** The paragraph the writer is in, or nothing. */
+  paragraph: () => string;
   blocks: () => TextBlock[];
   /** The paragraphs the writer wrote, without headings, code, quoted passages or sources. */
   ownWords: () => string[];

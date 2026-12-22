@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { type KeyboardEvent as KeyPress, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, apiBeacon, ApiError, messageOf } from "@/ui/api";
+import { BackLink } from "@/ui/back-link";
 import { Button, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { guardLeaving } from "@/ui/leave-guard";
@@ -751,6 +752,18 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       }
       return asClaim(selection.ranges.map(({ $from, $to }) => words($from.pos, $to.pos)).join("\n"));
     },
+    paragraph: () => {
+      const box = source.current;
+      if (box?.hidden) return "";
+      if (open.current.document.mode === "source") {
+        if (!box) return "";
+        const at = box.selectionStart;
+        const end = box.value.indexOf("\n\n", at);
+        return box.value.slice(at ? box.value.lastIndexOf("\n\n", at - 1) + 1 : 0, end < 0 ? undefined : end);
+      }
+      const block = editor?.state.selection.$from;
+      return block?.parent.isTextblock ? wordsOf(block.doc, block.start(), block.end()) : "";
+    },
     blocks: () => {
       const last = open.current.document;
       const blocks: TextBlock[] = [];
@@ -952,6 +965,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     <div ref={layout} className="essay-layout" data-sidebar={hasSidebar ? "" : undefined}>
       <div ref={bars} className="essay-bars">
         <div className="essay-header">
+          {!focus && <BackLink home="/essays" iconOnly />}
           <h1 className="visually-hidden">{displayTitle(title)}</h1>
           <input
             className="essay-title serif"

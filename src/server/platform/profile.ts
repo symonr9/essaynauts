@@ -38,6 +38,8 @@ export interface Profile {
   assets: string;
   caches: string;
   recovery: string;
+  /** What search made or downloaded, and how answers are set up. Never part of a backup. */
+  search: string;
 }
 
 export class ProfileError extends Error {
@@ -122,9 +124,9 @@ export function readStamp(database: string): number {
 }
 
 /** Replace a small file in one step, after its bytes have reached the disk. */
-export function writeDurably(target: string, text: string): void {
+export function writeDurably(target: string, text: string, mode = 0o666): void {
   const partial = `${target}.partial`;
-  const file = fs.openSync(partial, "w");
+  const file = fs.openSync(partial, "w", mode);
   try {
     fs.writeSync(file, text);
     fs.fsyncSync(file);
@@ -185,8 +187,9 @@ export function openProfile(name: string | undefined, env: Env = process.env): P
     assets: path.join(root, "assets"),
     caches: path.join(root, "caches"),
     recovery: path.join(root, "recovery"),
+    search: path.join(root, "search"),
   };
-  for (const directory of [profile.assets, profile.caches, profile.recovery]) {
+  for (const directory of [profile.assets, profile.caches, profile.recovery, profile.search]) {
     fs.mkdirSync(directory, { recursive: true });
     if (!same(fs.realpathSync.native(directory), directory)) {
       throw new ProfileError("unsafe_root", "A folder inside the profile is a link to another location.");
