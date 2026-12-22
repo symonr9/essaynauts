@@ -81,6 +81,29 @@ When a limit or policy is open, use explicit test configuration where the produc
 | I-04 | Unit and integration. Resolve a reading-status conflict independently of the rating. Start from imported rating 3, local rating 5, and new upstream rating 4. Include an untouched rating, an omitted row, a blank cell, a dismissed item, and an undated export. | Local 5 survives unless the writer explicitly accepts 4. The reviewed untouched value updates. Missing and blank data leave stored values alone. Dismissed stays dismissed. An undated or older export gets the freshness review, and dismissing a conflict leaves the applied baseline intact. |
 | R-03 | Database integration. Apply row 1, force row 2 to fail, leave row 3 unprocessed, and replay a superseded generation. | Row outcomes are exactly applied, failed, and unprocessed. The audit and result refer to the requester, executor, generation, and decisions. The replay adds no accepted effects, and the audit contains zero raw CSV markers. |
 
+### Other media
+
+Planned. See the [build plan](../other-media/build-plan.md) for the stage each case belongs to.
+
+| Case | Test layer and controlled input | Assert in code |
+| --- | --- | --- |
+| MED-01 | Jest and Playwright. Use one synthetic work for each medium, plus one with malformed `facts`. | Assert stored `medium`, checked `facts`, labels from the shared module, kept fields after a switch and that the malformed record opens. |
+| MED-02 | Jest. Migrate a seeded library from the previous version, then restore a backup made by that version. | Assert equal rows apart from the new columns, `medium` of `book` and one entry in the migration lists. |
+| MED-03 | Jest. Pass `2` and `5`, `S2E5`, `1:02:33`, `42` and `V` for each medium. | Compare exact strings in Notes, search, essays, links and prompts. |
+| MED-04 | Jest. Move each record through the same statuses. | Assert one finished milestone for each, a count of 1 for the show and 2 for the book. |
+| MED-05 | Jest with a stand-in reply that has a title and no author. Use works from 1997 and 2007. | Assert the match for each rule in order, and no match on title alone. |
+| MED-06 | Jest and Playwright. Seed two works of each medium. | Assert filtered IDs, the address, exported media and one event. |
+| MED-07 | Jest with a stand-in fetch and a recorded synthetic reply. Playwright with a 127.0.0.1 server. | Assert request addresses, spacing, cleaned text, credit, error codes, no request while off and no title in audit or diagnostics. |
+| MED-08 | Evaluation. Record replies for the trial titles and mark the right work for each. | Compare the count with the threshold in Decision 0068. Report every miss. |
+| MED-09 | Jest and Playwright. Offer three synthetic covers and make one time out. | Assert the stored picture and source, one stored file, a 404 for an unlisted cover and a saved work. |
+| MED-10 | Playwright in Chromium with clipboard permission granted and denied. Use synthetic PNG, text and oversized files. | Assert the cleaned bytes, the message for each case, no clipboard read before the press and an unchanged cover after a failure. |
+| MED-11 | Jest for address building. Playwright with a stand-in search page. | Compare exact addresses, refusals, `noopener`, the saved setting and no address in diagnostics. |
+| MED-12 | Jest. Capture the request for each hostile title and answer with synthetic records. | Assert the encoded request, the kept type filter and the mapped form and parent. |
+| MED-13 | Jest. Use files dated 1 February, 1 March and 15 February. | Assert `missing`, `careful` and proposals for each source, with the existing import tests unedited. |
+| MED-14 | Jest and Playwright. Use synthetic files with the confirmed columns. | Assert ratings, dates, counts, tags, distinct works and an empty second proposal. |
+| MED-15 | Jest. Use synthetic files with the confirmed columns, and one row for each odd case. | Assert converted ratings, medium, skipped count, an empty watched date and a valid row beside a broken one. |
+| MED-16 | Jest and Playwright. Seed one work of each medium with a Quote and capture model requests with a stub. | Assert offered prompt keys, labels, the request fields and moons for each medium. |
+
 ## Writing sidebar and word tools
 
 | Case | Test layer and controlled input | Assert in code |

@@ -42,6 +42,8 @@ Expand the library beyond books so one essay can compare a novel, its film adapt
 
 Start by exploring manual entries and links from one essay to several works. Distinguish films and cuts, TV shows and episodes, podcasts and episodes, and games and versions. Try timestamps, scenes, quests and level names as optional citation locations. Preserve the source of each passage. Design medium-specific prompts, worlds and milestones separately. Keep book milestones intact. Imports from other services, downloads and playback need separate decisions.
 
+Movies, TV shows and games have a [plan that is ready to pick up](other-media/README.md). On 2026-12-22 the maintainer chose the same discovery rules as books and one entry for each TV show, and asked for implementation to wait. Podcasts and other media have no plan yet.
+
 ## Later possibilities
 
 Consider optional Fauna evolution in a later release. Explore whether a reader would want to preserve the original form, compare changes or decline them. No timing or trigger is agreed. Phase 1 keeps [unlocked Fauna stable](decisions/0044-living-worlds.md#what-changes-after-discovery) through interactions and planetary changes.

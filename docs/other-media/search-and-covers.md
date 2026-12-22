@@ -1,0 +1,159 @@
+# Search and covers
+
+Readers search one free source for details, then pick a cover or bring one from the web. Adding by hand always works. [Decision 0068](../decisions/0068-media-sources.md) records the choice and its [threat model](../decisions/0068-media-sources.md#threat-model).
+
+## Where details come from
+
+| Medium | Source | Gives | Terms as found in 2026 |
+| --- | --- | --- | --- |
+| Book | [Open Library](https://openlibrary.org/developers/api) | What it gives today | Asks not to serve high-traffic commercial use |
+| TV show | [TVmaze](https://www.tvmaze.com/api) | Summary, genres, network, seasons, status | CC BY-SA with a link back. 20 calls in 10 seconds for each address. |
+| Movie and game | [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | Title, year, director or developer, runtime, platforms, series | Public domain |
+| Movie and game | [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content) | The opening paragraph, as the description | CC BY-SA with a link back |
+
+Read the live terms first and note the date in Decision 0068.
+
+### Sources that were ruled out
+
+| Source | Reason |
+| --- | --- |
+| [TMDB](https://www.themoviedb.org/api-terms-of-use) | Commercial use needs a written agreement. Its terms also reportedly limit how long data is kept and its use with AI, which conflicts with a permanent library, backups and search by meaning. |
+| [OMDb](https://www.omdbapi.com/) | Content is licensed for non-commercial use |
+| [IGDB](https://www.igdb.com/faq) | Needs a Twitch account, and commercial use needs a partnership |
+| RAWG | Needs a key, and its commercial terms conflict between pages |
+| Google image search API | [Closed to new customers and ends on 1 January 2027](https://brave.com/learn/google-api-shutdown/) |
+| [Brave image search API](https://api-dashboard.search.brave.com/terms-of-service) | Paid, and its terms bar storing results |
+| [Apple search API](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/index.html) | Artwork may only promote its store |
+
+## One lookup with several providers
+
+`open-library.ts` already does the hard part. It checks redirects against an exact host list, limits bytes and time, spaces requests, cleans pictures and serves covers only for results it offered. Split it in two commits:
+
+1. Move the shared parts to their own module. Change no behavior. Every LIB-20 to LIB-27 check must pass unedited.
+2. Add a provider with only what differs.
+
+```ts
+interface Provider {
+  name: "openlibrary" | "tvmaze" | "wikidata";
+  media: readonly Medium[];
+  hosts: readonly string[];
+  key: RegExp;
+  spacing: number;
+  search(text: string, page: number): Promise<Found[]>;
+  details(key: string): Promise<FoundDetails>;
+  covers?(key: string): Promise<FoundCover[]>;
+  link(key: string): string;
+}
+```
+
+- Add each address to `Network` in `src/server/platform/network.ts`. The test profile uses a local stand-in, as it does now.
+- Keep a separate queue and offered list for each provider, so a slow one cannot block another.
+- Turn a provider off from its own setting, or one setting for all lookups. `forgetLookups` must clear every provider.
+- Name the source beside results and on the details page, with a link.
+- Remove markup from TVmaze summaries, which arrive as HTML.
+- Escape Wikidata search operators in what the reader typed.
+- Send a general application name in the request header. Never send a reader's details.
+
+### Share-alike text
+
+Descriptions from TVmaze and Wikipedia are CC BY-SA. Store the source name and link with the description, apart from the reader's writing. When a reader edits it, keep the credit. Name the source wherever an export contains the text. Decide what a public essay may include before [public sharing](../test-suites/08-public-sharing.md) exists.
+
+## Trial before building movie and game search
+
+Wikidata was not made for picking a movie from a list. Test it with 20 movies and 20 games before writing the provider. Include:
+
+- remakes with one title, such as *Funny Games* from 1997 and 2007
+- a film named after its book, such as *Dune*
+- titles that are common words, such as *Her* or *It*
+- titles with numbers or other scripts, such as *8½* or *千と千尋の神隠し*
+- a game with ports, a remake and a remaster
+- an expansion and a bundle
+- a release from the last three months
+
+Go ahead if the right work is in the first 12 results for at least 18 of each 20, with a year and creator. This threshold is a proposal. If it fails, leave movies and games to manual entry and imports, and return to the maintainer with the results.
+
+`wbsearchentities` searches text but cannot filter by type. `haswbstatement` filters by type in the ordinary search. Try both. The type numbers for films (`Q11424`) and video games (`Q7889`) still need checking against Wikidata.
+
+## Choosing a cover
+
+The same picker appears in two places:
+
+- **Add to library**, as soon as the reader picks a search result.
+- **Book details** on the work's page, behind **Change cover**.
+
+```text
+Cover
+6 covers from Open Library
+
+[cover] [cover] [cover] [cover] [cover] [cover] [its planet]
+
+( Search the web )  [ Paste cover ]   Search with [ Google v ]
+Right-click a picture there, choose Copy image, then press Paste cover.
+```
+
+| Medium | Covers the app can offer |
+| --- | --- |
+| Book | Covers of the work's editions from Open Library |
+| TV show | TVmaze posters, once it confirms readers may save copies. Its staff [prefer links to copies](https://www.tvmaze.com/threads/6552/using-posters-and-data-from-tvmaze-api-on-a-commercial-website). |
+| Movie | Usually none. [Most posters are not free to use](https://commons.wikimedia.org/wiki/Category:Film_posters). |
+| Game | Usually none |
+
+### Behavior
+
+- Show up to 12 covers, then **Show more**. Load small versions first, as they come into view.
+- The server fetches, checks and cleans every offered picture. The page never loads one from another site.
+- Only a picture the server offered can be saved by its number. There is no box for an image address, because fetching any address a reader types would let them reach the server's own network.
+- A failed or slow source never stops the reader from saving the work.
+- A reader can use the work's planet in place of a cover.
+- Choosing a cover on the details page saves it and replaces the old one. Closing the picker changes nothing.
+- Record a cover's source. Uploads and pastes are `uploaded`.
+- Keep covers out of public essays and shared images.
+
+### Bringing a cover from the web
+
+1. **Search the web** opens the reader's search engine in a small window beside the app. The search holds the title, year and a word for the medium, such as "movie poster".
+2. The reader copies a picture there.
+3. **Paste cover** reads it, shrinks it and saves it.
+
+```text
++-- Essaynauts -----------------+
+| Dune                +-- Image search ---------+
+| Movie, 2021         | Dune 2021 movie poster  |
+|                     | [ ] [ ] [ ]             |
+| Cover  [planet]     | [ ] [ ] [ Copy image ]  |
+| (Search) [Paste]    +-------------------------+
++-------------------------------+
+```
+
+A frame inside the app cannot do this. [Google refuses to load in one](https://bugzilla.mozilla.org/show_bug.cgi?id=1624914), and a page cannot see what a reader clicks in a frame from another site. Do not relay search pages through the server.
+
+- Offer Google, Bing, DuckDuckGo, Brave and a custom address. A custom address must start with `https://` and contain `%s` where the words go. Encode the words. Check each built-in address by hand, because they were not opened during research.
+- Remember the choice as a reader setting. Leave the custom address out of diagnostics.
+- Open the window with `noopener`. A browser may still open a tab.
+- Accept Ctrl+V or Cmd+V anywhere in the picker, a dropped picture and an uploaded file. Phones will mostly use upload.
+- If the browser refuses clipboard access, say to press Ctrl+V or Cmd+V. If the clipboard holds no picture, say to choose **Copy image**.
+- Reuse `saveCover` and `cleanImage`. `CoverField` already handles paste and upload on the details page. The add form has no book yet, so hold the picture until the work is saved.
+
+A test page in Chromium confirmed three steps. A site with Google's kind of block would not load in a frame, a side window opened, and one press of a button read a copied PNG. Firefox, Safari and the real search sites were not tried.
+
+### In the Windows app
+
+The app needs no extra browser. It uses the WebView2 engine that Windows keeps up to date.
+
+- `Window.cs` sends outside links to the default browser, so **Search the web** opens an ordinary tab. Start with that.
+- `Window.cs` denies every permission request, so **Paste cover** will fail. Allow reading the clipboard only for the app's own address and only after a click, and keep denying everything else. Ctrl+V should work without this, but nobody has tried it.
+- A search window inside the Windows app is possible later. It would bring outside pages into the application and needs its own security review.
+
+### Is it legal?
+
+This is a summary for engineers, not legal advice.
+
+- Most covers and posters are copyrighted. Finding one gives no right to use it, whoever picks it.
+- In the United States, a service that stores what users upload can be [protected if it meets several conditions](https://www.copyright.gov/512/). They include registering an agent, removing reported material and acting on repeat infringement. Pictures the service chooses itself may not be covered.
+- Before a hosted release, add a way to report and remove a cover, and have a lawyer review it. [Decision 0029](../decisions/0029-copyright.md) covers quotations.
+
+## If the app becomes hosted
+
+- All readers would share a few server addresses, and so share each provider's limit. Add a shared cache and a queue first.
+- A shared cache must hold provider data only, never a reader's edits.
+- Agree terms with Open Library and TVmaze.

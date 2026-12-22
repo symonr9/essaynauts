@@ -72,6 +72,10 @@ No. Only the world under your pointer or keyboard focus drifts, and a creature i
 
 Yes, if one offers something the other needs, such as shelter or light. The tier makes no difference. Both entries tell the same story, and each still makes sense alone. [Decision 0056](../decisions/0056-drawn-worlds.md#discoveries) describes the rule.
 
+### Can I add movies, TV shows and games?
+
+Not yet. The library holds books. The [plan](../other-media/README.md) gives other media the same ratings, notes, essays and discoveries, with one entry for each TV show. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) are proposals. The planned checks are MED-01 to MED-16.
+
 ### Must a writing prompt be a question?
 
 No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” The next prompt asks for a different kind of thinking from the last few. [Decision 0055](../decisions/0055-prompts-and-challenges.md) explains the choice and [PRM-04](../test-suites/04-reading-prompts.md) checks it.
