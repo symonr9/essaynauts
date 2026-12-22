@@ -7,6 +7,7 @@ import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import {
   type Answer,
+  type AskInput,
   bookResearch,
   type BookResearch,
   type GroundedAnswer,
@@ -55,9 +56,9 @@ const RULES = `Use only what the passages say. Do not add facts, quotations or p
 
 const ASK_SYSTEM = `You help a reader find what their own notes and quotations say. ${EVIDENCE}
 
-Answer the reader's "question" in one to five points. Each point is one or two sentences and rests on one to four passages, named in evidenceRefs. ${RULES}
+The reader sees the passages themselves below your words, so be brief. In one to three points, say what the passages add up to about the reader's "question", which can also be a few words or an idea. Each point is one sentence and rests on one to four passages, named in evidenceRefs. Say how passages connect or disagree instead of retelling each one. ${RULES}
 
-Point out where passages disagree. If the passages answer only part of the question, say in "missing" what they leave open, in one sentence. If they do not answer it at all, return no points and say so in "missing". Otherwise "missing" is null.`;
+If the passages answer only part of the question, say in "missing" what they leave open, in one sentence. If they do not bear on it at all, return no points and say so in "missing". Otherwise "missing" is null.`;
 
 const QUESTION_SYSTEM = `You help a reader test their own thinking. ${EVIDENCE} The "claim" is something the reader wrote or chose.
 
@@ -135,8 +136,10 @@ async function run<T, R>(
 
 /** The whole reply must be one JSON value of the expected shape. */
 function parse<T>(reply: string, schema: z.ZodType<T>): T | null {
+  // Some models put the whole value in a code fence. Words outside it are still refused.
+  const value = /^\s*```(?:json)?\s*\n([^]*?)\n\s*```\s*$/.exec(reply)?.[1] ?? reply;
   try {
-    const result = schema.safeParse(JSON.parse(reply));
+    const result = schema.safeParse(JSON.parse(value));
     return result.success ? result.data : null;
   } catch {
     return null;
@@ -289,14 +292,14 @@ function ground(answer: GroundedAnswer, hits: Hit[], question: string): Answer["
 
 export async function askLibrary(
   app: App,
-  { question, book }: { question: string; book: string | null },
+  { question, book, style, place }: AskInput,
   request: Request,
 ): Promise<Answer> {
   const consent = consentOf(app);
   const hits = await gather(app, consent.settings, {
     text: question,
-    style: "balanced",
-    place: "",
+    style,
+    place,
     book,
     essay: null,
   });
@@ -304,7 +307,9 @@ export async function askLibrary(
     // With nothing to go on, nothing is sent.
     return {
       points: [],
-      missing: "Nothing in your library matches this yet.",
+      missing: consent.settings.anecdotes
+        ? "Nothing you saved bears on this yet."
+        : "Nothing here can be summarized. Anecdotes stay out until you allow them in Settings.",
       passages: [],
       by: "",
       usage: null,

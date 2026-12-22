@@ -36,6 +36,10 @@ class Providers {
           ),
         );
       }
+      if (path === "/api/balance") {
+        response.writeHead(request.headers.authorization === `Bearer ${KEY}` ? 200 : 401);
+        return void response.end("{}");
+      }
       if (path === "/api/tags")
         return void response.end(JSON.stringify({ models: [{ name: "small:latest" }] }));
       if (this.held) return;
@@ -125,7 +129,7 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await page.setViewportSize({ width: 1280, height: 720 });
   await box(page).fill("mercy punishment");
   await box(page).press("Enter");
-  const results = page.getByRole("list", { name: "Results" });
+  const results = page.getByRole("region", { name: "Results" });
   await expect(results.getByRole("article")).toHaveCount(1);
   await expect(results).toContainText("Your thoughts");
   await results.getByText("Why this match?").click();
@@ -172,13 +176,23 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
     missing: null,
   };
   await page.goto(`${server.url}/search`);
-  await box(page).fill("What does the bishop do about the candlesticks?");
-  await page.getByRole("button", { name: "Ask" }).click();
-  const answer = page.getByRole("region", { name: "Answer" });
+  await box(page).fill("What answers a theft with mercy?");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  const answer = page.getByRole("region", { name: "Summary" });
   await expect(answer).toContainText("He gives the thief “your candlesticks”.");
   await expect(answer).toContainText("Written by Claude Opus 5.5");
+  // The passages stay where the search put them. A number leads from the summary to its passage.
+  const results = page.getByRole("region", { name: "Results" });
+  await expect(answer.getByRole("article")).toHaveCount(0);
   await answer.getByRole("link", { name: "Source 1" }).click();
-  await expect(answer.locator("#source-1")).toContainText("Victor Hugo, Les Misérables");
+  await expect(results.locator("#source-1")).toContainText("Victor Hugo, Les Misérables");
+  await expect(results.locator("#source-1")).toBeFocused();
+  // Where the results show another part of the same Note, the summary shows the part it rests on.
+  await box(page).fill("What does the bishop do about the candlesticks?");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(answer.locator("#source-1")).toContainText("mercy instead of punishment");
+  await expect(results).toContainText("here are your candlesticks");
+  await expect(page.locator("#source-1")).toHaveCount(1);
   const { body } = providers.asked.at(-1)!;
   expect(body).toContain("candlesticks");
   expect(body).not.toContain("garden");
@@ -186,23 +200,72 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   expect(server.output).not.toContain(KEY);
 
   providers.reply = { points: [{ text: "Yes.", evidenceRefs: ["source_7"] }], missing: null };
-  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByRole("button", { name: "Summarize" }).click();
   await expect(problem(page)).toContainText("did not rest on your passages");
+  // The passages need no summary.
+  await expect(results.getByRole("article")).toHaveCount(1);
+});
+
+test("SEARCH-03 groups passages by whose words they are, with no model", async ({
+  page,
+  server,
+  providers,
+}) => {
+  const { book } = await library(server, page);
+  await add(server, page, "/notes", { kind: "thought", text: "Mercy is a habit." });
+  await add(server, page, "/notes", { kind: "quote", text: "Mercy, said the bishop.", bookId: book.id });
+  await add(server, page, "/essays", { title: "On mercy" });
+  await page.goto(`${server.url}/search`);
+  await expect(page.getByRole("link", { name: "Set up summaries" })).toBeVisible();
+  await box(page).fill("mercy resentment");
+  await box(page).press("Enter");
+  const results = page.getByRole("region", { name: "Results" });
+  await expect(results.getByRole("list", { name: "From your books" })).toContainText("said the bishop");
+  const own = results.getByRole("list", { name: "What you thought" });
+  await expect(own).toContainText("Mercy is a habit.");
+  await expect(own).toContainText("mercy instead of punishment");
+  await expect(results.getByRole("list", { name: "From your essays" })).toContainText("On mercy");
+  await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Look in" }).selectOption("essay");
+  await expect(results.getByRole("article")).toHaveCount(1);
+  await expect(own).toHaveCount(0);
+  expect(providers.asked).toEqual([]);
+});
+
+test("ASK-02 sets up Ollama Cloud with a key and a model", async ({ page, server, providers }) => {
+  await library(server, page);
+  await page.goto(`${server.url}/settings`);
+  await page.getByRole("radio", { name: /^Ollama Cloud/ }).check();
+  await page.getByRole("textbox", { name: "Ollama API key" }).fill(KEY);
+  await page.getByRole("button", { name: "Save the key" }).click();
+  await expect(page.getByText("Key saved. Now choose a model.")).toBeVisible();
+  await page.getByRole("combobox", { name: "Ollama Cloud model" }).selectOption("small:latest");
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText(KEY);
+  providers.reply = { points: [{ text: "He gives.", evidenceRefs: ["source_1"] }], missing: null };
+  await page.goto(`${server.url}/search`);
+  await box(page).fill("candlesticks");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(page.getByRole("region", { name: "Summary" })).toContainText("Ollama Cloud, small:latest");
+  expect(providers.asked.at(-1)!.key).toBe(`Bearer ${KEY}`);
+  expect(server.output).not.toContain(KEY);
 });
 
 test("ASK-01 can stop Ollama and still search", async ({ page, server, providers }) => {
   await library(server, page);
   await page.goto(`${server.url}/settings`);
-  await page.getByRole("radio", { name: /^Ollama/ }).check();
+  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.")).toBeVisible();
   providers.held = true;
   await page.goto(`${server.url}/search`);
   await box(page).fill("candlesticks");
-  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Stop" }).click();
-  await box(page).press("Enter");
-  await expect(page.getByRole("list", { name: "Results" }).getByRole("article")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
 });
 
 test("GROUND-01 sets a claim beside saved passages and asks a question that rests on them", async ({
@@ -216,7 +279,7 @@ test("GROUND-01 sets a claim beside saved passages and asks a question that rest
     text: "A theft always deserves punishment and never mercy.",
   });
   await page.goto(`${server.url}/settings`);
-  await page.getByRole("radio", { name: /^Ollama/ }).check();
+  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto(`${server.url}/notes/${claim.id}`);
@@ -270,5 +333,5 @@ test("NET-SEARCH the download says what went wrong, or finds by meaning when it 
   await page.goto(`${server.url}/search`);
   await box(page).fill("forgiving a thief");
   await box(page).press("Enter");
-  await expect(page.getByRole("list", { name: "Results" })).toContainText("candlesticks");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("candlesticks");
 });

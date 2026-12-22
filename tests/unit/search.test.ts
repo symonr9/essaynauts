@@ -6,7 +6,7 @@ import { Embedder, type ModelFile } from "@/features/search/server/embedder";
 import { finderOf } from "@/features/search/server/finder";
 import { likeness, passagesOf, scoreOf, termsOf, WEIGHTS } from "@/features/search/shared/ranking";
 import type { Found, SearchInput, SearchReply } from "@/features/search/shared/search";
-import { explain } from "@/features/search/shared/search";
+import { explain, grouped } from "@/features/search/shared/search";
 import cases from "../fixtures/search/cases.json";
 import { RecordedEmbedder } from "./support/embedder";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
@@ -60,6 +60,24 @@ describe("SEARCH-01 finding words", () => {
     expect(await texts({ text: "Vale", place: "quote" })).toEqual([
       "The lantern burned all night at the gate.",
     ]);
+  });
+
+  it("SEARCH-03 groups results by whose words they are and names words that nothing holds", async () => {
+    const book = await ok("POST", "/books", { title: "The Lantern", author: "A. Vale" });
+    await quote("A lantern burned.", { bookId: book.id });
+    await quote("Here is a door.", { commentary: "Like the lantern." });
+    await thought("Lantern light is patient.");
+    await ok("POST", "/essays", { title: "On the lantern" });
+    const { results, unmatched } = await search({ text: "What about a lantern and photosynthesis?" });
+    expect(unmatched).toEqual(["photosynthesis"]);
+    const groups = grouped(results);
+    expect(groups.map(({ label, results }) => [label, results.length]).sort()).toEqual([
+      ["From your books", 2],
+      ["From your essays", 1],
+      ["What you thought", 2],
+    ]);
+    expect(groups[0]!.results[0]).toBe(results[0]);
+    expect((await search({ text: "vale", style: "exact" })).unmatched).toEqual([]);
   });
 
   it("follows edits, Trash and deletion, and leaves no removed words in its file", async () => {

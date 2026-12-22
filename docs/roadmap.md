@@ -30,7 +30,7 @@ These are built on `feat/phase-2` and wait for release checks in the installed a
 - [Download an essay for Word or to print](decisions/0061-essay-files.md).
 - Step-by-step guides inside each help topic.
 - [Search the whole library by words and meaning](decisions/0065-library-search.md).
-- [Ask questions of your own passages with Claude or Ollama](decisions/0066-grounded-answers.md).
+- [Summarize your own passages with Claude, Ollama Cloud or Ollama](decisions/0066-grounded-answers.md).
 
 ## Phase 2 discoveries
 

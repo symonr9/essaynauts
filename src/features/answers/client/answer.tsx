@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FoundCard } from "@/features/search/client/found";
+import { Numbered } from "@/features/search/client/found";
 import type { Found } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
@@ -52,11 +52,19 @@ interface AnswerViewProps {
   error: string | null;
   answer: Answer | null;
   by: string;
+  /** The passages that the page already shows, by id. Null while it is still looking for them. */
+  shown: Set<string> | null;
   onStop: () => void;
 }
 
+/** The number of each passage that a point rests on, by the id of the passage. */
+export const numbersOf = (answer: Answer | null): Map<string, number> =>
+  new Map(
+    answer?.points.flatMap(({ sources }) => sources.map((at) => [answer.passages[at]!.id, at + 1] as const)),
+  );
+
 /** Shows what a model wrote apart from what the reader saved, with a way to check every point. */
-export function AnswerView({ busy, error, answer, by, onStop }: AnswerViewProps) {
+export function AnswerView({ busy, error, answer, by, shown, onStop }: AnswerViewProps) {
   return (
     <div aria-live="polite" className="stack">
       {busy && (
@@ -69,17 +77,20 @@ export function AnswerView({ busy, error, answer, by, onStop }: AnswerViewProps)
         </div>
       )}
       {error && <Message tone="bad">{error}</Message>}
-      {answer && <Written answer={answer} />}
+      {answer && <Written answer={answer} shown={shown} />}
     </div>
   );
 }
 
-function Written({ answer }: { answer: Answer }) {
+function Written({ answer, shown }: { answer: Answer; shown: Set<string> | null }) {
   const { points, missing, passages, by, usage } = answer;
-  const used = [...new Set(points.flatMap((point) => point.sources))].sort((one, other) => one - other);
-  const others = passages.filter((_, at) => !used.includes(at));
+  const numbers = numbersOf(answer);
+  // A passage that the results already show stays there, with its number.
+  const rest = shown ? passages.filter(({ id }) => !shown.has(id)) : [];
+  const used = rest.filter(({ id }) => numbers.has(id));
+  const others = rest.filter(({ id }) => !numbers.has(id));
   return (
-    <section className="panel stack" aria-label="Answer">
+    <section className="panel stack" aria-label="Summary">
       {by && (
         <p className="small quiet">
           Written by {by} from {passages.length} {passages.length === 1 ? "passage" : "passages"} you saved
@@ -101,29 +112,24 @@ function Written({ answer }: { answer: Answer }) {
         </ul>
       )}
       {missing && <p className={points.length ? "small quiet" : undefined}>{missing}</p>}
-      {used.length > 0 && <Sources passages={passages} shown={used} />}
+      {used.length > 0 && <Sources passages={used} numbers={numbers} />}
       {others.length > 0 && (
         <details>
           <summary>
             {others.length} other {others.length === 1 ? "passage" : "passages"} it read
           </summary>
-          <Sources
-            passages={passages}
-            shown={passages.map((_, at) => at).filter((at) => !used.includes(at))}
-          />
+          <Sources passages={others} numbers={numbers} />
         </details>
       )}
     </section>
   );
 }
 
-function Sources({ passages, shown }: { passages: Found[]; shown: number[] }) {
+function Sources({ passages, numbers }: { passages: Found[]; numbers: Map<string, number> }) {
   return (
     <ul className="stack-tight" aria-label="Sources">
-      {shown.map((at) => (
-        <li key={at} id={`source-${at + 1}`} tabIndex={-1} className="focus-target">
-          <FoundCard found={passages[at]!} number={at + 1} />
-        </li>
+      {passages.map((found) => (
+        <Numbered key={found.id} found={found} number={numbers.get(found.id)} />
       ))}
     </ul>
   );

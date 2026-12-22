@@ -86,6 +86,7 @@ When a limit or policy is open, use explicit test configuration where the produc
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
 | SEARCH-01 | Jest over a temporary library, and Playwright. | Assert the matching passage of every record kind, no trace of a deleted marker in the index file, a rebuilt index and results kept after Back. |
+| SEARCH-03 | Jest over a temporary library, and Playwright. | Assert the count in each group, the order of groups, the unmatched words and that no request leaves. |
 | SEARCH-02 | Jest with recorded vectors for two sets of labeled queries, one of single lines and one of an ordinary library. | Assert the recorded counts of right answers first and in five for each set, at most one stray result in the first set and no vectors after removal. |
 | NET-SEARCH | Jest with a scripted fetch, and Playwright against a stand-in. | Assert the allowed hosts, size and hash checks, the removed partial file, and no request before the button is pressed. |
 | RANK-01 | Unit. Use the Les Misérables example, a tie and zero remaining weight. | Check 58 points, a highlight that does not pass a better match, stable ID order, renormalization, keyword fallback and the limit after grouping. |
@@ -106,7 +107,7 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
-| ASK-01 | Jest and Playwright. Capture requests to stand-ins and return valid, malformed, declined and late replies. | Assert the exact passages sent, refusal of unknown names and false quotations, one request at a time, and no answer after an edit or a changed setting. |
+| ASK-01 | Jest and Playwright. Capture requests to stand-ins and return valid, malformed, declined and late replies. | Assert the exact passages sent, refusal of unknown names and false quotations, one request at a time, and no answer after an edit or a changed setting. For Ollama Cloud, assert its address, its key and no schema field. |
 | ASK-02 | Jest and Playwright. Search the log, audit rows, backup and replies for the key and a marker. | Assert that neither appears and that each outcome is recorded. |
 | ASK-03 | Jest. Ask 14 labeled questions of an invented library and read what a stand-in receives. | Assert the recorded count of questions whose evidence is complete, at most ten passages, three parts of one Note, one place for a Quote with its thoughts, a named book first and no Anecdote. |
 | JSON-01 | Unit. Mutate keys, lengths, types, duplicate references and schema versions. | Valid fixtures pass. Reject fenced prose, extra fields, duplicate keys and a fifth reference. |

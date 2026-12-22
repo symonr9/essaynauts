@@ -17,7 +17,7 @@ const SECTIONS = [
   ["appearance", "Appearance"],
   ["completion", "Essays"],
   ["worlds", "Worlds"],
-  ["answers", "Search and answers"],
+  ["answers", "Search and summaries"],
   ["book-search", "Book search"],
   ["backup", "Backup"],
   ["export-writing", "Your files"],
@@ -148,7 +148,7 @@ export function SettingsPage() {
       <Fold panel id="worlds" title="Planets, Flora and Fauna">
         <WorldTuner />
       </Fold>
-      <Fold panel id="answers" title="Search and answers">
+      <Fold panel id="answers" title="Search and summaries">
         <MeaningSetup />
         <AnswerSetup />
       </Fold>

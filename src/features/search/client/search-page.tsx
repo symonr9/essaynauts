@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
-import { AnswerView, isReady, nameOf, useAnswers, useAsking } from "@/features/answers/client/answer";
+import {
+  AnswerView,
+  isReady,
+  nameOf,
+  numbersOf,
+  useAnswers,
+  useAsking,
+} from "@/features/answers/client/answer";
 import type { Answer } from "@/features/answers/shared/answers";
 import { PageHeader } from "@/features/help/client/page-header";
 import { api, messageOf } from "@/ui/api";
@@ -20,7 +27,7 @@ import {
   type SearchStyle,
   STYLES,
 } from "../shared/search";
-import { FoundList } from "./found";
+import { FoundGroups } from "./found";
 
 const STYLE_ICONS = { balanced: "adjust", exact: "a-z", themes: "worlds" } as const;
 const STYLE_OPTIONS = STYLES.map(({ value, label }) => ({
@@ -93,18 +100,20 @@ export function SearchPage() {
     keepAnswer(null);
     await look({ text: wanted, style, place, ...next });
   };
-  const ask = async () => {
+  /** The passages show at once, whether or not a summary of them follows. */
+  const summarize = async () => {
     if (!wanted) return void box.current?.focus();
-    running.current?.abort();
-    setSearching(false);
-    setReply(null);
-    setAsked(null);
-    setError(null);
+    asking.stop();
     keepAnswer(null);
     setChecked(true);
-    const answer = await asking.ask("/answers/ask", { question: wanted });
+    const isShown = reply && asked?.text === wanted && asked.style === style && asked.place === place;
+    if (!isShown) void look({ text: wanted, style, place });
+    const answer = await asking.ask("/answers/ask", { question: wanted, style, place });
     if (answer) keepAnswer(answer);
   };
+  const written = checked ? kept : null;
+  // With no result at all, the page already says so.
+  const summary = written?.passages.length || reply?.results.length ? written : null;
   const canAsk = isReady(settings);
   return (
     <>
@@ -142,12 +151,12 @@ export function SearchPage() {
           </Button>
           {canAsk && (
             <Button
-              icon="challenge"
+              icon="list"
               busy={asking.busy}
-              data-tip={`${nameOf(settings)} answers from the passages you saved`}
-              onClick={() => void ask()}
+              data-tip={`${nameOf(settings)} says what the passages add up to`}
+              onClick={() => void summarize()}
             >
-              Ask
+              Summarize
             </Button>
           )}
           <span className="row search-options">
@@ -182,7 +191,8 @@ export function SearchPage() {
       <AnswerView
         busy={asking.busy}
         error={asking.error}
-        answer={checked ? kept : null}
+        answer={summary}
+        shown={searching ? null : new Set(reply?.results.map(({ id }) => id))}
         by={nameOf(settings)}
         onStop={() => {
           asking.stop();
@@ -202,7 +212,7 @@ export function SearchPage() {
           onClickCapture={() => setHeight(results.current?.offsetHeight ?? 0)}
         >
           {reply.results.length ? (
-            <FoundList results={reply.results} label="Results" />
+            <FoundGroups results={reply.results} numbers={numbersOf(summary)} />
           ) : (
             <p className="empty quiet">
               {style === "exact"
@@ -210,16 +220,24 @@ export function SearchPage() {
                 : "Nothing you saved matches that. Try other words."}
             </p>
           )}
+          <Unmatched words={reply.unmatched} />
           <Reach status={reply.status} byMeaning={reply.byMeaning} style={style} />
         </div>
       )}
       {!reply && !kept && !asking.busy && !canAsk && settings && (
         <p className="small quiet">
-          <Link href="/settings#answers">Set up answers</Link> to ask questions here.
+          <Link href="/settings#answers">Set up summaries</Link> to read what your passages add up to.
         </p>
       )}
     </>
   );
+}
+
+/** A word that nothing holds is worth knowing, because the results rest on the other words. */
+function Unmatched({ words }: { words: string[] }) {
+  if (!words.length) return null;
+  const list = new Intl.ListFormat("en", { type: "disjunction" }).format(words.map((word) => `“${word}”`));
+  return <p className="small quiet">Nothing you saved contains {list}.</p>;
 }
 
 /** Say when meaning was not compared, or not yet for everything, so an empty list is never misread. */

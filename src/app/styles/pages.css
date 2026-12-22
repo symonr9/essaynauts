@@ -276,6 +276,9 @@
       border-color: var(--accent);
     }
   }
+  .found-group {
+    font-size: var(--text-body);
+  }
   .found-quote {
     padding-inline-start: var(--gap-3);
     border-inline-start: 3px solid var(--line);
