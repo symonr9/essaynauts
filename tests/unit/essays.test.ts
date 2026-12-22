@@ -456,12 +456,15 @@ describe("TRASH-01 and TRASH-02", () => {
     const first = (await empty()).body;
     expect(first).toMatchObject({ left: 5, creatures: expect.any(Array), pendingImages: 0 });
     expect(first.removed).toHaveLength(100);
-    expect((await empty()).body).toMatchObject({ left: 0 });
+    const second = (await empty()).body;
+    expect(second).toMatchObject({ left: 0 });
     expect((await browse("GET", "/essays?view=trash")).body.essays).toMatchObject([{ id: later.id }]);
     expect((await open(untouched.id)).id).toBe(untouched.id);
     // The creature the reader kept stays without its essay. The other goes.
-    expect(first.creatures).toContain(droppedCreature);
-    expect(first.creatures).not.toContain(keptCreature);
+    // All went to Trash at one moment, so either batch may hold them.
+    const creatures = [...first.creatures, ...second.creatures];
+    expect(creatures).toContain(droppedCreature);
+    expect(creatures).not.toContain(keptCreature);
     const left = app.db.select().from(creature).all();
     expect(left.filter((row) => row.essayId === null).map((row) => row.id)).toEqual([keptCreature]);
     expect(left.map((row) => row.id)).not.toContain(droppedCreature);
