@@ -892,6 +892,14 @@
     border: 2px dashed #77738f;
     border-radius: 50%;
   }
+  /* A picture takes the same room as the empty place it fills, so nothing below it moves. */
+  .art-missing {
+    display: block;
+  }
+  /* A picture can arrive during a press. Browsers drop the click when the pressed element is gone, so the link takes it. */
+  a :is(.art, .art-missing) {
+    pointer-events: none;
+  }
   /* The same plain shade for every essay. It must hint at nothing. */
   .art-unshaped {
     display: inline-block;
