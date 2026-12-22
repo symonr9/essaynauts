@@ -22,6 +22,7 @@ beforeEach(() => {
     ...app.network,
     claude: "https://api.anthropic.com",
     ollama: "http://127.0.0.1:11434",
+    ollamaCloud: "https://ollama.com",
     fetch: async (input, init = {}) => {
       if (String(input).endsWith("/api/tags")) return json({ models });
       const body = init.body ? JSON.parse(String(init.body)) : {};
@@ -56,11 +57,17 @@ const ollamaSays = (value: unknown) => json({ message: { content: JSON.stringify
 
 async function withClaude() {
   reply = () => json({ data: [], has_more: false });
-  await ok("PUT", "/answers/key", { key: KEY });
+  await ok("PUT", "/answers/keys/claude", { key: KEY });
   sent = [];
 }
 async function withOllama() {
   await ok("PATCH", "/answers", { provider: "ollama", ollamaModel: "small:latest" });
+}
+async function withOllamaCloud() {
+  reply = () => json({ included: {} });
+  await ok("PUT", "/answers/keys/ollama-cloud", { key: KEY });
+  await ok("PATCH", "/answers", { ollamaCloudModel: "large" });
+  sent = [];
 }
 const note = (kind: string, text: string, more: object = {}) => ok("POST", "/notes", { kind, text, ...more });
 const ask = (question: string) => browse("POST", "/answers/ask", { question });
@@ -190,6 +197,96 @@ describe("ASK-01 answers that rest on saved passages", () => {
     models = [{ name: "small:latest", remote_host: "https://ollama.com:443" }];
     expect((await ask("What is bread?")).body.error.code).toBe("ollama_model");
     expect(sent).toEqual([]);
+  });
+
+  describe("with Ollama Cloud", () => {
+    const answer = { points: [point("Patience.", "source_1")], missing: null };
+
+    it("sends the key and the passages to its fixed address, with the shape in words", async () => {
+      await withOllamaCloud();
+      await note("thought", "Bread is patience.");
+      reply = () => ollamaSays(answer);
+      expect(await ok("POST", "/answers/ask", { question: "What is bread?" })).toMatchObject({
+        points: [{ text: "Patience." }],
+        by: "Ollama Cloud, large",
+      });
+      expect(sent).toHaveLength(1);
+      const [{ url, init, body }] = sent as [(typeof sent)[0]];
+      expect([url, init.redirect]).toEqual(["https://ollama.com/api/chat", "error"]);
+      expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${KEY}`);
+      // Its models cannot be held to a schema, so they are told about it instead.
+      expect(body).not.toHaveProperty("format");
+      expect((body.messages as { content: string }[])[0]!.content).toContain('"evidenceRefs"');
+    });
+
+    it("reads a reply in one code fence and still refuses words around it", async () => {
+      await withOllamaCloud();
+      await note("thought", "Bread is patience.");
+      const fenced = `\`\`\`json\n${JSON.stringify(answer)}\n\`\`\``;
+      reply = () => json({ message: { content: fenced } });
+      expect((await ask("What is bread?")).status).toBe(200);
+      reply = () => json({ message: { content: `Here it is:\n${fenced}` } });
+      expect((await ask("What is bread?")).body.error.code).toBe("answer_unusable");
+    });
+
+    it("never sends its key to Ollama on this computer", async () => {
+      await withOllamaCloud();
+      await note("thought", "Bread is patience.");
+      await withOllama();
+      reply = () => ollamaSays(answer);
+      await ok("POST", "/answers/ask", { question: "What is bread?" });
+      expect(sent[0]!.url).toBe("http://127.0.0.1:11434/api/chat");
+      expect(new Headers(sent[0]!.init.headers).has("authorization")).toBe(false);
+    });
+
+    it.each([
+      [401, "ollama_key"],
+      [403, "ollama_key"],
+      [402, "ollama_limit"],
+      [429, "ollama_limit"],
+      [404, "ollama_model"],
+      [500, "ollama_failed"],
+    ])("says what a %i means without repeating the reply", async (status, code) => {
+      await withOllamaCloud();
+      await note("thought", "Bread is patience.");
+      reply = () => json({ error: "secret detail" }, status);
+      const failed = await ask("What is bread?");
+      expect(failed.body.error.code).toBe(code);
+      expect(failed.text).not.toContain("secret detail");
+    });
+
+    it("keeps a key only after it is accepted, and removes each key alone", async () => {
+      reply = () => json({ error: "unauthorized" }, 401);
+      const refused = await browse("PUT", "/answers/keys/ollama-cloud", { key: KEY });
+      expect(refused.body.error.code).toBe("ollama_key");
+      expect(await ok("GET", "/answers")).toMatchObject({ provider: "off", hasOllamaKey: false });
+      await withClaude();
+      await withOllamaCloud();
+      const settings = await ok("GET", "/answers");
+      expect(settings).toMatchObject({ provider: "ollama-cloud", hasKey: true, hasOllamaKey: true });
+      expect(JSON.stringify(settings)).not.toContain(KEY);
+      expect(await ok("DELETE", "/answers/keys/ollama-cloud")).toMatchObject({
+        provider: "off",
+        hasKey: true,
+        hasOllamaKey: false,
+      });
+      expect((await browse("PUT", "/answers/keys/other", { key: KEY })).status).toBe(404);
+    });
+
+    it("lists the models it offers", async () => {
+      await withOllamaCloud();
+      models = [{ name: "large" }, { name: "huge:1t" }];
+      expect(await ok("GET", "/answers/ollama-cloud")).toEqual({ models: ["huge:1t", "large"] });
+    });
+  });
+
+  it("reads only where the reader was looking", async () => {
+    await withOllama();
+    await note("quote", "Bread is broken.");
+    await note("thought", "Bread is patience.");
+    reply = () => ollamaSays({ points: [], missing: "They do not say." });
+    const { passages } = await ok("POST", "/answers/ask", { question: "bread", place: "quote" });
+    expect(passages).toMatchObject([{ text: "Bread is broken." }]);
   });
 
   it("reads an Ollama answer that comes in pieces", async () => {
@@ -435,7 +532,7 @@ describe("BW-30 research for a world", () => {
 describe("ASK-02 the key and the record of requests", () => {
   it("keeps a key only after Claude accepts it, and never gives it back", async () => {
     reply = () => json({ type: "error", error: { type: "authentication_error", message: "no" } }, 401);
-    expect((await browse("PUT", "/answers/key", { key: KEY })).body.error.code).toBe("claude_key");
+    expect((await browse("PUT", "/answers/keys/claude", { key: KEY })).body.error.code).toBe("claude_key");
     expect(await ok("GET", "/answers")).toMatchObject({ provider: "off", hasKey: false });
     await withClaude();
     const settings = await browse("GET", "/answers");
@@ -444,7 +541,7 @@ describe("ASK-02 the key and the record of requests", () => {
     expect(app.library.sqlite.serialize().includes(KEY)).toBe(false);
     const file = path.join(app.root, "search", "answers.json");
     expect(fs.readFileSync(file, "utf8")).toContain(KEY);
-    await ok("DELETE", "/answers/key");
+    await ok("DELETE", "/answers/keys/claude");
     expect(fs.readFileSync(file, "utf8")).not.toContain(KEY);
     expect(await ok("GET", "/answers")).toMatchObject({ provider: "off", hasKey: false });
   });
@@ -484,7 +581,7 @@ describe("ASK-02 the key and the record of requests", () => {
   });
 
   it("refuses a key that could not be a header", async () => {
-    expect((await browse("PUT", "/answers/key", { key: `${KEY}\r\nx: y` })).status).toBe(400);
+    expect((await browse("PUT", "/answers/keys/claude", { key: `${KEY}\r\nx: y` })).status).toBe(400);
     expect(sent).toEqual([]);
   });
 });

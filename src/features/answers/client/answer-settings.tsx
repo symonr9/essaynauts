@@ -10,6 +10,9 @@ import {
   type AnswerSettings,
   CLAUDE_MODELS,
   type ClaudeModel,
+  hasKeyFor,
+  type KeyedProvider,
+  providerLabel,
   type ProviderName,
 } from "../shared/answers";
 
@@ -99,7 +102,24 @@ export function MeaningSetup() {
   );
 }
 
-/** Choose who answers questions about the library, if anyone. */
+/** What each provider that needs a key says about it. */
+const KEYED: Record<KeyedProvider, { label: string; where: string; link: string; sent: string }> = {
+  claude: {
+    label: "Claude API key",
+    where: "https://platform.claude.com/settings/keys",
+    link: "Create a key in the Claude Console",
+    sent: "to Anthropic with up to ten passages found for it. World research sends the book’s title and author. Your Claude account is billed for what it reads and writes.",
+  },
+  "ollama-cloud": {
+    label: "Ollama API key",
+    where: "https://ollama.com/settings/keys",
+    link: "Create a key at Ollama",
+    sent: "to Ollama’s servers with up to ten passages found for it. World research sends the book’s title and author. It counts toward the usage of your Ollama account.",
+  },
+};
+const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
+
+/** Choose who writes about the library, if anyone. */
 export function AnswerSetup() {
   const { data: settings, error, set } = useResource<AnswerSettings>("/answers");
   const [problem, setProblem] = useState<string | null>(null);
@@ -119,35 +139,47 @@ export function AnswerSetup() {
     }
   };
   const change = (next: AnswersChange) => run(() => api<AnswerSettings>("PATCH", "/answers", next));
-  // Claude needs a key first, so choosing it only opens its form.
+  // A provider that needs a key only opens its form until it has one.
   const shown = chosen ?? settings.provider;
   return (
     <div className="stack">
       <ChoiceGroup
-        legend="Answers and questions"
+        legend="Summaries and questions"
         name="provider"
         value={shown}
         onChange={(provider) => {
           setChosen(provider);
-          if (provider !== "claude" || settings.hasKey) {
+          if (!isKeyed(provider) || hasKeyFor(settings, provider)) {
             void change({ provider }).then(() => setChosen(null));
           }
         }}
         options={[
-          { value: "off", label: "Off", hint: "Search finds passages and nothing is written for you." },
+          { value: "off", label: "Off", hint: "Search groups your passages and nothing is written for you." },
           { value: "claude", label: "Claude", hint: "Uses your own Claude API key. Needs a connection." },
+          {
+            value: "ollama-cloud",
+            label: "Ollama Cloud",
+            hint: "Uses your own Ollama key and its larger models. Needs a connection.",
+          },
           { value: "ollama", label: "Ollama", hint: "Uses a model that runs on this computer." },
         ]}
       />
-      {shown === "claude" && (
+      {isKeyed(shown) && (
         <>
           <p className="small">
-            Each question or claim you ask about is sent to Anthropic with up to ten passages found for it.
-            World research sends the book’s title and author. Your Claude account is billed for what it reads
-            and writes.
+            Each search you summarize and each claim you ask about is sent {KEYED[shown].sent}
           </p>
-          <KeyForm settings={settings} run={run} onDone={() => setChosen(null)} />
-          {settings.hasKey && (
+          <KeyForm
+            key={shown}
+            provider={shown}
+            settings={settings}
+            run={run}
+            onDone={() => setChosen(null)}
+          />
+          {shown === "ollama-cloud" && settings.hasOllamaKey && (
+            <OllamaModels key={shown} provider={shown} settings={settings} change={change} />
+          )}
+          {shown === "claude" && settings.hasKey && (
             <Field label="Claude model" hint={hintOf(settings.claudeModel)}>
               {(control) => (
                 <select
@@ -166,7 +198,9 @@ export function AnswerSetup() {
           )}
         </>
       )}
-      {shown === "ollama" && <OllamaModels settings={settings} change={change} />}
+      {shown === "ollama" && (
+        <OllamaModels key={shown} provider={shown} settings={settings} change={change} />
+      )}
       {shown !== "off" && (
         <label className="choice">
           <input
@@ -177,7 +211,7 @@ export function AnswerSetup() {
           <span>
             <strong>Use my Anecdotes too</strong>
             <span className="choice-hint small quiet">
-              Off, answers leave out Notes about things that happened to you.
+              Off, Notes about things that happened to you are left out.
             </span>
           </span>
         </label>
@@ -191,23 +225,22 @@ export function AnswerSetup() {
 const hintOf = (model: ClaudeModel) => CLAUDE_MODELS.find((one) => one.value === model)!.hint;
 
 interface KeyFormProps {
+  provider: KeyedProvider;
   settings: AnswerSettings;
   run: (work: () => Promise<AnswerSettings>, done?: string) => Promise<boolean>;
   onDone: () => void;
 }
 
-function KeyForm({ settings, run, onDone }: KeyFormProps) {
+function KeyForm({ provider, settings, run, onDone }: KeyFormProps) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
-  if (settings.hasKey) {
+  const { label, where, link } = KEYED[provider];
+  const path = `/answers/keys/${provider}`;
+  if (hasKeyFor(settings, provider)) {
     return (
       <div className="row">
         <p className="small">Your key is saved.</p>
-        <Button
-          onClick={() =>
-            void run(() => api("DELETE", "/answers/key"), "Key removed. Answers are off.").then(onDone)
-          }
-        >
+        <Button onClick={() => void run(() => api("DELETE", path), "Key removed.").then(onDone)}>
           Remove the key
         </Button>
       </div>
@@ -220,7 +253,11 @@ function KeyForm({ settings, run, onDone }: KeyFormProps) {
         event.preventDefault();
         if (!key.trim() || busy) return;
         setBusy(true);
-        void run(() => api("PUT", "/answers/key", { key }), "Key saved. Claude is on.").then((ok) => {
+        const next =
+          provider === "claude" || settings.ollamaCloudModel
+            ? `${providerLabel(provider)} is on.`
+            : "Now choose a model.";
+        void run(() => api("PUT", path, { key }), `Key saved. ${next}`).then((ok) => {
           setBusy(false);
           if (!ok) return;
           setKey("");
@@ -229,10 +266,10 @@ function KeyForm({ settings, run, onDone }: KeyFormProps) {
       }}
     >
       <Field
-        label="Claude API key"
+        label={label}
         hint={
-          <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">
-            Create a key in the Claude Console
+          <a href={where} target="_blank" rel="noreferrer">
+            {link}
           </a>
         }
       >
@@ -256,22 +293,29 @@ function KeyForm({ settings, run, onDone }: KeyFormProps) {
 }
 
 function OllamaModels({
+  provider,
   settings,
   change,
 }: {
+  provider: "ollama" | "ollama-cloud";
   settings: AnswerSettings;
   change: (next: AnswersChange) => Promise<boolean>;
 }) {
-  const found = useResource<{ models: string[] }>("/answers/ollama");
+  const found = useResource<{ models: string[] }>(`/answers/${provider}`);
+  const isCloud = provider === "ollama-cloud";
+  const setting = isCloud ? "ollamaCloudModel" : "ollamaModel";
+  const model = settings[setting];
   const models = found.data?.models ?? [];
   if (found.error) {
     return (
       <Message tone="warn">
         <p>
           {found.error}{" "}
-          <a href="https://ollama.com/download" target="_blank" rel="noreferrer">
-            Get Ollama
-          </a>
+          {!isCloud && (
+            <a href="https://ollama.com/download" target="_blank" rel="noreferrer">
+              Get Ollama
+            </a>
+          )}
         </p>
         <div>
           <Button onClick={() => void found.reload()}>Look again</Button>
@@ -283,7 +327,13 @@ function OllamaModels({
     return (
       <Message tone="warn">
         <p>
-          Ollama has no models yet. Add one in Ollama, such as <code>qwen3:4b</code>, then look again.
+          {isCloud ? (
+            "Ollama Cloud lists no models for you now."
+          ) : (
+            <>
+              Ollama has no models yet. Add one in Ollama, such as <code>qwen3:4b</code>, then look again.
+            </>
+          )}
         </p>
         <div>
           <Button onClick={() => void found.reload()}>Look again</Button>
@@ -291,25 +341,24 @@ function OllamaModels({
       </Message>
     );
   }
-  const isMissing =
-    settings.ollamaModel !== "" && found.data !== undefined && !models.includes(settings.ollamaModel);
+  const isMissing = model !== "" && found.data !== undefined && !models.includes(model);
   return (
     <Field
-      label="Ollama model"
+      label={`${providerLabel(provider)} model`}
       hint="Small models answer sooner. Larger ones follow the passages more closely."
       error={isMissing ? "Ollama no longer has this model. Choose another." : null}
     >
       {(control) => (
         <select
           {...control}
-          value={settings.ollamaModel}
-          onChange={(event) => void change({ ollamaModel: event.target.value })}
+          value={model}
+          onChange={(event) => void change({ [setting]: event.target.value })}
         >
           <option value="">Choose a model</option>
-          {isMissing && <option value={settings.ollamaModel}>{settings.ollamaModel}</option>}
-          {models.map((model) => (
-            <option key={model} value={model}>
-              {model}
+          {isMissing && <option value={model}>{model}</option>}
+          {models.map((name) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>

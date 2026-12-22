@@ -106,7 +106,7 @@
     &:hover {
       background: #22203a;
     }
-    & :is(.art, .art-missing) {
+    & :is(.art, .art-missing, .art-unshaped) {
       inline-size: 1.75rem;
       block-size: 1.75rem;
     }

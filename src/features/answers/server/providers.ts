@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { readBody } from "@/server/platform/network";
-import { CLAUDE_MODELS, type SavedAnswers, type Usage } from "../shared/answers";
+import { CLAUDE_MODELS, type KeyedProvider, type SavedAnswers, type Usage } from "../shared/answers";
 
 /** One thing to ask a model. It gets no tools and nothing but these words. */
 export interface Task {
@@ -20,13 +20,18 @@ export interface Reply {
 }
 
 const CLAUDE_MS = 120_000;
+const CLOUD_MS = 120_000;
 /** A model on an ordinary computer can take minutes. */
 const OLLAMA_MS = 10 * 60_000;
 /** A streamed reply repeats some 150 characters around every word, and a model may think aloud first. */
 const REPLY_BYTES = 8 * 1024 * 1024;
 
 const off = () =>
-  new AppError("answers_off", 409, "Answers are off. Choose Claude or Ollama in Settings to use them.");
+  new AppError(
+    "answers_off",
+    409,
+    "Nothing is set up to write this. Choose who writes in Settings, under Search and summaries.",
+  );
 const failed = (code: string, status: number, message: string) => new AppError(code, status, message);
 export const unusable = () =>
   failed("answer_unusable", 502, "The reply did not rest on your passages, so it was dropped. Try again.");
@@ -110,8 +115,13 @@ async function askClaude(app: App, settings: SavedAnswers, task: Task, signal: A
   }
 }
 
-/** Ask Claude about the key itself. This costs nothing. */
-export async function checkKey(app: App, key: string): Promise<void> {
+/** Ask the provider about the key itself. This costs nothing. */
+export async function checkKey(app: App, provider: KeyedProvider, key: string): Promise<void> {
+  if (provider === "ollama-cloud") {
+    // The list of models may be open to everyone. The balance is not.
+    await ollama(cloud(app, key), "/api/balance", null, AbortSignal.timeout(LIST_MS));
+    return;
+  }
   try {
     await claude(app, key).models.list({ limit: 1 });
   } catch (error) {
@@ -119,8 +129,25 @@ export async function checkKey(app: App, key: string): Promise<void> {
   }
 }
 
-const noOllama = () =>
-  failed("ollama_offline", 503, "Ollama is not answering. Start it on this computer, then try again.");
+/** One place that speaks Ollama's language: this computer, or Ollama's own servers with the reader's key. */
+interface OllamaHost {
+  app: App;
+  url: string | null;
+  key: string | null;
+}
+const local = (app: App): OllamaHost => ({ app, url: app.network.ollama, key: null });
+const cloud = (app: App, key: string): OllamaHost => ({ app, url: app.network.ollamaCloud, key });
+
+const LIST_MS = 10_000;
+
+const unreachable = ({ key }: OllamaHost) =>
+  key === null
+    ? failed("ollama_offline", 503, "Ollama is not answering. Start it on this computer, then try again.")
+    : failed(
+        "ollama_offline",
+        503,
+        "Ollama Cloud could not be reached. Check your connection, then try again.",
+      );
 
 /** An answer ends early because the reader stopped it or because it took too long. */
 const ended = (signal: AbortSignal) =>
@@ -128,13 +155,32 @@ const ended = (signal: AbortSignal) =>
     ? failed("ollama_slow", 504, "Ollama took too long. Try a smaller model or a shorter question.")
     : stopped();
 
-async function ollama(app: App, path: string, body: object | null, signal: AbortSignal): Promise<string> {
-  if (!app.network.ollama) throw noOllama();
+/** Say what a status means without repeating the reply. */
+function ollamaError(status: number, isCloud: boolean): AppError {
+  if (isCloud && (status === 401 || status === 403))
+    return failed("ollama_key", 409, "Ollama did not accept your key. Check it in Settings.");
+  if (isCloud && (status === 402 || status === 429))
+    return failed("ollama_limit", 503, "Your Ollama account reached a limit. Try again later.");
+  if (status === 404)
+    return failed("ollama_model", 409, "Ollama does not have that model. Choose another in Settings.");
+  return failed("ollama_failed", 502, "Ollama could not answer this time. Try again.");
+}
+
+async function ollama(
+  host: OllamaHost,
+  path: string,
+  body: object | null,
+  signal: AbortSignal,
+): Promise<string> {
+  if (!host.url) throw unreachable(host);
   let reply: Response;
   try {
-    reply = await app.network.fetch(new URL(path, app.network.ollama).href, {
+    reply = await host.app.network.fetch(new URL(path, host.url).href, {
       method: body ? "POST" : "GET",
-      headers: body ? { "content-type": "application/json" } : {},
+      headers: {
+        ...(body ? { "content-type": "application/json" } : {}),
+        ...(host.key === null ? {} : { authorization: `Bearer ${host.key}` }),
+      },
       body: body && JSON.stringify(body),
       redirect: "error",
       credentials: "omit",
@@ -142,11 +188,9 @@ async function ollama(app: App, path: string, body: object | null, signal: Abort
     });
   } catch {
     if (signal.aborted) throw ended(signal);
-    throw noOllama();
+    throw unreachable(host);
   }
-  if (reply.status === 404)
-    throw failed("ollama_model", 409, "Ollama does not have that model. Choose another in Settings.");
-  if (!reply.ok) throw failed("ollama_failed", 502, "Ollama could not answer this time. Try again.");
+  if (!reply.ok) throw ollamaError(reply.status, host.key !== null);
   try {
     return (await readBody(reply, REPLY_BYTES, unusable)).toString("utf8");
   } catch (error) {
@@ -166,16 +210,23 @@ const tags = z.object({
     )
     .max(500),
 });
+async function modelsOf(host: OllamaHost) {
+  const found = tags.safeParse(read(await ollama(host, "/api/tags", null, AbortSignal.timeout(LIST_MS))));
+  return found.success ? found.data.models : [];
+}
 /** The models that run on this computer. Ollama can also pass a request on to its own servers. Those are left out. */
 export async function ollamaModels(app: App): Promise<string[]> {
-  const found = tags.safeParse(read(await ollama(app, "/api/tags", null, AbortSignal.timeout(5_000))));
-  return found.success
-    ? found.data.models
-        .filter((model) => !model.remote_host && !model.remote_model && !/[:-]cloud$/.test(model.name))
-        .map(({ name }) => name)
-        .sort()
-    : [];
+  return (await modelsOf(local(app)))
+    .filter((model) => !model.remote_host && !model.remote_model && !/[:-]cloud$/.test(model.name))
+    .map(({ name }) => name)
+    .sort();
 }
+export async function ollamaCloudModels(app: App, { ollamaKey }: SavedAnswers): Promise<string[]> {
+  if (!ollamaKey) throw noOllamaKey();
+  return (await modelsOf(cloud(app, ollamaKey))).map(({ name }) => name).sort();
+}
+const noOllamaKey = () => failed("ollama_key", 409, "Add your Ollama key in Settings first.");
+const noOllamaModel = () => failed("ollama_model", 409, "Choose an Ollama model in Settings first.");
 
 const read = (text: string): unknown => {
   try {
@@ -191,44 +242,73 @@ const chat = z.object({
 });
 
 async function askOllama(app: App, settings: SavedAnswers, task: Task, signal: AbortSignal): Promise<Reply> {
-  if (!settings.ollamaModel) throw failed("ollama_model", 409, "Choose an Ollama model in Settings first.");
+  const model = settings.ollamaModel;
+  if (!model) throw noOllamaModel();
   // The name may lead somewhere else than when the reader chose it.
-  if (!(await ollamaModels(app)).includes(settings.ollamaModel)) {
-    throw failed("ollama_model", 409, "Ollama does not have that model. Choose another in Settings.");
-  }
+  if (!(await ollamaModels(app)).includes(model)) throw ollamaError(404, false);
+  const more = { format: task.schema, options: { temperature: 0, num_ctx: 8192 } };
+  return chatWith(local(app), { model, ...more }, task, `Ollama, ${model}`, signal);
+}
+
+async function askOllamaCloud(
+  app: App,
+  { ollamaKey, ollamaCloudModel: model }: SavedAnswers,
+  task: Task,
+  signal: AbortSignal,
+): Promise<Reply> {
+  if (!ollamaKey) throw noOllamaKey();
+  if (!model) throw noOllamaModel();
+  // Its models take no schema, so the shape goes along in words. The reply is checked the same way after.
+  const system = `${task.system}
+
+Reply with one JSON object and nothing else, not even a code fence. It must fit this JSON Schema:
+${JSON.stringify(task.schema)}`;
+  const body = { model, options: { temperature: 0 } };
+  return chatWith(cloud(app, ollamaKey), body, { ...task, system }, `Ollama Cloud, ${model}`, signal);
+}
+
+async function chatWith(
+  host: OllamaHost,
+  body: object,
+  { system, input }: Task,
+  by: string,
+  signal: AbortSignal,
+): Promise<Reply> {
+  const messages = [
+    { role: "system", content: system },
+    { role: "user", content: input },
+  ];
   // It comes in pieces, because a slow model that says nothing for minutes would look like one that is gone.
   const reply = await ollama(
-    app,
+    host,
     "/api/chat",
-    {
-      model: settings.ollamaModel,
-      stream: true,
-      format: task.schema,
-      options: { temperature: 0, num_ctx: 8192 },
-      messages: [
-        { role: "system", content: task.system },
-        { role: "user", content: task.input },
-      ],
-    },
-    AbortSignal.any([signal, AbortSignal.timeout(OLLAMA_MS)]),
+    { ...body, stream: true, messages },
+    AbortSignal.any([signal, AbortSignal.timeout(host.key === null ? OLLAMA_MS : CLOUD_MS)]),
   );
   const lines = reply.trim().split("\n").map(read);
   if (lines.some((line) => typeof line === "object" && line !== null && "error" in line)) {
-    throw failed("ollama_failed", 502, "Ollama could not answer this time. Try again.");
+    throw ollamaError(500, false);
   }
   const pieces = z.array(chat).min(1).safeParse(lines);
   if (!pieces.success) throw unusable();
-  const { prompt_eval_count: input, eval_count: output } = pieces.data.at(-1)!;
+  const { prompt_eval_count: seen, eval_count: written } = pieces.data.at(-1)!;
   return {
     text: pieces.data.map(({ message }) => message.content).join(""),
-    by: `Ollama, ${settings.ollamaModel}`,
-    usage: input !== undefined && output !== undefined ? { input, output } : null,
+    by,
+    usage: seen !== undefined && written !== undefined ? { input: seen, output: written } : null,
   };
 }
 
-export function askModel(app: App, settings: SavedAnswers, task: Task, signal: AbortSignal): Promise<Reply> {
-  if (settings.provider === "claude") return askClaude(app, settings, task, signal);
-  if (settings.provider === "ollama") return askOllama(app, settings, task, signal);
-  return Promise.reject(off());
+/** Each provider asks in its own way. Off is not one of them. */
+const ASK = { claude: askClaude, "ollama-cloud": askOllamaCloud, ollama: askOllama };
+
+export async function askModel(
+  app: App,
+  settings: SavedAnswers,
+  task: Task,
+  signal: AbortSignal,
+): Promise<Reply> {
+  if (settings.provider === "off") throw off();
+  return ASK[settings.provider](app, settings, task, signal);
 }
 export { off as answersOff };

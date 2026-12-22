@@ -15,6 +15,8 @@ export interface Network {
   claude: string | null;
   /** Ollama on this computer, for answers the reader turns on. */
   ollama: string | null;
+  /** Ollama's own servers, for answers the reader turns on with their own key. */
+  ollamaCloud: string | null;
   /** The shortest time between two searches, in milliseconds. */
   spacing: number;
   /** How long one request may take, redirects included, in milliseconds. */
@@ -31,6 +33,7 @@ const ANSWERS = {
   models: "https://huggingface.co",
   claude: "https://api.anthropic.com",
   ollama: "http://127.0.0.1:11434",
+  ollamaCloud: "https://ollama.com",
 };
 
 /** Read at most limit bytes of the decoded body. A larger reply is refused, whatever it claims to be. */
@@ -72,6 +75,7 @@ export function networkFor(profile: ProfileName, env: Record<string, string | un
     models: origin,
     claude: origin,
     ollama: origin,
+    ollamaCloud: origin,
     spacing: 0,
   };
 }

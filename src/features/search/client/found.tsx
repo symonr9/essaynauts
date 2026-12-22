@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Icon, type IconName } from "@/ui/icon";
-import { explain, type Found, hrefOf } from "../shared/search";
+import { explain, type Found, grouped, hrefOf } from "../shared/search";
 
 const ICONS: Record<Found["root"]["kind"], IconName> = {
   note: "quote",
@@ -66,5 +66,36 @@ export function FoundList({ results, label }: { results: Found[]; label: string 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Every passage of a search, by whose words they are. A passage that a summary rests on carries its number. */
+export function FoundGroups({ results, numbers }: { results: Found[]; numbers: Map<string, number> }) {
+  return (
+    <section className="stack" aria-label="Results">
+      {grouped(results).map((group) => (
+        <div key={group.value} className="stack-tight">
+          <h2 className="found-group">{group.label}</h2>
+          <ul className="stack-tight" aria-label={group.label}>
+            {group.results.map((found) => (
+              <Numbered key={found.id} found={found} number={numbers.get(found.id)} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** One passage in a list. With a number, a link in the summary can lead to it. */
+export function Numbered({ found, number }: { found: Found; number: number | undefined }) {
+  return (
+    <li
+      id={number === undefined ? undefined : `source-${number}`}
+      tabIndex={number === undefined ? undefined : -1}
+      className="focus-target"
+    >
+      <FoundCard found={found} number={number} />
+    </li>
   );
 }

@@ -96,7 +96,32 @@ export interface SearchReply {
   results: Found[];
   /** Whether meaning was compared as well as words. */
   byMeaning: boolean;
+  /** Words of the search that no saved passage or its source contains. */
+  unmatched: string[];
   status: SearchStatus;
+}
+
+/** Whose words a passage holds. This follows from what was saved and is never guessed. */
+export const GROUPS = [
+  { value: "book", label: "From your books" },
+  { value: "thought", label: "What you thought" },
+  { value: "essay", label: "From your essays" },
+] as const;
+type Group = (typeof GROUPS)[number]["value"];
+const groupOf = ({ root, label, isThought }: Found): Group =>
+  root.kind === "essay"
+    ? "essay"
+    : root.kind === "book" || (!isThought && (label === "Quote" || label === "Highlight"))
+      ? "book"
+      : "thought";
+
+/** Put passages in groups. The group with the best match comes first, and each keeps the order of the search. */
+export function grouped(results: Found[]): { value: Group; label: string; results: Found[] }[] {
+  const order = [...new Set(results.map(groupOf))];
+  return order.map((value) => ({
+    ...GROUPS.find((group) => group.value === value)!,
+    results: results.filter((found) => groupOf(found) === value),
+  }));
 }
 
 export interface QuoteSuggestions {

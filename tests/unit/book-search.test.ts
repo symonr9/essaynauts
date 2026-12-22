@@ -47,6 +47,7 @@ function online(table: Record<string, Answer>, spacing = 0) {
     models: null,
     claude: null,
     ollama: null,
+    ollamaCloud: null,
     spacing,
   };
 }

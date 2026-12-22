@@ -13,7 +13,8 @@ A reader remembers that the bishop chose mercy and not the word "candlesticks". 
 3. **The index is a copy that can be thrown away.** It sits beside the library in its own folder. Backups and exports leave it out. A damaged or older index is made again. Removing the model removes its numbers.
 4. **Each passage is read on its own.** Long writing is cut at sentences. Thoughts on a Quote are a passage that leads back to the Quote, so an idea in the reader's words finds the author's.
 5. **Five signals order the results.** Meaning 45, wording 25, highlighting 15, tags 10 and the essay's books 5. **Exact words** and **Themes** weigh them differently. A signal that is not available is left out for every result. A highlight counts as far as its passage matches, so highlighting alone never lifts it. In a question, words such as "say", "think" and "notes" are not searched for. **Why this match?** names the signals in words.
-6. **Every result is read again from the library before it is shown.** A passage that was edited, moved to Trash or deleted cannot appear. Going back to a search looks again, and a kept answer goes when one of its passages has changed.
+6. **Every result is read again from the library before it is shown.** A passage that was edited, moved to Trash or deleted cannot appear. Going back to a search looks again, and a kept summary goes when one of its passages has changed.
+7. **Results are grouped by whose words they are.** Books, the reader's own thoughts and essays stand apart. This follows from the kind of record and is never guessed. The group with the best match comes first. A word of the search that no passage or source contains is named, because the results then rest on the other words. One plain list was the alternative. It keeps the exact order across groups, but leaves the reader to tell an author's words from their own.
 
 ## Evidence
 

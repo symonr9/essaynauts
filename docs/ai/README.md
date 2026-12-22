@@ -23,8 +23,9 @@ The desktop app does the local parts of this today. [Decision 0065](../decisions
 1. **Read.** After a save, a background thread cuts each record into passages and turns each into 384 numbers. The model runs on the reader's computer.
 2. **Find.** A search compares its words and its numbers with every passage, weighs five signals and groups passages by the Note, essay or book they belong to.
 3. **Check.** Each result is read again from the library before it is shown.
-4. **Ask, if the reader set it up.** The best passages and the question go to Claude or Ollama in one request. This step looks a little further than a search and can take three parts of one essay.
-5. **Hold it to the evidence.** The reply must name its passages, and its quotations must be in them. The reader sees both.
+4. **Group.** The page shows words from books, the reader's own thoughts and essays apart, and names words that nothing holds. This needs no writing model.
+5. **Summarize, if the reader set it up.** The best passages and the search go to Claude, Ollama Cloud or Ollama in one request. This step looks a little further than a search and can take three parts of one essay.
+6. **Hold it to the evidence.** The reply must name its passages, and its quotations must be in them. The reader sees both.
 
 To improve search, change one part at a time. The model and its reading are in `embedder.ts`, the cutting in `records.ts` and the weights in `ranking.ts`, all under `src/features/search`. Run `node scripts/search-vectors.mjs` to record the evaluation set again, then `npx jest search library-evidence` to compare. Choose rules on the queries marked `tune` and use the ones marked `held` only to check them.
 

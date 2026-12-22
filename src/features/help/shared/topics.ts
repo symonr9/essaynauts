@@ -39,8 +39,9 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "To search by meaning, download the search model in Settings, under Search and answers. Essaynauts then reads your passages in the background.",
-          "To ask questions, choose Claude or Ollama there too. An answer uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
+          "Results come in groups: words from your books, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
+          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then reads your passages in the background.",
+          "Summaries are optional. Choose Claude, Ollama Cloud or Ollama there, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
         ],
       },
     ],
@@ -180,7 +181,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Press Challenge my thinking to get a question about something you wrote. Is it true in every circumstance? What does it leave out? Select words first to choose what the question is about.",
-          "What I saved about this sets your own Notes, Quotes and essays beside the claim. If you turned on answers in Settings, Question from my Notes asks one that rests on them.",
+          "What I saved about this sets your own Notes, Quotes and essays beside the claim. If you chose who writes under Search and summaries in Settings, Question from my Notes asks one that rests on them.",
           "Then change your essay, or ask another question. To keep your answer, choose Write down what you think. There you can weigh saved passages and say where that leaves the claim. The reflection is saved with the date.",
         ],
         example:

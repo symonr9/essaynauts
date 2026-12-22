@@ -18,9 +18,9 @@ Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatte
 
 No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.
 
-## How does the app answer a question about my library?
+## How does the app sum up what my library says?
 
-It finds first and asks second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. If you set up Claude or Ollama, **Ask** sends the question with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it.
+It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page groups what it found by whose words they are, with no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the groups.
 
 ## Why is averaging better than the model's own advice here?
 

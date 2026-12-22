@@ -1,10 +1,19 @@
 import { z } from "zod";
-import { type Found, MAX_ASKED } from "@/features/search/shared/search";
+import { type Found, MAX_ASKED, searchInput } from "@/features/search/shared/search";
 
-export const PROVIDERS = ["off", "claude", "ollama"] as const;
+export const PROVIDERS = ["off", "claude", "ollama-cloud", "ollama"] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
-export const providerLabel = (name: ProviderName) =>
-  name === "claude" ? "Claude" : name === "ollama" ? "Ollama" : "Off";
+const LABELS: Record<ProviderName, string> = {
+  off: "Off",
+  claude: "Claude",
+  "ollama-cloud": "Ollama Cloud",
+  ollama: "Ollama",
+};
+export const providerLabel = (name: ProviderName) => LABELS[name];
+
+/** Providers that need a key of the reader's own. */
+export const keyedProvider = z.enum(["claude", "ollama-cloud"]);
+export type KeyedProvider = z.infer<typeof keyedProvider>;
 
 /** Claude models the reader can choose, most capable first. */
 export const CLAUDE_MODELS = [
@@ -32,18 +41,23 @@ export const answersChange = z.strictObject({
   provider: z.enum(PROVIDERS).optional(),
   claudeModel: claudeModel.optional(),
   ollamaModel: ollamaModel.optional(),
+  ollamaCloudModel: ollamaModel.optional(),
   /** Whether Anecdotes may be used. They are left out until the reader says so. */
   anecdotes: z.boolean().optional(),
 });
 export type AnswersChange = z.infer<typeof answersChange>;
 
-/** What is kept on this computer, apart from the library. The key never leaves the server again. */
+const savedKey = z.string().max(500).nullable().catch(null);
+/** What is kept on this computer, apart from the library. The keys never leave the server again. */
 export const savedAnswers = z.object({
   provider: z.enum(PROVIDERS).catch("off"),
   claudeModel: claudeModel.catch("claude-opus-5-5"),
   ollamaModel: ollamaModel.catch(""),
+  ollamaCloudModel: ollamaModel.catch(""),
   anecdotes: z.boolean().catch(false),
-  key: z.string().max(500).nullable().catch(null),
+  /** For Claude. */
+  key: savedKey,
+  ollamaKey: savedKey,
 });
 export type SavedAnswers = z.infer<typeof savedAnswers>;
 
@@ -52,23 +66,39 @@ export const keyInput = z.strictObject({
   key: z
     .string()
     .trim()
-    .regex(/^[\x21-\x7e]{20,500}$/, "Paste the whole key from the Claude Console."),
+    .regex(/^[\x21-\x7e]{20,500}$/, "Paste the whole key."),
 });
 
-export interface AnswerSettings extends Omit<SavedAnswers, "key"> {
+export interface AnswerSettings extends Omit<SavedAnswers, "key" | "ollamaKey"> {
   hasKey: boolean;
+  hasOllamaKey: boolean;
 }
-/** Whether questions can be answered now. */
-export const canAnswer = (settings: AnswerSettings) =>
-  settings.provider === "claude"
-    ? settings.hasKey
-    : settings.provider === "ollama" && settings.ollamaModel !== "";
+export const hasKeyFor = (settings: AnswerSettings, provider: KeyedProvider) =>
+  provider === "claude" ? settings.hasKey : settings.hasOllamaKey;
+
+/** Whether something can be written now. */
+export function canAnswer(settings: AnswerSettings): boolean {
+  switch (settings.provider) {
+    case "off":
+      return false;
+    case "claude":
+      return settings.hasKey;
+    case "ollama-cloud":
+      return settings.hasOllamaKey && settings.ollamaCloudModel !== "";
+    case "ollama":
+      return settings.ollamaModel !== "";
+  }
+}
 
 const id = z.string().min(1).max(64);
 export const askInput = z.strictObject({
   question: z.string().trim().min(3, "Ask a longer question.").max(MAX_ASKED),
   book: id.nullable().default(null),
+  /** How and where the reader was searching, so the answer reads what they see. */
+  style: searchInput.shape.style,
+  place: searchInput.shape.place,
 });
+export type AskInput = z.output<typeof askInput>;
 export const questionInput = z.strictObject({
   passage: z.string().trim().min(3).max(MAX_ASKED),
   essay: id.nullable().default(null),
