@@ -1,0 +1,128 @@
+import { z } from "zod";
+import { type Found, MAX_ASKED } from "@/features/search/shared/search";
+
+export const PROVIDERS = ["off", "claude", "ollama"] as const;
+export type ProviderName = (typeof PROVIDERS)[number];
+export const providerLabel = (name: ProviderName) =>
+  name === "claude" ? "Claude" : name === "ollama" ? "Ollama" : "Off";
+
+/** Claude models the reader can choose, most capable first. */
+export const CLAUDE_MODELS = [
+  {
+    value: "claude-opus-5-5",
+    label: "Opus 5.5",
+    hint: "The most careful answers. $4 in and $20 out per million tokens.",
+  },
+  {
+    value: "claude-sonnet-5-5",
+    label: "Sonnet 5.5",
+    hint: "Quick and careful. $2 in and $10 out per million tokens.",
+  },
+  {
+    value: "claude-haiku-5-5",
+    label: "Haiku 5.5",
+    hint: "The quickest and cheapest. $0.10 in and $0.50 out per million tokens.",
+  },
+] as const;
+const claudeModel = z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+export type ClaudeModel = z.infer<typeof claudeModel>;
+const ollamaModel = z.string().trim().max(200);
+
+export const answersChange = z.strictObject({
+  provider: z.enum(PROVIDERS).optional(),
+  claudeModel: claudeModel.optional(),
+  ollamaModel: ollamaModel.optional(),
+  /** Whether Anecdotes may be used. They are left out until the reader says so. */
+  anecdotes: z.boolean().optional(),
+});
+export type AnswersChange = z.infer<typeof answersChange>;
+
+/** What is kept on this computer, apart from the library. The key never leaves the server again. */
+export const savedAnswers = z.object({
+  provider: z.enum(PROVIDERS).catch("off"),
+  claudeModel: claudeModel.catch("claude-opus-5-5"),
+  ollamaModel: ollamaModel.catch(""),
+  anecdotes: z.boolean().catch(false),
+  key: z.string().max(500).nullable().catch(null),
+});
+export type SavedAnswers = z.infer<typeof savedAnswers>;
+
+export const keyInput = z.strictObject({
+  // Header values may hold only printable characters.
+  key: z
+    .string()
+    .trim()
+    .regex(/^[\x21-\x7e]{20,500}$/, "Paste the whole key from the Claude Console."),
+});
+
+export interface AnswerSettings extends Omit<SavedAnswers, "key"> {
+  hasKey: boolean;
+}
+/** Whether questions can be answered now. */
+export const canAnswer = (settings: AnswerSettings) =>
+  settings.provider === "claude"
+    ? settings.hasKey
+    : settings.provider === "ollama" && settings.ollamaModel !== "";
+
+const id = z.string().min(1).max(64);
+export const askInput = z.strictObject({
+  question: z.string().trim().min(3, "Ask a longer question.").max(MAX_ASKED),
+  book: id.nullable().default(null),
+});
+export const questionInput = z.strictObject({
+  passage: z.string().trim().min(3).max(MAX_ASKED),
+  essay: id.nullable().default(null),
+  /** The Note the passage was taken from. */
+  note: id.nullable().default(null),
+});
+
+/* What a model must send back. Each has a schema and an example in docs/ai. Anything else is refused. */
+
+const refs = z
+  .array(z.string().regex(/^source_[1-9][0-9]*$/))
+  .min(1)
+  .max(4)
+  .refine((list) => new Set(list).size === list.length);
+const line = (most: number) => z.string().trim().min(1).max(most);
+
+export const groundedAnswer = z.strictObject({
+  points: z.array(z.strictObject({ text: line(900), evidenceRefs: refs })).max(6),
+  missing: z.string().trim().max(500).nullable(),
+});
+export type GroundedAnswer = z.infer<typeof groundedAnswer>;
+
+export const groundedQuestion = z.strictObject({
+  question: line(300),
+  connection: line(600),
+  evidenceRefs: refs,
+});
+export type GroundedQuestion = z.infer<typeof groundedQuestion>;
+
+const names = z.array(line(60)).max(12);
+export const bookResearch = z.strictObject({
+  known: z.boolean(),
+  settings: names,
+  objects: names,
+  themes: names,
+});
+export type BookResearch = z.infer<typeof bookResearch>;
+
+export interface Usage {
+  input: number;
+  output: number;
+}
+export interface Answer {
+  points: { text: string; sources: number[] }[];
+  /** What the passages do not say. */
+  missing: string | null;
+  /** Every passage that was sent, in the order the points count them. */
+  passages: Found[];
+  by: string;
+  usage: Usage | null;
+}
+export interface Suggestion {
+  question: string;
+  connection: string;
+  passages: Found[];
+  by: string;
+}

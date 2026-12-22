@@ -141,6 +141,12 @@ export async function createReflection(
   await app.write((tx) => {
     if (tx.select({ id: reflection.id }).from(reflection).where(own(app, id)).get()) return;
     if (from) findRecord(app, tx, from.kind, from.id);
+    const sources = [...evidence.map((item) => item.noteId), ...(from?.kind === "note" ? [from.id] : [])];
+    const fromAnecdote = !!tx
+      .select({ id: note.id })
+      .from(note)
+      .where(and(inArray(note.id, sources), eq(note.ownerId, app.ownerId), eq(note.kind, "anecdote")))
+      .get();
     tx.insert(reflection)
       .values({
         ...values,
@@ -150,6 +156,7 @@ export async function createReflection(
         subjectId: from?.kind === "subject" ? from.id : null,
         noteId: from?.kind === "note" ? from.id : null,
         essayId: from?.kind === "essay" ? from.id : null,
+        fromAnecdote,
         createdAt: app.timestamp(),
       })
       .run();

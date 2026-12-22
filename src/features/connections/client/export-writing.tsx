@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { apiFile, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
+import { Fold } from "@/ui/fold";
 import { download } from "@/ui/download";
 
 /** Download everything the reader wrote or saved, with its links. */
@@ -25,8 +26,7 @@ export function ExportWriting() {
     setBusy(false);
   };
   return (
-    <section className="panel stack" aria-labelledby="export-writing">
-      <h2 id="export-writing">Your writing as files</h2>
+    <Fold panel id="export-writing" title="Your writing as files">
       <p>
         Get a ZIP of your Notes, essays, subjects and reflections in Markdown, with a list of how they are
         linked. It includes private Anecdotes. It leaves out everything in Trash, but essays and reflections
@@ -44,6 +44,6 @@ export function ExportWriting() {
           Download your writing
         </Button>
       </div>
-    </section>
+    </Fold>
   );
 }

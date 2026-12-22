@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BackLink } from "@/ui/back-link";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -19,9 +20,7 @@ export function SubjectPageView({ id }: { id: string }) {
   const resource = useResource<Subject>(`/subjects/${id}`);
   return (
     <>
-      <p className="small">
-        <Link href="/notes?tab=subjects">All subjects</Link>
-      </p>
+      <BackLink home="/notes?tab=subjects" />
       <Loaded resource={resource} what="this subject">
         {(subject) => <Detail subject={subject} resource={resource} />}
       </Loaded>

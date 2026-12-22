@@ -304,6 +304,11 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
     tx.update(book)
       .set({
         ...changes,
+        // Research names what is in one book. Another title or author may be another book.
+        ...((changes.title ?? current.title) !== current.title ||
+        (changes.author ?? current.author) !== current.author
+          ? { research: null }
+          : {}),
         readCount: changes.readCount ?? current.readCount + (finishing ? 1 : 0),
         revision: current.revision + 1,
         updatedAt: app.timestamp(),

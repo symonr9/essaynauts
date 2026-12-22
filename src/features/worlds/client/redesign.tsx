@@ -17,6 +17,7 @@ import {
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld, DraftInput, World } from "../shared/worlds";
 import { Globe } from "./art";
+import { Research } from "./research";
 import { vividness } from "./tuner";
 
 interface RedesignProps {
@@ -88,6 +89,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
             Surprise me
           </Button>
         </div>
+        <Research bookId={bookId} onFound={() => void draft("book")} />
         <div role="status" className="small">
           {recipe && text && (
             <>

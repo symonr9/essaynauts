@@ -20,6 +20,7 @@ export function detailsOf(app: App, tx: Db, bookId: string): BookDetails {
       title: book.title,
       genre: book.genre,
       description: book.description,
+      research: book.research,
       series: book.series,
       contents: edition.contents,
     })
@@ -46,6 +47,7 @@ export function detailsOf(app: App, tx: Db, bookId: string): BookDetails {
     title: found?.title ?? "",
     genre: found?.genre ?? null,
     description: found?.description ?? null,
+    research: found?.research ?? null,
     series: found?.series ?? null,
     contents: found?.contents ?? null,
     quotes,

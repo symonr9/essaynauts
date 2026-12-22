@@ -48,6 +48,8 @@ const SHIPPED: Record<string, string> = {
   "0010_wonders.sql": "e8bb3ee6e043a76e",
   "0011_book_details.sql": "af1bd19ba4f0d501",
   "0012_world_tuning.sql": "383872e463986c28",
+  "0013_book_research.sql": "e86b2a32644b26aa",
+  "0014_reflection_anecdote.sql": "00b79a2035b22ae4",
 };
 
 describe("LOCAL-02 migrations", () => {

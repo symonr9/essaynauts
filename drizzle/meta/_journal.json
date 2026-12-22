@@ -92,6 +92,20 @@
       "when": 1797955273840,
       "tag": "0012_world_tuning",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1797957756879,
+      "tag": "0013_book_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797959236589,
+      "tag": "0014_reflection_anecdote",
+      "breakpoints": true
     }
   ]
 }

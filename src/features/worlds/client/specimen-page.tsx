@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
+import { BackLink } from "@/ui/back-link";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -20,9 +21,7 @@ import { Settling } from "./settling";
 export function SpecimenPageView({ id }: { id: string }) {
   return (
     <>
-      <p className="small">
-        <Link href="/journal">Field Journal</Link>
-      </p>
+      <BackLink home="/journal" />
       <Settling>
         <Entry key={id} id={id} />
       </Settling>

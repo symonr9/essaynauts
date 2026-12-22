@@ -85,6 +85,8 @@ export const book = sqliteTable(
     /** The year any edition first appeared. Each edition has its own year. */
     firstYear: integer("first_year"),
     description: text("description"),
+    /** Places, objects and themes a model named for this title and author, when the reader asked. */
+    research: text("research"),
     reflection: text("reflection"),
     preferredEditionId: text("preferred_edition_id"),
     /** The stored picture of the cover, from the image table. */
@@ -645,6 +647,8 @@ export const reflection = sqliteTable(
     subjectId: text("subject_id").references(() => subject.id, { onDelete: "set null" }),
     noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
     essayId: text("essay_id").references(() => essay.id, { onDelete: "set null" }),
+    /** True when it repeats an Anecdote. It stays true after that Note is gone. */
+    fromAnecdote: integer("from_anecdote", { mode: "boolean" }).notNull().default(false),
     createdAt: text("created_at").notNull(),
     /** Set when the reader corrects the wording. The date of the judgment does not move. */
     correctedAt: text("corrected_at"),

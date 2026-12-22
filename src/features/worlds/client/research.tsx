@@ -1,0 +1,76 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { isReady, nameOf, useAnswers, useAsking } from "@/features/answers/client/answer";
+import { api, messageOf } from "@/ui/api";
+import { Button, Message } from "@/ui/controls";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { useResource } from "@/ui/use-resource";
+import type { WorldResearch } from "../shared/worlds";
+
+/** Let the reader's chosen model name what is in the book, for its world to grow from. */
+export function Research({ bookId, onFound }: { bookId: string; onFound: () => void }) {
+  const settings = useAnswers();
+  const known = useResource<WorldResearch>(`/worlds/${bookId}/research`);
+  const asking = useAsking<WorldResearch>();
+  const [error, setError] = useState<string | null>(null);
+  const names = known.data?.research;
+  const box = useRef<HTMLDivElement>(null);
+  /** Each button here is replaced by the next one. */
+  const follow = () => rescueFocus(() => box.current?.querySelector<HTMLElement>("summary, button"));
+  if (!names && !isReady(settings)) return null;
+  const find = async () => {
+    setError(null);
+    const finding = asking.ask(`/worlds/${bookId}/research`, {});
+    follow();
+    const found = await finding;
+    if (found) known.set(found);
+    follow();
+    if (!found) return;
+    onFound();
+  };
+  const remove = async () => {
+    setError(null);
+    try {
+      known.set(await api<WorldResearch>("DELETE", `/worlds/${bookId}/research`));
+      follow();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <div className="stack-tight" aria-live="polite" ref={box}>
+      {names ? (
+        <details className="small">
+          <summary>Researched for this book</summary>
+          <p>{names}</p>
+          <Button onClick={() => void remove()}>Remove</Button>
+        </details>
+      ) : asking.busy ? (
+        <div className="row small">
+          <span className="working" aria-hidden="true" />
+          <span>{nameOf(settings)} is thinking about this book…</span>
+          <Button
+            onClick={() => {
+              asking.stop();
+              follow();
+            }}
+          >
+            Stop
+          </Button>
+        </div>
+      ) : (
+        <div>
+          <Button
+            icon="search"
+            data-tip={`${nameOf(settings)} names places and objects in this book, from its title and author`}
+            onClick={() => void find()}
+          >
+            Research this book
+          </Button>
+        </div>
+      )}
+      {(error ?? asking.error) && <Message tone="bad">{error ?? asking.error}</Message>}
+    </div>
+  );
+}

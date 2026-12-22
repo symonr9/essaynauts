@@ -19,6 +19,7 @@ import {
   type ReflectionPage,
 } from "../shared/connections";
 import { askAgain, type Challenge, challenge, type Material, nextChallenge } from "../shared/challenges";
+import { Bearing } from "./bearing";
 import { ADDRESS } from "./linked-writing";
 import type { Picked } from "./writing-picker";
 
@@ -115,6 +116,15 @@ export function Reflections({
               </Button>
             )}
           </div>
+          {asked.passage && (
+            <Bearing
+              key={asked.passage}
+              asked={asked}
+              essay={from?.kind === "essay" ? from.id : null}
+              note={from?.kind === "note" ? from.id : null}
+              onQuestion={(question) => setAsked({ ...asked, question })}
+            />
+          )}
           <div className="row">
             <Button
               icon="essay"

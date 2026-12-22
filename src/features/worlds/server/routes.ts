@@ -4,6 +4,7 @@ import { route } from "@/server/http/api";
 import { readDown } from "@/server/db/query";
 import { draftInput, influenceInput, JOURNAL_SORTS, observationInput, redesignInput } from "../shared/worlds";
 import { draftPlanet, redesignPlanet } from "./redesign";
+import { getResearch, research, setResearch } from "./research";
 import { settle } from "./settle";
 import { listWonders } from "./wonders";
 import {
@@ -42,6 +43,9 @@ export const worldRoutes = [
   route("PUT /worlds/:id", { input: redesignInput }, ({ app, params, input }) =>
     redesignPlanet(app, params.id!, input),
   ),
+  route("GET /worlds/:id/research", {}, ({ app, params }) => getResearch(app, params.id!)),
+  route("POST /worlds/:id/research", {}, ({ app, params, request }) => research(app, params.id!, request)),
+  route("DELETE /worlds/:id/research", {}, ({ app, params }) => setResearch(app, params.id!, null)),
   route("PUT /worlds/:id/influence", { input: influenceInput }, ({ app, params, input }) =>
     chooseInfluence(app, params.id!, input),
   ),

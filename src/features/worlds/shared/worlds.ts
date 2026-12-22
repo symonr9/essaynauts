@@ -64,6 +64,11 @@ export interface WorldBookPage {
   next: string | null;
 }
 
+/** What a model named for a book, as one line of words. */
+export interface WorldResearch {
+  research: string | null;
+}
+
 /** One book's world. It stays null until the reader has revealed it. */
 export interface BookWorld {
   world: World | null;
