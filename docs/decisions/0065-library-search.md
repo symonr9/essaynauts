@@ -12,12 +12,16 @@ A reader remembers that the bishop chose mercy and not the word "candlesticks". 
 2. **Words always work.** A local SQLite full-text index needs no download. Meaning is added by [bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), 34 MB, which the reader downloads from Settings. The installer carries the runtime and not the model.
 3. **The index is a copy that can be thrown away.** It sits beside the library in its own folder. Backups and exports leave it out. A damaged or older index is made again. Removing the model removes its numbers.
 4. **Each passage is read on its own.** Long writing is cut at sentences. Thoughts on a Quote are a passage that leads back to the Quote, so an idea in the reader's words finds the author's.
-5. **Five signals order the results.** Meaning 45, wording 25, highlighting 15, tags 10 and the essay's books 5. **Exact words** and **Themes** weigh them differently. A signal that is not available is left out for every result. **Why this match?** names the signals in words.
+5. **Five signals order the results.** Meaning 45, wording 25, highlighting 15, tags 10 and the essay's books 5. **Exact words** and **Themes** weigh them differently. A signal that is not available is left out for every result. A highlight counts as far as its passage matches, so highlighting alone never lifts it. In a question, words such as "say", "think" and "notes" are not searched for. **Why this match?** names the signals in words.
 6. **Every result is read again from the library before it is shown.** A passage that was edited, moved to Trash or deleted cannot appear. Going back to a search looks again, and a kept answer goes when one of its passages has changed.
 
 ## Evidence
 
 The recorded set in `tests/fixtures/search` has 80 short texts with their numbers. All 8 exact queries come first. Of 22 paraphrases, 14 have a right answer in the first five. Four queries about things the library does not hold bring one stray result between them. The thresholds were chosen on this same set, so these figures are hopeful. Averaging all of the model's outputs found more than the first output alone, which its authors suggest, on this set.
+
+A second set, `library.json`, is an invented library of 10 books and 49 Quotes, Notes and essays with 48 labeled queries. Half of the queries were set aside before anything was measured. A right record comes first for 8 of 10 ideas in the half used for choosing rules and 7 of 10 in the other. It is in the first five for 19 of 20. Six queries about nothing in the library still bring ten results between them.
+
+Reading each passage together with its book's title was tried and left out. A right record came first for 3 of the 10 ideas set aside, down from 7.
 
 ## Trade-offs
 

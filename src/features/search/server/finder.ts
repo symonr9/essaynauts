@@ -12,6 +12,7 @@ import {
   type Signals,
   termsOf,
   WEIGHTS,
+  WIDE,
   wordsOf,
 } from "../shared/ranking";
 import type {
@@ -239,14 +240,22 @@ export class Finder {
     return { results: hits.map(({ found }) => found), byMeaning, status: this.status() };
   }
 
-  async hits(search: Search, most = MOST_RESULTS): Promise<{ hits: Hit[]; byMeaning: boolean }> {
+  /**
+   * The passages behind a search. `wide` is for an answer. It keeps several from one record and looks a little further,
+   * but only when an ordinary search finds something.
+   */
+  async hits(
+    search: Search,
+    most = MOST_RESULTS,
+    wide = false,
+  ): Promise<{ hits: Hit[]; byMeaning: boolean }> {
     await this.sync();
     let vector: Int8Array | null = null;
     if (search.style !== "exact" && this.embedder.isReady()) {
       // A model that fails leaves the search by words.
       vector = await this.embedder.embed(search.text, true).catch(() => null);
     }
-    return { hits: this.rank(search, vector, most, null), byMeaning: vector !== null };
+    return { hits: this.rank(search, vector, most, null, wide), byMeaning: vector !== null };
   }
 
   /** What is closest to one saved record, judged by its first passages. Nothing is read by the model for this. */
@@ -273,6 +282,7 @@ export class Finder {
     vector: Int8Array | null,
     most: number,
     except: { kind: RootKind; id: string } | null,
+    wide = false,
   ): Hit[] {
     const { units, vectors } = this.store.all();
     const terms = termsOf(search.text);
@@ -295,7 +305,8 @@ export class Finder {
       wording = phrase.has(unit.id) ? 1 : wording / total;
       const alike = vector && vectors[at] ? likeness(vector, vectors[at]) : 0;
       closest = Math.max(closest, alike);
-      if (wording || alike >= LEAST_LIKENESS) pool.push({ unit, wording, alike, meaning: meaningOf(alike) });
+      if (wording || alike >= (wide ? WIDE.least : LEAST_LIKENESS))
+        pool.push({ unit, wording, alike, meaning: meaningOf(alike) });
     }
     // One common word out of many is not a match on its words. Without meaning, one word is all there is to go on.
     const least = vector ? 0.3 : Math.min(0.3, 0.5 / terms.length);
@@ -303,14 +314,18 @@ export class Finder {
       pool
         .toSorted((one, other) => other[key] - one[key] || one.unit.id - other.unit.id)
         .slice(0, CANDIDATES);
+    const byMeaning = vector ? top("alike") : [];
     const chosen = new Set([
       ...top("wording").filter(({ wording }) =>
         search.style === "exact" ? wording >= 0.8 : wording >= least,
       ),
-      ...(vector
-        ? top("alike").filter(({ alike }) => alike >= LEAST_LIKENESS && alike >= closest - LAG)
-        : []),
+      ...byMeaning.filter(({ alike }) => alike >= LEAST_LIKENESS && alike >= closest - LAG),
     ]);
+    if (wide && chosen.size) {
+      for (const one of byMeaning) {
+        if (one.alike >= WIDE.least && one.alike >= closest - WIDE.lag) chosen.add(one);
+      }
+    }
     const records = new Map<string, LiveRecord | null>();
     const context = search.essay ? new Set(this.booksIn(search.essay)) : null;
     const available = {
@@ -334,17 +349,20 @@ export class Finder {
       const signals: Signals = {
         meaning,
         wording,
-        emphasis: unit.kind === "highlight" ? 1 : 0,
+        // A highlight counts as far as it fits. Otherwise every highlight would rise in every search.
+        emphasis: unit.kind === "highlight" ? Math.max(meaning, wording) : 0,
         tags: terms.length ? Math.min(1, tags.length / Math.min(2, terms.length)) : 0,
         context: context && record.books.some((book) => context.has(book.id)) ? 1 : 0,
       };
       const why: Reason[] = [
         ...(phrase.has(unit.id) ? [{ kind: "phrase" } as const] : []),
         ...(!phrase.has(unit.id) && words.length ? [{ kind: "words", words } as const] : []),
-        ...(vector && alike >= LEAST_LIKENESS ? [{ kind: "meaning", close: alike >= CLOSE } as const] : []),
+        ...(vector && alike >= (wide ? WIDE.least : LEAST_LIKENESS)
+          ? [{ kind: "meaning", close: alike >= CLOSE } as const]
+          : []),
         ...(isThought ? [{ kind: "thoughts" } as const] : []),
         ...(!words.length && wording && !tags.length ? [{ kind: "source" } as const] : []),
-        ...(signals.emphasis ? [{ kind: "highlight" } as const] : []),
+        ...(unit.kind === "highlight" ? [{ kind: "highlight" } as const] : []),
         ...(tags.length ? [{ kind: "tag", names: tags } as const] : []),
         ...(signals.context ? [{ kind: "essay" } as const] : []),
       ];
@@ -369,6 +387,7 @@ export class Finder {
     found.sort(
       (one, other) => other.found.score - one.found.score || (one.found.id < other.found.id ? -1 : 1),
     );
+    if (wide) return found.slice(0, most);
     // A Quote with its highlights and thoughts is one result, under the passage that fits best.
     const roots = new Map<string, Hit>();
     for (const hit of found) {

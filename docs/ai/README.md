@@ -23,10 +23,10 @@ The desktop app does the local parts of this today. [Decision 0065](../decisions
 1. **Read.** After a save, a background thread cuts each record into passages and turns each into 384 numbers. The model runs on the reader's computer.
 2. **Find.** A search compares its words and its numbers with every passage, weighs five signals and groups passages by the Note, essay or book they belong to.
 3. **Check.** Each result is read again from the library before it is shown.
-4. **Ask, if the reader set it up.** The best passages and the question go to Claude or Ollama in one request.
+4. **Ask, if the reader set it up.** The best passages and the question go to Claude or Ollama in one request. This step looks a little further than a search and can take three parts of one essay.
 5. **Hold it to the evidence.** The reply must name its passages, and its quotations must be in them. The reader sees both.
 
-To improve search, change one part at a time. The model and its reading are in `embedder.ts`, the cutting in `records.ts` and the weights in `ranking.ts`, all under `src/features/search`. Run `node scripts/search-vectors.mjs` to record the evaluation set again, then `npx jest search` to compare.
+To improve search, change one part at a time. The model and its reading are in `embedder.ts`, the cutting in `records.ts` and the weights in `ranking.ts`, all under `src/features/search`. Run `node scripts/search-vectors.mjs` to record the evaluation set again, then `npx jest search library-evidence` to compare. Choose rules on the queries marked `tune` and use the ones marked `held` only to check them.
 
 ## Save the part that matters
 
@@ -76,11 +76,11 @@ flowchart TD
 
 1. Start with [keyword search](../decisions/0014-retrieval.md). Compare it with a second search for nearby meanings. An embedding represents a text unit as numbers. Embed the selected words separately so a long paragraph cannot obscure a short phrase. Test adding limited surrounding context [as a separate signal](../decisions/0021-indexing.md).
 2. Restrict each lookup to current, permitted records before selecting candidates. Apply the reader’s filters. Combine by record ID and revision. Discard stale results, including responses for an earlier paragraph. Bound both candidate pools independently.
-3. [Score each candidate](../decisions/0020-ranking.md) with normalized signals. For illustration, use meaning at 45%, wording at 25%, reader emphasis at 15%, tag overlap at 10% and essay context at 5%. Emphasis reflects an explicit highlight. Context reflects a book linked to the active essay. Compare search terms with saved tags separately from source wording.
+3. [Score each candidate](../decisions/0020-ranking.md) with normalized signals. For illustration, use meaning at 45%, wording at 25%, reader emphasis at 15%, tag overlap at 10% and essay context at 5%. Emphasis reflects an explicit highlight and counts only as far as the passage matches by meaning or wording. Context reflects a book linked to the active essay. Compare search terms with saved tags separately from source wording.
 4. Divide the weighted sum by the active weight total. An available signal with no match contributes zero. Omit unavailable signals across the request and explain the change. If no weighted signal remains, use keyword order. Break ties by stable ID. Group overlapping parent and highlight hits under the best scoring hit with the exact selections available to expand. Apply the reader’s result limit last.
 5. Reload each visible result from the authorized source. Offer **Why this match?** and require an explicit action to cite. Keep typing, saving and export independent of retrieval. During a vector outage, explain the fallback and keep keyword search available.
 
-For the candlesticks example, assume the meaning score comes from the linked note. Imagine a search in an essay linked to the book with one of two requested tags matching. The example signals are 0.8, 0, 1, 0.5 and 1. The contributions total 36 + 0 + 15 + 5 + 5 = **61 out of 100**. Round only for display. This index describes the current ranking recipe. It cannot tell the reader how likely an interpretation is to be true. [Evaluation plan](../decisions/0024-evaluation.md)
+For the candlesticks example, assume the meaning score comes from the linked note. Imagine a search in an essay linked to the book with one of two requested tags matching. The example signals are 0.8, 0, 0.8, 0.5 and 1. The contributions total 36 + 0 + 12 + 5 + 5 = **58 out of 100**. Round only for display. This index describes the current ranking recipe. It cannot tell the reader how likely an interpretation is to be true. [Evaluation plan](../decisions/0024-evaluation.md)
 
 ## Derived wiki for subjects
 

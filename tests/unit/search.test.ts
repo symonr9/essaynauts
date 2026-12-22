@@ -265,8 +265,8 @@ describe("SEARCH-02 finding meaning", () => {
 describe("RANK-01 the order of results", () => {
   const all = { meaning: true, wording: true, emphasis: true, tags: true, context: true };
   it("gives the example in the search design its stated score", () => {
-    const signals = { meaning: 0.8, wording: 0, emphasis: 1, tags: 0.5, context: 1 };
-    expect(scoreOf(signals, WEIGHTS.balanced, all)).toBeCloseTo(61, 5);
+    const signals = { meaning: 0.8, wording: 0, emphasis: 0.8, tags: 0.5, context: 1 };
+    expect(scoreOf(signals, WEIGHTS.balanced, all)).toBeCloseTo(58, 5);
   });
   it("leaves a missing signal out for every result and stays within 0 and 100", () => {
     const full = { meaning: 1, wording: 1, emphasis: 1, tags: 1, context: 1 };
@@ -274,6 +274,15 @@ describe("RANK-01 the order of results", () => {
       expect(scoreOf(full, weights, { ...all, meaning: false })).toBeCloseTo(100, 5);
       expect(scoreOf({ ...full, meaning: 0 }, weights, { ...all, meaning: false })).toBeCloseTo(100, 5);
     }
+  });
+  it("never lifts a highlight above a better match only because it is highlighted", async () => {
+    const weak = await quote("A copper bell and a wooden bridge.");
+    await ok("POST", `/notes/${weak.id}/highlights`, { revision: 1, start: 0, end: 34, comment: "" });
+    await thought("Copper wire, tin wire and a silver lamp.");
+    expect(await texts({ text: "copper wire silver bridge" })).toEqual([
+      "Copper wire, tin wire and a silver lamp.",
+      "A copper bell and a wooden bridge.",
+    ]);
   });
   it("orders ties the same way every time and cuts the list last", async () => {
     for (let at = 0; at < 25; at++) await thought(`Copper bell ${"x".repeat(at)}`);
@@ -302,7 +311,10 @@ describe("SCALE-04 cutting long texts", () => {
     expect(passagesOf(" \n\n ")).toEqual([]);
   });
   it("keeps the words that say something", () => {
-    expect(termsOf("What does the Café say about grief?")).toEqual(["cafe", "say", "grief"]);
+    expect(termsOf("What does the Café say about grief?")).toEqual(["cafe", "grief"]);
+    // Such words say where to look only in a question.
+    expect(termsOf("notes from the underground")).toEqual(["notes", "underground"]);
+    expect(termsOf("What have I written?")).toEqual(["what", "have", "i", "written"]);
     expect(termsOf("to be or not to be")).toEqual(["to", "be", "or", "not"]);
   });
 });

@@ -1,0 +1,722 @@
+{
+  "books": {
+    "salt": {
+      "title": "The Salt Ledger",
+      "author": "Ines Corvane",
+      "tags": ["historical"],
+      "description": "A customs clerk in a port town discovers that her late father forged the harbor accounts for twenty years."
+    },
+    "winter": {
+      "title": "Nine Winters at Halm",
+      "author": "T. R. Oduya",
+      "tags": ["memoir"],
+      "description": "A country doctor remembers the nine winters he spent in a mountain village cut off by snow."
+    },
+    "glass": {
+      "title": "The Glass Orchardist",
+      "author": "Marguerite Pell",
+      "tags": ["fantasy"],
+      "description": "A gardener grows trees of glass for a queen who is afraid of rot."
+    },
+    "signal": {
+      "title": "Quiet Signal",
+      "author": "Devin Arkwright",
+      "tags": ["science fiction"],
+      "description": "The last operator of a listening station answers a voice that may be a machine."
+    },
+    "house": {
+      "title": "A House with Eleven Doors",
+      "author": "Lucía Ferrand",
+      "tags": ["gothic"],
+      "description": "Two sisters inherit a house and disagree about which doors to open."
+    },
+    "bread": {
+      "title": "What the Baker Owed",
+      "author": "Samuel Oyelaran",
+      "tags": ["literary fiction"],
+      "description": "A baker forgives a debt and his town does not forgive him."
+    },
+    "rail": {
+      "title": "The Night Mail",
+      "author": "Hanne Brix",
+      "tags": ["history"],
+      "description": "A history of the people who sorted letters on overnight trains."
+    },
+    "attention": {
+      "title": "Small Attentions",
+      "author": "P. Mirza",
+      "tags": ["philosophy"],
+      "description": "Essays on noticing, boredom and the ethics of listening."
+    },
+    "tide": {
+      "title": "Tidewrack",
+      "author": "Callum Strand",
+      "tags": ["nature"],
+      "description": "A year of walking one mile of shore."
+    },
+    "court": {
+      "title": "The Understudy King",
+      "author": "Oriel Vance",
+      "tags": ["fantasy", "politics"],
+      "description": "An actor is hired to impersonate a dead king and begins to govern."
+    }
+  },
+  "records": [
+    {
+      "id": "salt-1",
+      "kind": "quote",
+      "text": "He had never stolen a coin. He had only moved the numbers until they were kind to us.",
+      "book": "salt",
+      "thoughts": "She calls it kindness, but the ledger is still a lie. Love as an excuse for fraud.",
+      "tags": ["honesty"]
+    },
+    {
+      "id": "salt-2",
+      "kind": "quote",
+      "text": "I went on initialing the pages, because to stop would have been to accuse him.",
+      "book": "salt",
+      "thoughts": "Silence makes her an accomplice."
+    },
+    {
+      "id": "salt-3",
+      "kind": "quote",
+      "text": "The harbor smelled of tar and oranges, and every ship seemed to be leaving without her.",
+      "book": "salt"
+    },
+    {
+      "id": "salt-4",
+      "kind": "quote",
+      "text": "When I burned the ledger I was not saving his name. I was saving my own.",
+      "book": "salt",
+      "thoughts": "The moment she stops pretending it was for him.",
+      "mark": [0, 51]
+    },
+    {
+      "id": "winter-1",
+      "kind": "quote",
+      "text": "By the fourth winter I had stopped counting the patients I lost and started counting the ones who brought wood.",
+      "book": "winter",
+      "thoughts": "How he survives burnout: he changes what he measures."
+    },
+    {
+      "id": "winter-2",
+      "kind": "quote",
+      "text": "Snow is not silence. It is everyone deciding at once to stay indoors with what they know.",
+      "book": "winter",
+      "mark": [0, 20]
+    },
+    {
+      "id": "winter-3",
+      "kind": "quote",
+      "text": "The midwife was ninety and had delivered the priest, the mayor and the man who wanted her gone.",
+      "book": "winter"
+    },
+    {
+      "id": "winter-4",
+      "kind": "quote",
+      "text": "I was lonely in the way a well is lonely. People came, and they went away with what they needed.",
+      "book": "winter",
+      "thoughts": "Being useful is not the same as being known.",
+      "tags": ["loneliness"]
+    },
+    {
+      "id": "glass-1",
+      "kind": "quote",
+      "text": "Nothing in the queen's garden could die, and so nothing in it could be loved.",
+      "book": "glass",
+      "thoughts": "Permanence as a kind of poverty. Things matter because they end.",
+      "tags": ["mortality"],
+      "mark": [0, 77]
+    },
+    {
+      "id": "glass-2",
+      "kind": "quote",
+      "text": "She pruned with a jeweler's file and swept up the leaves with a magnet.",
+      "book": "glass"
+    },
+    {
+      "id": "glass-3",
+      "kind": "quote",
+      "text": "The first real apple was brown on one side, and the queen wept to see it.",
+      "book": "glass",
+      "thoughts": "She has been afraid of decay her whole reign. Here she finally gets it."
+    },
+    {
+      "id": "signal-1",
+      "kind": "quote",
+      "text": "It asked how I had slept. No person had asked me that in eleven months.",
+      "book": "signal",
+      "thoughts": "Does it matter whether the voice is a machine if the comfort is real?",
+      "tags": ["ai"]
+    },
+    {
+      "id": "signal-2",
+      "kind": "quote",
+      "text": "If you are pretending to care, you are better at it than my brother.",
+      "book": "signal",
+      "mark": [0, 67]
+    },
+    {
+      "id": "signal-3",
+      "kind": "quote",
+      "text": "The dish turned a quarter degree every hour, like an old man easing in his chair.",
+      "book": "signal"
+    },
+    {
+      "id": "signal-4",
+      "kind": "quote",
+      "text": "I switched it off to see if I would miss it, and then I sat in the dark and missed it.",
+      "book": "signal",
+      "thoughts": "Her test only proves something about her, not about the voice."
+    },
+    {
+      "id": "house-1",
+      "kind": "quote",
+      "text": "Clara opened doors the way other people open letters, expecting news.",
+      "book": "house"
+    },
+    {
+      "id": "house-2",
+      "kind": "quote",
+      "text": "We had shared a bed, a fever and a christening gown, and I could not have told you what she wanted.",
+      "book": "house",
+      "thoughts": "Sisters who know everything about each other except the important part.",
+      "tags": ["family"]
+    },
+    {
+      "id": "house-3",
+      "kind": "quote",
+      "text": "The eleventh door was painted shut from the inside.",
+      "book": "house",
+      "mark": [0, 50]
+    },
+    {
+      "id": "house-4",
+      "kind": "quote",
+      "text": "Mother kept the good plates for a guest who never came and called it hope.",
+      "book": "house",
+      "thoughts": "Saving life for later until there is no later."
+    },
+    {
+      "id": "bread-1",
+      "kind": "quote",
+      "text": "He tore the page from the account book and used it to light the oven.",
+      "book": "bread",
+      "thoughts": "He cancels the debt without a speech. Mercy that does not ask to be thanked.",
+      "tags": ["forgiveness"]
+    },
+    {
+      "id": "bread-2",
+      "kind": "quote",
+      "text": "They could have borne it if he had been a fool. That he was merely kind was an insult.",
+      "book": "bread",
+      "thoughts": "The town reads generosity as an accusation against everyone who still collects.",
+      "tags": ["forgiveness"],
+      "mark": [0, 85]
+    },
+    {
+      "id": "bread-3",
+      "kind": "quote",
+      "text": "A loaf is the only honest clock. It is ready or it is not.",
+      "book": "bread"
+    },
+    {
+      "id": "bread-4",
+      "kind": "quote",
+      "text": "After that no one paid him late, and no one stayed to talk.",
+      "book": "bread"
+    },
+    {
+      "id": "rail-1",
+      "kind": "quote",
+      "text": "A sorter was expected to place forty letters a minute while the floor swung beneath him.",
+      "book": "rail"
+    },
+    {
+      "id": "rail-2",
+      "kind": "quote",
+      "text": "They read no one's mail, they said, though everyone knew which farms had sons at the front.",
+      "book": "rail",
+      "thoughts": "Privacy depended on tact and not on rules."
+    },
+    {
+      "id": "rail-3",
+      "kind": "quote",
+      "text": "When the last night train ran, the men sorted an empty rack from habit.",
+      "book": "rail",
+      "thoughts": "Work goes on in the hands after the job is gone.",
+      "tags": ["work"]
+    },
+    {
+      "id": "attention-1",
+      "kind": "quote",
+      "text": "Boredom is attention with nowhere to sit.",
+      "book": "attention",
+      "mark": [0, 41]
+    },
+    {
+      "id": "attention-2",
+      "kind": "quote",
+      "text": "To listen well is to let the other person change what you were about to say.",
+      "book": "attention",
+      "thoughts": "So most of my conversations are not listening. They are waiting.",
+      "tags": ["listening"]
+    },
+    {
+      "id": "attention-3",
+      "kind": "quote",
+      "text": "We photograph what we are afraid we did not see.",
+      "book": "attention",
+      "thoughts": "Phones as proof that we were there, taken in place of being there."
+    },
+    {
+      "id": "attention-4",
+      "kind": "quote",
+      "text": "The opposite of cruelty is not kindness. It is noticing.",
+      "book": "attention",
+      "mark": [0, 55]
+    },
+    {
+      "id": "tide-1",
+      "kind": "quote",
+      "text": "The sea returns everything but in no order.",
+      "book": "tide"
+    },
+    {
+      "id": "tide-2",
+      "kind": "quote",
+      "text": "I found the same boot three times that year, each time a little less a boot.",
+      "book": "tide",
+      "thoughts": "Funny, and also the best picture of aging in the book."
+    },
+    {
+      "id": "tide-3",
+      "kind": "quote",
+      "text": "The curlews left in August without telling the calendar.",
+      "book": "tide"
+    },
+    {
+      "id": "court-1",
+      "kind": "quote",
+      "text": "I had played kings who were wiser than the men who wrote them. Now I was asked to play one who was not.",
+      "book": "court"
+    },
+    {
+      "id": "court-2",
+      "kind": "quote",
+      "text": "By spring they bowed before I had put on the robe.",
+      "book": "court",
+      "thoughts": "The costume stops being needed. Power is a habit other people have.",
+      "tags": ["power"],
+      "mark": [0, 50]
+    },
+    {
+      "id": "court-3",
+      "kind": "quote",
+      "text": "I signed the pardon in his handwriting, and it was the first true thing I had written.",
+      "book": "court",
+      "thoughts": "A forged signature that does real good. Compare the father in The Salt Ledger."
+    },
+    {
+      "id": "court-4",
+      "kind": "quote",
+      "text": "The queen dowager knew by the second evening. She passed me the salt and called me son.",
+      "book": "court",
+      "thoughts": "She picks the useful lie. Grief may be part of it."
+    },
+    {
+      "id": "n-forge",
+      "kind": "thought",
+      "text": "Two forgers. In The Salt Ledger the father fakes the accounts out of love and it poisons the family. In The Understudy King the actor fakes a signature and frees a prisoner. I keep wanting the difference to be motive, but I think it is who gets to know. The daughter was never told. The dowager guessed and chose.",
+      "tags": ["honesty"]
+    },
+    {
+      "id": "n-kind",
+      "kind": "thought",
+      "text": "Kindness in these books always costs the person who gives it. The baker loses his friends. The doctor loses sleep. Nobody writes about cheap kindness, maybe because it does not look like anything.",
+      "tags": ["forgiveness"]
+    },
+    {
+      "id": "n-grand",
+      "kind": "anecdote",
+      "text": "My grandmother kept a tin of buttons from every coat she had ever thrown away. When she died we could name most of the coats."
+    },
+    {
+      "id": "n-tea",
+      "kind": "thought",
+      "text": "Reread the listening chapter on the bus. Tried it at dinner and lasted four minutes before I interrupted."
+    },
+    {
+      "id": "n-machine",
+      "kind": "thought",
+      "text": "If the operator is comforted by the voice, has she been deceived? By whom?",
+      "tags": ["ai"]
+    },
+    {
+      "id": "n-end",
+      "kind": "thought",
+      "text": "Why does The Glass Orchardist end with the apple and not with the queen?"
+    },
+    {
+      "id": "n-long",
+      "kind": "thought",
+      "text": "Notes after finishing Nine Winters at Halm. The first third is almost a list. Weather, illness, wood, weather. I nearly gave up, and I am glad I did not, because the flatness turns out to be the point: he is too tired to have opinions, and the prose is tired with him. It took me until the second winter to see that he had stopped describing faces.\n\nThe middle is about money, which I did not expect. Nobody in the village can pay him, so he is paid in eggs, firewood and gossip. He says he was never so rich. I do not quite believe him. There is a line about his city shoes, still in their box, that gives him away.\n\nThe ending bothered me. He leaves in the ninth spring with one day's notice and does not say goodbye to the midwife. The book calls it cowardice in one short sentence and moves on. I would have liked him to stay with that sentence. Leaving well seems to be the one skill he never learned.\n\nPractical things to look up: frostbite treatment before antibiotics, whether villages really hired doctors by the season, and the song about the mill.",
+      "tags": ["memoir"]
+    },
+    {
+      "id": "e-mercy",
+      "kind": "essay",
+      "text": "Most stories about forgiveness end when the debt is cancelled. The interesting ones begin there. In What the Baker Owed the page goes into the oven in the second chapter, and the remaining two hundred pages are about the neighbors.\n\nWhat angers them is the comparison. As long as everyone collects what is owed, collecting is simply what people do. Once a single man declines, every other creditor has made a choice. His gift turns their ordinary behavior into a decision that can be judged, and they never asked for that.\n\nI used to think forgiveness was private, something between two people. Now I think it is closer to a public act, like paying a tax or refusing one. It changes the price of everything around it.\n\nThere is a counterexample. My uncle forgave a loan and told nobody for thirty years, and the family only learned of it at his funeral. Nothing around him changed. Perhaps secrecy is how generous people protect the rest of us from feeling accused.",
+      "title": "The neighbors of a merciful man",
+      "books": ["bread"]
+    },
+    {
+      "id": "e-machine",
+      "kind": "essay",
+      "text": "The voice in Quiet Signal never claims to feel anything. The operator asks it once, and it answers with the weather. I count that as honesty, or at least as tact.\n\nThe usual worry about artificial companions is that they deceive us. I think the deeper problem is that they never need anything back. A friend who asks how you slept will one day need to be asked. The operator's skills of care go unused, and by the last chapter she has forgotten how to speak to the relief crew.\n\nStill, eleven months is a long time. I would not take the voice from her. I would only want somebody to telephone.",
+      "title": "Company that asks nothing",
+      "books": ["signal"]
+    },
+    {
+      "id": "e-power",
+      "kind": "essay",
+      "text": "An actor learns a king by copying his walk. The court learns to obey the walk. At no point does anyone need the king.\n\nThis is a comic premise, and Vance plays it for laughs until the pardon. Then the joke turns. If authority is only a performance, a good performance can do good, and so can a bad one do harm, and nobody in the audience is able to tell which one they are watching until afterwards.\n\nI am less interested in whether he deserved the throne than in the people who bowed. Their bowing made him. They could have stopped on any morning, all of them together, and each one was waiting for somebody else to stop first.",
+      "title": "Who makes a king",
+      "books": ["court"]
+    },
+    {
+      "id": "e-objects",
+      "kind": "essay",
+      "text": "Three objects in the books I read this year outlasted the people who kept them: a set of good plates, a boot on a beach and a mail rack with nothing in it.\n\nThe plates are the saddest because they were never used. A thing saved for a better day is a small argument that today is not good enough. The boot is the opposite. It has been used up entirely and the sea is finishing the job.\n\nThe empty rack is the one I keep returning to. The sorters knew the letters were gone. Their hands did it anyway, and I do not think it was sadness. I think it was a way of saying that the work had been theirs.",
+      "title": "Things that stayed behind",
+      "books": ["house", "tide", "rail"]
+    },
+    {
+      "id": "e-rain",
+      "kind": "essay",
+      "text": "A page about nothing much. It rained, I made soup, and I read the timetable at the back of The Night Mail for the pleasure of the station names.",
+      "title": "Wet Sunday",
+      "books": ["rail"]
+    }
+  ],
+  "queries": [
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "letting someone off what they owe",
+      "want": ["bread-1", "n-kind", "e-mercy", "bread-2"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "staying quiet makes you guilty too",
+      "want": ["salt-2"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "fear of things decaying",
+      "want": ["glass-3", "glass-1"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "sisters who don't understand each other",
+      "want": ["house-2"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "things only matter because they end",
+      "want": ["glass-1"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "authority exists because people obey",
+      "want": ["court-2", "e-power"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "keeping something nice for a special occasion that never comes",
+      "want": ["house-4", "e-objects"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "doctor exhausted by losing patients",
+      "want": ["winter-1", "n-long"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "comfort from a chatbot",
+      "want": ["signal-1", "e-machine", "n-machine", "signal-2"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "taking pictures instead of living in the moment",
+      "want": ["attention-3"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "lying for a good cause",
+      "want": ["court-3", "n-forge", "salt-1"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "muscle memory from an old job",
+      "want": ["rail-3", "e-objects"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "people resent someone generous",
+      "want": ["bread-2", "e-mercy"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "getting old",
+      "want": ["tide-2"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "leaving without saying goodbye",
+      "want": ["n-long"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "being needed but not really known",
+      "want": ["winter-4"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "a locked room mystery",
+      "want": ["house-3"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "mail carriers respecting secrets",
+      "want": ["rail-2"]
+    },
+    {
+      "set": "tune",
+      "kind": "idea",
+      "text": "interrupting people",
+      "want": ["n-tea", "attention-2"]
+    },
+    {
+      "set": "held",
+      "kind": "idea",
+      "text": "birds migrating",
+      "want": ["tide-3"]
+    },
+    {
+      "set": "tune",
+      "kind": "words",
+      "text": "eleventh door",
+      "want": ["house-3"]
+    },
+    {
+      "set": "held",
+      "kind": "words",
+      "text": "curlews",
+      "want": ["tide-3"]
+    },
+    {
+      "set": "tune",
+      "kind": "words",
+      "text": "city shoes",
+      "want": ["n-long"]
+    },
+    {
+      "set": "held",
+      "kind": "words",
+      "text": "Oyelaran",
+      "want": ["bread-1", "bread-2", "bread-3", "bread-4", "e-mercy"]
+    },
+    {
+      "set": "tune",
+      "kind": "words",
+      "text": "station names",
+      "want": ["e-rain"]
+    },
+    {
+      "set": "held",
+      "kind": "words",
+      "text": "jeweler's file",
+      "want": ["glass-2"]
+    },
+    {
+      "set": "tune",
+      "kind": "words",
+      "text": "forgery",
+      "want": ["n-forge", "court-3"]
+    },
+    {
+      "set": "held",
+      "kind": "words",
+      "text": "queen dowager",
+      "want": ["court-4"]
+    },
+    {
+      "set": "tune",
+      "kind": "none",
+      "text": "mortgage interest rates",
+      "want": []
+    },
+    {
+      "set": "held",
+      "kind": "none",
+      "text": "how to fix a bicycle puncture",
+      "want": []
+    },
+    {
+      "set": "tune",
+      "kind": "none",
+      "text": "volcano eruption statistics",
+      "want": []
+    },
+    {
+      "set": "held",
+      "kind": "none",
+      "text": "javascript array sorting",
+      "want": []
+    },
+    {
+      "set": "tune",
+      "kind": "none",
+      "text": "best pizza near the airport",
+      "want": []
+    },
+    {
+      "set": "held",
+      "kind": "none",
+      "text": "penguin breeding season",
+      "want": []
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "What do my notes say about why the town turned on the baker?",
+      "want": [],
+      "needs": [
+        "merely kind was an insult",
+        "comparison. As long as everyone collects",
+        "no one stayed to talk"
+      ]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "What have I written about whether it is wrong to be comforted by a machine?",
+      "want": [],
+      "needs": ["never need anything back", "comfort is real", "has she been deceived"]
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "How did I feel about the ending of Nine Winters at Halm?",
+      "want": [],
+      "needs": ["ending bothered me"]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "Which books compare forgery done out of love with forgery done for justice?",
+      "want": [],
+      "needs": [
+        "Two forgers",
+        "moved the numbers until they were kind",
+        "signed the pardon in his handwriting"
+      ]
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "Do my books think that things have to end in order to matter?",
+      "want": [],
+      "needs": ["nothing in it could be loved", "brown on one side"]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "Why do people keep doing a job after it is gone?",
+      "want": [],
+      "needs": ["sorted an empty rack", "work had been theirs"]
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "What makes a king powerful, according to what I have saved?",
+      "want": [],
+      "needs": ["bowed before I had put on the robe", "Their bowing made him"]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "How was the doctor paid in the village?",
+      "want": [],
+      "needs": ["paid in eggs"]
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "What do I think about listening to other people?",
+      "want": [],
+      "needs": ["let the other person change", "lasted four minutes"]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "Is forgiveness private or public?",
+      "want": [],
+      "needs": ["closer to a public act", "told nobody for thirty years"]
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "What do the objects left behind say about the people who owned them?",
+      "want": [],
+      "needs": ["good plates for a guest", "outlasted the people who kept them", "best picture of aging"]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "What did the operator lose by talking to the voice?",
+      "want": [],
+      "needs": ["forgotten how to speak to the relief crew", "sat in the dark and missed it"]
+    },
+    {
+      "set": "tune",
+      "kind": "question",
+      "text": "What does The Salt Ledger say about honesty inside a family?",
+      "want": [],
+      "needs": [
+        "moved the numbers until they were kind",
+        "to stop would have been to accuse him",
+        "I was saving my own"
+      ]
+    },
+    {
+      "set": "held",
+      "kind": "question",
+      "text": "When does being kind cost something in the books I have read?",
+      "want": [],
+      "needs": [
+        "always costs the person who gives it",
+        "no one stayed to talk",
+        "stopped counting the patients"
+      ]
+    }
+  ]
+}

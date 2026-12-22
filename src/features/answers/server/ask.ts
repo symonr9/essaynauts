@@ -1,6 +1,7 @@
 import "server-only";
 import type { z } from "zod";
 import { type Hit, finderOf } from "@/features/search/server/finder";
+import { wordsOf } from "@/features/search/shared/ranking";
 import type { Search } from "@/features/search/shared/search";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -22,6 +23,12 @@ const MOST_PASSAGES = 10;
 const MOST_CHARACTERS = 9_000;
 /** One book does not crowd out the others unless the reader asked about it. */
 const FROM_ONE_BOOK = 4;
+/** One essay or long Note can hold several parts of an answer. */
+const FROM_ONE_RECORD = 3;
+/** A book named in the question comes first, up to this share. The rest is for what else bears on it. */
+const NAMED_SHARE = 0.7;
+/** Look at this many before choosing. */
+const CONSIDERED = 80;
 
 const text = { type: "string" };
 const list = (items: object) => ({ type: "array", items });
@@ -139,6 +146,14 @@ function parse<T>(reply: string, schema: z.ZodType<T>): T | null {
 /** Everything one passage gives a model to rest on. */
 const wordsIn = ({ found }: Hit) => [found.text, ...(found.quote ? [found.quote] : [])];
 
+const sizeOf = (hit: Hit) => wordsIn(hit).reduce((sum, words) => sum + words.length, 0);
+
+/** Whether everything in one passage goes along with another. */
+const holds = (one: Hit, other: Hit) =>
+  wordsIn(other).every((words) => wordsIn(one).some((all) => all.includes(words)));
+/** A book without a description is only its title. It helps when nothing else was found. */
+const isBare = ({ record, found }: Hit) => record.kind === "book" && found.text === record.books[0]?.title;
+
 /** Choose what to send. Anecdotes stay here unless the reader allowed them. */
 async function gather(
   app: App,
@@ -147,21 +162,34 @@ async function gather(
   most = MOST_PASSAGES,
   isLeftOut: (hit: Hit) => boolean = () => false,
 ): Promise<Hit[]> {
-  const { hits } = await finderOf(app).hits(search, 40);
-  const chosen: Hit[] = [];
-  const used = new Map<string, number>();
-  let size = 0;
-  for (const hit of hits) {
-    if (chosen.length === most) break;
-    if ((hit.record.isPrivate && !anecdotes) || isLeftOut(hit)) continue;
-    const from = hit.record.books[0]?.id;
-    const count = from ? (used.get(from) ?? 0) : 0;
-    if (!search.book && count >= FROM_ONE_BOOK) continue;
-    const length = wordsIn(hit).reduce((sum, words) => sum + words.length, 0);
-    if (size + length > MOST_CHARACTERS) continue;
-    if (from) used.set(from, count + 1);
-    size += length;
-    chosen.push(hit);
+  const { hits } = await finderOf(app).hits(search, CONSIDERED, true);
+  const asked = ` ${wordsOf(search.text).join(" ")} `;
+  const isNamed = ({ record }: Hit) =>
+    record.books.some(({ title }) => {
+      const words = wordsOf(title);
+      // A title of one word, such as Emma or It, is too easily something else.
+      return words.length > 1 && asked.includes(` ${words.join(" ")} `);
+    });
+  const isAllowed = (hit: Hit) => !(hit.record.isPrivate && !anecdotes) && !isLeftOut(hit);
+  const rank = (hit: Hit) => (isBare(hit) ? 2 : isNamed(hit) ? 0 : 1);
+  let chosen: Hit[] = [];
+  for (const hit of hits.filter(isAllowed).sort((one, other) => rank(one) - rank(other))) {
+    const same = chosen.filter(({ found }) => found.root.id === hit.found.root.id);
+    // Thoughts on a Quote bring the Quote along, and a highlight lies inside its Quote. Send such words once.
+    if (same.some((one) => holds(one, hit))) continue;
+    const covered = same.filter((one) => holds(hit, one));
+    const next = covered.length
+      ? chosen.flatMap((one) => (one === covered[0] ? [hit] : covered.includes(one) ? [] : [one]))
+      : [...chosen, hit];
+    if (next.length > most || next.reduce((sum, one) => sum + sizeOf(one), 0) > MOST_CHARACTERS) continue;
+    if (!covered.length) {
+      if (same.length >= FROM_ONE_RECORD) continue;
+      if (isNamed(hit) && chosen.length >= most * NAMED_SHARE) continue;
+      const from = hit.record.books[0]?.id;
+      const others = chosen.filter((one) => from && !isNamed(one) && one.record.books[0]?.id === from);
+      if (!search.book && !isNamed(hit) && others.length >= FROM_ONE_BOOK) continue;
+    }
+    chosen = next;
   }
   return chosen;
 }

@@ -112,6 +112,58 @@ describe("ASK-01 answers that rest on saved passages", () => {
     expect(answer.passages).toMatchObject([{ text: "Mercy again.", quote: "Here are your candlesticks." }]);
   });
 
+  describe("ASK-03 which passages go along", () => {
+    const passages = async (question: string) => {
+      reply = () => ollamaSays({ points: [], missing: "Not asked." });
+      sent = [];
+      await ok("POST", "/answers/ask", { question });
+      const { messages } = sent[0]!.body as { messages: { content: string }[] };
+      return JSON.parse(messages.at(-1)!.content).passages as { text: string; aboutQuote?: string }[];
+    };
+    const long = (words: string) => `${words} ${"Something else entirely follows here. ".repeat(12)}`.trim();
+
+    it("sends up to three parts of one long Note", async () => {
+      await withOllama();
+      const parts = ["one", "two", "three", "four"].map((part) => long(`The harbor, part ${part}.`));
+      await note("thought", parts.join("\n\n"));
+      const found = await passages("What happens at the harbor?");
+      expect(found).toHaveLength(3);
+      for (const { text } of found) expect(parts).toContain(text);
+    });
+
+    it("gives a Quote, its highlight and the reader's thoughts one place", async () => {
+      await withOllama();
+      const saved = await note("quote", "The harbor froze.", { commentary: "The harbor is her fear." });
+      await ok("POST", `/notes/${saved.id}/highlights`, { revision: 1, start: 0, end: 10, comment: "" });
+      expect(await passages("What is the harbor?")).toEqual([
+        expect.objectContaining({ text: "The harbor is her fear.", aboutQuote: "The harbor froze." }),
+      ]);
+    });
+
+    it("puts a book named in the question first and leaves room for others", async () => {
+      await withOllama();
+      const [named, other] = [
+        await ok("POST", "/books", { title: "The Salt Ledger", author: "I. Corvane" }),
+        await ok("POST", "/books", { title: "Tidewrack", author: "C. Strand" }),
+      ];
+      for (let at = 0; at < 9; at++) await note("quote", `Ledger ${at}: a clerk.`, { bookId: named.id });
+      for (let at = 0; at < 6; at++) await note("quote", `Harbor honesty ${at}.`, { bookId: other.id });
+      const found = await passages("What does The Salt Ledger say about harbor honesty?");
+      expect(found.slice(0, 7).every(({ text }) => text.startsWith("Ledger"))).toBe(true);
+      // One other book still brings four at most.
+      expect(found.slice(7).map(({ text }) => text.slice(0, 6))).toEqual(["Harbor", "Harbor", "Harbor"]);
+    });
+
+    it("keeps Anecdotes out however far it looks", async () => {
+      await withOllama();
+      await note("anecdote", [1, 2, 3].map((part) => long(`My harbor ${part}.`)).join("\n\n"));
+      await note("thought", "The harbor again.");
+      expect(await passages("What about the harbor?")).toEqual([
+        expect.objectContaining({ text: "The harbor again." }),
+      ]);
+    });
+  });
+
   it("sends to fixed addresses only and follows no redirect", async () => {
     process.env.ANTHROPIC_CUSTOM_HEADERS = "x-planted: 1";
     await note("thought", "Bread is patience.");

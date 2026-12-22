@@ -20,7 +20,7 @@ No. The words come from a WordNet file on your device, and a lookup is never rec
 
 ## How does the app answer a question about my library?
 
-It finds first and asks second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. If you set up Claude or Ollama, **Ask** sends the question with at most ten of those passages. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 in `tests/unit/answers.test.ts` checks it.
+It finds first and asks second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. If you set up Claude or Ollama, **Ask** sends the question with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it.
 
 ## Why is averaging better than the model's own advice here?
 
