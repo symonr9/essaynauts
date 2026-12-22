@@ -18,7 +18,7 @@ import {
   type Reflection,
   type ReflectionPage,
 } from "../shared/connections";
-import { nextChallenge } from "../shared/challenges";
+import { askAgain, type Challenge, challenge, type Material, nextChallenge } from "../shared/challenges";
 import { ADDRESS } from "./linked-writing";
 import type { Picked } from "./writing-picker";
 
@@ -36,13 +36,29 @@ interface ReflectionsProps {
   from?: Picked;
   /** Lets the page open the form with words the reader selected. */
   form?: [Start | null, (start: Start | null) => void];
+  /** Lets the page ask a question from its own button. */
+  asked?: [Challenge | null, (asked: Challenge | null) => void];
+  /** The writing on this page that a question can be about. */
+  material?: () => Material;
+  /** Says whose words the question is about. */
+  words?: string;
 }
+
+const NOTHING: Material = { texts: [] };
 
 /**
  * Judgments the reader saved, newest first. Side by side they show how a view changed. Leave out the record to show all
  * of them.
  */
-export function Reflections({ from, form }: ReflectionsProps) {
+export function Reflections({
+  from,
+  form,
+  asked: askedOutside,
+  material = () => NOTHING,
+  words,
+}: ReflectionsProps) {
+  const ownAsked = useState<Challenge | null>(null);
+  const [asked, setAsked] = askedOutside ?? ownAsked;
   const own = useState<Start | null>(null);
   const [writing, setWriting] = form ?? own;
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,14 +71,72 @@ export function Reflections({ from, form }: ReflectionsProps) {
   useEffect(() => {
     latest.current = writing;
   });
+  const toQuestion = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-question]"));
   const toWrite = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-write]"));
   return (
     <div className="stack" ref={section}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
-      <p className="small quiet">
-        A reflection keeps what you thought on one day, with the passages you weighed. Nothing is saved here
-        unless you choose to.
-      </p>
+      {from && !asked && (
+        <div>
+          <Button
+            kind="primary"
+            icon="challenge"
+            onClick={() => {
+              setAsked(challenge(material(), MAX_CLAIM));
+              toQuestion();
+            }}
+          >
+            Challenge my thinking
+          </Button>
+        </div>
+      )}
+      {asked && (
+        <section className="panel stack-tight challenge" aria-label="A question for you">
+          <div className="stack-tight focus-target" tabIndex={-1} data-question aria-live="polite">
+            {asked.passage && (
+              <figure>
+                <figcaption className="small quiet">
+                  {words ?? (asked.chosen ? "You selected" : "You wrote")}
+                </figcaption>
+                <blockquote className="serif clamp" dir="auto">
+                  {asked.passage}
+                </blockquote>
+              </figure>
+            )}
+            <p className="serif challenge-question">{asked.question}</p>
+          </div>
+          <div className="row">
+            <Button icon="random" onClick={() => setAsked(askAgain(asked))}>
+              Another question
+            </Button>
+            {asked.passage && (
+              <Button onClick={() => setAsked(challenge({ texts: material().texts }, MAX_CLAIM, asked))}>
+                Another passage
+              </Button>
+            )}
+          </div>
+          <div className="row">
+            <Button
+              icon="essay"
+              onClick={() => {
+                setWriting({ claim: asked.passage, question: asked.question });
+                setAsked(null);
+              }}
+            >
+              Write down what you think
+            </Button>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setAsked(null);
+                rescueFocus(() => section.current?.querySelector("button"));
+              }}
+            >
+              Done
+            </Button>
+          </div>
+        </section>
+      )}
       <Notice>{notice}</Notice>
       <Paged<ReflectionPage>
         path={`/reflections${from ? `?kind=${from.kind}&id=${from.id}` : ""}`}
@@ -95,14 +169,9 @@ export function Reflections({ from, form }: ReflectionsProps) {
                     Continue your reflection
                   </Button>
                 ) : (
-                  <>
-                    <Button data-write onClick={() => setWriting({ question: nextChallenge() })}>
-                      Challenge my thinking
-                    </Button>
-                    <Button icon="plus" onClick={() => setWriting({})}>
-                      Write a reflection
-                    </Button>
-                  </>
+                  <Button icon="plus" data-write onClick={() => setWriting({})}>
+                    Write a reflection
+                  </Button>
                 )}
               </div>
             )}
@@ -133,7 +202,7 @@ export function Reflections({ from, form }: ReflectionsProps) {
               />
             )}
             {!from && reflections.length === 0 && (
-              <p className="empty quiet">Reflections you write on a subject or Note appear here.</p>
+              <p className="empty quiet">Reflections you write on an essay, subject or Note appear here.</p>
             )}
           </>
         )}

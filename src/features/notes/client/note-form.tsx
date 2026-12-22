@@ -172,6 +172,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
               <input
                 {...control}
                 type="url"
+                data-long=""
                 required
                 maxLength={2000}
                 autoComplete="off"
@@ -200,10 +201,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         </Field>
         {value.kind === "quote" && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
         {value.kind === "anecdote" && (
-          <Field
-            label="When it happened"
-            hint="Leave this empty if you are not sure. Anecdotes stay private."
-          >
+          <Field label="When it happened" hint="Leave this empty if you are not sure.">
             {(control) => (
               <input
                 {...control}

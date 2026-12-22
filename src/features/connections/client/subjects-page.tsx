@@ -3,39 +3,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { iconFor } from "@/app/shell/destinations";
 import { api, messageOf } from "@/ui/api";
-import { Button, Field, Tabs } from "@/ui/controls";
+import { Button, Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
-import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
 import { useDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
 import type { Subject, SubjectPage } from "../shared/connections";
-import { Reflections } from "./reflections";
 
-export function SubjectsPage() {
-  const [view, setView] = useKept<"subjects" | "reflections">("subjects:view", "subjects");
-  return (
-    <>
-      <PageHeader title="Subjects" icon={iconFor("/subjects")} help="subjects" />
-      <Tabs
-        label="Subjects"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "subjects", label: "All subjects" },
-          { value: "reflections", label: "All reflections" },
-        ]}
-      >
-        {view === "subjects" ? <AllSubjects /> : <Reflections />}
-      </Tabs>
-    </>
-  );
-}
-
-function AllSubjects() {
+/** Every subject, with a form for a new one. */
+export function AllSubjects() {
   const router = useRouter();
   const draft = useDraft("subject:new", { name: "" });
   const { name } = draft.value;

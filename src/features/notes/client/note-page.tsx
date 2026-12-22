@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
-import { nextChallenge } from "@/features/connections/shared/challenges";
-import { asClaim } from "@/features/connections/shared/connections";
+import { type Challenge, challenge } from "@/features/connections/shared/challenges";
+import { asClaim, MAX_CLAIM } from "@/features/connections/shared/connections";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
@@ -17,7 +17,7 @@ import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
-import { rescueFocus } from "@/ui/rescue-focus";
+import { focusSoon, rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
@@ -88,13 +88,19 @@ interface DetailProps {
 }
 
 /** A Quote is evidence. The reader's own words are a claim. */
-const startOf = (note: Note): Start =>
+const startOf = (note: Note, passage?: string): Start =>
   note.kind === "quote"
-    ? { evidence: [{ id: note.id, noteId: note.id, start: 0, end: note.text.length, text: note.text }] }
-    : { claim: asClaim(note.text) };
+    ? {
+        claim: "",
+        evidence: [{ id: note.id, noteId: note.id, start: 0, end: note.text.length, text: note.text }],
+      }
+    : { claim: passage || asClaim(note.text) };
 
 function Detail({ note, onChange, onReload }: DetailProps) {
   const [reflecting, setReflecting] = useState<Start | null>(null);
+  const [asked, setAsked] = useState<Challenge | null>(null);
+  /** The highlight a question began from. It becomes the evidence if the reader writes about it. */
+  const highlight = useRef<NonNullable<Start["evidence"]>[number] | null>(null);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [trashing, setTrashing] = useState(false);
@@ -228,12 +234,11 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           unplaced={unplaced}
           run={run}
           error={error}
-          onChallenge={({ id, start, end, text }) =>
-            setReflecting({
-              question: nextChallenge(),
-              evidence: [{ id, noteId: note.id, start, end, text }],
-            })
-          }
+          onChallenge={({ id, start, end, text }) => {
+            highlight.current = { id, noteId: note.id, start, end, text };
+            setAsked(challenge({ selected: text, texts: [] }, MAX_CLAIM));
+            focusSoon("[data-question]");
+          }}
         />
       )}
       {!editing && (
@@ -288,11 +293,19 @@ function Detail({ note, onChange, onReload }: DetailProps) {
             <h2 id="reflections">Reflections</h2>
             <Reflections
               from={{ kind: "note", id: note.id }}
+              material={() => ({ texts: [note.text ?? ""] })}
+              words={note.kind === "quote" ? "The Quote says" : "You wrote"}
+              asked={[asked, setAsked]}
               form={[
                 reflecting,
-                (start) =>
-                  // The Note itself is the claim or the first evidence, unless the reader chose a highlight.
-                  setReflecting(start?.question && !start.evidence ? { ...startOf(note), ...start } : start),
+                (start) => {
+                  // The Note itself is the claim or the first evidence, unless the reader chose a highlight. A Quote is
+                  // somebody else's words, so the claim about it is left to the reader.
+                  const marked = highlight.current?.text === start?.claim ? highlight.current : null;
+                  if (!start?.question || start.evidence) setReflecting(start);
+                  else if (marked) setReflecting({ ...start, claim: "", evidence: [marked] });
+                  else setReflecting({ ...start, ...startOf(note, start.claim) });
+                },
               ]}
             />
           </section>

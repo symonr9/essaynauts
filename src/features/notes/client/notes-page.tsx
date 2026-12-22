@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
-import { newKey } from "@/features/connections/client/reflections";
+import { newKey, Reflections } from "@/features/connections/client/reflections";
+import { AllSubjects } from "@/features/connections/client/subjects-page";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -15,6 +16,7 @@ import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
 import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { useKept } from "@/ui/use-kept";
+import { useTab } from "@/ui/use-tab";
 import type { Resource } from "@/ui/use-resource";
 import {
   kindLabel,
@@ -27,10 +29,16 @@ import {
 } from "../shared/notes";
 import { NoteCard, sourceLine } from "./note-card";
 
-type View = "all" | "quotes" | "trash";
+const VIEWS = [
+  { value: "all", label: "All Notes" },
+  { value: "quotes", label: "All quotes" },
+  { value: "subjects", label: "All subjects" },
+  { value: "reflections", label: "All reflections" },
+  { value: "trash", label: "Trash" },
+] as const;
 
 export function NotesPage() {
-  const [view, setView] = useKept<View>("notes:view", "all");
+  const [view, setView] = useTab<(typeof VIEWS)[number]["value"]>("notes:view", VIEWS);
   return (
     <>
       <PageHeader
@@ -43,18 +51,11 @@ export function NotesPage() {
           </Link>
         }
       />
-      <Tabs
-        label="Notes"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "all", label: "All Notes" },
-          { value: "quotes", label: "All quotes" },
-          { value: "trash", label: "Trash" },
-        ]}
-      >
+      <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]}>
         {view === "all" && <AllNotes />}
         {view === "quotes" && <AllQuotes />}
+        {view === "subjects" && <AllSubjects />}
+        {view === "reflections" && <Reflections />}
         {view === "trash" && <TrashedNotes />}
       </Tabs>
     </>

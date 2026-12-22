@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { SubjectsPage } from "@/features/connections/client/subjects-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Subjects" };
-
+/** Subjects are part of Notes. Older links still lead there. */
 export default function Page() {
-  return <SubjectsPage />;
+  redirect("/notes?tab=subjects");
 }

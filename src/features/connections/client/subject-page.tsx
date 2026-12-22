@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { iconFor } from "@/app/shell/destinations";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -21,7 +20,7 @@ export function SubjectPageView({ id }: { id: string }) {
   return (
     <>
       <p className="small">
-        <Link href="/subjects">Subjects</Link>
+        <Link href="/notes?tab=subjects">All subjects</Link>
       </p>
       <Loaded resource={resource} what="this subject">
         {(subject) => <Detail subject={subject} resource={resource} />}
@@ -68,7 +67,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
       await api("DELETE", `/subjects/${subject.id}`);
       forgetDraft(newKey({ kind: "subject", id: subject.id }));
       forgetDraft(`subject:${subject.id}`);
-      router.push("/subjects");
+      router.push("/notes?tab=subjects");
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -84,7 +83,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
       ) : (
         <PageHeader
           title={subject.name}
-          icon={iconFor("/subjects")}
+          icon="subject"
           headingRef={heading}
           actions={
             <>

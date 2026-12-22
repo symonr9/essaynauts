@@ -13,3 +13,12 @@ export function rescueFocus(find: () => HTMLElement | null | undefined, frames =
     else if (frames > 0) rescueFocus(find, frames - 1);
   });
 }
+
+/** Focus an element that is about to appear, such as the sidebar after it opens. */
+export function focusSoon(selector: string, frames = 10): void {
+  requestAnimationFrame(() => {
+    const element = document.querySelector<HTMLElement>(selector);
+    if (element) element.focus();
+    else if (frames > 1) focusSoon(selector, frames - 1);
+  });
+}
