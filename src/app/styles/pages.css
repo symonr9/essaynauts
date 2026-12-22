@@ -208,4 +208,34 @@
     align-items: center;
     min-block-size: var(--target);
   }
+
+  /* Try looks on the left, change parts on the right. */
+  .workbench {
+    display: grid;
+    gap: var(--gap-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+  .tuner-controls {
+    display: grid;
+    gap: var(--gap-3) var(--gap-4);
+    padding-block-start: var(--gap-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+  .tuner-preview {
+    flex-wrap: wrap;
+    gap: var(--gap-3);
+  }
+  .slider {
+    gap: 0;
+    & input {
+      inline-size: 100%;
+      min-block-size: var(--target);
+      margin: 0;
+      accent-color: var(--accent);
+    }
+    & output {
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+    }
+  }
 }

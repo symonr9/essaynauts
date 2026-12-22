@@ -2,6 +2,8 @@
 
 **Status** Accepted for Phase 1. Replaces the shared planet in [0017](0017-world-generation.md) and completion-only unlock in [0033](0033-flora-and-fauna.md) and [0035](0035-essay-completion.md). [0044](0044-living-worlds.md) adds evolving landscapes, specimen interactions and rarity shown after discovery. Intermediate preview hints, origin timing and generation algorithms remain open.
 
+**Revised on 2026-12-22.** A creature no longer has an outline before it is unlocked. See [0064](0064-world-tuning.md).
+
 ## Book first, reader second
 
 Every planet must reflect its book in major features such as geography, climate, architecture or ecology. A reader should be able to point to the connection. Two readers of the same work get different personal interpretations. Keep one stable world per reader and work across editions, reimports and redraws. Keep edition-dependent moon counts separate.

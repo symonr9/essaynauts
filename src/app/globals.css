@@ -892,6 +892,12 @@
     border: 2px dashed #77738f;
     border-radius: 50%;
   }
+  /* The same plain shade for every essay. It must hint at nothing. */
+  .art-unshaped {
+    display: inline-block;
+    border-radius: var(--round-control);
+    background: linear-gradient(160deg, #37334d, #221f33);
+  }
   /* Whole multiples only, so each pixel stays a square. */
   .art-globe-small {
     inline-size: 80px;

@@ -308,15 +308,35 @@ const BY_WORD = new Map<string, MotifKey>(
   MOTIF_KEYS.flatMap((key) => MOTIFS[key].words.split(" ").map((word) => [word, key] as const)),
 );
 
-/** The only details a world may read. Notes, essays and reflections are never among them. */
+/**
+ * The only details a world may read. They describe the book or are its own words. The reader's Notes, essays and
+ * reflections are never among them.
+ */
 export interface BookDetails {
   title: string;
   genre: string | null;
   description: string | null;
   tags: string[];
+  /** Settings, objects and themes a model named when the reader asked for research. */
+  research?: string | null;
+  /** The book's own words, from saved Quotes. */
+  quotes?: string[];
+  series?: string | null;
+  /** The works inside an anthology. */
+  contents?: string | null;
 }
 
-export const CUE_PLACES = ["description", "tags", "genre", "title"] as const;
+/** In order of trust. */
+export const CUE_PLACES = [
+  "description",
+  "research",
+  "tags",
+  "genre",
+  "quotes",
+  "series",
+  "contents",
+  "title",
+] as const;
 /** The word that shaped a world, and where the reader can find it. */
 export interface Cue {
   motif: MotifKey;
@@ -329,38 +349,59 @@ const textOf = (details: BookDetails) => ({
     (text, praise) => text.replace(praise, " "),
     (details.description ?? "").slice(0, 5000),
   ),
+  research: (details.research ?? "").slice(0, 5000),
   tags: details.tags.join(" "),
   genre: details.genre ?? "",
+  quotes: (details.quotes ?? []).join(" ").slice(0, 20_000),
+  series: details.series ?? "",
+  contents: (details.contents ?? "").slice(0, 5000),
   title: details.title,
 });
 const wordsIn = (text: string) => text.toLowerCase().match(/\p{L}+/gu) ?? [];
+
+/** True for an everyday word that says little about a place on its own, such as "family". */
+export const isPlain = (word: string) => PLAIN.has(word);
+
+/** The places and objects a text names, the ones it says most about first. */
+function countCues(text: string): { motif: MotifKey; word: string; count: number }[] {
+  const counts = new Map<MotifKey, { word: string; count: number; most: number }>();
+  for (const word of wordsIn(text)) {
+    const key = BY_WORD.get(word);
+    if (!key) continue;
+    const seen = counts.get(key);
+    const count = PLAIN.has(word) ? 1 : 4;
+    // The page names the word that says the most.
+    if (seen)
+      counts.set(key, {
+        word: count > seen.most ? word : seen.word,
+        count: seen.count + count,
+        most: Math.max(count, seen.most),
+      });
+    else counts.set(key, { word, count, most: count });
+  }
+  return [...counts]
+    .map(([motif, { word, count }]) => ({ motif, word, count }))
+    .sort((a, b) => b.count - a.count);
+}
 
 /** Cues in order of trust. What the reader wrote about the book comes before a word in its title. */
 export function readCues(details: BookDetails): Cue[] {
   const found: Cue[] = [];
   const text = textOf(details);
   for (const from of CUE_PLACES) {
-    const counts = new Map<MotifKey, { word: string; count: number; most: number }>();
-    for (const word of wordsIn(text[from])) {
-      const key = BY_WORD.get(word);
-      if (!key) continue;
-      const seen = counts.get(key);
-      const count = PLAIN.has(word) ? 1 : 4;
-      // The page names the word that says the most.
-      if (seen)
-        counts.set(key, {
-          word: count > seen.most ? word : seen.word,
-          count: seen.count + count,
-          most: Math.max(count, seen.most),
-        });
-      else counts.set(key, { word, count, most: count });
-    }
-    for (const [key, { word }] of [...counts].sort((a, b) => b[1].count - a[1].count)) {
+    for (const { motif: key, word } of countCues(text[from])) {
       if (!found.some((cue) => cue.motif === key)) found.push({ motif: key, word, from });
     }
   }
   return found;
 }
+
+/** What an essay dwells on, at most this many. One plain word such as "house" is not enough. */
+export const readThemes = (text: string, most = 2): MotifKey[] =>
+  countCues(text)
+    .filter(({ count }) => count >= 4)
+    .slice(0, most)
+    .map((cue) => cue.motif);
 
 export interface Plot {
   climate: Climate | null;

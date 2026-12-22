@@ -7,6 +7,7 @@ import {
   type Climate,
   CLIMATES,
   CUE_PLACES,
+  isPlain,
   MOTIF_KEYS,
   type MotifKey,
   motifOf,
@@ -14,14 +15,25 @@ import {
   readPlot,
   TERRAINS,
 } from "./motifs";
-import { drawTier, random, TIERS } from "./random";
+import { drawTier, random, type Tier, TIERS } from "./random";
 import { Canvas, type Raster } from "./raster";
+import { BALANCED, lean, tint, type Tuning } from "./tuning";
 
 export const GLOBE = 80;
-const SHELLS = ["round", "wide", "lobes", "broken", "stepped", "tilted"] as const;
+export const SHELLS = ["round", "wide", "lobes", "broken", "stepped", "tilted"] as const;
+const NATURAL_SHELLS = ["round", "wide"] as const;
+const STRANGE_SHELLS = ["lobes", "broken", "stepped", "tilted"] as const;
 const COMMON = ["mist", "peaks", "lakes", "dust"] as const;
 const RARE = ["ring", "twin", "hollow", "stripes"] as const;
 export const FEATURES = [...COMMON, ...RARE, ...WONDERS] as const;
+
+/** How rare a world is always follows from what is special about it. */
+export const tierOfFeature = (feature: PlanetRecipe["feature"]): Tier =>
+  COMMON.some((one) => one === feature)
+    ? "common"
+    : RARE.some((one) => one === feature)
+      ? "rare"
+      : "mythical";
 
 /** Everything a world looks like. Saved once, so a better generator never changes a world that exists. */
 export const planetRecipe = z.strictObject({
@@ -33,6 +45,15 @@ export const planetRecipe = z.strictObject({
   far: z
     .strictObject({ motif: z.enum(MOTIF_KEYS), word: z.string().max(60), from: z.enum(CUE_PLACES) })
     .optional(),
+  /** More places and objects from the book, small and near. Worlds made before this have none. */
+  echoes: z
+    .array(z.strictObject({ motif: z.enum(MOTIF_KEYS), word: z.string().max(60), from: z.enum(CUE_PLACES) }))
+    .max(4)
+    .optional(),
+  /** Who shaped it, when the reader changed it. Left out for a world made from its book alone. */
+  by: z.enum(["chance", "reader"]).optional(),
+  /** How vivid its colors are. Left out at the middle, which is how every earlier world looks. */
+  color: z.int().min(0).max(100).optional(),
   shell: z.enum(SHELLS),
   terrain: z.enum(TERRAINS),
   climate: z.enum(CLIMATES),
@@ -49,13 +70,78 @@ export type PlanetRecipe = z.infer<typeof planetRecipe>;
 /** 0 when added, 1 once started, 2 once finished. */
 export type Stage = 0 | 1 | 2;
 
-export function makePlanet(seed: string, details: BookDetails): PlanetRecipe {
-  const [cue, far] = readCues(details);
+function shuffle<T>(seed: string, items: T[]): T[] {
+  const choose = random(seed, "cues");
+  return items
+    .map((item) => ({ item, at: choose.next() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
+}
+
+/** Put another landmark in a world. One the book already gave keeps its word and trades places. */
+export function withLandmark(recipe: PlanetRecipe, motif: MotifKey): PlanetRecipe {
+  if (recipe.motif === motif) return recipe;
+  const { cue, far, echoes = [], ...rest } = recipe;
+  const known = [...(far ? [far] : []), ...echoes];
+  const found = known.find((one) => one.motif === motif);
+  // The old landmark takes the place of the one that came forward, so nothing from the book is lost.
+  const swap = (one: NonNullable<typeof far>) =>
+    one === found && cue ? { motif: recipe.motif, ...cue } : one;
+  const moved = known.filter((one) => one !== found || cue).map(swap);
+  const [next, ...others] = moved;
+  return {
+    ...rest,
+    by: "reader",
+    motif,
+    cue: found ? { word: found.word, from: found.from } : null,
+    ...(next && { far: next }),
+    ...(others.length && { echoes: others }),
+  };
+}
+
+export const SHELL_LABEL: Record<PlanetRecipe["shell"], string> = {
+  round: "Round",
+  wide: "Wide",
+  lobes: "Lobed",
+  broken: "Broken",
+  stepped: "Stepped",
+  tilted: "Tilted",
+};
+export const TERRAIN_LABEL: Record<PlanetRecipe["terrain"], string> = {
+  atolls: "Islands",
+  continent: "One continent",
+  belts: "Belts of land",
+  terraces: "Terraces",
+  split: "Split by a rift",
+  cap: "Polar caps",
+};
+
+interface Wishes {
+  /** Already stands in this world because the reader chose it. */
+  avoid?: MotifKey | null;
+  /** Let any word from the book come first, so another try can look different. */
+  shuffled?: boolean;
+}
+
+export function makePlanet(
+  seed: string,
+  details: BookDetails,
+  tuning: Tuning = BALANCED,
+  { avoid = null, shuffled = false }: Wishes = {},
+): PlanetRecipe {
+  const cues = readCues(details).filter((cue) => cue.motif !== avoid);
+  const [cue, far, ...more] = shuffled ? shuffle(seed, cues) : cues;
+  const { fantasy, color, detail, planetLuck } = tuning;
+  const taste = random(seed, "taste");
+  const echoes = more
+    .filter(({ word }) => !isPlain(word))
+    .slice(0, detail)
+    .map(({ motif, word, from }) => ({ motif, word: word.slice(0, 60), from }));
   // The book sets the weather, the land and what changes. Where it says nothing, the landmark suggests them.
   const plot = readPlot(details);
-  const key = cue?.motif ?? random(seed, "motif").pick(MOTIF_KEYS);
+  const key = cue?.motif ?? random(seed, "motif").pick(MOTIF_KEYS.filter((one) => one !== avoid));
   const motif = motifOf(key);
-  const tier = drawTier(seed);
+  const tier = drawTier(seed, planetLuck);
   const features = { common: COMMON, rare: RARE, mythical: WONDERS }[tier];
   const place = random(seed, "place");
   return {
@@ -63,9 +149,24 @@ export function makePlanet(seed: string, details: BookDetails): PlanetRecipe {
     motif: key,
     cue: cue ? { word: cue.word.slice(0, 60), from: cue.from } : null,
     ...(far && { far: { motif: far.motif, word: far.word.slice(0, 60), from: far.from } }),
-    shell: random(seed, "shell").pick(SHELLS),
+    ...(echoes.length && { echoes }),
+    ...(color !== 50 && { color }),
+    shell: lean(
+      taste,
+      fantasy,
+      random(seed, "shell").pick<(typeof SHELLS)[number]>(SHELLS),
+      NATURAL_SHELLS,
+      STRANGE_SHELLS,
+    ),
     terrain: plot.terrain ?? random(seed, "terrain").pick(motif.terrains),
-    climate: plot.climate ?? random(seed, "climate").pick(motif.climates),
+    // A dreamlike sky need not match the weather in the book.
+    climate: lean(
+      taste,
+      fantasy > 50 ? 50 + (fantasy - 50) * 0.4 : 50,
+      plot.climate ?? random(seed, "climate").pick<Climate>(motif.climates),
+      [],
+      CLIMATES,
+    ),
     change: plot.change ?? random(seed, "change").pick(motif.changes),
     feature: random(seed, "feature").pick<(typeof FEATURES)[number]>(features),
     tier,
@@ -161,9 +262,11 @@ const CLIMATE_LABEL: Record<Climate, string> = {
 export const climateLabel = (climate: Climate): string => CLIMATE_LABEL[climate];
 
 /** Colors in ink order, for globes and scenes alike. */
-export function planetColors({ climate }: Pick<PlanetRecipe, "climate">): string[] {
+export function planetColors({ climate, color = 50 }: Pick<PlanetRecipe, "climate" | "color">): string[] {
   const { sea, land, mark, glow, cloud, sky } = COLORS[climate];
-  return ["#14121f", ...sea, ...land, ...mark, ...glow, cloud, "#d9d4e6", "#9a93b0", ...sky];
+  return ["#14121f", ...sea, ...land, ...mark, ...glow, cloud, "#d9d4e6", "#9a93b0", ...sky].map((hex) =>
+    tint(hex, color),
+  );
 }
 
 /** Smooth hills and hollows between 0 and 1 that always come out the same. */
@@ -207,6 +310,13 @@ export function placeLandmark(
     }
   }
 }
+
+const ECHO_SPOTS = [
+  [-9, 9],
+  [9, 13],
+  [-1, 17],
+  [14, 3],
+] as const;
 
 /** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
 export function drawGlobe(
@@ -271,10 +381,23 @@ export function drawGlobe(
   while (top < CY && !shell.has(spot, top)) top++;
   const ground = top + 4;
 
+  // Smaller things from the book stand on the face. What reading earned and what is remarkable go in front of them.
+  const drawEchoes = () => {
+    for (const [at, { motif }] of (recipe.echoes ?? []).entries()) {
+      const [dx, dy] = ECHO_SPOTS[at]!;
+      placeLandmark(art, { motif, mirrored: at % 2 === 1 }, CX + (recipe.lean > 0 ? -dx : dx), CY + dy, 0.5);
+    }
+  };
   // Ice covers everything below it, so anything remarkable is drawn on top of it.
-  if (recipe.change !== "thaw") drawFeature(art, recipe, shell);
+  if (recipe.change !== "thaw") {
+    drawEchoes();
+    drawFeature(art, recipe, shell);
+  }
   drawChange(art, recipe.change, stage, spot, ground, shell);
-  if (recipe.change === "thaw") drawFeature(art, recipe, shell);
+  if (recipe.change === "thaw") {
+    drawEchoes();
+    drawFeature(art, recipe, shell);
+  }
   if (influence) {
     const side = CX + (recipe.lean > 0 ? 18 : -18);
     let edge = 0;
@@ -515,8 +638,12 @@ const FEATURE_TEXT: Record<(typeof FEATURES)[number], string> = {
 };
 const FROM: Record<(typeof CUE_PLACES)[number], string> = {
   description: "the description",
+  research: "the research",
   tags: "its tags",
   genre: "its genre",
+  quotes: "your saved Quotes",
+  series: "its series",
+  contents: "its contents",
   title: "the title",
 };
 
@@ -532,11 +659,15 @@ export interface PlanetText {
 }
 
 type Cued = NonNullable<PlanetRecipe["cue"]>;
+export const listed = (items: string[]) =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? "");
 /** Name the words that shaped a world and where the reader can find them. */
-function source(cue: Cued, far: Cued | undefined): string {
-  if (!far) return `the word “${cue.word}” in ${FROM[cue.from]}`;
-  if (far.from === cue.from) return `the words “${cue.word}” and “${far.word}” in ${FROM[cue.from]}`;
-  return `the words “${cue.word}” in ${FROM[cue.from]} and “${far.word}” in ${FROM[far.from]}`;
+function source(cues: Cued[]): string {
+  const places = CUE_PLACES.flatMap((from) => {
+    const words = cues.filter((cue) => cue.from === from).map(({ word }) => `“${word}”`);
+    return words.length ? [`${listed(words)} in ${FROM[from]}`] : [];
+  });
+  return `the ${cues.length > 1 ? "words" : "word"} ${listed(places)}`;
 }
 
 /** Say what the picture shows, and how much of it came from the book. */
@@ -546,15 +677,26 @@ export function describePlanet(
   influence: MotifKey | null = null,
 ): PlanetText {
   const { place, landmark: name } = motifOf(recipe.motif);
-  const { cue, far } = recipe;
+  const { cue, far, echoes = [] } = recipe;
+  const nearby = echoes.length
+    ? ` Closer in: ${listed(echoes.map(({ motif }) => motifOf(motif).landmark))}.`
+    : "";
   const beyond = far ? `, with ${motifOf(far.motif).landmark} far off` : "";
   return {
-    landscape: `${upper(name)} ${name.startsWith("three ") ? "rise" : "rises"} over ${place}${beyond}.`,
+    landscape: `${upper(name)} ${name.startsWith("three ") ? "rise" : "rises"} over ${place}${beyond}.${nearby}`,
     change: CHANGE_TEXT[recipe.change][stage],
     feature: FEATURE_TEXT[recipe.feature],
-    why: cue
-      ? `Imagined from ${source(cue, far)}.`
-      : "Imagined freely, because nothing in the book’s details named a place or an object.",
+    why: [
+      recipe.by === "reader" && "Shaped by you.",
+      cue
+        ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes])}.`
+        : recipe.by === "chance"
+          ? "Imagined by chance, apart from the book."
+          : !recipe.by &&
+            "Imagined freely, because nothing in the book’s details named a place or an object.",
+    ]
+      .filter(Boolean)
+      .join(" "),
     influence: influence
       ? `${upper(motifOf(influence).landmark)} stands in the distance, because something like it stayed with you.`
       : null,

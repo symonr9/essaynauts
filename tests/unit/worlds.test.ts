@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { EssayPage } from "@/features/essays/shared/essays";
+import { emptyDocument } from "@/features/essays/shared/document";
 import type { Book } from "@/features/library/shared/library";
 import { settle } from "@/features/worlds/server/settle";
-import { drawFauna, outlineOf } from "@/features/worlds/shared/fauna";
+import { shapeFrom } from "@/features/worlds/shared/fauna";
+import { BALANCED } from "@/features/worlds/shared/tuning";
 import { drawTier, random } from "@/features/worlds/shared/random";
 import { MOTIF_KEYS } from "@/features/worlds/shared/motifs";
-import { makeFauna, shapeKey, signatureOf } from "@/features/worlds/shared/specimens";
+import { makeFauna, signatureOf, type SpecimenRecipe } from "@/features/worlds/shared/specimens";
 import {
   type BookWorld,
   type EssayWorlds,
@@ -203,7 +205,7 @@ describe("BW-07 and BW-08 creatures", () => {
     const motif = random(seed, "motif").pick(MOTIF_KEYS);
     const alone = { motif, influence: null, settled: false, plants: [] };
     const tried = Array.from({ length: 72 }, (_, at) =>
-      signatureOf(makeFauna(seed, at, alone, outlineOf(seed))),
+      signatureOf(makeFauna(seed, at, alone, shapeFrom(seed, at, []))),
     );
     // Every species this creature could be is already there.
     const taken = [...new Set(tried)].map((signature, at) =>
@@ -224,7 +226,7 @@ describe("BW-07 and BW-08 creatures", () => {
       plants: [],
     };
     const tried = Array.from({ length: 72 }, (_, at) =>
-      signatureOf(makeFauna("stuck", at, alone, outlineOf("stuck"))),
+      signatureOf(makeFauna("stuck", at, alone, shapeFrom("stuck", at, []))),
     );
     [...new Set(tried)].forEach((signature, at) => resident({ id: `taken-${at}`, signature }));
     const add = (id: string, seed: string, unlockedAt: string) =>
@@ -247,7 +249,7 @@ describe("BW-07 and BW-08 creatures", () => {
     const motif = random(seed, "motif").pick(MOTIF_KEYS);
     const alone = { motif, influence: null, settled: false, plants: [] };
     const names = new Set(
-      Array.from({ length: 72 }, (_, at) => makeFauna(seed, at, alone, outlineOf(seed)).name),
+      Array.from({ length: 72 }, (_, at) => makeFauna(seed, at, alone, shapeFrom(seed, at, [])).name),
     );
     [...names].forEach((name, at) => resident({ id: `taken-${at}`, name, bookId: null }));
     const second = [...names].map((name, at) =>
@@ -264,27 +266,52 @@ describe("BW-07 and BW-08 creatures", () => {
     expect(second).toHaveLength(names.size);
   });
 
-  it("BW-14 and BW-18: shows a locked creature as an outline and nothing more", async () => {
+  it("BW-14 and BW-18: tells nothing about a creature until its essay is unlocked", async () => {
     const made = await addBook("The Sea");
     const id = await unlock([made.id], false);
     await settleAll();
     const reply = await browse("GET", `/essays/${id}/worlds`);
-    const before = reply.body as EssayWorlds;
-    expect(before.creature).toEqual({ outline: expect.anything(), found: null });
-    const { seed } = creatureOf(id);
-    expect(reply.text).not.toContain(seed);
-    expect(Object.keys(before.creature!.outline).sort()).toEqual(
-      ["crest", "legs", "lift", "plan", "reach", "tail", "tall", "v", "wide"].sort(),
-    );
+    expect((reply.body as EssayWorlds).creature).toEqual({ found: null });
+    expect(reply.text).not.toContain(creatureOf(id).seed);
     expect((await journal()).total).toBe(0);
-    app.db.update(creature).set({ unlockedAt: app.timestamp() }).where(eq(creature.essayId, id)).run();
+  });
+
+  it("BW-27: a creature grows from what its essay dwells on, then from its books", async () => {
+    const [sea, snow] = [await addBook("The Sea"), await addBook("The Winter Crossing")];
     await settleAll();
-    const after: EssayWorlds = await ok("GET", `/essays/${id}/worlds`);
-    const recipe = after.creature!.found!.recipe!;
-    expect(recipe.kind === "fauna" && recipe.outline).toEqual(before.creature!.outline);
-    expect(recipe.kind === "fauna" && shapeKey(drawFauna(recipe.outline, recipe.marking))).toBe(
-      shapeKey(drawFauna(before.creature!.outline)),
-    );
+    const { id } = await ok("POST", "/essays", { books: [sea.id, snow.id] });
+    const text = (words: string) => ({ type: "paragraph", content: [{ type: "text", text: words }] });
+    const content = {
+      type: "doc",
+      content: [
+        text("The clockmaker winds every clock. ".repeat(40)),
+        // Words from a source are not the writer's, so nothing may grow from them.
+        { type: "blockquote", content: [text("The desert and its dunes. ".repeat(60))] },
+      ],
+    };
+    const now = await ok("GET", `/essays/${id}`);
+    const saved = await browse("PUT", `/essays/${id}`, {
+      baseRevision: now.revision,
+      operationId: randomUUID(),
+      title: "Hours",
+      tab: "tab-one-two",
+      document: { ...emptyDocument(), content },
+      action: "unlock",
+    });
+    expect(saved.status).toBe(200);
+    const { context } = creatureOf(id);
+    expect(JSON.parse(context!)).toMatchObject({ themes: ["clock"] });
+    await settleAll();
+    const { creature: mine }: EssayWorlds = await ok("GET", `/essays/${id}/worlds`);
+    const { roots } = mine!.found!.recipe!;
+    expect(roots![0]).toEqual({ motif: "clock", from: "essay" });
+    expect(
+      roots!
+        .slice(1)
+        .map((root) => root.motif)
+        .sort(),
+    ).toEqual(["tide", "winter"]);
+    expect(roots!.map((root) => root.motif)).not.toContain("desert");
   });
 
   it("TRASH-02: keeps or removes a creature with its essay, and never keeps the link", async () => {
@@ -503,11 +530,11 @@ describe("BW-25 what an essay's card shows", () => {
     expect((await cards("view=trash")).essays[0]!.art).toBeUndefined();
   });
 
-  it("keeps a creature that is still hiding as an outline", async () => {
+  it("keeps an empty place for a creature that is not unlocked", async () => {
     await unlock([(await addBook("One")).id], false);
     await settleAll();
     const [card] = (await cards()).essays;
-    expect(card!.art!.creature).toMatchObject({ found: null, outline: expect.any(Object) });
+    expect(card!.art!.creature).toEqual({ found: null });
   });
 });
 
@@ -675,6 +702,93 @@ describe("BW-13 rarity after choosing for variety", () => {
   }, 60_000);
 });
 
+describe("BW-28 and BW-29 the reader's own hand", () => {
+  const settle1 = async (title: string, values: object = {}) => {
+    const made = await addBook(title, values);
+    await settleAll();
+    return made;
+  };
+
+  it("offers other looks without saving them, and keeps the one the reader picks", async () => {
+    const made = await settle1("The Sea", { description: "A lighthouse in the snow, a clock and a desert." });
+    await setStatus(made.id, "reading");
+    await settleAll();
+    const before = (await world(made.id)).world!;
+    const drafts = [];
+    for (let at = 0; at < 12; at++) {
+      drafts.push((await ok("POST", `/worlds/${made.id}/draft`, { mode: "book" })).recipe);
+    }
+    expect((await world(made.id)).world!.recipe).toEqual(before.recipe);
+    expect(new Set(drafts.map((recipe) => recipe.motif)).size).toBeGreaterThan(1);
+    expect(drafts.every((recipe) => recipe.cue && !recipe.by)).toBe(true);
+    const kept: BookWorld = await ok("PUT", `/worlds/${made.id}`, { recipe: drafts[0] });
+    expect(kept.world!.recipe).toEqual(drafts[0]);
+    // What lives there keeps its own story.
+    expect(kept.world!.previews).toEqual(before.previews);
+    const back: BookWorld = await ok("PUT", `/worlds/${made.id}`, { recipe: before.recipe });
+    expect(back.world!.recipe).toEqual(before.recipe);
+  });
+
+  it("makes a look from anywhere, and never repeats what stayed with the reader", async () => {
+    const made = await settle1("The Winter Crossing");
+    await ok("PUT", `/worlds/${made.id}/influence`, { motif: "tide" });
+    for (let at = 0; at < 40; at++) {
+      const { recipe } = await ok("POST", `/worlds/${made.id}/draft`, { mode: "any" });
+      expect(recipe).toMatchObject({ by: "chance", cue: null });
+      expect(recipe.motif).not.toBe("tide");
+    }
+    const { recipe } = (await world(made.id)).world!;
+    const refused = await browse("PUT", `/worlds/${made.id}`, { recipe: { ...recipe, motif: "tide" } });
+    expect([refused.status, refused.body.error.code]).toEqual([409, "already_there"]);
+  });
+
+  it("works out the rarity itself and refuses a design it does not know", async () => {
+    const made = await settle1("The Sea");
+    const { recipe } = (await world(made.id)).world!;
+    const kept: BookWorld = await ok("PUT", `/worlds/${made.id}`, {
+      recipe: { ...recipe, tier: "mythical", feature: "ring" },
+    });
+    expect(kept.world!.recipe!.tier).toBe("rare");
+    const odd = await browse("PUT", `/worlds/${made.id}`, { recipe: { ...recipe, shell: "cube" } });
+    expect(odd.status).toBe(400);
+    expect((await browse("POST", `/worlds/${randomUUID()}/draft`, { mode: "book" })).status).toBe(404);
+  });
+
+  it("applies saved tuning to what comes next and leaves the rest alone", async () => {
+    const first = await settle1("The Sea");
+    const before = (await world(first.id)).world!.recipe;
+    const worlds = { ...BALANCED, fantasy: 0, color: 0, detail: 0, planetLuck: 0, faunaLuck: 0 };
+    expect((await ok("PATCH", "/settings", { worlds })).worlds).toEqual(worlds);
+    expect((await browse("PATCH", "/settings", { worlds: { ...worlds, planetLuck: 11 } })).status).toBe(400);
+    for (let at = 0; at < 12; at++) {
+      const made = await addBook(`The Snow ${at}`, { description: "A tower, a clock, a desert and a bell." });
+      await unlock([made.id]);
+    }
+    await settleAll();
+    const { books } = await library();
+    for (const { title, world: own } of books) {
+      if (title === "The Sea") continue;
+      expect(own!.recipe).toMatchObject({ tier: "common", color: 0 });
+      expect(["round", "wide"]).toContain(own!.recipe!.shell);
+      expect(own!.recipe!.echoes).toBeUndefined();
+    }
+    const recipes = (await journal("kind=fauna")).specimens.map((item) => item.recipe as SpecimenRecipe);
+    expect(recipes.map((recipe) => recipe.tier)).toEqual(Array(12).fill("common"));
+    expect((await world(first.id)).world!.recipe).toEqual(before);
+  });
+
+  it("grows a world from saved Quotes and the works inside an edition, and never from Notes", async () => {
+    const made = await addBook("Untitled");
+    const add = (kind: string, text: string) => ok("POST", "/notes", { kind, text, bookId: made.id });
+    await add("quote", "The desert wind buried the caravan.");
+    await add("thought", "I remember the lighthouse at home.");
+    await settleAll();
+    const { recipe } = (await world(made.id)).world!;
+    expect(recipe).toMatchObject({ motif: "desert", cue: { from: "quotes" } });
+    expect(JSON.stringify(recipe)).not.toContain("beacon");
+  });
+});
+
 describe("BW-23 the Field Journal's waiting Fauna", () => {
   it("lists at most six locked drafts, newest first, and drops them once unlocked, archived or filtered", async () => {
     const drafts: string[] = [];
@@ -685,7 +799,7 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
     const newestFirst = [...drafts].reverse();
     const first = await journal();
     expect(first.waiting.map((item) => item.essay.id)).toEqual(newestFirst.slice(0, 6));
-    expect(first.waiting.every((item) => item.outline)).toBe(true);
+    expect(first.waiting.every((item) => Object.keys(item).join() === "essay")).toBe(true);
     // A draft's words never come back with its creature.
     expect(Object.keys(first.waiting[0]!.essay).sort()).toEqual(["id", "title"]);
 

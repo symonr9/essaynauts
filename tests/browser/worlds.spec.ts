@@ -174,7 +174,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await expect(entries).toContainText(species!);
 });
 
-test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupting writing", async ({
+test("BW-06, BW-07 and BW-14: one empty place becomes one creature without interrupting writing", async ({
   server,
   page,
 }) => {
@@ -187,10 +187,10 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   const creature = side.locator(".essay-creature");
   await side.getByRole("tab", { name: "Properties" }).click();
   await expect(books.getByRole("link", { name: "The world of The Slow Harbor" })).toBeVisible();
-  await expect(creature.getByText(/^Hiding nearby\./)).toBeVisible();
-  const outline = await creature.locator("p").textContent();
+  await expect(creature.getByText(/^No Fauna yet\./)).toBeVisible();
   await expect(creature).not.toContainText(/Common|Rare|Mythical/);
-  expect(await painted(page, ".essay-creature")).toMatchObject({ colors: 1 });
+  await expect(creature.locator(".art-unshaped")).toBeVisible();
+  await expect(creature.locator("canvas")).toHaveCount(0);
 
   // Art that never arrives holds back neither the text nor its save.
   let asked = 0;
@@ -204,7 +204,7 @@ test("BW-06, BW-07 and BW-14: one outline becomes one creature without interrupt
   await page.unroute("**/api/worlds/settle");
   await page.reload();
   await side.getByRole("tab", { name: "Properties" }).click();
-  await expect(creature.locator("p")).toHaveText(outline!);
+  await expect(creature.locator("p")).toHaveText(/^No Fauna yet\./);
 
   const world = books.getByRole("link", { name: "The world of The Slow Harbor" });
   await books.getByText("Books in this essay").click();
@@ -309,7 +309,7 @@ test("BW-06: a late creature never moves what the writer reaches for", async ({ 
   await expect(side.getByRole("button", { name: "Add books" })).toBeVisible();
   const before = await target.boundingBox();
   release();
-  await expect(side.getByText("Hiding nearby.", { exact: false })).toBeVisible();
+  await expect(side.getByText("No Fauna yet.", { exact: false })).toBeVisible();
   expect((await target.boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });
 
@@ -320,4 +320,64 @@ test("BW-26: older addresses of worlds lead to the library", async ({ server, pa
   await page.goto(`${server.url}/worlds/${id}`);
   await expect(page).toHaveURL(`${server.url}/library/${id}?tab=world`);
   await expect(page.getByRole("region", { name: "This world" })).toBeVisible();
+});
+
+test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const description = "A lighthouse in the snow, a stopped clock and a desert road.";
+  const { id } = await addBook(page, "The Keeper", { description });
+  await page.goto(`${server.url}/library/${id}?tab=world`);
+  const globe = page.locator(".world-view canvas");
+  await expect(globe).toBeVisible();
+  const first = await globe.evaluate(picture);
+  await page.getByRole("button", { name: "Change this world" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change the world of The Keeper" });
+  await expect(dialog.getByRole("button", { name: "Keep this look" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await dialog.getByRole("button", { name: "Surprise me" }).click();
+  await expect(dialog.getByText("Imagined by chance, apart from the book.")).toBeVisible();
+  await dialog.getByLabel("Shape").selectOption({ label: "Broken" });
+  await expect(dialog.getByText("Shaped by you.", { exact: false })).toBeVisible();
+  // Nothing outside the dialog changes until the reader keeps it.
+  expect(await globe.evaluate(picture)).toBe(first);
+  const tried = await dialog.locator("canvas").evaluate(picture);
+  await dialog.getByRole("button", { name: "Keep this look" }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => globe.evaluate(picture)).toBe(tried);
+  await page.getByRole("button", { name: "Undo the last change" }).click();
+  await expect(page.getByText("The earlier look is back.")).toBeVisible();
+  await expect.poll(() => globe.evaluate(picture)).toBe(first);
+});
+
+test("BW-28: sliders and styles show a sample and are kept", async ({ server, page }) => {
+  await openReady(server, page, "/settings");
+  const sample = page
+    .getByRole("img", { name: /^A sample world/ })
+    .locator("canvas")
+    .first();
+  const before = await sample.evaluate(picture);
+  await page.getByRole("radio", { name: /^Dreamlike/ }).check();
+  await expect.poll(() => sample.evaluate(picture)).not.toBe(before);
+  await page.getByText("Fine-tune").click();
+  const luck = page.getByRole("slider", { name: "Fauna luck" });
+  // Passing through a style's own values keeps the controls open and the slider in hand.
+  const fantasy = page.getByRole("slider", { name: "Realistic or fantastical" });
+  await fantasy.focus();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await expect(fantasy).toBeFocused();
+  await luck.focus();
+  await page.keyboard.press("End");
+  await expect(luck).toHaveAttribute("aria-valuetext", /^×10\. Rare 67%, Mythical 7%$/);
+  await expect(page.getByRole("radio", { name: /^Your own/ })).toBeChecked();
+  await expect
+    .poll(async () => (await call<{ worlds: object }>(page, "GET", "/settings")).worlds)
+    .toMatchObject({ fantasy: 90, faunaLuck: 10 });
+  await page.reload();
+  await expect(luck).toHaveValue("10");
 });

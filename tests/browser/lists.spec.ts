@@ -280,8 +280,9 @@ test("BW-25: an essay's card shows its book, that world and its creature, with t
   await page.goto(`${server.url}/essays`);
   const card = page.locator(".essay-card");
   await expect(card.getByText("About The Slow Harbor")).toBeVisible();
-  // The planet, two plants and the outline of the creature that is still hiding.
-  await expect(card.locator("canvas")).toHaveCount(4);
+  // The planet, two plants and an empty place for the creature.
+  await expect(card.locator("canvas")).toHaveCount(3);
+  await expect(card.locator(".art-unshaped")).toHaveCount(1);
   const [edge, menu] = [(await card.boundingBox())!, (await menuButton(page, "Tides").boundingBox())!];
   expect(menu.width).toBeLessThanOrEqual(32);
   expect(edge.x + edge.width - (menu.x + menu.width)).toBeLessThanOrEqual(8);

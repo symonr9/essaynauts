@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
-import { drawFauna, type Outline } from "../shared/fauna";
 import type { MotifKey } from "../shared/motifs";
 import { drawGlobe, type PlanetRecipe, planetColors, type Stage } from "../shared/planet";
-import { type Raster, silhouette, toRgba } from "../shared/raster";
+import { type Raster, toRgba } from "../shared/raster";
 import { drawScene, nowhere } from "../shared/scene";
 import { drawSpecimen } from "../shared/specimens";
 import { drawWonder, type WonderRecipe } from "../shared/wonders";
@@ -20,7 +19,7 @@ interface PixelsProps {
 }
 
 /** Paint exact pixels at their native size. The style sheet enlarges them without smoothing. */
-function Pixels({ raster, palette, className, label }: PixelsProps) {
+export function Pixels({ raster, palette, className, label }: PixelsProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const { width, height } = raster;
@@ -99,13 +98,10 @@ export function WonderArt({ recipe, size = "small" }: { recipe: WonderRecipe | n
   return <Pixels raster={raster} palette={recipe.colors} className={className} />;
 }
 
-/** One flat color, so nothing but the outline shows. */
-const SHADOW = ["#8b80ad"];
-
-export function Shadow({ outline, size = "small" }: { outline: Outline; size?: Size }) {
-  const raster = useMemo(() => silhouette(drawFauna(outline)), [outline]);
-  return <Pixels raster={raster} palette={SHADOW} className={`art-sprite-${size}`} />;
-}
+/** A place kept for a creature. It is the same plain shape for every essay, because nothing is decided yet. */
+export const Unshaped = ({ size = "small" }: { size?: Size }) => (
+  <span className={`art-unshaped art-sprite-${size}`} aria-hidden="true" />
+);
 
 interface SceneProps {
   home: { recipe: PlanetRecipe; influence: MotifKey | null; stage: Stage } | null;

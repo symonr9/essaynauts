@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { BookSummary, Status } from "@/features/library/shared/library";
 import type { IconName } from "@/ui/icon";
-import type { Outline } from "./fauna";
 import { MOTIF_KEYS, type MotifKey } from "./motifs";
-import type { PlanetRecipe, Stage } from "./planet";
+import { planetRecipe, type PlanetRecipe, type Stage } from "./planet";
 import type { Tier } from "./random";
 import type { SpecimenRecipe } from "./specimens";
+import { tuning } from "./tuning";
 import type { Wonder } from "./wonders";
 
 export const WORLD_VIEWS = [
@@ -111,10 +111,9 @@ export interface JournalEntry extends Specimen {
   /** The start of the reader's observation, at most OBSERVATION_EXCERPT characters and one more to show it goes on. */
   observation: string;
 }
-/** A creature still hiding in a draft. Only its outline is known. */
+/** A draft whose creature has not taken shape. */
 export interface WaitingFauna {
   essay: { id: string; title: string };
-  outline: Outline;
 }
 export interface JournalPage {
   specimens: JournalEntry[];
@@ -133,9 +132,8 @@ export interface SpecimenPage extends Specimen {
   encounters: { text: string; partner: Specimen }[];
 }
 
-/** The creature of one essay. Before it is unlocked only its outline may be known. */
+/** The creature of one essay. It has no shape at all until the writer unlocks it. */
 export interface EssayCreature {
-  outline: Outline;
   found: Specimen | null;
 }
 /** What an essay's card shows. Books the reader hid are left out. */
@@ -164,6 +162,10 @@ export const observationInput = z.strictObject({
   observation: z.string().max(10_000),
 });
 export const influenceInput = z.strictObject({ motif: z.enum(MOTIF_KEYS) });
+/** Ask for another look at a world: one made from its book, or one from anywhere. Nothing is saved. */
+export const draftInput = z.strictObject({ mode: z.enum(["book", "any"]), tuning: tuning.optional() });
+export type DraftInput = z.infer<typeof draftInput>;
+export const redesignInput = z.strictObject({ recipe: planetRecipe });
 
 export const bookName = ({ book, inHidden }: Pick<Specimen, "book" | "inHidden">) =>
   book?.title ?? (inHidden ? "A hidden book" : "No book");

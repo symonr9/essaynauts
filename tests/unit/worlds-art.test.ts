@@ -6,12 +6,20 @@ import {
   MARKINGS,
   type Outline,
   outlineOf,
+  shapeFrom,
   SPRITE,
   STRANGE,
 } from "@/features/worlds/shared/fauna";
 import { BLOOMS, drawFlora, FLORA_PLANS, type Growth } from "@/features/worlds/shared/flora";
 import { landmark, WONDERS } from "@/features/worlds/shared/landmarks";
-import { CHANGES, MOTIF_KEYS, motifOf, readCues, readPlot } from "@/features/worlds/shared/motifs";
+import {
+  CHANGES,
+  MOTIF_KEYS,
+  motifOf,
+  readCues,
+  readPlot,
+  readThemes,
+} from "@/features/worlds/shared/motifs";
 import {
   describePlanet,
   drawGlobe,
@@ -21,6 +29,8 @@ import {
   planetColors,
   planetRecipe,
   type PlanetRecipe,
+  tierOfFeature,
+  withLandmark,
 } from "@/features/worlds/shared/planet";
 import { drawTier, random, tierOf } from "@/features/worlds/shared/random";
 import { Canvas, enlarge, INK, type Raster, silhouette, toRgba } from "@/features/worlds/shared/raster";
@@ -33,6 +43,7 @@ import {
   signatureOf,
   specimenRecipe,
 } from "@/features/worlds/shared/specimens";
+import { BALANCED, oddsOf, readTuning, tint } from "@/features/worlds/shared/tuning";
 
 const details = (title: string, more: object = {}) => ({
   title,
@@ -381,7 +392,7 @@ describe("BW-13 rarity", () => {
     }
   });
 
-  it("cannot be guessed from the outline of a hidden creature", () => {
+  it("cannot be guessed from the body of a creature", () => {
     const common: Record<string, number[]> = {};
     for (let at = 0; at < 20_000; at++) {
       (common[outlineOf(`hidden ${at}`).plan] ??= []).push(drawTier(`hidden ${at}`) === "common" ? 1 : 0);
@@ -426,7 +437,7 @@ describe("BW-13 rarity", () => {
 });
 
 describe("BW-14 and BW-21 identity", () => {
-  it("fixes an outline before anything else is known and keeps it in every design", () => {
+  it("keeps the body it is given in every design", () => {
     const outline = outlineOf("promise");
     const promised = shapeKey(drawFauna(outline));
     for (const attempt of [0, 1, 9]) {
@@ -484,5 +495,103 @@ describe("BW-17 scenes", () => {
     expect(drawScene(nowhere("star", "x"), 0, [recipe]).raster.data.every(Boolean)).toBe(true);
     expect(planetColors(world)).toHaveLength(18);
     expect(INK.extraShade).toBe(11);
+  });
+});
+
+describe("BW-28 the reader's taste", () => {
+  const rich = details("The Keeper", {
+    description: "A lighthouse in the snow, a clock without hands, a desert road and a broken bell.",
+  });
+
+  it("changes nothing in the middle", () => {
+    for (const at of spread(1, 60)) {
+      const seed = `middle ${at}`;
+      expect(makePlanet(seed, rich, BALANCED)).toEqual(makePlanet(seed, rich));
+      expect(drawTier(seed, 1)).toBe(drawTier(seed));
+    }
+    expect(tint("#2f8f9d", 50)).toBe("#2f8f9d");
+  });
+
+  it("makes natural worlds and bodies at one end and strange ones at the other", () => {
+    const shells = (fantasy: number) =>
+      spread(1, 200).map((at) => makePlanet(`shell ${at}`, rich, { ...BALANCED, fantasy }).shell);
+    expect(shells(0).every((shell) => shell === "round" || shell === "wide")).toBe(true);
+    expect(shells(100).some((shell) => shell === "round" || shell === "wide")).toBe(false);
+    const strange = (fantasy: number) =>
+      spread(1, 400).filter((at) => STRANGE.includes(shapeFrom(`body ${at}`, 0, ["tide"], fantasy).plan))
+        .length;
+    expect(strange(0)).toBe(0);
+    expect(strange(50)).toBeLessThan(strange(100));
+  });
+
+  it("multiplies the chance of a rare find and always leaves whole odds", () => {
+    for (const luck of [0, 0.5, 1, 3, 10]) {
+      const odds = oddsOf(luck);
+      expect(odds.common + odds.rare + odds.mythical).toBeCloseTo(100);
+      const draws = spread(1, 20_000).map((at) => drawTier(`luck ${at}`, luck));
+      for (const tier of ["common", "rare", "mythical"] as const) {
+        const share = (100 * draws.filter((draw) => draw === tier).length) / draws.length;
+        expect(Math.abs(share - odds[tier])).toBeLessThan(1.5);
+      }
+    }
+  });
+
+  it("keeps the good parts of saved choices it cannot read whole", () => {
+    expect(readTuning({ fantasy: 80, color: "loud", later: 1 })).toEqual({ ...BALANCED, fantasy: 80 });
+    expect(readTuning(null)).toEqual(BALANCED);
+  });
+
+  it("shows more of the book as the reader asks for more", () => {
+    const echoes = (detail: number) => makePlanet("one", rich, { ...BALANCED, detail }).echoes ?? [];
+    expect([0, 1, 3].map((detail) => echoes(detail).length)).toEqual([0, 1, 3]);
+    const world = makePlanet("one", rich);
+    expect(drawGlobe(world, 0).data).not.toEqual(drawGlobe({ ...world, echoes: [] }, 0).data);
+    expect(planetRecipe.parse(JSON.parse(JSON.stringify(world)))).toEqual(world);
+  });
+
+  it("never hides a remarkable feature or a reading step behind its smaller landmarks", () => {
+    const echoes = (["bell", "clock", "orchard", "winter"] as const).map((motif) => ({
+      motif,
+      word: "x",
+      from: "description" as const,
+    }));
+    const base = makePlanet("echo", details("The Sea"));
+    for (const lean of [-6, 6]) {
+      for (const change of CHANGES) {
+        const world = { ...base, lean, change, echoes };
+        expect(drawGlobe(world, 1).data).not.toEqual(drawGlobe(world, 0).data);
+        expect(drawGlobe(world, 2).data).not.toEqual(drawGlobe(world, 1).data);
+      }
+      // Whatever a feature changes on the bare globe still shows on the full one.
+      for (const feature of FEATURES) {
+        const plain = { ...base, lean, feature: "none" as (typeof FEATURES)[number] };
+        const pixels = (more: object) => drawGlobe({ ...plain, ...more } as PlanetRecipe, 0).data;
+        const [bare, full] = [pixels({ feature }), pixels({ feature, echoes })];
+        const without = pixels({});
+        const own = [...bare.keys()].filter((at) => bare[at] !== without[at]);
+        const seen = own.filter((at) => full[at] === bare[at]);
+        expect({ feature, shown: seen.length >= own.length * 0.9 }).toEqual({ feature, shown: true });
+      }
+    }
+  });
+
+  it("trades places when the reader brings another landmark forward", () => {
+    const world = makePlanet("one", rich);
+    const next = withLandmark(world, world.far!.motif);
+    expect(next).toMatchObject({ motif: world.far!.motif, by: "reader", far: { motif: world.motif } });
+    expect(next.cue).toEqual({ word: world.far!.word, from: world.far!.from });
+    const outside = MOTIF_KEYS.find(
+      (key) => ![world, world.far!, ...world.echoes!].some((one) => one.motif === key),
+    )!;
+    expect(withLandmark(world, outside)).toMatchObject({ motif: outside, cue: null, far: world.far });
+    expect(FEATURES.map(tierOfFeature)).toContain("mythical");
+  });
+
+  it("reads what an essay dwells on, and ignores a passing plain word", () => {
+    expect(readThemes("The tide came in. The tide went out. The clock stopped at the house.")).toEqual([
+      "tide",
+      "clock",
+    ]);
+    expect(readThemes("My family walked home to our house.")).toEqual([]);
   });
 });

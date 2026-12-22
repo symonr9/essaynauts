@@ -17,7 +17,6 @@ import {
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { outlineOf } from "../shared/fauna";
 import { eventOf } from "./wonders";
 import { makePlanet, moonsFor, type Stage } from "../shared/planet";
 import { encounter, type Offer } from "../shared/specimens";
@@ -399,10 +398,10 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
   return { specimens, waiting, total, next };
 }
 
-/** Creatures still hiding in drafts, most recently written first. Only their outlines leave the server. */
+/** Drafts whose creatures have not taken shape, most recently written first. */
 function waitingFauna(app: App): WaitingFauna[] {
   return app.db
-    .select({ seed: creature.seed, id: essay.id, title: essay.title })
+    .select({ id: essay.id, title: essay.title })
     .from(essay)
     .innerJoin(creature, eq(creature.essayId, essay.id))
     .where(
@@ -417,7 +416,7 @@ function waitingFauna(app: App): WaitingFauna[] {
     .orderBy(desc(essay.modifiedAt), asc(essay.id))
     .limit(WAITING)
     .all()
-    .map(({ seed, id, title }) => ({ essay: { id, title }, outline: outlineOf(seed) }));
+    .map(({ id, title }) => ({ essay: { id, title } }));
 }
 
 /** How many neighbors one giver can have scenes with. */
@@ -550,7 +549,6 @@ export function artOf(app: App, essayIds: string[]): Map<string, EssayArt> {
   const creatures = new Map(
     app.db
       .select({
-        seed: creature.seed,
         essayId: creature.essayId,
         unlockedAt: creature.unlockedAt,
         id: creature.id,
@@ -582,14 +580,14 @@ export function artOf(app: App, essayIds: string[]): Map<string, EssayArt> {
             .get(essayId)!
             .map(({ id, title, cover }) => ({ id, title, cover, world: worlds.get(id) ?? null })),
           more: linked.get(essayId)!.size - shown.get(essayId)!.length,
-          creature: own ? { outline: outlineOf(own.seed), found: found.get(own.id) ?? null } : null,
+          creature: own ? { found: found.get(own.id) ?? null } : null,
         },
       ];
     }),
   );
 }
 
-/** What the writer sees above an essay. A creature that is still hidden shares its outline and nothing else. */
+/** What the writer sees above an essay. A creature that is not unlocked yet shares nothing but its place. */
 export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
   const own = app.db
     .select({ id: essay.id })
@@ -610,7 +608,7 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
     or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id}))`;
   const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
   return {
-    creature: reserved ? { outline: outlineOf(reserved.seed), found: found ? present(found) : null } : null,
+    creature: reserved ? { found: found ? present(found) : null } : null,
     event: eventOf(app, essayId),
     worlds: presentWorlds(app, rows),
   };

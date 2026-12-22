@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/ui/api";
-import { describeOutline } from "../shared/fauna";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
-import { Globe, Portrait, Shadow, SpecimenLink, WonderArt, WorldLink } from "./art";
+import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
 import { settleAll } from "./settling";
 
 /**
@@ -125,18 +124,18 @@ interface EssayCreatureProps {
   announce?: boolean;
 }
 
-/** The creature of this essay: an outline while it hides, then itself. */
+/** The creature of this essay: an empty place until it is unlocked, then itself. */
 export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreatureProps) {
-  // Only a creature seen hiding here makes an entrance. Coming back to an essay never repeats it.
+  // Only a creature that was still missing here makes an entrance. Coming back to an essay never repeats it.
   const [hid, setHid] = useState(false);
   if (creature && !creature.found && !hid) setHid(true);
   if (!creature) return null;
-  const { found, outline } = creature;
+  const { found } = creature;
   const size = announce ? "medium" : "small";
   return (
     <div className="essay-creature" role={announce ? "status" : undefined}>
       <span className={found && hid && announce ? "sky settle" : "sky"} key={found ? "found" : "hidden"}>
-        {found ? <Portrait specimen={found} size={size} /> : <Shadow outline={outline} size={size} />}
+        {found ? <Portrait specimen={found} size={size} /> : <Unshaped size={size} />}
       </span>
       {found ? (
         <p>
@@ -148,10 +147,10 @@ export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreat
       ) : (
         <p className="quiet">
           {!unlocked
-            ? `Hiding nearby. ${describeOutline(outline)}`
+            ? "No Fauna yet. It takes shape from this essay and its books once you unlock it."
             : busy
-              ? "Your creature is coming out…"
-              : "Your creature is out, but its picture is not ready yet. Reload to look again."}
+              ? "Your Fauna is taking shape…"
+              : "Your Fauna is here, but its picture is not ready yet. Reload to look again."}
         </p>
       )}
     </div>

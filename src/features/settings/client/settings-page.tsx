@@ -6,6 +6,7 @@ import { BackupPanel } from "@/features/backup/client/backup-panel";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
+import { WorldTuner } from "@/features/worlds/client/tuner";
 import { PageHeader } from "@/features/help/client/page-header";
 import { effectiveMinimum, LOWEST_MINIMUM, type SettingsChange } from "../shared/settings";
 import { useSettings } from "./settings-context";
@@ -126,6 +127,10 @@ export function SettingsPage() {
             <Button type="submit">Save the minimum</Button>
           </div>
         </form>
+      </section>
+      <section className="panel stack" aria-labelledby="worlds">
+        <h2 id="worlds">Planets, Flora and Fauna</h2>
+        <WorldTuner />
       </section>
       <section className="panel stack" aria-labelledby="book-search">
         <h2 id="book-search">Book search</h2>

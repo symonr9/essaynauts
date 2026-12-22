@@ -9,11 +9,12 @@ import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "../shared/motifs";
-import { climateLabel, describePlanet, MOON_PAGES } from "../shared/planet";
+import { climateLabel, describePlanet, MOON_PAGES, type PlanetRecipe } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld, JournalPage, Slot, System, World } from "../shared/worlds";
 import { Globe, Scene, worldPath } from "./art";
 import { SpecimenList } from "./journal-page";
+import { Redesign } from "./redesign";
 import { Settling } from "./settling";
 
 interface BookWorldProps {
@@ -73,6 +74,22 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
   const text = recipe && describePlanet(recipe, stage, influence);
   const view = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  /** How the world looked before the last change, for as long as this page is open. */
+  const [before, setBefore] = useState<PlanetRecipe | null>(null);
+  const undo = async () => {
+    setProblem(null);
+    try {
+      onChange(await api<BookWorld>("PUT", `/worlds/${bookId}`, { recipe: before }));
+      setBefore(null);
+      setNotice("The earlier look is back.");
+    } catch (error) {
+      setNotice(null);
+      setProblem(messageOf(error));
+    }
+    rescueFocus(() => view.current);
+  };
+  const [problem, setProblem] = useState<string | null>(null);
   return (
     <>
       <section ref={view} tabIndex={-1} className="panel world-view" aria-label="This world">
@@ -117,9 +134,29 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages of your preferred edition, up to six.`
               : "No moons, because your preferred edition has no page count."}
           </p>
+          {recipe && (
+            <div className="row">
+              <Button icon="random" onClick={() => setIsOpen(true)}>
+                Change this world
+              </Button>
+              {before && <Button onClick={() => void undo()}>Undo the last change</Button>}
+            </div>
+          )}
         </div>
       </section>
       <Notice>{notice}</Notice>
+      {problem && <Message tone="bad">{problem}</Message>}
+      <Redesign
+        world={world}
+        open={isOpen}
+        onClose={() => setIsOpen(false)}
+        onSaved={(next) => {
+          setProblem(null);
+          setBefore(recipe);
+          onChange(next);
+          setNotice("This world has its new look.");
+        }}
+      />
       {recipe && previews.length > 0 && (
         <Scene
           home={{ recipe, influence, stage }}
@@ -133,6 +170,8 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
           own={recipe.motif}
           onChosen={(next) => {
             onChange(next);
+            // A world never repeats what stayed with the reader, so that earlier look is gone for good.
+            if (before?.motif === next.world?.influence) setBefore(null);
             setNotice("Added. Look at the horizon.");
             rescueFocus(() => view.current);
           }}

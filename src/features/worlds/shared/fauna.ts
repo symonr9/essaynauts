@@ -1,4 +1,5 @@
-import { random } from "./random";
+import type { MotifKey } from "./motifs";
+import { type Random, random } from "./random";
 import { ACCENT, BODY, Canvas, EXTRA, INK, type Mask, type Raster } from "./raster";
 
 export const SPRITE = 32;
@@ -32,10 +33,7 @@ export const DETACHED: readonly FaunaPlan[] = ["school", "stamps"];
 export const TAILS = ["none", "tuft", "curl", "fan", "fork", "paddle"] as const;
 export const CRESTS = ["none", "ears", "horns", "antlers", "plume", "sail", "lure"] as const;
 
-/**
- * The shape of a creature, fixed when its essay begins. A later book, tier or color never changes it, so the reader
- * can recognize the animal that comes out.
- */
+/** The shape of a creature. It is chosen once, when the creature is unlocked. */
 export interface Outline {
   v: 1;
   plan: FaunaPlan;
@@ -50,11 +48,105 @@ export interface Outline {
   lift: number;
 }
 
+/** Bodies that suit what a creature grew from. The first of each pair could live. The second could not. */
+const SUITED: Record<MotifKey, readonly [natural: readonly FaunaPlan[], strange: readonly FaunaPlan[]]> = {
+  tide: [
+    ["ray", "fish", "crab", "snail"],
+    ["school", "cloud"],
+  ],
+  beacon: [
+    ["bird", "fish", "crab", "moth"],
+    ["horn", "house"],
+  ],
+  orchard: [
+    ["snail", "moth", "hopper", "bird"],
+    ["chair", "cloud"],
+  ],
+  forest: [
+    ["walker", "moth", "crawler", "snail"],
+    ["house", "chair"],
+  ],
+  desert: [
+    ["serpent", "strider", "hopper", "crawler"],
+    ["loop", "cloud"],
+  ],
+  mountain: [
+    ["walker", "strider", "bird"],
+    ["loop", "cloud"],
+  ],
+  winter: [
+    ["walker", "hopper", "bird"],
+    ["cloud", "house"],
+  ],
+  city: [
+    ["bird", "crawler", "walker"],
+    ["house", "stamps"],
+  ],
+  house: [
+    ["snail", "hopper", "moth"],
+    ["house", "chair"],
+  ],
+  library: [
+    ["moth", "bird", "crawler"],
+    ["stamps", "chair"],
+  ],
+  bell: [
+    ["bird", "moth", "hopper"],
+    ["horn", "loop"],
+  ],
+  clock: [
+    ["crab", "strider", "crawler"],
+    ["loop", "chair"],
+  ],
+  road: [
+    ["strider", "walker", "serpent"],
+    ["house", "loop"],
+  ],
+  letter: [
+    ["bird", "moth", "snail"],
+    ["stamps", "school"],
+  ],
+  ember: [
+    ["serpent", "moth", "walker"],
+    ["horn", "cloud"],
+  ],
+  star: [
+    ["ray", "moth", "strider"],
+    ["loop", "school"],
+  ],
+  river: [
+    ["fish", "serpent", "strider", "snail"],
+    ["school", "cloud"],
+  ],
+  mirror: [
+    ["moth", "serpent", "ray"],
+    ["loop", "stamps"],
+  ],
+};
+
+/** About one in four is something no animal could be, more or fewer to suit the reader. */
+const strangeness = (fantasy: number) =>
+  fantasy <= 50 ? (0.26 * fantasy) / 50 : 0.26 + ((fantasy - 50) / 50) * 0.5;
+
+/** Choose a body from what the essay and its books are about. Each attempt is a different animal. */
+export function shapeFrom(seed: string, attempt: number, roots: readonly MotifKey[], fantasy = 50): Outline {
+  const body = random(seed, `shape/${attempt}`);
+  const isStrange = body.chance(strangeness(fantasy));
+  const suited = roots.flatMap((root) => SUITED[root][isStrange ? 1 : 0]);
+  const all = isStrange ? STRANGE : FAUNA_PLANS.filter((plan) => !STRANGE.includes(plan));
+  // Now and then something unexpected moves in.
+  const isExpected = body.chance(0.85);
+  return measured(body, body.pick(suited.length && isExpected ? suited : all));
+}
+
 export function outlineOf(seed: string): Outline {
   const body = random(seed, "outline/1");
   // About one in four is something no animal could be.
   const ordinary = FAUNA_PLANS.filter((plan) => !STRANGE.includes(plan));
-  const plan = body.chance(0.26) ? body.pick(STRANGE) : body.pick(ordinary);
+  return measured(body, body.chance(0.26) ? body.pick(STRANGE) : body.pick(ordinary));
+}
+
+function measured(body: Random, plan: FaunaPlan): Outline {
   return {
     v: 1,
     plan,

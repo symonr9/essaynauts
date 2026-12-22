@@ -34,6 +34,8 @@ export const readerSettings = sqliteTable("reader_settings", {
   bookSearch: integer("book_search", { mode: "boolean" }).notNull().default(true),
   /** An address Open Library may use to reach the reader about heavy use. Sent only when set. */
   lookupContact: text("lookup_contact"),
+  /** How new planets, Flora and Fauna are made, as JSON. See src/features/worlds/shared/tuning.ts. */
+  worldTuning: text("world_tuning"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -376,7 +378,7 @@ export const essayImage = sqliteTable(
   (table) => [primaryKey({ columns: [table.essayId, table.fileName] })],
 );
 
-/** One possible creature per essay, reserved when the essay begins so its outline never changes. */
+/** One possible creature per essay. Its place is kept from the start, and it has no shape until it is unlocked. */
 export const creature = sqliteTable(
   "creature",
   {
@@ -386,7 +388,7 @@ export const creature = sqliteTable(
     seed: text("seed").notNull(),
     reservedAt: text("reserved_at").notNull(),
     unlockedAt: text("unlocked_at"),
-    /** What the essay was about when the creature appeared. Holds record IDs and no writing. */
+    /** What the essay was about when the creature appeared. Holds record IDs and the names of themes, and no writing. */
     context: text("context"),
   },
   (table) => [

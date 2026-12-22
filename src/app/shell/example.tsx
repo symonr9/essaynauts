@@ -127,7 +127,7 @@ export function ExamplePage() {
           </p>
           <p className="small quiet">
             In your own essay, Insert Quote adds the words and their source together. Reaching your word
-            minimum brings a Fauna out of hiding.
+            minimum lets a Fauna take shape from what you wrote.
           </p>
         </article>
       )}

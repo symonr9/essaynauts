@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/lora/wght-italic.css";
+import { BALANCED } from "@/features/worlds/shared/tuning";
 import "./globals.css";
 import "./styles/ui.css";
 import "./styles/lists.css";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           sidebarStartsOpen: true,
           bookSearch: true,
           lookupContact: null,
+          worlds: BALANCED,
         } as const);
   return (
     <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>

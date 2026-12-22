@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
-import { Globe, Portrait, Shadow, WorldLink } from "@/features/worlds/client/art";
+import { Globe, Portrait, Unshaped, WorldLink } from "@/features/worlds/client/art";
 import { BookCover } from "@/features/library/client/cover";
 import { type EssayWorlds, shownName } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
@@ -135,7 +135,7 @@ export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayP
     : creature
       ? unlocked
         ? "Fauna: coming out"
-        : "Fauna: hiding nearby"
+        : "Fauna: not found yet"
       : null;
   // Say where it leads as well as what it shows.
   const label = [`Open Properties. Books: ${books.map((book) => book.title).join(", ")}`, fauna]
@@ -164,7 +164,7 @@ export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayP
         creature.found ? (
           <Portrait specimen={creature.found} />
         ) : (
-          <Shadow outline={creature.outline} />
+          <Unshaped />
         )
       ) : (
         isArtBusy && <span className="art-missing art-sprite-small" aria-hidden="true" />

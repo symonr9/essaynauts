@@ -4,6 +4,7 @@ import { readerSettings } from "@/server/db/schema";
 import { route } from "@/server/http/api";
 import type { App } from "@/server/platform/app";
 import { type Settings, settingsChange, type SettingsChange } from "../shared/settings";
+import { readTuning } from "@/features/worlds/shared/tuning";
 import { forgetLookups } from "@/features/lookup/server/open-library";
 
 type Row = typeof readerSettings.$inferSelect;
@@ -19,8 +20,17 @@ const defaults = (app: App): Row => ({
   sidebarStartsOpen: true,
   bookSearch: true,
   lookupContact: null,
+  worldTuning: null,
   updatedAt: app.timestamp(),
 });
+
+const tuningIn = (stored: string | null) => {
+  try {
+    return readTuning(JSON.parse(stored ?? "null"));
+  } catch {
+    return readTuning(null);
+  }
+};
 
 const read = (app: App): Row =>
   app.db.select().from(readerSettings).where(eq(readerSettings.ownerId, app.ownerId)).get() ?? defaults(app);
@@ -34,17 +44,19 @@ const present = (row: Row): Settings => ({
   sidebarStartsOpen: row.sidebarStartsOpen,
   bookSearch: row.bookSearch,
   lookupContact: row.lookupContact,
+  worlds: tuningIn(row.worldTuning),
 });
 
 export const getSettings = (app: App): Settings => present(read(app));
 
 export async function changeSettings(app: App, change: SettingsChange): Promise<Settings> {
-  const { welcomed, ...values } = change;
+  const { welcomed, worlds, ...values } = change;
   return app.write((tx) => {
     const current = read(app);
     const next: Row = {
       ...current,
       ...values,
+      worldTuning: worlds ? JSON.stringify(worlds) : current.worldTuning,
       welcomedAt: current.welcomedAt ?? (welcomed ? app.timestamp() : null),
       revision: current.revision + 1,
       updatedAt: app.timestamp(),

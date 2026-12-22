@@ -31,7 +31,7 @@ import {
   type WaitingFauna,
 } from "../shared/worlds";
 import { type Wonder, WONDER_LABEL, type WonderPage } from "../shared/wonders";
-import { Portrait, Shadow, WonderArt } from "./art";
+import { Portrait, Unshaped, WonderArt } from "./art";
 import { Settling } from "./settling";
 
 interface Filters {
@@ -341,7 +341,7 @@ function Section({ title, entries, waiting, empty, view }: SectionProps & { view
             <Entry key={entry.id} entry={entry} view={view} />
           ))}
           {waiting.map((one) => (
-            <Hiding key={one.essay.id} waiting={one} />
+            <Awaited key={one.essay.id} waiting={one} />
           ))}
         </ul>
       ) : (
@@ -432,17 +432,17 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
   );
 }
 
-/** A creature still hiding in a draft. Its outline is all the reader may see. */
-function Hiding({ waiting: { essay, outline } }: { waiting: WaitingFauna }) {
+/** A place kept for the creature a draft has yet to earn. */
+function Awaited({ waiting: { essay } }: { waiting: WaitingFauna }) {
   return (
     <li className="journal-locked">
       <span className="sky journal-frame">
-        <Shadow outline={outline} />
+        <Unshaped />
       </span>
       <div className="journal-text">
         <p className="journal-name serif">
           <Icon name="lock" />
-          Still hiding
+          Not found yet
         </p>
         <p className="small">
           Keep writing <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link> to meet it

@@ -32,6 +32,10 @@ No. The book chooses the landmark and each reader gets a different land around i
 
 You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#worlds), or skip it. It appears in the distance and later discoveries may take after it. Each plant and creature is its own species in your collection. Different species can share features. A walking house or a school of fish that moves as one animal can both be Fauna.
 
+### Can I change a planet I do not like?
+
+Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
+
 ### Will my creature evolve?
 
 [Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).
@@ -50,7 +54,7 @@ Yes. [Reading milestones](../decisions/0044-living-worlds.md) change the scenery
 
 ### How can I tell whether a discovery is unusual?
 
-After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. The locked silhouette keeps the surprise. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. BW-13 in `tests/unit/worlds-art.test.ts` and BW-18 in `tests/browser/worlds.spec.ts` check this.
+After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. A locked essay shows only a plain shaded square. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively, unless you change the luck in Settings. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. BW-13 in `tests/unit/worlds-art.test.ts` and BW-18 in `tests/browser/worlds.spec.ts` check this.
 
 ### Will the map move while I write?
 

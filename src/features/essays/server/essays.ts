@@ -41,7 +41,9 @@ import {
   type EssayDocument,
   imageNames,
   isEssayDocument,
+  ownWords,
 } from "../shared/document";
+import { readThemes } from "@/features/worlds/shared/motifs";
 import {
   type changeInput,
   type citeInput,
@@ -303,7 +305,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
         id: randomUUID(),
         ownerId: app.ownerId,
         essayId: row.id,
-        seed: freshSeed(app, tx),
+        seed: freshSeed(),
         reservedAt: now,
       })
       .run();
@@ -433,7 +435,17 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
       const bookIds = booksOf(app, id).map((item) => item.id);
       const opened = tx
         .update(creature)
-        .set({ unlockedAt: now, context: JSON.stringify({ v: 1, type: current.type, bookIds, wordCount }) })
+        .set({
+          unlockedAt: now,
+          context: JSON.stringify({
+            v: 1,
+            type: current.type,
+            bookIds,
+            wordCount,
+            // Names of themes only, such as "tide". None of the writing is kept here.
+            themes: readThemes([input.title, ...ownWords(doc)].join(" ")),
+          }),
+        })
         .where(and(eq(creature.essayId, id), isNull(creature.unlockedAt)))
         .run();
       if (opened.changes) app.audit(tx, "creature.unlock", id);

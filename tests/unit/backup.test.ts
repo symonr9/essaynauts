@@ -601,8 +601,20 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
   expect(covers(app)).toHaveLength(1);
 });
 
-/** Undo the newest migration, as a backup from before it would look. */
-const NO_DETAILS = "ALTER TABLE book DROP COLUMN first_year; ALTER TABLE edition DROP COLUMN language;";
+/** How to undo each migration, newest first. Add a line here with every new one. */
+const UNDO = [
+  "ALTER TABLE reader_settings DROP COLUMN world_tuning;",
+  "ALTER TABLE book DROP COLUMN first_year; ALTER TABLE edition DROP COLUMN language;",
+  "DROP TABLE wonder;",
+  "DROP TABLE essay_outline; DROP TABLE outline;",
+];
+/** A library as it was before the newest `count` migrations. */
+function rewind(db: Database.Database, count: number) {
+  for (const undo of UNDO.slice(0, count)) db.exec(undo);
+  db.exec(
+    `DELETE FROM __drizzle_migrations WHERE rowid IN (SELECT rowid FROM __drizzle_migrations ORDER BY rowid DESC LIMIT ${count})`,
+  );
+}
 
 describe("BACKUP-01 pictures and older backups", () => {
   const name = "The Lighthouse at the end of the island in winter.png";
@@ -655,11 +667,7 @@ describe("BACKUP-01 pictures and older backups", () => {
   it("brings a backup from before outlines up to date, and names a full disk as the reason when it cannot", async () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
-      db.exec("DROP TABLE wonder; DROP TABLE essay_outline; DROP TABLE outline;");
-      db.exec(NO_DETAILS);
-      db.exec(
-        "DELETE FROM __drizzle_migrations WHERE rowid IN (SELECT rowid FROM __drizzle_migrations ORDER BY rowid DESC LIMIT 3)",
-      );
+      rewind(db, UNDO.length);
     });
     expect((await browse("POST", "/restore", bytes)).status).toBe(200);
     jest.spyOn(fs, "statfsSync").mockReturnValue({ bavail: 1, bsize: 4096 } as fs.StatsFs);
@@ -744,8 +752,7 @@ describe("BACKUP-02 what a sound backup must never trip over", () => {
   it("does not call a backup damaged when another program holds its upgrade copy", async () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
-      db.exec(NO_DETAILS);
-      db.exec("DELETE FROM __drizzle_migrations WHERE rowid = (SELECT max(rowid) FROM __drizzle_migrations)");
+      rewind(db, 1);
     });
     const real = fs.renameSync;
     jest.spyOn(fs, "renameSync").mockImplementation((from, to) => {

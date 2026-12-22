@@ -42,6 +42,7 @@ export const HELP_TOPICS = {
         body: [
           "Each book is a world, and its landmark comes from what the book is about. Starting and finishing a book each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
           "Choose World on a book's page to look around. You can add one thing that stayed with you, and it appears in the distance.",
+          "To try other looks, choose Change this world. Randomize draws from the book again, and Surprise me does not. Nothing changes until you keep one.",
         ],
         example:
           "A book about a lighthouse becomes a harbor world. Starting and finishing the book each change the harbor, and the lighthouse stays where it is.",
@@ -201,6 +202,11 @@ export const HELP_TOPICS = {
         body: [
           "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
           "Download your writing as a ZIP of Markdown files to read or use elsewhere. Essaynauts cannot read it back in.",
+        ],
+      },
+      {
+        body: [
+          "Planets, Flora and Fauna sets how natural or strange new finds are and how often rare ones appear. A sample shows what to expect. What you already have stays the same.",
         ],
       },
       {

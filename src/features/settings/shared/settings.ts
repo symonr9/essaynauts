@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tuning, type Tuning } from "@/features/worlds/shared/tuning";
 
 export const THEMES = ["night", "day"] as const;
 export const MOTIONS = ["system", "reduced", "paused"] as const;
@@ -21,6 +22,7 @@ export const settingsChange = z.strictObject({
   sidebarStartsOpen: z.boolean().optional(),
   bookSearch: z.boolean().optional(),
   lookupContact: lookupContact.optional(),
+  worlds: tuning.optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
 
@@ -38,6 +40,8 @@ export interface Settings {
   bookSearch: boolean;
   /** Sent to Open Library with each request when set. */
   lookupContact: string | null;
+  /** How new planets, Flora and Fauna are made. */
+  worlds: Tuning;
 }
 
 export const LOWEST_MINIMUM = 100;

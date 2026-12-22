@@ -26,6 +26,7 @@ import { type Wonder, WONDERS } from "./landmarks";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { drawTier, random, type Random, type Tier, TIERS } from "./random";
 import type { Raster } from "./raster";
+import { BALANCED, tint, type Tuning } from "./tuning";
 
 /** What one resident can give another. A pair meets when an offer fits a need. */
 export const OFFERS = ["shelter", "light", "seed", "water", "sound", "perch"] as const;
@@ -54,6 +55,11 @@ const shared = {
   wonder: z.enum(WONDERS).nullable(),
   /** What its adaptation or wonder does, for Rare and Mythical. */
   power: words.nullable(),
+  /** What it grew from. Names no words, so nothing of a deleted essay stays here. */
+  roots: z
+    .array(z.strictObject({ motif: z.enum(MOTIF_KEYS), from: z.enum(["essay", "book"]) }))
+    .max(4)
+    .optional(),
 };
 export const outlineShape = z.strictObject({
   v: z.literal(1),
@@ -502,7 +508,11 @@ export interface Neighborhood {
   settled: boolean;
   /** Plant shapes this world already has. */
   plants: readonly FloraPlan[];
+  /** What the essay dwells on, then what its book is about. */
+  roots?: Roots;
+  tuning?: Tuning;
 }
+export type Roots = NonNullable<SpecimenRecipe["roots"]>;
 
 const SIZES: Record<Tier, readonly SpecimenRecipe["size"][]> = {
   common: ["small", "small", "medium", "medium", "large"],
@@ -527,10 +537,15 @@ function common(
   growth: Growth | null,
 ) {
   const plant = growth !== null;
-  const tier = drawTier(seed);
+  const { motif, roots = [], tuning = BALANCED } = home;
+  const tier = drawTier(seed, plant ? tuning.floraLuck : tuning.faunaLuck);
   const choose = random(seed, `life/${attempt}`);
-  const { motif } = home;
-  const theme = home.influence && choose.chance(0.5) ? home.influence : motif;
+  const theme =
+    home.influence && choose.chance(0.5)
+      ? home.influence
+      : roots.length
+        ? random(seed, `root/${attempt}`).pick(roots).motif
+        : motif;
   const offers = choose.pick(OFFERS);
   const adaptation = tier === "rare" ? choose.pick(ADAPTATIONS) : null;
   const wonder = tier === "mythical" ? choose.pick(WONDERS) : null;
@@ -550,7 +565,7 @@ function common(
     name: `${epithet}${first} ${noun}`,
     offers,
     needs: choose.pick(OFFERS.filter((offer) => offer !== offers)),
-    colors: colorsFor(choose, plant),
+    colors: colorsFor(choose, plant).map((hex) => tint(hex, tuning.color)),
     size: choose.pick(SIZES[tier]),
     habitat: home.settled ? fill(choose.pick(PLACES), motif) : choose.pick(ALONE),
     habit: fill(choose.pick(growth ? fitting(FLORA_HABITS, growth) : FAUNA_HABITS), motif),
@@ -558,6 +573,7 @@ function common(
     adaptation,
     wonder,
     power: power && fill(power, motif),
+    ...(roots.length && { roots }),
   };
 }
 
@@ -574,7 +590,6 @@ export function makeFlora(seed: string, attempt: number, home: Neighborhood): Fl
   };
 }
 
-/** The outline was promised when the essay began, so every attempt keeps it. */
 export function makeFauna(seed: string, attempt: number, home: Neighborhood, outline: Outline): FaunaRecipe {
   const choose = random(seed, `manner/${attempt}`);
   const life = LIFE[outline.plan];

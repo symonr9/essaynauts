@@ -2,7 +2,8 @@ import "server-only";
 import { z } from "zod";
 import { route } from "@/server/http/api";
 import { readDown } from "@/server/db/query";
-import { influenceInput, JOURNAL_SORTS, observationInput } from "../shared/worlds";
+import { draftInput, influenceInput, JOURNAL_SORTS, observationInput, redesignInput } from "../shared/worlds";
+import { draftPlanet, redesignPlanet } from "./redesign";
 import { settle } from "./settle";
 import { listWonders } from "./wonders";
 import {
@@ -35,6 +36,12 @@ const journalQuery = (query: URLSearchParams) => ({
 export const worldRoutes = [
   route("POST /worlds/settle", {}, ({ app }) => settle(app)),
   route("GET /worlds/:id", {}, ({ app, params }) => getWorld(app, params.id!)),
+  route("POST /worlds/:id/draft", { input: draftInput }, ({ app, params, input }) =>
+    draftPlanet(app, params.id!, input),
+  ),
+  route("PUT /worlds/:id", { input: redesignInput }, ({ app, params, input }) =>
+    redesignPlanet(app, params.id!, input),
+  ),
   route("PUT /worlds/:id/influence", { input: influenceInput }, ({ app, params, input }) =>
     chooseInfluence(app, params.id!, input),
   ),

@@ -67,6 +67,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0061. Essay files](0061-essay-files.md) | In progress | How does an essay reach Word, print or PDF without a new dependency? |
 | [0062. More discoveries](0062-more-discoveries.md) | In progress | What earns an artifact, a celestial event or a later category? |
 | [0063. Fewer pages](0063-fewer-pages.md) | Proposed, in use | Where do worlds, prompts and subjects belong? |
+| [0064. World tuning](0064-world-tuning.md) | Proposed, in use | How much of a world can a reader shape? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

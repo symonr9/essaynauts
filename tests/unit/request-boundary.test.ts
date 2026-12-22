@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { auditEvent } from "@/server/db/schema";
 import { getSettings } from "@/features/settings/server/settings";
+import { BALANCED } from "@/features/worlds/shared/tuning";
 import { getStorageCheck } from "@/features/storage-check/server/storage-check";
 import { placeOf, readLimited } from "@/server/http/api";
 import { control } from "@/server/http/control";
@@ -223,6 +224,7 @@ describe("LOCAL-03 sessions", () => {
       sidebarStartsOpen: true,
       bookSearch: true,
       lookupContact: null,
+      worlds: BALANCED,
     });
     await browse("PATCH", "/settings", { theme: "day" });
     expect(getSettings(other).theme).toBe("night");

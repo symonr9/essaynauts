@@ -151,7 +151,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await saved(page);
     await side.getByRole("tab", { name: "Properties" }).click();
     await expect(side.getByRole("button", { name: "Unlock Fauna" })).toBeDisabled();
-    await expect(side.locator(".essay-creature")).toContainText("Hiding nearby.");
+    await expect(side.locator(".essay-creature")).toContainText("No Fauna yet.");
     await source.fill("gate ".repeat(500));
     await side.getByRole("button", { name: "Unlock Fauna" }).click();
     await expect(side.getByText(/^You found the/)).toContainText("living in The Orchard Gate");

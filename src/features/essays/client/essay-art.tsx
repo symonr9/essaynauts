@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { BookCover } from "@/features/library/client/cover";
-import { Globe, Portrait, Shadow } from "@/features/worlds/client/art";
+import { Globe, Portrait, Unshaped } from "@/features/worlds/client/art";
 import type { EssayArt } from "@/features/worlds/shared/worlds";
 import type { EssaySummary } from "../shared/essays";
 
@@ -44,7 +44,7 @@ export function EssayArtwork({ art: { books, more, creature } }: { art: EssayArt
         {residents.map((specimen) => (
           <Portrait key={specimen.id} specimen={specimen} />
         ))}
-        {own ? <Portrait specimen={own} /> : creature && <Shadow outline={creature.outline} />}
+        {own ? <Portrait specimen={own} /> : creature && <Unshaped />}
       </div>
       {books.length > 0 && (
         <p className="small quiet">

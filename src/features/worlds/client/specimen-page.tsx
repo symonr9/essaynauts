@@ -9,6 +9,7 @@ import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
+import { motifOf } from "../shared/motifs";
 import { TIER_LABEL } from "../shared/random";
 import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
@@ -66,6 +67,17 @@ function traitsOf(recipe: SpecimenRecipe): Record<string, string> {
       };
 }
 
+/** The themes it grew from, by where they came from. */
+function originsOf({ roots = [] }: SpecimenRecipe): Record<string, string> {
+  const from = (place: "essay" | "book") =>
+    roots
+      .filter((root) => root.from === place)
+      .map(({ motif }) => motifOf(motif).label)
+      .join(". ");
+  const [essay, book] = [from("essay"), from("book")];
+  return { ...(essay && { "From the essay": essay }), ...(book && { "From its books": book }) };
+}
+
 function Spread({ specimen }: { specimen: SpecimenPage }) {
   const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
@@ -91,7 +103,7 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
               <p>{recipe.quirk}</p>
               {recipe.power && <p>{recipe.power}</p>}
               <dl className="traits">
-                {Object.entries(traitsOf(recipe)).map(([trait, value]) => (
+                {Object.entries({ ...traitsOf(recipe), ...originsOf(recipe) }).map(([trait, value]) => (
                   <div key={trait}>
                     <dt>{trait}</dt>
                     <dd>{value}</dd>

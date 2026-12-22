@@ -2,6 +2,8 @@
 
 **Status** Accepted for Phase 1. The reader can see rarity after discovery. Individual designs, motion timing, pairing rules, intermediate progress cues and statistical test tolerances remain open.
 
+**Revised on 2026-12-22.** A creature no longer has an outline before it is unlocked. See [0064](0064-world-tuning.md).
+
 ## Context
 
 A reader should recognize a book at a glance and notice something new on returning to it. The stable world in [0042](0042-personal-worlds.md) can change visibly without replacing its identity. The two reading milestones in [0033](0033-flora-and-fauna.md) already work for books with no page counts.
