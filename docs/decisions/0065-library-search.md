@@ -30,7 +30,7 @@ A larger model would find more and take longer to download and run. A vector ext
 | Tampering. The downloaded file is not the one that was tested. | A fixed revision, a size limit and a SHA-256 for each file. Only huggingface.co and its file servers are asked. A file that differs is deleted. | NET-SEARCH in `search.test.ts` |
 | Disclosure. Deleted words stay in the index. | Rows are overwritten when they go, and the log is emptied | SEARCH-01 in `search.test.ts` |
 | Disclosure. A search or passage reaches a log. | Neither is logged. The worker's output is dropped. | The code passes no text to the log. ASK-01 in `search.spec.ts` reads the log after a question. |
-| Denial of service. Reading a long library slows typing. | Meaning is read in a separate thread. Words are indexed on the main one in turns of about 15 ms, three seconds after the last save and at least every 20 seconds. | [Measured once](../scalability.md#measured-library-search). SCALE-04 checks the size of passages only. |
+| Denial of service. Reading a long library slows typing. | Meaning is read in a separate thread. Words are indexed on the main one in turns of about 15 ms, three seconds after the last save and at least every 20 seconds. A catch-up ends even while saves go on. | [Measured once](../scalability.md#measured-library-search). SEARCH-01 and SCALE-04 in `search.test.ts`. |
 | Spoofing. Another page on the computer searches the library. | The [local session](0049-local-session.md) covers every address | LOCAL-01 in `request-boundary.test.ts` |
 
 ## Limits

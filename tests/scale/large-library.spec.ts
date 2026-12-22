@@ -172,6 +172,9 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
   await repeat("List essays with their art", 300, () => call("GET", "/essays?art=1"));
   await repeat("Find Quotes by words", 300, (at) => call("GET", `/quotes?q=marker${at * 11}x2`));
   await repeat("Find Quotes with no match", 300, () => call("GET", "/quotes?q=nothing-like-this"));
+  await repeat("Search the library by words", 300, (at) =>
+    call("POST", "/search", { text: `${PLACES[at % PLACES.length]} marker${at * 11}x2` }),
+  );
   await repeat("List books", 300, () => call("GET", "/books"));
   await repeat("List books with their worlds", 300, (at) =>
     call("GET", `/books?worlds=1&sort=${at % 2 ? "title" : "added"}`),

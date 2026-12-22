@@ -47,28 +47,39 @@ const BOOKS = (from: string) =>
   `coalesce((SELECT group_concat(s, char(31)) FROM (SELECT DISTINCT b.id || b.revision || '.' || b.updated_at || coalesce(b.hidden_at, '') AS s FROM ${from} ORDER BY s)), '')`;
 
 /** One short value for each record that changes whenever anything searchable about it does. */
-const STAMPS = `
-  SELECT 'note' AS kind, n.id, n.revision || '|' || n.updated_at || '|' || coalesce(b.revision || '.' || b.updated_at || coalesce(b.hidden_at, ''), '') || '|' || ${TAGS("note_tag", "note_id", "n.id")} || '|' || ${BOOKS("note_book j JOIN book b ON b.id = j.book_id WHERE j.note_id = n.id")} AS stamp
+const STAMPS = [
+  `SELECT 'note' AS kind, n.id, n.revision || '|' || n.updated_at || '|' || coalesce(b.revision || '.' || b.updated_at || coalesce(b.hidden_at, ''), '') || '|' || ${TAGS("note_tag", "note_id", "n.id")} || '|' || ${BOOKS("note_book j JOIN book b ON b.id = j.book_id WHERE j.note_id = n.id")} AS stamp
     FROM note n LEFT JOIN book b ON b.id = n.book_id WHERE n.owner_id = @owner AND n.trashed_at IS NULL
-  UNION ALL
-  SELECT 'highlight', h.id, n.revision || '|' || h.note_revision || '|' || h.start || '|' || h.end || '|' || h.comment || '|' || coalesce(b.revision || '.' || b.updated_at || coalesce(b.hidden_at, ''), '')
+    AND n.id > @after ORDER BY n.id LIMIT @most`,
+  `SELECT 'highlight' AS kind, h.id, n.revision || '|' || h.note_revision || '|' || h.start || '|' || h.end || '|' || h.comment || '|' || coalesce(b.revision || '.' || b.updated_at || coalesce(b.hidden_at, ''), '') AS stamp
     FROM highlight h JOIN note n ON n.id = h.note_id LEFT JOIN book b ON b.id = n.book_id
     WHERE h.owner_id = @owner AND h.unplaced = 0 AND n.trashed_at IS NULL
-  UNION ALL
-  SELECT 'essay', e.id, e.revision || '|' || e.modified_at || '|' || ${TAGS("essay_tag", "essay_id", "e.id")} || '|' || ${BOOKS("book b WHERE b.id IN (SELECT book_id FROM essay_book WHERE essay_id = e.id UNION SELECT book_id FROM essay_citation WHERE essay_id = e.id)")}
+    AND h.id > @after ORDER BY h.id LIMIT @most`,
+  `SELECT 'essay' AS kind, e.id, e.revision || '|' || e.modified_at || '|' || ${TAGS("essay_tag", "essay_id", "e.id")} || '|' || ${BOOKS("book b WHERE b.id IN (SELECT book_id FROM essay_book WHERE essay_id = e.id UNION SELECT book_id FROM essay_citation WHERE essay_id = e.id)")} AS stamp
     FROM essay e WHERE e.owner_id = @owner AND e.trashed_at IS NULL
-  UNION ALL
-  SELECT 'reflection', r.id, r.revision || '|' || ${BOOKS("reflection_evidence v JOIN note n ON n.id = v.note_id JOIN book b ON b.id = n.book_id WHERE v.reflection_id = r.id")} FROM reflection r WHERE r.owner_id = @owner
-  UNION ALL
-  SELECT 'book', b.id, b.revision || '.' || b.updated_at || '|' || ${TAGS("book_tag", "book_id", "b.id")}
+    AND e.id > @after ORDER BY e.id LIMIT @most`,
+  `SELECT 'reflection' AS kind, r.id, r.revision || '|' || ${BOOKS("reflection_evidence v JOIN note n ON n.id = v.note_id JOIN book b ON b.id = n.book_id WHERE v.reflection_id = r.id")} AS stamp FROM reflection r WHERE r.owner_id = @owner
+    AND r.id > @after ORDER BY r.id LIMIT @most`,
+  `SELECT 'book' AS kind, b.id, b.revision || '.' || b.updated_at || '|' || ${TAGS("book_tag", "book_id", "b.id")} AS stamp
     FROM book b WHERE b.owner_id = @owner AND b.hidden_at IS NULL
-`;
+    AND b.id > @after ORDER BY b.id LIMIT @most`,
+];
+/** Read this many at a time, so a save never waits for the whole library. */
+const STAMPS_AT_ONCE = 500;
 
-export const stampsOf = (app: App): Stamp[] =>
-  app.library.sqlite
-    .prepare(STAMPS)
-    .all({ owner: app.ownerId })
-    .map((row) => ({ ...(row as Stamp), stamp: String((row as Stamp).stamp) }));
+export function* stampsOf(app: App): Generator<Stamp[]> {
+  for (const select of STAMPS) {
+    let after = "";
+    for (;;) {
+      const page = app.library.sqlite
+        .prepare(select)
+        .all({ owner: app.ownerId, after, most: STAMPS_AT_ONCE }) as Stamp[];
+      if (page.length) yield page.map((row) => ({ ...row, stamp: String(row.stamp) }));
+      if (page.length < STAMPS_AT_ONCE) break;
+      after = page.at(-1)!.id;
+    }
+  }
+}
 
 type Row = Record<string, string | null>;
 const passages = (text: string | null | undefined, isThought = false): Passage[] =>

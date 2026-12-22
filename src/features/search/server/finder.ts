@@ -100,13 +100,16 @@ export class Finder {
     ).unref();
   }
 
-  /** Bring the index up to date with the library. */
+  /**
+   * Bring the index up to date with the library as it is now. Changes made meanwhile have a timer of their own. Waiting
+   * for those too would never end while someone keeps writing.
+   */
   async sync(): Promise<void> {
-    // A catch-up that already runs counts as well, because until it ends the index holds only a part.
-    while ((this.syncing || this.isStale) && !this.closed) {
-      this.syncing ??= this.catchUp().finally(() => (this.syncing = null));
-      await this.syncing;
-    }
+    // One that already runs may have passed the newest change, so a second one follows when there was any.
+    if (this.syncing) await this.syncing;
+    if (this.closed || !(this.syncing || this.isStale)) return;
+    this.syncing ??= this.catchUp().finally(() => (this.syncing = null));
+    await this.syncing;
   }
 
   private async catchUp(): Promise<void> {
@@ -114,10 +117,14 @@ export class Finder {
     try {
       const known = this.store.stamps();
       const changed = [];
-      for (const { kind, id, stamp } of stampsOf(this.app)) {
-        const key = `${kind}:${id}`;
-        if (known.get(key) !== hashOf(stamp)) changed.push({ kind, id, stamp: hashOf(stamp) });
-        known.delete(key);
+      for (const page of stampsOf(this.app)) {
+        for (const { kind, id, stamp } of page) {
+          const key = `${kind}:${id}`;
+          if (known.get(key) !== hashOf(stamp)) changed.push({ kind, id, stamp: hashOf(stamp) });
+          known.delete(key);
+        }
+        await pause();
+        if (this.closed) return;
       }
       const gone = [...known.keys()].map((key) => {
         const at = key.indexOf(":");

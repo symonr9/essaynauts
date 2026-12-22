@@ -80,17 +80,29 @@ Record debounce and queue delays separately, along with elapsed time from the la
 
 ## Measured library search
 
-Measured once on 2026-12-22 on a laptop with an Intel Iris Xe, eight cores and 16 GB, while another test was running. The library had 12,000 synthetic Notes of 60 words. The numbers that stand for meaning were random, which costs the same to compare as real ones.
+Measured once on 2026-12-22 on a laptop with an i7-1165G7 and 16 GB. The library had 12,000 synthetic Notes of 60 words. The numbers that stand for meaning were random, which costs the same to compare as real ones.
 
 | Operation | Samples | Median | p95 | Target p95 |
 | --- | ---: | ---: | ---: | ---: |
-| Search by words and meaning | 60 | 80 ms | 93 ms | 1 s |
-| Search right after a save | 20 | 162 ms | 190 ms | 1 s |
-| List what is close to a Note | 20 | 37 ms | 82 ms | none |
-| Save a Note | 20 | 8 ms | 11 ms | 250 ms |
+| Search by words and meaning | 60 | 66 ms | 78 ms | 1 s |
+| Search right after a save | 20 | 214 ms | 235 ms | 1 s |
+| List what is close to a Note | 20 | 22 ms | 40 ms | none |
 | Index every word for the first time | 1 | 2.5 s | | none |
+| Save a Note during that first index | 59 | 6 ms | 8 ms | 250 ms |
 
-The search rows leave out reading the query itself for meaning. The real model took a median of 17 ms for 8 words and 63 ms for 60, after 0.8 s to start. A library of 12,000 such Notes would need about 13 minutes of reading in the background after the download. Words work during that time. Typing during the reading, memory in the installed app and larger libraries were not measured.
+The search rows leave out reading the query itself for meaning. The real model took a median of 17 ms for 8 words and 63 ms for 60, after 0.8 s to start. A library of 12,000 such Notes would need about 13 minutes of reading in the background after the download. Words work during that time. Typing during that reading and memory in the installed app were not measured.
+
+`npm run test:scale` was run again with search in place, on 500 books, 2,000 Quotes and 10,000 essays. A search by words took a median of 20 ms and a p95 of 37 ms. Saves stayed at 8 ms and typing at 16 ms, both p95. Three rows missed their target:
+
+| Operation | Samples | Median | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Show the library with its worlds | 10 | 416 ms | 1,020 ms | 1,000 ms |
+| Open a draft from the list | 20 | 270 ms | 309 ms | 300 ms |
+| Find essays, 20 requests at once | 20 | 230 ms | 612 ms | 300 ms |
+
+One slow sample decides the first row. The last was missed [before search existed](phase-1/stage-1h.md#large-library) as well.
+
+An earlier version of the index started over after every save. While essays were being added without a pause, it took about nine tenths of the server's time. A catch-up now covers the library as it was when it began, and later changes wait for the next one. SEARCH-01 checks this.
 
 ## How to test a change
 

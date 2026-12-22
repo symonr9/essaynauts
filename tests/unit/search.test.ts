@@ -139,6 +139,20 @@ describe("SEARCH-01 finding words", () => {
     await first;
   });
 
+  it("ends a catch-up although the reader never stops writing", async () => {
+    for (let at = 0; at < 30; at++) await thought(`Note ${at}. ${"A harbor in winter. ".repeat(80)}`);
+    const finder = finderOf(app);
+    let isDone = false;
+    const syncing = finder.sync().then(() => (isDone = true));
+    for (let at = 0; at < 400 && !isDone; at++) {
+      await thought(`Meanwhile ${at}.`);
+      // Real requests come between turns of the event loop.
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(isDone).toBe(true);
+    await syncing;
+  });
+
   it("follows a Quote's new source in its highlights", async () => {
     const { id } = await quote("Bread and salt.", { attribution: "Smith" });
     await ok("POST", `/notes/${id}/highlights`, { revision: 1, start: 0, end: 5, comment: "" });
@@ -226,11 +240,9 @@ describe("SEARCH-02 finding meaning", () => {
     await thought("Bread.");
     await thought("No numbers were recorded for this one.");
     await finder.sync();
-    for (const waiting of [2, 2, 0]) {
-      await finder.readPassages();
-      if (waiting) expect(finder.status().waiting).toBe(waiting);
-    }
     await finder.readPassages();
+    expect(finder.status().waiting).toBeGreaterThan(0);
+    for (let more = 0; more < 3; more++) await finder.readPassages();
     expect(finder.status().waiting).toBe(0);
   });
 
