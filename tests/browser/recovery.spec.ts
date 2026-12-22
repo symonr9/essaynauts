@@ -75,7 +75,8 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   await expect(form.getByText("so nothing was sent", { exact: false })).toBeVisible();
   await page.bringToFront();
   await page.keyboard.type(" A private thought.");
-  await expect(page.getByText("This tab is no longer connected, so nothing was sent.")).toBeVisible();
+  // The editor says so, and so does the Properties panel when it was still loading.
+  await expect(page.getByText("This tab is no longer connected, so nothing was sent.").first()).toBeVisible();
   await form.close({ runBeforeUnload: false });
   expect(heard.some((line) => line.startsWith("GET /api/proof?nonce="))).toBe(true);
   expect(heard.join()).not.toMatch(/private|First line|Harbor/i);
