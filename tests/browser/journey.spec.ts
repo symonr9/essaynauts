@@ -32,6 +32,8 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("button", { name, exact: true }).click();
   }
   await expect(page.getByRole("button", { name: "Finish" })).toBeHidden();
+  // The tour's own move to Home can still be under way, and Firefox then drops the next address.
+  await expect(async () => void (await page.goto(`${server.url}/library`))).toPass({ timeout: 15_000 });
 
   await test.step("imports one book, once", async () => {
     await preview(page, server.url);

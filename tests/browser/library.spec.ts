@@ -431,6 +431,8 @@ test("IMP-01: a shelf tick counts at once, keeps choices on single books, and a 
   await page.getByLabel(/^Want to read/).check();
   await expect(page.getByRole("button", { name: "Import 2 books", exact: true })).toBeVisible();
   await expect(page.getByLabel("Import The Second Tide, R. Moss")).not.toBeChecked();
+  // The count changes before the list does. Clearing a box that is not ticked yet would do nothing.
+  await expect(page.getByLabel("Import A Quiet Ledger, J. Finch")).toBeChecked();
 
   await page.route(
     "**/choices",

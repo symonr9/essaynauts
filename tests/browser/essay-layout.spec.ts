@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { essayOption, openLinkedWriting } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -291,7 +291,7 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
   await picker.getByRole("checkbox", { name: "The Orchard Gate, A. Vale" }).check();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(side.getByRole("link", { name: "The Orchard Gate, A. Vale" })).toBeVisible();
-  await side.locator("summary", { hasText: "Linked writing" }).click();
+  await openLinkedWriting(side);
   await side.getByRole("button", { name: "Link writing" }).click();
   const links = page.getByRole("dialog", { name: "Link writing" });
   await links.getByLabel("Look in").selectOption({ label: "Notes" });
@@ -304,6 +304,6 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
   await page.reload();
   await side.getByRole("tab", { name: "This essay" }).click();
   await expect(side.getByRole("link", { name: "The Orchard Gate, A. Vale" })).toBeVisible();
-  await side.locator("summary", { hasText: "Linked writing" }).click();
+  await openLinkedWriting(side);
   await expect(side.getByRole("link", { name: "Nobody checked the rope." })).toBeVisible();
 });

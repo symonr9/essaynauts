@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { essayOption, openLinkedWriting } from "./support/essay";
 
 /** Save a Quote through the form, then open a new essay with its sidebar showing. */
 async function begin(page: Page, base: string, quote: string, chapter = "") {
@@ -181,7 +181,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
     side.getByText("No Quote is linked to this essay yet. Link one under This essay."),
   ).toBeVisible();
   await side.getByRole("tab", { name: "This essay" }).click();
-  await side.locator("summary", { hasText: "Linked writing" }).click();
+  await openLinkedWriting(side);
   await side.getByRole("button", { name: "Link writing" }).click();
   const picker = page.getByRole("dialog", { name: "Link writing" });
   await picker.getByLabel("Look in").selectOption({ label: "Notes" });
