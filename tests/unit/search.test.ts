@@ -5,7 +5,7 @@ import path from "node:path";
 import { Embedder, type ModelFile } from "@/features/search/server/embedder";
 import { finderOf } from "@/features/search/server/finder";
 import { likeness, passagesOf, scoreOf, termsOf, WEIGHTS } from "@/features/search/shared/ranking";
-import type { Found, SearchInput, SearchReply } from "@/features/search/shared/search";
+import type { BesideReply, Found, SearchInput, SearchReply } from "@/features/search/shared/search";
 import { explain, grouped } from "@/features/search/shared/search";
 import cases from "../fixtures/search/cases.json";
 import { RecordedEmbedder } from "./support/embedder";
@@ -78,6 +78,19 @@ describe("SEARCH-01 finding words", () => {
     ]);
     expect(groups[0]!.results[0]).toBe(results[0]);
     expect((await search({ text: "vale", style: "exact" })).unmatched).toEqual([]);
+  });
+
+  it("SIDE-07 searches beside an essay, without it, and says which results can be cited", async () => {
+    const cited = await quote("Here is a door.", { commentary: "Like the lantern." });
+    const own = await thought("Lantern light is patient.");
+    const essay = await ok("POST", "/essays", { title: "On the lantern" });
+    const { results, quotes } = (await ok("POST", "/search/beside", {
+      text: "lantern",
+      essay: essay.id,
+    })) as BesideReply;
+    expect(results.map(({ root }) => root.id).sort()).toEqual([cited.id, own.id].sort());
+    expect(Object.values(quotes)).toMatchObject([{ noteId: cited.id, text: "Here is a door." }]);
+    expect(results.find(({ id }) => id in quotes)).toMatchObject({ isThought: true });
   });
 
   it("follows edits, Trash and deletion, and leaves no removed words in its file", async () => {

@@ -18,6 +18,8 @@ A writer wants a softer word for "anger", the half of a Quote that matters and a
 
 **Revised on 2026-12-21.** The tabs are **Properties**, **Sources**, **Dictionary** and **Challenge**, each with an icon and a word, in one row that scrolls sideways when it does not fit. Properties was **This essay** and Dictionary was **Words**. Properties opens first. It starts with the essay type and **Mark complete**, then the Fauna and Flora, the books and the linked writing.
 
+**Revised on 2026-12-22.** The maintainer asked for search in the sidebar. **Find a source** now searches the whole library by words and meaning, in the same groups as the [search page](0065-library-search.md#decision), and leaves out the essay being written. This changes item 5: matching stays exact only when **Look in** names Quotes. A Quote found by the thoughts on it can be inserted. A Thought or another essay opens and is not inserted, because a citation needs a Quote behind it. One box with a wider first choice was kept over a fifth tab, which the narrow row has no room for. Summaries stay on the search page.
+
 ## Threats and checks
 
 Scope covers the word lookup, the Quote scopes and dragging. Sessions and requests are covered in [0049](0049-local-session.md) and citations in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.
@@ -34,7 +36,7 @@ Scope covers the word lookup, the Quote scopes and dragging. Sessions and reques
 
 - WordNet is English only and has no notes on tone. It sometimes offers choices that do not fit the sentence.
 - Replacements keep the dictionary form. "Gates" looked up as "gate" offers "entrance", and the writer fixes the ending.
-- Searching by meaning needs a local model and belongs to a later phase.
+- Searching by meaning needs the [search model](0065-library-search.md). Without it, words are compared and the sidebar says so.
 
 ## Alternatives
 

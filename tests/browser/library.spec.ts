@@ -115,7 +115,7 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   await expect(page.getByRole("tabpanel").getByRole("listitem")).toHaveCount(2);
 
   await page.goto(`${server.url}/essays/new`);
-  const row = page.getByRole("region", { name: "Saved Quotes" }).getByRole("listitem").filter({
+  const row = page.getByRole("region", { name: "Find a source" }).getByRole("listitem").filter({
     hasText: "Highlight",
   });
   await page.getByRole("textbox", { name: "Essay text", exact: true }).click();

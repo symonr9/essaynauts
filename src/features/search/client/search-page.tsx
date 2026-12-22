@@ -23,11 +23,10 @@ import {
   type SearchInput,
   PLACES,
   type SearchReply,
-  type SearchStatus,
   type SearchStyle,
   STYLES,
 } from "../shared/search";
-import { FoundGroups } from "./found";
+import { FoundGroups, Numbered, Reach, Unmatched } from "./found";
 
 const STYLE_ICONS = { balanced: "adjust", exact: "a-z", themes: "worlds" } as const;
 const STYLE_OPTIONS = STYLES.map(({ value, label }) => ({
@@ -114,6 +113,7 @@ export function SearchPage() {
   const written = checked ? kept : null;
   // With no result at all, the page already says so.
   const summary = written?.passages.length || reply?.results.length ? written : null;
+  const numbers = numbersOf(summary);
   const canAsk = isReady(settings);
   return (
     <>
@@ -212,7 +212,9 @@ export function SearchPage() {
           onClickCapture={() => setHeight(results.current?.offsetHeight ?? 0)}
         >
           {reply.results.length ? (
-            <FoundGroups results={reply.results} numbers={numbersOf(summary)} />
+            <FoundGroups results={reply.results}>
+              {(found) => <Numbered key={found.id} found={found} number={numbers.get(found.id)} />}
+            </FoundGroups>
           ) : (
             <p className="empty quiet">
               {style === "exact"
@@ -230,48 +232,5 @@ export function SearchPage() {
         </p>
       )}
     </>
-  );
-}
-
-/** A word that nothing holds is worth knowing, because the results rest on the other words. */
-function Unmatched({ words }: { words: string[] }) {
-  if (!words.length) return null;
-  const list = new Intl.ListFormat("en", { type: "disjunction" }).format(words.map((word) => `“${word}”`));
-  return <p className="small quiet">Nothing you saved contains {list}.</p>;
-}
-
-/** Say when meaning was not compared, or not yet for everything, so an empty list is never misread. */
-function Reach({
-  status,
-  byMeaning,
-  style,
-}: {
-  status: SearchStatus;
-  byMeaning: boolean;
-  style: SearchStyle;
-}) {
-  if (style === "exact") return null;
-  if (status.model.state === "ready" && status.waiting > 0) {
-    return (
-      <p className="small quiet">
-        {status.waiting.toLocaleString()} of {status.passages.toLocaleString()} passages are still being read
-        for meaning. Search again soon for more.
-      </p>
-    );
-  }
-  if (byMeaning) return null;
-  return (
-    <p className="small quiet">
-      {status.model.state === "ready"
-        ? "Only the words were compared this time."
-        : "Only the words were compared. "}
-      {status.model.state !== "ready" && (
-        <Link href="/settings#answers">
-          {status.model.state === "downloading"
-            ? "The search model is downloading"
-            : "Turn on search by meaning"}
-        </Link>
-      )}
-    </p>
   );
 }

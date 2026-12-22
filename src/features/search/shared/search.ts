@@ -38,6 +38,9 @@ export type Search = z.output<typeof searchInput>;
 /** Saved Quotes for the paragraph being written. */
 export const quotesInput = z.strictObject({ text: z.string().trim().min(1).max(20_000), essay: id });
 
+/** A search of the library beside the essay being written. */
+export const besideInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_ASKED), essay: id });
+
 /** Passages that a page still shows. */
 export const keptInput = z.strictObject({
   passages: z
@@ -99,6 +102,11 @@ export interface SearchReply {
   /** Words of the search that no saved passage or its source contains. */
   unmatched: string[];
   status: SearchStatus;
+}
+
+export interface BesideReply extends SearchReply {
+  /** The Quotes among the results that can go into the essay, by the id of the passage that found each. */
+  quotes: Record<string, QuoteItem>;
 }
 
 /** Whose words a passage holds. This follows from what was saved and is never guessed. */

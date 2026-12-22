@@ -1,12 +1,28 @@
 import "server-only";
 import { AppError } from "@/server/errors";
 import { route } from "@/server/http/api";
+import type { App } from "@/server/platform/app";
 import { findQuote } from "@/features/notes/server/notes";
-import { keptInput, MAX_ASKED, quotesInput, type QuoteSuggestions, searchInput } from "../shared/search";
-import { finderOf } from "./finder";
-import type { RootKind } from "../shared/search";
+import {
+  besideInput,
+  type BesideReply,
+  keptInput,
+  MAX_ASKED,
+  quotesInput,
+  type QuoteSuggestions,
+  type RootKind,
+  type Search,
+  searchInput,
+} from "../shared/search";
+import { finderOf, type Hit } from "./finder";
 
 const ROOTS: readonly RootKind[] = ["note", "essay", "book", "reflection"];
+
+/** The Quote behind a passage, whether its words, a highlight or the thoughts on it were found. */
+const quoteOf = (app: App, { record }: Hit) =>
+  record.kind === "note" || record.kind === "highlight" ? findQuote(app, record.kind, record.id) : null;
+/** The sidebar is narrow, so it shows fewer results than the page. */
+const BESIDE = 12;
 
 export const searchRoutes = [
   // The words travel in the body, so they never land in an address or a log.
@@ -25,14 +41,23 @@ export const searchRoutes = [
     );
     return {
       byMeaning,
-      quotes: hits.flatMap(({ record, found }) => {
-        const quote =
-          record.kind === "note" || record.kind === "highlight"
-            ? findQuote(app, record.kind, record.id)
-            : null;
-        return quote ? [{ ...quote, why: found.why }] : [];
+      quotes: hits.flatMap((hit) => {
+        const quote = quoteOf(app, hit);
+        return quote ? [{ ...quote, why: hit.found.why }] : [];
       }),
     };
+  }),
+  /** The whole library beside an essay, with the Quotes among the results ready to cite. */
+  route("POST /search/beside", { input: besideInput }, async ({ app, input }): Promise<BesideReply> => {
+    const finder = finderOf(app);
+    const search: Search = { ...input, style: "balanced", place: "", book: null };
+    const found = await finder.hits(search, BESIDE);
+    const quotes: BesideReply["quotes"] = {};
+    for (const hit of found.hits) {
+      const quote = quoteOf(app, hit);
+      if (quote) quotes[hit.found.id] = quote;
+    }
+    return { ...finder.replyTo(search, found), quotes };
   }),
   route("POST /search/kept", { input: keptInput }, ({ app, input }) => {
     const finder = finderOf(app);

@@ -158,7 +158,8 @@ export const HELP_TOPICS = {
         body: [
           "Sources lists the Quotes your essay cites and whether each still matches what you saved. It also points out quoted words that match a Quote but are not linked to it.",
           "Quotes for this paragraph looks for saved Quotes that bear on the words you are in or have selected.",
-          "Find a Quote and add it, or just part of it, with its source. Use the button, the keyboard or drag it into the essay. Look in narrows the search to this essay's works or linked Quotes.",
+          "Under Find a source, search everything you saved. A Quote can go into your essay, whole or in part, with its source. Use the button, the keyboard or drag it in. Your thoughts and other essays open instead.",
+          "Look in narrows the search to Quotes that hold your exact words, from your whole library, this essay's works or what you linked.",
         ],
       },
     ],

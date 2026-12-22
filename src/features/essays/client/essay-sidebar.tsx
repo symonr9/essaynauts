@@ -21,6 +21,7 @@ import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
 import { EssayBooks } from "./essay-books";
+import { LibraryFind } from "./library-find";
 import { SourceCard } from "./source-card";
 import { Suggested } from "./suggested";
 import { type EssayText, WordTools } from "./word-tools";
@@ -132,10 +133,16 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   };
   // A subject that was unlinked meanwhile is no longer a place to look.
   const isGone =
-    chosen && !where[chosen] && links.data && !subjects.some(({ recordId }) => recordId === chosen);
+    chosen &&
+    chosen !== "quotes" &&
+    !where[chosen] &&
+    links.data &&
+    !subjects.some(({ recordId }) => recordId === chosen);
   const scope = isGone ? "" : chosen;
+  // Everything is searched by words and meaning. The other places list Quotes that hold the exact words.
+  const isEverything = !scope;
   const filters = new URLSearchParams({ q: query });
-  if (scope) {
+  if (scope && scope !== "quotes") {
     for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
     // The server ignores this. A new address makes the list load again when what the scope rests on changes.
     filters.set("seen", `${props.linked}-${props.essay.books.length}`);
@@ -145,6 +152,8 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
     () => (quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : []),
     [quotes.data, findLoose],
   );
+  const insert = (quote: QuoteItem) =>
+    void attempt(() => onCite(quote), "Quote added to your essay with its source.");
   const toCheck = citations.filter(
     ({ state, citation }) => state === "changed" || citation.saved !== "same",
   ).length;
@@ -219,27 +228,28 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           </ul>
         </section>
       )}
-      <Suggested
-        essayId={props.essay.id}
-        text={props.text}
-        readOnly={readOnly}
-        onInsert={(part) => void attempt(() => onCite(part), "Quote added to your essay with its source.")}
-      />
-      <section className="stack-tight" aria-label="Saved Quotes">
-        <h2 className="small">Saved Quotes</h2>
+      <Suggested essayId={props.essay.id} text={props.text} readOnly={readOnly} onInsert={insert} />
+      <section className="stack-tight" aria-label="Find a source">
+        <h2 className="small">Find a source</h2>
         <form
           className="row row-end"
           onSubmit={(event) => {
             event.preventDefault();
-            setQuery(search);
+            setQuery(search.trim());
           }}
         >
-          <SearchBox label="Search saved Quotes" value={search} onChange={setSearch} wide />
+          <SearchBox
+            label={isEverything ? "Search your library" : "Search saved Quotes"}
+            value={search}
+            onChange={setSearch}
+            wide
+          />
         </form>
         <Field label="Look in">
           {(control) => (
             <select {...control} value={scope} onChange={(event) => setScope(event.target.value)}>
-              <option value="">All quotes</option>
+              <option value="">Everything you saved</option>
+              <option value="quotes">All quotes</option>
               <option value="books">Works in this essay</option>
               <option value="links">Quotes linked to this essay</option>
               {subjects.map((item) => (
@@ -250,27 +260,25 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
             </select>
           )}
         </Field>
-        <Paged<QuotePage> path={`/quotes?${filters}`} what="Quotes">
-          {(data) =>
-            data.quotes.length ? (
-              <ul className="stack-tight">
-                {data.quotes.map((quote) => (
-                  <li key={quote.id} className="card">
-                    <SourceCard
-                      quote={quote}
-                      readOnly={readOnly}
-                      onInsert={(part) =>
-                        void attempt(() => onCite(part), "Quote added to your essay with its source.")
-                      }
-                    />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="quiet">{emptyText(query, scope)}</p>
-            )
-          }
-        </Paged>
+        {isEverything && query ? (
+          <LibraryFind essayId={props.essay.id} query={query} readOnly={readOnly} onInsert={insert} />
+        ) : (
+          <Paged<QuotePage> path={`/quotes?${filters}`} what="Quotes">
+            {(data) =>
+              data.quotes.length ? (
+                <ul className="stack-tight">
+                  {data.quotes.map((quote) => (
+                    <li key={quote.id} className="card">
+                      <SourceCard quote={quote} readOnly={readOnly} onInsert={insert} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="quiet">{emptyText(query, scope)}</p>
+              )
+            }
+          </Paged>
+        )}
       </section>
     </>
   );
@@ -301,8 +309,11 @@ function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: Sidebar
 }
 
 function emptyText(query: string, scope: string): string {
-  if (query) return scope ? "No Quote matches that here. Try All quotes." : "No Quote matches that.";
-  if (!scope) return "Quotes you save from your library appear here.";
+  if (query)
+    return scope !== "quotes"
+      ? "No Quote matches that here. Try Everything you saved."
+      : "No Quote matches that.";
+  if (!scope || scope === "quotes") return "Quotes you save from your library appear here.";
   if (scope === "books") {
     return "No saved Quote comes from this essay’s works yet. Add a work to the essay, or choose All quotes.";
   }

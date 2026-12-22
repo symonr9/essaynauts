@@ -236,7 +236,11 @@ export class Finder {
 
   /** Look for a text. Results come one for each record, best first. */
   async find(search: Search, most = MOST_RESULTS): Promise<SearchReply> {
-    const { hits, byMeaning } = await this.hits(search, most);
+    return this.replyTo(search, await this.hits(search, most));
+  }
+
+  /** What a page shows for the passages behind a search. */
+  replyTo(search: Search, { hits, byMeaning }: { hits: Hit[]; byMeaning: boolean }): SearchReply {
     const unmatched = termsOf(search.text).filter(
       (term) => !this.store.withWord(term, "text").size && !this.store.withWord(term, "about").size,
     );

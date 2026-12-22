@@ -315,6 +315,47 @@ test("SIDE-03 finds Quotes for the paragraph being written and cites one", async
   await expect(paper).toContainText("My friend, before you go");
 });
 
+test("SIDE-07 searches the whole library beside the essay and inserts a Quote from it", async ({
+  page,
+  server,
+  providers,
+}) => {
+  await library(server, page);
+  await add(server, page, "/notes", { kind: "thought", text: "Mercy is a habit." });
+  await add(server, page, "/essays", { title: "An older essay on mercy" });
+  const essay = await add(server, page, "/essays", { title: "Mercy again" });
+  await page.goto(`${server.url}/essays/${essay.id}`);
+  const show = page.getByRole("button", { name: "Show sidebar" });
+  if (await show.isVisible()) await show.click();
+  await page.getByRole("tab", { name: "Sources" }).click();
+  const find = page.getByRole("searchbox", { name: "Search your library" });
+  await find.fill("mercy resentment");
+  await find.press("Enter");
+  const results = page.getByRole("region", { name: "Results" });
+  const thoughts = results.getByRole("list", { name: "What you thought" });
+  await expect(thoughts).toContainText("Mercy is a habit.");
+  // A Quote found by the thoughts on it can go into the essay. A Thought opens.
+  await expect(thoughts).toContainText("mercy instead of punishment");
+  await expect(thoughts.getByRole("button", { name: /^Insert Quote/ })).toHaveCount(1);
+  // The essay being written is not a result of its own search.
+  const essays = results.getByRole("list", { name: "From your essays" });
+  await expect(essays.getByRole("article")).toHaveCount(1);
+  await expect(essays).toContainText("An older essay on mercy");
+  await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
+  await thoughts.getByRole("button", { name: /^Insert Quote/ }).click();
+  await expect(page.getByRole("textbox", { name: "Essay text" })).toContainText("here are your candlesticks");
+  // Leaving the tab keeps the search.
+  await page.getByRole("tab", { name: "Dictionary" }).click();
+  await page.getByRole("tab", { name: "Sources" }).click();
+  await expect(find).toHaveValue("mercy resentment");
+  await expect(essays).toContainText("An older essay on mercy");
+  await find.fill("");
+  await find.press("Enter");
+  await expect(results).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Find a source" })).toContainText("candlesticks");
+  expect(providers.asked).toEqual([]);
+});
+
 test("NET-SEARCH the download says what went wrong, or finds by meaning when it works", async ({
   page,
   server,

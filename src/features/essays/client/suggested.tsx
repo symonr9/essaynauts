@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import type { QuoteItem } from "@/features/notes/shared/notes";
-import { explain, type QuoteSuggestions } from "@/features/search/shared/search";
+import { Why } from "@/features/search/client/found";
+import type { QuoteSuggestions } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
 import { SourceCard } from "./source-card";
@@ -66,12 +67,7 @@ export function Suggested({ essayId, text, readOnly, onInsert }: SuggestedProps)
               {found.map((quote) => (
                 <li key={quote.id} className="card stack-tight">
                   <SourceCard quote={quote} readOnly={readOnly} onInsert={onInsert} />
-                  {quote.why.length > 0 && (
-                    <details className="small">
-                      <summary>Why this match?</summary>
-                      <p>{explain(quote.why)}</p>
-                    </details>
-                  )}
+                  <Why reasons={quote.why} />
                 </li>
               ))}
             </ul>
