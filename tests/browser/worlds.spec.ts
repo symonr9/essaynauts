@@ -313,6 +313,34 @@ test("BW-06: a late creature never moves what the writer reaches for", async ({ 
   expect((await target.boundingBox())!.y).toBeCloseTo(before!.y, 0);
 });
 
+test("BW-06: art that arrives in the essay header leaves the toolbar where it was", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const { id } = await addBook(page, "The Slow Harbor");
+  await page.goto(`${server.url}/essays/new?book=${id}`);
+  await page.waitForURL(/essays\/(?!new)/);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/essays\/[^/]+\/worlds$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  const markdown = page.getByRole("button", { name: "Markdown", exact: true });
+  await expect(page.locator(".essay-pill .art-missing").first()).toBeVisible();
+  const before = await markdown.boundingBox();
+  // A press that begins before the art and ends after it still counts.
+  await markdown.hover();
+  await page.mouse.down();
+  release();
+  await expect(page.locator(".essay-pill .art-unshaped")).toBeVisible();
+  expect(await markdown.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(markdown).toHaveAttribute("aria-pressed", "true");
+});
+
 test("BW-26: older addresses of worlds lead to the library", async ({ server, page }) => {
   await openReady(server, page, "/worlds");
   await expect(page).toHaveURL(`${server.url}/library`);
