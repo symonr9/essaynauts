@@ -41,6 +41,8 @@ export function readLetterboxd(rows: CsvRow[]): ParsedRow[] {
   if (!isDiary && !header.includes("rating")) throw new HeaderError([COLUMNS.rating]);
   const { width, cell } = columnsOf(rows, COLUMNS, ["title", "year", "link"]);
   const films = new Map<string, { line: number; incoming: Incoming; link: string }>();
+  /** The links that a file of ratings gives for each title and year. */
+  const links = new Map<string, Set<string>>();
   const failed: ParsedRow[] = [];
   for (const { line, cells } of rows.slice(1)) {
     const title = cells.length === width ? text(cell(cells, "title"), 500) : null;
@@ -62,21 +64,14 @@ export function readLetterboxd(rows: CsvRow[]): ParsedRow[] {
       incoming.tags = tagsOf([...incoming.tags!, ...tags].join(","));
       continue;
     }
-    // Two films can share a title and a year. The link then tells them apart.
-    // Both then go by it, so their order in a later file makes no difference.
-    let sourceKey = name;
-    if (before) {
-      before.incoming.sourceKey = before.link === link ? before.incoming.sourceKey : `${name}|${before.link}`;
-      sourceKey = before.link === link ? before.incoming.sourceKey : `${name}|${link}`;
-    }
-    const at = films.has(sourceKey) ? `${sourceKey}|${line}` : sourceKey;
-    films.set(at, {
+    links.set(name, (links.get(name) ?? new Set()).add(link));
+    films.set(before ? `${name}|${line}` : name, {
       line,
       link,
       incoming: {
         ...NOTHING_SAID,
         medium: "film",
-        sourceKey,
+        sourceKey: name,
         title,
         status: "finished",
         // A diary keeps the rating of each day. The current one is in ratings.csv.
@@ -87,6 +82,10 @@ export function readLetterboxd(rows: CsvRow[]): ParsedRow[] {
         tags,
       },
     });
+  }
+  // Two films can share a title and a year. All of them then go by their links, so their order makes no difference.
+  for (const { incoming, link } of films.values()) {
+    if (links.get(incoming.sourceKey)!.size > 1) incoming.sourceKey += `|${link}`;
   }
   const read = [
     ...failed,

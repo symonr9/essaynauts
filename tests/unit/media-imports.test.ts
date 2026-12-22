@@ -285,6 +285,31 @@ describe("MED-13 one library, several sources", () => {
     },
   );
 
+  it.each(["", "8"])("asks again when the library changed after the preview (rating %j)", async (rating) => {
+    const row = (id: string, year: number) =>
+      `${id},${rating},2026-01-01,Tidewrack,u,Movie,6,90,${year},Drama,1,${year}-01-01,Ada Vale`;
+    let summary = await preview(imdb(row("tt1", 1997), row("tt2", 2007)));
+    expect(summary.kinds).toEqual({ new: 2 });
+    await ok("POST", "/books", { medium: "film", title: "Tidewrack", author: "Ada Vale" });
+    const apply = () => ok("POST", `/imports/${summary.id}/apply`, { generation: summary.generation });
+    summary = await apply();
+    const rows = await rowsOf(summary);
+    expect(rows.map((item: { proposal: { kind: string } }) => item.proposal.kind)).toEqual([
+      expect.stringMatching(/update|connect/),
+      "choose",
+    ]);
+  });
+
+  it("keeps one key for a film that a file repeats beside another of its title and year", async () => {
+    const [p, q] = ["2026-01-01,Tidewrack,2001,film-p,4", "2026-01-01,Tidewrack,2001,film-q,2"];
+    const rows = await rowsOf(await preview(ratings(p, p, q)));
+    expect(rows.map((item: { proposal: { kind: string } }) => item.proposal.kind)).toEqual([
+      "new",
+      "repeat",
+      "choose",
+    ]);
+  });
+
   it("knows two films of one title and year by their links, whatever their order", async () => {
     const [p, q] = ["2026-01-01,Tidewrack,2001,film-p,4", "2026-01-01,Tidewrack,2001,film-q,2"];
     const summary = await preview(ratings(p, q));

@@ -41,6 +41,7 @@ import {
   proposeAgain,
   proposeAll,
   proposeFor,
+  isTakenBy,
   proposeWithTarget,
   readValues,
 } from "./matching";
@@ -585,6 +586,15 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   if (!current || current.hiddenAt) return { ...none, result: "conflict" };
   if (!fromFile && current.revision !== stored.targetRevision) return { ...none, result: "conflict" };
 
+  const links = tx
+    .select()
+    .from(importLink)
+    .where(and(eq(importLink.ownerId, app.ownerId), eq(importLink.bookId, bookId)))
+    .all();
+  // An earlier row may have taken this work since the preview. Only the reader can say that both are the same.
+  if (!link && !target && current.medium !== "book" && isTakenBy(incoming.sourceKey, links))
+    return { ...none, result: "conflict" };
+
   const applied = link ? readValues(link.applied) : {};
   const declined = link ? readValues(link.declined) : {};
   const updates: Partial<Record<FieldName, unknown>> = {};
@@ -614,11 +624,6 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     }
   }
   const editionId = link?.editionId ?? addEdition(app, tx, bookId, incoming);
-  const links = tx
-    .select()
-    .from(importLink)
-    .where(and(eq(importLink.ownerId, app.ownerId), eq(importLink.bookId, bookId)))
-    .all();
   // Compared again, because an earlier row of this file may have brought the same. Only what the preview showed is added,
   // and nothing while a question on the row is still open.
   const waits = changes.some(({ field, ask }) => ask && (choice.fields?.[field] ?? "later") === "later");
@@ -730,10 +735,14 @@ export async function applyImport(
         .all()) {
         const row = present(stored);
         const link = fresh.links.get(row.incoming!.sourceKey);
-        const known = link?.bookId ?? stored.bookId;
+        // A book stays with its row. For the rest, another row may have taken the work, unless the reader picked it.
+        const isSettled = mediumOf(row.incoming!) === "book" || Boolean(row.choice.target);
+        const known = link?.bookId ?? (isSettled ? stored.bookId : null);
         const proposal = known
           ? proposeFor(row.incoming!, fresh.books.get(known)!, fresh, batch.careful)
           : proposeAgain(row.incoming!, row.line, fresh, batch.careful, waiting);
+        const mine = waiting.find((one) => one.line === row.line);
+        if (mine) mine.bookId = proposal.bookId;
         const settled = !APPLICABLE.includes(proposal.kind);
         if (!settled) conflicts++;
         tx.update(importRow)

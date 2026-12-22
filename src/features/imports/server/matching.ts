@@ -258,6 +258,12 @@ export function proposeFor(
 const mayBeTwin = (one: Incoming, other: Incoming) =>
   mediumOf(one) === "book" || isSameWork(mediumOf(one), one, other) !== false;
 
+/** Whether the service that names this entry already has another one for the work. It lists each work once. */
+export const isTakenBy = (sourceKey: string, links: readonly { sourceKey: string }[]) => {
+  const service = `${sourceKey.split(":")[0]!}:`;
+  return links.some((link) => link.sourceKey !== sourceKey && link.sourceKey.startsWith(service));
+};
+
 /** Decide what one row would do. Anything uncertain becomes a question with its candidates. */
 function propose(
   row: ParsedRow,
@@ -290,11 +296,8 @@ function propose(
   const byWork = index.withWork(incoming);
   if (medium !== "book") {
     const same = byWork.filter((row) => isSameWork(medium, incoming, row));
-    // A service names each work once, so another name from the same service is another work or a question.
-    const service = incoming.sourceKey.split(":")[0]!;
     const isTaken = (id: string) =>
-      claimed.has(id) ||
-      (index.linksOf.get(id) ?? []).some(({ sourceKey }) => sourceKey.startsWith(`${service}:`));
+      claimed.has(id) || isTakenBy(incoming.sourceKey, index.linksOf.get(id) ?? []);
     const [only] = same;
     if (only && same.length === 1 && !isTaken(only.id) && !twin) {
       return proposeFor(incoming, only, index, careful);
