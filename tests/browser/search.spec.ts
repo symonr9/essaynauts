@@ -113,6 +113,16 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await library(server, page);
   await page.keyboard.press("Control+K");
   await expect(box(page)).toBeFocused();
+  // The box keeps a readable width however wide the window is, and uses the room there is on a phone.
+  const widths = async () => {
+    const [field, main] = await Promise.all([box(page).boundingBox(), page.getByRole("main").boundingBox()]);
+    return field!.width / main!.width;
+  };
+  await page.setViewportSize({ width: 1600, height: 900 });
+  expect(await widths()).toBeLessThan(0.7);
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await widths()).toBeGreaterThan(0.8);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await box(page).fill("mercy punishment");
   await box(page).press("Enter");
   const results = page.getByRole("list", { name: "Results" });

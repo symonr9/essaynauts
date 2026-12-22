@@ -253,6 +253,10 @@
       opacity: 1;
     }
   }
+  /* A box as wide as the page looks like a banner. It keeps a readable line, and its buttons line up with it. */
+  .search-form {
+    max-inline-size: 42rem;
+  }
   .search-form textarea {
     inline-size: 100%;
     min-block-size: 3.25rem;
