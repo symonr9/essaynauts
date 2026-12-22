@@ -28,7 +28,7 @@ import type {
   Sort,
 } from "../shared/library";
 import { readSeries } from "@/features/worlds/shared/worlds";
-import { hasTag, tagsOf } from "./tags";
+import { attachTag, hasTag, tagsOf } from "./tags";
 
 type Row = typeof book.$inferSelect;
 type Status = Row["status"];
@@ -121,11 +121,14 @@ export function insertBook(
 }
 
 export async function createBook(app: App, input: z.output<typeof bookInput>): Promise<Book> {
-  const { edition: details, ...values } = input;
+  const { edition: details, tags, series, seriesPlace, ...values } = input;
+  // Without a series, the title may still name one.
+  const place = series ? { series, seriesPlace } : {};
   const id = values.id ?? randomUUID();
   await app.write((tx) => {
     if (tx.select({ id: book.id }).from(book).where(own(app, id)).get()) return;
-    insertBook(app, tx, { ...values, id }, details, "reader");
+    insertBook(app, tx, { ...values, ...place, id }, details, "reader");
+    for (const name of tags) attachTag(app, tx, "books", id, name);
     if (values.lookupKey) app.audit(tx, "book.added_from_open_library", id);
   });
   return getBook(app, id);
@@ -141,6 +144,7 @@ export function getBook(app: App, id: string): Book {
       publisher: edition.publisher,
       year: edition.year,
       pages: edition.pages,
+      language: edition.language,
       contents: edition.contents,
       // Two entries of a file can name the same edition.
       source: sql<
@@ -182,6 +186,7 @@ export function getBook(app: App, id: string): Book {
     genre: row.genre,
     series: row.series,
     seriesPlace: row.seriesPlace,
+    firstYear: row.firstYear,
     description: row.description,
     reflection: row.reflection,
     preferredEditionId: row.preferredEditionId,
@@ -204,6 +209,7 @@ export function getBook(app: App, id: string): Book {
 
 const ORDER: Record<Sort, { by: SQL; down: boolean }> = {
   recent: { by: sql`${book.updatedAt}`, down: true },
+  added: { by: sql`${book.createdAt}`, down: true },
   title: { by: sql`fold(${book.title})`, down: false },
   author: { by: sql`fold(${book.author})`, down: false },
   rating: { by: sql`coalesce(${book.rating}, 0)`, down: true },
@@ -214,12 +220,14 @@ export interface BookQuery {
   status: Status | null;
   tagId: string | null;
   sort: Sort;
+  down?: boolean;
   hidden: boolean;
   after: string | null;
 }
 
 export function listBooks(app: App, query: BookQuery): BookPage {
-  const { by, down } = ORDER[query.sort];
+  const { by, down: usual } = ORDER[query.sort];
+  const down = query.down ?? usual;
   const matching = and(
     eq(book.ownerId, app.ownerId),
     query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),

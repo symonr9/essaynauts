@@ -79,6 +79,8 @@ export const book = sqliteTable(
     /** The series this book belongs to and its number there, such as 1 or 2.5. */
     series: text("series"),
     seriesPlace: real("series_place"),
+    /** The year any edition first appeared. Each edition has its own year. */
+    firstYear: integer("first_year"),
     description: text("description"),
     reflection: text("reflection"),
     preferredEditionId: text("preferred_edition_id"),
@@ -114,6 +116,8 @@ export const edition = sqliteTable(
     publisher: text("publisher"),
     year: integer("year"),
     pages: integer("pages"),
+    /** The language of this printing in plain words, such as English. */
+    language: text("language"),
     /** The works in an anthology, one per line, in the order this edition prints them. */
     contents: text("contents"),
     createdAt: text("created_at").notNull(),

@@ -10,6 +10,7 @@ export interface EditionValues {
   publisher: string;
   year: string;
   pages: string;
+  language: string;
   contents: string;
 }
 
@@ -19,6 +20,7 @@ export const NO_EDITION: EditionValues = {
   publisher: "",
   year: "",
   pages: "",
+  language: "",
   contents: "",
 };
 
@@ -28,6 +30,7 @@ export const editionText = (edition: Edition): EditionValues => ({
   publisher: edition.publisher ?? "",
   year: edition.year?.toString() ?? "",
   pages: edition.pages?.toString() ?? "",
+  language: edition.language ?? "",
   contents: edition.contents ?? "",
 });
 
@@ -47,8 +50,9 @@ const FIELDS: {
   { name: "isbn", label: "ISBN", hint: "10 or 13 digits. Leading zeros are kept." },
   { name: "binding", label: "Format", hint: "For example Paperback or E-book." },
   { name: "publisher", label: "Publisher" },
-  { name: "year", label: "Year published", numeric: true },
+  { name: "year", label: "Year of this edition", numeric: true },
   { name: "pages", label: "Pages", numeric: true },
+  { name: "language", label: "Language" },
 ];
 
 export function EditionFields(props: { value: EditionValues; onChange: (value: EditionValues) => void }) {

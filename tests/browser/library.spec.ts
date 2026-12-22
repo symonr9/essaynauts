@@ -119,12 +119,13 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
     hasText: "Highlight",
   });
   await page.getByRole("textbox", { name: "Essay text", exact: true }).click();
+  await page.getByRole("tab", { name: "Sources" }).click();
   await row.getByRole("button", { name: "Insert Quote" }).click();
   const quoted = page.getByRole("textbox", { name: "Essay text", exact: true }).locator("blockquote");
   await expect(quoted).toContainText("He nodded");
   await expect(quoted).not.toContainText("He knows");
-  // Books live under This essay in the sidebar.
-  await page.getByRole("tab", { name: "This essay" }).click();
+  // Books live under Properties in the sidebar.
+  await page.getByRole("tab", { name: "Properties" }).click();
   await expect(page.locator("summary", { hasText: "Books in this essay" })).toContainText("1");
 });
 
@@ -146,7 +147,7 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await add("Silence");
   await page.goto(`${server.url}/essays/new`);
-  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.getByRole("tab", { name: "Properties" }).click();
   await add("silence");
 
   await page.goto(`${server.url}/library`);
@@ -196,7 +197,7 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   const note = page.url();
 
   await page.getByRole("link", { name: "Start an essay from this" }).click();
-  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.getByRole("tab", { name: "Properties" }).click();
   await expect(page.getByText("Began from")).toBeVisible();
   await page.goto(note);
   await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
@@ -302,8 +303,8 @@ test("LIB-02: finding a Quote's book does not save the Note, and Cancel asks bef
   await page.getByLabel("Exact words (required)").fill("The gate stood open.");
   await page.getByRole("button", { name: "Choose a book" }).click();
   const dialog = page.getByRole("dialog", { name: "Where is this Quote from?" });
-  await expect(dialog.getByLabel("Find a book")).toBeFocused();
-  await dialog.getByLabel("Find a book").fill("orchard");
+  await expect(dialog.getByLabel("Search your books")).toBeFocused();
+  await dialog.getByLabel("Search your books").fill("orchard");
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("1 book", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "The Orchard Gate, A. Vale" }).click();

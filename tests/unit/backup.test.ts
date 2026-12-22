@@ -601,6 +601,9 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
   expect(covers(app)).toHaveLength(1);
 });
 
+/** Undo the newest migration, as a backup from before it would look. */
+const NO_DETAILS = "ALTER TABLE book DROP COLUMN first_year; ALTER TABLE edition DROP COLUMN language;";
+
 describe("BACKUP-01 pictures and older backups", () => {
   const name = "The Lighthouse at the end of the island in winter.png";
   /** An essay that shows one picture the reader named. */
@@ -653,8 +656,9 @@ describe("BACKUP-01 pictures and older backups", () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
       db.exec("DROP TABLE wonder; DROP TABLE essay_outline; DROP TABLE outline;");
+      db.exec(NO_DETAILS);
       db.exec(
-        "DELETE FROM __drizzle_migrations WHERE rowid IN (SELECT rowid FROM __drizzle_migrations ORDER BY rowid DESC LIMIT 2)",
+        "DELETE FROM __drizzle_migrations WHERE rowid IN (SELECT rowid FROM __drizzle_migrations ORDER BY rowid DESC LIMIT 3)",
       );
     });
     expect((await browse("POST", "/restore", bytes)).status).toBe(200);
@@ -740,7 +744,7 @@ describe("BACKUP-02 what a sound backup must never trip over", () => {
   it("does not call a backup damaged when another program holds its upgrade copy", async () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
-      db.exec("DROP TABLE wonder");
+      db.exec(NO_DETAILS);
       db.exec("DELETE FROM __drizzle_migrations WHERE rowid = (SELECT max(rowid) FROM __drizzle_migrations)");
     });
     const real = fs.renameSync;

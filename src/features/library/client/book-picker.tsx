@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog, Field } from "@/ui/controls";
+import { Button, Dialog } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
+import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";
 import { BookCover } from "./cover";
 
@@ -49,20 +50,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
           setQuery(search);
         }}
       >
-        <Field label="Find a book">
-          {(control) => (
-            <input
-              {...control}
-              type="search"
-              autoComplete="off"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          )}
-        </Field>
-        <Button type="submit" icon="search">
-          Search
-        </Button>
+        <SearchBox label="Search your books" value={search} onChange={setSearch} first wide />
       </form>
       <Paged<BookPage> path={`/books?sort=title&q=${encodeURIComponent(query)}`} what="books">
         {({ books }) =>

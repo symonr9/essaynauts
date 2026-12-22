@@ -389,6 +389,7 @@ const aboutOf = (book: Book) => ({
   description: book.description ?? "",
   series: book.series ?? "",
   seriesPlace: book.seriesPlace?.toString() ?? "",
+  firstYear: book.firstYear?.toString() ?? "",
 });
 
 function About(props: FormProps) {
@@ -398,7 +399,8 @@ function About(props: FormProps) {
   const { value, set } = draft;
   const submit = async () => {
     const seriesPlace = value.series.trim() && value.seriesPlace.trim() ? Number(value.seriesPlace) : null;
-    if (await save({ ...value, seriesPlace })) draft.clear(value);
+    const firstYear = value.firstYear.trim() ? Number(value.firstYear) : null;
+    if (await save({ ...value, seriesPlace, firstYear })) draft.clear(value);
   };
   return (
     <form
@@ -460,6 +462,19 @@ function About(props: FormProps) {
               autoComplete="off"
               value={value.seriesPlace}
               onChange={(event) => set({ seriesPlace: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="First published">
+          {(control) => (
+            <input
+              {...control}
+              inputMode="numeric"
+              pattern="[0-9]{1,4}"
+              title="Use a year, such as 1969."
+              autoComplete="off"
+              value={value.firstYear}
+              onChange={(event) => set({ firstYear: event.target.value })}
             />
           )}
         </Field>

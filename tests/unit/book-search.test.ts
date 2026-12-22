@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import type { Book } from "@/features/library/shared/library";
+import { fillDetails, type Filled, fillFrom, NO_FACTS, typedOver } from "@/features/library/shared/fill";
 import { cleanImage, removeUnusedImages, tidyImages } from "@/features/essays/server/images";
 import { networkFor } from "@/server/platform/network";
 import { auditEvent, book as bookTable, image } from "@/server/db/schema";
@@ -53,9 +54,11 @@ const picture = (bytes = png()) =>
   new Response(new Uint8Array(bytes), { headers: { "content-type": "image/jpeg" } });
 const moved = (to: string) => new Response(null, { status: 302, headers: { location: to } });
 
-const FIELDS = "key,title,author_name,first_publish_year,cover_i,number_of_pages_median,edition_count";
-const searchUrl = (query: string) =>
-  `https://openlibrary.org/search.json?q=${encodeURIComponent(query).replace(/%20/g, "+")}&fields=${encodeURIComponent(FIELDS)}&limit=24`;
+const FIELDS =
+  "key,title,author_name,first_publish_year,cover_i,number_of_pages_median,edition_count,series_name,series_position," +
+  "editions,editions.key,editions.isbn,editions.publisher,editions.publish_date,editions.language";
+const searchUrl = (query: string, offset = 0) =>
+  `https://openlibrary.org/search.json?q=${encodeURIComponent(query).replace(/%20/g, "+")}&fields=${encodeURIComponent(FIELDS)}&limit=12${offset ? `&offset=${offset}` : ""}`;
 const COVER = "https://covers.openlibrary.org/b/id/10618463-M.jpg?default=false";
 const SHOWN = { [searchUrl("darkness")]: json(recorded) };
 /** Covers are served only for results the page was shown, so each cover test searches first. */
@@ -182,7 +185,7 @@ describe("LIB-21 to LIB-23 Open Library search", () => {
     expect(calls[0]!.init.redirect).toBe("manual");
   });
 
-  it("drops results it cannot trust and keeps at most 24", async () => {
+  it("drops results it cannot trust and keeps at most one page", async () => {
     const docs = [
       {
         key: "/works/OL1W",
@@ -201,11 +204,37 @@ describe("LIB-21 to LIB-23 Open Library search", () => {
     ];
     online({ [searchUrl("many")]: json({ numFound: 43, docs }) });
     const { results } = await ok("GET", "/lookup/books?q=many");
-    expect(results).toHaveLength(24);
+    // Two of the first twelve cannot be used.
+    expect(results).toHaveLength(10);
     expect(results[0]).toMatchObject({ title: "Kept", authors: ["A", "B"], coverId: 7, year: 2001 });
     expect(results[1]).toMatchObject({ key: "/works/OL3W", coverId: null, year: null });
     expect(results[1].title).toHaveLength(500);
     expect(results.map((result: { key: string }) => result.key)).not.toContain("../../etc");
+  });
+
+  it("asks for one page at a time and says when there is no more", async () => {
+    const page = (from: number, size: number) =>
+      json({
+        numFound: 27,
+        docs: Array.from({ length: size }, (_, at) => ({
+          key: `/works/OL${from + at}W`,
+          title: `Book ${from + at}`,
+        })),
+      });
+    online({
+      [searchUrl("sea")]: page(1, 12),
+      [searchUrl("sea", 12)]: page(13, 12),
+      [searchUrl("sea", 24)]: page(25, 3),
+    });
+    const pages = [];
+    for (let next: number | null = 1; next;) {
+      const found = await ok("GET", `/lookup/books?q=sea&page=${next}`);
+      pages.push(found.results.length);
+      next = found.next;
+    }
+    expect(pages).toEqual([12, 12, 3]);
+    for (const page of ["0", "21", "1.5", "x"])
+      expect((await browse("GET", `/lookup/books?q=sea&page=${page}`)).status).toBe(400);
   });
 
   it("removes characters that hide or reorder text", async () => {
@@ -257,7 +286,7 @@ describe("LIB-21 to LIB-23 Open Library search", () => {
   });
 
   it("searches by ISBN when the text is one", async () => {
-    const url = `https://openlibrary.org/search.json?isbn=9780441478125&fields=${encodeURIComponent(FIELDS)}&limit=24`;
+    const url = `https://openlibrary.org/search.json?isbn=9780441478125&fields=${encodeURIComponent(FIELDS)}&limit=12`;
     online({ [url]: json(recorded) });
     expect((await ok("GET", "/lookup/books?q=978-0-441-47812-5")).results).toHaveLength(4);
   });
@@ -333,32 +362,33 @@ describe("LIB-20 and BS-T4 picture sizes", () => {
 
 describe("BS-T4, BS-T5 and BS-T8 cover limits", () => {
   const coverOf = (id: number) => `https://covers.openlibrary.org/b/id/${id}-M.jpg?default=false`;
+  const IDS = [1, 2, 3, 4, 5, 6, 7];
   const five = {
     [searchUrl("five")]: json({
-      numFound: 5,
-      docs: [1, 2, 3, 4, 5].map((id) => ({ key: `/works/OL${id}W`, title: `Book ${id}`, cover_i: id })),
+      numFound: 7,
+      docs: IDS.map((id) => ({ key: `/works/OL${id}W`, title: `Book ${id}`, cover_i: id })),
     }),
   };
   const tick = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-  it("fetches at most four covers at a time and sends none that waited while search was turned off", async () => {
+  it("fetches at most six covers at a time and sends none that waited while search was turned off", async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     const slow = async () => {
       await held;
       return picture();
     };
-    online({ ...five, ...Object.fromEntries([1, 2, 3, 4, 5].map((id) => [coverOf(id), slow])) });
+    online({ ...five, ...Object.fromEntries(IDS.map((id) => [coverOf(id), slow])) });
     await ok("GET", "/lookup/books?q=five");
     calls = [];
-    const replies = [1, 2, 3, 4, 5].map((id) => browse("GET", `/lookup/covers/${id}`));
+    const replies = IDS.map((id) => browse("GET", `/lookup/covers/${id}`));
     await tick();
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(6);
     await ok("PATCH", "/settings", { bookSearch: false });
     release();
     const codes = (await Promise.all(replies)).map((reply) => reply.body?.error?.code ?? reply.status);
-    expect(codes).toEqual(["lookup_off", "lookup_off", "lookup_off", "lookup_off", "lookup_off"]);
-    expect(calls).toHaveLength(4);
+    expect(codes).toEqual(IDS.map(() => "lookup_off"));
+    expect(calls).toHaveLength(6);
   });
 
   it("merges requests for the same cover", async () => {
@@ -509,5 +539,272 @@ describe("LIB-24 Open Library covers", () => {
       400,
     );
     expect(fs.readdirSync(path.join(app.profile.assets))).toHaveLength(1);
+  });
+});
+
+describe("LIB-26 the details of a chosen result", () => {
+  const WORK = "https://openlibrary.org/works/OL1W.json";
+  const EDITION = "https://openlibrary.org/books/OL2M.json";
+  const DETAILS = "/lookup/details?work=/works/OL1W";
+  const result = {
+    key: "/works/OL1W",
+    title: "The Dry World",
+    series_name: ["Dry"],
+    series_position: ["2"],
+    editions: {
+      docs: [
+        { key: "/books/OL2M", isbn: ["0000000010", "9780000000002"], publisher: ["Gate"], language: ["ger"] },
+      ],
+    },
+  };
+  const found = { [searchUrl("dry")]: json({ numFound: 1, docs: [result] }) };
+  const work = {
+    type: { key: "/type/work" },
+    description: {
+      type: "/type/text",
+      value:
+        "A **desert** story by [A. Vale](https://evil.example/x).\r\n\r\nShe\\'s lost.\u202e ([source][1])\r\n----------\r\nAlso contained in:\r\n[Other](https://openlibrary.org/works/OL9W)\r\n[1]: https://evil.example",
+    },
+    subjects: [
+      "Dune (Imaginary place)",
+      "Fiction, science fiction, general",
+      "Science fiction",
+      "nyt:mass-market=2021",
+      "New York Times bestseller",
+      "Hugo Award Winner",
+      "Large type books",
+      "Romans, nouvelles",
+      "Ecology",
+      "ecology",
+      "x".repeat(80),
+      42,
+    ],
+  };
+  const edition = {
+    type: { key: "/type/edition" },
+    publishers: ["Gate Press"],
+    publish_date: "May 15, 1987",
+    number_of_pages: 304,
+    physical_format: "paperback",
+    languages: [{ key: "/languages/eng" }],
+  };
+  const search = () => ok("GET", "/lookup/books?q=dry");
+
+  it("cleans the description, keeps useful subjects as tags and fills in the edition", async () => {
+    online({ ...found, [WORK]: json(work), [EDITION]: json(edition) });
+    await search();
+    expect(await ok("GET", DETAILS)).toEqual({
+      description: "A desert story by A. Vale.\n\nShe's lost.",
+      genre: "Science fiction",
+      series: "Dry",
+      seriesPlace: 2,
+      tags: ["Science fiction", "Dune", "Ecology"],
+      edition: {
+        isbn: "9780000000002",
+        binding: "Paperback",
+        publisher: "Gate Press",
+        year: 1987,
+        pages: 304,
+        language: "English",
+      },
+      partial: false,
+    });
+    calls = [];
+    await ok("GET", DETAILS);
+    expect(calls).toEqual([]);
+  });
+
+  it("leaves no tag, link or address in a description, and keeps eight tags at most", async () => {
+    const { readDescription, readSubjects } = await import("@/features/lookup/server/describe");
+    expect(
+      readDescription("<<b>script>Gate</script> at https://evil.example/x and [here](http://a.test)."),
+    ).toBe("script>Gate at and here.");
+    const { tags } = readSubjects(Array.from({ length: 12 }, (_, at) => `Harbor ${"abcdefghijkl"[at]}`));
+    expect(tags).toHaveLength(8);
+    const began = performance.now();
+    for (const piece of ["<", "<a ", "[", "https://", "**a", "(source "])
+      readDescription(piece.repeat(20_000));
+    expect(performance.now() - began).toBeLessThan(2000);
+  });
+
+  it("reads a work once for two requests, and refuses a redirect to another host", async () => {
+    online({ ...found, [WORK]: json(work), [EDITION]: json(edition) }, 20);
+    await search();
+    calls = [];
+    // The later of two waiting requests stands, and finds what the first one brought.
+    const [one, two] = await Promise.all([ok("GET", DETAILS), ok("GET", DETAILS)]);
+    expect(two).toEqual(one);
+    expect(calls).toHaveLength(2);
+
+    const away = new Response(null, {
+      status: 302,
+      headers: { location: "https://ia800.archive.org/a.json" },
+    });
+    online({ ...found, [WORK]: away, [EDITION]: json(edition) });
+    await ok("PATCH", "/settings", { bookSearch: false });
+    await ok("PATCH", "/settings", { bookSearch: true });
+    await search();
+    expect(await ok("GET", DETAILS)).toMatchObject({ partial: true, description: null });
+    expect(calls.some((call) => call.url.includes("archive.org"))).toBe(false);
+  });
+
+  it("asks only about results it was shown, and nothing once search is off", async () => {
+    online({ ...found, [WORK]: json(work), [EDITION]: json(edition) });
+    expect((await browse("GET", DETAILS)).status).toBe(404);
+    for (const key of ["", "/works/../secret", "https://evil.example", "/books/OL2M"])
+      expect((await browse("GET", `/lookup/details?work=${encodeURIComponent(key)}`)).status).toBe(400);
+    expect(calls).toEqual([]);
+    await search();
+    await ok("PATCH", "/settings", { bookSearch: false });
+    calls = [];
+    expect((await browse("GET", DETAILS)).body.error.code).toBe("lookup_off");
+    await ok("PATCH", "/settings", { bookSearch: true });
+    expect((await browse("GET", DETAILS)).status).toBe(404);
+    expect(calls).toEqual([]);
+  });
+
+  it("follows a merged work, and never to an address of another kind", async () => {
+    const merged = (location: string) => json({ type: { key: "/type/redirect" }, location });
+    online({
+      ...found,
+      [WORK]: merged("/works/OL7W"),
+      "https://openlibrary.org/works/OL7W.json": json(work),
+      [EDITION]: json(edition),
+    });
+    await search();
+    expect((await ok("GET", DETAILS)).genre).toBe("Science fiction");
+    for (const location of ["https://evil.example/works/OL7W", "/people/OL7W", "/works/OL1W"]) {
+      online({ ...found, [WORK]: merged(location), [EDITION]: json(edition) });
+      await ok("PATCH", "/settings", { bookSearch: false });
+      await ok("PATCH", "/settings", { bookSearch: true });
+      await search();
+      expect(await ok("GET", DETAILS)).toMatchObject({ description: null, partial: true });
+      expect(calls.every((call) => call.url.startsWith("https://openlibrary.org/"))).toBe(true);
+    }
+  });
+
+  it("gives what arrived when half is missing, and asks again next time", async () => {
+    online({ ...found, [WORK]: json({}, 500), [EDITION]: json(edition) });
+    await search();
+    expect(await ok("GET", DETAILS)).toMatchObject({ partial: true, edition: { publisher: "Gate Press" } });
+    online({ ...found, [WORK]: json(work), [EDITION]: json({}, 500) });
+    expect(await ok("GET", DETAILS)).toMatchObject({
+      partial: true,
+      genre: "Science fiction",
+      edition: { publisher: "Gate", language: "German" },
+    });
+    online(found);
+    expect((await browse("GET", DETAILS)).body.error.code).toBe("lookup_offline");
+  });
+
+  it("spaces the two requests like any other", async () => {
+    online({ ...found, [WORK]: json(work), [EDITION]: json(edition) }, 60);
+    await search();
+    const started = Date.now();
+    await ok("GET", DETAILS);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(110);
+  });
+
+  it("saves everything with the book, in one step", async () => {
+    const saved = await addBook({
+      genre: "Science fiction",
+      series: "Dry",
+      seriesPlace: 2,
+      firstYear: 1965,
+      tags: [" Ecology ", "ecology", "Dune"],
+      edition: { isbn: "9780000000002", language: "English" },
+    });
+    expect(saved).toMatchObject({ genre: "Science fiction", series: "Dry", seriesPlace: 2, firstYear: 1965 });
+    expect(saved.tags.map((tag) => tag.name)).toEqual(["Dune", "Ecology"]);
+    expect(saved.editions[0]).toMatchObject({ isbn: "9780000000002", language: "English" });
+    // Without a series of its own, the title can still name one.
+    expect(await addBook({ title: "The Second Tide (Tides, #2)" })).toMatchObject({
+      series: "Tides",
+      seriesPlace: 2,
+    });
+    expect((await browse("POST", "/books", { title: "x", tags: ["x".repeat(61)] })).status).toBe(400);
+  });
+});
+
+describe("LIB-27 filling the add form", () => {
+  const empty: Filled = { facts: NO_FACTS, tags: [], from: { facts: {}, tags: [] } };
+  const found = (title: string, change: object = {}) => ({
+    key: "/works/OL1W",
+    title,
+    authors: ["A. Vale"],
+    year: 1965,
+    pages: 500,
+    coverId: null,
+    editions: 1,
+    inLibrary: null,
+    ...change,
+  });
+  const details = {
+    description: "A desert.",
+    genre: "Science fiction",
+    series: null,
+    seriesPlace: null,
+    tags: ["Ecology", "Dune"],
+    edition: {
+      isbn: "9780000000002",
+      binding: null,
+      publisher: "Gate",
+      year: 1987,
+      pages: 304,
+      language: null,
+    },
+    partial: false,
+  };
+
+  it("keeps what the reader typed and fills the rest", () => {
+    const typed: Filled = { ...empty, facts: { ...NO_FACTS, description: "Mine" }, tags: ["ecology"] };
+    const filled = fillDetails(fillFrom(typed, found("Dry"), null), details);
+    expect(filled.facts).toMatchObject({
+      title: "Dry",
+      author: "A. Vale",
+      description: "Mine",
+      firstYear: "1965",
+      isbn: "9780000000002",
+      pages: "304",
+      publisher: "Gate",
+      year: "1987",
+    });
+    expect(filled.tags).toEqual(["ecology", "Dune"]);
+    expect(typedOver(filled)).toBe(false);
+    expect(typedOver({ ...filled, facts: { ...filled.facts, title: "Dry!" } })).toBe(true);
+  });
+
+  it("keeps the ISBN the reader searched for", () => {
+    const filled = fillDetails(fillFrom(empty, found("Dry"), "9780000000019"), details);
+    expect(filled.facts.isbn).toBe("9780000000019");
+  });
+
+  it("respects what the reader emptied, took off or named, and stays within what can be saved", () => {
+    const first = fillDetails(fillFrom(empty, found("Dry"), null), details);
+    const cut = { ...first, facts: { ...first.facts, publisher: "" }, tags: ["Dune"] };
+    const again = fillDetails(cut, details);
+    expect(again.facts.publisher).toBe("");
+    expect(again.tags).toEqual(["Dune"]);
+    const mine: Filled = { ...empty, facts: { ...NO_FACTS, series: "Mine" } };
+    expect(fillDetails(mine, { ...details, series: "Dry", seriesPlace: 2 }).facts).toMatchObject({
+      series: "Mine",
+      seriesPlace: "",
+    });
+    const many = fillFrom(empty, found("Dry", { authors: Array(5).fill("n".repeat(100)) }), null);
+    expect(many.facts.author.length).toBeLessThanOrEqual(300);
+    const tagged: Filled = { ...empty, tags: Array.from({ length: 19 }, (_, at) => `Tag ${at}`) };
+    expect(fillDetails(tagged, details).tags).toHaveLength(20);
+  });
+
+  it("leaves nothing of the last result behind when another is chosen", () => {
+    const first = fillDetails(fillFrom(empty, found("Dry"), null), details);
+    const mine = {
+      ...first,
+      facts: { ...first.facts, publisher: "My press" },
+      tags: [...first.tags, "Keep"],
+    };
+    const second = fillFrom(mine, found("Wet", { authors: [], year: null, pages: null }), null);
+    expect(second.facts).toEqual({ ...NO_FACTS, title: "Wet", publisher: "My press" });
+    expect(second.tags).toEqual(["Keep"]);
   });
 });

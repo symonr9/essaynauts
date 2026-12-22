@@ -18,9 +18,35 @@ export interface Found {
 export interface FoundPage {
   total: number;
   results: Found[];
+  /** The page to ask for next, or null after the last one. */
+  next: number | null;
 }
 
-export const MAX_RESULTS = 24;
+/** One printing of a work. A search may choose a different printing from the reader's. */
+export interface FoundEdition {
+  isbn: string | null;
+  binding: string | null;
+  publisher: string | null;
+  year: number | null;
+  pages: number | null;
+  language: string | null;
+}
+
+/** What Open Library knows about one result, asked for only when the reader picks it. */
+export interface FoundDetails {
+  description: string | null;
+  genre: string | null;
+  series: string | null;
+  seriesPlace: number | null;
+  tags: string[];
+  edition: FoundEdition;
+  /** Part of the answer did not arrive. */
+  partial: boolean;
+}
+
+/** Two rows of six. */
+export const PAGE_RESULTS = 12;
+export const MAX_PAGES = 20;
 export const WORK_KEY = /^\/works\/OL[1-9]\d{0,11}W$/;
 export const lookupKey = z.string().regex(WORK_KEY, "That is not an Open Library work.");
 export const coverId = z.int().min(1).max(9_999_999_999);

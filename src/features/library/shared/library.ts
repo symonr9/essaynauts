@@ -11,7 +11,8 @@ export type Status = (typeof STATUSES)[number]["value"];
 export const statusLabel = (status: Status) => STATUSES.find((option) => option.value === status)!.label;
 
 export const SORTS = [
-  { value: "recent", label: "Recently changed" },
+  { value: "recent", label: "Date changed" },
+  { value: "added", label: "Date added" },
   { value: "title", label: "Title" },
   { value: "author", label: "Author" },
   { value: "rating", label: "Rating" },
@@ -55,6 +56,7 @@ const editionFields = {
   publisher: optional(200).default(null),
   year: z.int().min(0).max(9999).nullable().default(null),
   pages: z.int().min(1).max(100_000).nullable().default(null),
+  language: optional(100).default(null),
   /** The works inside an anthology, one per line and in order. */
   contents: optional(10_000).default(null),
 };
@@ -66,7 +68,16 @@ export const editionChange = z.strictObject({ ...editionFields, base: editionInp
 const title = required(500, "Add a title.");
 const author = z.string().trim().max(300);
 const status = z.enum(STATUSES.map((option) => option.value) as [Status, ...Status[]]);
+const firstYear = z.int().min(0).max(9999).nullable();
+const seriesPlace = z.number().min(0).max(999).nullable();
 const rating = z.int().min(1).max(5).nullable();
+
+export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
+export const tagKey = (name: string) => cleanTag(name).toLowerCase();
+export const MAX_TAG = 60;
+const tagName = z.string().transform(cleanTag).pipe(z.string().min(1).max(MAX_TAG));
+/** Tags one new book can bring with it, from a search result or a file. */
+export const MAX_NEW_TAGS = 20;
 
 export const bookInput = z.strictObject({
   /** Chosen by the page, so a repeated request finds the record the first one made. */
@@ -77,6 +88,11 @@ export const bookInput = z.strictObject({
   /** Asked for here because a world takes its shape as soon as it is first shown. */
   description: optional(5000).default(null),
   edition: editionInput.prefault({}),
+  genre: optional(200).default(null),
+  series: optional(200).default(null),
+  seriesPlace: seriesPlace.default(null),
+  firstYear: firstYear.default(null),
+  tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
   /** The Open Library work the reader picked, kept so the book can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
 });
@@ -92,7 +108,8 @@ export const bookChange = z.strictObject({
   readCount: z.int().min(0).max(999).optional(),
   genre: optional(200).optional(),
   series: optional(200).optional(),
-  seriesPlace: z.number().min(0).max(999).nullable().optional(),
+  seriesPlace: seriesPlace.optional(),
+  firstYear: firstYear.optional(),
   description: optional(5000).optional(),
   reflection: optional(50_000).optional(),
   preferredEditionId: z.string().min(1).max(64).optional(),
@@ -105,6 +122,7 @@ export interface Edition {
   publisher: string | null;
   year: number | null;
   pages: number | null;
+  language: string | null;
   contents: string | null;
 }
 
@@ -137,6 +155,7 @@ export interface Book extends BookSummary {
   genre: string | null;
   series: string | null;
   seriesPlace: number | null;
+  firstYear: number | null;
   description: string | null;
   reflection: string | null;
   preferredEditionId: string | null;
@@ -168,15 +187,14 @@ export function describeEdition(edition: Edition): string {
     edition.binding,
     edition.publisher,
     edition.year?.toString(),
+    edition.language,
     edition.isbn && `ISBN ${edition.isbn}`,
   ].filter(Boolean);
   return parts.join(", ") || "Edition without details";
 }
 
-export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
-export const tagKey = (name: string) => cleanTag(name).toLowerCase();
 export const tagInput = z.strictObject({
-  name: z.string().transform(cleanTag).pipe(z.string().min(1).max(60)),
+  name: tagName,
 });
 export const TAGGED = ["books", "notes", "essays"] as const;
 export type Tagged = (typeof TAGGED)[number];

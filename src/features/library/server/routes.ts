@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { notFound } from "@/server/errors";
 import { route } from "@/server/http/api";
+import { readDown } from "@/server/db/query";
 import {
   bookChange,
   bookInput,
@@ -48,6 +49,7 @@ export const libraryRoutes = [
       status: oneOf<Status>(STATUSES, query.get("status")),
       tagId: query.get("tag"),
       sort: oneOf<Sort>(SORTS, query.get("sort")) ?? "recent",
+      down: readDown(query),
       hidden: query.get("hidden") === "1",
       after: query.get("after"),
     }),

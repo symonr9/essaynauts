@@ -124,19 +124,36 @@ describe("LIB-01 books and editions", () => {
 
   it("pages through equal titles once in every order", async () => {
     for (let index = 0; index < 120; index++) await addBook({ title: "Same" });
-    for (const sort of ["title", "author", "recent", "rating"]) {
+    for (let index = 0; index < 60; index++) {
+      await ok("POST", "/notes", { kind: "thought", text: "Same" });
+      await ok("POST", "/essays", { title: "Same" });
+    }
+    const all = async (list: string, query: string) => {
       const seen: string[] = [];
       let after: string | null = null;
       do {
-        const page: BookPage = await ok(
-          "GET",
-          `/books?sort=${sort}${after ? `&after=${encodeURIComponent(after)}` : ""}`,
-        );
-        seen.push(...page.books.map((item) => item.id));
+        const from = after ? `&after=${encodeURIComponent(after)}` : "";
+        const page = await ok("GET", `/${list}?${query}${from}`);
+        seen.push(...page[list].map((item: { id: string }) => item.id));
         after = page.next;
       } while (after);
-      expect([sort, seen.length, new Set(seen).size]).toEqual([sort, 120, 120]);
+      return seen;
+    };
+    const lists = {
+      books: ["title", "author", "recent", "added", "rating"],
+      notes: ["recent", "added"],
+      essays: ["title", "recent"],
+    };
+    for (const [list, sorts] of Object.entries(lists)) {
+      for (const sort of sorts) {
+        const up = await all(list, `sort=${sort}&dir=asc`);
+        expect([list, sort, new Set(up).size]).toEqual([list, sort, list === "books" ? 120 : 60]);
+        expect(await all(list, `sort=${sort}&dir=desc`)).toEqual(up.toReversed());
+      }
     }
+    for (const list of ["books", "notes", "essays", "worlds", "journal", "wonders"])
+      for (const dir of ["sideways", "constructor"])
+        expect((await browse("GET", `/${list}?dir=${dir}`)).status).toBe(400);
   });
 });
 
@@ -234,9 +251,14 @@ describe("1C review: changes made in another tab", () => {
     const first = await addNote({ kind: "thought", text: "First" });
     await addNote({ kind: "quote", text: "Second" });
     await ok("PATCH", `/notes/${first.id}`, { baseRevision: 1, text: "First, changed" });
-    const oldest: NotePage = await ok("GET", "/notes?sort=oldest");
+    const oldest: NotePage = await ok("GET", "/notes?sort=added&dir=asc");
     expect(oldest.notes.map((item) => item.text)).toEqual(["First, changed", "Second"]);
     expect(oldest.total).toBe(2);
+    // Each order reads both ways, and pages follow the same direction.
+    const down = await ok("GET", "/essays?sort=title&dir=desc");
+    expect(down.essays.map((item: { title: string }) => item.title)).toEqual(["Zeal", "Émile", "apple"]);
+    const newest: NotePage = await ok("GET", "/notes?sort=added&dir=desc");
+    expect(newest.notes.map((item) => item.text)).toEqual(["Second", "First, changed"]);
     expect((await ok("GET", "/quotes")).total).toBe(1);
     expect((await ok("GET", "/books?q=nothing")).total).toBe(0);
   });

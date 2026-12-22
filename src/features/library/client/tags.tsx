@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field } from "@/ui/controls";
 import { focusRow } from "@/ui/paged";
 import { useKept } from "@/ui/use-kept";
 import { useProblem } from "@/ui/use-problem";
 import { useResource } from "@/ui/use-resource";
-import type { Tag, Tagged } from "../shared/library";
+import { cleanTag, MAX_TAG, type Tag, type Tagged, tagKey } from "../shared/library";
 
 export type TagList = { tags: (Tag & { uses: number })[] };
 
@@ -109,6 +109,78 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
         {status}
       </p>
     </section>
+  );
+}
+
+interface TagChipsProps {
+  tags: string[];
+  /** The name being typed. The form keeps it, so a name that was never added is not lost. */
+  text: string;
+  onText: (text: string) => void;
+  onChange: (tags: string[], text?: string) => void;
+}
+
+/** Tags for something that is not saved yet, inside its form. */
+export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const known = useResource<TagList>("/tags");
+  const add = () => {
+    const name = cleanTag(text);
+    if (name) onChange(tags.some((tag) => tagKey(tag) === tagKey(name)) ? tags : [...tags, name], "");
+    input.current?.focus();
+  };
+  return (
+    <div className="stack-tight" role="group" aria-label="Tags">
+      <div className="row row-end">
+        <Field label="Tags">
+          {(control) => (
+            <input
+              {...control}
+              ref={input}
+              list={id}
+              placeholder="Add a tag"
+              value={text}
+              maxLength={MAX_TAG}
+              autoComplete="off"
+              onChange={(event) => onText(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter adds the tag. An empty box sends the form, as in every other field.
+                if (event.key !== "Enter" || !text.trim() || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                add();
+              }}
+            />
+          )}
+        </Field>
+        <datalist id={id}>
+          {known.data?.tags.map((tag) => (
+            <option key={tag.id} value={tag.name} />
+          ))}
+        </datalist>
+        <Button onClick={add}>Add tag</Button>
+      </div>
+      {tags.length > 0 && (
+        <ul className="row" role="list">
+          {tags.map((tag) => (
+            <li key={tag} className="badge">
+              {tag}
+              <button
+                type="button"
+                className="badge-remove"
+                aria-label={`Remove tag ${tag}`}
+                onClick={() => {
+                  onChange(tags.filter((other) => other !== tag));
+                  input.current?.focus();
+                }}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
