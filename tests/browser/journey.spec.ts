@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, test } from "./support/app";
-import { essayOption, writeIn } from "./support/essay";
+import { essayOption, openLinkedWriting, writeIn } from "./support/essay";
 
 /** The steps and expected words come from docs/phase-1/examples.md, written before the application. */
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
@@ -191,4 +191,149 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.locator("main li .world-link")).toHaveCount(1);
   });
   expect(external).toEqual([]);
+});
+
+test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guided example to a failed save", async ({
+  server,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  page.setDefaultTimeout(15_000);
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  const text = page.getByRole("textbox", { name: "Essay text", exact: true });
+  const addNote = async (words: string, kind: "quote" | "thought") => {
+    await page.goto(`${server.url}/notes/new?kind=${kind}`);
+    await page
+      .getByLabel(kind === "quote" ? "Exact words (required)" : "Your thought (required)")
+      .fill(words);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+    return new URL(page.url()).pathname;
+  };
+  const link = async (words: string, kind: string) => {
+    await page.getByRole("button", { name: "Link writing" }).click();
+    const box = page.getByRole("dialog", { name: "Link writing" });
+    await box.getByLabel("Look in").selectOption({ label: kind });
+    await box.getByRole("button", { name: words }).click();
+    await expect(page.getByText("Linked. It shows on both.")).toBeVisible();
+  };
+
+  await test.step("tries the guided example, which saves nothing", async () => {
+    await server.open(page);
+    for (let turn = 0; turn < 3; turn++)
+      await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("button", { name: "Try an example" }).click();
+    await page.getByLabel(/told him the wind/).check();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByLabel("Your thought").fill("A kind lie.");
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await page.getByRole("radio", { name: "It needs a qualification" }).check();
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
+    await page.goto(`${server.url}/essays`);
+    await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
+  });
+
+  await addNote(QUOTE, "quote");
+  const note = await test.step("links a Note to Trust, and each leads to the other", async () => {
+    const path = await addNote("Who was expected to return?", "thought");
+    await page.goto(`${server.url}/subjects`);
+    await page.getByLabel("New subject").fill("Trust");
+    await page.getByRole("button", { name: "Add subject" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Trust" })).toBeVisible();
+    await link("Who was expected to return?", "Notes");
+    await region(page, "Linked writing").getByRole("link", { name: "Who was expected to return?" }).click();
+    await expect(page).toHaveURL(server.url + path);
+    await expect(region(page, "Linked writing").getByRole("link", { name: "Trust" })).toBeVisible();
+    return path;
+  });
+
+  await test.step("writes bold text and a table that export as written", async () => {
+    await page.goto(`${server.url}/essays/new`);
+    await page.getByLabel("Essay title").fill("The gate");
+    await text.click();
+    await page.keyboard.type("# Trust");
+    await page.keyboard.press("Enter");
+    const tools = page.getByRole("toolbar", { name: "Formatting" });
+    await page.keyboard.type("The ");
+    await tools.getByRole("button", { name: "Bold" }).click();
+    await page.keyboard.type("gate");
+    await tools.getByRole("button", { name: "Bold" }).click();
+    await page.keyboard.type(" stays open.");
+    await page.keyboard.press("Enter");
+    await tools.getByRole("button", { name: "Table", exact: true }).click();
+    const cells = text.locator("th, td");
+    for (const [index, words] of ["Action", "Question", "Waiting", "For whom?"].entries()) {
+      await cells.nth(index).click();
+      await page.keyboard.type(words);
+    }
+    await saved(page);
+    const [file] = await Promise.all([page.waitForEvent("download"), essayOption(page, "Download Markdown")]);
+    const markdown = fs.readFileSync(await file.path(), "utf8");
+    expect(markdown).toContain("# Trust\n\nThe **gate** stays open.");
+    expect(markdown).toMatch(/\| Action +\| Question +\|/);
+    expect(markdown).toMatch(/\| Waiting +\| For whom\? +\|/);
+  });
+
+  await test.step("finds the passage by its words and cites it", async () => {
+    await side.getByRole("tab", { name: "Sources" }).click();
+    const find = side.getByRole("searchbox", { name: "Search your library" });
+    await find.fill("gate open");
+    await find.press("Enter");
+    const results = side.getByRole("region", { name: "Results" });
+    await results
+      .getByRole("button", { name: /^Insert Quote/ })
+      .first()
+      .click();
+    await expect(text.locator("blockquote")).toContainText(QUOTE);
+    await saved(page);
+  });
+
+  const essay = await test.step("asks about a claim without bringing up an unrelated Note", async () => {
+    await page.goto(`${server.url}/essays/new`);
+    await page.getByLabel("Essay title").fill("April");
+    await text.click();
+    await page.keyboard.type("Trust always returns in April.");
+    await saved(page);
+    await side.getByRole("tab", { name: "Properties" }).click();
+    await openLinkedWriting(side);
+    await link("Who was expected to return?", "Notes");
+    await side.getByRole("tab", { name: "Challenge" }).click();
+    await side.getByRole("button", { name: "Challenge my thinking" }).click();
+    const asked = side.getByRole("region", { name: "A question for you" });
+    await expect(asked).toContainText("Trust always returns in April.");
+    await expect(asked).not.toContainText("Who was expected to return?");
+    await expect(asked).not.toContainText(QUOTE);
+    await asked.getByRole("button", { name: "Done" }).click();
+    return new URL(page.url()).pathname;
+  });
+
+  await test.step("keeps the words when a save fails on the way to a linked Note", async () => {
+    await side.getByRole("tab", { name: "Properties" }).click();
+    await openLinkedWriting(side);
+    const back = side.getByRole("link", { name: "Who was expected to return?" });
+    await expect(back).toBeVisible();
+    await server.fault("abort");
+    await text.press("Control+End");
+    await page.keyboard.type(" Or in May.");
+    await back.click();
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
+    await expect(page).toHaveURL(server.url + essay);
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Download this text" }).click(),
+    ]);
+    expect(fs.readFileSync(await file.path(), "utf8")).toContain("Trust always returns in April. Or in May.");
+    await server.fault("clear");
+    await page.getByRole("button", { name: "Retry" }).click();
+    await saved(page);
+    await back.click();
+    await expect(page).toHaveURL(server.url + note);
+    await server.kill();
+    await server.start();
+    await page.context().clearCookies();
+    await server.open(page, essay);
+    await expect(text).toHaveText("Trust always returns in April. Or in May.");
+  });
 });
