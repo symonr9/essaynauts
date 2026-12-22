@@ -3,13 +3,25 @@
 import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
+import { AnswerSetup, MeaningSetup } from "@/features/answers/client/answer-settings";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
+import { Fold } from "@/ui/fold";
 import { WorldTuner } from "@/features/worlds/client/tuner";
 import { PageHeader } from "@/features/help/client/page-header";
 import { effectiveMinimum, LOWEST_MINIMUM, type SettingsChange } from "../shared/settings";
 import { useSettings } from "./settings-context";
+
+const SECTIONS = [
+  ["appearance", "Appearance"],
+  ["completion", "Essays"],
+  ["worlds", "Worlds"],
+  ["answers", "Search and answers"],
+  ["book-search", "Book search"],
+  ["backup", "Backup"],
+  ["export-writing", "Your files"],
+] as const;
 
 type Choice = "sidebarStartsOpen" | "railCollapsed" | "bookSearch";
 const LAYOUT: { key: Choice; label: string }[] = [
@@ -56,8 +68,14 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" icon={iconFor("/settings")} help="settings" />
-      <section className="panel stack" aria-labelledby="appearance">
-        <h2 id="appearance">Appearance</h2>
+      <nav className="jump" aria-label="Settings sections">
+        {SECTIONS.map(([id, label]) => (
+          <a key={id} href={`#${id}`}>
+            {label}
+          </a>
+        ))}
+      </nav>
+      <Fold panel id="appearance" title="Appearance">
         <ChoiceGroup
           legend="Theme"
           name="theme"
@@ -96,9 +114,8 @@ export function SettingsPage() {
             ))}
           </div>
         </fieldset>
-      </section>
-      <section className="panel stack" aria-labelledby="completion">
-        <h2 id="completion">Finishing an essay</h2>
+      </Fold>
+      <Fold panel id="completion" title="Finishing an essay">
         <form
           className="stack"
           onSubmit={(event) => {
@@ -127,13 +144,15 @@ export function SettingsPage() {
             <Button type="submit">Save the minimum</Button>
           </div>
         </form>
-      </section>
-      <section className="panel stack" aria-labelledby="worlds">
-        <h2 id="worlds">Planets, Flora and Fauna</h2>
+      </Fold>
+      <Fold panel id="worlds" title="Planets, Flora and Fauna">
         <WorldTuner />
-      </section>
-      <section className="panel stack" aria-labelledby="book-search">
-        <h2 id="book-search">Book search</h2>
+      </Fold>
+      <Fold panel id="answers" title="Search and answers">
+        <MeaningSetup />
+        <AnswerSetup />
+      </Fold>
+      <Fold panel id="book-search" title="Book search">
         <label className="choice">
           <input
             type="checkbox"
@@ -182,7 +201,7 @@ export function SettingsPage() {
           </Field>
           <Button type="submit">Save the email</Button>
         </form>
-      </section>
+      </Fold>
       {result && <Message tone={result.tone}>{result.text}</Message>}
       <BackupPanel />
       <ExportWriting />

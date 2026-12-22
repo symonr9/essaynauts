@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { kindLabel, type NoteSummary } from "../shared/notes";
 
 /** "A. Vale, The Orchard Gate, p. 17", or whatever part of it is known. */
@@ -15,17 +16,19 @@ interface NoteCardProps {
   note: NoteSummary;
   /** The book page this card is on, so its own title is not repeated. */
   from?: string;
+  menu?: ReactNode;
 }
 
-export function NoteCard({ note, from }: NoteCardProps) {
+export function NoteCard({ note, from, menu }: NoteCardProps) {
   const source = note.source?.id === from && from ? note.place : sourceLine(note);
   const heading = note.kind === "link" ? (note.url ?? "") : note.text;
   return (
     <article className="card note-card" data-kind={note.kind}>
-      <p className="row small">
+      <div className="row small card-top">
         <span className="badge">{kindLabel(note.kind)}</span>
         {source && <span className="quiet">{source}</span>}
-      </p>
+        {menu}
+      </div>
       {note.kind === "quote" ? (
         <blockquote className="serif prose clamp">{heading}</blockquote>
       ) : (

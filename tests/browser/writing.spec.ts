@@ -47,7 +47,9 @@ test("W-02 and SAVE-01: a failed save keeps the text open, downloadable and unco
   await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
   expect((await downloaded(page)).text).toContain("April May");
   // Leaving is refused while the text is unsaved, and Quit is refused too.
-  await page.getByRole("link", { name: "Home" }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(body(page)).toContainText("April May");
+  await page.getByRole("link", { name: "Back to Home" }).click();
   await expect(body(page)).toContainText("April May");
   expect((await server.control("stop")).status).toBe(409);
   await server.fault("clear");

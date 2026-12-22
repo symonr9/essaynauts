@@ -239,3 +239,189 @@
     }
   }
 }
+
+/* Search, its results and written answers. */
+@layer features {
+  .search-form :is(textarea, select) {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
+    background: var(--page);
+    color: var(--ink);
+    &::placeholder {
+      color: var(--quiet);
+      opacity: 1;
+    }
+  }
+  .search-form textarea {
+    inline-size: 100%;
+    min-block-size: 3.25rem;
+    max-block-size: 12rem;
+    padding: var(--gap-3) var(--gap-4);
+    font-size: 1.1rem;
+    resize: none;
+    field-sizing: content;
+  }
+  .search-options {
+    margin-inline-start: auto;
+  }
+  .found {
+    transition: border-color 120ms ease-out;
+    &:focus-within,
+    &:hover {
+      border-color: var(--accent);
+    }
+  }
+  .found-quote {
+    padding-inline-start: var(--gap-3);
+    border-inline-start: 3px solid var(--line);
+    color: var(--quiet);
+  }
+  .found-kind {
+    display: inline-flex;
+    gap: var(--gap-1);
+    align-items: center;
+    font-weight: 600;
+  }
+  .found-why[open] {
+    flex-basis: 100%;
+  }
+  .summary-title {
+    display: inline;
+  }
+  .answer-points {
+    list-style: disc;
+    padding-inline-start: var(--gap-5);
+  }
+  .answer-ref {
+    display: inline-block;
+    min-inline-size: 1.5rem;
+    margin-inline-start: 0.15rem;
+    padding-inline: 0.35rem;
+    border-radius: 999px;
+    background: var(--selected);
+    font-size: var(--text-small);
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+  }
+  :target > .found {
+    border-color: var(--accent);
+  }
+  .progress-label {
+    display: grid;
+    gap: var(--gap-1);
+    flex: 1 1 14rem;
+    & progress {
+      inline-size: 100%;
+      accent-color: var(--accent);
+    }
+  }
+  .working {
+    flex: none;
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
+    border: 2px solid var(--line);
+    border-block-start-color: var(--accent);
+    border-radius: 50%;
+    @media (prefers-reduced-motion: no-preference) {
+      [data-motion="system"] & {
+        animation: working 900ms linear infinite;
+      }
+    }
+  }
+  @keyframes working {
+    to {
+      rotate: 1turn;
+    }
+  }
+  .back-link {
+    align-self: start;
+    justify-self: start;
+    inline-size: fit-content;
+    /* The arrow lines up with the page's own edge. */
+    margin-inline-start: -1rem;
+    color: var(--quiet);
+  }
+  .search-options select {
+    min-block-size: 2.5rem;
+  }
+
+  /* A card's menu sits in its corner and takes no more room than its dots. */
+  .card-menu.button {
+    margin-inline-start: auto;
+    inline-size: 2rem;
+    min-block-size: 2rem;
+    block-size: 2rem;
+  }
+  .card-top {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+  [aria-label="Books"] > li {
+    position: relative;
+    & > .card-menu {
+      position: absolute;
+      inset-block-start: var(--gap-1);
+      inset-inline-end: var(--gap-1);
+      z-index: 1;
+    }
+  }
+  .jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-1) var(--gap-4);
+    font-size: var(--text-small);
+  }
+
+  /* A section that opens and closes from its heading. */
+  .fold {
+    & > summary {
+      display: flex;
+      gap: var(--gap-2);
+      align-items: center;
+      list-style: none;
+      &::-webkit-details-marker {
+        display: none;
+      }
+      &::before {
+        content: "";
+        flex: none;
+        inline-size: 0.5rem;
+        block-size: 0.5rem;
+        border: solid var(--quiet);
+        border-width: 0 2px 2px 0;
+        rotate: -45deg;
+      }
+      & h2 {
+        margin: 0;
+        scroll-margin-block-start: var(--gap-5);
+      }
+    }
+    &[open] > summary::before {
+      rotate: 45deg;
+    }
+    & > .fold-body {
+      padding-block-start: var(--gap-4);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-motion="system"] & {
+        interpolate-size: allow-keywords;
+        & > summary::before {
+          transition: rotate 160ms ease-out;
+        }
+        &::details-content {
+          block-size: 0;
+          overflow: clip;
+          overflow-clip-margin: 0.5rem;
+          transition:
+            block-size 180ms ease-out,
+            content-visibility 180ms allow-discrete;
+        }
+        &[open]::details-content {
+          block-size: auto;
+        }
+      }
+    }
+  }
+}

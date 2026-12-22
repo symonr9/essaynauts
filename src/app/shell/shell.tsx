@@ -9,6 +9,7 @@ import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { isGuarded, mayLeave } from "@/ui/leave-guard";
 import { TooltipLayer } from "@/ui/tooltip";
+import { visit } from "@/ui/trail";
 import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
 
 type Report = (error: string | null) => void;
@@ -91,8 +92,38 @@ function useSafeLinks() {
   }, [router]);
 }
 
+/** Remember the pages opened in this tab, for their Back buttons. */
+function useTrail() {
+  const pathname = usePathname();
+  useEffect(() => visit(pathname), [pathname]);
+}
+
+/** Ctrl+K or Command+K opens search from anywhere, and goes to its box when it is open. */
+function useSearchKey() {
+  const router = useRouter();
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      if (event.altKey || event.shiftKey || event.defaultPrevented) return;
+      event.preventDefault();
+      // A dialog holds something unfinished.
+      if (document.querySelector("dialog:modal")) return;
+      const box = document.querySelector<HTMLElement>("[data-search-library]");
+      if (box) box.focus();
+      else
+        void mayLeave().then((safe) => {
+          if (safe) router.push("/search");
+        });
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  }, [router]);
+}
+
 export function Shell({ profileLabel, children }: { profileLabel: string | null; children: ReactNode }) {
   useSafeLinks();
+  useTrail();
+  useSearchKey();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, toggle] = useRailCollapsed(setError);
   const profile = profileLabel && `${profileLabel} profile`;

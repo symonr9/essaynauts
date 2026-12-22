@@ -46,6 +46,7 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
   const join = path.includes("?") ? "&" : "?";
   const resource = useResource<T>(
     after === undefined ? path : `${path}${join}after=${encodeURIComponent(after)}`,
+    { keep: true },
   );
   const total = resource.data?.total;
   useEffect(() => {

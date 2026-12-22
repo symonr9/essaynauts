@@ -15,11 +15,10 @@ import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
 import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
-import { useKept } from "@/ui/use-kept";
+import { leaveFor, useKept } from "@/ui/use-kept";
 import { useTab } from "@/ui/use-tab";
 import type { Resource } from "@/ui/use-resource";
 import {
-  kindLabel,
   KINDS,
   type NoteKind,
   type NotePage,
@@ -27,7 +26,9 @@ import {
   type NoteSummary,
   type QuotePage,
 } from "../shared/notes";
-import { NoteCard, sourceLine } from "./note-card";
+import { sourceLine } from "./note-card";
+import { NoteList } from "./note-list";
+import { noteTitle as titleOf } from "./note-menu";
 
 const VIEWS = [
   { value: "all", label: "All Notes" },
@@ -137,23 +138,28 @@ function AllNotes() {
         <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
       </FilterBar>
       <Paged<NotePage> path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
-        {({ notes }) =>
-          notes.length ? (
-            <ul className={layout === "grid" ? "grid" : "list-rows"} aria-label="Notes">
-              {notes.map((note) => (
-                <li key={note.id}>
-                  <NoteCard note={note} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty quiet">
-              {filtered
-                ? "No Notes match. Change the search or filters, or choose Clear filters."
-                : "Save a thought, a Quote, a memory or a link. They will appear here."}
-            </p>
-          )
-        }
+        {({ notes }, { reload }) => (
+          <>
+            <NoteList
+              notes={notes}
+              layout={layout === "grid" ? "grid" : "list-rows"}
+              reload={reload}
+              empty={
+                filtered
+                  ? "No Notes match. Change the search or filters, or choose Clear filters."
+                  : "Save a thought, a Quote, a memory or a link. They will appear here."
+              }
+            />
+            {shown.q && notes.length === 0 && (
+              <p className="small quiet">
+                <Link href="/search" onClick={() => leaveFor("search:text", shown.q)}>
+                  Search your whole library
+                </Link>{" "}
+                to compare meaning too.
+              </p>
+            )}
+          </>
+        )}
       </Paged>
     </>
   );
@@ -214,9 +220,6 @@ function AllQuotes() {
     </>
   );
 }
-
-const titleOf = (note: NoteSummary) =>
-  `${kindLabel(note.kind)}: ${(note.text || note.url || "").slice(0, 60)}`;
 
 function TrashedNotes() {
   const [removing, setRemoving] = useState<NoteSummary[] | null>(null);

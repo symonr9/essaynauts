@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useTab } from "@/ui/use-tab";
 import { useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
-import { NoteCard } from "@/features/notes/client/note-card";
+import { NoteList } from "@/features/notes/client/note-list";
 import { BookWorldView } from "@/features/worlds/client/book-world";
 import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
 import type { NotePage } from "@/features/notes/shared/notes";
+import { BackLink } from "@/ui/back-link";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -19,6 +20,7 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
+import { BookMenu } from "./book-menu";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
@@ -70,9 +72,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
   };
   return (
     <>
-      <p className="small">
-        <Link href="/library">Library</Link>
-      </p>
+      <BackLink home="/library" />
       <header className="panel stack">
         <div className="row row-between">
           <BookCover id={book.id} cover={book.cover} size="small" />
@@ -95,14 +95,21 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           </div>
           <div className="row">
             <Link className="button" data-kind="primary" href={`/notes/new?kind=quote&book=${book.id}`}>
+              <Icon name="quote" />
               Save a Quote
             </Link>
-            <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
-              Add a Note
-            </Link>
-            <Link className="button" href={`/essays/new?book=${book.id}`}>
-              Start an essay
-            </Link>
+            <BookMenu
+              id={book.id}
+              title={book.title}
+              more={[
+                {
+                  label: book.hidden ? "Return to my library" : "Hide from my library",
+                  icon: book.hidden ? "preview" : "never",
+                  divided: true,
+                  onSelect: () => void setHidden(!book.hidden),
+                },
+              ]}
+            />
           </div>
         </div>
         {book.hidden && <Message>This book is hidden from your library.</Message>}
@@ -167,19 +174,14 @@ function BookNotes({ book }: { book: Book }) {
         </Link>
       </div>
       <Paged<NotePage> path={`/notes?book=${book.id}`} what="Notes">
-        {({ notes }) =>
-          notes.length ? (
-            <ul className="grid">
-              {notes.map((note) => (
-                <li key={note.id}>
-                  <NoteCard note={note} from={book.id} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty quiet">Quotes and Notes about this book will appear here.</p>
-          )
-        }
+        {({ notes }, { reload }) => (
+          <NoteList
+            notes={notes}
+            from={book.id}
+            reload={reload}
+            empty="Quotes and Notes about this book will appear here."
+          />
+        )}
       </Paged>
       <section className="stack-tight" aria-label="Essays about this book">
         <div className="row row-between">

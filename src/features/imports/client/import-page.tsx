@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { statusLabel, type Status } from "@/features/library/shared/library";
+import { BackLink } from "@/ui/back-link";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -30,9 +31,7 @@ export function ImportPage() {
   const open = useResource<{ current: ImportSummary | null }>("/imports/current");
   return (
     <>
-      <p className="small">
-        <Link href="/library">Library</Link>
-      </p>
+      <BackLink home="/library" />
       <PageHeader title="Import from Goodreads" icon={iconFor("/library")} help="library" />
       <Loaded resource={open} what="your import">
         {({ current }) => <Import initial={current} />}

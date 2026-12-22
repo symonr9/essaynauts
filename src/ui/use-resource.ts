@@ -11,18 +11,32 @@ export interface Resource<T> {
   set: (next: T) => void;
 }
 
-/** Load one resource. Earlier data stays visible while a newer request runs, and late replies are dropped. */
-export function useResource<T>(path: string | null): Resource<T> {
+/** The last lists read, so going back to one shows it at once, where the reader left it. */
+const lists = new Map<string, unknown>();
+const MOST_LISTS = 20;
+function keepList(path: string, data: unknown) {
+  lists.delete(path);
+  lists.set(path, data);
+  if (lists.size > MOST_LISTS) lists.delete(lists.keys().next().value!);
+}
+
+/**
+ * Load one resource. Earlier data stays visible while a newer request runs, and late replies are dropped.
+ * A list that is kept shows its last answer while it is read again. Forms never use this, because they start from what
+ * they are given.
+ */
+export function useResource<T>(path: string | null, { keep = false } = {}): Resource<T> {
   const [state, setState] = useState<{
     path: string | null;
     data?: T;
     error: string | null;
     loading: boolean;
-  }>({
+  }>(() => ({
     path,
+    data: keep && path !== null ? (lists.get(path) as T | undefined) : undefined,
     error: null,
     loading: path !== null,
-  });
+  }));
   const request = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
     request.current?.abort();
@@ -32,13 +46,15 @@ export function useResource<T>(path: string | null): Resource<T> {
     setState((current) => ({ ...current, path, loading: true, error: null }));
     try {
       const data = await api<T>("GET", path, undefined, controller.signal);
-      if (!controller.signal.aborted) setState({ path, data, error: null, loading: false });
+      if (controller.signal.aborted) return;
+      if (keep) keepList(path, data);
+      setState({ path, data, error: null, loading: false });
     } catch (error) {
       if (!controller.signal.aborted) {
         setState((current) => ({ ...current, path, error: messageOf(error), loading: false }));
       }
     }
-  }, [path]);
+  }, [path, keep]);
   useEffect(() => {
     // Loading after mount is the point of this hook.
     void load();

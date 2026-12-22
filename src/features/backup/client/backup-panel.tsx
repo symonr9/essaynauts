@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { download } from "@/ui/download";
+import { Fold } from "@/ui/fold";
 import { Loaded } from "@/ui/loaded";
 import { useResource } from "@/ui/use-resource";
 import {
@@ -27,8 +28,7 @@ type Result = { tone: "good" | "bad"; text: string } | null;
 export function BackupPanel() {
   const resource = useResource<BackupStatus>("/backup");
   return (
-    <section className="panel stack" aria-labelledby="backup">
-      <h2 id="backup">Backup and restore</h2>
+    <Fold panel id="backup" title="Backup and restore">
       <MakeBackup />
       <Loaded resource={resource} what="your backups">
         {(status) => (
@@ -38,7 +38,7 @@ export function BackupPanel() {
           </>
         )}
       </Loaded>
-    </section>
+    </Fold>
   );
 }
 
