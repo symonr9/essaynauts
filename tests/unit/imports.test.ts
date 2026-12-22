@@ -73,6 +73,23 @@ describe("I-01 reading a file", () => {
       shelf: "loaned",
     });
   });
+
+  it("reads shelves as tags and the year a book first appeared", () => {
+    const [row] = readGoodreads(
+      parseCsv(
+        bytes(
+          "Title,Author,Exclusive Shelf,Bookshelves,Original Publication Year\n" +
+            'Tide,A,read,"read, sci-fi, Sci-Fi, to-read, sea stories, ,' +
+            `${"x".repeat(61)}",1969\n`,
+        ),
+      ),
+    );
+    expect(row!.incoming).toMatchObject({
+      tags: ["Sci-Fi", "sea stories"],
+      firstYear: 1969,
+      status: "finished",
+    });
+  });
 });
 
 let app: ReturnType<typeof openTestApp>;
@@ -100,10 +117,12 @@ interface Line {
   read?: string;
   isbn?: string;
   count?: number;
+  shelves?: string;
+  first?: number;
 }
 const csv = (...lines: Line[]) =>
   [
-    "Book Id,Title,Author,ISBN13,My Rating,Date Read,Exclusive Shelf,Read Count",
+    "Book Id,Title,Author,ISBN13,My Rating,Date Read,Exclusive Shelf,Read Count,Bookshelves,Original Publication Year",
     ...lines.map((line) =>
       [
         line.id ?? "",
@@ -114,6 +133,8 @@ const csv = (...lines: Line[]) =>
         line.read ?? "",
         line.shelf ?? "read",
         line.count ?? "",
+        `"${line.shelves ?? ""}"`,
+        line.first ?? "",
       ].join(","),
     ),
   ].join("\n");
@@ -215,6 +236,112 @@ describe("I-02 matches", () => {
       ...quote,
       source: { ...quote.source, title: "The Orchard Gate (2nd)" },
     });
+  });
+
+  it("brings shelves along as tags once, and never puts back one the reader removed", async () => {
+    await importAll(csv({ id: 1, shelves: "read, sea stories" }));
+    const [saved] = (await ok("GET", "/books")).books;
+    const tagsOf = async (): Promise<{ id: string; name: string }[]> =>
+      (await ok("GET", `/books/${saved.id}`)).tags;
+    expect((await tagsOf()).map((tag) => tag.name)).toEqual(["sea stories"]);
+    await ok("DELETE", `/tagged/books/${saved.id}/${(await tagsOf())[0]!.id}`);
+    expect((await preview(csv({ id: 1, shelves: "read, sea stories" }))).kinds).toEqual({ same: 1 });
+
+    const more = csv({ id: 1, shelves: "read, sea stories, keepers" });
+    const batch = await preview(more);
+    expect(batch.kinds).toEqual({ update: 1 });
+    expect((await rowsOf(batch))[0]!.proposal.adds).toEqual({ tags: ["keepers"], firstYear: null });
+    await importAll(more);
+    expect((await tagsOf()).map((tag) => tag.name)).toEqual(["keepers"]);
+    expect((await preview(more)).kinds).toEqual({ same: 1 });
+
+    // Another row for the same book does not bring the removed tag back either.
+    const other = csv({ id: 2, title: "The Orchard Gate", shelves: "read, sea stories, second" });
+    const joined = await preview(other);
+    expect((await rowsOf(joined))[0]!.proposal).toMatchObject({
+      kind: "connect",
+      adds: { tags: ["second"] },
+    });
+    await importAll(other);
+    expect((await tagsOf()).map((tag) => tag.name)).toEqual(["keepers", "second"]);
+  });
+
+  it("adds nothing from a file that may be old, and nothing while a question is open", async () => {
+    await importAll(csv({ id: 1, rating: 3 }), "2026-02-01");
+    const [saved] = books();
+    const later = { id: 1, rating: 3, shelves: "keepers", first: 1969 };
+    for (const exported of ["2026-01-01", null]) {
+      const batch = await preview(csv(later), exported);
+      expect(batch.kinds).toEqual({ same: 1 });
+      expect((await rowsOf(batch))[0]!.proposal).toMatchObject({
+        adds: { tags: [], firstYear: null },
+        reason: expect.stringContaining("may be old"),
+      });
+    }
+    await edit(saved!.id, { rating: 5 });
+    const revision = books()[0]!.revision;
+    const batch = await preview(csv({ ...later, rating: 4 }), "2026-03-01");
+    expect(batch.kinds).toEqual({ conflict: 1 });
+    await apply(await choose(batch, { rows: [{ line: 2, selected: true, fields: { rating: "later" } }] }));
+    expect(await ok("GET", `/books/${saved!.id}`)).toMatchObject({
+      rating: 5,
+      firstYear: null,
+      tags: [],
+      revision,
+    });
+
+    const next = await preview(csv(later), "2026-04-01");
+    expect(next.kinds).toEqual({ update: 1 });
+    await apply(next);
+    expect(await ok("GET", `/books/${saved!.id}`)).toMatchObject({
+      firstYear: 1969,
+      tags: [{ name: "keepers" }],
+    });
+    // Once the reader empties the year, the same file leaves it empty.
+    await edit(saved!.id, { firstYear: null });
+    expect((await preview(csv(later), "2026-05-01")).kinds).toEqual({ same: 1 });
+    expect((await preview(csv({ ...later, first: 1970 }), "2026-05-01")).kinds).toEqual({ same: 1 });
+  });
+
+  it("leaves a matching year empty once the reader empties it", async () => {
+    const added = await ok("POST", "/books", {
+      title: "The Orchard Gate",
+      author: "A. Vale",
+      firstYear: 1969,
+    });
+    const file = csv({ id: 1, first: 1969 });
+    await importAll(file);
+    await edit(added.id, { firstYear: null });
+    expect((await preview(file)).kinds).toEqual({ same: 1 });
+  });
+
+  it("does not announce a tag the reader already added", async () => {
+    await importAll(csv({ id: 1 }));
+    const [saved] = books();
+    const { tags } = await ok("POST", `/tagged/books/${saved!.id}`, { name: "Keepers" });
+    expect((await preview(csv({ id: 1, shelves: "keepers" }))).kinds).toEqual({ same: 1 });
+    const more = csv({ id: 1, shelves: "keepers, second" });
+    expect((await rowsOf(await preview(more)))[0]!.proposal.adds!.tags).toEqual(["second"]);
+    await importAll(more);
+    await ok("DELETE", `/tagged/books/${saved!.id}/${tags[0].id}`);
+    expect((await preview(more)).kinds).toEqual({ same: 1 });
+  });
+
+  it("limits the tags of one book and of one file", async () => {
+    const shelves = (from: number, size: number) =>
+      Array.from({ length: size }, (_, at) => `shelf ${from + at}`).join();
+    await importAll(csv({ id: 1, shelves: shelves(0, 25) }));
+    await importAll(csv({ id: 1, shelves: shelves(100, 20) }));
+    expect((await ok("GET", `/books/${books()[0]!.id}`)).tags).toHaveLength(20);
+    const rows = Array.from({ length: 30 }, (_, at) => ({
+      id: at + 10,
+      title: `Book ${at}`,
+      shelves: `favorites,${shelves(1000 + at * 19, 19)}`,
+    }));
+    await importAll(csv(...rows));
+    const { tags } = await ok("GET", "/tags");
+    expect(tags).toHaveLength(220);
+    expect(tags.find((tag: { name: string }) => tag.name === "favorites")).toMatchObject({ uses: 30 });
   });
 
   it("asks before joining editions, and applies the answer", async () => {

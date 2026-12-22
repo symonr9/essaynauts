@@ -17,6 +17,9 @@ export interface Incoming {
   publisher: string | null;
   year: number | null;
   pages: number | null;
+  /** Files read by an earlier version do not have these two. */
+  firstYear?: number | null;
+  tags?: string[];
 }
 
 export const FIELDS = ["title", "author", "status", "rating", "finishedOn", "readCount"] as const;
@@ -69,6 +72,12 @@ export interface Proposal {
   bookId: string | null;
   candidates: Candidate[];
   changes: FieldChange[];
+  /** What the row brings to a book that is already there, without replacing anything. Older previews have none. */
+  adds?: Additions;
+}
+export interface Additions {
+  tags: string[];
+  firstYear: number | null;
 }
 
 const target = z.union([
@@ -84,6 +93,8 @@ export interface Choice {
 }
 
 export const MAX_SHELVES = 200;
+/** Tags that imports may give one book, counting those it has. */
+export const MAX_BOOK_TAGS = 20;
 
 export const choiceInput = z.strictObject({
   generation: z.int().positive(),

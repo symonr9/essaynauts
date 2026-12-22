@@ -1,6 +1,15 @@
-import { calendarDate, cleanIsbn, isIsbn, type Status } from "@/features/library/shared/library";
+import {
+  calendarDate,
+  cleanIsbn,
+  cleanTag,
+  isIsbn,
+  MAX_NEW_TAGS,
+  MAX_TAG,
+  type Status,
+  tagKey,
+} from "@/features/library/shared/library";
 import { CsvError, type CsvRow } from "./csv";
-import type { Incoming } from "./imports";
+import { type Incoming, MAX_SHELVES } from "./imports";
 
 const COLUMNS = {
   id: "Book Id",
@@ -13,8 +22,10 @@ const COLUMNS = {
   binding: "Binding",
   pages: "Number of Pages",
   year: "Year Published",
+  firstYear: "Original Publication Year",
   dateRead: "Date Read",
   shelf: "Exclusive Shelf",
+  shelves: "Bookshelves",
   readCount: "Read Count",
 } as const;
 type Column = keyof typeof COLUMNS;
@@ -65,6 +76,15 @@ function dateOf(value: string): string | null {
   return calendarDate.safeParse(date).success ? date : null;
 }
 
+/** Shelves become tags, as the reader named them. The three that say how far they are become the reading status. */
+function tagsOf(value: string): string[] {
+  const names = value
+    .split(",")
+    .map((name) => cleanTag(text(name, 200) ?? ""))
+    .filter((name) => name && name.length <= MAX_TAG && !Object.hasOwn(SHELF_STATUS, name));
+  return [...new Map(names.map((name) => [tagKey(name), name])).values()].slice(0, MAX_NEW_TAGS);
+}
+
 /** Turn rows of a Goodreads export into values Essaynauts understands. Anything unclear stays unknown. */
 export function readGoodreads(rows: CsvRow[]): ParsedRow[] {
   const header = rows[0]!.cells.map((cell) => cell.trim().toLowerCase());
@@ -78,7 +98,7 @@ export function readGoodreads(rows: CsvRow[]): ParsedRow[] {
   if (absent.length) throw new HeaderError(absent.map((column) => COLUMNS[column]));
   if (rows.length === 1) throw new CsvError("empty");
 
-  return rows.slice(1).map(({ line, cells }) => {
+  const read = rows.slice(1).map(({ line, cells }): ParsedRow => {
     if (cells.length !== header.length) {
       return {
         line,
@@ -116,8 +136,28 @@ export function readGoodreads(rows: CsvRow[]): ParsedRow[] {
         binding: text(cell("binding"), 100),
         publisher: text(cell("publisher"), 200),
         year: whole(cell("year"), 1, 9999),
+        firstYear: whole(cell("firstYear"), 1, 9999),
+        tags: tagsOf(cell("shelves")),
         pages: whole(cell("pages"), 1, 100_000),
       },
     };
   });
+  keepUsual(read);
+  return read;
+}
+
+/** Keep the shelves used most when a file names more than the tag list can hold comfortably. */
+function keepUsual(rows: ParsedRow[]) {
+  const uses = new Map<string, number>();
+  for (const { incoming } of rows)
+    for (const name of incoming?.tags ?? []) uses.set(tagKey(name), (uses.get(tagKey(name)) ?? 0) + 1);
+  if (uses.size <= MAX_SHELVES) return;
+  const usual = new Set(
+    [...uses]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, MAX_SHELVES)
+      .map(([key]) => key),
+  );
+  for (const { incoming } of rows)
+    if (incoming?.tags) incoming.tags = incoming.tags.filter((name) => usual.has(tagKey(name)));
 }

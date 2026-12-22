@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { insertBook, recordMilestones } from "@/features/library/server/books";
-import type { Status } from "@/features/library/shared/library";
+import { attachTag } from "@/features/library/server/tags";
+import { type Status, tagKey } from "@/features/library/shared/library";
 import type { Db } from "@/server/db/library";
-import { book, edition, importBatch, importLink, importRow } from "@/server/db/schema";
+import { book, bookTag, edition, importBatch, importLink, importRow, tag } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { CsvError, parseCsv } from "../shared/csv";
@@ -26,6 +27,8 @@ import {
   type RowKind,
 } from "../shared/imports";
 import {
+  additions,
+  broughtBy,
   compare,
   isbnKey,
   LibraryIndex,
@@ -493,6 +496,17 @@ function saveLink(
     .run();
 }
 
+const tagsOn = (tx: Db, bookId: string) =>
+  new Set(
+    tx
+      .select({ key: tag.key })
+      .from(bookTag)
+      .innerJoin(tag, eq(bookTag.tagId, tag.id))
+      .where(eq(bookTag.itemId, bookId))
+      .all()
+      .map(({ key }) => key),
+  );
+
 function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, index: LibraryIndex): Outcome {
   const { incoming, proposal, choice } = row;
   const none = { bookId: stored.bookId, gained: 0 };
@@ -527,13 +541,14 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       rating: incoming.rating,
       finishedOn: incoming.finishedOn,
       readCount: incoming.readCount ?? undefined,
+      firstYear: incoming.firstYear ?? null,
     };
     const { isbn, binding, publisher, year, pages } = incoming;
     const added = insertBook(
       app,
       tx,
       values,
-      { isbn, binding, publisher, year, pages, contents: null },
+      { isbn, binding, publisher, year, pages, language: null, contents: null },
       "import",
     );
     // Later rows of this group must find the book too.
@@ -541,12 +556,15 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     index.addEdition(added.bookId, isbn);
     const { title, author, status, rating, finishedOn } = incoming;
     const { readCount } = incoming;
+    const tags = incoming.tags ?? [];
+    for (const name of tags) attachTag(app, tx, "books", added.bookId, name);
     const applied = Object.fromEntries(
       Object.entries({ title, author, status, rating, finishedOn, readCount }).filter(
         ([, value]) => value !== null,
       ),
     );
-    saveLink(app, tx, batch, incoming, added, applied, {});
+    const { firstYear } = values;
+    saveLink(app, tx, batch, incoming, added, { ...applied, tags, firstYear }, {});
     return { result: "applied", bookId: added.bookId, gained: added.gained };
   }
 
@@ -580,11 +598,38 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     }
   }
   const editionId = link?.editionId ?? addEdition(app, tx, bookId, incoming);
-  saveLink(app, tx, batch, incoming, { bookId, editionId }, applied, declined);
+  const links = tx
+    .select()
+    .from(importLink)
+    .where(and(eq(importLink.ownerId, app.ownerId), eq(importLink.bookId, bookId)))
+    .all();
+  // Compared again, because an earlier row of this file may have brought the same. Only what the preview showed is added,
+  // and nothing while a question on the row is still open.
+  const waits = changes.some(({ field, ask }) => ask && (choice.fields?.[field] ?? "later") === "later");
+  const has = tagsOn(tx, bookId);
+  const fresh = additions(incoming, current, links, has);
+  const shown = fromFile ? (batch.careful ? undefined : fresh) : proposal.adds;
+  const isShown = (name: string) => !waits && shown?.tags.includes(name);
+  const added = fresh.tags.filter(isShown);
+  for (const name of added) attachTag(app, tx, "books", bookId, name);
+  const fills = !waits && shown?.firstYear ? fresh.firstYear : null;
+  const before = link ? broughtBy(link) : {};
+  // One the reader had already added counts as brought too, so taking it off later lasts.
+  const agreed = waits || !shown ? [] : (incoming.tags ?? []).filter((name) => has.has(tagKey(name)));
+  const tags = [...new Set([...(before.tags ?? []), ...agreed, ...added])];
+  const sameYear = !waits && shown && current.firstYear === incoming.firstYear ? current.firstYear : null;
+  const brought = { tags, firstYear: fills ?? before.firstYear ?? sameYear };
+  saveLink(app, tx, batch, incoming, { bookId, editionId }, { ...applied, ...brought }, declined);
+  const firstYear = current.firstYear ?? fills;
   const revision = current.revision + 1;
-  if (Object.keys(updates).length) {
+  if (Object.keys(updates).length || firstYear !== current.firstYear) {
     tx.update(book)
-      .set({ ...(updates as Partial<typeof book.$inferInsert>), revision, updatedAt: app.timestamp() })
+      .set({
+        ...(updates as Partial<typeof book.$inferInsert>),
+        firstYear,
+        revision,
+        updatedAt: app.timestamp(),
+      })
       .where(eq(book.id, bookId))
       .run();
     // Another row for this book that only adds an edition is unaffected by these values.

@@ -120,8 +120,8 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
         )}
       </Field>
       <p className="small quiet">
-        Titles, authors, editions, ratings, dates read and your main shelf are used. Reviews and other shelves
-        are not imported.
+        Titles, authors, editions, ratings, dates read and your main shelf are used. Your other shelves become
+        tags, up to the 200 you use most. Reviews are not imported.
       </p>
       <div>
         <Button type="submit" kind="primary" busy={busy}>
@@ -446,6 +446,9 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
     incoming?.rating && `${incoming.rating} of 5`,
     incoming?.finishedOn && `Read ${incoming.finishedOn}`,
     incoming?.isbn && `ISBN ${incoming.isbn}`,
+    // A book that is there already gets only what the line below says.
+    !proposal.bookId && incoming?.firstYear && `First published ${incoming.firstYear}`,
+    !proposal.bookId && incoming?.tags?.length && `Tags: ${incoming.tags.join(", ")}`,
   ].filter(Boolean);
   return (
     <article className="card" aria-label={name}>
@@ -505,6 +508,14 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
             A separate book
           </label>
         </fieldset>
+      )}
+      {proposal.adds && proposal.adds.tags.length > 0 && (
+        <p className="small">
+          Adds tags: <bdi>{proposal.adds.tags.join(", ")}</bdi>.
+        </p>
+      )}
+      {proposal.adds?.firstYear && (
+        <p className="small">First published becomes {proposal.adds.firstYear}.</p>
       )}
       {proposal.changes.map((change) =>
         change.ask ? (

@@ -2,17 +2,20 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/server/db/library";
 import { fold } from "@/server/db/query";
-import { book, edition, importLink } from "@/server/db/schema";
+import { book, bookTag, edition, importLink, tag } from "@/server/db/schema";
+import { tagKey } from "@/features/library/shared/library";
 import type { App } from "@/server/platform/app";
 import type { ParsedRow } from "../shared/goodreads";
-import type {
-  Candidate,
-  FieldChange,
-  FieldName,
-  FieldValue,
-  Incoming,
-  Proposal,
-  Target,
+import {
+  type Additions,
+  type Candidate,
+  type FieldChange,
+  type FieldName,
+  type FieldValue,
+  type Incoming,
+  MAX_BOOK_TAGS,
+  type Proposal,
+  type Target,
 } from "../shared/imports";
 
 type Book = typeof book.$inferSelect;
@@ -40,6 +43,8 @@ export function isbnKey(isbn: string): string {
 export class LibraryIndex {
   readonly books = new Map<string, Book>();
   readonly links = new Map<string, Link>();
+  readonly linksOf = new Map<string, Link[]>();
+  readonly tagsOf = new Map<string, Set<string>>();
   private readonly works = new Map<string, Book[]>();
   private readonly isbns = new Map<string, Set<string>>();
   private readonly editionsOf = new Map<string, Set<string>>();
@@ -51,6 +56,16 @@ export class LibraryIndex {
     }
     for (const row of db.select().from(importLink).where(eq(importLink.ownerId, app.ownerId)).all()) {
       this.links.set(row.sourceKey, row);
+      this.linksOf.set(row.bookId, [...(this.linksOf.get(row.bookId) ?? []), row]);
+    }
+    for (const row of db
+      .select({ id: bookTag.itemId, key: tag.key })
+      .from(bookTag)
+      .innerJoin(tag, eq(bookTag.tagId, tag.id))
+      .innerJoin(book, eq(bookTag.itemId, book.id))
+      .where(eq(book.ownerId, app.ownerId))
+      .all()) {
+      this.tagsOf.set(row.id, (this.tagsOf.get(row.id) ?? new Set<string>()).add(row.key));
     }
   }
 
@@ -85,6 +100,33 @@ export class LibraryIndex {
     return known !== undefined && incoming.isbn !== null && !known.has(isbnKey(incoming.isbn));
   }
 }
+
+/** What earlier files brought beside the values that are compared. */
+export const broughtBy = (link: Link): Partial<Additions> => JSON.parse(link.applied) as Partial<Additions>;
+
+/**
+ * Tags and a first year that a row brings to a book that is there. What any earlier file already brought is left alone,
+ * in case the reader removed it since.
+ */
+export function additions(
+  incoming: Incoming,
+  current: Book,
+  links: Link[],
+  has: ReadonlySet<string>,
+): Additions {
+  const earlier = links.map(broughtBy);
+  const before = new Set(earlier.flatMap(({ tags }) => (tags ?? []).map(tagKey)));
+  const firstYear = incoming.firstYear ?? null;
+  // Once a file has brought a year, an empty field means that the reader emptied it.
+  const isNew = current.firstYear === null && !earlier.some((one) => one.firstYear);
+  return {
+    tags: (incoming.tags ?? [])
+      .filter((name) => !before.has(tagKey(name)) && !has.has(tagKey(name)))
+      .slice(0, Math.max(0, MAX_BOOK_TAGS - has.size)),
+    firstYear: isNew ? firstYear : null,
+  };
+}
+const NOTHING: Additions = { tags: [], firstYear: null };
 
 const isBlank = (field: FieldName, value: FieldValue) =>
   value === null ||
@@ -154,14 +196,23 @@ export function proposeFor(
   }
   const link = index.links.get(incoming.sourceKey);
   const changes = compare(incoming, current, link, careful);
+  const links = index.linksOf.get(current.id) ?? [];
+  const found = additions(incoming, current, links, index.tagsOf.get(current.id) ?? new Set());
+  const brings = found.tags.length > 0 || found.firstYear !== null;
+  // A file that may be old adds nothing by itself.
+  const adds = careful ? NOTHING : found;
   const kind = changes.some((change) => change.ask)
     ? "conflict"
-    : changes.length
+    : changes.length || (link && brings && !careful)
       ? "update"
       : link
         ? "same"
         : "connect";
-  return { ...bare, kind, bookId: current.id, changes };
+  const reason =
+    careful && brings
+      ? "This file may be old, so its shelves and first year are not added to your book."
+      : null;
+  return { ...bare, kind, reason, bookId: current.id, changes, adds };
 }
 
 /** Decide what one row would do. Anything uncertain becomes a question with its candidates. */
@@ -275,6 +326,6 @@ export function proposeWithTarget(
   if (!known) return { ...bare, kind: "choose", candidates, reason };
   const current = index.books.get(known);
   if (!current) return null;
-  const { changes, bookId } = proposeFor(incoming, current, index, careful);
-  return { kind: "choose", candidates, reason, changes, bookId };
+  const { changes, bookId, adds } = proposeFor(incoming, current, index, careful);
+  return { kind: "choose", candidates, reason, changes, bookId, adds };
 }
