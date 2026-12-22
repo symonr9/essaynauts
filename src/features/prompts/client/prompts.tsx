@@ -1,0 +1,518 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Essay } from "@/features/essays/shared/essays";
+import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
+import { BookCover } from "@/features/library/client/cover";
+import { statusLabel } from "@/features/library/shared/library";
+import { Globe } from "@/features/worlds/client/art";
+import { LateGlobe } from "@/features/worlds/client/essay-worlds";
+import { climateLabel } from "@/features/worlds/shared/planet";
+import type { WorldBook } from "@/features/worlds/shared/worlds";
+import { api, messageOf } from "@/ui/api";
+import { Button, ChoiceGroup, Field, Message, Notice } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
+import { focusRow, Paged } from "@/ui/paged";
+import { Stars } from "@/ui/rating";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { useCreate } from "@/ui/use-create";
+import { useKept } from "@/ui/use-kept";
+import type { OfferPage, Prompt, SavedPromptPage, Selection } from "../shared/prompts";
+
+type Scope = "any" | "books" | "period" | "none";
+interface Choice {
+  scope: Scope;
+  books: PickedBook[];
+  from: string;
+  to: string;
+}
+const ANYTHING: Choice = { scope: "any", books: [], from: "", to: "" };
+const selectionOf = ({ scope, books, from, to }: Choice): Selection => ({
+  bookless: scope === "none",
+  books: scope === "books" ? books.map((book) => book.id) : [],
+  period: scope === "period" ? { from, to } : null,
+});
+
+/** What stays on screen when another prompt or book is drawn. */
+interface Keep {
+  book?: string;
+  prompt?: string;
+  not?: string;
+}
+
+/** A prompt at once, beside the book it is about. Either can be drawn again, and Custom narrows the choice. */
+export function NewPrompt() {
+  const [choice, setChoice] = useKept<Choice>("prompts:choice", ANYTHING);
+  /** What the form under Custom holds. It counts only once it is complete. */
+  const [custom, setCustom] = useState(choice);
+  const [customizing, setCustomizing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  // Never kept after leaving the page, because its Quote could be moved to Trash meanwhile.
+  const [offer, setOffer] = useState<OfferPage | null>(null);
+  /** The prompt on screen when it was saved. The next one starts unsaved, however late the answer comes. */
+  const [kept, setKept] = useState<Prompt | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** The prompt just set aside, while that can be undone. */
+  const [aside, setAside] = useState<string | null>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const latest = useRef(0);
+
+  const draw = useCallback(async (from: Choice, keep: Keep = {}) => {
+    const turn = ++latest.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await api<OfferPage>("POST", "/prompts/next", { selection: selectionOf(from), ...keep });
+      if (turn !== latest.current) return;
+      setOffer(next);
+    } catch (reason) {
+      if (turn === latest.current) setError(messageOf(reason));
+    }
+    if (turn === latest.current) setBusy(false);
+  }, []);
+  const first = useRef(choice);
+  useEffect(() => {
+    // After this render, so the page and its place for the prompt come first. Leaving at once asks for nothing.
+    const soon = setTimeout(() => void draw(first.current));
+    return () => clearTimeout(soon);
+  }, [draw]);
+
+  const again = (keep: Keep) => {
+    setNotice(null);
+    setAside(null);
+    void draw(choice, keep);
+  };
+  const choose = (next: Choice, keep: Keep = {}) => {
+    setChoice(next);
+    setCustom(next);
+    setNotice(null);
+    setAside(null);
+    void draw(next, keep);
+  };
+  const attempt = async (work: () => Promise<void>) => {
+    setError(null);
+    setNotice(null);
+    setAside(null);
+    try {
+      await work();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  const prompt = offer?.prompt;
+  const saved = prompt !== null && prompt !== undefined && kept === prompt;
+  const about = prompt?.books[0];
+  return (
+    <>
+      <div className="row row-between">
+        <p className="quiet">A question or a small exercise to begin with. You never need one to write.</p>
+        <Button
+          icon="adjust"
+          aria-expanded={customizing}
+          aria-controls={customizing ? "prompt-custom" : undefined}
+          onClick={() => setCustomizing(!customizing)}
+        >
+          Custom
+        </Button>
+      </div>
+      {customizing && (
+        <Custom
+          choice={custom}
+          busy={busy}
+          onPick={() => setPicking(true)}
+          onChange={setCustom}
+          onApply={choose}
+        />
+      )}
+      <BookPicker
+        title="Choose books"
+        open={picking}
+        picked={custom.scope === "books" ? custom.books : []}
+        onClose={() => setPicking(false)}
+        onPick={(books) =>
+          // The question stays when it suits the new book.
+          choose({ ...choice, scope: books.length ? "books" : "any", books }, { prompt: prompt?.key })
+        }
+      />
+      {error && <Message tone="bad">{error}</Message>}
+      {!offer && !error && (
+        <p className="quiet" role="status">
+          Finding a prompt…
+        </p>
+      )}
+      {!offer && error && (
+        <div>
+          <Button onClick={() => void draw(choice)}>Retry</Button>
+        </div>
+      )}
+      {offer && (
+        <section className="prompt-offer" aria-label="Your prompt">
+          <div className="panel stack prompt-card">
+            {/* Pressing a button for another prompt keeps the focus on it, so the new words are announced. */}
+            <div className="stack" aria-live="polite" aria-busy={busy}>
+              {prompt ? (
+                <PromptWords prompt={prompt} />
+              ) : (
+                <p>
+                  {offer.aside > 0
+                    ? "You set aside every prompt that fits this choice."
+                    : "No prompt fits this choice. Choose Custom to change it."}
+                </p>
+              )}
+              {offer.undated > 0 && (
+                <p className="small quiet">
+                  {offer.undated === 1
+                    ? "1 book without reading dates is left out."
+                    : `${offer.undated} books without reading dates are left out.`}
+                </p>
+              )}
+            </div>
+            <div className="row" ref={actions}>
+              {prompt ? (
+                <>
+                  <StartButton prompt={prompt} books={prompt.books} onError={setError} />
+                  <Button icon="random" busy={busy} onClick={() => again(about ? { book: about.id } : {})}>
+                    New prompt
+                  </Button>
+                  <span className="row prompt-tools">
+                    <Button
+                      kind="quiet"
+                      icon={saved ? "saved" : "save"}
+                      iconOnly={saved ? "Saved for later" : "Save for later"}
+                      aria-disabled={saved || undefined}
+                      onClick={() =>
+                        void attempt(async () => {
+                          await api("POST", "/prompts/saved", {
+                            key: prompt.key,
+                            noteId: prompt.quote?.noteId ?? null,
+                            books: prompt.books.map((book) => book.id),
+                          });
+                          setKept(prompt);
+                          setNotice("Saved. Find it under Saved prompts.");
+                        })
+                      }
+                    />
+                    <Button
+                      kind="quiet"
+                      icon="never"
+                      iconOnly="Do not show this again"
+                      onClick={() =>
+                        void attempt(async () => {
+                          await api("PATCH", `/prompts/${prompt.key}`, { dismissed: true });
+                          setAside(prompt.key);
+                          setNotice("That prompt will not come up again.");
+                          await draw(choice, about ? { book: about.id } : {});
+                        })
+                      }
+                    />
+                  </span>
+                </>
+              ) : (
+                offer.aside > 0 && (
+                  <Button
+                    onClick={() =>
+                      void attempt(async () => {
+                        await api("DELETE", "/prompts/aside");
+                        await draw(choice);
+                        setNotice("Every prompt can come up again.");
+                        rescueFocus(() => actions.current?.querySelector("button"));
+                      })
+                    }
+                  >
+                    Allow every prompt I set aside
+                  </Button>
+                )
+              )}
+            </div>
+            {/* Below the buttons, so none of them moves away from the pointer. */}
+            <Notice>{notice}</Notice>
+            {aside && (
+              <div>
+                <Button
+                  onClick={() =>
+                    void attempt(async () => {
+                      await api("PATCH", `/prompts/${aside}`, { dismissed: false });
+                      setNotice("It can come up again.");
+                      rescueFocus(() => actions.current?.querySelector("button"));
+                    })
+                  }
+                >
+                  Undo: allow that prompt again
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="stack-tight">
+            {offer.cards.map((book) => (
+              <BookCard key={book.id} book={book} />
+            ))}
+            {!offer.cards.length && choice.scope !== "none" && (
+              <p className="small quiet">
+                No book here yet. Books you have begun come up by themselves, and you can choose any other.
+              </p>
+            )}
+            <div className="row">
+              {about && (offer.books > 1 || choice.scope === "books") && (
+                <Button
+                  icon="random"
+                  busy={busy}
+                  onClick={() => {
+                    const keep = { prompt: prompt.key, not: about.id };
+                    // One chosen book leaves nothing to draw from, so any book may come next.
+                    if (offer.books > 1) again(keep);
+                    else choose(ANYTHING, keep);
+                  }}
+                >
+                  Random book
+                </Button>
+              )}
+              <Button icon="book" onClick={() => setPicking(true)}>
+                {about ? "Change book" : "Choose a book"}
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+/** The book a prompt is about, with its world and how the reading went. */
+function BookCard({ book }: { book: WorldBook }) {
+  const { id, title, author, cover, status, rating, world } = book;
+  return (
+    <article className="card prompt-book" aria-label={title}>
+      <span className="sky book-art">
+        <BookCover id={id} cover={cover} size="small" />
+        {world?.recipe ? (
+          <Globe recipe={world.recipe} stage={world.stage} moons={world.moons} influence={world.influence} />
+        ) : (
+          <LateGlobe bookId={id} />
+        )}
+      </span>
+      <div className="stack-tight">
+        <h2 className="serif">{title}</h2>
+        <p className="small quiet">{author || "Author not recorded"}</p>
+        <p className="row small">
+          <span className="badge">{statusLabel(status)}</span>
+          <Stars rating={rating} />
+        </p>
+        {world?.recipe && <p className="small quiet">{climateLabel(world.recipe.climate)}</p>}
+        <p>
+          <Link className="button" href={`/library/${id}`} aria-label={`View ${title}`}>
+            <Icon name="library" />
+            View book
+          </Link>
+        </p>
+      </div>
+    </article>
+  );
+}
+
+interface CustomProps {
+  choice: Choice;
+  busy: boolean;
+  onPick: () => void;
+  onChange: (choice: Choice) => void;
+  onApply: (choice: Choice) => void;
+}
+
+/** Narrow what the prompt is about. Books and the open choices apply at once, and a period once both days are set. */
+function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
+  const { scope, books, from, to } = choice;
+  return (
+    <form
+      id="prompt-custom"
+      className="panel stack"
+      aria-label="What the prompt is about"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) onApply(choice);
+      }}
+    >
+      <ChoiceGroup<Scope>
+        legend="What should it be about?"
+        name="prompt-scope"
+        value={scope}
+        onChange={(next) => {
+          const isReady = next === "any" || next === "none" || (next === "books" && books.length > 0);
+          (isReady ? onApply : onChange)({ ...choice, scope: next });
+        }}
+        options={[
+          { value: "any", label: "Any book", hint: "One you have begun, or one with a saved Quote." },
+          { value: "books", label: "Books I choose" },
+          { value: "period", label: "A reading period" },
+          { value: "none", label: "No book" },
+        ]}
+      />
+      {scope === "books" && (
+        <div className="row">
+          {books.map((book) => (
+            <span key={book.id} className="badge">
+              <bdi>{bookLabel(book)}</bdi>
+            </span>
+          ))}
+          <Button icon="plus" onClick={onPick}>
+            {books.length ? "Change books" : "Choose books"}
+          </Button>
+        </div>
+      )}
+      {scope === "period" && (
+        <fieldset className="stack-tight">
+          <legend className="small quiet">
+            A book counts by the day you finished it, or the day you started if you have not finished. Both
+            days below are included.
+          </legend>
+          <div className="row row-end">
+            <Field label="First day">
+              {(control) => (
+                <input
+                  {...control}
+                  required
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(event) => onChange({ ...choice, from: event.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Last day">
+              {(control) => (
+                <input
+                  {...control}
+                  required
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(event) => onChange({ ...choice, to: event.target.value })}
+                />
+              )}
+            </Field>
+            <Button type="submit" kind="primary">
+              Use this period
+            </Button>
+          </div>
+        </fieldset>
+      )}
+    </form>
+  );
+}
+
+function PromptWords({ prompt }: { prompt: Prompt }) {
+  return (
+    <>
+      <p>
+        <span className="badge">{prompt.form}</span>
+      </p>
+      <p className="serif prose quote-text">{prompt.text}</p>
+      {prompt.quote && (
+        <figure className="card">
+          <blockquote className="serif prose" dir="auto">
+            {prompt.quote.text}
+          </blockquote>
+          <figcaption className="small quiet">
+            <bdi>{prompt.quote.source || "Source not recorded"}</bdi>{" "}
+            <Link href={`/notes/${prompt.quote.noteId}`}>Open the Quote</Link>
+          </figcaption>
+        </figure>
+      )}
+    </>
+  );
+}
+
+interface StartProps {
+  /** Tells one Start a draft from another in a list. */
+  label?: string;
+  prompt: Prompt;
+  books: PickedBook[];
+  onError: (message: string | null) => void;
+}
+
+/** Begin an essay with no text in it. The prompt stays beside the essay. */
+function StartButton({ prompt, books, label, onError }: StartProps) {
+  const create = useCreate();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const start = async () => {
+    onError(null);
+    setBusy(true);
+    try {
+      const essay = await create<Essay>("/essays", {
+        prompt: { key: prompt.key, noteId: prompt.quote?.noteId ?? null },
+        books: books.map((book) => book.id),
+      });
+      router.push(`/essays/${essay.id}`);
+    } catch (reason) {
+      onError(messageOf(reason));
+      setBusy(false);
+    }
+  };
+  return (
+    <Button kind="primary" icon="essay" busy={busy} aria-label={label} onClick={() => void start()}>
+      Start a draft
+    </Button>
+  );
+}
+
+/** Prompts kept for later, newest first. */
+export function SavedPrompts() {
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const rest = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={rest} tabIndex={-1} className="stack focus-target">
+      {error && <Message tone="bad">{error}</Message>}
+      <Notice>{notice}</Notice>
+      <Paged<SavedPromptPage> path="/prompts/saved" what="prompts">
+        {({ prompts }, { reload }) =>
+          prompts.length ? (
+            <ul className="grid focus-target" ref={list} tabIndex={-1} aria-label="Saved prompts">
+              {prompts.map((prompt, position) => (
+                <li key={prompt.id} className="card stack-tight">
+                  <PromptWords prompt={prompt} />
+                  {prompt.books.length > 0 && (
+                    <p className="small quiet">About {prompt.books.map((book) => book.title).join(", ")}</p>
+                  )}
+                  <div className="row">
+                    <StartButton
+                      prompt={prompt}
+                      books={prompt.books}
+                      label={`Start a draft: ${prompt.text}`}
+                      onError={setError}
+                    />
+                    <Button
+                      aria-label={`Remove: ${prompt.text}`}
+                      onClick={() =>
+                        void (async () => {
+                          setError(null);
+                          try {
+                            await api("DELETE", `/prompts/saved/${prompt.id}`);
+                            await reload();
+                            setNotice("Removed. Essays that began from it are unchanged.");
+                            if (prompts.length > 1) focusRow(list.current, position);
+                            else rescueFocus(() => rest.current);
+                          } catch (reason) {
+                            setError(messageOf(reason));
+                          }
+                        })()
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty quiet">Prompts you save for later appear here.</p>
+          )
+        }
+      </Paged>
+    </div>
+  );
+}

@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { PromptsPage } from "@/features/prompts/client/prompts-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Prompts" };
-
+/** Prompts are part of My essays. Older links still lead there. */
 export default function Page() {
-  return <PromptsPage />;
+  redirect("/essays?tab=prompt");
 }

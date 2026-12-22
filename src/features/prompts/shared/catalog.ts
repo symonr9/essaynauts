@@ -28,8 +28,6 @@ export interface CatalogPrompt {
   move: Move;
   form: keyof typeof FORMS;
   needs: Needs;
-  /** Asks the writer to make something up, and says so. */
-  invented?: true;
 }
 
 const p = (
@@ -38,12 +36,11 @@ const p = (
   form: CatalogPrompt["form"],
   needs: Needs,
   text: string,
-  invented?: true,
-): CatalogPrompt => ({ key, move, form, needs, text, ...(invented && { invented }) });
+): CatalogPrompt => ({ key, move, form, needs, text });
 
 /**
  * Written by hand. No prompt claims to know what happens in a book, so each works from titles, the reader's memory or
- * the exact words shown beside it. Before adding one, hide the titles and check that its answer would not also answer a
+ * the exact words shown beside it. A prompt about a book stands beside that book, and one that compares has two. Before adding one, hide the titles and check that its answer would not also answer a
  * neighbour.
  */
 export const CATALOG: readonly CatalogPrompt[] = [
@@ -65,7 +62,6 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "exercise",
     "nothing",
     "A stranger has read only what you have read. Describe their worst habit.",
-    true,
   ),
   p(
     "last-reader",
@@ -73,7 +69,6 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "exercise",
     "nothing",
     "Write the note you would leave inside a library book for its next reader.",
-    true,
   ),
   p(
     "small-rule",
@@ -89,122 +84,126 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "judge",
     "question",
     "book",
-    "Pick a book whose title you would change. What would you call it now?",
+    "Would you change the title of this book? Say what you would call it now, and why.",
   ),
   p(
     "where-you-sat",
     "remember",
     "question",
     "book",
-    "Where were you when you read a book you still remember, and what did the place do to it?",
+    "Where were you when you read this book, and what did the place do to it?",
   ),
-  p("skipped", "notice", "question", "book", "Return to a page you read quickly. What do you notice now?"),
+  p(
+    "skipped",
+    "notice",
+    "question",
+    "book",
+    "Return to a page of this book that you read quickly. What do you notice now?",
+  ),
   p(
     "to-a-friend",
     "defend",
     "exercise",
     "book",
-    "Persuade one friend to read a book you know well. Then persuade another not to.",
+    "Persuade one friend to read this book. Then persuade another not to.",
   ),
   p(
     "without-plot",
     "constrain",
     "constraint",
     "book",
-    "Describe a book you know without saying what happens in it.",
+    "Describe this book without saying what happens in it.",
   ),
   p(
     "missing-person",
     "imagine",
     "exercise",
     "book",
-    "Take someone a novel or story barely mentions. Give them one page of their own.",
-    true,
+    "Take someone this book barely mentions. Give them one page of their own.",
   ),
   p(
     "first-page-promise",
     "judge",
     "question",
     "book",
-    "Reread the first page of a book you have finished. What did it promise, and was the promise kept?",
+    "Reread the first page of this book. What did it promise, and was the promise kept?",
   ),
   p(
     "argue-with-self",
     "doubt",
     "exercise",
     "book",
-    "Write down your opinion of a book. Then answer it as someone who loved what you disliked.",
+    "Write down your opinion of this book. Then answer it as someone who loved what you disliked.",
   ),
   p(
     "ten-years",
     "imagine",
     "question",
     "book",
-    "If you reread a book in ten years, what might you find you had wrong?",
-    true,
+    "If you reread this book in ten years, what might you find you had wrong?",
   ),
   p(
     "one-object",
     "notice",
     "exercise",
     "book",
-    "Choose one object from a book and follow it from start to finish.",
+    "Choose one object from this book and follow it from start to finish.",
   ),
   p(
     "reverse-villain",
     "reverse",
     "exercise",
     "book",
-    "Take a disagreement in a book you know. Give the side you find weaker its best honest argument.",
+    "Take a disagreement in this book. Give the side you find weaker its best honest argument.",
   ),
   p(
     "cut-a-chapter",
     "arrange",
     "question",
     "book",
-    "Which part of a book would you cut, and what would be lost without it?",
+    "Which part of this book would you cut, and what would be lost without it?",
   ),
   p(
     "not-for-me",
     "judge",
     "question",
     "book",
-    "Who was a book you know written for? Say how you can tell, and whether that includes you.",
+    "Who was this book written for? Say how you can tell, and whether that includes you.",
   ),
   p(
     "weather",
     "notice",
     "constraint",
     "book",
-    "Rebuild one scene using only what can be seen, heard or touched in it.",
+    "Rebuild one scene of this book using only what can be seen, heard or touched in it.",
   ),
   p(
     "unkind-question",
     "doubt",
     "question",
     "book",
-    "What question would embarrass an author you admire? Try to answer it fairly.",
+    "What question would embarrass the author of this book? Try to answer it fairly.",
   ),
   p(
     "changed-mind",
     "remember",
     "question",
     "book",
-    "Find a page where you changed your mind about somebody. What caused it?",
+    "Find a page where this book changed your mind about somebody. What caused it?",
   ),
   p(
     "fifty-words",
     "constrain",
     "constraint",
     "book",
-    "Say what a book is about in exactly fifty words. Then say what that left out.",
+    "Say what this book is about in exactly fifty words. Then say what that left out.",
   ),
   p(
     "defend-the-dull",
     "defend",
     "exercise",
     "book",
-    "Defend a choice an author made that other readers complain about.",
+    "Defend a choice in this book that other readers complain about.",
   ),
 
   // Two or more books.
@@ -220,23 +219,21 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "arrange",
     "exercise",
     "books",
-    "Choose two books that feel far apart. Write the sentence that gets you from one to the other.",
+    "Write the sentence that gets you from one of these books to the other.",
   ),
   p(
     "swap-narrators",
     "imagine",
     "exercise",
     "books",
-    "Let the teller of one book describe the opening of another.",
-    true,
+    "Let the teller of one of these books describe the opening of the other.",
   ),
   p(
     "same-room",
     "compare",
     "exercise",
     "books",
-    "Two people from different books are stuck in a lift. What do they disagree about first?",
-    true,
+    "Two people, one from each of these books, are stuck in a lift. What do they disagree about first?",
   ),
   p(
     "doing-nothing",
@@ -264,16 +261,16 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "doubt",
     "question",
     "books",
-    "Where do two of these books seem alike, and where exactly do they part?",
+    "Where do these two books seem alike, and where exactly do they part?",
   ),
   p(
     "one-corrects",
     "reverse",
     "question",
     "books",
-    "If one of these books could correct another, which would speak up, and about what?",
+    "If one of these books could correct the other, which would speak up, and about what?",
   ),
-  p("shared-silence", "notice", "question", "books", "What do all of these books avoid talking about?"),
+  p("shared-silence", "notice", "question", "books", "What do both of these books avoid talking about?"),
 
   // The words of one saved Quote.
   p("missed-word", "notice", "question", "quote", "Which word here would you miss most if it disappeared?"),
@@ -283,7 +280,6 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "exercise",
     "quote",
     "Write the next sentence twice. In one version, the speaker means well.",
-    true,
   ),
   p(
     "before-blame",
@@ -312,7 +308,6 @@ export const CATALOG: readonly CatalogPrompt[] = [
     "question",
     "quote",
     "Who should never have heard this, and what would they do next?",
-    true,
   ),
   p("why-saved", "remember", "question", "quote", "You saved these words. What was happening that day?"),
   p(

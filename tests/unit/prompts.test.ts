@@ -1,7 +1,7 @@
 import type { Book } from "@/features/library/shared/library";
 import type { Note } from "@/features/notes/shared/notes";
 import { CATALOG, findPrompt, MOVES } from "@/features/prompts/shared/catalog";
-import type { Offer, SavedPromptPage } from "@/features/prompts/shared/prompts";
+import type { OfferPage, SavedPromptPage } from "@/features/prompts/shared/prompts";
 import { eq } from "drizzle-orm";
 import { auditEvent, book, note, owner, promptState, savedPrompt, savedPromptBook } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
@@ -26,16 +26,22 @@ const addBook = (title: string, values: object = {}): Promise<Book> =>
   );
 const addQuote = (text: string, bookId: string | null): Promise<Note> =>
   ok("POST", "/notes", { kind: "quote", text, bookId });
-const next = (selection: object = {}, again = false): Promise<Offer> =>
-  ok("POST", "/prompts/next", { selection, again });
-/** Everything on offer, in order. */
+const next = (selection: object = {}, keep: object = {}): Promise<OfferPage> =>
+  ok("POST", "/prompts/next", { selection, ...keep });
+const NEEDS_A_BOOK = CATALOG.filter((prompt) => prompt.needs !== "nothing");
+/** Enough draws to see everything on offer, whichever books come up. */
 async function all(selection: object = {}) {
-  const offers: NonNullable<Offer["prompt"]>[] = [];
-  for (;;) {
+  const offers = new Map<string, NonNullable<OfferPage["prompt"]>>();
+  const books = new Set<string>();
+  const quotes = new Set<string>();
+  for (let turn = 0; turn < 120; turn++) {
     const { prompt } = await next(selection);
-    if (!prompt) return offers;
-    offers.push(prompt);
+    if (!prompt) break;
+    offers.set(prompt.key, prompt);
+    for (const { title } of prompt.books) books.add(title);
+    if (prompt.quote) quotes.add(prompt.quote.text);
   }
+  return { prompts: [...offers.values()], books, quotes };
 }
 
 describe("PRM-04 the catalog", () => {
@@ -47,30 +53,70 @@ describe("PRM-04 the catalog", () => {
     for (const { text } of CATALOG) expect(text).toMatch(/^\S.*[.?]$/);
   });
 
-  it("varies the thinking asked for, repeats nothing and stops when it runs out", async () => {
+  it("varies the thinking asked for and repeats nothing before everything was seen", async () => {
     const one = await addBook("One");
-    const two = await addBook("Two");
+    await addBook("Two");
     await addQuote("The gate stood open. Nobody spoke.", one.id);
-    const offers = await all();
-    expect(offers).toHaveLength(CATALOG.length);
-    expect(new Set(offers.map((item) => item.key)).size).toBe(CATALOG.length);
-    const moves = offers.map((item) => findPrompt(item.key)!.move);
-    const repeated = moves.slice(0, 30).filter((move, index) => index && move === moves[index - 1]);
-    expect(repeated).toEqual([]);
-    expect(await next()).toMatchObject({ prompt: null, canRepeat: true, books: 2, quotes: 1 });
-    // A deliberate revisit begins with the ones seen longest ago.
-    const again = await next({}, true);
-    expect(offers.slice(0, CATALOG.length / 2 + 1).map((item) => item.key)).toContain(again.prompt!.key);
-    void two;
+    const keys: string[] = [];
+    while (keys.length < NEEDS_A_BOOK.length) keys.push((await next({}, { book: one.id })).prompt!.key);
+    expect(new Set(keys)).toEqual(new Set(NEEDS_A_BOOK.map((prompt) => prompt.key)));
+    const moves = keys.map((key) => findPrompt(key)!.move);
+    expect(moves.slice(0, 25).filter((move, index) => index && move === moves[index - 1])).toEqual([]);
+    // There is always another. It begins again with the ones seen longest ago.
+    const again = await next({}, { book: one.id });
+    expect(keys.slice(0, keys.length / 2 + 1)).toContain(again.prompt!.key);
   });
 
   it("never offers one that was set aside until the reader allows it", async () => {
     const { prompt } = await next();
     await ok("PATCH", `/prompts/${prompt!.key}`, { dismissed: true });
-    expect((await all()).map((item) => item.key)).not.toContain(prompt!.key);
-    const { prompt: repeat } = await next({}, true);
-    expect(repeat!.key).not.toBe(prompt!.key);
+    expect((await all()).prompts.map((item) => item.key)).not.toContain(prompt!.key);
+    expect((await next({}, { prompt: prompt!.key })).prompt!.key).not.toBe(prompt!.key);
     expect((await browse("PATCH", "/prompts/unknown", { dismissed: true })).status).toBe(404);
+    for (const { key } of CATALOG) await ok("PATCH", `/prompts/${key}`, { dismissed: true });
+    // Only those that would fit are counted. A library with no books and Quotes fits the ones that need nothing.
+    const open = CATALOG.filter(({ needs }) => needs === "nothing").length;
+    expect(await next()).toMatchObject({ prompt: null, aside: open, cards: [] });
+    const period = { from: "2020-01-01", to: "2020-12-31" };
+    expect(await next({ period })).toMatchObject({ prompt: null, aside: 0 });
+  });
+});
+
+describe("PRM-05 drawing again", () => {
+  it("keeps the book for another prompt, and the prompt for another book", async () => {
+    await addBook("One", { rating: 3.5 });
+    await addBook("Two");
+    const first = await next();
+    const shown = first.prompt!.books[0]!;
+    const kept = await next({}, { book: shown.id });
+    expect(kept.prompt!.books[0]).toEqual(shown);
+    expect(kept.prompt!.key).not.toBe(first.prompt!.key);
+    const other = await next({}, { prompt: kept.prompt!.key, not: shown.id });
+    expect(other.prompt!.key).toBe(kept.prompt!.key);
+    expect(other.prompt!.books[0]!.id).not.toBe(shown.id);
+    expect((await browse("POST", "/prompts/next", { selection: {}, prompt: "made-up" })).status).toBe(404);
+  });
+
+  it("keeps a prompt about saved words only where there are some", async () => {
+    const one = await addBook("One");
+    const two = await addBook("Two");
+    await addBook("Three");
+    await addQuote("Here.", one.id);
+    await addQuote("There.", two.id);
+    const kept = await next({}, { prompt: "missed-word", not: one.id });
+    expect(kept.prompt).toMatchObject({ key: "missed-word", quote: { text: "There." } });
+    const { prompt } = await next({ books: [one.id] }, { prompt: "doing-nothing" });
+    expect(findPrompt(prompt!.key)!.needs).not.toBe("books");
+  });
+
+  it("shows each book with its cover, status and world", async () => {
+    const one = await addBook("One", { rating: 3.5 });
+    await ok("POST", "/worlds/settle");
+    const { cards, prompt } = await next();
+    expect(prompt!.books).toEqual([{ id: one.id, title: "One", author: "A. Vale" }]);
+    expect(cards).toMatchObject([
+      { id: one.id, status: "finished", rating: 3.5, cover: null, world: { recipe: expect.any(Object) } },
+    ]);
   });
 });
 
@@ -78,11 +124,16 @@ describe("PRM-01 what a prompt may use", () => {
   it("asks only for what the selection holds", async () => {
     const needs = (offers: { key: string }[]) => new Set(offers.map((item) => findPrompt(item.key)!.needs));
     const one = await addBook("One");
-    expect(needs(await all({ books: [one.id] }))).toEqual(new Set(["nothing", "book"]));
+    expect(needs((await all({ books: [one.id] })).prompts)).toEqual(new Set(["book"]));
+    expect(needs((await all({ bookless: true })).prompts)).toEqual(new Set(["nothing"]));
+    expect(await next({ bookless: true })).toMatchObject({ books: 0, cards: [] });
+    expect(
+      (await browse("POST", "/prompts/next", { selection: { bookless: true, books: ["x"] } })).status,
+    ).toBe(400);
     const empty = openTestApp();
     const blank = browserFor(empty);
     const reply = await blank("POST", "/prompts/next", { selection: {} });
-    expect(reply.body).toMatchObject({ books: 0, quotes: 0 });
+    expect(reply.body).toMatchObject({ books: 0 });
     expect(findPrompt(reply.body.prompt.key)!.needs).toBe("nothing");
     empty.close();
   });
@@ -90,9 +141,9 @@ describe("PRM-01 what a prompt may use", () => {
   it("counts a book once the reader has saved its words, whatever its status says", async () => {
     const made: Book = await ok("POST", "/books", { title: "Unmarked", author: "" });
     await ok("POST", "/books", { title: "Waiting", author: "" });
-    expect(await next()).toMatchObject({ books: 0, quotes: 0 });
+    expect(await next()).toMatchObject({ books: 0, cards: [] });
     await addQuote("The gate stood open.", made.id);
-    expect(await next()).toMatchObject({ books: 1, quotes: 1 });
+    expect(await next()).toMatchObject({ books: 1, cards: [{ title: "Unmarked" }] });
   });
 
   it("shows words only from the chosen books", async () => {
@@ -104,11 +155,9 @@ describe("PRM-01 what a prompt may use", () => {
     const trashed = await addQuote("BINNED", one.id);
     await ok("POST", `/notes/${trashed.id}/trash`);
     const offers = await all({ books: [one.id] });
-    const shown = offers.flatMap((item) => item.quote?.text ?? []);
-    expect(new Set(shown)).toEqual(new Set(["inside"]));
-    expect(new Set(offers.flatMap((item) => item.books.map((entry) => entry.title)))).toEqual(
-      new Set(["One"]),
-    );
+    expect(offers).toMatchObject({ quotes: new Set(["inside"]), books: new Set(["One"]) });
+    // Words from no book in the library come up when the reader wants no book.
+    expect((await all({ bookless: true })).quotes).toEqual(new Set(["LOOSE"]));
   });
 
   it("counts both ends of a period and says which books have no dates", async () => {
@@ -119,11 +168,11 @@ describe("PRM-01 what a prompt may use", () => {
     // Started inside the period and finished after it.
     await addBook("Later", { startedOn: "2026-02-20", finishedOn: "2026-03-01" });
     await addBook("Undated");
-    const offer = await next({ period: { from: "2026-02-01", to: "2026-02-28" } });
-    expect(offer).toMatchObject({ books: 3, undated: 1 });
-    expect(offer.prompt!.books.map((item) => item.title)).toEqual(["Last day", "Begun", "First day"]);
+    const february = { period: { from: "2026-02-01", to: "2026-02-28" } };
+    expect(await next(february)).toMatchObject({ books: 3, undated: 1 });
+    expect((await all(february)).books).toEqual(new Set(["Last day", "Begun", "First day"]));
     const none = await next({ period: { from: "2020-01-01", to: "2020-12-31" } });
-    expect(none).toMatchObject({ books: 0, quotes: 0 });
+    expect(none).toMatchObject({ prompt: null, books: 0 });
     const wrong = { period: { from: "2026-03-01", to: "2026-02-01" } };
     expect((await browse("POST", "/prompts/next", { selection: wrong })).status).toBe(400);
   });
@@ -140,8 +189,11 @@ describe("PRM-01 what a prompt may use", () => {
       .insert(note)
       .values({ ...shared, id: "their-note", kind: "quote", revision: 1, text: "marker" })
       .run();
-    expect(await next({ books: ["theirs"] })).toMatchObject({ books: 0, quotes: 0 });
-    expect(JSON.stringify(await all())).not.toMatch(/Secret|marker/);
+    for (const keep of [{}, { book: "theirs" }]) {
+      expect(await next({ books: ["theirs"] }, keep)).toMatchObject({ prompt: null, books: 0, cards: [] });
+    }
+    expect((await next({}, { book: "theirs" })).cards).toEqual([]);
+    expect(JSON.stringify((await all()).prompts)).not.toMatch(/Secret|marker/);
     // Their saved prompts and choices stay apart, even when one reaches a book and Quote of mine.
     const mine = await addBook("Mine");
     const quote = await addQuote("My words.", mine.id);
@@ -158,7 +210,7 @@ describe("PRM-01 what a prompt may use", () => {
     expect((await browse("DELETE", "/prompts/saved/their-prompt")).status).toBe(404);
     expect(app.db.select().from(savedPrompt).all()).toHaveLength(1);
     await ok("DELETE", "/prompts/aside");
-    expect(await next({}, true)).toMatchObject({ aside: 0, prompt: { key: expect.any(String) } });
+    expect(await next()).toMatchObject({ aside: 0, prompt: { key: expect.any(String) } });
     expect(app.db.select().from(promptState).where(eq(promptState.dismissed, true)).all()).toHaveLength(
       CATALOG.length,
     );
@@ -195,9 +247,7 @@ describe("PRM-02 saving and starting", () => {
     expect(prompts[0]!.quote!.text).toHaveLength(1201);
     expect(prompts[0]!.quote!.text.endsWith("…")).toBe(true);
     // It still counts as saved, but it is too long to offer.
-    const offer = await next({ books: [one.id] });
-    expect(offer).toMatchObject({ quotes: 1 });
-    expect((await all({ books: [one.id] })).flatMap((item) => item.quote ?? [])).toEqual([]);
+    expect((await all({ books: [one.id] })).quotes).toEqual(new Set());
   });
 
   it("leaves hidden books out", async () => {
@@ -205,8 +255,8 @@ describe("PRM-02 saving and starting", () => {
     await addQuote("Hidden words.", one.id);
     await ok("POST", "/prompts/saved", { key: "rename", books: [one.id] });
     app.db.update(book).set({ hiddenAt: "2026-01-01" }).run();
-    expect(await next()).toMatchObject({ books: 0, quotes: 0 });
-    expect(await next({ books: [one.id] })).toMatchObject({ books: 0, quotes: 0 });
+    expect(await next()).toMatchObject({ books: 0, cards: [], prompt: { quote: null } });
+    expect(await next({ books: [one.id] })).toMatchObject({ prompt: null, books: 0, cards: [] });
     expect((await ok("GET", "/prompts/saved")).prompts[0].books).toEqual([]);
   });
 

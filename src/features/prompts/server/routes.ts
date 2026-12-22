@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { route } from "@/server/http/api";
-import { offerInput, saveInput } from "../shared/prompts";
+import { cardsOf } from "@/features/worlds/server/worlds";
+import { offerInput, type OfferPage, saveInput } from "../shared/prompts";
 import {
   listSavedPrompts,
   offerPrompt,
@@ -14,7 +15,10 @@ import {
 const asideInput = z.strictObject({ dismissed: z.boolean() });
 
 export const promptRoutes = [
-  route("POST /prompts/next", { input: offerInput }, ({ app, input }) => offerPrompt(app, input)),
+  route("POST /prompts/next", { input: offerInput }, async ({ app, input }): Promise<OfferPage> => {
+    const offer = await offerPrompt(app, input);
+    return { ...offer, cards: cardsOf(app, offer.prompt?.books.map(({ id }) => id) ?? []) };
+  }),
   route("PATCH /prompts/:key", { input: asideInput }, ({ app, params, input }) =>
     setAside(app, params.key!, input.dismissed),
   ),

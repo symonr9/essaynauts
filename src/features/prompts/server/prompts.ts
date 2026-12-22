@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { describePlace } from "@/features/notes/shared/notes";
 import type { Db } from "@/server/db/library";
@@ -10,7 +10,6 @@ import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { CATALOG, type CatalogPrompt, findPrompt, FORMS, type Needs } from "../shared/catalog";
 import {
-  MAX_BOOKS,
   type Offer,
   type offerInput,
   type Prompt,
@@ -36,31 +35,32 @@ const listed = { id: book.id, title: book.title, author: book.author };
  */
 const readOn = sql<string | null>`coalesce(${book.finishedOn}, ${book.startedOn})`;
 
+const hasQuote = (app: App) => sql`exists (select 1 from ${note} as saved where saved.book_id = ${book.id}
+  and saved.owner_id = ${app.ownerId}
+  and saved.kind = 'quote' and saved.trashed_at is null)`;
+
 /** The books a selection names. Hidden books never count. A book not yet begun counts when it is chosen by name or has a saved Quote. */
-function inSelection(app: App, { books, period }: Selection) {
+function inSelection(app: App, { bookless, books, period }: Selection) {
+  if (bookless) return sql`false`;
   const visible = and(eq(book.ownerId, app.ownerId), isNull(book.hiddenAt));
   if (books.length) return and(visible, inArray(book.id, books));
   if (period) return and(visible, gte(readOn, period.from), lte(readOn, period.to));
   // Readers save words from books they never marked as begun.
-  const quoted = sql`exists (select 1 from ${note} as saved where saved.book_id = ${book.id}
-    and saved.owner_id = ${app.ownerId}
-    and saved.kind = 'quote' and saved.trashed_at is null)`;
-  return and(visible, or(ne(book.status, "unread"), quoted));
+  return and(visible, or(ne(book.status, "unread"), hasQuote(app)));
 }
-
-const quotesOf = (app: App, selection: Selection) => {
-  const isChosen = selection.books.length > 0 || selection.period !== null;
-  return and(
-    eq(note.ownerId, app.ownerId),
-    eq(note.kind, "quote"),
-    isNull(note.trashedAt),
-    // With no selection, Quotes that are not from a library book count as well.
-    or(inSelection(app, selection), isChosen ? undefined : isNull(note.bookId)),
-  );
-};
 
 /** Short enough to show. The size in bytes comes first, because SQLite knows it without reading a long text. */
 const isShort = sql`octet_length(${note.text}) between 1 and ${MAX_QUOTE * 4} and length(${note.text}) <= ${MAX_QUOTE}`;
+
+/** The Quotes a prompt may show: those of its book, or those from no library book. */
+const isUsable = (app: App, bookId: string | null) =>
+  and(
+    eq(note.ownerId, app.ownerId),
+    eq(note.kind, "quote"),
+    isNull(note.trashedAt),
+    bookId ? eq(note.bookId, bookId) : isNull(note.bookId),
+    isShort,
+  );
 
 /** More than one sentence, judged by the marks that end one. */
 const hasSentences = (text: string) => (text.match(/[.!?…]["'”’)]*(?=\s+\S)/g) ?? []).length > 0;
@@ -92,7 +92,6 @@ const present = (prompt: CatalogPrompt, books: PromptBook[], quote: PromptQuote 
   key: prompt.key,
   text: prompt.text,
   form: FORMS[prompt.form],
-  invented: prompt.invented ?? false,
   books,
   quote,
 });
@@ -102,29 +101,36 @@ const shuffled = (ownerId: string, key: string) =>
   createHash("sha256").update(`${ownerId}:${key}`).digest("hex");
 
 /**
- * Choose the next prompt. New ones come first, and among those the kind of thinking asked for least recently. Only the
- * selection is read, and a prompt that needs something the selection lacks is left out.
+ * Draw a book, then a prompt about it. New prompts come first, and among those the kind of thinking asked for least
+ * recently. Seen ones return once nothing new is left. Only the selection is read, and a prompt that needs something
+ * the book lacks is left out.
  */
-export async function offerPrompt(
-  app: App,
-  { selection, again }: z.output<typeof offerInput>,
-): Promise<Offer> {
+export async function offerPrompt(app: App, input: z.output<typeof offerInput>): Promise<Offer> {
   // Only the last step writes, so a large library never holds up a save.
+  const { selection } = input;
   const chosen = inSelection(app, selection);
-  const books = app.db
-    .select(listed)
-    .from(book)
-    .where(chosen)
-    .orderBy(desc(readOn), asc(book.title), asc(book.id))
-    .limit(MAX_BOOKS)
-    .all();
-  const countBooks = (where: ReturnType<typeof and>) =>
+  const wanted = input.prompt ? known(input.prompt) : null;
+  const draw = (where: SQL | undefined, first?: SQL) =>
+    app.db
+      .select(listed)
+      .from(book)
+      .where(and(chosen, where))
+      .orderBy(...(first ? [first] : []), sql`random()`)
+      .limit(1)
+      .get();
+  // The reader's own choice of book stays. Any other draw avoids the book on screen while there is another.
+  const isOther = input.not ? sql`${book.id} = ${input.not}` : undefined;
+  const needsWords = wanted?.needs === "quote" || wanted?.needs === "sentences";
+  const about =
+    (input.book && draw(eq(book.id, input.book))) ||
+    draw(undefined, needsWords ? sql`${isOther ?? sql`false`}, not ${hasQuote(app)}` : isOther);
+  const partner = about && draw(ne(book.id, about.id));
+  const countBooks = (where: SQL | undefined) =>
     app.db
       .select({ total: sql<number>`count(*)` })
       .from(book)
       .where(where)
       .get()!.total;
-  const quoteFilter = quotesOf(app, selection);
   const isUndated = and(
     eq(book.ownerId, app.ownerId),
     isNull(book.hiddenAt),
@@ -134,25 +140,21 @@ export async function offerPrompt(
   const summary = {
     books: countBooks(chosen),
     undated: selection.period ? countBooks(isUndated) : 0,
-    quotes: app.db
-      .select({ total: sql<number>`count(*)` })
-      .from(note)
-      .leftJoin(book, eq(book.id, note.bookId))
-      .where(quoteFilter)
-      .get()!.total,
   };
+  // Chosen books or a period that hold nothing never fall back to words from outside them.
+  const isOpen = !selection.books.length && !selection.period;
   // A few Quotes are enough to choose from. Their words are read only after the draw.
-  const drawn = summary.quotes
-    ? app.db
-        .select({ id: note.id })
-        .from(note)
-        .leftJoin(book, eq(book.id, note.bookId))
-        .where(and(quoteFilter, isShort))
-        .orderBy(sql`random()`)
-        .limit(12)
-        .all()
-        .map(({ id }) => id)
-    : [];
+  const drawn =
+    about || isOpen
+      ? app.db
+          .select({ id: note.id })
+          .from(note)
+          .where(isUsable(app, about?.id ?? null))
+          .orderBy(sql`random()`)
+          .limit(12)
+          .all()
+          .map(({ id }) => id)
+      : [];
   const quotes = drawn.length
     ? app.db
         .select(quoteFields)
@@ -163,9 +165,10 @@ export async function offerPrompt(
     : [];
   const long = quotes.find(({ text }) => hasSentences(text));
   const has: Record<Needs, boolean> = {
-    nothing: true,
-    book: books.length > 0,
-    books: books.length > 1,
+    // With a book to write about, every prompt is about it.
+    nothing: !about && isOpen,
+    book: about !== undefined,
+    books: partner !== undefined,
     quote: quotes.length > 0,
     sentences: long !== undefined,
   };
@@ -192,19 +195,20 @@ export async function offerPrompt(
         (age === 0 && earlier.form === prompt.form ? 1 : 0),
       0,
     );
-  // Choosing again starts with the prompts seen longest ago.
-  const pool = unseen.length
-    ? unseen
-    : again
-      ? suitable
-          .sort((one, two) => states.get(one.key)!.turn - states.get(two.key)!.turn)
-          .slice(0, Math.max(1, Math.ceil(suitable.length / 2)))
-      : [];
+  // A prompt the reader keeps stays while it suits the new book. Going round again starts with those seen longest ago.
+  const pool =
+    wanted && suitable.includes(wanted)
+      ? [wanted]
+      : unseen.length
+        ? unseen
+        : suitable
+            .sort((one, two) => states.get(one.key)!.turn - states.get(two.key)!.turn)
+            .slice(0, Math.max(1, Math.ceil(suitable.length / 2)));
   const [next] = pool
     .map((prompt) => ({ prompt, close: closeness(prompt), order: shuffled(app.ownerId, prompt.key) }))
     .sort((one, two) => one.close - two.close || (one.order < two.order ? -1 : 1));
-  const aside = [...states.values()].filter((state) => state.dismissed).length;
-  if (!next) return { prompt: null, canRepeat: suitable.length > 0, aside, ...summary };
+  const aside = CATALOG.filter(({ key, needs }) => has[needs] && states.get(key)?.dismissed).length;
+  if (!next) return { prompt: null, aside, ...summary };
   const { prompt } = next;
   await app.write((tx) => {
     const last = tx
@@ -219,7 +223,8 @@ export async function offerPrompt(
       .run();
   });
   const quote = prompt.needs === "quote" ? quotes[0] : prompt.needs === "sentences" ? long : undefined;
-  return { prompt: present(prompt, books, asQuote(quote ?? null)), canRepeat: true, aside, ...summary };
+  const books = [about, prompt.needs === "books" ? partner : undefined].filter((item) => item !== undefined);
+  return { prompt: present(prompt, books, asQuote(quote ?? null)), aside, ...summary };
 }
 
 const known = (key: string): CatalogPrompt => {
@@ -387,7 +392,6 @@ export function listSavedPrompts(app: App, after: string | null): SavedPromptPag
         // The words stay as they were saved, even if a later version rewrites the prompt.
         text: words,
         form: prompt ? FORMS[prompt.form] : FORMS.question,
-        invented: prompt?.invented ?? false,
         books: books
           .filter((item) => item.promptId === id)
           .map(({ id: bookId, title, author }) => ({ id: bookId, title, author })),
