@@ -4,7 +4,7 @@
 
 ## Decision
 
-Give writers a visual Tiptap editor and an editable Markdown source view. Both edit one offline draft. Keep a minimal persistent toolbar, formatting near a selection and Markdown shortcuts. Focus mode hides navigation, the research sidebar and decorative surfaces. Restore the previous layout and selection on exit. Keep save failures and a keyboard exit available in focus mode.
+Give writers a visual Tiptap editor and an editable Markdown source view. Both edit one offline draft. Keep a minimal persistent toolbar, formatting near a selection and Markdown shortcuts. The toolbar works the same in both views, and its last buttons switch between **Visual**, **Markdown** and an in-place **Preview**. Focus mode hides navigation and decorative surfaces and gives the essay the full window. The sidebar starts hidden there and can be opened. Restore the previous layout and selection on exit. Keep save failures and a keyboard exit available in focus mode.
 
 Support headings, emphasis, links, nested lists, block quotations, code, tables, images and footnotes. Use portable Markdown syntax where available. Proposed baseline is [CommonMark](https://spec.commonmark.org/) with [GFM](https://github.github.com/gfm/) tables, tasks and strikethrough, plus [footnotes](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#footnotes). Footnotes are an explicit extension. Publish a tested feature matrix before promising compatibility. Keep raw HTML inert.
 
@@ -16,7 +16,15 @@ Accept formatted paste from Word and websites. Preserve supported structure, str
 
 A working version runs on synthetic essays. See the [stored format and counting rules](../phase-1/stage-1b.md#stored-format). It awaits maintainer review.
 
-Try a versioned document envelope with a single active representation per revision. In source mode autosave the exact text, including unfinished syntax. Keep the last good parse available for recovery. On switching, verify the latest revision, document structure, references and selection. A delayed parse must never replace later edits. Warn before lossy conversion. Let the writer remain in source, fix the problem or export the original. Do not maintain two independently editable copies.
+Try a versioned document envelope with a single active representation per revision. In source mode autosave the exact text, including unfinished syntax. Keep the last good parse available for recovery. On switching, verify the latest revision, document structure, references and selection. A delayed parse must never replace later edits. Do not maintain two independently editable copies.
+
+**Revised on 2026-12-21.** The first version asked before a switch that would change some syntax. The maintainer wants to switch at any time without a question. The switch now happens at once, and nothing is lost by it:
+
+- Syntax without a visual form stays in the essay as visible raw text wherever it can.
+- Going back without a change to the text returns the exact Markdown the writer typed. This lasts while the essay stays open on the page. A new title does not end it.
+- When a switch leaves something out, a notice says what, after the switch. It stays quiet when Markdown is only written in an equivalent form, such as another bullet sign. Choosing **Markdown** before typing brings the exact text back.
+
+Two things still hold a switch. Text that has not saved yet waits for its save, and an essay nested too deeply for the visual editor stays in Markdown. Both say why.
 
 Try this portable reference in a synthetic essay.
 

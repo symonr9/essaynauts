@@ -15,7 +15,8 @@ A reader rates a book, saves a passage and highlights one sentence in it. Later 
 5. **Highlights follow their words or ask.** Each highlight names the revision it was made on. When a correction makes its place unclear, it leaves search and citation until the reader confirms it.
 6. **Discoveries are earned once.** A book has one planet. The first start and first finish are recorded separately from the current status and never repeat.
 7. **Books can be hidden, not deleted.** Hiding keeps Notes, essays and discoveries, and a later import does not bring the book back. The rules for putting a book in Trash are still open.
-8. **Unsaved form text stays in the tab.** It survives moving between pages, warns before the tab closes and makes Quit wait. If the same field changed elsewhere, the form says so before replacing it.
+8. **Goodreads shelves become tags.** The reading shelves (`read`, `currently-reading`, `to-read`) set the status and are left out. Other shelves are added as the reader wrote them. A book gets tags from a file until it has 20, and a file brings its 200 most used shelves. The original publication year fills an empty **First published**. For a book that is already there, the preview names each tag and the year before anything is added. A tag or year that an applied import brought or matched, and the reader then removed, is not put back by a later one, whichever row of the file has it. A file that is older than the last one, or has no date, adds neither. So does a row with a question the reader left for later.
+9. **Unsaved form text stays in the tab.** It survives moving between pages, warns before the tab closes and makes Quit wait. If the same field changed elsewhere, the form says so before replacing it.
 
 ## Threats and checks
 
@@ -31,11 +32,12 @@ Scope covers the CSV file, the preview, the new records and the unsaved form rep
 | L6 | Disclosure. The file's contents outlast the import. | 27 | Rows cleared at the end or after seven days, overwritten pages and a truncated log | IMP-01 |
 | L7 | Disclosure. An error or address repeats private text. | 20 | Errors name a line or column. Filters stay out of page addresses. | I-01 |
 | L8 | Denial of service. A crafted file stops the application. | 24 | Limits on size, rows, shelves and repeated titles. Rows are saved in small groups. | I-01, SCALE in `imports.test.ts` |
+| L10 | Tampering. A file fills the tag list or puts back tags the reader removed. | 14 | Imports stop at 20 tags for a book, 200 shelves for a file and 60 characters for a tag. The preview names every addition, and each row is compared with everything earlier files brought to that book | IMP-01 in `imports.test.ts` |
 | L9 | Elevation. A cell or Link runs code. | 30 | Text is never treated as HTML, only web addresses open and the content policy applies | LIB-05 |
 
 ## Limits
 
-- Goodreads reviews and custom shelves are not imported. The import page says so.
+- Goodreads reviews are not imported. The import page says so.
 - Correcting a wrongly imported finish does not take back its discoveries.
 - The file's rows stay in the library for up to seven days while an import waits. They are removed when it ends.
 - Values used or turned down in an import are kept with the book, so the next file can be compared with them.

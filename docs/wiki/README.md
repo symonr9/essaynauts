@@ -12,7 +12,7 @@ Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts 
 
 ## Can I edit raw Markdown?
 
-Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the essay options menu in the header, and inserts all or part of a saved Quote in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
+Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the end of the toolbar, at any time after a save, without a question. Every formatting button works in both, a preview shows in place, and going back without a change to the text returns it exactly while the essay stays open. All or part of a saved Quote can be inserted in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
 
 ## Does looking up a word send my draft anywhere?
 
@@ -80,7 +80,7 @@ Not if the answer changes the markup. The server renders without the feature, so
 
 ### How should a feature call a service outside the app?
 
-From the server, never the page, and only when the reader asks. [Open Library search](../decisions/0059-open-library-search.md) is the pattern. `app.network` names the addresses, so a test profile reaches nothing unless a test points it at a 127.0.0.1 stand-in. Each request follows redirects by hand against an exact host list, counts decoded bytes against a limit and parses the reply with a schema before anything reaches the page. Pictures go through `cleanImage` and reach the page as `blob:` addresses, so the content security policy stays the same. Check the setting again after any wait for a turn, because the reader can turn the feature off meanwhile. A review found that gap. See LIB-21 to LIB-25 in `tests/unit/book-search.test.ts`.
+From the server, never the page, and only when the reader asks. [Open Library search](../decisions/0059-open-library-search.md) is the pattern. `app.network` names the addresses, so a test profile reaches nothing unless a test points it at a 127.0.0.1 stand-in. Each request follows redirects by hand against an exact host list, counts decoded bytes against a limit and parses the reply with a schema before anything reaches the page. Pictures go through `cleanImage` and reach the page as `blob:` addresses, so the content security policy stays the same. Check the setting again after any wait for a turn, because the reader can turn the feature off meanwhile. A review found that gap. Count how often the feature was turned off too, so a reply that started before is dropped even when it is on again. See LIB-21 to LIB-27 in `tests/unit/book-search.test.ts`.
 
 ### Can I switch between the installed app and my development build?
 

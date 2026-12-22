@@ -16,6 +16,8 @@ A writer wants a softer word for "anger", the half of a Quote that matters and a
 6. **Part of a Quote stays exact.** A whole or partial Quote can be inserted by button, keyboard or drag. All of them cite the same saved range, checked again on the server. Nothing the writer had selected is replaced.
 7. **A citation says when its Quote changed.** The essay keeps the words it cited. The sidebar shows when the saved Quote no longer matches or is gone.
 
+**Revised on 2026-12-21.** The tabs are **Properties**, **Sources**, **Dictionary** and **Challenge**, each with an icon and a word, in one row that scrolls sideways when it does not fit. Properties was **This essay** and Dictionary was **Words**. Properties opens first. It starts with the essay type and **Mark complete**, then the Fauna and Flora, the books and the linked writing.
+
 ## Threats and checks
 
 Scope covers the word lookup, the Quote scopes and dragging. Sessions and requests are covered in [0049](0049-local-session.md) and citations in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.

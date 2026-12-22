@@ -24,7 +24,7 @@ Scope covers the pasted text, the image upload, the ZIP, the tabs, the essay sto
 | E2 | Spoofing. A copied reference name claims a source it does not quote. | 18 | Exact words must match the saved Quote | ED-08 |
 | E3 | Tampering. A late save replaces newer text. | 35 | The text is captured when its page closes. Its revision decides whether it can continue. | SAVE-01, SAVE-02 in `leaving.spec.ts` |
 | E4 | Tampering. Pasted table alignment adds styles that cover the page. | 24 | Allowed values at paste and at save | ED-08 in `writing.spec.ts` and `essay-limits.test.ts` |
-| E5 | Tampering. Switching views drops text silently. | 30 | A warning lists what would change | ED-08 in `essay-limits.test.ts` |
+| E5 | Tampering. Switching views drops text silently. | 30 | Raw text is kept in view, an unchanged switch back is exact while the page is open, and a notice lists what was left out | ED-08 in `essay-limits.test.ts` and `writing-tools.spec.ts` |
 | E6 | Repudiation. Nobody can tell whether a Fauna was kept. | 12 | The deletion entry records the outcome without the essay | TRASH-02 |
 | E7 | Disclosure. A photo keeps its location. | 30 | Images rebuilt on the server, including data between scans and after the end | FILE-01 |
 | E8 | Disclosure. Deleted images or text stay on disk. | 33 | Records outlive files, overwritten pages and a truncated log | TRASH-02 |

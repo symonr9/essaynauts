@@ -11,7 +11,7 @@ A reader adds a book about a lighthouse, reads it and writes two essays on it. T
 ### Worlds
 
 1. **Code draws every picture.** A private starting value picks from hand-made parts: 18 kinds of landmark, six shapes of globe, six kinds of terrain and eight climates. No artwork is downloaded and no model is asked.
-2. **The book chooses the landmark.** The app looks for places and objects in the description, then tags, genre and title. "Lighthouse" leads to a harbor. Reflections, Notes and essays are never read for this. If nothing fits, the world says it was imagined freely. The choice is made when the world is first shown, so **Add a book** asks what the book is about.
+2. **The book chooses the landmark.** The app looks for places and objects in the description, then tags, genre and title. "Lighthouse" leads to a harbor. The same words choose the climate, the land and what changes with reading, so a desert story gets dunes and dry air. A second strong image stands far off, on the other side of the globe. Common words such as "house" count for less than vivid ones, and praise such as "bestseller" or a prize's name is left out. Reflections, Notes and essays are never read for this. If nothing fits, the world says it was imagined freely. The choice is made when the world is first shown, so **Add a book** asks what the book is about.
 3. **Reading changes the same world twice.** A bridge, lights, flowers, a thaw or a flood grows when the reader starts and again when they finish. The landmark and land stay. Moons follow the preferred edition, one for every 250 pages and six at most.
 4. **The reader can add one thing that stayed with them.** It appears in the distance, and later discoveries may take after it. Nothing already there changes. The choice is optional and made once.
 5. **A title such as "The Second Tide (Tides, #2)" names its series.** The reader can correct this on the book's page. A title with two series uses the first. A missing volume keeps an open place, and a hidden one keeps its place without its title. The works in an anthology are typed into its edition, one per line.
@@ -53,6 +53,7 @@ With 500 books and 2,500 creatures in one world, names run out long before shape
 ## Limits
 
 - The words that choose a landmark are English. Essay subject tags are not used.
+- Worlds made before 2026-12-21 keep the look they were saved with. Only new worlds follow the plot this closely.
 - The app can match a word with a second meaning. "Port" could be wine.
 - Nobody has judged the art without labels yet. [BW-22](../test-suites/05-book-worlds.md) needs human reviewers.
 - Journal searches travel in the address of a request to this device, as other searches do. The application never logs them.

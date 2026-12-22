@@ -14,7 +14,7 @@ A writer can start an essay, format it or edit its Markdown, quit, reopen it off
 | Task | State | Evidence and remaining work |
 | --- | --- | --- |
 | B01, B04 | Verified | Essays, stable routes and one reserved creature survive restarts and a forced stop. An inserted Quote keeps its source. |
-| B02, B08a | Needs human | Conversion, unfinished source, unknown formats, citations and relinking pass. Switching warns before anything is dropped. The [stored format](#stored-format) needs the maintainer's approval. |
+| B02, B08a | Needs human | Conversion, unfinished source, unknown formats, citations and relinking pass. Switching never asks, says what it left out and gives the exact text back ([0045](../decisions/0045-tiptap.md)). The [stored format](#stored-format) needs the maintainer's approval. |
 | B03, B03a | Verified | `save-queue.test.ts`, `essays.test.ts`, `writing.spec.ts` and `leaving.spec.ts` cover SAVE-01 and SAVE-02, including text that outlives its page. |
 | B03b | Verified | Recovery points, retention, damaged essays, repair and an interrupted conversion pass on synthetic copies. LOCAL-04 repeats with an essay, a citation and an image. |
 | B05, B06 | Verified | Failed saves stay open and downloadable. Leaving and Quit wait until text is safe. Home, the tray and the last tour page open a blank essay. |
