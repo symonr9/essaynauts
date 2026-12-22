@@ -28,20 +28,19 @@ A reader should be able to add a movie, TV show or video game the way they add a
 | Same as books | Ratings, notes, covers, tags, dates, reflections and essays work the same way for every medium. |
 | Same discoveries | Movies, shows and games earn planets, Flora and Fauna by the same rules as books. |
 | One entry for each TV show | Seasons and episodes are places in a quote, not separate entries. |
-| Free and open sources | The product is meant to become a paid service, so each source must allow commercial use. No Twitch account and no key for readers. |
-| Covers are optional and never paid for | Bringing one in must be easy, both when adding a work and on its details page. |
+| Free and open sources | The product is meant to become a paid service, so each source must allow commercial use. No Twitch account and no key for readers. The maintainer confirmed on 2026-12-22 to plan for these sources only. |
+| Covers come from a web search | They are optional and never paid for. Bringing one in must be easy, both when adding a work and on its details page. |
 | Reader chooses the search engine | Web image search opens outside the app. |
 
 ## What is still open
 
 | Question | Who or what settles it |
 | --- | --- |
-| Is Wikidata search good enough to pick a movie or game? | [The search trial](search-and-covers.md#trial-before-building-movie-and-game-search) before stage 3 |
-| May readers save copies of TVmaze posters? | An answer from TVmaze. Leave its posters out until then. |
+| Is Wikidata search good enough to pick a movie or game? | [The search trial](search-and-covers.md#trial-before-building-movie-and-game-search) before stage 4 |
 | May a paid service use Open Library at scale and store its covers? | An answer from Open Library before a hosted release |
-| Which columns do real Letterboxd, IMDb and Grouvee files have? | A real export of each before stage 4 |
+| Which columns do real Letterboxd, IMDb and Grouvee files have? | A real export of each before stage 5 |
 | Do cover uploads and share-alike text need changes to the terms? | A lawyer, before charging. See [Decision 0029](../decisions/0029-copyright.md). |
-| Should shows have moons for their seasons? | The maintainer, in stage 5 |
+| Should shows have moons for their seasons? | The maintainer, in stage 6 |
 
 ## How sure is this?
 

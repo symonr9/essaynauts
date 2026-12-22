@@ -1,16 +1,17 @@
 # Build plan
 
-Five stages, each a pull request that is useful by itself. Do not combine them. Line counts are estimates based on the size of the current book search and import, and include tests.
+Six stages, each a pull request that is useful by itself. Do not combine them. Line counts are estimates based on the size of the current book search and import, and include tests.
 
 | Stage | Reader gets | Estimated lines | Waits for |
 | --- | --- | ---: | --- |
 | [1](#stage-1-add-by-hand) | Movies, shows and games by hand | 1,500 to 2,500 | Maintainer approval to begin |
-| [2](#stage-2-shared-lookup-tv-search-and-covers) | TV search and the cover picker | 1,600 to 2,500 | Stage 1. Posters also wait for TVmaze. |
-| [3](#stage-3-movie-and-game-search) | Movie and game search | 1,000 to 1,500 | Stage 2 and the search trial |
-| [4](#stage-4-file-imports) | Letterboxd, IMDb and Grouvee files | 1,500 to 2,000 | Stage 1 and real files |
-| [5](#stage-5-prompts-worlds-and-ask) | Prompts, worlds and answers that name each medium | 600 to 1,000 | Stage 1 |
+| [2](#stage-2-find-a-cover) | Web search for covers, with one-press paste | 600 to 1,000 | Stage 1 |
+| [3](#stage-3-shared-lookup-and-tv-search) | TV search, and more covers to pick from for books | 1,000 to 1,500 | Stage 1 |
+| [4](#stage-4-movie-and-game-search) | Movie and game search | 1,000 to 1,500 | Stage 3 and the search trial |
+| [5](#stage-5-file-imports) | Letterboxd, IMDb and Grouvee files | 1,500 to 2,000 | Stage 1 and real files |
+| [6](#stage-6-prompts-worlds-and-ask) | Prompts, worlds and answers that name each medium | 600 to 1,000 | Stage 1 |
 
-Stages 4 and 5 do not need search. Swap them ahead of 2 and 3 if the search trial fails.
+Stages 1 and 2 already give every medium manual entry and covers without an API. Stages 5 and 6 do not need search either, so they can go ahead of 3 and 4.
 
 ## For every stage
 
@@ -44,31 +45,44 @@ Update these lists when the migration is added, or three tests fail:
 
 Done when a reader can add a movie, show and game by hand, quote each, link all three in one essay, and back up and restore them, while an existing library looks and behaves the same. Cases MED-01 to MED-06.
 
-## Stage 2. Shared lookup, TV search and covers
+## Stage 2. Find a cover
+
+This stage calls no outside service from the server.
+
+Build:
+
+- **Search the web**, **Paste cover**, drop and upload, in the add form and on the details page. Works of every medium use them, books included.
+- The search engine setting, with a custom address.
+- The option to show a work's planet when it has no cover.
+- The clipboard exception in `packaging/windows/Window.cs`.
+
+Follow [bringing a cover from the web](search-and-covers.md#bringing-a-cover-from-the-web).
+
+Done when a reader can go from no cover to a saved one in both places with the mouse or the keyboard alone. Cases MED-10 and MED-11. Try the Windows app, Firefox and Safari by hand.
+
+## Stage 3. Shared lookup and TV search
 
 Build:
 
 - The shared lookup module, in a commit with no change in behavior.
 - The TVmaze provider, with credit and a link.
-- The [cover picker](search-and-covers.md#choosing-a-cover) in the add form and on the details page. Offer several Open Library covers for a book.
-- **Search the web**, **Paste cover** and the search engine setting.
-- The clipboard exception in `packaging/windows/Window.cs`.
+- Several Open Library covers to pick from for a book, in the same picker.
 
-Done when the existing book search checks pass unedited, a show arrives with its details, and a reader can bring a cover from the web in both places. Cases MED-07 to MED-11. Try the Windows app, Firefox and Safari by hand.
+Done when the existing book search checks pass unedited, a show arrives with its details, and a reader can pick another cover for a book. Cases MED-07 and MED-09.
 
-## Stage 3. Movie and game search
+## Stage 4. Movie and game search
 
 Run the [trial](search-and-covers.md#trial-before-building-movie-and-game-search) first and record its results in Decision 0068. Then build the Wikidata provider, with a Wikipedia description fetched only for the picked result.
 
 Done when the trial titles still give the right work in the first 12 results through the built provider, and ports, expansions and remakes follow the [game rules](#games). Cases MED-08 and MED-12.
 
-## Stage 4. File imports
+## Stage 5. File imports
 
 Fix the [four faults](imports.md#fix-these-first), with Goodreads tests unedited. Then add Letterboxd, IMDb and Grouvee in that order, each with a synthetic file that copies the structure of a real one. Never commit a real export.
 
 Done when importing the same file twice changes nothing, sources do not affect one another, and Goodreads results are identical. Cases MED-13 to MED-15.
 
-## Stage 5. Prompts, worlds and Ask
+## Stage 6. Prompts, worlds and Ask
 
 Build the wording and new prompts in [records](records.md#prompts), the proposed moons for shows, the changed model instructions with their schema versions, and labels and a filter in library search.
 
@@ -109,7 +123,7 @@ Done when no screen, prompt or model instruction calls a movie a book. Case MED-
 | Risk | Sign | Response |
 | --- | --- | --- |
 | Book behavior changes by accident | An existing test needs an edit | Stop and find out why. Only the two migration lists should change. |
-| Wikidata search is poor | The trial misses its target | Skip stage 3 and keep manual entry |
+| Wikidata search is poor | The trial misses its target | Skip stage 4 and keep manual entry |
 | A provider changes its terms | A live check differs from this folder | Turn the provider off. Works keep their saved details unless the terms require removal. |
 | Wording checks spread through components | Many tests of `medium` outside `media.ts` | Move the choice into the shared module |
 | Scope grows | Episode tracking, playtime sync or streaming links | Take it to the maintainer. None of it is planned. |

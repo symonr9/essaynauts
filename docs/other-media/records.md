@@ -11,7 +11,7 @@ Proposed changes to `src/server/db/schema.ts`:
 | `book` | `medium`, text, `book`, `film`, `show` or `game`, not null, default `book` | What the work is. Existing rows become books. |
 | `book` | `facts`, text, nullable | JSON for details only one medium has. Checked by a schema for that medium. |
 | `import_batch` and `import_link` | `source`, text, not null, default `goodreads` | Which service a file came from. See [imports](imports.md). |
-| `image` or `book` | Cover source and its link | Credit and takedowns. Choose the place in stage 2. |
+| `image` or `book` | Cover source and its link | Credit and takedowns. Choose the place in stage 2, when web covers arrive. |
 
 Use the name `medium`. The library list already has a filter called `kind`, for planets and systems, and Notes have a `kind` too.
 

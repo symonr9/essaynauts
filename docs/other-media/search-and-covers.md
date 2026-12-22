@@ -1,6 +1,6 @@
 # Search and covers
 
-Readers search one free source for details, then pick a cover or bring one from the web. Adding by hand always works. [Decision 0068](../decisions/0068-media-sources.md) records the choice and its [threat model](../decisions/0068-media-sources.md#threat-model).
+Readers search a free source for details and search the web for a cover. No step needs a key or an account. Adding by hand always works. [Decision 0068](../decisions/0068-media-sources.md) records the choice and its [threat model](../decisions/0068-media-sources.md#threat-model).
 
 ## Where details come from
 
@@ -12,6 +12,21 @@ Readers search one free source for details, then pick a cover or bring one from 
 | Movie and game | [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content) | The opening paragraph, as the description | CC BY-SA with a link back |
 
 Read the live terms first and note the date in Decision 0068.
+
+### What each source can fill in
+
+| Detail | TV show | Movie | Game |
+| --- | --- | --- | --- |
+| Title and year | TVmaze | Wikidata | Wikidata |
+| Creator | TVmaze crew, when listed | Director, Wikidata | Developer, Wikidata |
+| Description | TVmaze summary | Wikipedia opening | Wikipedia opening |
+| Genre | TVmaze | Wikidata | Wikidata |
+| Length | Seasons, episodes and runtime, TVmaze | Runtime, Wikidata | None. The reader types hours. |
+| Medium details | Network and status, TVmaze | Cast, country and language, Wikidata | Platforms, publisher and modes, Wikidata |
+| Series | None | Wikidata | Wikidata |
+| Cover | Web search | Web search | Web search |
+
+Wikidata is uneven for lesser-known works, so expect gaps and leave them empty. The TVmaze fields come from a published type package. The Wikidata fields are expected and need checking in the trial.
 
 ### Sources that were ruled out
 
@@ -48,7 +63,7 @@ interface Provider {
 
 - Add each address to `Network` in `src/server/platform/network.ts`. The test profile uses a local stand-in, as it does now.
 - Keep a separate queue and offered list for each provider, so a slow one cannot block another.
-- Turn a provider off from its own setting, or one setting for all lookups. `forgetLookups` must clear every provider.
+- Keep one setting that turns every lookup off. `forgetLookups` must clear every provider.
 - Name the source beside results and on the details page, with a link.
 - Remove markup from TVmaze summaries, which arrive as HTML.
 - Escape Wikidata search operators in what the reader typed.
@@ -78,12 +93,12 @@ Go ahead if the right work is in the first 12 results for at least 18 of each 20
 
 The same picker appears in two places:
 
-- **Add to library**, as soon as the reader picks a search result.
+- **Add to library**, below the details. Book covers load as soon as the reader picks a search result.
 - **Book details** on the work's page, behind **Change cover**.
 
 ```text
 Cover
-6 covers from Open Library
+6 covers from Open Library        (books only)
 
 [cover] [cover] [cover] [cover] [cover] [cover] [its planet]
 
@@ -94,9 +109,9 @@ Right-click a picture there, choose Copy image, then press Paste cover.
 | Medium | Covers the app can offer |
 | --- | --- |
 | Book | Covers of the work's editions from Open Library |
-| TV show | TVmaze posters, once it confirms readers may save copies. Its staff [prefer links to copies](https://www.tvmaze.com/threads/6552/using-posters-and-data-from-tvmaze-api-on-a-commercial-website). |
-| Movie | Usually none. [Most posters are not free to use](https://commons.wikimedia.org/wiki/Category:Film_posters). |
-| Game | Usually none |
+| TV show | None. TVmaze has posters, but its staff [prefer links to copies](https://www.tvmaze.com/threads/6552/using-posters-and-data-from-tvmaze-api-on-a-commercial-website). Leave them out unless it agrees. |
+| Movie | None. [Most posters are not free to use](https://commons.wikimedia.org/wiki/Category:Film_posters). |
+| Game | None |
 
 ### Behavior
 

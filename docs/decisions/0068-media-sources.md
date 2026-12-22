@@ -1,6 +1,6 @@
 # 0068. Use free sources for other media and let readers bring covers
 
-**Status** Proposed. Nothing is built. On 2026-12-22 the maintainer asked for free and open sources that suit a paid product, no Twitch account, no paid covers, and an easy way to bring in a cover with a search engine the reader chooses. The sources and the design are this record's proposal. Read the live terms before accepting it.
+**Status** Proposed. Nothing is built. On 2026-12-22 the maintainer asked for free and open sources that suit a paid product, no Twitch account, no paid covers, and an easy way to bring in a cover with a search engine the reader chooses. After comparing what other services offer, they confirmed the same day to plan for free sources only, with a web search for covers. The sources and the design are this record's proposal. Read the live terms before accepting it.
 
 ## Context
 
@@ -13,8 +13,8 @@ Details have open sources. Covers mostly do not, because posters and game art ar
 1. **Three open sources.** Use TVmaze for TV shows, Wikidata for movies and games, and Wikipedia for their descriptions. None needs a key or an account. Credit and link each one.
 2. **Prove movie and game search first.** Run the [trial](../other-media/search-and-covers.md#trial-before-building-movie-and-game-search) before building on Wikidata.
 3. **One lookup, several providers.** Share the network limits, redirect checks and picture cleaning of book search. Each provider adds its own hosts, limits and field mapping.
-4. **Offer covers the app may use.** Books show several Open Library covers. TV posters wait for TVmaze to agree that readers may save copies.
-5. **Let readers bring the rest.** **Search the web** opens the reader's search engine in its own window. **Paste cover** saves a copied picture. Upload, drop and keyboard paste also work. The same picker appears when adding a work and on its details page.
+4. **Let readers bring covers from the web.** This is the main way to get a cover for every medium, and it needs no API. **Search the web** opens the reader's search engine in its own window. **Paste cover** saves a copied picture. Upload, drop and keyboard paste also work. The same picker appears when adding a work and on its details page.
+5. **Offer more covers for books.** The picker also shows several Open Library covers. Other media have no source the app may offer. Leave out TVmaze posters unless it agrees that readers may save copies.
 6. **No address box and no relay.** The server never fetches an address a reader types and never passes a search page through itself.
 7. **Covers stay private.** They do not appear in public essays.
 
@@ -26,6 +26,7 @@ Details have open sources. Covers mostly do not, because posters and game art ar
 | --- | --- |
 | TMDB or OMDb | Commercial use needs an agreement or is not allowed. |
 | IGDB | Needs a Twitch account, and commercial use needs a partnership. |
+| The richer free tiers for a local-only version | A library that moves to a hosted service would carry data the service may not use. |
 | A paid image search or poster licence | The maintainer declined to pay for covers. |
 | A search page in a frame | Google blocks it, and the app could not see which picture was picked. |
 | A box for an image address | Lets a reader send the server to any address, including private ones. |
@@ -37,7 +38,7 @@ Movies and games will often start without a cover. Copying and pasting takes a f
 
 ## Threat model
 
-New boundaries: the local server to TVmaze, Wikidata and Wikipedia, and the reader's clipboard to the app. The threats in [0059](0059-open-library-search.md#threat-model) apply to each provider. This is a design review. Repeat STRIDE against the code in stages 2 to 4.
+New boundaries: the local server to TVmaze, Wikidata and Wikipedia, and the reader's clipboard to the app. The threats in [0059](0059-open-library-search.md#threat-model) apply to each provider. This is a design review. Repeat STRIDE against the code in stages 2 to 5.
 
 | ID | Type | Threat | Planned control | Planned check |
 | --- | --- | --- | --- | --- |
