@@ -60,7 +60,7 @@ The search engine sees the title a reader searches for. That is part of choosing
 
 - A test page in Chromium refused to load a site with Google's kind of block in a frame, opened a side window and read a copied PNG after one press. Firefox, Safari, the Windows app and the real search sites were not tried.
 - Provider terms come from search extracts because the providers' sites could not be opened. Treat them as unconfirmed.
-- The movie and game trial is [not scored yet](../other-media/search-and-covers.md#the-search-trial).
+- [The search trial](../other-media/search-and-covers.md#the-search-trial) found 17 of 20 movies and 19 of 20 games by title alone. The threshold was 18, so movies missed it by one. The year brought every miss to the top.
 - TVmaze and Open Library answered real searches through the built code. Shows arrived with creators, seasons and network. *Dune* offered 47 covers.
 - MED-07 to MED-12 in [the library suite](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is open.
 

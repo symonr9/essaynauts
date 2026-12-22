@@ -280,3 +280,37 @@ test("MED-01 and UI-03: the new screens fit 320 pixels and work by keyboard", as
     await expectNoSpill(page);
   }
 });
+
+test("MED-08: a long list of movies suggests adding the year, and a short one does not", async ({
+  page,
+  server,
+}) => {
+  const works = Array.from({ length: 12 }, (_, at) => ({
+    key: `wikidata:Q${at + 1}`,
+    title: `Tidewrack ${at + 1}`,
+    authors: ["Ada Vale"],
+    year: 1990 + at,
+    pages: null,
+    coverId: null,
+    editions: null,
+    inLibrary: null,
+  }));
+  await page.route(/\/lookup\/books\?/, (route) => {
+    const isNamed = new URL(route.request().url()).searchParams.get("q") === "tidewrack 1990";
+    return route.fulfill({
+      json: isNamed
+        ? { total: 1, results: works.slice(0, 1), next: null }
+        : { total: 40, results: works, next: 2 },
+    });
+  });
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page, "Movie");
+  const box = dialog.getByRole("searchbox");
+  await box.fill("tidewrack");
+  await box.press("Enter");
+  const status = dialog.getByRole("status").filter({ hasText: "Showing" });
+  await expect(status).toHaveText("Showing 12 of 40 movies. Add the year to find the right movie sooner.");
+  await box.fill("tidewrack 1990");
+  await box.press("Enter");
+  await expect(dialog.getByRole("status").getByText("1 movie found.")).toBeVisible();
+});

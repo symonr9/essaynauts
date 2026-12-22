@@ -48,7 +48,7 @@ These cases belong to the [movies, TV shows and games design](../other-media/REA
 
 - **MED-01 and MED-06** — No browser check adds dates and a reflection to another medium, or finishes one essay about a novel, a film and a game.
 - **MED-07** — No test covers an oversized reply or a missing network from TVmaze. The shared limits are tested with Open Library in LIB-20 to LIB-27.
-- **MED-08** — Search was tried live and with recorded replies. The recordings are not in the repository, so the count is not repeated by a test.
+- **MED-08** — Search was tried live and with recorded replies. It found 17 of 20 movies by title alone, one short of the threshold, and 19 of 20 games. The year brought every miss to the top. The recordings are not in the repository, so no test repeats the count.
 - **MED-10** — A drop is not checked in the add form. Firefox, Safari and the Windows app need a person.
 - **MED-11** — No check opens a search engine. A person needs to open each built-in address.
 - **MED-12** — A remake and a remaster are tested. A port, an expansion and a bundle are not.

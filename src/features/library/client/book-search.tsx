@@ -204,6 +204,9 @@ function summary(
 ): string {
   const { noun, plural } = wordsFor(medium);
   if (!results.length) return `No ${plural} match. Try fewer words, or add the ${noun} by hand.`;
-  if (next !== null) return `Showing ${results.length} of ${count.format(total)} ${plural}.`;
+  // Wikidata lists longer titles before a short one, and the year brings the right work to the top.
+  const hint =
+    medium === "film" || medium === "game" ? ` Add the year to find the right ${noun} sooner.` : "";
+  if (next !== null) return `Showing ${results.length} of ${count.format(total)} ${plural}.${hint}`;
   return results.length === 1 ? `1 ${noun} found.` : `${results.length} ${plural} found.`;
 }

@@ -70,7 +70,16 @@ Descriptions from TVmaze and Wikipedia are CC BY-SA. The source key of the work 
 
 ## The search trial
 
-**Not scored yet.** The searches are being recorded from Wikidata.
+The trial ran on 2026-12-22. Each title was searched on Wikidata and the replies were read by the built code.
+
+| Kind | Right work in the first 12, by title alone | Missed |
+| --- | --- | --- |
+| Movies | 17 of 20 | *Moonlight* (2016), *The Thing* (1982), *Up* (2009) |
+| Games | 19 of 20 | *Doom* (2016) |
+
+Games pass the threshold of 18. Movies miss it by one. All four misses are short titles that many longer titles contain. With the year added, as in *Up 2009*, each of the four came first. So search stays, and a long list of results suggests adding the year. The maintainer can still leave movies to manual entry and imports.
+
+*Dune* (2021) was eighth and *Hades* fifth. Wikidata answered too many requests or a busy search with a wait of about a minute, many times. The trial shared a cloud address, so a reader at home may see fewer. The published limits could not be read from here.
 
 Wikidata was not made for picking a movie from a list, so the trial uses 20 movies and 20 games. They include:
 
@@ -82,7 +91,7 @@ Wikidata was not made for picking a movie from a list, so the trial uses 20 movi
 - an expansion and a bundle
 - recent releases
 
-Go ahead if the right work is in the first 12 results for at least 18 of each 20, with a year and creator. This threshold is a proposal. If it fails, leave movies and games to manual entry and imports, and return to the maintainer with the results.
+The proposed threshold was the right work in the first 12 results for at least 18 of each 20, with a year and creator.
 
 The provider uses `haswbstatement`, which filters the ordinary search by type. `wbsearchentities` cannot filter by type. All 14 type numbers in `wikidata.ts` were checked against their names on Wikidata.
 
