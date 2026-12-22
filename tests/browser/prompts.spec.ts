@@ -83,7 +83,15 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
   await page.getByRole("button", { name: "Random book" }).click();
   await expect(first).not.toHaveText(title!);
 
-  const kept = await prompt(page).locator(".quote-text").textContent();
+  // A question that compares two books cannot stay with one, so begin from a question about one.
+  const text = prompt(page).locator(".quote-text");
+  for (let turn = 0; turn < 30 && (await prompt(page).getByRole("article").count()) > 1; turn++) {
+    const before = await text.textContent();
+    await page.getByRole("button", { name: "New prompt" }).click();
+    await expect(text).not.toHaveText(before!);
+  }
+  await expect(prompt(page).getByRole("article")).toHaveCount(1);
+  const kept = await text.textContent();
   await page.getByRole("button", { name: "Change book" }).click();
   const box = page.getByRole("dialog", { name: "Choose books" });
   await box.getByRole("checkbox", { name: new RegExp(title!) }).check();
