@@ -212,12 +212,14 @@ interface EssayQuery {
   search?: string;
   tagId?: string | null;
   sort?: EssaySort;
+  down?: boolean;
 }
 
 export function listEssays(app: App, query: EssayQuery): EssayPage {
   const { view, search, tagId } = query;
-  const down = query.sort !== "title";
-  const by = down ? sql`${essay.modifiedAt}` : sql`fold(${essay.title})`;
+  const byTitle = query.sort === "title";
+  const down = query.down ?? !byTitle;
+  const by = byTitle ? sql`fold(${essay.title})` : sql`${essay.modifiedAt}`;
   const inView = {
     active: and(isNull(essay.trashedAt), isNull(essay.archivedAt)),
     archive: and(isNull(essay.trashedAt), isNotNull(essay.archivedAt)),

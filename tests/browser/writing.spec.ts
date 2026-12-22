@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, openReady, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { essayOption, writeIn } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -91,24 +91,27 @@ test("SAVE-02: a second tab reads until it takes over", async ({ server, page, c
   await expect(page.getByText("Another tab is writing")).toBeVisible();
 });
 
-test("ED-08: unfinished Markdown survives, warns before switching and converts when fixed", async ({
+test("ED-08: unfinished Markdown survives, switches both ways unchanged and converts when fixed", async ({
   server,
   page,
 }) => {
   await openReady(server, page, "/essays/new");
   await startEssay(page, "Source");
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("- one\n  - two\n\nWaiting.[^gate]");
   await saved(page);
   await page.reload();
   await expect(source).toHaveValue("- one\n  - two\n\nWaiting.[^gate]");
-  await essayOption(page, "Edit visually");
-  await expect(page.getByRole("dialog")).toContainText("Footnote gate has no text yet");
-  await page.getByRole("button", { name: "Stay here" }).click();
+  await writeIn(page, "Visual");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(body(page)).toContainText("Waiting.");
+  await saved(page);
+  await writeIn(page, "Markdown");
+  await expect(source).toHaveValue("- one\n  - two\n\nWaiting.[^gate]");
   await source.fill("- one\n  - two\n\nWaiting.[^gate]\n\n[^gate]: Who waits?");
   await saved(page);
-  await essayOption(page, "Edit visually");
+  await writeIn(page, "Visual");
   await expect(body(page).getByRole("listitem").filter({ hasText: "two" }).last()).toBeVisible();
   await expect(body(page).locator("sup")).toHaveText("[gate]");
   await saved(page);
@@ -126,7 +129,7 @@ test("ED-06 and ED-05: each essay keeps its sidebar, type and target", async ({ 
   await page.getByRole("radio", { name: /Book review/ }).check();
   await page.getByRole("checkbox", { name: /Mini-essay/ }).check();
   await page.getByRole("button", { name: "Start writing" }).click();
-  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.getByRole("tab", { name: "Properties" }).click();
   await expect(page.getByLabel("Essay type")).toHaveValue("review");
   await page.getByRole("button", { name: "Expand to essay" }).click();
   await expect(page.getByRole("button", { name: "Set a 500-word target" })).toBeVisible();
@@ -142,10 +145,10 @@ test("TRASH-01: an essay goes to Trash, returns and is deleted only after a choi
   await openReady(server, page, "/essays/new");
   await startEssay(page, "Kept");
   await page.evaluate(() => navigator.clipboard?.writeText("").catch(() => {}));
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   await page.getByLabel("Essay text in Markdown").fill("gate ".repeat(500));
   await saved(page);
-  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.getByRole("tab", { name: "Properties" }).click();
   await page.getByRole("button", { name: "Unlock Fauna" }).click();
   await expect(page.getByText("Fauna unlocked")).toBeVisible();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
@@ -208,10 +211,10 @@ test("ED-01: a table can be added to a reopened essay that ends with a footnote"
   page.on("pageerror", (error) => errors.push(error.message));
   await openReady(server, page, "/essays/new");
   await startEssay(page, "Ends with a note");
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   await page.getByLabel("Essay text in Markdown").fill("Waiting.[^1]\n\n[^1]: Who waits?");
   await saved(page);
-  await essayOption(page, "Edit visually");
+  await writeIn(page, "Visual");
   await expect(body(page).locator("aside")).toHaveText("Who waits?");
   await saved(page);
   await page.reload();

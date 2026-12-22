@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { essayOption, writeIn } from "./support/essay";
 
 /** The steps and expected words come from docs/phase-1/examples.md, written before the application. */
 const region = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
@@ -105,6 +105,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.keyboard.type("Leaving the gate open proves trust.");
     await page.keyboard.press("Enter");
     const side = page.getByRole("complementary", { name: "Writing sidebar" });
+    await side.getByRole("tab", { name: "Sources" }).click();
     await side
       .getByRole("button", { name: /^Insert Quote/ })
       .first()
@@ -144,11 +145,11 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await openBook();
     await page.getByRole("link", { name: "Start an essay" }).click();
     const side = page.getByRole("complementary", { name: "Writing sidebar" });
-    await essayOption(page, "Edit Markdown");
+    await writeIn(page, "Markdown");
     const source = page.getByLabel("Essay text in Markdown");
     await source.fill("gate ".repeat(499));
     await saved(page);
-    await side.getByRole("tab", { name: "This essay" }).click();
+    await side.getByRole("tab", { name: "Properties" }).click();
     await expect(side.getByRole("button", { name: "Unlock Fauna" })).toBeDisabled();
     await expect(side.locator(".essay-creature")).toContainText("Hiding nearby.");
     await source.fill("gate ".repeat(500));
@@ -180,7 +181,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.goto(server.url + essay);
     // The header names the essay's creature.
     const named = new RegExp(`Fauna: ${creature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-    await expect(page.getByRole("button", { name: /^Open This essay\. Books: / })).toHaveAccessibleName(
+    await expect(page.getByRole("button", { name: /^Open Properties\. Books: / })).toHaveAccessibleName(
       named,
     );
     await page.goto(`${server.url}/journal`);

@@ -5,13 +5,14 @@ import { asDoc, fromSource, switchMode, toMarkdown } from "@/features/essays/sha
 
 const source = (content: string) => ({ v: 1, mode: "source", content }) as const;
 
-describe("ED-08 nothing disappears without a warning", () => {
+describe("ED-08 nothing disappears without a word", () => {
   it.each([
     ["an unused link address", "Text.\n\n[later]: https://example.test"],
     ["a repeated link address", "[a]\n\n[a]: https://one.test\n[a]: https://two.test"],
     ["table cells beyond the header", "| A |\n| --- |\n| one | two |"],
-  ])("warns about %s", (_, text) => {
-    expect(switchMode(source(text)).issues).not.toEqual([]);
+    ["a list that mixes tasks with others", "- [ ] a\n- b"],
+  ])("reports %s", (_, text) => {
+    expect(switchMode(source(text)).issues.map(({ kind }) => kind)).toEqual(["removed"]);
   });
 
   it("uses a link address written inside a quotation", () => {

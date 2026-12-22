@@ -110,7 +110,7 @@ describe("ED-03 and ED-08 conversion", () => {
       ],
     });
     const result = switchMode({ v: 1, mode: "visual", content: merged });
-    expect(result.issues).toHaveLength(1);
+    expect(result.issues.map(({ kind }) => kind)).toEqual(["removed"]);
     expect(result.document.content).toContain("wide");
     const mixed = switchMode({ v: 1, mode: "source", content: "- [ ] a\n- b" });
     expect(mixed.issues[0]!.message).toContain("task");

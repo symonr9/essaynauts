@@ -6,10 +6,10 @@ import { Selection, TextSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent as KeyPress, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, apiBeacon, ApiError, messageOf } from "@/ui/api";
-import { Button, Dialog, Message } from "@/ui/controls";
+import { Button, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { guardLeaving } from "@/ui/leave-guard";
 import { Loaded } from "@/ui/loaded";
@@ -30,7 +30,8 @@ import { displayTitle, type Essay, type Presence, type SaveInput } from "../shar
 import type { QuoteItem } from "@/features/notes/shared/notes";
 import { headingsOf, type Section } from "../shared/outlines";
 import { OutlinePreview, SaveOutline } from "./outlines";
-import { asDoc, quotationPoint, type Switched, switchMode, toMarkdown } from "../shared/markdown";
+import { asDoc, quotationPoint, switchMode, toMarkdown } from "../shared/markdown";
+import { continueLine, type InlineMark, setBlock, type TextEdit, toggleMark } from "../shared/markdown-edit";
 import type { Start } from "@/features/connections/client/reflections";
 import { nextChallenge } from "@/features/connections/shared/challenges";
 import { asClaim } from "@/features/connections/shared/connections";
@@ -53,7 +54,7 @@ import { droppedQuote, isQuoteDrag } from "./quote-drag";
 import { type EssayText, MAX_WORD, type TextPlace } from "./word-tools";
 import { attachImage, copyEssay, downloadAs, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
-import { EditorToolbar } from "./toolbar";
+import { EditorToolbar, ReadingBar, ViewSwitch } from "./toolbar";
 
 /** Shown while the server waits for every tab to save. */
 const PAUSED = "Essaynauts is closing or restoring a backup. You can write again when it is back.";
@@ -220,16 +221,22 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     (quotes: QuoteItem[]) => (reviewed ? findLooseReferences(reviewed.doc, reviewed.citations, quotes) : []),
     [reviewed],
   );
-  const [switching, setSwitching] = useState<Switched | null>(null);
+  /** The text exactly as it was before the last switch. Switching back without an edit returns to it. */
+  const origin = useRef<{ before: EssayDocument; edits: number } | null>(null);
+  const edits = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
   const { data: worlds, busy: isArtBusy } = useEssayWorlds(
     essay.id,
     JSON.stringify([essay.unlocked, essay.state, essay.books.map((book) => book.id)]),
   );
+  /** Markdown is shown as it will read, in the same place. */
   const [preview, setPreview] = useState(false);
   /** The headings to choose from while saving an outline. */
   const [outlining, setOutlining] = useState<{ title: string; sections: Section[] } | null>(null);
   const [focus, setFocus] = useState(false);
+  /** Focus begins without the sidebar. Opening it there is for now, and the saved choice stays as it was. */
+  const [focusSidebar, setFocusSidebar] = useState(false);
+  const hasSidebar = focus ? focusSidebar : essay.sidebarOpen;
   const source = useRef<HTMLTextAreaElement>(null);
   const revision = useRef(loaded.revision);
   const converting = useRef(false);
@@ -248,7 +255,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const citing = useRef<Promise<void>>(Promise.resolve());
   /** Goes up when links change, so the sidebar looks again. */
   const [linked, setLinked] = useState(0);
-  const [tab, setTab] = useState<SidebarTab>("sources");
+  const [tab, setTab] = useState<SidebarTab>("essay");
   const [reflecting, setReflecting] = useState<Start | null>(null);
 
   /** The open text right now, including edits that React has not rendered. */
@@ -410,15 +417,20 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
 
   // Counting and checking read the whole essay, so they wait for a pause.
   const review = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const changed = useCallback(() => {
-    queue.current?.changed();
-    clearTimeout(review.current);
-    review.current = setTimeout(() => {
-      const doc = asDoc(current());
-      setWords(countWords(doc, new Set(citations.current.map((item) => item.label.toLowerCase()))));
-      setReviewed({ doc, citations: citations.current });
-    }, 500);
-  }, [current]);
+  const changed = useCallback(
+    (what?: "title") => {
+      // A new title leaves the text as it was, so an unchanged switch back stays exact.
+      if (what !== "title") edits.current++;
+      queue.current?.changed();
+      clearTimeout(review.current);
+      review.current = setTimeout(() => {
+        const doc = asDoc(current());
+        setWords(countWords(doc, new Set(citations.current.map((item) => item.label.toLowerCase()))));
+        setReviewed({ doc, citations: citations.current });
+      }, 500);
+    },
+    [current],
+  );
   useEffect(() => {
     // Reading the stored text once gives the sidebar its first result.
     setReviewed({ doc: asDoc(initial), citations: citations.current });
@@ -455,38 +467,58 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     }
   }, [document_, editor]);
 
-  const askSwitch = async () => {
+  /** Change between Visual and Markdown. Only text that cannot be shown visually at all stays where it is. */
+  const switchView = async () => {
     if (readOnly) return;
+    setNotice(null);
+    const { mode } = current();
     if (!(await queue.current!.flush())) {
       setNotice("The editor stays as it is until your text saves. Try the save again, then switch.");
       return;
     }
-    const next = switchMode(current());
-    if (next.issues.length) setSwitching(next);
-    else applySwitch(next);
-  };
-  /** A picture or Quote can arrive while the question is open, so convert the text as it is now. */
-  const switchAnyway = () => {
-    const next = switchMode(current());
-    if (next.issues.some((issue) => issue.kind === "blocked")) setSwitching(next);
-    else applySwitch(next);
-  };
-  const applySwitch = (next: Switched) => {
-    setSwitching(null);
+    const before = current();
+    // While the save ran, a second press may have switched already, or another tab may have taken over.
+    if (!mayWrite.current || before.mode !== mode) return;
+    const next = switchMode(before);
+    const blocked = next.issues.find((issue) => issue.kind === "blocked");
+    if (blocked) {
+      setNotice(blocked.message);
+      return;
+    }
+    const back = origin.current;
+    const untouched = back !== null && back.edits === edits.current && back.before.mode !== before.mode;
     caret.current = 0;
-    if (next.document.mode === "source" && editor) {
+    if (before.mode === "visual" && editor) {
       const marked = editor.state.tr.insertText(MARKER).doc.toJSON() as DocNode;
       caret.current = Math.max(0, toMarkdown(marked).indexOf(MARKER));
-    } else if (next.document.mode === "visual" && source.current) {
+    } else if (before.mode === "source" && source.current) {
       const at = source.current.selectionStart;
-      const text = source.current.value;
-      const before = switchMode({ v: 1, mode: "source", content: text.slice(0, at) }).document;
+      const start = switchMode({ v: 1, mode: "source", content: before.content.slice(0, at) }).document;
       // Count the letters before the caret, then walk the new document to the same letter.
-      if (before.mode === "visual") caret.current = -textLength(before.content);
+      if (start.mode === "visual") caret.current = -textLength(start.content);
     }
     converting.current = true;
-    show(next.document);
+    setPreview(false);
+    show(untouched ? back.before : next.document);
     changed();
+    origin.current = { before, edits: edits.current };
+    // The switch never waits for an answer. Say what it left out, so nothing goes missing without a word.
+    const removed = untouched ? [] : next.issues.filter((issue) => issue.kind === "removed");
+    if (removed.length) {
+      const said = removed.map((issue) => issue.message).join(" ");
+      setNotice(
+        `${said} Choose ${before.mode === "source" ? "Markdown" : "Visual"} before you type to have it back.`,
+      );
+    }
+  };
+  /** The preview takes the place of the Markdown, so anything that changes the text returns to it first. */
+  const toWriting = () => {
+    if (source.current?.hidden) flushSync(() => setPreview(false));
+  };
+  const choose = (view: "visual" | "markdown" | "preview") => {
+    if ((view === "visual") !== (document_.mode === "visual")) return void switchView();
+    setPreview(view === "preview");
+    if (view === "markdown") focusSoon(".essay-source:not([hidden])");
   };
   const ready = useCallback((created: Editor | null) => {
     if (created && caret.current !== null && caret.current < 0) {
@@ -508,13 +540,46 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   /** Change Markdown as typing would, so undo still works. */
   const typeInto = (start: number, end: number, text: string) => {
     const box = source.current!;
+    toWriting();
     box.focus();
     box.setSelectionRange(start, end);
+    if (!text && start === end) return;
     // Setting the value from a script empties the undo history. No newer command keeps it.
-    if (document.execCommand("insertText", false, text)) return;
+    if (document.execCommand(text ? "insertText" : "delete", false, text)) return;
     const value = box.value;
     show({ v: 1, mode: "source", content: value.slice(0, start) + text + value.slice(end) });
     changed();
+  };
+  const edit = ({ start, end, text, select }: TextEdit) => {
+    // An image can finish uploading after another tab took over.
+    if (!mayWrite.current) return;
+    typeInto(start, end, text);
+    source.current?.setSelectionRange(...select);
+  };
+  /** The keys that Markdown writers expect. The visual editor has the same ones. */
+  const onSourceKey = (event: KeyPress<HTMLTextAreaElement>) => {
+    if (readOnly || event.nativeEvent.isComposing) return;
+    const { value, selectionStart: start, selectionEnd: end } = event.currentTarget;
+    const isCommand = (event.ctrlKey || event.metaKey) && !event.getModifierState("AltGraph");
+    let change: TextEdit | null = null;
+    if (event.key === "Enter" && !event.shiftKey && !isCommand && !event.altKey && start === end) {
+      change = continueLine(value, start);
+    } else if (isCommand && event.altKey) {
+      const block = /^Digit([0-4])$/.exec(event.code)?.[1];
+      if (block) change = setBlock(value, start, end, block === "0" ? "paragraph" : `h${block}`);
+      else if (event.code === "KeyC") change = setBlock(value, start, end, "codeBlock");
+    } else if (isCommand) {
+      const marks: Record<string, InlineMark> = event.shiftKey
+        ? { s: "strike" }
+        : { b: "bold", i: "italic", e: "code" };
+      const mark = marks[event.key.toLowerCase()];
+      if (!mark) return;
+      event.preventDefault();
+      change = toggleMark(value, start, end, mark);
+    }
+    if (!change) return;
+    event.preventDefault();
+    edit(change);
   };
   /** The current view is on the page. A new one needs a moment after a switch. */
   const isOpen = () => {
@@ -635,6 +700,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       const box = source.current;
       const isSource = open.current.document.mode === "source";
       if (isSource ? !box : !editor) return null;
+      if (box?.hidden) {
+        // The preview has no places in the Markdown, so a word from it can be looked up and not replaced.
+        const seen = getSelection();
+        const isHere = seen?.anchorNode?.parentElement?.closest(".essay-paper");
+        const text = isHere ? cleanWord(seen!.toString()) : "";
+        return text ? { start: -1, end: -1, text } : null;
+      }
       // Places count positions in one paragraph, so a selection across several names no word.
       if (!isSource && !editor!.state.selection.$from.sameParent(editor!.state.selection.$to)) return null;
       let start = isSource ? box!.selectionStart : editor!.state.selection.from;
@@ -649,6 +721,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     },
     passage: () => {
       const box = source.current;
+      if (box?.hidden) {
+        const seen = getSelection();
+        const isHere = seen?.anchorNode?.parentElement?.closest(".essay-paper");
+        return isHere ? asClaim(seen!.toString()) : "";
+      }
       if (open.current.document.mode === "source") {
         return asClaim(box ? box.value.slice(box.selectionStart, box.selectionEnd) : "");
       }
@@ -683,6 +760,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     show: (place) => {
       if (!isStill(place)) return false;
       if (open.current.document.mode === "source") {
+        toWriting();
         source.current?.focus();
         source.current?.setSelectionRange(place.start, place.end);
       } else {
@@ -754,7 +832,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const retry = async () => {
     if (!(await queue.current!.flush())) return;
     setRecovered(true);
-    rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source"));
+    rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source:not([hidden])"));
   };
   const download = async () => setNotice(await downloadEssay(open.current.title, current()));
   const downloadFile = async (format: "word" | "web") =>
@@ -763,7 +841,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const openSidebar = async (next: SidebarTab, arrive?: string) => {
     setTab(next);
     try {
-      if (!essay.sidebarOpen) await setup({ sidebarOpen: true });
+      if (focus) setFocusSidebar(true);
+      else if (!essay.sidebarOpen) await setup({ sidebarOpen: true });
     } catch (error) {
       setNotice(messageOf(error));
       return;
@@ -778,6 +857,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     // A form that is already open does not take focus by itself.
     void openSidebar("challenge", '.essay-sidebar form[aria-label="New reflection"] textarea');
   };
+  const isPreview = document_.mode === "source" && preview;
+  const view = document_.mode === "visual" ? "visual" : isPreview ? "preview" : "markdown";
   /** Why this tab cannot change the text now, if it cannot. */
   const why = !writer
     ? "Another tab is writing this essay."
@@ -787,13 +868,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         ? "A newer version is opening."
         : undefined;
   const options: MenuItem[] = [
-    document_.mode === "visual"
-      ? { label: "Edit Markdown", icon: "code", onSelect: () => void askSwitch(), unavailable: why }
-      : { label: "Edit visually", icon: "essay", onSelect: () => void askSwitch(), unavailable: why },
-    ...(document_.mode === "source"
-      ? [{ label: "Preview", icon: "preview", onSelect: () => setPreview(true) } satisfies MenuItem]
-      : []),
-    { label: "Download Markdown", icon: "download", divided: true, onSelect: () => void download() },
+    { label: "Download Markdown", icon: "download", onSelect: () => void download() },
     { label: "Download for Word", icon: "download", onSelect: () => void downloadFile("word") },
     { label: "Download to print", icon: "download", onSelect: () => void downloadFile("web") },
     {
@@ -806,7 +881,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       icon: "ordered",
       onSelect: () => setOutlining({ title: open.current.title, sections: headingsOf(asDoc(current())) }),
     },
-    { label: "Essay settings", icon: "settings", divided: true, onSelect: () => void openSidebar("essay") },
+    { label: "Properties", icon: "adjust", divided: true, onSelect: () => void openSidebar("essay") },
   ];
 
   // The sidebar sits under the header, and the caret and focus stay clear of both bars.
@@ -817,11 +892,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     const root = document.documentElement;
     if (!element) return;
     const measure = () => {
-      const header = element.querySelector(".essay-header")?.getBoundingClientRect().height ?? 0;
       const stuck = getComputedStyle(element).position === "sticky";
       const height = stuck ? element.getBoundingClientRect().height : 0;
       covered = height + 16;
-      layout.current?.style.setProperty("--essay-header", `${stuck ? header : 0}px`);
+      layout.current?.style.setProperty("--essay-header", `${height}px`);
       // What scrolls into view below the bars stops clear of them. The bars' own controls never scroll the page.
       if (stuck) root.style.setProperty("--essay-bars", `${height + 8}px`);
       else root.style.removeProperty("--essay-bars");
@@ -838,7 +912,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   }, []);
 
   return (
-    <div ref={layout} className="essay-layout" data-sidebar={essay.sidebarOpen && !focus ? "" : undefined}>
+    <div ref={layout} className="essay-layout" data-sidebar={hasSidebar ? "" : undefined}>
       <div ref={bars} className="essay-bars">
         <div className="essay-header">
           <h1 className="visually-hidden">{displayTitle(title)}</h1>
@@ -852,7 +926,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             onChange={(event) => {
               setTitle(event.target.value);
               open.current.title = event.target.value;
-              changed();
+              changed("title");
             }}
           />
           {!focus && (
@@ -878,13 +952,17 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             )}
             <Button
               kind="quiet"
-              icon="focus"
+              className={focus ? "leave-focus" : undefined}
+              icon={focus ? "close" : "focus"}
               iconOnly={focus ? "Leave focus" : "Focus"}
-              onClick={() => setFocus(!focus)}
+              onClick={() => {
+                setFocusSidebar(false);
+                setFocus(!focus);
+              }}
             />
             {!focus && <HelpButton topic="writing" />}
             {!focus && <ActionMenu label="Essay options" items={options} />}
-            {!focus && essay.sidebarOpen && (
+            {hasSidebar && (
               <Button
                 className="narrow-only"
                 onClick={() =>
@@ -896,25 +974,33 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
                 Go to sidebar
               </Button>
             )}
-            {!focus && (
-              <Button
-                kind="quiet"
-                icon={essay.sidebarOpen ? "panel" : "panel-open"}
-                iconOnly={essay.sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-                aria-expanded={essay.sidebarOpen}
-                aria-controls={essay.sidebarOpen ? "essay-sidebar" : undefined}
-                onClick={() =>
-                  void setup({ sidebarOpen: !essay.sidebarOpen }).catch((error) =>
-                    setNotice(messageOf(error)),
-                  )
+            <Button
+              kind="quiet"
+              icon={hasSidebar ? "panel" : "panel-open"}
+              iconOnly={hasSidebar ? "Hide sidebar" : "Show sidebar"}
+              aria-expanded={hasSidebar}
+              aria-controls={hasSidebar ? "essay-sidebar" : undefined}
+              onClick={() => {
+                if (focus) setFocusSidebar(!focusSidebar);
+                else {
+                  setup({ sidebarOpen: !essay.sidebarOpen }).catch((error) => setNotice(messageOf(error)));
                 }
-              />
-            )}
+              }}
+            />
           </div>
         </div>
-        {editor && !readOnly && document_.mode === "visual" && (
-          <EditorToolbar editor={editor} onAttach={attach} />
-        )}
+        {readOnly
+          ? document_.mode === "source" && <ReadingBar view={view} onView={choose} unavailable={why} />
+          : (editor || document_.mode === "source") && (
+              <EditorToolbar
+                editor={document_.mode === "visual" ? editor : null}
+                source={document_.mode === "source" ? { box: source, edit } : null}
+                paused={isPreview}
+                onAttach={attach}
+              >
+                <ViewSwitch view={view} onView={choose} />
+              </EditorToolbar>
+            )}
       </div>
       <div className="stack essay-main">
         {restored && status !== "saved" && (
@@ -995,29 +1081,34 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
               onDropQuote={dropQuote}
             />
           ) : (
-            <textarea
-              ref={source}
-              className="essay-source"
-              aria-label="Essay text in Markdown"
-              dir="auto"
-              spellCheck
-              value={document_.content}
-              readOnly={readOnly}
-              onDragOver={(event) => isQuoteDrag(event.dataTransfer) && event.preventDefault()}
-              onDrop={(event) => {
-                const quote = droppedQuote(event.dataTransfer);
-                if (!quote) return;
-                event.preventDefault();
-                const box = event.currentTarget;
-                const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
-                if (at?.offsetNode === box) box.setSelectionRange(at.offset, at.offset);
-                dropQuote(quote);
-              }}
-              onChange={(event) => {
-                show({ v: 1, mode: "source", content: event.target.value });
-                changed();
-              }}
-            />
+            <>
+              {isPreview && <VisualEditor content={asDoc(document_)} readOnly preview />}
+              <textarea
+                ref={source}
+                hidden={isPreview}
+                onKeyDown={onSourceKey}
+                className="essay-source"
+                aria-label="Essay text in Markdown"
+                dir="auto"
+                spellCheck
+                value={document_.content}
+                readOnly={readOnly}
+                onDragOver={(event) => isQuoteDrag(event.dataTransfer) && event.preventDefault()}
+                onDrop={(event) => {
+                  const quote = droppedQuote(event.dataTransfer);
+                  if (!quote) return;
+                  event.preventDefault();
+                  const box = event.currentTarget;
+                  const at = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+                  if (at?.offsetNode === box) box.setSelectionRange(at.offset, at.offset);
+                  dropQuote(quote);
+                }}
+                onChange={(event) => {
+                  show({ v: 1, mode: "source", content: event.target.value });
+                  changed();
+                }}
+              />
+            </>
           )}
           <p className="small quiet essay-count">
             {words} {words === 1 ? "word" : "words"}
@@ -1038,7 +1129,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           </div>
         )}
       </div>
-      {essay.sidebarOpen && (
+      {hasSidebar && (
         <EssaySidebar
           essay={essay}
           wordCount={words}
@@ -1063,23 +1154,6 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onLate={setNotice}
         />
       )}
-      <Dialog title="Before you switch" open={switching !== null} onClose={() => setSwitching(null)}>
-        <ul className="stack-tight">
-          {switching?.issues.map((issue, index) => (
-            <li key={index}>{issue.message}</li>
-          ))}
-        </ul>
-        <p className="quiet">You can stay here and fix this, or download the text as it is now.</p>
-        <div className="row">
-          <Button kind="primary" onClick={() => setSwitching(null)}>
-            Stay here
-          </Button>
-          {!switching?.issues.some((issue) => issue.kind === "blocked") && (
-            <Button onClick={switchAnyway}>Switch anyway</Button>
-          )}
-          <Button onClick={() => void download()}>Download</Button>
-        </div>
-      </Dialog>
       <SaveOutline
         sections={outlining?.sections ?? null}
         title={outlining?.title ?? ""}
@@ -1089,9 +1163,6 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           setNotice(`Saved the outline “${name}”. Choose it under Type or outline on the Essays page.`);
         }}
       />
-      <Dialog title="Preview" open={preview} onClose={() => setPreview(false)} wide>
-        {preview && <VisualEditor content={asDoc(document_)} readOnly preview />}
-      </Dialog>
       <p className="small essay-back">
         <Link href="/essays">All essays</Link>
       </p>

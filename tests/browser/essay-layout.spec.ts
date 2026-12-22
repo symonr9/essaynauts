@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
-import { essayOption, openLinkedWriting } from "./support/essay";
+import { essayOption, openLinkedWriting, writeIn } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -18,10 +18,10 @@ const LONG = Array.from({ length: 300 }, (_, at) => `Paragraph ${at} ${"word ".r
 /** Open a new essay that is long enough to scroll, back in the visual editor. */
 async function longEssay(page: Page, title = "A long essay") {
   await page.getByLabel("Essay title").fill(title);
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   await page.getByLabel("Essay text in Markdown").fill(LONG);
   await saved(page);
-  await essayOption(page, "Edit visually");
+  await writeIn(page, "Visual");
   await expect(body(page)).toContainText("Paragraph 299");
   await saved(page);
 }
@@ -104,7 +104,7 @@ test("ED-09: the header and toolbar stay in view, and one button in one place hi
   expect(Math.abs((await box(toggle(page))).x - shown.x)).toBeLessThan(2);
 });
 
-test("ED-09: the options menu edits, previews, downloads and copies, and a read-only tab says why it cannot edit", async ({
+test("ED-09: the options menu downloads and copies, and a read-only tab says why it cannot edit", async ({
   server,
   page,
   context,
@@ -121,13 +121,12 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   await page.getByRole("button", { name: "Essay options" }).click();
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText([
-    "Edit Markdown",
     "Download Markdown",
     "Download for Word",
     "Download to print",
     "Copy text",
     "Save as outline",
-    "Essay settings",
+    "Properties",
   ]);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Essay options" })).toBeFocused();
@@ -138,15 +137,16 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   await essayOption(page, "Copy text");
   await expect(page.getByText(/^(Copied as Markdown|The browser did not allow copying)/)).toBeVisible();
 
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   await expect(page.getByLabel("Essay text in Markdown")).toHaveValue(/The gate stays open\./);
-  await essayOption(page, "Preview");
-  await expect(page.getByRole("dialog", { name: "Preview" })).toContainText("The gate stays open.");
-  await page.keyboard.press("Escape");
+  await writeIn(page, "Preview");
+  await expect(page.getByRole("textbox", { name: "Preview" })).toContainText("The gate stays open.");
+  await expect(page.getByLabel("Essay text in Markdown")).toBeHidden();
+  await writeIn(page, "Markdown");
   await saved(page);
 
-  await essayOption(page, "Essay settings");
-  await expect(sidebar(page).getByRole("tab", { name: "This essay" })).toHaveAttribute(
+  await essayOption(page, "Properties");
+  await expect(sidebar(page).getByRole("tab", { name: "Properties" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -154,14 +154,12 @@ test("ED-09: the options menu edits, previews, downloads and copies, and a read-
   // Another tab may read and download, but not switch the view of text it cannot save.
   const second = await context.newPage();
   await second.goto(page.url());
-  await expect(second.getByText("Another tab is writing")).toBeVisible();
-  await second.getByRole("button", { name: "Essay options" }).click();
-  const unavailable = second.getByRole("menuitem", { name: "Edit visually" });
+  await expect(second.locator("p", { hasText: "Another tab is writing" })).toBeVisible();
+  const unavailable = second.getByRole("group", { name: "View" }).getByRole("button", { name: "Visual" });
   await expect(unavailable).toHaveAttribute("aria-disabled", "true");
   await expect(unavailable).toHaveAccessibleDescription(/Another tab is writing/);
-  // It stays listed and still does nothing when chosen.
+  // It stays in view and still does nothing when chosen.
   await unavailable.click({ force: true });
-  await second.keyboard.press("Escape");
   await expect(second.getByLabel("Essay text in Markdown")).toBeVisible();
   const [copy] = await Promise.all([
     second.waitForEvent("download"),
@@ -189,11 +187,11 @@ test("ED-09: focus keeps the title, save status and toolbar, and a short window 
   for (const gone of [
     page.getByRole("button", { name: "Challenge my thinking", exact: true }),
     page.getByRole("button", { name: "Essay options" }),
-    toggle(page),
   ]) {
     await expect(gone).toHaveCount(0);
   }
-  await expect(sidebar(page)).toBeHidden();
+  await expect(sidebar(page)).toHaveCount(0);
+  await expect(toggle(page)).toHaveAccessibleName("Show sidebar");
   await toEnd(page);
   await expect(page.getByLabel("Essay title")).toBeInViewport();
   await expect(page.getByText("Saved", { exact: true })).toBeInViewport();
@@ -217,7 +215,7 @@ test("ED-09: focus keeps the title, save status and toolbar, and a short window 
   await expect(toolbar(page)).not.toBeInViewport();
 });
 
-test("ED-09: the header shows the essay's books and Fauna and opens This essay", async ({ server, page }) => {
+test("ED-09: the header shows the essay's books and Fauna and opens Properties", async ({ server, page }) => {
   await openReady(server, page, "/");
   const book = await call<{ id: string }>(page, "POST", "/books", {
     title: "The Slow Harbor",
@@ -225,14 +223,14 @@ test("ED-09: the header shows the essay's books and Fauna and opens This essay",
   });
   await page.goto(`${server.url}/essays/new?book=${book.id}`);
   await page.waitForURL(/essays\/(?!new)/);
-  const pill = page.getByRole("button", { name: /^Open This essay\. Books: The Slow Harbor/ });
+  const pill = page.getByRole("button", { name: /^Open Properties\. Books: The Slow Harbor/ });
   await expect(pill).toBeVisible();
   await expect(pill).toHaveAttribute("data-tip", /The Slow Harbor/);
   await expect(pill).toHaveAccessibleName(/Fauna/);
   await toggle(page).click();
   await expect(sidebar(page)).toHaveCount(0);
   await pill.click();
-  await expect(sidebar(page).getByRole("tab", { name: "This essay" })).toHaveAttribute(
+  await expect(sidebar(page).getByRole("tab", { name: "Properties" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -242,7 +240,7 @@ test("ED-09: the header shows the essay's books and Fauna and opens This essay",
   await page.goto(`${server.url}/essays/new`);
   await page.waitForURL(/essays\/(?!new)/);
   await expect(page.getByLabel("Essay title")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Open This essay/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Open Properties/ })).toHaveCount(0);
 });
 
 test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds books and linked writing", async ({
@@ -266,7 +264,7 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
 
   const side = sidebar(page);
   await toEnd(page);
-  for (const tab of ["Sources", "Words", "Challenge", "This essay"]) {
+  for (const tab of ["Sources", "Dictionary", "Challenge", "Properties"]) {
     await side.getByRole("tab", { name: tab }).click();
     await expect(side.getByRole("tab", { name: tab })).toBeInViewport();
     const here = await box(side);
@@ -274,6 +272,10 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
     expect(here.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
     expect(here.y + here.height).toBeLessThanOrEqual(800 + 1);
   }
+  const tops = await side
+    .getByRole("tab")
+    .evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().top));
+  expect([tops.length, new Set(tops).size]).toEqual([4, 1]);
   expect(
     await side.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -283,7 +285,7 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
   await expect(page.locator(".essay-main").getByText("Linked writing")).toHaveCount(0);
   await expect(page.locator(".essay-main").getByText("Books in this essay")).toHaveCount(0);
 
-  // Books and links change from This essay, and stay changed.
+  // Books and links change from Properties, and stay changed.
   await expect(side.getByRole("link", { name: "The Slow Harbor, A. Vale" })).toBeVisible();
   await side.getByRole("button", { name: /^(Add|Change) books$/ }).click();
   const picker = page.getByRole("dialog", { name: "Which books is this essay about?" });
@@ -297,12 +299,12 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
   await links.getByLabel("Look in").selectOption({ label: "Notes" });
   await links.getByRole("button", { name: "Nobody checked the rope." }).click();
   await expect(side.getByText("Linked. It shows on both.")).toBeVisible();
-  const pill = page.getByRole("button", { name: /^Open This essay\. Books: / });
+  const pill = page.getByRole("button", { name: /^Open Properties\. Books: / });
   await expect(pill).toHaveAccessibleName(/The Orchard Gate/);
   await expect(pill).toHaveAccessibleName(/The Slow Harbor/);
 
   await page.reload();
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await expect(side.getByRole("link", { name: "The Orchard Gate, A. Vale" })).toBeVisible();
   await openLinkedWriting(side);
   await expect(side.getByRole("link", { name: "Nobody checked the rope." })).toBeVisible();

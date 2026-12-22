@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { Globe, Portrait, Shadow, WorldLink } from "@/features/worlds/client/art";
-import { Residents } from "@/features/worlds/client/essay-worlds";
 import { BookCover } from "@/features/library/client/cover";
 import { type EssayWorlds, shownName } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
@@ -93,7 +92,6 @@ export function EssayBooks(props: EssayBooksProps) {
             })}
           </ul>
         )}
-        {worlds && <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />}
         {startedFrom.map((note) => (
           <p key={note.id} className="small">
             Began from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a Note"}</Link>
@@ -140,7 +138,7 @@ export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayP
         : "Fauna: hiding nearby"
       : null;
   // Say where it leads as well as what it shows.
-  const label = [`Open This essay. Books: ${books.map((book) => book.title).join(", ")}`, fauna]
+  const label = [`Open Properties. Books: ${books.map((book) => book.title).join(", ")}`, fauna]
     .filter(Boolean)
     .join(". ");
   const rest = books.length - SHOWN;

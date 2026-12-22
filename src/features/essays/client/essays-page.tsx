@@ -9,16 +9,17 @@ import { draftsUnder, forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { iconFor } from "@/app/shell/destinations";
-import { Button, Confirm, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { Button, Confirm, Dialog, Message, Notice, Tabs } from "@/ui/controls";
 import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
+import { SearchBox } from "@/ui/search-box";
 import { Icon, type IconName } from "@/ui/icon";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Loaded } from "@/ui/loaded";
 import { SLOW_LIST } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
-import { IconSwitch, type SwitchOption } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import {
@@ -40,9 +41,10 @@ const EMPTY: Record<EssayView, string> = {
   trash: "Trash is empty.",
 };
 
-const SORTS: readonly SwitchOption<EssaySort>[] = ESSAY_SORTS.map((option) => ({
+const SORTS: readonly SortOption<EssaySort>[] = ESSAY_SORTS.map((option) => ({
   ...option,
   icon: option.value === "recent" ? "clock" : "a-z",
+  first: option.value === "recent" ? "desc" : "asc",
 }));
 type Layout = "grid" | "list";
 const LAYOUTS: readonly SwitchOption<Layout>[] = [
@@ -208,11 +210,12 @@ function EssayList({ view }: { view: EssayView }) {
   const [search, setSearch] = useState(query);
   const [tagChoice, setTagChoice] = useState(tag);
   const [sort, setSort] = useKept<EssaySort>("essays:sort", "recent");
+  const [dir, setDir] = useKept<Direction>("essays:dir", "desc");
   const [layout, setLayout] = useKept<Layout>("essays:layout", "grid");
   const [after, setAfter] = useState<string[]>([]);
   const cursor = after.at(-1);
   const page = useResource<EssayPage>(
-    `/essays?view=${view}&sort=${sort}${tag ? `&tag=${tag}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
+    `/essays?view=${view}&sort=${sort}&dir=${dir}${tag ? `&tag=${tag}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`,
   );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -285,19 +288,7 @@ function EssayList({ view }: { view: EssayView }) {
       <FilterBar
         label="Find essays"
         keep={`essays:${view}`}
-        search={
-          <Field label="Search titles">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                maxLength={200}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            )}
-          </Field>
-        }
+        search={<SearchBox label="Search titles" value={search} onChange={setSearch} />}
         active={tag ? 1 : 0}
         onSubmit={() => {
           setQuery(search.trim());
@@ -317,12 +308,13 @@ function EssayList({ view }: { view: EssayView }) {
         }
         end={
           <>
-            <IconSwitch
-              label="Sort"
+            <SortSwitch
               value={sort}
+              dir={dir}
               options={SORTS}
-              onChange={(next) => {
+              onChange={(next, turned) => {
                 setSort(next);
+                setDir(turned);
                 restart();
               }}
             />

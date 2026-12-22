@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openReady, test, type TestServer } from "./support/app";
-import { essayOption } from "./support/essay";
+import { writeIn } from "./support/essay";
 
 // Text must survive an essay closing while its save is late, refused or overtaken by another tab.
 
@@ -175,10 +175,9 @@ test("SAVE-02: a reading tab cannot change the essay", async ({ server, page, co
   });
   await second.goto(page.url());
   await expect(second.getByText("Another tab is writing")).toBeVisible();
-  await second.getByRole("button", { name: "Essay options" }).click();
-  await second.getByRole("menuitem", { name: "Edit Markdown" }).click({ force: true });
-  await second.keyboard.press("Escape");
-  await second.getByRole("tab", { name: "This essay" }).click();
+  // A visual essay has no views to choose from here.
+  await expect(second.getByRole("group", { name: "View" })).toHaveCount(0);
+  await second.getByRole("tab", { name: "Properties" }).click();
   await second.getByRole("button", { name: "Set a 500-word target" }).click({ force: true });
   await second.waitForTimeout(800);
   await expect(second.getByLabel("Essay text in Markdown")).toHaveCount(0);
@@ -190,11 +189,11 @@ test("ED-07: a lost reply to Mark complete can be retried and writing continues"
   page,
 }) => {
   await openReady(server, page, "/essays/new");
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("gate ".repeat(500));
   await saved(page);
-  await page.getByRole("tab", { name: "This essay" }).click();
+  await page.getByRole("tab", { name: "Properties" }).click();
   await page.route("**/api/essays/*", async (route) => {
     if (route.request().method() !== "PUT") return route.continue();
     await route.fetch();

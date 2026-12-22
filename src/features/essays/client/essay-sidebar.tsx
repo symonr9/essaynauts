@@ -6,11 +6,12 @@ import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
-import { EssayCreature, EssayEvent } from "@/features/worlds/client/essay-worlds";
+import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/essay-worlds";
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
+import { SearchBox } from "@/ui/search-box";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useKept } from "@/ui/use-kept";
 import { useProblem } from "@/ui/use-problem";
@@ -90,10 +91,10 @@ export function EssaySidebar(props: SidebarProps) {
         value={tab}
         onChange={onTab}
         options={[
-          { value: "sources", label: "Sources" },
-          { value: "words", label: "Words" },
-          { value: "challenge", label: "Challenge" },
-          { value: "essay", label: "This essay" },
+          { value: "essay", label: "Properties", icon: "adjust" },
+          { value: "sources", label: "Sources", icon: "quote" },
+          { value: "words", label: "Dictionary", icon: "dictionary" },
+          { value: "challenge", label: "Challenge", icon: "challenge" },
         ]}
       >
         <div ref={message} tabIndex={-1} className="focus-target sidebar-notice">
@@ -222,20 +223,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
             setQuery(search);
           }}
         >
-          <Field label="Find a Quote">
-            {(control) => (
-              <input
-                {...control}
-                type="search"
-                autoComplete="off"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            )}
-          </Field>
-          <Button type="submit" icon="search">
-            Search
-          </Button>
+          <SearchBox label="Search saved Quotes" value={search} onChange={setSearch} wide />
         </form>
         <Field label="Look in">
           {(control) => (
@@ -307,7 +295,7 @@ function emptyText(query: string, scope: string): string {
   if (scope === "books") {
     return "No saved Quote comes from this essay’s books yet. Add a book to the essay, or choose All quotes.";
   }
-  if (scope === "links") return "No Quote is linked to this essay yet. Link one under This essay.";
+  if (scope === "links") return "No Quote is linked to this essay yet. Link one under Properties.";
   return "No Quote is linked to this subject yet.";
 }
 
@@ -319,6 +307,75 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
   };
   return (
     <>
+      <div className="essay-state">
+        <div className="field">
+          <label htmlFor="essay-type">Essay type</label>
+          <select
+            id="essay-type"
+            value={essay.type ?? ""}
+            disabled={readOnly}
+            onChange={(event) => void attempt(() => onChange({ type: event.target.value || null }))}
+          >
+            <option value="">No type</option>
+            {ESSAY_TYPES.map((type) => (
+              <option key={type.value} value={type.value}>
+                {type.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <section className="essay-finish" aria-label="Progress">
+          <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
+          {essay.state === "draft" ? (
+            <Button
+              kind="primary"
+              icon="complete"
+              aria-disabled={readOnly || short > 0}
+              onClick={short > 0 ? undefined : act("complete", "Marked complete.")}
+            >
+              Mark complete
+            </Button>
+          ) : (
+            <Button aria-disabled={readOnly} onClick={act("draft", "Returned to Draft.")}>
+              Return to Draft
+            </Button>
+          )}
+        </section>
+      </div>
+      {short > 0 && (essay.state === "draft" || !essay.unlocked) && (
+        <p className="small quiet">
+          {short} more {short === 1 ? "word" : "words"} to reach your minimum of {essay.minimum}. Saving and
+          downloading always work.
+        </p>
+      )}
+      <section className="card stack-tight" aria-label="Flora and Fauna">
+        {worlds ? (
+          <EssayCreature creature={worlds.creature} unlocked={essay.unlocked} busy={isArtBusy} announce />
+        ) : (
+          isArtBusy && (
+            // Keep the creature's place, so its arrival never moves something the writer is about to press.
+            <div className="essay-creature" aria-hidden="true">
+              <span className="sky">
+                <span className="art-sprite-medium" />
+              </span>
+            </div>
+          )
+        )}
+        {!essay.unlocked && (
+          <div>
+            <Button
+              aria-disabled={readOnly || short > 0}
+              onClick={
+                short > 0 ? undefined : act("unlock", "Fauna unlocked. This essay is still yours to edit.")
+              }
+            >
+              Unlock Fauna
+            </Button>
+          </div>
+        )}
+        <EssayEvent event={worlds?.event ?? null} />
+        {worlds && <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />}
+      </section>
       <EssayBooks
         essayId={essay.id}
         books={essay.books}
@@ -340,89 +397,21 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
           onLate={props.onLate}
         />
       </details>
-      <div className="field">
-        <label htmlFor="essay-type">Essay type</label>
-        <select
-          id="essay-type"
-          value={essay.type ?? ""}
-          disabled={readOnly}
-          onChange={(event) => void attempt(() => onChange({ type: event.target.value || null }))}
-        >
-          <option value="">No type</option>
-          {ESSAY_TYPES.map((type) => (
-            <option key={type.value} value={type.value}>
-              {type.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <section className="stack-tight" aria-label="Word target">
+      <section className="row row-between" aria-label="Word target">
         {essay.wordTarget ? (
           <>
-            <p>
+            <p className="small">
               Mini-essay: {wordCount} of {essay.wordTarget} words. You can keep writing past the target.
             </p>
-            <div>
-              <Button aria-disabled={readOnly} onClick={() => void attempt(() => onChange({ mini: false }))}>
-                Expand to essay
-              </Button>
-            </div>
+            <Button aria-disabled={readOnly} onClick={() => void attempt(() => onChange({ mini: false }))}>
+              Expand to essay
+            </Button>
           </>
         ) : (
-          <div>
-            <Button aria-disabled={readOnly} onClick={() => void attempt(() => onChange({ mini: true }))}>
-              Set a 500-word target
-            </Button>
-          </div>
+          <Button aria-disabled={readOnly} onClick={() => void attempt(() => onChange({ mini: true }))}>
+            Set a 500-word target
+          </Button>
         )}
-      </section>
-      <section className="stack-tight" aria-label="Progress">
-        <p>
-          <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
-        </p>
-        {worlds ? (
-          <EssayCreature creature={worlds.creature} unlocked={essay.unlocked} busy={isArtBusy} announce />
-        ) : (
-          isArtBusy && (
-            // Keep the creature's place, so its arrival never moves something the writer is about to press.
-            <div className="essay-creature" aria-hidden="true">
-              <span className="sky">
-                <span className="art-sprite-medium" />
-              </span>
-            </div>
-          )
-        )}
-        {short > 0 && (essay.state === "draft" || !essay.unlocked) && (
-          <p className="small quiet">
-            {short} more {short === 1 ? "word" : "words"} to reach your minimum of {essay.minimum}. Saving and
-            downloading always work.
-          </p>
-        )}
-        <div className="row">
-          {!essay.unlocked && (
-            <Button
-              aria-disabled={readOnly || short > 0}
-              onClick={
-                short > 0 ? undefined : act("unlock", "Fauna unlocked. This essay is still yours to edit.")
-              }
-            >
-              Unlock Fauna
-            </Button>
-          )}
-          {essay.state === "draft" ? (
-            <Button
-              aria-disabled={readOnly || short > 0}
-              onClick={short > 0 ? undefined : act("complete", "Marked complete.")}
-            >
-              Mark complete
-            </Button>
-          ) : (
-            <Button aria-disabled={readOnly} onClick={act("draft", "Returned to Draft.")}>
-              Return to Draft
-            </Button>
-          )}
-        </div>
-        <EssayEvent event={worlds?.event ?? null} />
       </section>
       <TagEditor
         kind="essays"

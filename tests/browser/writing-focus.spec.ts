@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { writeIn } from "./support/essay";
 
 // O-04: keyboard and screen reader users keep their place, and problems stay in view.
 
@@ -9,10 +9,10 @@ const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).t
 
 test("O-04: a failed save stays in view without flicker and gives focus back", async ({ server, page }) => {
   await openReady(server, page, "/essays/new");
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   await page.getByLabel("Essay text in Markdown").fill("A line.\n\n".repeat(80));
   await saved(page);
-  await essayOption(page, "Edit visually");
+  await writeIn(page, "Visual");
   await saved(page);
   await page.evaluate(() => {
     const counts = { alerts: 0, spoken: 0 };
@@ -82,13 +82,23 @@ test("O-04: list actions move focus to the next essay", async ({ server, page })
 test("O-04: the toolbar keeps one tab stop and its style menu keeps focus", async ({ server, page }) => {
   await openReady(server, page, "/essays/new");
   const toolbar = page.getByRole("toolbar", { name: "Formatting" });
-  const style = toolbar.getByLabel("Text style");
+  const style = toolbar.getByRole("button", { name: /^Text style/ });
   await body(page).click();
   await page.keyboard.type("gate");
+  await expect(style).toHaveAccessibleName("Text style: Normal text");
   await style.focus();
-  await page.keyboard.press("h");
-  await style.selectOption("h2");
+  await page.keyboard.press("Enter");
+  const styles = page.getByRole("menu", { name: "Text style" });
+  await expect(styles.getByRole("menuitemradio", { name: "Normal text" })).toBeFocused();
+  await expect(styles.getByRole("menuitemradio", { name: "Normal text" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
   await expect(style).toBeFocused();
+  await page.keyboard.press("Enter");
+  await styles.getByRole("menuitemradio", { name: "Heading 2" }).press("Enter");
+  await expect(style).toHaveAccessibleName("Text style: Heading 2");
   await expect(body(page).getByRole("heading", { level: 2 })).toHaveText("gate");
   await toolbar.getByRole("button", { name: "Bold" }).focus();
   await body(page).press("Control+End");

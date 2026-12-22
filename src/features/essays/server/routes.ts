@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { AppError } from "@/server/errors";
 import { readLimited, route } from "@/server/http/api";
+import { readDown } from "@/server/db/query";
 import { zip, type ZipEntry } from "@/server/zip";
 import { type EssayDocument, imageNames } from "../shared/document";
 import {
@@ -116,6 +117,7 @@ export const essayRoutes = [
       search: (query.get("q") ?? "").slice(0, 200),
       tagId: query.get("tag"),
       sort: query.get("sort") === "title" ? "title" : "recent",
+      down: readDown(query),
     }),
   ),
   route("POST /essays", { input: createInput }, ({ app, input }) => createEssay(app, input)),

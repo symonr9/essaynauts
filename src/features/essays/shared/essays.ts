@@ -121,7 +121,7 @@ export interface EssaySummary {
 }
 
 export const ESSAY_SORTS = [
-  { value: "recent", label: "Recently changed" },
+  { value: "recent", label: "Date changed" },
   { value: "title", label: "Title" },
 ] as const;
 export type EssaySort = (typeof ESSAY_SORTS)[number]["value"];

@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, openReady, test } from "./support/app";
-import { essayOption, openLinkedWriting } from "./support/essay";
+import { openLinkedWriting, writeIn } from "./support/essay";
 
 /** Save a Quote through the form, then open a new essay with its sidebar showing. */
 async function begin(page: Page, base: string, quote: string, chapter = "") {
@@ -47,6 +47,7 @@ test("SIDE-01: whole or selected words go in by button, keyboard or drag, and le
   const note = await begin(page, server.url, "I left the gate open all night.", "3");
   const side = sidebar(page);
   const text = textOf(page);
+  await side.getByRole("tab", { name: "Sources" }).click();
   await expect(side.getByText("A. Vale, Chapter 3")).toBeVisible();
   await side.getByRole("button", { name: /^Insert Quote/ }).click();
   await expect(text.locator("blockquote")).toHaveText(/I left the gate open all night\./);
@@ -96,6 +97,7 @@ test("SIDE-01: whole or selected words go in by button, keyboard or drag, and le
   await page.getByLabel("Exact words (required)").fill("I shut the gate.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("link", { name: "Gates" }).click();
+  await side.getByRole("tab", { name: "Sources" }).click();
   await side.getByText("Quotations in this essay: 4, 4 to check").click();
   await expect(side.getByText("The saved Quote has changed since you cited it.")).toHaveCount(4);
   await expect(side.getByText("Matches what you cited")).toHaveCount(3);
@@ -114,7 +116,7 @@ test("SIDE-02: word tools leave the draft alone until the writer chooses a word"
   await page.keyboard.type(draft);
   await text.getByText("Her tenderness").dblclick({ position: { x: 60, y: 12 } });
   expect(await page.evaluate(() => getSelection()!.toString().trim())).toBe("tenderness");
-  await side.getByRole("tab", { name: "Words" }).click();
+  await side.getByRole("tab", { name: "Dictionary" }).click();
   await side.getByRole("button", { name: "Look up the selected word" }).click();
   await expect(side.getByText("Showing “tenderness”.")).toBeVisible();
   await expect(text).toHaveText(draft);
@@ -159,7 +161,8 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
       await new Promise<void>((resolve) => release.push(resolve));
     await route.continue();
   });
-  await side.getByLabel("Find a Quote").fill("lantern");
+  await side.getByRole("tab", { name: "Sources" }).click();
+  await side.getByLabel("Search saved Quotes").fill("lantern");
   await side.getByRole("button", { name: "Search" }).click();
   await text.click();
   await page.keyboard.type("I keep typing");
@@ -171,16 +174,16 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
 
   await page.unroute("**/api/quotes?*");
-  await side.getByLabel("Find a Quote").fill("harbor");
+  await side.getByLabel("Search saved Quotes").fill("harbor");
   await side.getByRole("button", { name: "Search" }).click();
   await expect(side.getByText("No Quote matches that.")).toBeVisible();
-  await side.getByLabel("Find a Quote").fill("");
+  await side.getByLabel("Search saved Quotes").fill("");
   await side.getByRole("button", { name: "Search" }).click();
   await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
   await expect(
-    side.getByText("No Quote is linked to this essay yet. Link one under This essay."),
+    side.getByText("No Quote is linked to this essay yet. Link one under Properties."),
   ).toBeVisible();
-  await side.getByRole("tab", { name: "This essay" }).click();
+  await side.getByRole("tab", { name: "Properties" }).click();
   await openLinkedWriting(side);
   await side.getByRole("button", { name: "Link writing" }).click();
   const picker = page.getByRole("dialog", { name: "Link writing" });
@@ -191,7 +194,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
   await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
   await expect(side.getByText("The lantern went out.")).toBeVisible();
   await page.route("**/api/quotes?*", (route) => route.abort());
-  await side.getByLabel("Find a Quote").fill("rope");
+  await side.getByLabel("Search saved Quotes").fill("rope");
   await side.getByRole("button", { name: "Search" }).click();
   await expect(side.getByRole("button", { name: "Retry" })).toBeVisible();
   await expect(text).toHaveText("I keep typing through it.");
@@ -212,6 +215,7 @@ test("SIDE-01: inserting a Quote never costs the writer any words", async ({ ser
   await begin(page, server.url, "I left the gate open all night.");
   const side = sidebar(page);
   const text = textOf(page);
+  await side.getByRole("tab", { name: "Sources" }).click();
   await text.click();
   await page.keyboard.type("Keep this word");
   await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
@@ -220,7 +224,7 @@ test("SIDE-01: inserting a Quote never costs the writer any words", async ({ ser
   await expect(text).toContainText("Keep this word");
 
   // Markdown: the Quote goes after a code block, and one undo takes it out again.
-  await essayOption(page, "Edit Markdown");
+  await writeIn(page, "Markdown");
   const source = page.getByLabel("Essay text in Markdown");
   // The new view places its caret once. Typing before that would join the old text.
   await expect(source).toBeFocused();
@@ -239,7 +243,7 @@ test("SIDE-01: inserting a Quote never costs the writer any words", async ({ ser
   });
   await side.getByRole("button", { name: /^Insert Quote/ }).click();
   await expect.poll(() => release.length).toBe(1);
-  await essayOption(page, "Edit visually");
+  await writeIn(page, "Visual");
   await expect(text).toContainText("After");
   release.forEach((run) => run());
   await expect(text.locator("blockquote")).toHaveCount(1);
@@ -254,7 +258,7 @@ test("SIDE-02: a word that grew since it was looked up is left alone", async ({ 
   const text = textOf(page);
   await text.click();
   await page.keyboard.type("Good art");
-  await side.getByRole("tab", { name: "Words" }).click();
+  await side.getByRole("tab", { name: "Dictionary" }).click();
   await side.getByRole("button", { name: "Look up the selected word" }).click();
   await expect(side.getByText("Showing “art”.")).toBeVisible();
   await text.click();

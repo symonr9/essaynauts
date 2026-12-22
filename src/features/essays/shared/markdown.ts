@@ -174,7 +174,7 @@ export function toMarkdown(doc: DocNode): string {
 /** Something a writer should know before leaving the current view. */
 export interface ConversionIssue {
   /** A blocked document cannot be shown in the other view at all. */
-  kind: "unfinished" | "changes" | "blocked";
+  kind: "unfinished" | "changes" | "removed" | "blocked";
   message: string;
 }
 
@@ -272,8 +272,8 @@ function blocksToDoc(nodes: Nodes[], context: Context): DocNode[] {
         const tasks = node.children.filter((item) => typeof item.checked === "boolean").length;
         if (tasks && (tasks < node.children.length || node.ordered)) {
           context.issues.push({
-            kind: "changes",
-            message: "A list mixes tasks with other items. Every item will become a task.",
+            kind: "removed",
+            message: "A list mixed tasks with other items. Every item became a task.",
           });
         }
         return [
@@ -294,8 +294,8 @@ function blocksToDoc(nodes: Nodes[], context: Context): DocNode[] {
       case "table":
         if (node.children.some((row) => row.children.length > node.children[0]!.children.length)) {
           context.issues.push({
-            kind: "changes",
-            message: "A table row has more cells than its heading row. The extra cells will be removed.",
+            kind: "removed",
+            message: "A table row had more cells than its heading row. The extra cells were left out.",
           });
         }
         return [
@@ -370,7 +370,7 @@ function canonical(node: DocNode): DocNode {
 export const sameContent = (a: DocNode, b: DocNode) =>
   JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
-const parse = (source: string): Root =>
+export const parse = (source: string): Root =>
   fromMarkdown(source, {
     extensions: [gfmTable(), gfmStrikethrough({ singleTilde: false }), gfmTaskListItem(), gfmFootnote()],
     mdastExtensions: [
@@ -405,8 +405,8 @@ export function fromSource(source: string): { doc: DocNode; issues: ConversionIs
       if (!context.definitions.has(node.identifier)) context.definitions.set(node.identifier, node);
       else {
         context.issues.push({
-          kind: "changes",
-          message: `The address [${node.label ?? node.identifier}] is written twice. Only the first will be kept.`,
+          kind: "removed",
+          message: `The address [${node.label ?? node.identifier}] was written twice. Only the first was kept.`,
         });
       }
     } else if ("children" in node) node.children.forEach(collect);
@@ -416,8 +416,8 @@ export function fromSource(source: string): { doc: DocNode; issues: ConversionIs
   for (const [identifier, { label }] of context.definitions) {
     if (context.used.has(identifier)) continue;
     context.issues.push({
-      kind: "changes",
-      message: `Nothing links to the address [${label ?? identifier}], so it will be removed.`,
+      kind: "removed",
+      message: `Nothing links to the address [${label ?? identifier}], so it was left out.`,
     });
   }
   const doc: DocNode = { type: "doc", content: content.length ? content : [{ type: "paragraph" }] };
@@ -443,7 +443,7 @@ export function fromSource(source: string): { doc: DocNode; issues: ConversionIs
 
 export interface Switched {
   document: EssayDocument;
-  /** Empty when nothing is lost. Otherwise ask the writer before leaving the current mode. */
+  /** What the change leaves out or rewrites. Only a blocked one stops it. */
   issues: ConversionIssue[];
 }
 
@@ -469,7 +469,9 @@ export function switchMode(document: EssayDocument): Switched {
     const exact = sameContent(fromSource(content).doc, document.content);
     return {
       document: { v: 1, mode: "source", content },
-      issues: exact ? [] : [{ kind: "changes", message: "Some formatting has no exact Markdown form." }],
+      issues: exact
+        ? []
+        : [{ kind: "removed", message: "Some formatting has no Markdown form and was left out." }],
     };
   }
   const { doc, issues } = readSource(document.content);
@@ -489,7 +491,7 @@ export const lossesOf = (document: EssayDocument): string[] =>
   document.mode === "visual"
     ? []
     : readSource(document.content)
-        .issues.filter(({ kind }) => kind === "changes")
+        .issues.filter(({ kind }) => kind === "changes" || kind === "removed")
         .map(({ message }) => message);
 
 /** Readable Markdown for a download. Source mode gives back exactly what the writer typed. */

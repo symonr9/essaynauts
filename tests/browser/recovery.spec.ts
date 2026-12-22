@@ -4,7 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { expect, openReady, test } from "./support/app";
-import { essayOption } from "./support/essay";
+import { writeIn } from "./support/essay";
 
 const body = (page: Page) => page.getByRole("textbox", { name: "Essay text", exact: true });
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -226,27 +226,40 @@ test("SCALE-09 and SAVE-01: when nothing can be written, the text can be copied"
   await saved(page);
 });
 
-test("ED-02: switching views after a warning keeps a picture that arrived meanwhile", async ({
+test("ED-02: switching views never waits, and keeps a picture that arrived at the last moment", async ({
   server,
   page,
 }) => {
   await openReady(server, page);
   await startEssay(page, server.url, "Harbor", "Before the picture.");
-  await essayOption(page, "Edit Markdown");
-  // An unfinished code block, so the switch asks first.
+  await writeIn(page, "Markdown");
+  // An unfinished code block has no exact visual form, and the switch still happens at once.
   const source = page.getByLabel("Essay text in Markdown");
   await source.fill("Before.\n\n```\ncode\n");
   await saved(page);
-  await essayOption(page, "Edit visually");
-  const dialog = page.getByRole("dialog", { name: "Before you switch" });
-  await expect(dialog).toBeVisible();
+  // The words arrive after the switch was asked for, while it still waits for a save.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = 0;
+  await page.route("**/api/essays/*", async (route) => {
+    if (route.request().method() === "PUT" && !asked++) await held;
+    await route.continue();
+  });
+  await source.press("Control+End");
+  await page.keyboard.type("more\n");
+  await expect.poll(() => asked).toBe(1);
+  await page.getByRole("group", { name: "View" }).getByRole("button", { name: "Visual" }).dblclick();
   await source.evaluate((area: HTMLTextAreaElement) => {
     const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
     set.call(area, `${area.value}\nArrived late.\n`);
     area.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await dialog.getByRole("button", { name: "Switch anyway" }).click();
+  release();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(body(page)).toContainText("Arrived late.");
+  // Going back without a change returns exactly what was typed.
+  await writeIn(page, "Markdown");
+  await expect(source).toHaveValue("Before.\n\n```\ncode\nmore\n\nArrived late.\n");
 });
 
 test("IMP-01: a large export arrives whole", async ({ server, page }) => {
@@ -291,6 +304,7 @@ test("ED-01: a Quote can be inserted again after its reply was lost", async ({ s
     lost = true;
     return loseReply(route);
   });
+  await page.getByRole("tab", { name: "Sources" }).click();
   const insert = page.getByRole("button", { name: /^Insert Quote/ });
   await insert.press("Enter");
   await expect(page.getByText("Essaynauts is not running.", { exact: false }).first()).toBeVisible();

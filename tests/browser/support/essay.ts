@@ -14,3 +14,10 @@ export async function openLinkedWriting(side: Locator) {
     await expect(links).toHaveAttribute("open", "", { timeout: 1000 });
   }).toPass({ timeout: 15_000 });
 }
+
+/** Switch how the text is shown, from the end of the formatting toolbar. */
+export async function writeIn(page: Page, view: "Visual" | "Markdown" | "Preview") {
+  const button = page.getByRole("group", { name: "View" }).getByRole("button", { name: view, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}

@@ -1,23 +1,53 @@
 "use client";
 
 import { type Editor, useEditorState } from "@tiptap/react";
+import { flushSync } from "react-dom";
 import { isTextSelection } from "@tiptap/core";
 import { BubbleMenu } from "@tiptap/react/menus";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Button, Dialog, Field } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
+import { ActionMenu } from "@/ui/menu";
 import { walk } from "../shared/document";
+import {
+  changeTable,
+  formatAt,
+  type InlineMark,
+  insertFootnote,
+  insertImage,
+  insertTable,
+  type LineKind,
+  setBlock,
+  setLink,
+  type TableStep,
+  type TextEdit,
+  type TextFormat,
+  toggleLines,
+  toggleMark,
+} from "../shared/markdown-edit";
 
+/** Text styles, with the keys that choose them in both views. */
 const BLOCKS = [
-  { value: "paragraph", label: "Paragraph" },
-  ...[1, 2, 3, 4].map((level) => ({ value: `h${level}`, label: `Heading ${level}` })),
-  { value: "codeBlock", label: "Code block" },
+  { value: "paragraph", label: "Normal text", key: "0" },
+  ...[1, 2, 3, 4].map((level) => ({ value: `h${level}`, label: `Heading ${level}`, key: `${level}` })),
+  { value: "codeBlock", label: "Code block", key: "C" },
 ];
+const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** One tab stop. Arrow keys move between controls, and Home and End reach the edges. */
 function Bar({ label, children }: { label: string; children: ReactNode }) {
   const bar = useRef<HTMLDivElement>(null);
-  const items = () => [...(bar.current?.querySelectorAll<HTMLElement>("button, select") ?? [])];
+  const items = () => [
+    ...(bar.current?.querySelectorAll<HTMLElement>('button:not([role^="menuitem"])') ?? []),
+  ];
   useEffect(() => {
     const all = items();
     // Controls come and go with the selection, so settle on one stop every time.
@@ -40,6 +70,8 @@ function Bar({ label, children }: { label: string; children: ReactNode }) {
       className="toolbar"
       onKeyDown={onKeyDown}
       onFocus={(event) => {
+        // An open menu inside the bar moves focus by itself.
+        if (!items().includes(event.target as HTMLElement)) return;
         for (const item of items()) {
           const here = item === event.target;
           item.tabIndex = here ? 0 : -1;
@@ -53,50 +85,155 @@ function Bar({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/** The Markdown text box, and how to change it as typing would. */
+export interface SourceBox {
+  box: RefObject<HTMLTextAreaElement | null>;
+  edit: (change: TextEdit) => void;
+}
+
 interface ToolbarProps {
-  editor: Editor;
+  /** The visual editor, while that is the view. */
+  editor: Editor | null;
+  /** The Markdown text, while that is the view. */
+  source: SourceBox | null;
+  /** The preview is shown, so there is nothing to format. */
+  paused?: boolean;
   onAttach: (file: File) => Promise<string | null>;
   children?: ReactNode;
 }
 
 type Panel = { kind: "link"; href: string } | { kind: "image"; src: string | null; alt: string } | null;
 
-export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
+const PLAIN: TextFormat = {
+  marks: { bold: false, italic: false, strike: false, code: false },
+  link: null,
+  lines: { blockquote: false, bulletList: false, orderedList: false, taskList: false },
+  table: false,
+  block: "paragraph",
+};
+
+function visualFormat(editor: Editor): TextFormat {
+  const is = (name: string) => editor.isActive(name);
+  const level = [1, 2, 3, 4, 5, 6].find((size) => editor.isActive("heading", { level: size }));
+  return {
+    marks: { bold: is("bold"), italic: is("italic"), strike: is("strike"), code: is("code") },
+    link: is("link") ? String(editor.getAttributes("link").href ?? "") : null,
+    lines: {
+      blockquote: is("blockquote"),
+      bulletList: is("bulletList"),
+      orderedList: is("orderedList"),
+      taskList: is("taskList"),
+    },
+    table: is("table"),
+    block: is("codeBlock") ? "codeBlock" : level ? `h${level}` : "paragraph",
+  };
+}
+
+/** What the Markdown at the caret is. It waits for a short pause, so fast typing never waits for it. */
+function useSourceFormat(box: SourceBox["box"] | undefined): TextFormat {
+  const [format, setFormat] = useState(PLAIN);
+  useEffect(() => {
+    const area = box?.current;
+    if (!area) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const look = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const next = formatAt(area.value, area.selectionStart, area.selectionEnd);
+        setFormat((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+      }, 60);
+    };
+    const moved = () => {
+      if (document.activeElement === area) look();
+    };
+    look();
+    document.addEventListener("selectionchange", moved);
+    area.addEventListener("select", look);
+    area.addEventListener("input", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("selectionchange", moved);
+      area.removeEventListener("select", look);
+      area.removeEventListener("input", look);
+    };
+  }, [box]);
+  return format;
+}
+
+/** The same tools for both views. In Markdown they write the signs around the words. */
+export function EditorToolbar({ editor, source, paused, onAttach, children }: ToolbarProps) {
   const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const on = useEditorState({
+  const visual = useEditorState({
     editor,
-    selector: ({ editor: current }) => ({
-      bold: current.isActive("bold"),
-      italic: current.isActive("italic"),
-      strike: current.isActive("strike"),
-      code: current.isActive("code"),
-      link: current.isActive("link"),
-      blockquote: current.isActive("blockquote"),
-      bulletList: current.isActive("bulletList"),
-      orderedList: current.isActive("orderedList"),
-      taskList: current.isActive("taskList"),
-      table: current.isActive("table"),
-      block: current.isActive("codeBlock")
-        ? "codeBlock"
-        : [1, 2, 3, 4].map((level) => current.isActive("heading", { level }) && `h${level}`).find(Boolean) ||
-          "paragraph",
-    }),
+    selector: ({ editor: current }) => (current && !current.isDestroyed ? visualFormat(current) : null),
   });
+  const written = useSourceFormat(source?.box);
+  const on = source ? written : (visual ?? PLAIN);
   const run = () => {
     // Tiptap focuses on the next frame. Focus now, so the first words typed after a tool are kept.
-    editor.view.focus();
-    return editor.chain().focus();
+    editor!.view.focus();
+    return editor!.chain().focus();
   };
-  const toggle = (icon: IconName, name: string, key: keyof typeof on, action: () => void) => (
-    <Button kind="quiet" icon={icon} iconOnly={name} aria-pressed={Boolean(on[key])} onClick={action} />
+  /** Change the Markdown at its selection. */
+  const write = (change: (text: string, start: number, end: number) => TextEdit | null) => {
+    const area = source?.box.current;
+    const edit = area && change(area.value, area.selectionStart, area.selectionEnd);
+    if (edit) source.edit(edit);
+  };
+  const act = (action: () => void) => () => {
+    if (!paused) action();
+  };
+  const tool = (icon: IconName, name: string, action: () => void, pressed?: boolean) => (
+    <Button
+      kind="quiet"
+      icon={icon}
+      iconOnly={name}
+      aria-pressed={pressed}
+      aria-disabled={paused || undefined}
+      onClick={act(action)}
+    />
   );
-  const usedKeys = useRef(false);
-  const setBlock = (value: string) => {
-    // Arrow keys change a closed menu one step at a time, so focus must stay on it until the writer moves on.
-    const run = () => (usedKeys.current ? editor.chain() : editor.chain().focus());
-    if (value === "codeBlock") run().setCodeBlock().run();
+  const mark = (icon: IconName, name: string, kind: InlineMark) =>
+    tool(
+      icon,
+      name,
+      () => (source ? write((...at) => toggleMark(...at, kind)) : run().toggleMark(kind).run()),
+      on.marks[kind],
+    );
+  const LINES: Record<LineKind, () => void> = {
+    blockquote: () => run().toggleBlockquote().run(),
+    bulletList: () => run().toggleBulletList().run(),
+    orderedList: () => run().toggleOrderedList().run(),
+    taskList: () => run().toggleTaskList().run(),
+  };
+  const lines = (icon: IconName, name: string, kind: LineKind) =>
+    tool(
+      icon,
+      name,
+      () => (source ? write((...at) => toggleLines(...at, kind)) : LINES[kind]()),
+      on.lines[kind],
+    );
+  const STEPS: Record<TableStep, () => void> = {
+    addRow: () => run().addRowAfter().run(),
+    addColumn: () => run().addColumnAfter().run(),
+    deleteRow: () => run().deleteRow().run(),
+    deleteColumn: () => run().deleteColumn().run(),
+    deleteTable: () => run().deleteTable().run(),
+  };
+  const tableStep = (label: string, step: TableStep) => (
+    <Button
+      kind="quiet"
+      aria-disabled={paused || undefined}
+      onClick={act(() => (source ? write((text, start) => changeTable(text, start, step)) : STEPS[step]()))}
+    >
+      {label}
+    </Button>
+  );
+  const styleAs = (value: string) => {
+    if (source) write((...at) => setBlock(...at, value));
+    else if (value === "codeBlock") run().setCodeBlock().run();
     else if (value === "paragraph") run().setParagraph().run();
     else
       run()
@@ -105,16 +242,25 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
   };
   const openLink = () => {
     setError(null);
-    setPanel({ kind: "link", href: (editor.getAttributes("link").href as string) ?? "" });
+    setPanel({ kind: "link", href: on.link ?? "" });
   };
   const addFootnote = () => {
     const used = new Set<string>();
-    walk(editor.getJSON() as never, (node) => {
-      if (node.type.startsWith("footnote")) used.add(String(node.attrs?.label));
-    });
+    if (source) {
+      const text = source.box.current?.value ?? "";
+      for (const found of text.matchAll(/\[\^([^\]\s]+)\]/g)) used.add(found[1]!);
+    } else {
+      walk(editor!.getJSON() as never, (node) => {
+        if (node.type.startsWith("footnote")) used.add(String(node.attrs?.label));
+      });
+    }
     let number = 1;
     while (used.has(String(number))) number++;
     const label = String(number);
+    if (source) {
+      write((text, _, end) => insertFootnote(text, end, label));
+      return;
+    }
     run()
       .insertContent({ type: "footnoteReference", attrs: { label } })
       .command(({ tr, state }) => {
@@ -135,8 +281,14 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
         setError("Start the address with https://, http:// or mailto:.");
         return;
       }
+      if (source) {
+        // The open dialog keeps focus away from the text, so it closes first.
+        flushSync(() => setPanel(null));
+        write((...at) => setLink(...at, href));
+        return;
+      }
       if (!href) run().extendMarkRange("link").unsetLink().run();
-      else if (editor.state.selection.empty && !on.link) {
+      else if (editor!.state.selection.empty && on.link === null) {
         run()
           .insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] })
           .run();
@@ -156,87 +308,88 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
         setError("Choose an image file.");
         return;
       }
-      run()
-        .insertContent({ type: "image", attrs: { src, alt: panel.alt.trim() } })
-        .run();
+      const image = { src, alt: panel.alt.trim() };
+      if (source) {
+        flushSync(() => setPanel(null));
+        write((_, start, end) => insertImage(start, end, image.src, image.alt));
+        return;
+      }
+      run().insertContent({ type: "image", attrs: image }).run();
     }
     setPanel(null);
   };
   const openImage = () => {
     setError(null);
-    const attrs = editor.isActive("image") ? editor.getAttributes("image") : null;
+    const attrs = editor?.isActive("image") ? editor.getAttributes("image") : null;
     setPanel({ kind: "image", src: (attrs?.src as string) ?? null, alt: (attrs?.alt as string) ?? "" });
   };
   return (
     <>
       <Bar label="Formatting">
-        <select
-          aria-label="Text style"
-          onKeyDown={() => (usedKeys.current = true)}
-          onPointerDown={() => (usedKeys.current = false)}
-          value={String(on.block)}
-          onChange={(event) => setBlock(event.target.value)}
-        >
-          {BLOCKS.map((block) => (
-            <option key={block.value} value={block.value}>
-              {block.label}
-            </option>
-          ))}
-        </select>
-        {toggle("bold", "Bold", "bold", () => run().toggleBold().run())}
-        {toggle("italic", "Italic", "italic", () => run().toggleItalic().run())}
-        {toggle("strike", "Strikethrough", "strike", () => run().toggleStrike().run())}
-        {toggle("code", "Inline code", "code", () => run().toggleCode().run())}
-        {toggle("quote", "Block quotation", "blockquote", () => run().toggleBlockquote().run())}
-        {toggle("list", "Bulleted list", "bulletList", () => run().toggleBulletList().run())}
-        {toggle("ordered", "Numbered list", "orderedList", () => run().toggleOrderedList().run())}
-        {toggle("task", "Task list", "taskList", () => run().toggleTaskList().run())}
-        {toggle("link", "Link", "link", openLink)}
-        {on.table ? (
-          <>
-            <Button kind="quiet" onClick={() => run().addRowAfter().run()}>
-              Add row
-            </Button>
-            <Button kind="quiet" onClick={() => run().addColumnAfter().run()}>
-              Add column
-            </Button>
-            <Button kind="quiet" onClick={() => run().deleteRow().run()}>
-              Remove row
-            </Button>
-            <Button kind="quiet" onClick={() => run().deleteColumn().run()}>
-              Remove column
-            </Button>
-            <Button kind="quiet" onClick={() => run().deleteTable().run()}>
-              Remove table
-            </Button>
-          </>
-        ) : (
-          <Button
-            kind="quiet"
-            icon="table"
-            iconOnly="Table"
-            onClick={() => run().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run()}
-          />
-        )}
-        <Button kind="quiet" icon="image" iconOnly="Image" onClick={openImage} />
-        <Button kind="quiet" icon="footnote" iconOnly="Footnote" onClick={addFootnote} />
+        <ActionMenu
+          label="Text style"
+          choice
+          text={BLOCKS.find((block) => block.value === on.block)?.label ?? `Heading ${on.block[1]}`}
+          items={BLOCKS.map(({ value, label, key }) => ({
+            label,
+            look: value,
+            checked: value === on.block,
+            keys: `${isMac() ? "Meta" : "Control"}+Alt+${key}`,
+            unavailable: paused ? "Choose Markdown to change this." : undefined,
+            onSelect: () => styleAs(value),
+          }))}
+        />
+        <div className="toolbar-group" role="group" aria-label="Words">
+          {mark("bold", "Bold", "bold")}
+          {mark("italic", "Italic", "italic")}
+          {mark("strike", "Strikethrough", "strike")}
+          {mark("code", "Inline code", "code")}
+          {tool("link", "Link", openLink, on.link !== null)}
+        </div>
+        <div className="toolbar-group" role="group" aria-label="Paragraphs">
+          {lines("quote", "Block quotation", "blockquote")}
+          {lines("list", "Bulleted list", "bulletList")}
+          {lines("ordered", "Numbered list", "orderedList")}
+          {lines("task", "Task list", "taskList")}
+        </div>
+        <div className="toolbar-group" role="group" aria-label="Insert">
+          {on.table ? (
+            <>
+              {tableStep("Add row", "addRow")}
+              {tableStep("Add column", "addColumn")}
+              {tableStep("Remove row", "deleteRow")}
+              {tableStep("Remove column", "deleteColumn")}
+              {tableStep("Remove table", "deleteTable")}
+            </>
+          ) : (
+            tool("table", "Table", () =>
+              source
+                ? write((text, _, end) => insertTable(text, end))
+                : run().insertTable({ rows: 3, cols: 2, withHeaderRow: true }).run(),
+            )
+          )}
+          {tool("image", "Image", openImage)}
+          {tool("footnote", "Footnote", addFootnote)}
+        </div>
         {children}
       </Bar>
-      <BubbleMenu
-        editor={editor}
-        className="selection-tools"
-        options={{ placement: "bottom" }}
-        shouldShow={({ state }) =>
-          isTextSelection(state.selection) && !state.selection.empty && editor.isEditable
-        }
-      >
-        <Bar label="Selected text">
-          {toggle("bold", "Bold", "bold", () => run().toggleBold().run())}
-          {toggle("italic", "Italic", "italic", () => run().toggleItalic().run())}
-          {toggle("quote", "Block quotation", "blockquote", () => run().toggleBlockquote().run())}
-          {toggle("link", "Link", "link", openLink)}
-        </Bar>
-      </BubbleMenu>
+      {editor && !source && (
+        <BubbleMenu
+          editor={editor}
+          className="selection-tools"
+          options={{ placement: "bottom" }}
+          shouldShow={({ state }) =>
+            isTextSelection(state.selection) && !state.selection.empty && editor.isEditable
+          }
+        >
+          <Bar label="Selected text">
+            {mark("bold", "Bold", "bold")}
+            {mark("italic", "Italic", "italic")}
+            {lines("quote", "Block quotation", "blockquote")}
+            {tool("link", "Link", openLink, on.link !== null)}
+          </Bar>
+        </BubbleMenu>
+      )}
       <Dialog
         title={panel?.kind === "image" ? "Image" : "Link"}
         open={panel !== null}
@@ -264,7 +417,7 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
             <>
               <Field
                 label={panel.src ? "Replace with a file" : "Image file"}
-                hint="PNG, JPEG or WebP. Essaynauts keeps a private copy without camera or location details."
+                hint="PNG, JPEG or WebP, up to 10 MB."
                 error={error}
               >
                 {(control) => (
@@ -296,3 +449,57 @@ export function EditorToolbar({ editor, onAttach, children }: ToolbarProps) {
     </>
   );
 }
+
+interface ViewSwitchProps {
+  view: "visual" | "markdown" | "preview";
+  onView: (view: ViewSwitchProps["view"]) => void;
+  /** Why the text cannot be converted now. */
+  unavailable?: string;
+}
+
+const VIEWS = [
+  { value: "visual", label: "Visual", icon: "essay" },
+  { value: "markdown", label: "Markdown", icon: "markdown" },
+  { value: "preview", label: "Preview", icon: "preview" },
+] as const;
+
+/** Visual or Markdown, and in Markdown a preview in the same place. */
+export function ViewSwitch({ view, onView, unavailable }: ViewSwitchProps) {
+  const why = useId();
+  return (
+    <div className="toolbar-views" role="group" aria-label="View">
+      {VIEWS.filter(({ value }) => value !== "preview" || view !== "visual").map(({ value, label, icon }) => {
+        // Only a change of format is held back. Reading the preview always works.
+        const held = (value === "visual") !== (view === "visual") ? unavailable : undefined;
+        return (
+          <Button
+            key={value}
+            kind="quiet"
+            icon={icon}
+            aria-pressed={value === view}
+            aria-disabled={held ? true : undefined}
+            data-tip={held}
+            aria-describedby={held ? why : undefined}
+            onClick={() => {
+              if (!held && value !== view) onView(value);
+            }}
+          >
+            {label}
+          </Button>
+        );
+      })}
+      {unavailable && (
+        <span id={why} hidden>
+          {unavailable}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** A bar with only the views, for Markdown that is open for reading. */
+export const ReadingBar = (props: ViewSwitchProps) => (
+  <Bar label="Formatting">
+    <ViewSwitch {...props} />
+  </Bar>
+);
