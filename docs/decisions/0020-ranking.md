@@ -2,6 +2,8 @@
 
 **Status** Proposed
 
+**Revised on 2026-12-22.** The weighted order is in use. Rank fusion was not compared. See [0065](0065-library-search.md).
+
 ## Context
 
 A paraphrase can share no words with the right passage. A semantic neighbor can also miss an exact quotation.

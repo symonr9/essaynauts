@@ -1,0 +1,44 @@
+{
+  "results": [
+    {
+      "id": "note:n1:1",
+      "root": {
+        "kind": "note",
+        "id": "n1"
+      },
+      "label": "Quote",
+      "text": "The bishop answers a theft with mercy instead of punishment.",
+      "source": "Victor Hugo, Les Misérables",
+      "isThought": true,
+      "quote": "My friend, before you go, here are your candlesticks. Take them.",
+      "why": [
+        {
+          "kind": "words",
+          "words": [
+            "mercy"
+          ]
+        },
+        {
+          "kind": "meaning",
+          "close": true
+        },
+        {
+          "kind": "thoughts"
+        }
+      ],
+      "score": 58,
+      "more": 0
+    }
+  ],
+  "byMeaning": true,
+  "status": {
+    "model": {
+      "state": "ready",
+      "bytes": 34000000,
+      "received": 34000000,
+      "problem": null
+    },
+    "waiting": 0,
+    "passages": 1
+  }
+}

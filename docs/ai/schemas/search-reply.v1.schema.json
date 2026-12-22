@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Search reply",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "results",
+    "byMeaning",
+    "status"
+  ],
+  "properties": {
+    "results": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "root",
+          "label",
+          "text",
+          "source",
+          "isThought",
+          "quote",
+          "why",
+          "score",
+          "more"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "root": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "note",
+                  "essay",
+                  "book",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            }
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string"
+          },
+          "isThought": {
+            "type": "boolean"
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "phrase",
+                    "words",
+                    "meaning",
+                    "thoughts",
+                    "source",
+                    "highlight",
+                    "tag",
+                    "essay"
+                  ]
+                },
+                "words": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "close": {
+                  "type": "boolean"
+                },
+                "names": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "more": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "byMeaning": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "waiting",
+        "passages"
+      ],
+      "properties": {
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "bytes",
+            "received",
+            "problem"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "none",
+                "downloading",
+                "ready",
+                "failed"
+              ]
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "received": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "problem": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "waiting": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passages": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -68,6 +68,8 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0062. More discoveries](0062-more-discoveries.md) | In progress | What earns an artifact, a celestial event or a later category? |
 | [0063. Fewer pages](0063-fewer-pages.md) | Proposed, in use | Where do worlds, prompts and subjects belong? |
 | [0064. World tuning](0064-world-tuning.md) | Proposed, in use | How much of a world can a reader shape? |
+| [0065. Library search](0065-library-search.md) | Proposed, in use | How can a reader find a passage when they only remember the idea? |
+| [0066. Grounded answers](0066-grounded-answers.md) | Proposed, in use | How can a model help without inventing evidence? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

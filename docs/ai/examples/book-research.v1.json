@@ -1,0 +1,16 @@
+{
+  "known": true,
+  "settings": [
+    "bishop's house",
+    "barricade",
+    "sewer"
+  ],
+  "objects": [
+    "candlesticks",
+    "loaf of bread"
+  ],
+  "themes": [
+    "mercy",
+    "exile"
+  ]
+}

@@ -12,9 +12,12 @@ A reader opened a book in the library to rate it, then opened the same book unde
 2. **The library shows both.** Relaxed cards, Compact grid and List show the cover beside the planet. Map shows planets alone. Filters cover reading status, tags and the kind of world together.
 3. **Prompts live with essays.** The essays page has **Essays**, **New prompt**, **Saved prompts**, **Archive** and **Trash**.
 4. **Subjects and reflections live with Notes.** The Notes page has **All Notes**, **All quotes**, **All subjects**, **All reflections** and **Trash**. A subject keeps a page of its own.
-5. **The rail has five entries and Settings.** They are Home, Library, Notes, Essays and Field Journal. Notes stays marked while a subject is open.
+5. **The rail has six entries and Settings.** They are Home, Search, Library, Notes, Essays and Field Journal. Notes stays marked while a subject is open.
 6. **The address names the tab.** Reloading, Back and a link all open the same tab. Older addresses lead to the new places.
 7. **Home adds anything.** **New** offers an essay, a book or a Note, and opens the same form as the page it belongs to. Tabs on a book page have their own add buttons.
+8. **Every page that shows one thing has a Back button.** It sits at the top left and names the page the reader came from, such as Search or the book. Opened directly, it leads to the list the thing belongs to. Lists keep their place.
+9. **The same actions wherever a thing appears.** A Note can start an essay, be copied or go to Trash from the Notes list and from a book. A book can gain a Quote, a Note or an essay from its page and from every view of the library except Map.
+10. **Long sections fold.** Settings and the lower half of a Note open and close by heading and stay as the reader left them. Settings begins with links to its sections.
 
 ## Alternatives
 

@@ -43,6 +43,13 @@ Run [the v1 subject workflow](../decisions/0032-notes-and-essays.md) locally wit
 | A-05 | Make duplicate requests, time out a provider call, reclaim an expired lease, and return the old worker's result before the replacement finishes. Exhaust the writer's allowance. | Only the current attempt can commit and there is at most one application result per job. Ambiguous billable usage is tracked separately. Retries and spend stay bounded, and curated questions and writing remain available. | Use a fake clock and held responses. Inspect attempt, lease, usage, and unique result records under races. Confirm a quota hit for one writer does not consume another writer's allowance. |
 | R-04 | Change AI consent, run an allowed attempt, withdraw consent mid-call, and deliver a stale response. Simulate a crash before provider acknowledgment and then retry. | The accepted actor and policy revision explain whether dispatch was allowed. The stale result cannot commit and the retry cannot send after revocation. Uncertain usage is distinguishable from an accepted app result. | Read scoped consent and job evidence, inspect fake provider calls, and check audit metadata for private input markers. Include the restore checks in the [operations suite](09-delivery-and-operations.md#restore-and-audit). |
 
+## Answers from saved passages
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| ASK-01 | Ask with answers off, with nothing found, with an order hidden in a passage, and with an Anecdote, a reflection on it and a claim taken from it. Offer an Ollama model that runs elsewhere. Return invented names, false quotations and extra fields. Change a passage or the settings while waiting. | Only found passages are sent. Anecdotes and what repeats them stay out unless allowed. Every accepted point names passages that were sent. Anything else is refused or dropped, and search still works. | Jest and Playwright with stand-ins for Claude and Ollama. |
+| ASK-02 | Save a wrong key and a right one, then remove it. Read the log, the audit events, a backup and every reply. | A key is kept only after Claude accepts it. It and the passages appear in none of them. | Jest and Playwright. |
+
 ## Structured evidence
 
 | ID | What to try | Expected outcome | How to implement |

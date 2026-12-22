@@ -1,6 +1,6 @@
 # JSON contracts
 
-Use one JSON document per response or example file. These v1 drafts use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). Only GroundedQuestion comes from a generative model. The application owns the other four documents.
+Use one JSON document per response or example file. They use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). GroundedAnswer, GroundedQuestion and BookResearch come from a generative model and are in use. So is Search reply, which the application writes. Passage, Search preferences, Source results and Match explanation are drafts for a hosted edition.
 
 | Document | Shape | Example data |
 | --- | --- | --- |
@@ -9,6 +9,9 @@ Use one JSON document per response or example file. These v1 drafts use [JSON Sc
 | Source results | [Schema](schemas/results.v1.schema.json) | [Example](examples/results.v1.json) |
 | Match explanation | [Schema](schemas/explanation.v1.schema.json) | [Example](examples/explanation.v1.json) |
 | GroundedQuestion | [Schema](schemas/grounded-question.v1.schema.json) | [Example](examples/grounded-question.v1.json) |
+| GroundedAnswer | [Schema](schemas/grounded-answer.v1.schema.json) | [Example](examples/grounded-answer.v1.json) |
+| BookResearch | [Schema](schemas/book-research.v1.schema.json) | [Example](examples/book-research.v1.json) |
+| Search reply | [Schema](schemas/search-reply.v1.schema.json) | [Example](examples/search-reply.v1.json) |
 
 ## Read the example
 
@@ -23,5 +26,11 @@ Select a known schema before parsing. Reject oversized responses, duplicate keys
 - **Results** — Verify identity, type, revision, source text and access for every item. All quotes excludes notes and uses pagination. Ranked results use array order and a null cursor. A standalone note needs no passage ID.
 - **Explanation** — Compute points locally for offline ranking and on the server for hosted ranking. Round their sum once. Omit score and points together when hidden and suppress both for a pure keyword ordering without a calibrated scale. Invalidate on a change of account, source revision or search configuration.
 - **GroundedQuestion** — Select v1 outside the payload. Reject blank strings and unmapped references. Check the requested scope, including distinct books where required. Render fields as plain text and label the connection as a model interpretation. Load quotations from saved records only. Schema validity alone cannot establish that a question fits the evidence.
+
+- **GroundedAnswer** — Each point names one to four passages. Refuse the reply when a name is unknown or when a quotation of three words or more is not in those passages. No points and a sentence in `missing` means the passages do not answer.
+- **BookResearch** — Keep nothing when `known` is false. The names only choose pictures for a planet and are never shown as facts from the book.
+- **Search reply** — Results are already in order. `score` orders them and says nothing about truth. `byMeaning` is false when only words were compared.
+
+A malformed model reply is dropped and not asked for again. `tests/unit/answers.test.ts` checks that the three model contracts match the code.
 
 For incompatible changes, add a new version alongside the old one. Update the [decision](../decisions/0019-json-output.md), fixtures and [planned validation tests](../test-suites/04-reading-prompts.md) together. Use synthetic reader data throughout.

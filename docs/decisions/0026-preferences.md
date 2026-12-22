@@ -2,6 +2,8 @@
 
 **Status** Proposed
 
+**Revised on 2026-12-22.** Three presets and **Why this match?** are in use. Custom weights, visible scores and search history are not built. See [0065](0065-library-search.md).
+
 ## Context
 
 Readers need control over score visibility, ranking and how to trace a quote back to its source. A permanent record of search text would expose private reading habits.

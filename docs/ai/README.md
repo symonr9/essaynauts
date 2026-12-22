@@ -16,7 +16,17 @@ The note gives the search a way to connect the idea of mercy to the bishop’s w
 
 See [how Essaynauts chooses between lookup, direct context, RAG and a wiki](../decisions/0025-rag.md) and [an optional derived wiki](#derived-wiki-for-subjects).
 
-This guide describes planned behavior. The [highlight](../decisions/0018-highlights.md) and [structured output](../decisions/0019-json-output.md) requirements are settled. The retrieval pipeline, weights and [settings layouts](preferences.md) are proposals.
+The desktop app does the local parts of this today. [Decision 0065](../decisions/0065-library-search.md) covers search and [Decision 0066](../decisions/0066-grounded-answers.md) covers answers. The rest of this guide is the wider design. Accounts, hosted indexes, custom weights and the derived wiki are not built.
+
+## What is built
+
+1. **Read.** After a save, a background thread cuts each record into passages and turns each into 384 numbers. The model runs on the reader's computer.
+2. **Find.** A search compares its words and its numbers with every passage, weighs five signals and groups passages by the Note, essay or book they belong to.
+3. **Check.** Each result is read again from the library before it is shown.
+4. **Ask, if the reader set it up.** The best passages and the question go to Claude or Ollama in one request.
+5. **Hold it to the evidence.** The reply must name its passages, and its quotations must be in them. The reader sees both.
+
+To improve search, change one part at a time. The model and its reading are in `embedder.ts`, the cutting in `records.ts` and the weights in `ranking.ts`, all under `src/features/search`. Run `node scripts/search-vectors.mjs` to record the evaluation set again, then `npx jest search` to compare.
 
 ## Save the part that matters
 

@@ -2,6 +2,8 @@
 
 **Status** Proposed
 
+**Revised on 2026-12-22.** A first synthetic set exists. It has no held-out part yet. See [0065](0065-library-search.md#evidence).
+
 ## Context
 
 A convincing example cannot establish how well ranking works across a library.

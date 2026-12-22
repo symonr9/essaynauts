@@ -15,6 +15,14 @@ Help writers find passages and improve wording while their draft stays editable 
 | SIDE-05 | Scroll a long essay with the sidebar shown. Open each tab. Change linked writing and books from Properties. | The sidebar stays beside the text at the writing position and scrolls on its own. Linked writing, books and residents live in Properties. The tabs stay in one row. | Playwright. Assert the sidebar box after scrolling, its scroll container and the saved links. |
 | SIDE-06 | Type part of a tag and a Quote search, then change tabs and hide the sidebar. Make a book change fail after leaving its tab and after hiding the sidebar. | The typed words are still there. The failure shows in the open tab, or above the essay when the sidebar is hidden. | Playwright. Hold the request, close the part that asked and then fail it. |
 
+## Library search
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| SEARCH-01 | Search for words in every kind of record. Edit, trash and delete some. Rename a linked book. Open a result, trash it and go back. Damage the index. | Each record appears once with the passage that matched. Removed words are gone from results and from the index file. Back looks again and shows the same place. A damaged index is made again. | Jest and Playwright. |
+| SEARCH-02 | Search with exact words, paraphrases and things the library does not hold. Let the model fail on one passage, then remove it. | Exact words come first. Most paraphrases find a right answer in five. Nonsense finds little. Without the model, words still work and the page says so. | Jest with recorded numbers from the real model. |
+| NET-SEARCH | Download the model from a stand-in that redirects, sends a wrong file, sends too much and goes away. | Only a file with the right hash is kept. A failure says what to do. Nothing is asked for before the reader begins. | Jest and Playwright. Run the browser test with `ESSAYNAUTS_TEST_MODEL` set to a folder with the real files to check the whole path. |
+
 ## Ranking and reader controls
 
 | ID | What to try | Expected outcome | How to implement |

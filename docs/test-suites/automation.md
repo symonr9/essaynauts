@@ -18,6 +18,9 @@ When a limit or policy is open, use explicit test configuration where the produc
 | UI-04 | Jest and Playwright. Seed an empty profile, the journey fixture, a hidden book with Fauna and another reader's records. | Assert summary counts against seeded rows, bounded lists, no hidden book or other reader's records, eight weeks for any start and the empty-state text. |
 | UI-05 | Playwright. Start with an empty profile, then open Home with one essay at 1280 pixels wide. Open `/subjects`, `/prompts` and `/worlds`. | Assert each form, equal column widths, two columns and two rows of counts, the selected tab and `aria-current`. |
 | UI-06 | Playwright. Open Settings at 1600 pixels wide. | Assert an upper limit on each field's width. |
+| UI-07 | Jest and Playwright. Follow the trail through forms and repeats, then through the library in a browser. | Assert the name and address of Back at each step, the default with no trail, the scroll position and that unsaved text keeps the page open. |
+| UI-08 | Playwright. Trash a Note from a book page and hide a book from its menu. | Assert the question, the message and the shorter list. |
+| UI-09 | Playwright. Fold, reload and follow the section link. | Assert that the content is hidden, then shown. |
 | SAVE-01 | Jest and SQLite. Run an identical long-draft edit trace under a controlled clock, including bursts, uninterrupted typing and a held commit. Check 399 and 400 ms idle and the two-second cap during continuous typing. | Check coalescing, progress by the maximum interval when storage is available, no stale success and correct export after abort. Compare logical revisions, bytes written, retained size and reopen time. No full historical copy per edit. |
 | SAVE-02 | Jest, SQLite and Playwright. Advance five active minutes, interrupt a risky conversion, exercise two tabs and exceed storage capacity. Test just inside and outside 24 hours on a synthetic copy. | Check read-only access, stale rejection and pending text. After a verified checkpoint, deliberately corrupt the current document in a disposable copy. Reopen and compare the offered recovery with that checkpoint. Verify the damaged record stays byte-identical, including after declining recovery. An intact control opens its latest edit normally. Expired unreferenced checkpoints alone are eligible for age cleanup. Verify current and referenced revisions survive. |
 | ED-01 | Packaged app. Seed one book and quote. Write `Online paragraph`, then add `Offline addition` in the installed application with networking disabled. | After the save status and an offline reopen, the same draft ID contains both paragraphs, its heading, and the seeded citation. The downloaded Markdown contains those values after parsing. There are zero calls to optional providers. |
@@ -82,6 +85,9 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| SEARCH-01 | Jest over a temporary library, and Playwright. | Assert the matching passage of every record kind, no trace of a deleted marker in the index file, a rebuilt index and results kept after Back. |
+| SEARCH-02 | Jest with recorded vectors for 80 texts and labeled queries. | Assert 8 of 8 exact queries first, at least 14 of 22 paraphrases in five, at most one stray result and no vectors after removal. |
+| NET-SEARCH | Jest with a scripted fetch, and Playwright against a stand-in. | Assert the allowed hosts, size and hash checks, the removed partial file, and no request before the button is pressed. |
 | RANK-01 | Unit. Use the Les Misérables example, a tie and zero remaining weight. | Check 61 points, stable ID order, renormalization, keyword fallback and the limit after grouping. |
 | RANK-02 | Browser. Compare result IDs and request counts. Try a total of 101. | No new dispatch on toggle or preview. Hidden scores stay absent and an invalid total cannot save. |
 | RANK-03 | Integration. Advance seven days, switch accounts and try forged actor IDs and duplicate events. | Verify expiry, redaction, server attribution, before and after values, and rejection of unauthorized reads and writes. |
@@ -100,6 +106,8 @@ When a limit or policy is open, use explicit test configuration where the produc
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| ASK-01 | Jest and Playwright. Capture requests to stand-ins and return valid, malformed, declined and late replies. | Assert the exact passages sent, refusal of unknown names and false quotations, one request at a time, and no answer after an edit or a changed setting. |
+| ASK-02 | Jest and Playwright. Search the log, audit rows, backup and replies for the key and a marker. | Assert that neither appears and that each outcome is recorded. |
 | JSON-01 | Unit. Mutate keys, lengths, types, duplicate references and schema versions. | Valid fixtures pass. Reject fenced prose, extra fields, duplicate keys and a fifth reference. |
 | PATH-01 | Integration. Use a local library, network spy and model stubs. Compare browsing, direct selection and a cross-book request. | Browsing, exact lookup, saved pages and curated prompts make zero model or external calls. Direct selection skips retrieval. A requested broad comparison uses bounded authorized evidence. |
 | WIKI-01 | Integration. Accept one change, dismiss another, then change the target essay revision and remove source access while a suggestion is pending. | Reopening triggers no generation. Verify reader text, revision history, stale rejection and removal of inaccessible content from current, cached and historical views. |
@@ -155,6 +163,7 @@ When a limit or policy is open, use explicit test configuration where the produc
 | BW-27 | Jest. Unlock an essay that dwells on one theme, quotes another and links two books. | Assert the stored theme names, the order of sources in the design and no trace of the quoted theme or of any writing. |
 | BW-28 | Jest and Playwright. Draw thousands of fixed seeds at each end of every control. Save settings, add books and unlock Fauna. | Assert shapes, colors, odds within 1.5 points and unchanged earlier recipes. In the browser, assert that the sample changes, the slider keeps focus and the values return after a reload. |
 | BW-29 | Jest and Playwright. Request drafts, keep one, send a false tier, an unknown shape and the reader's influence. | Assert that drafts save nothing, the tier is corrected, bad designs are refused and undo returns the exact first picture. |
+| BW-30 | Jest. Capture the request and return known and unknown books. | Assert that only the title and author are sent, the saved names, and that a new title removes them. |
 | DISC-01 | Jest and Playwright. Reflect on Quotes from two books, repeat the request and remove the reflection. | Assert one artifact for each book and that it survives. |
 | DISC-02 | Jest and Playwright. Complete essays about the same pair in both orders and about three books. | Assert one event for each essay and pair, and no hidden title. |
 | DISC-03 | Jest. Draw 200 seeded designs. | Assert repeatable output and all twelve shapes. |

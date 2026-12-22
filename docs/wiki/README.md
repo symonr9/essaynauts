@@ -18,6 +18,14 @@ Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatte
 
 No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.
 
+## How does the app answer a question about my library?
+
+It finds first and asks second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. If you set up Claude or Ollama, **Ask** sends the question with at most ten of those passages. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 in `tests/unit/answers.test.ts` checks it.
+
+## Why is averaging better than the model's own advice here?
+
+The authors of bge-small suggest reading only its first output, with a prefix for queries. On our [22 paraphrased queries](../decisions/0065-library-search.md#evidence), averaging all outputs without a prefix found a right answer in the first five for 64% and the suggested way for 61%. Without the prefix, the first output alone reached 54%. The set is small and synthetic. Compare again before changing the model.
+
 ## Book Worlds and prompts
 
 ### What happens when I import books I already finished?

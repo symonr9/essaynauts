@@ -78,6 +78,20 @@ Use the typical profile for an initial baseline. Report heavy and stress results
 
 Record debounce and queue delays separately, along with elapsed time from the last edit to confirmation or a useful suggestion. Count missing relevant results as misses. Keep cold starts separate from warm runs. See [proposal 0016](decisions/0016-performance-budgets.md).
 
+## Measured library search
+
+Measured once on 2026-12-22 on a laptop with an Intel Iris Xe, eight cores and 16 GB, while another test was running. The library had 12,000 synthetic Notes of 60 words. The numbers that stand for meaning were random, which costs the same to compare as real ones.
+
+| Operation | Samples | Median | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Search by words and meaning | 60 | 80 ms | 93 ms | 1 s |
+| Search right after a save | 20 | 162 ms | 190 ms | 1 s |
+| List what is close to a Note | 20 | 37 ms | 82 ms | none |
+| Save a Note | 20 | 8 ms | 11 ms | 250 ms |
+| Index every word for the first time | 1 | 2.5 s | | none |
+
+The search rows leave out reading the query itself for meaning. The real model took a median of 17 ms for 8 words and 63 ms for 60, after 0.8 s to start. A library of 12,000 such Notes would need about 13 minutes of reading in the background after the download. Words work during that time. Typing during the reading, memory in the installed app and larger libraries were not measured.
+
 ## How to test a change
 
 1. Choose the affected [scale cases](test-suites/10-scalability.md). Start with a small deterministic fixture in Jest or Playwright. Check exact outcomes and work counts before timing anything.
