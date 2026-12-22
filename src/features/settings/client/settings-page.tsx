@@ -8,6 +8,7 @@ import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
 import { Fold } from "@/ui/fold";
+import { ENGINES, isOwnAddress } from "@/features/library/shared/cover-search";
 import { WorldTuner } from "@/features/worlds/client/tuner";
 import { PageHeader } from "@/features/help/client/page-header";
 import { effectiveMinimum, LOWEST_MINIMUM, type SettingsChange } from "../shared/settings";
@@ -18,7 +19,8 @@ const SECTIONS = [
   ["completion", "Essays"],
   ["worlds", "Worlds"],
   ["answers", "Search and summaries"],
-  ["book-search", "Book search"],
+  ["book-search", "Library search"],
+  ["cover-search", "Cover search"],
   ["backup", "Backup"],
   ["export-writing", "Your files"],
 ] as const;
@@ -152,7 +154,7 @@ export function SettingsPage() {
         <MeaningSetup />
         <AnswerSetup />
       </Fold>
-      <Fold panel id="book-search" title="Book search">
+      <Fold panel id="book-search" title="Library search">
         <label className="choice">
           <input
             type="checkbox"
@@ -161,9 +163,9 @@ export function SettingsPage() {
             onChange={(event) => toggle("bookSearch", event.target.checked)}
           />
           <span>
-            <strong>Search Open Library when adding a book</strong>
+            <strong>Search for details when adding to your library</strong>
             <span id="book-search-hint" className="choice-hint small quiet">
-              Fill in a book’s details and cover from a search in Add a book.
+              Fill in the details from a search in Add to library.
             </span>
           </span>
         </label>
@@ -202,9 +204,94 @@ export function SettingsPage() {
           <Button type="submit">Save the email</Button>
         </form>
       </Fold>
+      <Fold panel id="cover-search" title="Cover search">
+        <CoverSearch />
+      </Fold>
       {result && <Message tone={result.tone}>{result.text}</Message>}
       <BackupPanel />
       <ExportWriting />
     </>
+  );
+}
+
+/** Choose where Search the web looks for a cover. */
+function CoverSearch() {
+  const { settings, change } = useSettings();
+  const isOwn = isOwnAddress(settings.imageSearch);
+  const [own, setOwn] = useState(isOwn);
+  const [address, setAddress] = useState(isOwn ? settings.imageSearch : "");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState("");
+  const save = async (imageSearch: string) => {
+    setError(null);
+    setDone("");
+    try {
+      await change({ imageSearch });
+      setDone("Saved.");
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <form
+      className="stack"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(address);
+      }}
+    >
+      <Field label="Look for covers with" error={own ? null : error}>
+        {(control) => (
+          <select
+            {...control}
+            value={own ? "own" : settings.imageSearch}
+            onChange={(event) => {
+              const isNext = event.target.value === "own";
+              setOwn(isNext);
+              if (!isNext) void save(event.target.value);
+            }}
+          >
+            {ENGINES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+            <option value="own">My own address</option>
+          </select>
+        )}
+      </Field>
+      {own && (
+        <div className="row row-end">
+          <Field
+            label="Search address"
+            hint="Put %s where the words go, such as https://example.com/images?q=%s."
+            error={error}
+          >
+            {(control) => (
+              <input
+                {...control}
+                type="url"
+                data-long=""
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={500}
+                value={address}
+                onChange={(event) => {
+                  setAddress(event.target.value);
+                  setError(null);
+                }}
+              />
+            )}
+          </Field>
+          <Button type="submit">Save the address</Button>
+        </div>
+      )}
+      <p className="small quiet" role="status">
+        {done}
+      </p>
+    </form>
   );
 }

@@ -1,7 +1,29 @@
 import { z } from "zod";
 import type { Status } from "@/features/library/shared/library";
+import { type Medium, type WorkFacts, wordsFor } from "@/features/library/shared/media";
 
-/** One book as the file describes it. Null means the file says nothing. */
+export const IMPORT_SOURCES = ["goodreads", "letterboxd", "imdb"] as const;
+export type ImportSource = (typeof IMPORT_SOURCES)[number];
+interface SourceWords {
+  name: string;
+  /** What the file lists, one and many. */
+  one: string;
+  many: string;
+  /** The shelf that starts selected. Without one, everything does. */
+  shelf: string | null;
+  /** Whether one file holds everything the reader has there. */
+  isWhole: boolean;
+}
+export const SOURCES: Record<ImportSource, SourceWords> = {
+  goodreads: { name: "Goodreads", one: "book", many: "books", shelf: "read", isWhole: true },
+  letterboxd: { name: "Letterboxd", one: "movie", many: "movies", shelf: null, isWhole: false },
+  imdb: { name: "IMDb", one: "title", many: "titles", shelf: null, isWhole: false },
+};
+/** The service a key came from. Goodreads was first, and its keys carry no name. */
+export const sourceOfKey = (key: string): ImportSource =>
+  key.startsWith("letterboxd:") ? "letterboxd" : key.startsWith("imdb:") ? "imdb" : "goodreads";
+
+/** One work as the file describes it. Null means the file says nothing. */
 export interface Incoming {
   sourceKey: string;
   title: string;
@@ -20,19 +42,25 @@ export interface Incoming {
   /** Files read by an earlier version do not have these two. */
   firstYear?: number | null;
   tags?: string[];
+  /** Only books come without one. */
+  medium?: Medium;
+  /** Used only for a work that is new. */
+  facts?: WorkFacts;
 }
+export const mediumOf = (incoming: Pick<Incoming, "medium">): Medium => incoming.medium ?? "book";
 
 export const FIELDS = ["title", "author", "status", "rating", "finishedOn", "readCount"] as const;
 export type FieldName = (typeof FIELDS)[number];
 export type FieldValue = string | number | null;
-export const FIELD_LABEL: Record<FieldName, string> = {
-  title: "Title",
-  author: "Author",
-  status: "Reading status",
-  rating: "Rating",
-  finishedOn: "Date finished",
-  readCount: "Times read",
-};
+export const fieldLabel = (field: FieldName, medium: Medium): string =>
+  ({
+    title: "Title",
+    author: wordsFor(medium).creator,
+    status: medium === "book" ? "Reading status" : "Status",
+    rating: "Rating",
+    finishedOn: "Date finished",
+    readCount: wordsFor(medium).times,
+  })[field];
 
 export interface FieldChange {
   field: FieldName;
@@ -51,7 +79,7 @@ export type Candidate = { title: string; author: string } & (
 );
 
 export const ROW_KINDS = {
-  new: "New book",
+  new: "New",
   connect: "Already in your library",
   update: "Will update",
   conflict: "Needs your choice",
@@ -136,6 +164,7 @@ export interface ImportRowPage {
 
 export interface ImportSummary {
   id: string;
+  source: ImportSource;
   state: "preview" | "applying" | "applied" | "cancelled" | "expired";
   generation: number;
   exportedOn: string | null;

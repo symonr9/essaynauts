@@ -12,7 +12,7 @@ const CSV = "Book Id,Title,Author,Exclusive Shelf\n81001,The Orchard Gate,A. Val
 async function preview(page: Page, base: string) {
   await page.goto(`${base}/library/import`);
   await page
-    .getByLabel("Goodreads export (CSV)")
+    .getByLabel("Exported file (CSV)")
     .setInputFiles({ name: "goodreads.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) });
   await page.getByLabel("When you exported it").fill("2026-05-01");
   await page.getByRole("button", { name: "Preview the import" }).click();
@@ -40,7 +40,9 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
     await page.goto(`${server.url}/library`);
-    await expect(page.getByText("Your books will appear here.", { exact: false })).toBeVisible();
+    await expect(
+      page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+    ).toBeVisible();
     await preview(page, server.url);
     await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
     await page.getByRole("link", { name: "See what you found" }).click();
@@ -181,7 +183,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.goto(server.url + essay);
     // The header names the essay's creature.
     const named = new RegExp(`Fauna: ${creature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-    await expect(page.getByRole("button", { name: /^Open Properties\. Books: / })).toHaveAccessibleName(
+    await expect(page.getByRole("button", { name: /^Open Properties\. Works: / })).toHaveAccessibleName(
       named,
     );
     await page.goto(`${server.url}/journal`);

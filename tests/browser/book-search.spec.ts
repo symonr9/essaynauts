@@ -147,8 +147,8 @@ async function drawn(images: Locator, count: number) {
 }
 
 async function openAdd(page: Page) {
-  await page.getByRole("button", { name: "Add a book" }).click();
-  return page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  return page.getByRole("dialog", { name: "Add to library" });
 }
 
 async function search(dialog: Locator, text: string) {
@@ -355,14 +355,14 @@ test("Says when no book matches", async ({ server, page }) => {
 
 test("Shows only the form when book search is off", async ({ server, page, openLibrary }) => {
   await openReady(server, page, "/settings");
-  const box = page.getByLabel("Search Open Library when adding a book");
+  const box = page.getByLabel("Search for details when adding to your library");
   await expect(box).toBeChecked();
   await box.uncheck();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.goto(`${server.url}/library`);
   const dialog = await openAdd(page);
   await expect(dialog.getByLabel("Search Open Library")).toHaveCount(0);
-  await expect(dialog.getByText("Book search is off.")).toBeVisible();
+  await expect(dialog.getByText("Library search is off.")).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
   await expect(dialog.getByLabel("Title (required)")).toBeFocused();
   expect(openLibrary.asked).toHaveLength(0);
@@ -533,8 +533,8 @@ test("Shows a book's cover on its world and in the book picker", async ({ server
   await page.goto(`${server.url}/essays/${essay.id}`);
   const side = page.getByRole("complementary", { name: "Writing sidebar" });
   await side.getByRole("tab", { name: "Properties" }).click();
-  await side.locator("details.essay-books").getByRole("button", { name: "Change books" }).click();
-  const picker = page.getByRole("dialog", { name: "Which books is this essay about?" });
+  await side.locator("details.essay-books").getByRole("button", { name: "Change works" }).click();
+  const picker = page.getByRole("dialog", { name: "What is this essay about?" });
   await drawn(picker.getByRole("listitem").filter({ hasText: "The Harbor Clock" }).locator("img"), 1);
 });
 
@@ -610,7 +610,7 @@ test("Keeps the book when its chosen cover cannot be added", async ({ server, pa
     page.getByRole("heading", { level: 1, name: "Earthsea & The Left Hand of Darkness" }),
   ).toBeVisible();
   await expect(
-    page.getByText("The cover could not be added. You can upload one in Book details."),
+    page.getByText("The cover could not be added. You can add one in Book details."),
   ).toBeVisible();
   await expect(page.locator("header img")).toHaveCount(0);
 });

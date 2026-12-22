@@ -1,5 +1,6 @@
 import type { Found, FoundDetails } from "@/features/lookup/shared/lookup";
 import { MAX_NEW_TAGS, tagKey } from "./library";
+import { factsText, type Medium } from "./media";
 
 /** Everything about a new book that a search result can fill in, as text the reader can change. */
 export const NO_FACTS = {
@@ -93,6 +94,28 @@ export function fillFrom(form: Filled, found: Found, isbn: string | null): Fille
   return author ? next : { ...next, facts: { ...next.facts, author: "" } };
 }
 
+/** Details of one medium, filled the same way. The reader's own words stay. */
+export interface FilledSpecial {
+  special: Record<string, string>;
+  specialFrom: Record<string, string>;
+}
+export function clearSpecial({ special, specialFrom }: FilledSpecial): FilledSpecial {
+  const mine = Object.entries(special).filter(([name, value]) => value !== specialFrom[name]);
+  return { special: Object.fromEntries(mine), specialFrom: {} };
+}
+export function fillSpecial(form: FilledSpecial, medium: Medium, details: FoundDetails): FilledSpecial {
+  const special = { ...form.special };
+  const specialFrom = { ...form.specialFrom };
+  for (const [name, value] of Object.entries(factsText(medium, details.facts ?? {}))) {
+    const typed = special[name] ?? "";
+    // A value the reader changed or emptied is theirs.
+    if (!value || typed !== (specialFrom[name] ?? "")) continue;
+    special[name] = value;
+    specialFrom[name] = value;
+  }
+  return { special, specialFrom };
+}
+
 /** Add what arrived after the result was picked. */
 export function fillDetails(form: Filled, details: FoundDetails): Filled {
   const { edition } = details;
@@ -107,6 +130,7 @@ export function fillDetails(form: Filled, details: FoundDetails): Filled {
     pages: text(edition.pages),
     language: text(edition.language),
   };
+  if (details.creator) facts.author = details.creator;
   // A place belongs to its series. The reader's own series does not take this one's.
   const own = form.facts.series.trim();
   if (own && own !== form.from.facts.series && own !== details.series) facts.seriesPlace = "";

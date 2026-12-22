@@ -5,12 +5,14 @@ import type { z } from "zod";
 import { insertBook, recordMilestones } from "@/features/library/server/books";
 import { attachTag } from "@/features/library/server/tags";
 import { type Status, tagKey } from "@/features/library/shared/library";
+import { checkFacts, writeFacts } from "@/features/library/shared/media";
 import type { Db } from "@/server/db/library";
 import { book, bookTag, edition, importBatch, importLink, importRow, tag } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { CsvError, parseCsv } from "../shared/csv";
-import { HeaderError, type ParsedRow, readGoodreads } from "../shared/goodreads";
+import type { ParsedRow } from "../shared/cells";
+import { readExport, UnknownFile } from "../shared/readers";
 import {
   APPLICABLE,
   type Choice,
@@ -23,8 +25,12 @@ import {
   type ImportSummary,
   type Incoming,
   NO_SHELF,
+  mediumOf,
   type Proposal,
   type RowKind,
+  type ImportSource,
+  sourceOfKey,
+  SOURCES,
 } from "../shared/imports";
 import {
   additions,
@@ -48,30 +54,23 @@ const PAGE_SIZE = 50;
 const KEEP_MS = 7 * 24 * 60 * 60_000;
 
 const CSV_MESSAGE: Record<CsvError["reason"], string> = {
-  empty: "This file has no books in it.",
-  encoding:
-    "This file is not plain UTF-8 text. Export it from Goodreads again and choose that file unchanged.",
+  empty: "This file has nothing in it.",
+  encoding: "This file is not plain UTF-8 text. Export it again and choose that file unchanged.",
   unfinished: "A quotation mark never closes, so the file may be cut short. Export it again.",
   rows: "This file has more than 20,000 rows. Split it, then import each part.",
-  columns: "A row has too many columns for a Goodreads export.",
+  columns: "A row has too many columns for an export.",
   field: "One cell is larger than Essaynauts accepts.",
 };
 
-function parse(bytes: Uint8Array): ParsedRow[] {
+function parse(bytes: Uint8Array): { source: ImportSource; rows: ParsedRow[] } {
   try {
-    return readGoodreads(parseCsv(bytes));
+    return readExport(parseCsv(bytes));
   } catch (error) {
     if (error instanceof CsvError) {
       const where = error.line ? ` Look at line ${error.line}.` : "";
       throw new AppError("invalid_file", 400, CSV_MESSAGE[error.reason] + where, { line: error.line });
     }
-    if (error instanceof HeaderError) {
-      throw new AppError(
-        "invalid_file",
-        400,
-        `This does not look like a Goodreads export. Check the ${error.columns.join(" and ")} column.`,
-      );
-    }
+    if (error instanceof UnknownFile) throw new AppError("invalid_file", 400, error.message);
     throw error;
   }
 }
@@ -120,7 +119,8 @@ export async function previewImport(
   bytes: Uint8Array,
   exportedOn: string | null,
 ): Promise<ImportSummary> {
-  const rows = parse(bytes);
+  const { source, rows } = parse(bytes);
+  const { shelf: usual, isWhole } = SOURCES[source];
   if (new Set(rows.map((row) => row.incoming?.shelf)).size > MAX_SHELVES) {
     throw new AppError("invalid_file", 400, `This file names more than ${MAX_SHELVES} different shelves.`);
   }
@@ -133,7 +133,9 @@ export async function previewImport(
       close(app, tx, open, hasApplied(tx, open.id) ? "applied" : "cancelled");
     }
     const index = new LibraryIndex(app, tx);
-    const newest = [...index.links.values()].reduce<string | null>(
+    // Another service has its own files and its own dates.
+    const theirs = [...index.links.values()].filter((link) => sourceOfKey(link.sourceKey) === source);
+    const newest = theirs.reduce<string | null>(
       (latest, link) => (link.exportedOn && (!latest || link.exportedOn > latest) ? link.exportedOn : latest),
       null,
     );
@@ -141,12 +143,14 @@ export async function previewImport(
     const careful = index.books.size > 0 && (!exportedOn || (newest !== null && exportedOn < newest));
     const proposals = proposeAll(rows, index, careful);
     const present = new Set(rows.flatMap((row) => (row.incoming ? [row.incoming.sourceKey] : [])));
-    const missing = [...index.links.values()].filter(
-      (link) => !present.has(link.sourceKey) && !index.books.get(link.bookId)!.hiddenAt,
-    ).length;
+    const missing = isWhole
+      ? theirs.filter((link) => !present.has(link.sourceKey) && !index.books.get(link.bookId)!.hiddenAt)
+          .length
+      : 0;
     const batch: Batch = {
       id: randomUUID(),
       ownerId: app.ownerId,
+      source,
       state: "preview",
       generation: 1,
       exportedOn,
@@ -157,7 +161,7 @@ export async function previewImport(
       finishedAt: null,
     };
     tx.insert(importBatch).values(batch).run();
-    const onRead = rows.some((row) => row.incoming?.shelf === "read");
+    const hasUsual = usual !== null && rows.some((row) => row.incoming?.shelf === usual);
     for (const [position, row] of rows.entries()) {
       const proposal = proposals[position]!;
       const ready = APPLICABLE.includes(proposal.kind) && proposal.kind !== "choose";
@@ -171,7 +175,7 @@ export async function previewImport(
           proposal: JSON.stringify(proposal),
           choice: "{}",
           // Finished books come first. A file without that shelf starts with everything.
-          selected: ready && (!onRead || row.incoming?.shelf === "read"),
+          selected: ready && (!hasUsual || row.incoming?.shelf === usual),
           targetRevision: proposal.bookId ? index.books.get(proposal.bookId)!.revision : null,
           result: proposal.kind === "invalid" ? "failed" : null,
           bookId: proposal.bookId,
@@ -237,6 +241,7 @@ function summarize(db: Db, batch: Batch): ImportSummary {
     .all();
   return {
     id: batch.id,
+    source: batch.source,
     state: batch.state,
     generation: batch.generation,
     exportedOn: batch.exportedOn,
@@ -437,6 +442,8 @@ function addEdition(app: App, tx: Db, bookId: string, incoming: Incoming): strin
     .where(eq(edition.bookId, bookId))
     .orderBy(asc(edition.createdAt))
     .all();
+  // A file says nothing about which version of anything but a book the reader has.
+  if (mediumOf(incoming) !== "book" && known[0]) return known[0].id;
   const linked = new Set(
     tx
       .select({ id: importLink.editionId })
@@ -542,6 +549,8 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       finishedOn: incoming.finishedOn,
       readCount: incoming.readCount ?? undefined,
       firstYear: incoming.firstYear ?? null,
+      medium: mediumOf(incoming),
+      facts: writeFacts(checkFacts(mediumOf(incoming), incoming.facts ?? {}) ?? {}),
     };
     const { isbn, binding, publisher, year, pages } = incoming;
     const added = insertBook(

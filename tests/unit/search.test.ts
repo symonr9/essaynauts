@@ -72,8 +72,8 @@ describe("SEARCH-01 finding words", () => {
     expect(unmatched).toEqual(["photosynthesis"]);
     const groups = grouped(results);
     expect(groups.map(({ label, results }) => [label, results.length]).sort()).toEqual([
-      ["From your books", 2],
       ["From your essays", 1],
+      ["From your library", 2],
       ["What you thought", 2],
     ]);
     expect(groups[0]!.results[0]).toBe(results[0]);

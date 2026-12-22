@@ -118,7 +118,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
             </>
           ) : (
             <Message tone="warn">
-              This world’s picture cannot be shown. The book and its discoveries are safe.
+              This world’s picture cannot be shown. Your library and its discoveries are safe.
             </Message>
           )}
           <ol className="world-steps small" aria-label="How reading changed it">
@@ -186,8 +186,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               <SpecimenList specimens={specimens} />
             ) : (
               <p className="quiet">
-                Nobody yet. Starting and finishing this book each bring a plant. Essays about it bring
-                creatures.
+                Nobody yet. Starting and finishing each bring a plant. Essays about it bring creatures.
               </p>
             )
           }
@@ -225,7 +224,7 @@ function Influence({ bookId, own, onChosen }: InfluenceProps) {
   return (
     <details className="card">
       <summary>
-        <strong>What stayed with you from this book?</strong> <span className="quiet">Optional</span>
+        <strong>What stayed with you?</strong> <span className="quiet">Optional</span>
       </summary>
       <form
         className="stack-tight"
@@ -319,7 +318,7 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
                   <Globe recipe={slot.recipe} stage={slot.stage} influence={slot.influence} />
                 )}
                 <span className="small quiet">{place}</span>
-                <span>{slot.title ?? (slot.hidden ? "A book you hid" : "Not in your library")}</span>
+                <span>{slot.title ?? (slot.hidden ? "One you hid" : "Not in your library")}</span>
               </>
             );
             const isHere = here !== undefined && slot.bookId === here;

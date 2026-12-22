@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { lookupKey } from "@/features/lookup/shared/lookup";
+import { isKeyFor, lookupKey } from "@/features/lookup/shared/lookup";
+import { checkFacts, factsInput, medium, type Medium, wordsFor, type WorkFacts } from "./media";
 
 export const STATUSES = [
-  { value: "unread", label: "Not started" },
-  { value: "reading", label: "Reading" },
-  { value: "finished", label: "Finished" },
-  { value: "stopped", label: "Set aside" },
+  { value: "unread" },
+  { value: "reading" },
+  { value: "finished" },
+  { value: "stopped" },
 ] as const;
 export type Status = (typeof STATUSES)[number]["value"];
-export const statusLabel = (status: Status) => STATUSES.find((option) => option.value === status)!.label;
+export const statusLabel = (status: Status, kind: Medium) => wordsFor(kind).status[status];
 
 export const SORTS = [
   { value: "recent", label: "Date changed" },
@@ -81,9 +82,11 @@ const tagName = z.string().transform(cleanTag).pipe(z.string().min(1).max(MAX_TA
 /** Tags one new book can bring with it, from a search result or a file. */
 export const MAX_NEW_TAGS = 20;
 
-export const bookInput = z.strictObject({
+const bookFields = z.strictObject({
   /** Chosen by the page, so a repeated request finds the record the first one made. */
   id: z.uuid().optional(),
+  medium: medium.default("book"),
+  facts: factsInput.default({}),
   title,
   author: author.default(""),
   status: status.default("unread"),
@@ -101,12 +104,24 @@ export const bookInput = z.strictObject({
   readCount: readCount.default(0),
   reflection: optional(50_000).default(null),
   tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
-  /** The Open Library work the reader picked, kept so the book can be recognized in later searches. */
+  /** The search result the reader picked, kept so the work can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
 });
+export const bookInput = bookFields
+  .refine(({ medium: kind, facts }) => checkFacts(kind, facts) !== null, {
+    path: ["facts"],
+    message: "One of these details does not fit.",
+  })
+  .refine(({ medium: kind, lookupKey: key }) => key === null || isKeyFor(key, kind), {
+    path: ["lookupKey"],
+    message: "That search result is something else.",
+  });
 
 export const bookChange = z.strictObject({
   baseRevision: z.int().positive(),
+  medium: medium.optional(),
+  /** Checked against the medium the work ends up with. */
+  facts: factsInput.optional(),
   title: title.optional(),
   author: author.optional(),
   status: status.optional(),
@@ -141,6 +156,7 @@ export interface Tag {
 
 export interface BookSummary {
   id: string;
+  medium: Medium;
   title: string;
   author: string;
   status: Status;
@@ -158,6 +174,9 @@ export interface BookPage {
 
 export interface Book extends BookSummary {
   revision: number;
+  facts: WorkFacts;
+  /** Something here depends on what it is, so that can no longer change. */
+  mediumFixed: boolean;
   startedOn: string | null;
   readCount: number;
   genre: string | null;
@@ -190,7 +209,8 @@ export interface DiscoveryPage {
   flora: number;
 }
 
-export function describeEdition(edition: Edition): string {
+/** A version of a movie, show or game with nothing recorded has no words, because most works have only one. */
+export function describeEdition(edition: Edition, kind: Medium): string {
   const parts = [
     edition.binding,
     edition.publisher,
@@ -198,7 +218,7 @@ export function describeEdition(edition: Edition): string {
     edition.language,
     edition.isbn && `ISBN ${edition.isbn}`,
   ].filter(Boolean);
-  return parts.join(", ") || "Edition without details";
+  return parts.join(", ") || (kind === "book" ? "Edition without details" : "");
 }
 
 export const tagInput = z.strictObject({

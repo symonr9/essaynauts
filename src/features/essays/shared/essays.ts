@@ -1,3 +1,4 @@
+import type { Medium } from "@/features/library/shared/media";
 import { z } from "zod";
 import { type PromptQuote, promptRef } from "@/features/prompts/shared/prompts";
 import type { Tag } from "@/features/library/shared/library";
@@ -163,6 +164,7 @@ export interface EssayBook {
   id: string;
   title: string;
   author: string;
+  medium: Medium;
   chosen: boolean;
   cited: boolean;
   /** Names the book's cover when the server sends it. */

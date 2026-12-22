@@ -3,6 +3,7 @@
 import { Field } from "@/ui/controls";
 import { RatingInput } from "@/ui/rating";
 import { type Book, type Status, STATUSES } from "../shared/library";
+import { type Medium, wordsFor } from "../shared/media";
 
 /** What the reader typed. The number stays text until the form is sent. */
 export interface ReadingValues {
@@ -42,13 +43,15 @@ export const readingValues = ({ status, rating, startedOn, finishedOn, reflectio
 });
 
 interface ReadingFieldsProps {
+  medium: Medium;
   value: ReadingValues;
   onChange: (change: Partial<ReadingValues>) => void;
   statusHint?: string;
 }
 
 /** How the reading went. Adding a book and a book's own page ask the same things. */
-export function ReadingFields({ value, onChange, statusHint }: ReadingFieldsProps) {
+export function ReadingFields({ medium, value, onChange, statusHint }: ReadingFieldsProps) {
+  const words = wordsFor(medium);
   const day = (name: "startedOn" | "finishedOn", label: string) => (
     <Field label={label}>
       {(control) => (
@@ -69,7 +72,7 @@ export function ReadingFields({ value, onChange, statusHint }: ReadingFieldsProp
             <RatingInput id={id} value={value.rating} onChange={(rating) => onChange({ rating })} />
           )}
         </Field>
-        <Field label="Reading status" hint={statusHint}>
+        <Field label={medium === "book" ? "Reading status" : "Status"} hint={statusHint}>
           {(control) => (
             <select
               {...control}
@@ -78,7 +81,7 @@ export function ReadingFields({ value, onChange, statusHint }: ReadingFieldsProp
             >
               {STATUSES.map((status) => (
                 <option key={status.value} value={status.value}>
-                  {status.label}
+                  {words.status[status.value]}
                 </option>
               ))}
             </select>
@@ -86,7 +89,7 @@ export function ReadingFields({ value, onChange, statusHint }: ReadingFieldsProp
         </Field>
         {day("startedOn", "Started on")}
         {day("finishedOn", "Finished on")}
-        <Field label="Times read" hint="Finishing the book counts by itself.">
+        <Field label={words.times} hint={words.timesHint}>
           {(control) => (
             <input
               {...control}

@@ -291,6 +291,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
         id: book.id,
         title: book.title,
         author: book.author,
+        medium: book.medium,
         series: book.series,
         seriesPlace: book.seriesPlace,
       })

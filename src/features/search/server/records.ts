@@ -2,6 +2,7 @@ import "server-only";
 import { ownWords } from "@/features/essays/shared/document";
 import { displayTitle, typeLabel } from "@/features/essays/shared/essays";
 import { asDoc } from "@/features/essays/shared/markdown";
+import { type Medium, wordsFor } from "@/features/library/shared/media";
 import { describePlace, kindLabel, type NoteKind } from "@/features/notes/shared/notes";
 import type { App } from "@/server/platform/app";
 import { passagesOf } from "../shared/ranking";
@@ -90,10 +91,10 @@ const sourceOf = (row: Row) =>
   [
     row.bookId
       ? row.bookHidden
-        ? "A hidden book"
+        ? `A hidden ${wordsFor(row.medium as Medium).noun}`
         : [row.author, row.title].filter(Boolean).join(", ")
       : row.attribution,
-    describePlace(row.chapter ?? "", row.page ?? ""),
+    describePlace(row.chapter ?? "", row.page ?? "", (row.medium as Medium | null) ?? "book"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -108,7 +109,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       `SELECT t.name FROM ${table} j JOIN tag t ON t.id = j.tag_id WHERE j.${column} = @id ORDER BY t.name`,
     ).map((row) => row.name!);
   const SOURCE =
-    "n.kind, n.chapter, n.page, n.attribution, n.book_id AS bookId, b.title, b.author, b.hidden_at AS bookHidden";
+    "n.kind, n.chapter, n.page, n.attribution, n.book_id AS bookId, b.title, b.author, b.medium, b.hidden_at AS bookHidden";
   if (kind === "note") {
     const row = get(
       `SELECT n.text, n.commentary, ${SOURCE} FROM note n LEFT JOIN book b ON b.id = n.book_id WHERE n.id = @id AND n.owner_id = @owner AND n.trashed_at IS NULL`,
@@ -204,14 +205,14 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
     };
   }
   const row = get(
-    "SELECT title, author, genre, series, description, reflection FROM book WHERE id = @id AND owner_id = @owner AND hidden_at IS NULL",
+    "SELECT title, author, medium, genre, series, description, reflection FROM book WHERE id = @id AND owner_id = @owner AND hidden_at IS NULL",
   );
   if (!row) return null;
   return {
     kind,
     id,
     root: { kind, id },
-    label: "Book",
+    label: wordsFor(row.medium as Medium).label,
     source: [row.author, row.title].filter(Boolean).join(", "),
     place: "book",
     isPrivate: false,

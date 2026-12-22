@@ -511,7 +511,11 @@ describe("BW-30 research for a world", () => {
     reply = () => ollamaSays(known);
     expect(await ok("POST", `/worlds/${id}/research`)).toEqual({ research: "lighthouse, rope, exile" });
     const messages = sent[0]!.body.messages as { content: string }[];
-    expect(JSON.parse(messages[1]!.content)).toEqual({ title: "The Orchard Gate", author: "A. Vale" });
+    expect(JSON.parse(messages[1]!.content)).toEqual({
+      medium: "Book",
+      title: "The Orchard Gate",
+      creator: "A. Vale",
+    });
     expect(await ok("DELETE", `/worlds/${id}/research`)).toEqual({ research: null });
   });
 

@@ -220,7 +220,7 @@ test("SEARCH-03 groups passages by whose words they are, with no model", async (
   await box(page).fill("mercy resentment");
   await box(page).press("Enter");
   const results = page.getByRole("region", { name: "Results" });
-  await expect(results.getByRole("list", { name: "From your books" })).toContainText("said the bishop");
+  await expect(results.getByRole("list", { name: "From your library" })).toContainText("said the bishop");
   const own = results.getByRole("list", { name: "What you thought" });
   await expect(own).toContainText("Mercy is a habit.");
   await expect(own).toContainText("mercy instead of punishment");

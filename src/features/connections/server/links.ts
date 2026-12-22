@@ -104,6 +104,7 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
       chapter: note.chapter,
       page: note.page,
       bookTitle: book.title,
+      bookMedium: book.medium,
       essayId: essay.id,
       essayTitle: essay.title,
       essayState: essay.state,
@@ -131,7 +132,7 @@ export function listLinks(app: App, { kind, id }: RecordRef, after: string | nul
   const links = items.map((item): LinkedItem => {
     const main = Boolean(item.main);
     if (item.noteId !== null) {
-      const place = describePlace(item.chapter!, item.page!);
+      const place = describePlace(item.chapter!, item.page!, item.bookMedium ?? "book");
       return {
         id: item.id,
         kind: "note",

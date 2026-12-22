@@ -240,7 +240,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           {(control) => (
             <select {...control} value={scope} onChange={(event) => setScope(event.target.value)}>
               <option value="">All quotes</option>
-              <option value="books">Books in this essay</option>
+              <option value="books">Works in this essay</option>
               <option value="links">Quotes linked to this essay</option>
               {subjects.map((item) => (
                 <option key={item.id} value={item.recordId}>
@@ -302,9 +302,9 @@ function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: Sidebar
 
 function emptyText(query: string, scope: string): string {
   if (query) return scope ? "No Quote matches that here. Try All quotes." : "No Quote matches that.";
-  if (!scope) return "Quotes you save from your books appear here.";
+  if (!scope) return "Quotes you save from your library appear here.";
   if (scope === "books") {
-    return "No saved Quote comes from this essay’s books yet. Add a book to the essay, or choose All quotes.";
+    return "No saved Quote comes from this essay’s works yet. Add a work to the essay, or choose All quotes.";
   }
   if (scope === "links") return "No Quote is linked to this essay yet. Link one under Properties.";
   return "No Quote is linked to this subject yet.";

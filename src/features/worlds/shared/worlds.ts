@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Medium } from "@/features/library/shared/media";
 import type { BookSummary, Status } from "@/features/library/shared/library";
 import type { IconName } from "@/ui/icon";
 import { MOTIF_KEYS, type MotifKey } from "./motifs";
@@ -94,7 +95,7 @@ export interface System {
 export const JOURNAL_SORTS = [
   { value: "found", label: "Date found" },
   { value: "name", label: "Name" },
-  { value: "book", label: "Book" },
+  { value: "book", label: "Source" },
 ] as const;
 export type JournalSort = (typeof JOURNAL_SORTS)[number]["value"];
 export const JOURNAL_KINDS = [
@@ -143,7 +144,7 @@ export interface EssayCreature {
 }
 /** What an essay's card shows. Books the reader hid are left out. */
 export interface EssayArt {
-  books: { id: string; title: string; cover: string | null; world: World | null }[];
+  books: { id: string; title: string; medium: Medium; cover: string | null; world: World | null }[];
   /** How many more books it has than the card shows. */
   more: number;
   creature: EssayCreature | null;
@@ -173,7 +174,7 @@ export type DraftInput = z.infer<typeof draftInput>;
 export const redesignInput = z.strictObject({ recipe: planetRecipe });
 
 export const bookName = ({ book, inHidden }: Pick<Specimen, "book" | "inHidden">) =>
-  book?.title ?? (inHidden ? "A hidden book" : "No book");
+  book?.title ?? (inHidden ? "A hidden work" : "No source");
 
 export const shownName = ({ name, nickname }: Pick<Specimen, "name" | "nickname">) => nickname || name;
 

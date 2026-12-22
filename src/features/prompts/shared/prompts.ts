@@ -1,3 +1,4 @@
+import type { Medium } from "@/features/library/shared/media";
 import { z } from "zod";
 import { calendarDate } from "@/features/library/shared/library";
 import type { WorldBook } from "@/features/worlds/shared/worlds";
@@ -19,7 +20,7 @@ export const selectionInput = z
   .refine(
     ({ bookless, books, period }) =>
       [bookless, books.length > 0, period !== null].filter(Boolean).length <= 1,
-    "Choose books, a period or no book, not several.",
+    "Choose works, a period or nothing from your library, not several.",
   )
   .refine(({ period }) => !period || period.from <= period.to, "The period ends before it begins.");
 export type Selection = z.output<typeof selectionInput>;
@@ -42,6 +43,7 @@ export interface PromptBook {
   id: string;
   title: string;
   author: string;
+  medium: Medium;
 }
 
 /** Saved words a prompt is about. */

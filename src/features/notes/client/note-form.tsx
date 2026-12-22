@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { type Book, cleanTag, describeEdition } from "@/features/library/shared/library";
+import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, ChoiceGroup, Confirm, Field, Message } from "@/ui/controls";
@@ -240,7 +241,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
             )}
           </Field>
         )}
-        <section className="stack-tight" aria-label="Linked books">
+        <section className="stack-tight" aria-label="Linked works">
           <h2 className="small">Also about</h2>
           {value.books.length > 0 && (
             <ul className="stack-tight">
@@ -251,7 +252,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
           )}
           <div>
             <Button icon="library" onClick={() => setPicking("books")}>
-              {value.books.length ? "Change books" : "Link books"}
+              {value.books.length ? "Change links" : "Link from your library"}
             </Button>
           </div>
         </section>
@@ -306,7 +307,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         </p>
       </Confirm>
       <BookPicker
-        title={picking === "source" ? "Where is this Quote from?" : "Which books is this about?"}
+        title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}
         open={picking !== null}
         single={picking === "source"}
         picked={picking === "source" ? (value.source ? [value.source] : []) : value.books}
@@ -326,6 +327,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
 function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => void }) {
   const { value, set } = draft;
   const book = useResource<Book>(value.source ? `/books/${value.source.id}` : null);
+  const words = wordsFor(value.source?.medium ?? "book");
   const editions = value.source && book.data?.id === value.source.id ? book.data.editions : [];
   const text = (name: "chapter" | "page" | "attribution", label: string, hint?: string) => (
     <Field label={label} hint={hint}>
@@ -349,7 +351,7 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
         {value.source ? (
           <>
             <span>{bookLabel(value.source)}</span>
-            <Button onClick={onPick}>Change book</Button>
+            <Button onClick={onPick}>Change source</Button>
             <Button
               onClick={(event) => {
                 const row = event.currentTarget.parentElement;
@@ -357,20 +359,20 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
                 rescueFocus(() => row?.querySelector("button"));
               }}
             >
-              Not from a book
+              Not from my library
             </Button>
           </>
         ) : (
           <Button icon="library" onClick={onPick}>
-            Choose a book
+            Choose from your library
           </Button>
         )}
       </div>
       <div className="grid">
         {!value.source &&
-          text("attribution", "Who said it", "For words that are not from a book you keep here.")}
+          text("attribution", "Who said it", "For words that are not from anything in your library.")}
         {editions.length > 1 && (
-          <Field label="Edition">
+          <Field label={words.version.replace(/^./, (first) => first.toUpperCase())}>
             {(control) => (
               <select
                 {...control}
@@ -379,15 +381,15 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
               >
                 {editions.map((edition) => (
                   <option key={edition.id} value={edition.id}>
-                    {describeEdition(edition)}
+                    {describeEdition(edition, book.data!.medium) || "Original version"}
                   </option>
                 ))}
               </select>
             )}
           </Field>
         )}
-        {text("chapter", "Chapter", "A number or a name.")}
-        {text("page", "Page", "For example 17 or 17-19.")}
+        {text("chapter", words.chapter.label, words.chapter.hint)}
+        {text("page", words.page.label, words.page.hint)}
       </div>
     </fieldset>
   );

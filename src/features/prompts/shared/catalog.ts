@@ -1,3 +1,5 @@
+import { type Medium, wordsFor } from "@/features/library/shared/media";
+
 /** The kind of thinking a prompt asks for. Neighbours in a sequence should differ. */
 export const MOVES = [
   "notice",
@@ -337,3 +339,44 @@ export const CATALOG: readonly CatalogPrompt[] = [
 
 const BY_KEY = new Map(CATALOG.map((prompt) => [prompt.key, prompt]));
 export const findPrompt = (key: string): CatalogPrompt | undefined => BY_KEY.get(key);
+
+/** Words for prompts whose usual ones are only true of a book. {noun} is what the work is. */
+const OTHER_WORDS: Record<string, string> = {
+  "where-you-sat": "Where were you when you {did} this {noun}, and what did the place do to it?",
+  skipped: "Return to a part of this {noun} that you hurried through. What do you notice now?",
+  "to-a-friend": "Persuade one friend to {do} this {noun}. Then persuade another not to.",
+  "missing-person": "Take someone this {noun} barely shows. Give them one page of their own.",
+  "first-page-promise":
+    "Go back to the opening of this {noun}. What did it promise, and was the promise kept?",
+  "ten-years": "If you {did} this {noun} again in ten years, what might you find you had wrong?",
+  "not-for-me": "Who was this {noun} made for? Say how you can tell, and whether that includes you.",
+  "unkind-question":
+    "What question would embarrass the people who made this {noun}? Try to answer it fairly.",
+  "changed-mind": "Find a moment where this {noun} changed your mind about somebody. What caused it?",
+  "defend-the-dull": "Defend a choice in this {noun} that other people complain about.",
+  "reading-order":
+    "Which of these {plural} would you put first, and what would the other gain by coming second?",
+  "bridge-sentence": "Write the sentence that gets you from one of these {plural} to the other.",
+  "swap-narrators": "Let someone from one of these {plural} describe the opening of the other.",
+};
+const VERBS: Record<Medium, { do: string; did: string }> = {
+  book: { do: "read", did: "read" },
+  film: { do: "watch", did: "watched" },
+  show: { do: "watch", did: "watched" },
+  game: { do: "play", did: "played" },
+};
+
+/** The prompt in words that fit what it stands beside. Beside books it reads as it was written. */
+export function promptText({ key, text, needs }: CatalogPrompt, media: readonly Medium[]): string {
+  const [first] = media;
+  if (needs === "nothing" || !first || media.every((one) => one === "book")) return text;
+  // The first work is the one a prompt about a single work names.
+  const isMixed = needs === "books" && media.some((one) => one !== first);
+  if (needs === "book" && first === "book") return text;
+  const { noun, plural } = isMixed ? { noun: "work", plural: "works" } : wordsFor(first);
+  return (OTHER_WORDS[key] ?? text.replace(/\bbooks\b/g, "{plural}").replace(/\bbook\b/g, "{noun}"))
+    .replaceAll("{noun}", noun)
+    .replaceAll("{plural}", plural)
+    .replaceAll("{did}", VERBS[first].did)
+    .replaceAll("{do}", VERBS[first].do);
+}

@@ -113,7 +113,7 @@ describe("PRM-05 drawing again", () => {
     const one = await addBook("One", { rating: 3.5 });
     await ok("POST", "/worlds/settle");
     const { cards, prompt } = await next();
-    expect(prompt!.books).toEqual([{ id: one.id, title: "One", author: "A. Vale" }]);
+    expect(prompt!.books).toEqual([{ id: one.id, title: "One", author: "A. Vale", medium: "book" }]);
     expect(cards).toMatchObject([
       { id: one.id, status: "finished", rating: 3.5, cover: null, world: { recipe: expect.any(Object) } },
     ]);

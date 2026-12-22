@@ -131,7 +131,7 @@ export function WorldTuner() {
             onCommit={() => save()}
           />
           <Slider
-            label="Details from the book"
+            label="Details from the work"
             min={0}
             max={4}
             text={tuning.detail ? `Up to ${tuning.detail + 2}` : "The main two"}

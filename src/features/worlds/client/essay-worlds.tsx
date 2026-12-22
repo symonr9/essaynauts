@@ -147,7 +147,7 @@ export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreat
       ) : (
         <p className="quiet">
           {!unlocked
-            ? "No Fauna yet. It takes shape from this essay and its books once you unlock it."
+            ? "No Fauna yet. It takes shape from this essay and its works once you unlock it."
             : busy
               ? "Your Fauna is taking shape…"
               : "Your Fauna is here, but its picture is not ready yet. Reload to look again."}

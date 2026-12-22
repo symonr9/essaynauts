@@ -136,6 +136,7 @@
   }
   .rating {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--gap-1);
     min-block-size: var(--target);

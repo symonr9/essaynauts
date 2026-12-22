@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { statusLabel, type Status } from "@/features/library/shared/library";
+import { type Medium, wordsFor } from "@/features/library/shared/media";
 import { BackLink } from "@/ui/back-link";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
@@ -16,14 +17,18 @@ import {
   type Candidate,
   type Decision,
   DECISIONS,
-  FIELD_LABEL,
+  fieldLabel,
   type FieldChange,
   type ImportRow,
   type ImportRowPage,
+  type ImportSource,
   type ImportSummary,
+  mediumOf,
   ROW_KINDS,
+  NO_SHELF,
   type RowKind,
   shelfLabel,
+  SOURCES,
   type Target,
 } from "../shared/imports";
 
@@ -32,7 +37,7 @@ export function ImportPage() {
   return (
     <>
       <BackLink home="/library" />
-      <PageHeader title="Import from Goodreads" icon={iconFor("/library")} help="library" />
+      <PageHeader title="Import to your library" icon={iconFor("/library")} help="library" />
       <Loaded resource={open} what="your import">
         {({ current }) => <Import initial={current} />}
       </Loaded>
@@ -58,6 +63,14 @@ const dayOf = (time: number) => {
   ].join("-");
 };
 
+/** Where each service keeps its export. The file itself says which service wrote it. */
+const HOW: Record<ImportSource, string> = {
+  goodreads: "Open My Books, then Import and Export, and choose Export Library.",
+  letterboxd:
+    "Open Settings, then Data, and choose Export your data. Unzip the file. Import ratings.csv for your ratings and diary.csv for your dates, one after the other.",
+  imdb: "Open Your ratings, or a list, and choose Export.",
+};
+
 function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const [exported, setExported] = useState("");
@@ -66,7 +79,7 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
   const read = async () => {
     const chosen = file.current?.files?.[0];
     if (!chosen) {
-      setError("Choose your Goodreads export first.");
+      setError("Choose a file first.");
       file.current?.focus();
       return;
     }
@@ -87,10 +100,18 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
         if (!busy) void read();
       }}
     >
-      <p>
-        On Goodreads, open My Books, then Import and Export, and choose Export Library. Pick that file here.
-      </p>
-      <Field label="Goodreads export (CSV)" error={error}>
+      <p>Export your library from one of these, then pick the file here.</p>
+      <dl className="stack-tight">
+        {(Object.keys(HOW) as ImportSource[]).map((source) => (
+          <div key={source}>
+            <dt>
+              <strong>{SOURCES[source].name}</strong>
+            </dt>
+            <dd>{HOW[source]}</dd>
+          </div>
+        ))}
+      </dl>
+      <Field label="Exported file (CSV)" error={error}>
         {(control) => (
           <input
             {...control}
@@ -107,7 +128,7 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
       </Field>
       <Field
         label="When you exported it"
-        hint="Filled in from the file. Correct it if it is wrong. Without a date, Essaynauts asks before every change to a book you already have."
+        hint="Filled in from the file. Correct it if it is wrong. Without a date, Essaynauts asks before every change to what you already have."
       >
         {(control) => (
           <input
@@ -119,8 +140,8 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
         )}
       </Field>
       <p className="small quiet">
-        Titles, authors, editions, ratings, dates read and your main shelf are used. Your other shelves become
-        tags, up to the 200 you use most. Reviews are not imported.
+        Titles, creators, years, ratings, dates and tags are used, with editions and shelves from Goodreads.
+        Shelves and genres become tags, up to the 200 you use most. Reviews are not imported.
       </p>
       <div>
         <Button type="submit" kind="primary" busy={busy}>
@@ -149,6 +170,7 @@ interface ReviewProps {
 }
 
 function Review({ batch, onChange }: ReviewProps) {
+  const { one, many } = SOURCES[batch.source];
   const count = (view: View) => KINDS_IN[view].reduce((total, kind) => total + (batch.kinds[kind] ?? 0), 0);
   const [view, setView] = useState<View>(count("review") ? "review" : "ready");
   const [running, setRunning] = useState(false);
@@ -234,13 +256,13 @@ function Review({ batch, onChange }: ReviewProps) {
     <>
       <section className="panel stack" aria-labelledby="review-title">
         <h2 id="review-title" ref={heading} tabIndex={-1}>
-          {batch.state === "applying" ? "Adding your books" : "Check before anything changes"}
+          {batch.state === "applying" ? `Adding your ${many}` : "Check before anything changes"}
         </h2>
         {batch.state === "applying" ? (
           <>
-            <progress max={total} value={batch.applied} aria-label="Books saved" />
+            <progress max={total} value={batch.applied} aria-label="Saved so far" />
             <p role="status">
-              {batch.applied} of {total} books are saved.
+              {batch.applied} of {total} {many} are saved.
               {paused && " The import paused. Continue from here, or stop and keep what was added."}
             </p>
           </>
@@ -248,28 +270,28 @@ function Review({ batch, onChange }: ReviewProps) {
           <>
             {batch.conflicts > 0 && (
               <Message tone="warn">
-                {batch.applied} {batch.applied === 1 ? "book was" : "books were"} saved. {batch.conflicts}{" "}
-                {batch.conflicts === 1 ? "book changed" : "books changed"} after the preview, so look at{" "}
+                {batch.applied} {batch.applied === 1 ? `${one} was` : `${many} were`} saved. {batch.conflicts}{" "}
+                {batch.conflicts === 1 ? one : many} changed after the preview, so look at{" "}
                 {batch.conflicts === 1 ? "it" : "them"} again below.
               </Message>
             )}
             {batch.careful && (
               <Message tone="warn">
                 {batch.exportedOn
-                  ? "This file is older than one you imported before. Nothing in your books changes unless you choose the file’s value."
-                  : "This file has no export date, so it may be old. Nothing in your books changes unless you choose the file’s value."}
+                  ? "This file is older than one you imported before. Nothing in your library changes unless you choose the file’s value."
+                  : "This file has no export date, so it may be old. Nothing in your library changes unless you choose the file’s value."}
               </Message>
             )}
             <p>
-              The file lists {batch.total} {batch.total === 1 ? "book" : "books"}. {batch.selected} selected.
+              The file lists {batch.total} {batch.total === 1 ? one : many}. {batch.selected} selected.
               {batch.missing > 0 &&
-                ` ${batch.missing} ${batch.missing === 1 ? "book" : "books"} from earlier imports ${batch.missing === 1 ? "is" : "are"} not in it and will stay as ${batch.missing === 1 ? "it is" : "they are"}.`}
+                ` ${batch.missing} ${batch.missing === 1 ? one : many} from earlier imports ${batch.missing === 1 ? "is" : "are"} not in it and will stay as ${batch.missing === 1 ? "it is" : "they are"}.`}
             </p>
             <Shelves batch={batch} onChoose={choose} />
             {batch.undecided > 0 && (
               <div className="stack-tight">
                 <p>
-                  {batch.undecided} selected {batch.undecided === 1 ? "book has" : "books have"} an open
+                  {batch.undecided} selected {batch.undecided === 1 ? `${one} has` : `${many} have`} an open
                   question. Anything you leave open is not changed, and the next import asks again. These
                   buttons answer only the open ones.
                 </p>
@@ -291,7 +313,7 @@ function Review({ batch, onChange }: ReviewProps) {
             >
               {batch.state === "applying"
                 ? "Continue"
-                : `Import ${batch.pending} ${batch.pending === 1 ? "book" : "books"}`}
+                : `Import ${batch.pending} ${batch.pending === 1 ? one : many}`}
             </Button>
           )}
           {!running && (
@@ -302,8 +324,8 @@ function Review({ batch, onChange }: ReviewProps) {
         </div>
       </section>
       {batch.state === "preview" && (
-        <section className="stack" aria-label="Books in the file">
-          <div className="row" role="group" aria-label="Show books">
+        <section className="stack" aria-label="What the file lists">
+          <div className="row" role="group" aria-label="Show">
             {(Object.keys(KINDS_IN) as View[]).map((option) => (
               <Button key={option} aria-pressed={view === option} onClick={() => setView(option)}>
                 {VIEW_LABEL[option]} ({count(option)})
@@ -321,11 +343,12 @@ function Review({ batch, onChange }: ReviewProps) {
 function Shelves({ batch, onChoose }: { batch: ImportSummary; onChoose: (body: object) => Promise<void> }) {
   /** Show a tick at once. The saved count takes over when it arrives. */
   const [early, setEarly] = useState<Record<string, boolean>>({});
-  if (batch.shelves.length === 0) return null;
+  // Only a service with shelves or kinds has anything to choose here.
+  if (batch.shelves.every(({ name }) => name === NO_SHELF)) return null;
   return (
     <fieldset className="row">
       <legend className="small">
-        <strong>Shelves to import</strong>
+        <strong>{batch.source === "goodreads" ? "Shelves" : "Kinds"} to import</strong>
       </legend>
       {batch.shelves.map(({ name, rows, selected }) => (
         <label key={name} className="row">
@@ -361,7 +384,7 @@ interface RowsProps {
 function Rows({ batch, view, onChoose }: RowsProps) {
   const query = new URLSearchParams(KINDS_IN[view].map((kind) => ["kind", kind]));
   return (
-    <Paged<ImportRowPage> path={`/imports/${batch.id}/rows?${query}`} what="books in the file">
+    <Paged<ImportRowPage> path={`/imports/${batch.id}/rows?${query}`} what="the file">
       {({ rows }, { reload }) =>
         rows.length ? (
           <ul className="stack-tight">
@@ -379,7 +402,7 @@ function Rows({ batch, view, onChoose }: RowsProps) {
             <Refresh key={batch.generation} first={batch.generation} reload={reload} />
           </ul>
         ) : (
-          <p className="quiet">No books here.</p>
+          <p className="quiet">Nothing here.</p>
         )
       }
     </Paged>
@@ -395,9 +418,9 @@ function Refresh({ first, reload }: { first: number; reload: () => Promise<void>
   return null;
 }
 
-const show = (change: FieldChange, value: FieldChange["local"]) => {
+const show = (medium: Medium, change: FieldChange, value: FieldChange["local"]) => {
   if (value === null || value === "") return "nothing";
-  if (change.field === "status") return statusLabel(value as Status);
+  if (change.field === "status") return statusLabel(value as Status, medium);
   if (change.field === "rating") return `${value} of 5`;
   return String(value);
 };
@@ -434,6 +457,8 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
     setEarly(null);
   };
   const { incoming, proposal, choice } = row;
+  const medium = mediumOf(incoming ?? {});
+  const words = wordsFor(medium);
   const name = incoming
     ? `${incoming.title}${incoming.author ? `, ${incoming.author}` : ""}`
     : `Line ${row.line}`;
@@ -443,10 +468,10 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
   const details = [
     row.shelf && shelfLabel(row.shelf),
     incoming?.rating && `${incoming.rating} of 5`,
-    incoming?.finishedOn && `Read ${incoming.finishedOn}`,
+    incoming?.finishedOn && `${medium === "book" ? "Read" : words.status.finished} ${incoming.finishedOn}`,
     incoming?.isbn && `ISBN ${incoming.isbn}`,
     // A book that is there already gets only what the line below says.
-    !proposal.bookId && incoming?.firstYear && `First published ${incoming.firstYear}`,
+    !proposal.bookId && incoming?.firstYear && `${words.firstYear} ${incoming.firstYear}`,
     !proposal.bookId && incoming?.tags?.length && `Tags: ${incoming.tags.join(", ")}`,
   ].filter(Boolean);
   return (
@@ -473,7 +498,7 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
       {proposal.kind === "choose" && (
         <fieldset className="stack-tight">
           <legend className="small">
-            <strong>Which book is it?</strong>
+            <strong>Which {words.noun} is it?</strong>
           </legend>
           {proposal.candidates.map((candidate) => {
             const target = targetOf(candidate);
@@ -486,7 +511,7 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
                   onChange={() => void onChoose({ target })}
                 />
                 <span>
-                  Another edition of <bdi>{candidate.title}</bdi>
+                  {medium === "book" ? "Another edition of" : "The same as"} <bdi>{candidate.title}</bdi>
                   {candidate.author && (
                     <>
                       , <bdi>{candidate.author}</bdi>
@@ -504,7 +529,7 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
               checked={choice.target === "new"}
               onChange={() => void onChoose({ target: "new" })}
             />
-            A separate book
+            A separate {words.noun}
           </label>
         </fieldset>
       )}
@@ -514,14 +539,17 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
         </p>
       )}
       {proposal.adds?.firstYear && (
-        <p className="small">First published becomes {proposal.adds.firstYear}.</p>
+        <p className="small">
+          {words.firstYear} becomes {proposal.adds.firstYear}.
+        </p>
       )}
       {proposal.changes.map((change) =>
         change.ask ? (
           <fieldset key={change.field} className="row">
             <legend className="small">
-              <strong>{FIELD_LABEL[change.field]}</strong>: yours is <bdi>{show(change, change.local)}</bdi>,
-              the file says <bdi>{show(change, change.incoming)}</bdi>
+              <strong>{fieldLabel(change.field, medium)}</strong>: yours is{" "}
+              <bdi>{show(medium, change, change.local)}</bdi>, the file says{" "}
+              <bdi>{show(medium, change, change.incoming)}</bdi>
             </legend>
             {DECISIONS.map((decision) => (
               <label key={decision} className="row">
@@ -537,8 +565,8 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
           </fieldset>
         ) : (
           <p key={change.field} className="small">
-            {FIELD_LABEL[change.field]} changes from <bdi>{show(change, change.local)}</bdi> to{" "}
-            <bdi>{show(change, change.incoming)}</bdi>.
+            {fieldLabel(change.field, medium)} changes from <bdi>{show(medium, change, change.local)}</bdi> to{" "}
+            <bdi>{show(medium, change, change.incoming)}</bdi>.
           </p>
         ),
       )}
@@ -547,15 +575,16 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
 }
 
 function Result({ batch, onAgain }: { batch: ImportSummary; onAgain: () => void }) {
+  const { one, many } = SOURCES[batch.source];
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
     <section className="panel stack" aria-labelledby="result-title">
       <h2 id="result-title" ref={heading} tabIndex={-1}>
-        {batch.applied ? "Your books are in the library" : "Nothing was imported"}
+        {batch.applied ? `Your ${many} are in the library` : "Nothing was imported"}
       </h2>
       <p>
-        {batch.applied} {batch.applied === 1 ? "book was" : "books were"} saved.
+        {batch.applied} {batch.applied === 1 ? `${one} was` : `${many} were`} saved.
         {batch.conflicts > 0 && ` ${batch.conflicts} changed meanwhile and stayed as you had them.`}
         {batch.failed > 0 && ` ${batch.failed} could not be used.`} Essaynauts removed the file’s contents. It
         remembers only the values you used or turned down, to compare with your next file.

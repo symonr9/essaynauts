@@ -75,7 +75,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
             data-autofocus=""
             icon="random"
             busy={busy === "book"}
-            data-tip="Another look at the places and objects in this book"
+            data-tip="Another look at its places and objects"
             onClick={() => void draft("book")}
           >
             Randomize
@@ -83,7 +83,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
           <Button
             icon="new"
             busy={busy === "any"}
-            data-tip="Something that need not match the book"
+            data-tip="Something that need not match its details"
             onClick={() => void draft("any")}
           >
             Surprise me

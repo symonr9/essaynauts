@@ -1,0 +1,226 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Page } from "@playwright/test";
+import { expect, openReady, serve, test as base } from "./support/app";
+import { png } from "./support/images";
+
+const SHOW = {
+  id: 82,
+  name: "The Slow Tide",
+  genres: ["Drama"],
+  status: "Ended",
+  averageRuntime: 52,
+  premiered: "2004-05-01",
+  network: { name: "Harbor One" },
+  summary: "<p>A harbor and its <b>keeper</b>.</p>",
+};
+
+/** Every source on 127.0.0.1, with synthetic records. */
+const test = base.extend<{ sources: { url: string; asked: string[] } }>({
+  sources: async ({}, provide) => {
+    const asked: string[] = [];
+    const server = http.createServer((request, response) => {
+      const url = new URL(request.url ?? "/", "http://127.0.0.1");
+      asked.push(url.pathname);
+      const send = (body: unknown) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(body));
+      };
+      if (url.pathname === "/search/shows") return send([{ show: SHOW }]);
+      if (url.pathname === "/shows/82")
+        return send({
+          ...SHOW,
+          _embedded: {
+            seasons: [{ premiereDate: "2004-05-01", episodeOrder: 8 }],
+            crew: [{ type: "Creator", person: { name: "A. Vale" } }],
+          },
+        });
+      if (url.pathname === "/works/OL9W.json") return send({ covers: [5, 7] });
+      if (url.pathname.startsWith("/b/id/")) {
+        response.writeHead(200, { "content-type": "image/png" });
+        return response.end(png(20, 30));
+      }
+      response.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await provide({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, asked });
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  },
+  server: async ({ sources }, provide) => serve(provide, { lookupUrl: sources.url }),
+});
+
+async function openAdd(page: Page, medium: string) {
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await dialog.getByRole("radio", { name: medium, exact: true }).check();
+  return dialog;
+}
+const call = (page: Page, method: string, url: string, data?: object) =>
+  page.evaluate(
+    async ([way, to, body]) => {
+      const reply = await fetch(`/api${to}`, {
+        method: way,
+        headers: { "x-essaynauts-key": localStorage.getItem("essaynauts-key") ?? "" },
+        body,
+      });
+      return reply.json();
+    },
+    [method, url, data && JSON.stringify(data)] as const,
+  );
+/** Copy a picture as the reader would from a search. */
+const copyPicture = (page: Page) =>
+  page.evaluate(
+    async (data) => {
+      const blob = new Blob([new Uint8Array(data)], { type: "image/png" });
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+    },
+    [...png(24, 36)],
+  );
+/** Nothing is wider than the page. */
+const expectNoSpill = async (page: Page) =>
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+
+test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied cover, and found again", async ({
+  server,
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page, "Movie");
+  // Details that belong to other media are not asked for.
+  await expect(dialog.getByLabel("ISBN")).toHaveCount(0);
+  await expect(dialog.getByLabel("Pages", { exact: true })).toHaveCount(0);
+  await dialog.getByLabel("Title (required)").fill("Harbor Light");
+  await dialog.getByLabel("Director").fill("A. Vale");
+  await dialog.getByLabel("Released", { exact: true }).fill("1997");
+  await dialog.getByLabel("Minutes", { exact: true }).fill("109");
+  const link = dialog.getByRole("link", { name: /^Search the web/ });
+  const address = new URL((await link.getAttribute("href"))!);
+  expect(address.searchParams.get("q")).toBe("Harbor Light 1997 movie poster");
+  await expect(link).toHaveAttribute("rel", /noopener/);
+
+  await copyPicture(page);
+  await dialog.getByRole("button", { name: "Paste cover" }).click();
+  await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
+  await dialog.getByLabel("Status", { exact: true }).selectOption({ label: "Watched" });
+  await dialog.getByRole("button", { name: "Add movie", exact: true }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Harbor Light" })).toBeVisible();
+  await expect(page.locator("header img")).toHaveCount(1);
+  await expect(page.getByText("Movie · A. Vale · 1997")).toBeVisible();
+  await page.getByRole("tab", { name: "Movie details" }).click();
+  await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("109");
+
+  await page.goto(`${server.url}/library`);
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByLabel("Show", { exact: true }).selectOption("game");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByText("Nothing matches.", { exact: false })).toBeVisible();
+  await page.getByLabel("Show", { exact: true }).selectOption("film");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("link", { name: /Harbor Light/ }).first()).toBeVisible();
+});
+
+test("MED-10: a paste without a picture says what to do, and typed words stay", async ({
+  server,
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page, "Game");
+  await dialog.getByLabel("Title (required)").fill("Salt Road");
+  await page.evaluate(() => navigator.clipboard.writeText("just words"));
+  await dialog.getByRole("button", { name: "Paste cover" }).click();
+  await expect(
+    dialog.getByRole("alert").getByText("There is no picture to paste.", { exact: false }),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("Salt Road");
+});
+
+test("MED-07: a show is found, filled in and credited", async ({ server, page, sources }) => {
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page, "TV show");
+  await dialog.getByLabel("Search TVmaze by title").fill("tide");
+  await dialog.getByLabel("Search TVmaze by title").press("Enter");
+  await expect(dialog.getByRole("status").getByText("1 TV show found.")).toBeVisible();
+  await dialog.getByRole("button", { name: /^Choose The Slow Tide/ }).click();
+  await expect(dialog.getByLabel("What it is about")).toHaveValue("A harbor and its keeper.");
+  await expect(dialog.getByLabel("Creator", { exact: true })).toHaveValue("A. Vale");
+  await expect(dialog.getByLabel("Seasons", { exact: true })).toHaveValue("1");
+  await expect(dialog.getByLabel("Network", { exact: true })).toHaveValue("Harbor One");
+  // Another medium lets the result go.
+  await dialog.getByRole("radio", { name: "Movie", exact: true }).check();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("");
+  await dialog.getByRole("radio", { name: "TV show", exact: true }).check();
+  await dialog.getByLabel("Search TVmaze by title").fill("tide");
+  await dialog.getByLabel("Search TVmaze by title").press("Enter");
+  await dialog.getByRole("button", { name: /^Choose The Slow Tide/ }).click();
+  await expect(dialog.getByLabel("Seasons", { exact: true })).toHaveValue("1");
+  await dialog.getByRole("button", { name: "Add TV show", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The Slow Tide" })).toBeVisible();
+  await page.getByRole("tab", { name: "TV show details" }).click();
+  await expect(page.getByRole("link", { name: "TVmaze" }).first()).toHaveAttribute(
+    "href",
+    "https://www.tvmaze.com/shows/82",
+  );
+  await expect(page.getByRole("link", { name: "CC BY-SA 4.0" })).toBeVisible();
+  expect(new Set(sources.asked)).toEqual(new Set(["/search/shows", "/shows/82"]));
+});
+
+test("MED-09: a book here already can take another of its covers", async ({ server, page }) => {
+  await openReady(server, page, "/library");
+  const { id } = await call(page, "POST", "/books", { title: "Harbor Light", lookupKey: "/works/OL9W" });
+  await page.goto(`${server.url}/library/${id}?tab=details`);
+  const area = page.getByRole("group", { name: "Cover", exact: true });
+  await area.getByRole("button", { name: "Covers from Open Library" }).click();
+  await area.getByRole("button", { name: "Cover 2 of 2" }).click();
+  await expect(area.getByText("Cover saved.")).toBeVisible();
+  await expect(area.getByRole("button", { name: "Cover 2 of 2" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("header img")).toHaveCount(1);
+});
+
+test("MED-14: a Letterboxd file is previewed as movies and brought in", async ({ server, page }) => {
+  await openReady(server, page, "/library/import");
+  await page.getByLabel("Exported file (CSV)").setInputFiles({
+    name: "ratings.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Date,Name,Year,Letterboxd URI,Rating\n2026-01-01,Slow Games,1997,a,4.5\n2026-01-01,Slow Games,2007,b,2",
+    ),
+  });
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await expect(page.getByText("The file lists 2 movies.", { exact: false })).toBeVisible();
+  // Letterboxd has no shelves to choose between.
+  await expect(page.getByRole("group", { name: /to import$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Import 2 movies", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your movies are in the library" })).toBeVisible();
+});
+
+test("MED-01 and UI-03: the new screens fit 320 pixels and work by keyboard", async ({ server, page }) => {
+  await openReady(server, page, "/library");
+  const { id } = await call(page, "POST", "/books", {
+    medium: "show",
+    title: "The Slow Tide",
+    facts: { seasons: 2 },
+  });
+  await page.setViewportSize({ width: 320, height: 700 });
+  const dialog = await openAdd(page, "Book");
+  await dialog.getByRole("radio", { name: "Book", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("radio", { name: "Movie", exact: true })).toBeChecked();
+  await expect(dialog.getByLabel("Director")).toBeVisible();
+  expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(
+    0,
+  );
+  await page.keyboard.press("Escape");
+  for (const path of [`/library/${id}?tab=details`, "/library/import", "/library", "/settings"]) {
+    await page.goto(`${server.url}${path}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectNoSpill(page);
+  }
+});

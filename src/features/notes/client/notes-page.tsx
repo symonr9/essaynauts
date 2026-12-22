@@ -212,7 +212,7 @@ function AllQuotes() {
             </ul>
           ) : (
             <p className="empty quiet">
-              {query ? "No Quote matches that." : "Quotes you save from your books appear here."}
+              {query ? "No Quote matches that." : "Quotes you save from your library appear here."}
             </p>
           )
         }

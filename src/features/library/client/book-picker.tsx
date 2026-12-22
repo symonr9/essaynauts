@@ -5,12 +5,14 @@ import { Button, Dialog } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";
+import { type Medium, wordsFor } from "../shared/media";
 import { BookCover } from "./cover";
 
 export interface PickedBook {
   id: string;
   title: string;
   author: string;
+  medium: Medium;
 }
 
 export const bookLabel = ({ title, author }: { title: string; author: string }) =>
@@ -35,6 +37,16 @@ export function BookPicker({ title, open, onClose, ...props }: BookPickerProps) 
   );
 }
 
+/** Names anything but a book, because a novel and its movie often share a title. */
+function PickLabel(book: PickedBook) {
+  return (
+    <span>
+      {bookLabel(book)}
+      {book.medium !== "book" && <span className="small quiet"> · {wordsFor(book.medium).label}</span>}
+    </span>
+  );
+}
+
 function Picker(props: Omit<BookPickerProps, "title" | "open">) {
   const { single, onClose, onPick } = props;
   const [picked, setPicked] = useState(props.picked);
@@ -50,14 +62,15 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
           setQuery(search);
         }}
       >
-        <SearchBox label="Search your books" value={search} onChange={setSearch} first wide />
+        <SearchBox label="Search your library" value={search} onChange={setSearch} first wide />
       </form>
-      <Paged<BookPage> path={`/books?sort=title&q=${encodeURIComponent(query)}`} what="books">
+      <Paged<BookPage> path={`/books?sort=title&q=${encodeURIComponent(query)}`} what="works">
         {({ books }) =>
           books.length ? (
             <ul className="stack-tight">
-              {books.map(({ id, title: name, author, cover }) => {
-                const book = { id, title: name, author };
+              {books.map(({ id, title: name, author, cover, medium }) => {
+                const book = { id, title: name, author, medium };
+                const label = <PickLabel {...book} />;
                 return (
                   <li key={id}>
                     {single ? (
@@ -69,8 +82,8 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                           onClose();
                         }}
                       >
-                        <BookCover id={id} cover={cover} size="tiny" />
-                        {bookLabel(book)}
+                        <BookCover id={id} cover={cover} size="tiny" medium={medium} />
+                        {label}
                       </Button>
                     ) : (
                       <label className="choice">
@@ -85,8 +98,8 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                             )
                           }
                         />
-                        <BookCover id={id} cover={cover} size="tiny" />
-                        {bookLabel(book)}
+                        <BookCover id={id} cover={cover} size="tiny" medium={medium} />
+                        {label}
                       </label>
                     )}
                   </li>
@@ -94,7 +107,9 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
               })}
             </ul>
           ) : (
-            <p className="quiet">{query ? "No book matches that." : "Add a book to your library first."}</p>
+            <p className="quiet">
+              {query ? "Nothing in your library matches that." : "Add something to your library first."}
+            </p>
           )
         }
       </Paged>

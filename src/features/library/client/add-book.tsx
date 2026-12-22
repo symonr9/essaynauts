@@ -4,29 +4,40 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
-import type { Found, FoundDetails } from "@/features/lookup/shared/lookup";
+import { type Found, type FoundDetails, sourceFor } from "@/features/lookup/shared/lookup";
 import { api, messageOf } from "@/ui/api";
-import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { Button, ChoiceGroup, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
 import { useCreate } from "@/ui/use-create";
 import { useDraft } from "@/ui/use-draft";
 import {
   clear,
+  clearSpecial,
   type Fact,
   type Facts,
   fillDetails,
   type Filled,
   fillFrom,
+  fillSpecial,
   NO_FACTS,
   typedOver,
 } from "../shared/fill";
 import { type Book, cleanTag } from "../shared/library";
+import { factsFrom, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { BookSearch } from "./book-search";
+import { CoverChoices } from "./cover-choices";
 import { COVER_TYPE_ERROR, COVER_TYPES, FoundCover, isCoverType, noteCoverMissed, saveCover } from "./cover";
-import { EditionFields, editionValues, type EditionValues } from "./edition-fields";
+import { CoverTools, pictureIn } from "./cover-tools";
+import { FactFields } from "./fact-fields";
+import { EditionFields, editionValues, type EditionValues, NO_EDITION } from "./edition-fields";
 import { NO_READING, ReadingFields, readingValues } from "./reading-fields";
 import { TagChips } from "./tags";
 
 const NEW_BOOK = {
+  medium: "book" as Medium,
+  /** Details that only this medium has. */
+  special: {} as Record<string, string>,
+  specialFrom: {} as Record<string, string>,
   facts: NO_FACTS,
   tags: [] as string[],
   from: { facts: {}, tags: [] } as Filled["from"],
@@ -41,6 +52,8 @@ const NEW_BOOK = {
   details: "none" as "none" | "waiting" | "done" | "partial" | "failed",
   /** That result's cover, added once the book exists. */
   coverId: null as number | null,
+  /** Every cover the source has for the result. */
+  covers: [] as number[],
   /** The reader chose to add the book without that cover. */
   coverLeftOut: false,
 };
@@ -50,7 +63,7 @@ const number = (value: string) => (value.trim() ? Number(value) : null);
 export function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { settings } = useSettings();
   return (
-    <Dialog title="Add a book" open={open} onClose={onClose} wide={settings.bookSearch}>
+    <Dialog title="Add to library" open={open} onClose={onClose} wide={settings.bookSearch}>
       <AddBookForm onClose={onClose} search={settings.bookSearch} />
     </Dialog>
   );
@@ -60,7 +73,9 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
   const create = useCreate("book:new");
   const router = useRouter();
   const draft = useDraft("book:new", NEW_BOOK);
-  const { facts, tags, tag, contents, lookupKey, details, coverId, coverLeftOut } = draft.value;
+  const { medium, special, facts, tags, tag, contents, lookupKey, details, coverId, covers, coverLeftOut } =
+    draft.value;
+  const words = wordsFor(medium);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
@@ -68,6 +83,17 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
   const [ownCover, setOwnCover] = useState<File | null>(null);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<{ found: Found; isbn: string | null } | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const coverInput = useRef<HTMLInputElement>(null);
+  /** Keep a picture for the work, or let go of it. */
+  const keepCover = (file: File | null, problem: string | null = null) => {
+    const isUsable = !file || isCoverType(file);
+    setCoverError(problem ?? (isUsable ? null : COVER_TYPE_ERROR));
+    if (problem || !isUsable) return;
+    setOwnCover(file);
+    setPreview(file && URL.createObjectURL(file));
+  };
   const titleField = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const latest = useRef(draft);
@@ -95,6 +121,9 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         if (controller.signal.aborted) return;
         latest.current.set((now) => ({
           ...fillDetails(now, more),
+          ...fillSpecial(now, now.medium, more),
+          covers: more.covers ?? [],
+          coverId: now.coverId ?? more.covers?.[0] ?? null,
           details: more.partial ? "partial" : "done",
         }));
         setSaid("The rest of the details are filled in.");
@@ -107,12 +136,14 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
   const fill = (found: Found, isbn: string | null) => {
     draft.set({
       ...fillFrom(draft.value, found, isbn),
+      ...clearSpecial(draft.value),
+      covers: [],
       lookupKey: found.key,
       details: "waiting",
       coverId: found.coverId,
       coverLeftOut: false,
     });
-    setSaid(`Filled in ${found.title}. Check the details, then choose Add book.`);
+    setSaid(`Filled in ${found.title}. Check the details, then choose Add ${words.noun}.`);
     // After the confirmation closes, the browser returns focus to the result. Title takes it after that.
     requestAnimationFrame(() => {
       titleField.current?.focus({ preventScroll: true });
@@ -137,6 +168,22 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
     field.addEventListener("beforeinput", look);
     return () => field.removeEventListener("beforeinput", look);
   }, []);
+  /** What a result filled in belongs to the medium it was found for. Everything typed stays. */
+  const switchTo = (next: Medium) =>
+    set((now) =>
+      now.lookupKey === null
+        ? { medium: next }
+        : {
+            ...clear(now),
+            ...clearSpecial(now),
+            medium: next,
+            covers: [],
+            lookupKey: null,
+            details: "none",
+            coverId: null,
+            coverLeftOut: false,
+          },
+    );
   const retitle = (title: string) => {
     const isOther = lookupKey !== null && (replaced.current || !title.trim());
     replaced.current = false;
@@ -145,6 +192,8 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
       const rest = clear(now);
       return {
         ...rest,
+        ...clearSpecial(now),
+        covers: [],
         facts: { ...rest.facts, title },
         lookupKey: null,
         details: "none",
@@ -154,7 +203,10 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
     });
   };
   const { isbn, binding, publisher, year, pages, language } = facts;
-  const edition: EditionValues = { isbn, binding, publisher, year, pages, language, contents };
+  const edition: EditionValues =
+    medium === "book"
+      ? { isbn, binding, publisher, year, pages, language, contents }
+      : { ...NO_EDITION, binding, year, language };
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -163,6 +215,8 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
       const chosenCover = coverLeftOut ? null : coverId;
       const last = cleanTag(tag);
       const book = await create<Book>("/books", {
+        medium,
+        facts: factsFrom(medium, special),
         title: facts.title,
         author: facts.author,
         ...readingValues(draft.value),
@@ -205,17 +259,28 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
   );
   return (
     <div className="stack">
+      <div className="media-choice">
+        <ChoiceGroup
+          legend="What are you adding?"
+          name="medium"
+          value={medium}
+          options={MEDIUM_OPTIONS}
+          disabled={busy}
+          onChange={switchTo}
+        />
+      </div>
       {search ? (
-        <BookSearch chosen={lookupKey} onChoose={choose} />
+        // A new medium is a new search.
+        <BookSearch key={medium} medium={medium} chosen={lookupKey} onChoose={choose} />
       ) : (
         <p className="small quiet">
-          Book search is off. You can turn it on in <Link href="/settings">Settings</Link>.
+          Library search is off. You can turn it on in <Link href="/settings">Settings</Link>.
         </p>
       )}
       <form
         ref={form}
         className="stack add-book"
-        aria-label="Book details"
+        aria-label={`${words.label} details`}
         onSubmit={(event) => {
           event.preventDefault();
           if (!busy && !waiting) void save();
@@ -227,7 +292,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         </p>
         {lookupKey && (
           <div className="row found-chosen">
-            <FoundCover coverId={coverLeftOut ? null : coverId} size="tiny" />
+            <FoundCover coverId={coverLeftOut ? null : coverId} size="tiny" medium={medium} />
             <div className="grow stack-tight small">
               <p>
                 {waiting
@@ -236,9 +301,13 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
                     ? "The description and other details did not arrive."
                     : details === "partial"
                       ? "Some details did not arrive."
-                      : "Details from Open Library. Check the edition against yours."}
+                      : `Details from ${sourceFor(medium).name}. ${
+                          medium === "book"
+                            ? "Check the edition against yours."
+                            : "Check that it is the right one."
+                        }`}
               </p>
-              {coverId === null && <p>This result has no cover.</p>}
+              {medium === "book" && coverId === null && <p>This result has no cover.</p>}
             </div>
             {(details === "failed" || details === "partial") && (
               <Button kind="quiet" onClick={() => set({ details: "waiting" })}>
@@ -267,11 +336,11 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
               />
             )}
           </Field>
-          {line("author", "Author", { maxLength: 300 })}
+          {line("author", words.creator, { maxLength: 300 })}
         </div>
         <Field
           label="What it is about"
-          hint="A place, an idea or an image. Its world takes shape from this when you add the book."
+          hint="A place, an idea or an image. Its world takes shape from this when you add it."
         >
           {(control) => (
             <textarea
@@ -283,31 +352,93 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
             />
           )}
         </Field>
-        <h3>Your reading</h3>
-        <ReadingFields value={draft.value} onChange={set} />
+        <h3>{words.own}</h3>
+        <ReadingFields medium={medium} value={draft.value} onChange={set} />
         <h3>More about it</h3>
-        <Field
-          label="Cover picture"
-          hint={
-            coverId !== null && !coverLeftOut ? "Used in place of the cover from Open Library." : undefined
-          }
-          error={coverError}
+        <div
+          role="group"
+          className="cover-field"
+          aria-label="Cover"
+          // A target for pasting, as on the details page.
+          tabIndex={0}
+          onPaste={(event) => {
+            const file = pictureIn(event.clipboardData);
+            event.preventDefault();
+            keepCover(
+              file ?? ownCover,
+              file ? null : "The clipboard has no picture. Copy one and paste again.",
+            );
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            const file = pictureIn(event.dataTransfer);
+            event.preventDefault();
+            keepCover(
+              file ?? ownCover,
+              file ? null : "That was not a picture. Drop a PNG, JPEG or WebP file.",
+            );
+          }}
         >
-          {(control) => (
-            <input
-              {...control}
-              type="file"
-              accept={COVER_TYPES}
-              onChange={(event) => {
-                const file = event.target.files?.[0] ?? null;
-                const isUsable = !file || isCoverType(file);
-                setCoverError(isUsable ? null : COVER_TYPE_ERROR);
-                setOwnCover(isUsable ? file : null);
-                if (!isUsable) event.target.value = "";
-              }}
+          <span className="cover" data-size="small" data-cover={preview ? "shown" : "missing"}>
+            {preview ? (
+              // The reader's own file, not saved yet. next/image has nothing to fetch.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="The cover you chose" />
+            ) : (
+              <Icon name={medium} />
+            )}
+          </span>
+          <div className="stack-tight">
+            <CoverChoices
+              covers={ownCover ? [] : covers}
+              chosen={coverLeftOut ? null : coverId}
+              busy={busy}
+              onChoose={(next) => set({ coverId: next, coverLeftOut: false })}
             />
-          )}
-        </Field>
+            <CoverTools
+              subject={{ title: facts.title, creator: facts.author, year: facts.firstYear, medium }}
+              busy={busy}
+              onPicture={(file) => keepCover(file)}
+              onProblem={(text) => keepCover(ownCover, text)}
+            />
+            <Field
+              label="Cover picture"
+              hint={
+                coverId !== null && !coverLeftOut
+                  ? "Used in place of the cover from the search result."
+                  : "Or choose a file, drop one here or paste one. Its planet is shown without a cover."
+              }
+              error={coverError}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  ref={coverInput}
+                  type="file"
+                  accept={COVER_TYPES}
+                  onChange={(event) => {
+                    keepCover(event.target.files?.[0] ?? null);
+                    // The preview names the choice. An empty input can take the same file again.
+                    event.target.value = "";
+                  }}
+                />
+              )}
+            </Field>
+            {ownCover && (
+              <div>
+                <Button
+                  kind="quiet"
+                  onClick={() => {
+                    keepCover(null);
+                    coverInput.current?.focus();
+                  }}
+                >
+                  Remove this picture
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
         <TagChips
           tags={tags}
           text={tag}
@@ -323,7 +454,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
           }
         />
         <details open>
-          <summary>Series and edition</summary>
+          <summary>{medium === "book" ? "Series and edition" : "Series and details"}</summary>
           <div className="stack">
             <div className="grid">
               {line("genre", "Genre")}
@@ -333,13 +464,19 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
                 pattern: "[0-9]{1,3}([.][0-9]{1,2})?",
                 title: "Use a number, such as 2 or 2.5.",
               })}
-              {line("firstYear", "First published", {
+              {line("firstYear", words.firstYear, {
                 inputMode: "numeric",
                 pattern: "[0-9]{1,4}",
                 title: "Use a year, such as 1969.",
               })}
+              <FactFields
+                medium={medium}
+                value={special}
+                onChange={(change) => set((now) => ({ special: { ...now.special, ...change } }))}
+              />
             </div>
             <EditionFields
+              medium={medium}
               value={edition}
               onChange={({ contents: works, ...next }) => {
                 const names = Object.keys(next) as (keyof typeof next)[];
@@ -353,7 +490,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         {error && <Message tone="bad">{error}</Message>}
         <div className="row">
           <Button type="submit" kind="primary" busy={busy || waiting}>
-            Add book
+            Add {words.noun}
           </Button>
           <Button
             onClick={() => {

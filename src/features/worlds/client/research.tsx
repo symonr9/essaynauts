@@ -42,7 +42,7 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
     <div className="stack-tight" aria-live="polite" ref={box}>
       {names ? (
         <details className="small">
-          <summary>Researched for this book</summary>
+          <summary>Researched for this world</summary>
           <p>{names}</p>
           <Button onClick={() => void remove()}>Remove</Button>
         </details>
@@ -63,10 +63,10 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
         <div>
           <Button
             icon="search"
-            data-tip={`${nameOf(settings)} names places and objects in this book, from its title and author`}
+            data-tip={`${nameOf(settings)} names its places and objects, from its title, creator and year`}
             onClick={() => void find()}
           >
-            Research this book
+            Research this world
           </Button>
         </div>
       )}

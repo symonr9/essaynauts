@@ -25,7 +25,7 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   const header = page.locator(".page-header");
   await expect(header.getByRole("link", { name: "New prompt" })).toBeVisible();
   await expect(header.getByRole("button", { name: /^New/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add your first book" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add your first work" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start an essay" })).toBeVisible();
   await expect(page.locator("main").getByText(/^0$/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your last 8 weeks" })).toHaveCount(0);
@@ -61,7 +61,7 @@ test("UI-04: Home matches the seeded library and keeps names when pictures canno
   await expect(latest).toContainText("0 words");
   const counts = page.getByRole("list", { name: "Your library" });
   await expect(counts.getByRole("listitem")).toHaveText([
-    /1\s*book/,
+    /1\s*in your library/,
     /1\s*Note/,
     /1\s*essay/,
     /No Fauna yet/,
@@ -88,8 +88,8 @@ test("UI-05: New leads to each form, and the first row is the essay beside four 
     await page.getByRole("button", { name: /^New/ }).click();
     await page.getByRole("menuitem", { name }).click();
   };
-  await pick("Book");
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await pick("Library entry");
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
   await dialog.getByLabel("Title (required)").fill("The Harbor Lamp");
   await dialog.getByRole("button", { name: "Add book", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Lamp" })).toBeVisible();

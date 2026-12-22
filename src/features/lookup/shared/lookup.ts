@@ -1,6 +1,7 @@
 import { z } from "zod";
+import type { Medium, WorkFacts } from "@/features/library/shared/media";
 
-/** An Open Library work, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
+/** One search result, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
 export interface Found {
   key: string;
   title: string;
@@ -11,6 +12,8 @@ export interface Found {
   pages: number | null;
   coverId: number | null;
   editions: number | null;
+  /** Tells apart results with one title when no creator is known, such as the network of a TV show. */
+  note?: string | null;
   /** A book already in the library that this result names. */
   inLibrary: { id: string; hidden: boolean } | null;
 }
@@ -32,7 +35,7 @@ export interface FoundEdition {
   language: string | null;
 }
 
-/** What Open Library knows about one result, asked for only when the reader picks it. */
+/** What a source knows about one result, asked for only when the reader picks it. */
 export interface FoundDetails {
   description: string | null;
   genre: string | null;
@@ -40,6 +43,12 @@ export interface FoundDetails {
   seriesPlace: number | null;
   tags: string[];
   edition: FoundEdition;
+  /** Who made it, when only the details say. */
+  creator?: string | null;
+  /** Details that only this medium has. */
+  facts?: WorkFacts;
+  /** Every cover the source has for the work, the usual one first. */
+  covers?: number[];
   /** Part of the answer did not arrive. */
   partial: boolean;
 }
@@ -48,9 +57,73 @@ export interface FoundDetails {
 export const PAGE_RESULTS = 12;
 export const MAX_PAGES = 20;
 export const WORK_KEY = /^\/works\/OL[1-9]\d{0,11}W$/;
-export const lookupKey = z.string().regex(WORK_KEY, "That is not an Open Library work.");
+export const SHOW_KEY = /^tvmaze:([1-9]\d{0,9})$/;
+export const ITEM_KEY = /^wikidata:(Q[1-9]\d{0,11})$/;
+
+interface Source {
+  name: string;
+  /** What the reader can search by. */
+  by: string;
+  media: readonly Medium[];
+  key: RegExp;
+  link: (id: string) => string;
+}
+/** Where details come from. None needs a key or an account. */
+const SOURCES: readonly Source[] = [
+  {
+    name: "Open Library",
+    by: "title, author or ISBN",
+    media: ["book"],
+    key: WORK_KEY,
+    link: (key) => `https://openlibrary.org${key}`,
+  },
+  {
+    name: "TVmaze",
+    by: "title",
+    media: ["show"],
+    key: SHOW_KEY,
+    link: (id) => `https://www.tvmaze.com/shows/${id}`,
+  },
+  {
+    name: "Wikidata",
+    by: "title",
+    media: ["film", "game"],
+    key: ITEM_KEY,
+    link: (id) => `https://www.wikidata.org/wiki/${id}`,
+  },
+];
+export const sourceFor = (kind: Medium): Source => SOURCES.find(({ media }) => media.includes(kind))!;
+const sourceWith = (key: string) => SOURCES.find((source) => source.key.test(key));
+/** Whether a result belongs to this medium. */
+export const isKeyFor = (key: string, kind: Medium): boolean => sourceFor(kind).key.test(key);
+
+export const lookupKey = z
+  .string()
+  .refine((key) => sourceWith(key) !== undefined, "That is not a search result.");
 export const coverId = z.int().min(1).max(9_999_999_999);
 export const coverFromLookup = z.strictObject({ coverId });
 
-/** The address of a work on Open Library, for a link the reader can follow. */
-export const workUrl = (key: string) => `https://openlibrary.org${key}`;
+export interface Credit {
+  name: string;
+  link: string;
+  /** Who wrote the description, when it may only be shared under a licence that asks for a credit. */
+  words: { name: string; link: string } | null;
+}
+/** Who to thank for the details of a work, and where to read more. */
+export function creditFor(key: string): Credit | null {
+  const source = sourceWith(key);
+  if (!source) return null;
+  const id = source.key.exec(key)![1] ?? key;
+  const link = source.link(id);
+  const words =
+    source.key === SHOW_KEY
+      ? { name: "TVmaze", link }
+      : source.key === ITEM_KEY
+        ? { name: "Wikipedia", link: `https://www.wikidata.org/wiki/Special:GoToLinkedPage/enwiki/${id}` }
+        : null;
+  return { name: source.name, link, words };
+}
+export const SHARE_ALIKE = {
+  name: "CC BY-SA 4.0",
+  link: "https://creativecommons.org/licenses/by-sa/4.0/",
+};

@@ -72,7 +72,7 @@ export function EssayBooks(props: EssayBooksProps) {
       }}
     >
       <summary>
-        <strong>Books in this essay</strong> <span className="quiet">({books.length})</span>
+        <strong>Works in this essay</strong> <span className="quiet">({books.length})</span>
       </summary>
       <div className="stack-tight">
         {books.length > 0 && (
@@ -82,7 +82,9 @@ export function EssayBooks(props: EssayBooksProps) {
               return (
                 <li key={book.id} className="row">
                   {world && <WorldLink world={world} label={`The world of ${book.title}`} />}
-                  {book.cover !== undefined && <BookCover id={book.id} cover={book.cover} size="tiny" />}
+                  {book.cover !== undefined && (
+                    <BookCover id={book.id} cover={book.cover} size="tiny" medium={book.medium} />
+                  )}
                   <span className="badge">
                     <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
                     {book.cited && <span className="quiet">cited</span>}
@@ -100,12 +102,12 @@ export function EssayBooks(props: EssayBooksProps) {
         {error && <Message tone="bad">{error}</Message>}
         <div>
           <Button icon="plus" aria-disabled={readOnly} onClick={() => !readOnly && setPicking(true)}>
-            {chosen.length ? "Change books" : "Add books"}
+            {chosen.length ? "Change works" : "Add works"}
           </Button>
         </div>
       </div>
       <BookPicker
-        title="Which books is this essay about?"
+        title="What is this essay about?"
         open={picking}
         picked={chosen}
         onClose={() => setPicking(false)}
@@ -138,7 +140,7 @@ export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayP
         : "Fauna: not found yet"
       : null;
   // Say where it leads as well as what it shows.
-  const label = [`Open Properties. Books: ${books.map((book) => book.title).join(", ")}`, fauna]
+  const label = [`Open Properties. Works: ${books.map((book) => book.title).join(", ")}`, fauna]
     .filter(Boolean)
     .join(". ");
   const rest = books.length - SHOWN;

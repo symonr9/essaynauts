@@ -251,21 +251,21 @@ test("LIB-07 and UI-03: the library searches in view, filters behind Filters and
     await expect(titles).toHaveText(byTitle);
   }
 
-  await page.getByLabel("Search by title, author, series or ISBN").fill("harbor");
+  await page.getByLabel("Search by title, creator, series or ISBN").fill("harbor");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(titles).toHaveText(["The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"]);
 
   const filters = page.getByRole("button", { name: /^Filters/ });
-  await expect(page.getByLabel("Reading status")).toBeHidden();
+  await expect(page.getByLabel("Status", { exact: true })).toBeHidden();
   await filters.click();
-  await page.getByLabel("Reading status").selectOption("finished");
+  await page.getByLabel("Status", { exact: true }).selectOption("finished");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(titles).toHaveText(["The Night Ferry (Harbors, #3)"]);
   await expect(filters).toContainText("1");
 
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(titles).toHaveText(byTitle);
-  await expect(page.getByLabel("Search by title, author, series or ISBN")).toHaveValue("");
+  await expect(page.getByLabel("Search by title, creator, series or ISBN")).toHaveValue("");
   await expect(filters).not.toContainText("1");
   await expect(sort.getByRole("button", { name: "Title" })).toHaveAttribute("aria-pressed", "true");
 });

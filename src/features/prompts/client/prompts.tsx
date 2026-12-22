@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Essay } from "@/features/essays/shared/essays";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { BookCover } from "@/features/library/client/cover";
+import { wordsFor } from "@/features/library/shared/media";
 import { statusLabel } from "@/features/library/shared/library";
 import { Globe } from "@/features/worlds/client/art";
 import { LateGlobe } from "@/features/worlds/client/essay-worlds";
@@ -129,7 +130,7 @@ export function NewPrompt() {
         />
       )}
       <BookPicker
-        title="Choose books"
+        title="Choose works"
         open={picking}
         picked={custom.scope === "books" ? custom.books : []}
         onClose={() => setPicking(false)}
@@ -166,8 +167,8 @@ export function NewPrompt() {
               {offer.undated > 0 && (
                 <p className="small quiet">
                   {offer.undated === 1
-                    ? "1 book without reading dates is left out."
-                    : `${offer.undated} books without reading dates are left out.`}
+                    ? "1 work without dates is left out."
+                    : `${offer.undated} works without dates are left out.`}
                 </p>
               )}
             </div>
@@ -252,7 +253,7 @@ export function NewPrompt() {
             ))}
             {!offer.cards.length && choice.scope !== "none" && (
               <p className="small quiet">
-                No book here yet. Books you have begun come up by themselves, and you can choose any other.
+                Nothing here yet. Works you have begun come up by themselves, and you can choose any other.
               </p>
             )}
             <div className="row">
@@ -267,11 +268,11 @@ export function NewPrompt() {
                     else choose(ANYTHING, keep);
                   }}
                 >
-                  Random book
+                  Random work
                 </Button>
               )}
               <Button icon="book" onClick={() => setPicking(true)}>
-                {about ? "Change book" : "Choose a book"}
+                {about ? "Change work" : "Choose a work"}
               </Button>
             </div>
           </div>
@@ -283,11 +284,11 @@ export function NewPrompt() {
 
 /** The book a prompt is about, with its world and how the reading went. */
 function BookCard({ book }: { book: WorldBook }) {
-  const { id, title, author, cover, status, rating, world } = book;
+  const { id, medium, title, author, cover, status, rating, world } = book;
   return (
     <article className="card prompt-book" aria-label={title}>
       <span className="sky book-art">
-        <BookCover id={id} cover={cover} size="small" />
+        <BookCover id={id} cover={cover} size="small" medium={medium} />
         {world?.recipe ? (
           <Globe recipe={world.recipe} stage={world.stage} moons={world.moons} influence={world.influence} />
         ) : (
@@ -296,16 +297,16 @@ function BookCard({ book }: { book: WorldBook }) {
       </span>
       <div className="stack-tight">
         <h2 className="serif">{title}</h2>
-        <p className="small quiet">{author || "Author not recorded"}</p>
+        <p className="small quiet">{author || `${wordsFor(medium).creator} not recorded`}</p>
         <p className="row small">
-          <span className="badge">{statusLabel(status)}</span>
+          <span className="badge">{statusLabel(status, medium)}</span>
           <Stars rating={rating} />
         </p>
         {world?.recipe && <p className="small quiet">{climateLabel(world.recipe.climate)}</p>}
         <p>
           <Link className="button" href={`/library/${id}`} aria-label={`View ${title}`}>
             <Icon name="library" />
-            View book
+            View {wordsFor(medium).noun}
           </Link>
         </p>
       </div>
@@ -343,10 +344,10 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
           (isReady ? onApply : onChange)({ ...choice, scope: next });
         }}
         options={[
-          { value: "any", label: "Any book", hint: "One you have begun, or one with a saved Quote." },
-          { value: "books", label: "Books I choose" },
+          { value: "any", label: "Anything", hint: "Something you have begun, or with a saved Quote." },
+          { value: "books", label: "Works I choose" },
           { value: "period", label: "A reading period" },
-          { value: "none", label: "No book" },
+          { value: "none", label: "Nothing from my library" },
         ]}
       />
       {scope === "books" && (
@@ -357,14 +358,14 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
             </span>
           ))}
           <Button icon="plus" onClick={onPick}>
-            {books.length ? "Change books" : "Choose books"}
+            {books.length ? "Change works" : "Choose works"}
           </Button>
         </div>
       )}
       {scope === "period" && (
         <fieldset className="stack-tight">
           <legend className="small quiet">
-            A book counts by the day you finished it, or the day you started if you have not finished. Both
+            A work counts by the day you finished it, or the day you started if you have not finished. Both
             days below are included.
           </legend>
           <div className="row row-end">

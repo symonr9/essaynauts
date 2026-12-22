@@ -2,6 +2,7 @@
 
 import { Field } from "@/ui/controls";
 import type { Edition } from "../shared/library";
+import type { Medium } from "../shared/media";
 
 /** What the reader typed. Numbers stay text until the form is sent. */
 export interface EditionValues {
@@ -41,12 +42,13 @@ export const editionValues = (value: EditionValues) => ({
   pages: number(value.pages),
 });
 
-const FIELDS: {
+interface EditionField {
   name: Exclude<keyof EditionValues, "contents">;
   label: string;
   hint?: string;
   numeric?: boolean;
-}[] = [
+}
+const FIELDS: EditionField[] = [
   { name: "isbn", label: "ISBN", hint: "10 or 13 digits. Leading zeros are kept." },
   { name: "binding", label: "Format", hint: "For example Paperback or E-book." },
   { name: "publisher", label: "Publisher" },
@@ -55,10 +57,31 @@ const FIELDS: {
   { name: "language", label: "Language" },
 ];
 
-export function EditionFields(props: { value: EditionValues; onChange: (value: EditionValues) => void }) {
+/** A version of anything but a book has no pages, ISBN or contents. */
+const VERSION_FIELDS: Record<Exclude<Medium, "book">, string> = {
+  film: "For example Director’s cut.",
+  show: "For example the original or a dubbed version.",
+  game: "For example PC or Switch.",
+};
+const fieldsFor = (medium: Medium): EditionField[] =>
+  medium === "book"
+    ? FIELDS
+    : [
+        { name: "binding", label: "Version", hint: VERSION_FIELDS[medium] },
+        { name: "year", label: "Year of this version", numeric: true },
+        { name: "language", label: "Language of this version" },
+      ];
+
+interface EditionFieldsProps {
+  medium: Medium;
+  value: EditionValues;
+  onChange: (value: EditionValues) => void;
+}
+
+export function EditionFields(props: EditionFieldsProps) {
   return (
     <div className="grid">
-      {FIELDS.map(({ name, label, hint, numeric }) => (
+      {fieldsFor(props.medium).map(({ name, label, hint, numeric }) => (
         <Field key={name} label={label} hint={hint}>
           {(control) => (
             <input
@@ -75,18 +98,20 @@ export function EditionFields(props: { value: EditionValues; onChange: (value: E
           )}
         </Field>
       ))}
-      <Field label="Works in this edition" hint="For an anthology. One title on each line, in order.">
-        {(control) => (
-          <textarea
-            {...control}
-            dir="auto"
-            rows={3}
-            maxLength={10_000}
-            value={props.value.contents}
-            onChange={(event) => props.onChange({ ...props.value, contents: event.target.value })}
-          />
-        )}
-      </Field>
+      {props.medium === "book" && (
+        <Field label="Works in this edition" hint="For an anthology. One title on each line, in order.">
+          {(control) => (
+            <textarea
+              {...control}
+              dir="auto"
+              rows={3}
+              maxLength={10_000}
+              value={props.value.contents}
+              onChange={(event) => props.onChange({ ...props.value, contents: event.target.value })}
+            />
+          )}
+        </Field>
+      )}
     </div>
   );
 }

@@ -9,6 +9,12 @@ export interface Network {
   search: string | null;
   /** The Open Library cover service. */
   covers: string | null;
+  /** TVmaze, for TV shows. */
+  shows: string | null;
+  /** Wikidata, for movies and games. */
+  items: string | null;
+  /** The English Wikipedia, for what a movie or game is about. */
+  articles: string | null;
   /** The Hugging Face site, for the search model the reader chooses to download. */
   models: string | null;
   /** The Claude API, for answers the reader turns on with their own key. */
@@ -27,6 +33,12 @@ export const OPEN_LIBRARY: Pick<Network, "search" | "covers" | "spacing"> = {
   search: "https://openlibrary.org",
   covers: "https://covers.openlibrary.org",
   spacing: 1000,
+};
+
+const OTHER_MEDIA = {
+  shows: "https://api.tvmaze.com",
+  items: "https://www.wikidata.org",
+  articles: "https://en.wikipedia.org",
 };
 
 const ANSWERS = {
@@ -65,13 +77,16 @@ export function networkFor(profile: ProfileName, env: Record<string, string | un
   const local = env.ESSAYNAUTS_TEST_LOOKUP_URL;
   if (profile !== "test") {
     if (local) report({ event: "lookup_override_ignored" });
-    return { fetch: fetcher, ...OPEN_LIBRARY, ...ANSWERS };
+    return { fetch: fetcher, ...OPEN_LIBRARY, ...OTHER_MEDIA, ...ANSWERS };
   }
   const origin = local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local) ? local : null;
   return {
     fetch: fetcher,
     search: origin,
     covers: origin,
+    shows: origin,
+    items: origin,
+    articles: origin,
     models: origin,
     claude: origin,
     ollama: origin,

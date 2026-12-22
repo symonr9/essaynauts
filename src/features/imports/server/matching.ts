@@ -5,7 +5,8 @@ import { fold } from "@/server/db/query";
 import { book, bookTag, edition, importLink, tag } from "@/server/db/schema";
 import { tagKey } from "@/features/library/shared/library";
 import type { App } from "@/server/platform/app";
-import type { ParsedRow } from "../shared/goodreads";
+import { type Medium, wordsFor } from "@/features/library/shared/media";
+import type { ParsedRow } from "../shared/cells";
 import {
   type Additions,
   type Candidate,
@@ -14,6 +15,7 @@ import {
   type FieldValue,
   type Incoming,
   MAX_BOOK_TAGS,
+  mediumOf,
   type Proposal,
   type Target,
 } from "../shared/imports";
@@ -25,8 +27,24 @@ type Values = Partial<Record<FieldName, FieldValue>>;
 export const readValues = (json: string): Values => JSON.parse(json) as Values;
 
 /** Two records of the same work: equal title and author, whatever the case, accents or spacing. */
-const workKey = (title: string, author: string) =>
-  `${fold(title).replace(/\s+/g, " ").trim()}|${fold(author).replace(/\s+/g, " ").trim()}`;
+const plain = (words: string) => fold(words).replace(/\s+/g, " ").trim();
+const workKey = (title: string, author: string) => `${plain(title)}|${plain(author)}`;
+/**
+ * Anything but a book goes by its title alone here, because files often name no creator. `isSameWork` then looks at the
+ * year.
+ */
+const keyOf = (medium: Medium, title: string, author: string) =>
+  medium === "book" ? workKey(title, author) : `${medium}:${plain(title)}`;
+
+/** Whether two films, shows or games with one title are one work. Null when nothing settles it. */
+function isSameWork(
+  a: { author: string; firstYear?: number | null },
+  b: { author: string; firstYear?: number | null },
+): boolean | null {
+  // A remake has the title of the first film and another year.
+  if (a.firstYear && b.firstYear) return a.firstYear === b.firstYear;
+  return a.author && plain(a.author) === plain(b.author) ? true : null;
+}
 
 /** More than this many rows or matches for one title is a damaged file, and comparing them all would be slow. */
 const MAX_SAME_WORK = 20;
@@ -71,7 +89,7 @@ export class LibraryIndex {
 
   addBook(row: Book) {
     this.books.set(row.id, row);
-    const key = workKey(row.title, row.author);
+    const key = keyOf(row.medium, row.title, row.author);
     const same = this.works.get(key);
     if (same) same.push(row);
     else this.works.set(key, [row]);
@@ -85,13 +103,16 @@ export class LibraryIndex {
   }
 
   withIsbn(incoming: Incoming): Book[] {
+    if (mediumOf(incoming) !== "book") return [];
     const keys = [incoming.isbn, incoming.otherIsbn].filter((isbn) => isbn !== null).map(isbnKey);
     const ids = new Set(keys.flatMap((key) => [...(this.isbns.get(key) ?? [])]));
     return [...ids].map((id) => this.books.get(id)!);
   }
 
   withWork(incoming: Incoming): Book[] {
-    return this.works.get(workKey(incoming.title, incoming.author)) ?? [];
+    const medium = mediumOf(incoming);
+    const same = this.works.get(keyOf(medium, incoming.title, incoming.author)) ?? [];
+    return medium === "book" ? same : same.filter((row) => isSameWork(incoming, row) !== false);
   }
 
   /** True when the book has a known edition and it is not this one. */
@@ -192,7 +213,12 @@ export function proposeFor(
   careful: boolean,
 ): Proposal {
   if (current.hiddenAt) {
-    return { ...bare, kind: "hidden", bookId: current.id, reason: "You hid this book, so it stays hidden." };
+    return {
+      ...bare,
+      kind: "hidden",
+      bookId: current.id,
+      reason: `You hid this ${wordsFor(current.medium).noun}, so it stays hidden.`,
+    };
   }
   const link = index.links.get(incoming.sourceKey);
   const changes = compare(incoming, current, link, careful);
@@ -210,7 +236,7 @@ export function proposeFor(
         : "connect";
   const reason =
     careful && brings
-      ? "This file may be old, so its shelves and first year are not added to your book."
+      ? `This file may be old, so its shelves and first year are not added to your ${wordsFor(current.medium).noun}.`
       : null;
   return { ...bare, kind, reason, bookId: current.id, changes, adds };
 }
@@ -231,21 +257,33 @@ function propose(
       : {
           ...bare,
           kind: "repeat",
-          reason: "An earlier row describes this edition differently. That row is used.",
+          reason: "An earlier row describes it differently. That row is used.",
         };
   }
   const link = index.links.get(incoming.sourceKey);
   if (link) return proposeFor(incoming, index.books.get(link.bookId)!, index, careful);
 
+  const medium = mediumOf(incoming);
   const byIsbn = index.withIsbn(incoming);
   const byWork = index.withWork(incoming);
+  if (medium !== "book") {
+    const same = byWork.filter((row) => isSameWork(incoming, row));
+    if (same.length === 1) return proposeFor(incoming, same[0]!, index, careful);
+  }
   if (byIsbn.length === 1 && byWork.some((item) => item.id === byIsbn[0]!.id)) {
     return proposeFor(incoming, byIsbn[0]!, index, careful);
   }
-  if (!byIsbn.length && byWork.length === 1 && !index.hasOtherEdition(byWork[0]!.id, incoming)) {
+  if (
+    medium === "book" &&
+    !byIsbn.length &&
+    byWork.length === 1 &&
+    !index.hasOtherEdition(byWork[0]!.id, incoming)
+  ) {
     return proposeFor(incoming, byWork[0]!, index, careful);
   }
-  const twin = earlier.get(`work:${workKey(incoming.title, incoming.author)}`);
+  const before = earlier.get(`work:${keyOf(medium, incoming.title, incoming.author)}`);
+  const isOther = medium !== "book" && before?.incoming && isSameWork(incoming, before.incoming) === false;
+  const twin = isOther ? undefined : before;
   const candidates = [...new Set([...byIsbn, ...byWork])].slice(0, MAX_SAME_WORK).map(inLibrary);
   if (twin?.incoming) {
     candidates.push({
@@ -258,7 +296,9 @@ function propose(
   if (!candidates.length) return { ...bare, kind: "new" };
   const reason = byIsbn.length
     ? "Its ISBN belongs to a book with a different title or author."
-    : "This may be another edition of a book you already have.";
+    : medium === "book"
+      ? "This may be another edition of a book you already have."
+      : "It has the same title as another, and nothing here says whether they are the same.";
   return { ...bare, kind: "choose", reason, candidates };
 }
 
@@ -271,13 +311,14 @@ export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: bool
       const count = (joined.get(proposal.bookId) ?? 0) + 1;
       joined.set(proposal.bookId, count);
       if (count > MAX_SAME_WORK) {
-        const reason = `More than ${MAX_SAME_WORK} rows name this book, so the rest are left out.`;
+        const reason = `More than ${MAX_SAME_WORK} rows name this ${wordsFor(mediumOf(row.incoming)).noun}, so the rest are left out.`;
         proposal = { ...bare, kind: "invalid", reason };
       }
     }
     if (row.incoming && proposal.kind !== "repeat") {
       earlier.set(row.incoming.sourceKey, row);
-      const work = `work:${workKey(row.incoming.title, row.incoming.author)}`;
+      const { title, author } = row.incoming;
+      const work = `work:${keyOf(mediumOf(row.incoming), title, author)}`;
       if (!earlier.has(work)) earlier.set(work, row);
     }
     return proposal;
@@ -295,10 +336,9 @@ export function proposeAgain(
   careful: boolean,
   waiting: { line: number; incoming: Incoming }[],
 ): Proposal {
-  const key = workKey(incoming.title, incoming.author);
-  const twin = waiting.find(
-    (row) => row.line < line && workKey(row.incoming.title, row.incoming.author) === key,
-  );
+  const keyFor = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
+  const key = keyFor(incoming);
+  const twin = waiting.find((row) => row.line < line && keyFor(row.incoming) === key);
   const earlier = new Map(twin ? [[`work:${key}`, { ...twin, problem: null }]] : []);
   return propose({ incoming, line, problem: null }, index, careful, earlier);
 }

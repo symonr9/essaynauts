@@ -123,7 +123,7 @@ export function JournalPageView() {
         onClear={filtered ? clear : undefined}
         search={
           <SearchBox
-            label="Search by name, book or observation"
+            label="Search by name, title or observation"
             value={filters.q}
             onChange={(q) => change({ q })}
           />
@@ -149,7 +149,7 @@ export function JournalPageView() {
               onChange={(event) => change({ book: event.target.value })}
             >
               <option value="">Anywhere</option>
-              <option value="none">No book</option>
+              <option value="none">No source</option>
               {homes.map(({ id, title }) => (
                 <option key={id} value={id}>
                   {title}
@@ -276,8 +276,8 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
         <div className="journal-leaf journal-invite">
           <p className="serif">Your first plant or creature is still out there.</p>
           <p>
-            Start a book to find your first plant. Reach the minimum length in an essay, then choose Unlock
-            Fauna to find its creature.
+            Start something in your library to find your first plant. Reach the minimum length in an essay,
+            then choose Unlock Fauna to find its creature.
           </p>
           <p>
             <Link className="button" href="/library">
@@ -302,7 +302,7 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
       title: "Flora",
       entries: specimens.filter((one) => one.kind === "flora"),
       waiting: [],
-      empty: "No Flora yet. Start reading a book to find its first plant.",
+      empty: "No Flora yet. Start something in your library to find its first plant.",
     },
   ];
   const sections = all.filter(
@@ -400,7 +400,7 @@ function Wonders({ page, view, filtered }: { page: WonderPage; view: JournalView
           <p className="quiet">
             {filtered
               ? "No artifacts or events match."
-              : "None yet. Save a reflection that uses a book’s Quote to find its artifact. Complete an essay about two books to see a celestial event."}
+              : "None yet. Save a reflection that uses a Quote to find an artifact. Complete an essay about two works to see a celestial event."}
           </p>
         )}
       </section>

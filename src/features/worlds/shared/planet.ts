@@ -691,9 +691,8 @@ export function describePlanet(
       cue
         ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes])}.`
         : recipe.by === "chance"
-          ? "Imagined by chance, apart from the book."
-          : !recipe.by &&
-            "Imagined freely, because nothing in the book’s details named a place or an object.",
+          ? "Imagined by chance, apart from its details."
+          : !recipe.by && "Imagined freely, because nothing in its details named a place or an object.",
     ]
       .filter(Boolean)
       .join(" "),

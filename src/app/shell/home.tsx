@@ -73,13 +73,13 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
               New prompt
             </Link>
             <ActionMenu
-              label="New: essay, book or Note"
+              label="New: essay, library entry or Note"
               kind="primary"
               icon="plus"
               text="New"
               items={[
                 { label: "Essay", icon: "essay", onSelect: () => router.push("/essays/new") },
-                { label: "Book", icon: "book", onSelect: () => setAdding(true) },
+                { label: "Library entry", icon: "library", onSelect: () => setAdding(true) },
                 { label: "Note", icon: "quote", onSelect: () => router.push("/notes/new") },
               ]}
             />
@@ -87,7 +87,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         }
       />
       <BackupNotice />
-      <Loaded resource={resource} what="your library">
+      <Loaded resource={resource} what="works">
         {(summary) => <Summary summary={summary} onAddBook={() => setAdding(true)} />}
       </Loaded>
       <AddBook open={adding} onClose={() => setAdding(false)} />
@@ -113,9 +113,9 @@ function Summary({ summary, onAddBook }: { summary: HomeSummary; onAddBook: () =
         <ul className="home-counts" aria-label="Your library">
           <li>
             {counts.books ? (
-              <Count total={counts.books} noun={counts.books === 1 ? "book" : "books"} />
+              <Count total={counts.books} noun="in your library" />
             ) : (
-              <Button onClick={onAddBook}>Add your first book</Button>
+              <Button onClick={onAddBook}>Add your first work</Button>
             )}
           </li>
           <li>
@@ -214,7 +214,7 @@ function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
           ))}
         </ul>
       ) : (
-        <p className="quiet">Your first world appears when you add a book.</p>
+        <p className="quiet">Your first world appears when you add something to your library.</p>
       )}
       <Link href="/library">Open the library</Link>
     </Section>

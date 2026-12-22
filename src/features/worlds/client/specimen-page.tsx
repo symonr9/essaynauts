@@ -74,7 +74,7 @@ function originsOf({ roots = [] }: SpecimenRecipe): Record<string, string> {
       .map(({ motif }) => motifOf(motif).label)
       .join(". ");
   const [essay, book] = [from("essay"), from("book")];
-  return { ...(essay && { "From the essay": essay }), ...(book && { "From its books": book }) };
+  return { ...(essay && { "From the essay": essay }), ...(book && { "From its sources": book }) };
 }
 
 function Spread({ specimen }: { specimen: SpecimenPage }) {
@@ -119,9 +119,9 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
                 Lives in <Link href={worldPath(book.id)}>{book.title}</Link>
               </>
             ) : specimen.inHidden ? (
-              "Lives in a hidden book"
+              "Lives in a hidden work"
             ) : (
-              "Belongs to no book"
+              "Belongs to no source"
             )}
             {" · Found on "}
             {new Date(specimen.foundAt).toLocaleDateString(undefined, { dateStyle: "long" })}

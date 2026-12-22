@@ -231,7 +231,7 @@ export function TagManager() {
       <p role="status" className="small quiet">
         {status ||
           (tags.length
-            ? "Changes apply to every book, Note and essay with the tag."
+            ? "Changes apply to every work, Note and essay with the tag."
             : "You have no tags yet.")}
       </p>
       <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Your tags">

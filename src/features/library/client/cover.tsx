@@ -1,9 +1,13 @@
 "use client";
 
-import { type ClipboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from "react";
 import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Confirm } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
+import type { CoverSubject } from "../shared/cover-search";
+import type { Medium } from "../shared/media";
+import { WorkCovers } from "./cover-choices";
+import { CoverTools, pictureIn } from "./cover-tools";
 
 /** How large a cover is drawn. Each size keeps the same shape, so nothing moves when the picture arrives. */
 export type CoverSize = "tiny" | "small" | "result" | "large";
@@ -83,10 +87,12 @@ interface PictureProps {
   /** Where the server keeps it. */
   path: string;
   size: CoverSize;
+  /** What stands in for a missing picture. */
+  medium?: Medium;
 }
 
 /** A cover or its place. The picture is decorative: the title beside it carries the meaning. */
-function Picture({ name, path, size }: PictureProps) {
+function Picture({ name, path, size, medium = "book" }: PictureProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState<{ name: string; url: string | null } | null>(null);
   useEffect(() => {
@@ -115,24 +121,39 @@ function Picture({ name, path, size }: PictureProps) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" decoding="async" onError={() => name && setShown({ name, url: null })} />
       ) : (
-        <Icon name="book" />
+        <Icon name={medium} />
       )}
     </span>
   );
 }
 
-/** A book's own cover, if it has one. */
-export function BookCover({ id, cover, size }: { id: string; cover: string | null; size: CoverSize }) {
-  return <Picture name={cover && `book:${id}:${cover}`} path={`/books/${id}/cover`} size={size} />;
+interface BookCoverProps {
+  id: string;
+  cover: string | null;
+  size: CoverSize;
+  medium: Medium;
+}
+
+/** A work's own cover, if it has one. */
+export function BookCover({ id, cover, size, medium }: BookCoverProps) {
+  return (
+    <Picture name={cover && `book:${id}:${cover}`} path={`/books/${id}/cover`} size={size} medium={medium} />
+  );
 }
 
 /** The cover of a search result. The server fetches it, because the page never loads a picture from outside. */
-export function FoundCover({ coverId, size = "result" }: { coverId: number | null; size?: CoverSize }) {
+interface FoundCoverProps {
+  coverId: number | null;
+  size?: CoverSize;
+  medium?: Medium;
+}
+export function FoundCover({ coverId, size = "result", medium }: FoundCoverProps) {
   return (
     <Picture
       name={coverId === null ? null : `found:${coverId}`}
       path={`/lookup/covers/${coverId}`}
       size={size}
+      medium={medium}
     />
   );
 }
@@ -174,13 +195,15 @@ export async function saveCover(bookId: string, file: Blob): Promise<{ cover: st
 
 interface CoverFieldProps {
   bookId: string;
-  title: string;
+  subject: CoverSubject;
+  /** The Open Library work whose covers can be offered, if the book came from one. */
+  work: string | null;
   cover: string | null;
   onChange: (cover: string | null) => void;
 }
 
-/** Show, upload, paste or remove a book's cover. Pasting works while this area or a button in it has focus. */
-export function CoverField({ bookId, title, cover, onChange }: CoverFieldProps) {
+/** Show, find, paste, drop, upload or remove a cover. Pasting works while this area or a button in it has focus. */
+export function CoverField({ bookId, subject, work, cover, onChange }: CoverFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLDivElement>(null);
@@ -202,25 +225,28 @@ export function CoverField({ bookId, title, cover, onChange }: CoverFieldProps) 
       setBusy(false);
     }
   };
+  const refuse = (text: string) => {
+    setDone("");
+    setError(text);
+  };
   const upload = (file: Blob) => {
     if (busy) return;
-    if (!isCoverType(file)) {
-      setDone("");
-      setError(COVER_TYPE_ERROR);
-      return;
-    }
+    if (!isCoverType(file)) return refuse(COVER_TYPE_ERROR);
     void run(() => saveCover(bookId, file), "Cover saved.");
   };
   const paste = (event: ClipboardEvent<HTMLElement>) => {
     // The confirmation sits inside this area in React's tree, and a paste there is not meant for the cover.
     if (removing) return;
     event.preventDefault();
-    const file = Array.from(event.clipboardData.files).find((item) => item.type.startsWith("image/"));
+    const file = pictureIn(event.clipboardData);
     if (file) upload(file);
-    else {
-      setDone("");
-      setError("The clipboard has no picture. Copy a PNG, JPEG or WebP picture and paste again.");
-    }
+    else refuse("The clipboard has no picture. Copy a PNG, JPEG or WebP picture and paste again.");
+  };
+  const drop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    const file = pictureIn(event.dataTransfer);
+    if (file) upload(file);
+    else refuse("That was not a picture. Drop a PNG, JPEG or WebP file, or copy the picture and paste it.");
   };
   return (
     <div
@@ -231,14 +257,27 @@ export function CoverField({ bookId, title, cover, onChange }: CoverFieldProps) 
       // A target for pasting. Nothing else here can receive a paste while it has focus.
       tabIndex={0}
       onPaste={paste}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={drop}
     >
-      <BookCover id={bookId} cover={cover} size="large" />
+      <BookCover id={bookId} cover={cover} size="large" medium={subject.medium} />
       <div className="stack-tight">
         <h2 id={`${id}-title`}>Cover</h2>
         <p id={`${id}-hint`} className="small quiet">
-          {cover ? "" : "No cover yet. "}PNG, JPEG or WebP. To paste a picture, click or tab to this box, then
-          paste.
+          {cover ? "" : "No cover yet. Its planet is shown until you add one. "}PNG, JPEG or WebP. You can
+          also drop a picture here, or click or tab to this box and paste.
         </p>
+        {work && (
+          <WorkCovers
+            work={work}
+            busy={busy}
+            onChoose={(coverId) =>
+              void run(() => api("POST", `/books/${bookId}/cover/lookup`, { coverId }), "Cover saved.")
+            }
+            onProblem={refuse}
+          />
+        )}
+        <CoverTools subject={subject} busy={busy} onPicture={upload} onProblem={refuse} />
         <input
           ref={input}
           id={`${id}-file`}
@@ -287,7 +326,7 @@ export function CoverField({ bookId, title, cover, onChange }: CoverFieldProps) 
           )
         }
       >
-        <p>This deletes the cover of {title}. You can upload another at any time.</p>
+        <p>This deletes the cover of {subject.title}. You can upload another at any time.</p>
       </Confirm>
     </div>
   );

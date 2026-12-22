@@ -11,6 +11,7 @@ import {
   essayCitation,
   importLink,
   milestone,
+  note,
   planet,
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
@@ -28,6 +29,7 @@ import type {
   newEditionInput,
   Sort,
 } from "../shared/library";
+import { checkFacts, type Medium, readFacts, writeFacts, wordsFor } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -42,6 +44,9 @@ export function findBook(app: App, db: Db, id: string): Row {
   if (!row) throw notFound("book");
   return row;
 }
+
+/** The service behind a search result, for the audit record. */
+const sourceOf = (key: string) => (key.startsWith("/") ? "open_library" : key.split(":")[0]!);
 
 const newSeed = () => randomBytes(16).toString("hex");
 
@@ -122,17 +127,33 @@ export function insertBook(
 }
 
 export async function createBook(app: App, input: z.output<typeof bookInput>): Promise<Book> {
-  const { edition: details, tags, series, seriesPlace, ...values } = input;
+  const { edition: details, tags, series, seriesPlace, facts, ...values } = input;
   // Without a series, the title may still name one.
   const place = series ? { series, seriesPlace } : {};
   const id = values.id ?? randomUUID();
   await app.write((tx) => {
     if (tx.select({ id: book.id }).from(book).where(own(app, id)).get()) return;
-    insertBook(app, tx, { ...values, ...place, id }, details, "reader");
+    const stored = writeFacts(checkFacts(values.medium, facts) ?? {});
+    insertBook(app, tx, { ...values, ...place, facts: stored, id }, details, "reader");
     for (const name of tags) attachTag(app, tx, "books", id, name);
-    if (values.lookupKey) app.audit(tx, "book.added_from_open_library", id);
+    if (values.lookupKey) app.audit(tx, `book.added_from_${sourceOf(values.lookupKey)}`, id);
   });
   return getBook(app, id);
+}
+
+/** A place in it, another version, an import or a search result only makes sense for what the work is now. */
+function isMediumFixed(app: App, db: Db, row: Row): boolean {
+  if (row.lookupKey) return true;
+  const used = db
+    .select({
+      notes: sql<number>`exists (select 1 from ${note} where ${note.bookId} = ${row.id})`,
+      links: sql<number>`exists (select 1 from ${importLink} where ${importLink.bookId} = ${row.id})`,
+      editions: sql<number>`(select count(*) from ${edition} where ${edition.bookId} = ${row.id})`,
+    })
+    .from(book)
+    .where(own(app, row.id))
+    .get()!;
+  return Boolean(used.notes) || Boolean(used.links) || used.editions > 1;
 }
 
 export function getBook(app: App, id: string): Book {
@@ -176,6 +197,9 @@ export function getBook(app: App, id: string): Book {
     .all();
   return {
     id: row.id,
+    medium: row.medium,
+    facts: readFacts(row.medium, row.facts),
+    mediumFixed: isMediumFixed(app, app.db, row),
     revision: row.revision,
     title: row.title,
     author: row.author,
@@ -225,11 +249,13 @@ export interface BookQuery {
   hidden: boolean;
   /** Systems are books in a series and anthologies. Every other book is a planet of its own. */
   kind?: WorldKind;
+  medium?: Medium | null;
   after: string | null;
 }
 
 const summaryColumns = {
   id: book.id,
+  medium: book.medium,
   title: book.title,
   author: book.author,
   status: book.status,
@@ -258,6 +284,7 @@ export function listBooks(app: App, query: BookQuery): BookPage {
     { all: undefined, system: isSystem, planet: sql`not ${isSystem}` }[query.kind ?? "all"],
     query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),
     query.status ? eq(book.status, query.status) : undefined,
+    query.medium ? eq(book.medium, query.medium) : undefined,
     query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
     query.search
       ? or(
@@ -290,7 +317,7 @@ const stale = () =>
 export async function changeBook(app: App, id: string, input: z.output<typeof bookChange>): Promise<Book> {
   await app.write((tx) => {
     const current = findBook(app, tx, id);
-    const { baseRevision, ...changes } = input;
+    const { baseRevision, facts, ...changes } = input;
     if (current.revision !== baseRevision) throw stale();
     if (changes.preferredEditionId) {
       const mine = tx
@@ -300,15 +327,38 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
         .get();
       if (!mine) throw notFound("edition");
     }
-    const finishing = changes.status === "finished" && current.status !== "finished";
+    const kind = changes.medium ?? current.medium;
+    const isOther = kind !== current.medium;
+    if (isOther && isMediumFixed(app, tx, current)) {
+      throw new AppError(
+        "medium_fixed",
+        409,
+        `This stays a ${wordsFor(current.medium).noun}, because a Quote, a version, an import or a search result depends on it.`,
+      );
+    }
+    const checked = facts && checkFacts(kind, facts);
+    if (checked === null) throw new AppError("invalid_input", 400, "One of these details does not fit.");
+    if (isOther && kind !== "book") {
+      // Only a book has these. The one edition is all there is, or the medium could not change.
+      tx.update(edition).set({ isbn: null, pages: null, contents: null }).where(eq(edition.bookId, id)).run();
+    }
+    const finishing =
+      changes.status === "finished" &&
+      current.status !== "finished" &&
+      // A show returns to Watching for each new season. Catching up again is not another viewing.
+      (kind !== "show" || current.readCount === 0);
+    const renamed =
+      (changes.title ?? current.title) !== current.title ||
+      (changes.author ?? current.author) !== current.author;
+    // Two films can share a title and a director, so for these the year tells them apart.
+    const redated =
+      kind !== "book" && changes.firstYear !== undefined && changes.firstYear !== current.firstYear;
     tx.update(book)
       .set({
         ...changes,
         // Research names what is in one book. Another title or author may be another book.
-        ...((changes.title ?? current.title) !== current.title ||
-        (changes.author ?? current.author) !== current.author
-          ? { research: null }
-          : {}),
+        ...(renamed || redated || isOther ? { research: null } : {}),
+        ...(checked ? { facts: writeFacts(checked) } : isOther ? { facts: null } : {}),
         readCount: changes.readCount ?? current.readCount + (finishing ? 1 : 0),
         revision: current.revision + 1,
         updatedAt: app.timestamp(),

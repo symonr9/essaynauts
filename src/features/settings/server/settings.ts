@@ -20,6 +20,7 @@ const defaults = (app: App): Row => ({
   sidebarStartsOpen: true,
   bookSearch: true,
   lookupContact: null,
+  imageSearch: "google",
   worldTuning: null,
   updatedAt: app.timestamp(),
 });
@@ -44,6 +45,7 @@ const present = (row: Row): Settings => ({
   sidebarStartsOpen: row.sidebarStartsOpen,
   bookSearch: row.bookSearch,
   lookupContact: row.lookupContact,
+  imageSearch: row.imageSearch,
   worlds: tuningIn(row.worldTuning),
 });
 

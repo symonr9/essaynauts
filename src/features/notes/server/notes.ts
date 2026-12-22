@@ -141,7 +141,7 @@ export async function changeNote(app: App, id: string, input: z.output<typeof no
   return getNote(app, id);
 }
 
-const sourceBook = { id: book.id, title: book.title, author: book.author };
+const sourceBook = { id: book.id, title: book.title, author: book.author, medium: book.medium };
 
 export function getNote(app: App, id: string): Note {
   const db = app.db;
@@ -162,9 +162,9 @@ export function getNote(app: App, id: string): Note {
     commentary: row.commentary,
     chapter: row.chapter,
     page: row.page,
-    place: describePlace(row.chapter, row.page),
+    place: describePlace(row.chapter, row.page, source?.medium ?? "book"),
     source,
-    edition: from ? { id: from.id, label: describeEdition(from) } : null,
+    edition: from ? { id: from.id, label: describeEdition(from, source?.medium ?? "book") } : null,
     attribution: row.attribution,
     url: row.url,
     happenedOn: row.happenedOn,
@@ -261,7 +261,7 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
     notes: items.map(({ chapter, page, ...item }) => ({
       ...item,
       text: item.text.length > PREVIEW ? `${item.text.slice(0, PREVIEW)}…` : item.text,
-      place: describePlace(chapter, page),
+      place: describePlace(chapter, page, item.source?.medium ?? "book"),
     })),
     next,
     total: app.db
@@ -344,10 +344,10 @@ function quoteItem(row: QuoteRow): QuoteItem {
     start,
     text,
     comment,
-    edition: from && describeEdition(from),
+    edition: (from && describeEdition(from, source?.medium ?? "book")) || null,
     end: row.end ?? text.length,
     highlighted: row.end !== null,
-    place: describePlace(chapter, page),
+    place: describePlace(chapter, page, source?.medium ?? "book"),
   };
 }
 

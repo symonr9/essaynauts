@@ -112,7 +112,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
   const plain = await page.locator(".world-view canvas").first().evaluate(picture);
   const before = await painted(page, ".world-view");
   expect(before).toMatchObject({ scale: 4, imageRendering: "pixelated" });
-  await page.getByText("What stayed with you from this book?").click();
+  await page.getByText("What stayed with you?").click();
   await page.getByRole("button", { name: "Add it to this world" }).click();
   await expect(page.getByText("Choose something first.")).toBeVisible();
   await page.getByLabel("Something to add to this world").selectOption({ label: "Something someone tended" });
@@ -120,7 +120,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
   await expect(view).toBeFocused();
   await expect.poll(() => page.locator(".world-view canvas").first().evaluate(picture)).not.toBe(plain);
   await expect(view).toContainText("stands in the distance, because something like it stayed with you");
-  await expect(page.getByText("What stayed with you from this book?")).toHaveCount(0);
+  await expect(page.getByText("What stayed with you?")).toHaveCount(0);
 });
 
 test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ server, page }) => {
@@ -168,7 +168,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await openReady(server, page, path);
   await expect(page.getByLabel("What you noticed")).toHaveValue("It leans toward the window.");
   await page.goto(`${server.url}/journal`);
-  await page.getByLabel("Name, book or observation").fill("toward the window");
+  await page.getByLabel("Search by name, title or observation").fill("toward the window");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(entries).toHaveCount(1);
   await expect(entries).toContainText(species!);
@@ -207,12 +207,12 @@ test("BW-06, BW-07 and BW-14: one empty place becomes one creature without inter
   await expect(creature.locator("p")).toHaveText(/^No Fauna yet\./);
 
   const world = books.getByRole("link", { name: "The world of The Slow Harbor" });
-  await books.getByText("Books in this essay").click();
+  await books.getByText("Works in this essay").click();
   await expect(world).toBeHidden();
   await page.reload();
   await expect(text).toContainText("The tide keeps its own clock.");
   await side.getByRole("tab", { name: "Properties" }).click();
-  await expect(books.getByText("Books in this essay")).toBeVisible();
+  await expect(books.getByText("Works in this essay")).toBeVisible();
   await expect(world).toBeHidden();
 
   await writeIn(page, "Markdown");
@@ -306,7 +306,7 @@ test("BW-06: a late creature never moves what the writer reaches for", async ({ 
   const side = page.getByRole("complementary", { name: "Writing sidebar" });
   await side.getByRole("tab", { name: "Properties" }).click();
   const target = side.getByRole("button", { name: "Unlock Fauna" });
-  await expect(side.getByRole("button", { name: "Add books" })).toBeVisible();
+  await expect(side.getByRole("button", { name: "Add works" })).toBeVisible();
   const before = await target.boundingBox();
   release();
   await expect(side.getByText("No Fauna yet.", { exact: false })).toBeVisible();
@@ -368,7 +368,7 @@ test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back
     "true",
   );
   await dialog.getByRole("button", { name: "Surprise me" }).click();
-  await expect(dialog.getByText("Imagined by chance, apart from the book.")).toBeVisible();
+  await expect(dialog.getByText("Imagined by chance, apart from its details.")).toBeVisible();
   await dialog.getByLabel("Shape").selectOption({ label: "Broken" });
   await expect(dialog.getByText("Shaped by you.", { exact: false })).toBeVisible();
   // Nothing outside the dialog changes until the reader keeps it.

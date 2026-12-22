@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { researchBook } from "@/features/answers/server/ask";
 import { findBook } from "@/features/library/server/books";
+import { wordsFor } from "@/features/library/shared/media";
 import { book } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -23,17 +24,36 @@ export async function setResearch(app: App, bookId: string, research: string | n
   return getResearch(app, bookId);
 }
 
-/** Ask the chosen model which places, objects and themes a book holds, and keep the names for its world. */
+/** Ask the chosen model which places, objects and themes a work holds, and keep the names for its world. */
 export async function research(app: App, bookId: string, request: Request): Promise<WorldResearch> {
-  const { title, author } = findBook(app, app.db, bookId);
-  const { research: found, by } = await researchBook(app, { title, author }, request);
+  const asked = findBook(app, app.db, bookId);
+  const { medium, title, author, firstYear } = asked;
+  const words = wordsFor(medium);
+  const { research: found, by } = await researchBook(
+    app,
+    {
+      medium: words.label,
+      title,
+      creator: author,
+      // A remake shares its title, so the year says which one is meant.
+      ...(medium !== "book" && firstYear !== null ? { year: firstYear } : {}),
+    },
+    request,
+  );
   const names = [...found.settings, ...found.objects, ...found.themes];
   if (!found.known || !names.length) {
-    throw new AppError("book_unknown", 409, `${by} does not know this book well enough to help.`);
+    throw new AppError("book_unknown", 409, `${by} does not know this ${words.noun} well enough to help.`);
   }
   const now = findBook(app, app.db, bookId);
-  if (now.title !== title || now.author !== author) {
-    throw new AppError("answer_stale", 409, "The book’s title or author changed meanwhile. Try again.");
+  const isSame = (["medium", "title", "author"] as const).every((field) => now[field] === asked[field]);
+  if (!isSame || (medium !== "book" && now.firstYear !== firstYear)) {
+    throw new AppError(
+      "answer_stale",
+      409,
+      medium === "book"
+        ? "The book’s title or author changed meanwhile. Try again."
+        : `The ${words.noun}’s details changed meanwhile. Try again.`,
+    );
   }
   return setResearch(app, bookId, names.join(", "));
 }
