@@ -377,7 +377,8 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
     expect(share("mythical")).toBeGreaterThan(0.45);
     expect(share("mythical")).toBeLessThan(0.75);
     // A world saved before the rule keeps its landmark only if it is rarer than Common.
-    const { structure: _, ...saved } = worlds[0]!;
+    const saved = { ...worlds[0]! };
+    delete saved.structure;
     expect(hasStructure({ ...saved, tier: "common" })).toBe(false);
     expect(hasStructure({ ...saved, tier: "rare" })).toBe(true);
     // Its landmark is gone from the picture, and natural ground breaks the rim instead.

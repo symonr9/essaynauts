@@ -48,6 +48,8 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/new Flora grew/)).toBeVisible();
+  // The new discoveries join the top of the page and push the tabs down, so a click must wait for them.
+  await expect(page.getByRole("group", { name: "This world" }).getByRole("link").nth(1)).toBeVisible();
 
   await page.getByRole("tab", { name: "Book details" }).click();
   await page.getByRole("button", { name: "Add an edition" }).click();

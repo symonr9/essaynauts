@@ -1,4 +1,4 @@
-import type { CRESTS, FaunaPlan, Marking, TAILS } from "./fauna";
+import type { CRESTS, Marking, TAILS } from "./fauna";
 import type { Bloom, FloraPlan } from "./flora";
 import type { MotifKey } from "./motifs";
 
