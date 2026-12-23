@@ -20,6 +20,17 @@ For a few notes, from anywhere.
 2. Choose **Paste text** and paste it.
 3. Add a heading such as `## My note` above each one to keep them apart.
 
+### iPhone Notes, from a Windows PC
+
+The maintainer has no Mac and plans to use this route, so check it first.
+
+1. Open icloud.com/notes and sign in.
+2. Open a note, select its text and copy it.
+3. Paste it into one text file. Start each note with `##` and a name.
+4. Save the file in your import folder.
+
+The notes must be stored in iCloud, not only on the phone. For hundreds of notes, use the copy from Apple below.
+
 ### iPhone Notes, one at a time
 
 Needs iOS 26 or later.
@@ -72,6 +83,7 @@ Start each note with a heading. Put `>` before words you copied from the book.
 | Route | Evidence | Check first |
 | --- | --- | --- |
 | Share one iPhone note | [A guide to iOS 26](https://www.macrumors.com/how-to/ios-import-export-markdown-apple-notes/) | The exact menu words, and what happens to pictures |
+| iCloud website | None yet | That copying keeps line breaks and lists |
 | Export many on a Mac | [A forum post](https://forums.macrumors.com/threads/ios-26-import-and-export-markdown-files-in-apple-notes.2464544) | Whether folders and all selected notes survive |
 | Shortcut | [A forum answer](https://discussions.apple.com/thread/255729424) that saves PDFs | Whether it can save text, and how it handles hundreds of notes and locked ones |
 | Copy from Apple | [Apple’s support page](https://support.apple.com/en-us/HT208502) for the request. One reader [reported missing notes](https://discussions-cn-prz.apple.com/thread/256188501). | The file format and whether it is complete |

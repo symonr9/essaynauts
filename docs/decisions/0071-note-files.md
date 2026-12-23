@@ -15,7 +15,7 @@ The notes sit in apps that share no format, and most were written before the rea
 3. **Read fields loosely, as plain text.** Accept them without `---`, since iPhone Notes can change it. Guess no types.
 4. **Headings separate Notes, and `>` marks a Quote.** The maintainer asked for both. The reader can turn either off on the review page.
 5. **Ask when unsure.** Attach a Note only on an exact match. Offer near matches as choices.
-6. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md). The maintainer asked for a [review page](../note-import/review-page.md) with bulk changes, and for [instructions](../note-import/instructions.md) for each way to import.
+6. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md). The maintainer asked for a [review page](../note-import/review-page.md) with bulk changes, and for [instructions](../note-import/instructions.md) for each way to import. They also asked for an [import folder](../note-import/review-page.md#import-folder) that the app can open.
 7. **Only add.** An import never edits or removes a Note or changes a work. Repeating it skips what came before.
 
 ## Alternatives
@@ -36,7 +36,7 @@ The reader has to export notes first, and again for new ones. Pictures stay behi
 
 ## Threat model
 
-New boundary: files written by other apps, or by other people, reach the local server through the reader’s browser. The elements checked against all six STRIDE categories are the upload, the readers, the preview rows and the stored Notes. Scores are DREAD totals out of 50 before the control. All controls are planned.
+New boundary: files written by other apps, or by other people, reach the local server through the reader’s browser or the import folder. The server also starts File Explorer. The elements checked against all six STRIDE categories are the upload, the folder, the request to open it, the readers, the preview rows and the stored Notes. Scores are DREAD totals out of 50 before the control. All controls are planned.
 
 | ID | Type | Threat | Score | Control | Check |
 | --- | --- | --- | ---: | --- | --- |
@@ -50,12 +50,14 @@ New boundary: files written by other apps, or by other people, reach the local s
 | NF-T8 | Information disclosure | Logs repeat file names or text | 18 | Use the existing log function, which has no field for text | NF-06 |
 | NF-T9 | Repudiation | Nobody can tell where many Notes came from | 14 | One audit row for each import with counts, and a link from each Note to its import | NF-06 |
 | NF-T10 | Denial of service | One bulk change over thousands of Notes blocks saving in another tab | 20 | One bounded request, a limit on rows and short write batches | NF-13 |
+| NF-T11 | Elevation of privilege | A request makes the server open another folder or start a program | 30 | Take no path or name from the request. Start one fixed program with one fixed folder and no command shell. | NF-15 |
+| NF-T12 | Information disclosure | A link in the folder leads to private files elsewhere | 22 | Check the real location of each file and skip links that leave the folder | NF-15 |
 
 The existing session and origin checks cover who can call the new routes. Word files can hold macros. The app never runs them.
 
 ## Verification
 
-[NF-01 to NF-14](../test-suites/02-library-and-imports.md#note-files) are planned. None has run. Before stage 1 ends, try real exports from iPhone Notes, and before stage 3 ends, a real download from Google Drive. Keep those files out of the repository.
+[NF-01 to NF-15](../test-suites/02-library-and-imports.md#note-files) are planned. None has run. Before stage 1 ends, try real exports from iPhone Notes, and before stage 3 ends, a real download from Google Drive. Keep those files out of the repository.
 
 ## Revisit
 

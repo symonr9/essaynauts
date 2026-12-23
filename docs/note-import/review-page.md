@@ -6,9 +6,22 @@ A reader should be able to check what an import will add, fix one Note or many a
 
 **Notes** gets an **Import** button that opens `/notes/import`.
 
-1. **Choose.** Drop files, a folder or a ZIP, press **Choose files**, or paste text. [Instructions](instructions.md) for each app sit beside it.
+1. **Choose.** Use the [import folder](#import-folder), drop files, a folder or a ZIP on the page, press **Choose files**, or paste text. [Instructions](instructions.md) for each app sit beside it.
 2. **Review.** Questions come first, then the list of Notes. Nothing has been added yet.
 3. **Import.** A progress count, then a summary with links to the new Notes and a list of anything left out. **Move these to Trash** undoes the import for Notes that have not changed since.
+
+## Import folder
+
+The maintainer asked on 2026-12-23 for a folder to drop files into and a way to open it from the app.
+
+- It is `Essaynauts\Import` inside the reader’s Documents. It stays outside the program, the library and any copy of the source code, so notes cannot be committed by accident. A development profile uses its own folder.
+- **Open folder** makes the folder if needed and shows it in File Explorer. A page cannot open a folder itself, so the local server does. The request carries no path, and the server opens only this folder.
+- The page lists the files with how many Notes each holds, and marks them **New**, **Changed** or **Imported**. It looks when the page opens, when the reader returns to it and on **Check again**.
+- Nothing imports by itself. **Review** reads the new and changed files.
+- The app never moves, edits or deletes these files. It follows no shortcuts or links to other folders, and reads only the listed file kinds.
+- If the folder cannot be opened, show its address with **Copy**. The other ways to add files still work.
+
+A hosted edition has no such folder and would keep only the other ways.
 
 ## Layout
 

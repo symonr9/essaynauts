@@ -111,6 +111,7 @@ Planned with [Import notes](../note-import/README.md). Nothing is built.
 | NF-12 | Import a file as an essay, by field and by choice, with a footnote and a table. | One draft arrives with its title, type and works. It is not complete and unlocks no Fauna. | Jest and Playwright. |
 | NF-13 | Select by checkbox, by range, by group and every match in a list longer than one page. Set each bulk field, include a Note that cannot take the change, then undo. Split and join Notes, and change a reading setting after an edit. | Exactly the selected Notes change, or none do. Undo restores them all. Edits by hand are not replaced without asking. | Jest for each change on 10,000 rows. Playwright for selection. |
 | NF-14 | Open the instructions on the import page and in Help. Import the example file they offer. Follow each route with real notes. | Both places show the same steps. The example imports as described. Each route has a recorded check. | Playwright for the page and example. A person follows the routes. |
+| NF-15 | Open the import folder when it is missing, present, blocked or replaced by a link. Add, change and rename files, then return to the page. Send a path with the request. Add a link to a file elsewhere and an unsupported file. | Only the fixed folder opens. New, changed and imported files are marked. Nothing imports by itself, no file changes and the link is skipped with a reason. | Jest with a stand-in for File Explorer. Try the real button in the Windows app by hand. |
 
 ## Highlights and browsing
 

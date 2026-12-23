@@ -2,7 +2,7 @@
 
 A reader with years of notes in iPhone Notes, Google Docs or a folder of text files should be able to bring them in together, with each one attached to the right book. Nothing here is built. The maintainer asked for the plan on 2026-12-23, including frontmatter and headings that map to books and other fields. The details below are proposed.
 
-[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-14](../test-suites/02-library-and-imports.md#note-files) are the planned cases.
+[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-15](../test-suites/02-library-and-imports.md#note-files) are the planned cases.
 
 ## An example
 
@@ -171,7 +171,7 @@ Each stage is one pull request. Write its failing cases first.
 
 | Stage | Reader gets | Cases |
 | --- | --- | --- |
-| 1. Files with fields | Markdown and text files, frontmatter, Notes split by heading, `>` Quotes, pasted text, matching to works, import, repeat protection and undo. The review page with single and bulk changes, except splitting and joining. Instructions for pasted text and Markdown. | NF-01 to NF-07, NF-13, NF-14 |
+| 1. Files with fields | Markdown and text files, frontmatter, the import folder, Notes split by heading, `>` Quotes, pasted text, matching to works, import, repeat protection and undo. The review page with single and bulk changes, except splitting and joining. Instructions for pasted text and Markdown. | NF-01 to NF-07, NF-13 to NF-15 |
 | 2. Your own patterns | Plain headings as works or chapters, unknown fields and remembered choices. Splitting and joining on the review page. | NF-08, NF-09, NF-13 |
 | 3. Word and ZIP | Google Docs in bulk, with its instructions | NF-10, NF-11, NF-14 |
 | 4. Essays | `type: essay`, and choosing **Essay** on the review page. Essays arrive as drafts. | NF-12 |
@@ -195,4 +195,4 @@ A migration also needs its entry in `SHIPPED` in `tests/unit/library-storage.tes
 | Should an old note keep the date it was written? | Yes, through a `created` field, so old notes sort into their own year. It changes what “created” means, so the maintainer decides. |
 | Should imported Notes get a tag such as `imported`? | Offer it on the review page, off by default |
 | Which folder names matter? | Offer the folder’s name as a tag or a work in a later version |
-| Should the app watch a folder for new files? | Later. It can reuse this reader. |
+| Should new files in the import folder be imported without a press? | No. The page lists them and the reader reviews them. |

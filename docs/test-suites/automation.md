@@ -132,6 +132,7 @@ Planned. No check exists yet.
 | NF-12 | Jest and Playwright. | Assert a draft with its type and works, and no Fauna. |
 | NF-13 | Jest with 10,000 rows. Playwright with two pages of rows. | Compare every row before and after each change and after undo. Assert one request for each bulk change. |
 | NF-14 | Playwright. Keep a dated record of each route followed by hand. | Compare the steps in both places and the Notes made from the example. |
+| NF-15 | Jest with a temporary folder and a recorded launch. | Compare the exact program and folder started, the listed files and every file's bytes before and after. |
 
 ## Writing sidebar and word tools
 
