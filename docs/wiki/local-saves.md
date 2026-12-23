@@ -12,6 +12,10 @@ Phase 1 keeps internal recovery data without a version history screen. If you ty
 
 The text is captured when its page closes and the tab finishes the save. If that fails, the tab keeps trying and Quit waits. If another tab saved something newer, that version opens and the older text is offered as a download. A late save once replaced an essay with the version from when it was opened. The checks in `tests/browser/leaving.spec.ts` prevent that. [0051](../decisions/0051-essay-content.md) explains the rules.
 
+## What if I type before the page has finished opening?
+
+The title field can appear a moment before saving is ready. A title typed in that gap once stayed on screen as Saved and was never stored. The editor now shows it as not saved yet and saves it once it can. The SAVE-01 check in `tests/browser/writing.spec.ts` types the title as the field appears.
+
 ## What if I open the essay twice?
 
 The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. [SAVE-02](../test-suites/01-private-writing.md) passes for two tabs, a stale save and a damaged essay. Filling a real disk is untested.

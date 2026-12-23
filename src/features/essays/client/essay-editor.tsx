@@ -251,6 +251,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const caret = useRef<number | null>(null);
   const open = useRef({ title, document: document_, editor });
   const queue = useRef<SaveQueue<SaveInput> | null>(null);
+  /** The writer typed before the queue was ready, so it has to be told once it is. */
+  const isEarly = useRef(false);
   const handedOver = useRef(false);
   /** A newer version is loading into this tab. Words typed now would belong to neither version. */
   const [isReplaced, setReplaced] = useState(false);
@@ -296,6 +298,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     revision.current = saved.revision;
     converting.current = false;
     action.current = undefined;
+    isEarly.current = false;
     setWords(saved.wordCount);
     setEssay((before) => ({ ...before, ...saved }));
   }, []);
@@ -348,8 +351,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     });
     queue.current = saver;
     claim(loaded.id);
-    if (restored) saver.changed();
-    else if (waiting) keepOvertaken(loaded.id, waiting);
+    if (restored || isEarly.current) saver.changed();
+    if (waiting && !restored) keepOvertaken(loaded.id, waiting);
     let ended = false;
     let timer: ReturnType<typeof setTimeout>;
     let turn = 0;
@@ -434,7 +437,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     (what?: "title") => {
       // A new title leaves the text as it was, so an unchanged switch back stays exact.
       if (what !== "title") edits.current++;
-      queue.current?.changed();
+      if (queue.current) queue.current.changed();
+      else {
+        isEarly.current = true;
+        setStatus("pending");
+      }
       clearTimeout(review.current);
       review.current = setTimeout(() => {
         const doc = asDoc(current());

@@ -33,6 +33,26 @@ test("W-01: a formatted essay survives a forced stop", async ({ server, page, ex
   expect(external).toEqual([]);
 });
 
+test("SAVE-01: a title typed as the editor appears is saved", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  // Type as soon as the field exists, which is before the page has finished starting.
+  await page.addInitScript(() => {
+    const look = new MutationObserver(() => {
+      const field = document.querySelector<HTMLInputElement>('input[aria-label="Essay title"]');
+      if (!field) return;
+      look.disconnect();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Typed early");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    look.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto(`${server.url}/essays/new`);
+  await expect(page.getByLabel("Essay title")).toHaveValue("Typed early");
+  await saved(page);
+  await page.goto(`${server.url}/essays`);
+  await expect(page.getByRole("link", { name: "Typed early" })).toBeVisible();
+});
+
 test("W-02 and SAVE-01: a failed save keeps the text open, downloadable and unconfirmed", async ({
   server,
   page,
