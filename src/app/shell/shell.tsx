@@ -1,0 +1,182 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useSettings } from "@/features/settings/client/settings-context";
+import { messageOf } from "@/ui/api";
+import { Button } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
+import { isGuarded, mayLeave } from "@/ui/leave-guard";
+import { TooltipLayer } from "@/ui/tooltip";
+import { visit } from "@/ui/trail";
+import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
+
+type Report = (error: string | null) => void;
+
+function RailLink({ href, label, icon, also, collapsed }: Destination & { collapsed: boolean }) {
+  const pathname = usePathname();
+  const current =
+    href === "/" ? pathname === "/" : pathname.startsWith(href) || Boolean(also && pathname.startsWith(also));
+  return (
+    <Link
+      className="rail-link"
+      href={href}
+      aria-current={current ? "page" : undefined}
+      data-tip={collapsed ? label : undefined}
+    >
+      <Icon name={icon} />
+      <span className="rail-label">{label}</span>
+    </Link>
+  );
+}
+
+function ThemeButton({ report }: { report: Report }) {
+  const { settings, change } = useSettings();
+  const night = settings.theme === "night";
+  const name = `${night ? "Night" : "Day"} theme. Switch to ${night ? "Day" : "Night"}`;
+  return (
+    <button
+      type="button"
+      className="rail-link rail-theme"
+      aria-label={name}
+      data-tip={name}
+      onClick={() => {
+        report(null);
+        change({ theme: night ? "day" : "night" }).catch((reason) => report(messageOf(reason)));
+      }}
+    >
+      <Icon name={night ? "moon" : "sun"} />
+      <span className="rail-label">{night ? "Night" : "Day"} theme</span>
+    </button>
+  );
+}
+
+/** A tap toggles at once. A failed save still toggles for this visit and says why it will not last. */
+function useRailCollapsed(report: Report) {
+  const { settings, change } = useSettings();
+  // The latest choice shows until its own save succeeds. If that save fails, it stays for this visit.
+  const [visit, setVisit] = useState<boolean | null>(null);
+  const latest = useRef(0);
+  const collapsed = visit ?? settings.railCollapsed;
+  const toggle = () => {
+    const next = !collapsed;
+    const turn = ++latest.current;
+    report(null);
+    setVisit(next);
+    change({ railCollapsed: next })
+      .then(() => {
+        if (turn === latest.current) setVisit(null);
+      })
+      .catch((reason) => report(messageOf(reason)));
+  };
+  return [collapsed, toggle] as const;
+}
+
+/** Save open writing before following a link inside the application. Stay if the save fails. */
+function useSafeLinks() {
+  const router = useRouter();
+  useEffect(() => {
+    const follow = (event: MouseEvent) => {
+      const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+      if (!link || !isGuarded() || event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (link.origin !== location.origin || link.hash || link.target || link.download) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void mayLeave().then((safe) => {
+        if (safe) router.push(link.pathname + link.search);
+      });
+    };
+    document.addEventListener("click", follow, true);
+    return () => document.removeEventListener("click", follow, true);
+  }, [router]);
+}
+
+/** Remember the pages opened in this tab, for their Back buttons. */
+function useTrail() {
+  const pathname = usePathname();
+  useEffect(() => visit(pathname), [pathname]);
+}
+
+/** Ctrl+K or Command+K opens search from anywhere, and goes to its box when it is open. */
+function useSearchKey() {
+  const router = useRouter();
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
+      if (event.altKey || event.shiftKey || event.defaultPrevented) return;
+      event.preventDefault();
+      // A dialog holds something unfinished.
+      if (document.querySelector("dialog:modal")) return;
+      const box = document.querySelector<HTMLElement>("[data-search-library]");
+      if (box) box.focus();
+      else
+        void mayLeave().then((safe) => {
+          if (safe) router.push("/search");
+        });
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  }, [router]);
+}
+
+export function Shell({ profileLabel, children }: { profileLabel: string | null; children: ReactNode }) {
+  useSafeLinks();
+  useTrail();
+  useSearchKey();
+  const [error, setError] = useState<string | null>(null);
+  const [collapsed, toggle] = useRailCollapsed(setError);
+  const profile = profileLabel && `${profileLabel} profile`;
+  return (
+    <div className="shell" data-rail={collapsed ? "collapsed" : undefined}>
+      <a className="button skip" href="#content">
+        Skip to content
+      </a>
+      <header className="rail" data-tip-side={collapsed ? "end" : undefined}>
+        <Link className="brand" href="/" data-tip={collapsed ? "essaynauts" : undefined}>
+          <Icon name="logo" />
+          <span className="rail-label">essaynauts</span>
+        </Link>
+        <nav aria-label="Main">
+          {DESTINATIONS.map((destination) => (
+            <RailLink key={destination.href} {...destination} collapsed={collapsed} />
+          ))}
+        </nav>
+        <div className="rail-foot">
+          {/* A long label is cut short here, so the full text stays in the tooltip and the name. */}
+          {profile && (
+            <p className="profile-label" title={profile}>
+              {profile}
+            </p>
+          )}
+          <ThemeButton report={setError} />
+          <div className="rail-tools">
+            <nav aria-label="Application">
+              <RailLink {...SETTINGS} collapsed={collapsed} />
+            </nav>
+            <Button
+              kind="quiet"
+              className="rail-toggle"
+              icon={collapsed ? "rail-open" : "rail-close"}
+              iconOnly={collapsed ? "Expand navigation" : "Collapse navigation"}
+              aria-expanded={!collapsed}
+              onClick={toggle}
+            />
+          </div>
+        </div>
+      </header>
+      <div className="shell-main">
+        {error && (
+          <p role="alert" className="shell-alert small">
+            <Icon name="warn" />
+            {error}
+          </p>
+        )}
+        <main id="content" className="content" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+      <TooltipLayer />
+    </div>
+  );
+}

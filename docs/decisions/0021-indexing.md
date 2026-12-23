@@ -2,6 +2,8 @@
 
 **Status** Proposed
 
+**Revised on 2026-12-22.** Passages, highlights and thoughts are indexed separately, without surrounding text. See [0065](0065-library-search.md).
+
 ## Context
 
 The phrase “your candlesticks” gives little clue that a reader saved the line as an example of mercy. One vector for a whole chapter can bury the line.

@@ -1,0 +1,93 @@
+/* The Essays list: one card per essay, as a grid or a list, in the same order. */
+@layer features {
+  .essay-grid {
+    display: grid;
+    gap: var(--gap-3);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  }
+  .essay-list {
+    display: grid;
+    gap: var(--gap-2);
+    container-type: inline-size;
+  }
+  .essay-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title actions"
+      "meta meta"
+      "art art";
+    gap: var(--gap-2) var(--gap-3);
+    align-items: start;
+    padding: var(--gap-3) var(--gap-4);
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--raised);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    & h2 {
+      grid-area: title;
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    & .essay-actions {
+      grid-area: actions;
+    }
+  }
+  /* The menu sits in the card's corner and takes no more room than its dots. */
+  .essay-grid .essay-actions.button {
+    margin-block-start: calc(var(--gap-1) - var(--gap-3));
+    margin-inline-end: calc(var(--gap-1) - var(--gap-4));
+    inline-size: 2rem;
+    min-block-size: 2rem;
+    block-size: 2rem;
+  }
+  .essay-artwork {
+    grid-area: art;
+    display: grid;
+    gap: var(--gap-1);
+    & > p {
+      margin: 0;
+    }
+  }
+  .essay-sky {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-2);
+  }
+  .essay-meta {
+    grid-area: meta;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-1) var(--gap-2);
+    margin: 0;
+  }
+  /* A list row puts the details beside the title where there is room. */
+  .essay-list > .essay-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title actions"
+      "meta actions"
+      "art actions";
+    padding-block: var(--gap-2);
+    gap: var(--gap-1) var(--gap-3);
+    align-items: center;
+  }
+  @container (min-width: 40rem) {
+    .essay-list > .essay-card {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "title meta actions"
+        "art art actions";
+    }
+  }
+}
+
+/* The question scrolls its own list, so its buttons stay in reach. */
+.trash-fauna {
+  max-block-size: 40vh;
+  overflow-y: auto;
+}

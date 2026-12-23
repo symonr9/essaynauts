@@ -1,6 +1,6 @@
 # Architecture decisions
 
-The planned editor keeps writing available offline and gives the writer control over saved work. The [decision records](decisions/README.md) explain the status, trade-offs, and verification plan for each choice.
+Essaynauts keeps writing available offline and gives the writer control over saved work. The [decision records](decisions/README.md) explain the status, trade-offs, and verification plan for each choice.
 
 The [scalability plan](scalability.md) describes how to test these guarantees with long drafts, large libraries, and concurrent work.
 
@@ -24,9 +24,21 @@ Use a [modular monolith](decisions/0012-application-workers.md). Ship one local 
 
 A use case coordinates a transaction across public operations where atomicity matters. Never duplicate a domain rule in the UI or let one feature manipulate another's tables. See [efficient autosave](decisions/0015-revision-storage.md), [Trash](decisions/0040-trash.md) and [visual reuse](decisions/0041-prototype-and-components.md).
 
+### Where the code lives
+
+| Folder | Contents |
+| --- | --- |
+| `src/app` | Pages, the shell and thin route files |
+| `src/features/<name>` | One feature. `server` holds its operations, `client` its screens and `shared` its input rules. |
+| `src/server` | Storage, sessions, profiles, the route table and fixtures |
+| `src/ui` | Controls and the browser's API client |
+| `packaging/windows` | Launcher, installer and the installed check |
+
+Every data request goes through one [route table](decisions/0049-local-session.md). Lint stops browser code from importing storage and stops shared controls from importing a feature.
+
 ## Windows startup and shutdown
 
-[Decision 0038](decisions/0038-browser-launcher.md) uses an offline Inno Setup executable. The lightweight launcher supervises the bundled Next.js server. Only open the default browser after verifying the instance and its readiness. A second launch reuses the same profile's server. Closing a browser tab leaves the tray running.
+[Decision 0038](decisions/0038-browser-launcher.md) uses an offline Inno Setup executable. The lightweight launcher supervises the bundled Next.js server. It opens [its own window](decisions/0057-desktop-window.md) after verifying the instance and its readiness. A second launch returns to that window. Closing the last window quits. Without WebView2 the launcher uses the default browser, and closing a tab leaves the tray running.
 
 **Quit Essaynauts** coordinates saves, closes the database and stops only the owned server. A failed write keeps recovery available. Keep session authority separate across instances. Different ports alone cannot isolate [cookies on the same host](https://www.rfc-editor.org/rfc/rfc6265.html#section-8.5). Test the [launcher and profile boundaries](test-suites/01-private-writing.md) with DESK-02 and LOCAL-03.
 
@@ -58,7 +70,7 @@ A [Note or Essay](decisions/0032-notes-and-essays.md) has a stable identity. Boo
 
 ## Save on the device first
 
-Show **Saved on this device** only after the write succeeds. If the device cannot save, keep the current text available for export. [Decision 0001](decisions/0001-local-saves.md)
+Show **Saved** only after the write succeeds. If the device cannot save, keep the current text available for export. [Decision 0001](decisions/0001-local-saves.md)
 
 [Offline reopening, failed writes, and export](test-suites/01-private-writing.md#first-milestone-smoke-test)
 

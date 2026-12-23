@@ -15,6 +15,10 @@ Verify that a growing library and a busy service preserve writing, retrieval, an
 | SCALE-09 | **Storage exhaustion.** Fill a device’s remaining write allowance during a large save. Retry after making space, then reopen and export. | A failed write leaves the last confirmed version intact. The writer can export current text and retry without losing pending changes. | Browser. See [SCALE-09](automation.md#scalability-and-resource-limits). |
 | SCALE-10 | **Measurement integrity.** Repeat the same scenario with cold and warm caches. Inject a timeout, a failed operation, and a search with no useful result. | A report distinguishes successful measurements from errors and misses. It never combines profiles or hides failed operations in a fast percentile. | Jest. See [SCALE-10](automation.md#scalability-and-resource-limits). |
 
+## Measure a large library
+
+Run `npm run build`, then `npm run test:scale`. It fills a disposable library with 500 books and 10,000 essays through the application and prints each measurement beside its [target](../scalability.md#candidate-performance-budgets). Set `SCALE_BOOKS` and `SCALE_ESSAYS` for a shorter trial. It never opens your own library.
+
 ## When to run
 
 - **First editor.** Start with SCALE-01 and SCALE-09 alongside [ED-01 and W-02](01-private-writing.md#first-milestone-smoke-test). Use SCALE-10 before comparing benchmark reports.

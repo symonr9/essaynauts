@@ -1,0 +1,735 @@
+"use client";
+
+import Link from "next/link";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { sourceLine } from "@/features/notes/client/note-card";
+import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
+import { api, ApiError, messageOf } from "@/ui/api";
+import { Button, ChoiceGroup, Confirm, Dialog, Field, Message, Notice } from "@/ui/controls";
+import { focusRow, Paged } from "@/ui/paged";
+import { SearchBox } from "@/ui/search-box";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
+import {
+  type Decision,
+  DECISIONS,
+  MAX_CLAIM,
+  MAX_EVIDENCE,
+  type Reflection,
+  type ReflectionPage,
+} from "../shared/connections";
+import { askAgain, type Challenge, challenge, type Material, nextChallenge } from "../shared/challenges";
+import { Bearing } from "./bearing";
+import { ADDRESS } from "./linked-writing";
+import type { Picked } from "./writing-picker";
+
+export const newKey = ({ kind, id }: Picked) => `reflection:new:${kind}:${id}`;
+const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
+
+/** What a new reflection begins with. An empty one is a plain reflection. */
+export interface Start {
+  claim?: string;
+  question?: string;
+  evidence?: Passage[];
+}
+
+interface ReflectionsProps {
+  from?: Picked;
+  /** Lets the page open the form with words the reader selected. */
+  form?: [Start | null, (start: Start | null) => void];
+  /** Lets the page ask a question from its own button. */
+  asked?: [Challenge | null, (asked: Challenge | null) => void];
+  /** The writing on this page that a question can be about. */
+  material?: () => Material;
+  /** Says whose words the question is about. */
+  words?: string;
+}
+
+const NOTHING: Material = { texts: [] };
+
+/**
+ * Judgments the reader saved, newest first. Side by side they show how a view changed. Leave out the record to show all
+ * of them.
+ */
+export function Reflections({
+  from,
+  form,
+  asked: askedOutside,
+  material = () => NOTHING,
+  words,
+}: ReflectionsProps) {
+  const ownAsked = useState<Challenge | null>(null);
+  const [asked, setAsked] = askedOutside ?? ownAsked;
+  const own = useState<Start | null>(null);
+  const [writing, setWriting] = form ?? own;
+  const [notice, setNotice] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const section = useRef<HTMLDivElement>(null);
+  /** The reflection being saved. Until the answer comes, its form stays, even if other words are challenged. */
+  const [saving, setSaving] = useState<Start | null>(null);
+  const shown = saving ?? writing;
+  const latest = useRef(writing);
+  useEffect(() => {
+    latest.current = writing;
+  });
+  const toQuestion = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-question]"));
+  const toWrite = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-write]"));
+  return (
+    <div className="stack" ref={section}>
+      {!from && <h2 className="visually-hidden">All reflections</h2>}
+      {from && !asked && (
+        <div>
+          <Button
+            kind="primary"
+            icon="challenge"
+            onClick={() => {
+              setAsked(challenge(material(), MAX_CLAIM));
+              toQuestion();
+            }}
+          >
+            Challenge my thinking
+          </Button>
+        </div>
+      )}
+      {asked && (
+        <section className="panel stack-tight challenge" aria-label="A question for you">
+          <div className="stack-tight focus-target" tabIndex={-1} data-question aria-live="polite">
+            {asked.passage && (
+              <figure>
+                <figcaption className="small quiet">
+                  {words ?? (asked.chosen ? "You selected" : "You wrote")}
+                </figcaption>
+                <blockquote className="serif clamp" dir="auto">
+                  {asked.passage}
+                </blockquote>
+              </figure>
+            )}
+            <p className="serif challenge-question">{asked.question}</p>
+          </div>
+          <div className="row">
+            <Button icon="random" onClick={() => setAsked(askAgain(asked))}>
+              Another question
+            </Button>
+            {asked.passage && (
+              <Button onClick={() => setAsked(challenge({ texts: material().texts }, MAX_CLAIM, asked))}>
+                Another passage
+              </Button>
+            )}
+          </div>
+          {asked.passage && (
+            <Bearing
+              key={asked.passage}
+              asked={asked}
+              essay={from?.kind === "essay" ? from.id : null}
+              note={from?.kind === "note" ? from.id : null}
+              onQuestion={(question) => setAsked({ ...asked, question })}
+            />
+          )}
+          <div className="row">
+            <Button
+              icon="essay"
+              onClick={() => {
+                setWriting({ claim: asked.passage, question: asked.question });
+                setAsked(null);
+              }}
+            >
+              Write down what you think
+            </Button>
+            <Button
+              kind="quiet"
+              onClick={() => {
+                setAsked(null);
+                rescueFocus(() => section.current?.querySelector("button"));
+              }}
+            >
+              Done
+            </Button>
+          </div>
+        </section>
+      )}
+      <Notice>{notice}</Notice>
+      <Paged<ReflectionPage>
+        path={`/reflections${from ? `?kind=${from.kind}&id=${from.id}` : ""}`}
+        what="reflections"
+      >
+        {({ reflections }, { reload }, first) => (
+          <>
+            {reflections.length > 0 && (
+              <ul className="grid focus-target" tabIndex={-1} aria-label="Reflections" ref={list}>
+                {reflections.map((item, position) => (
+                  <li key={item.id} className="card">
+                    <ReflectionCard
+                      item={item}
+                      showOrigin={!from}
+                      onChanged={async (text) => {
+                        await reload();
+                        setNotice(text);
+                      }}
+                      onRemoved={() => focusRow(list.current, position)}
+                      onReload={reload}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {from && !shown && (
+              <div className="row">
+                {hasDraft(newKey(from)) ? (
+                  <Button icon="plus" data-write onClick={() => setWriting({})}>
+                    Continue your reflection
+                  </Button>
+                ) : (
+                  <Button icon="plus" data-write onClick={() => setWriting({})}>
+                    Write a reflection
+                  </Button>
+                )}
+              </div>
+            )}
+            {from && shown && (
+              <NewReflection
+                // Challenging other words opens the form again. A draft already begun is kept.
+                key={`${shown.evidence?.[0]?.id}:${shown.claim}`}
+                from={from}
+                start={shown}
+                onSaving={setSaving}
+                onFailed={() => {
+                  // Back to this form, so the reader sees why it was not saved.
+                  setWriting(shown);
+                  setSaving(null);
+                }}
+                onClose={() => {
+                  setWriting(null);
+                  toWrite();
+                }}
+                onSaved={async () => {
+                  const another = latest.current !== shown;
+                  if (!another) setWriting(null);
+                  setSaving(null);
+                  await first();
+                  setNotice("Reflection saved with today’s date.");
+                  if (!another) toWrite();
+                }}
+              />
+            )}
+            {!from && reflections.length === 0 && (
+              <p className="empty quiet">Reflections you write on an essay, subject or Note appear here.</p>
+            )}
+          </>
+        )}
+      </Paged>
+    </div>
+  );
+}
+
+interface CardProps {
+  item: Reflection;
+  showOrigin: boolean;
+  onChanged: (notice: string) => Promise<void>;
+  onRemoved: () => void;
+  onReload: () => Promise<void>;
+}
+
+function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: CardProps) {
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const remove = async () => {
+    try {
+      await api("DELETE", `/reflections/${item.id}`);
+      await onChanged("Reflection removed. Your Notes and essays are unchanged.");
+      forgetDraft(`reflection:${item.id}`);
+      onRemoved();
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  const card = useRef<HTMLDivElement>(null);
+  const toCorrect = () => rescueFocus(() => card.current?.querySelector<HTMLElement>("[data-correct]"));
+  const decision = DECISIONS.find((option) => option.value === item.decision);
+  if (editing) {
+    return (
+      <Correct
+        item={item}
+        onReload={onReload}
+        onClose={() => {
+          setEditing(false);
+          toCorrect();
+        }}
+        onSaved={async () => {
+          setEditing(false);
+          toCorrect();
+          await onChanged("Wording corrected. The date of the reflection stays the same.");
+        }}
+      />
+    );
+  }
+  return (
+    <div className="stack-tight" ref={card}>
+      <h3>
+        <time dateTime={item.createdAt}>{day(item.createdAt)}</time>
+      </h3>
+      <p className="serif prose" dir="auto">
+        {item.claim}
+      </p>
+      {item.question && <p className="small prose">{item.question}</p>}
+      {decision && (
+        <p>
+          <span className="badge">{decision.label}</span>
+        </p>
+      )}
+      <p className="prose" dir="auto">
+        {item.text}
+      </p>
+      {item.evidence.length > 0 && (
+        <details>
+          <summary>
+            {item.evidence.length === 1
+              ? "The passage you weighed"
+              : `${item.evidence.length} passages you weighed`}
+          </summary>
+          <ul className="stack-tight">
+            {item.evidence.map((part) => (
+              <li key={part.id}>
+                <blockquote className="serif prose">{part.text}</blockquote>
+                <p className="small quiet">
+                  {part.source || "Source not recorded"}{" "}
+                  {part.noteId ? (
+                    <Link href={`/notes/${part.noteId}`}>Open the Quote</Link>
+                  ) : (
+                    "The Quote is in Trash or deleted. These copied words stay."
+                  )}
+                  {part.changed && " The Quote has changed since."}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {showOrigin && item.from && (
+        <p className="small">
+          Began from <Link href={`${ADDRESS[item.from.kind]}/${item.from.id}`}>{item.from.title}</Link>
+        </p>
+      )}
+      {item.artifacts.length > 0 && (
+        <p className="small quiet">
+          Artifact found: {item.artifacts.join(", ")}. <Link href="/journal">Open the Field Journal</Link>
+        </p>
+      )}
+      {item.correctedAt && <p className="small quiet">Wording corrected {day(item.correctedAt)}</p>}
+      {error && <Message tone="bad">{error}</Message>}
+      <div className="row">
+        <Button
+          data-correct
+          aria-label={`Correct wording, ${day(item.createdAt)}`}
+          onClick={() => setEditing(true)}
+        >
+          Correct wording
+        </Button>
+        <Button aria-label={`Remove reflection, ${day(item.createdAt)}`} onClick={() => setRemoving(true)}>
+          Remove
+        </Button>
+      </div>
+      <Confirm
+        title="Remove this reflection?"
+        open={removing}
+        action="Remove"
+        onClose={() => setRemoving(false)}
+        onConfirm={() => void remove()}
+      >
+        <p>Its words and the passages copied with it go for good. Your Notes and essays stay.</p>
+      </Confirm>
+    </div>
+  );
+}
+
+interface WordsProps {
+  /** A question shown between the claim and the answer. */
+  children?: ReactNode;
+  describedBy?: string;
+  claim: string;
+  text: string;
+  onChange: (change: { claim?: string; text?: string }) => void;
+}
+
+/** The form replaces the button that opened it, so it starts at the claim. */
+function Words({ claim, text, onChange, describedBy, children }: WordsProps) {
+  const start = useRef<HTMLDivElement>(null);
+  useEffect(() => start.current?.querySelector("textarea")?.focus(), []);
+  return (
+    <div className="stack" ref={start}>
+      <Field label="The claim (required)" hint="For example “Breaking a promise always shows disloyalty.”">
+        {(control) => (
+          <textarea
+            {...control}
+            required
+            dir="auto"
+            rows={2}
+            maxLength={MAX_CLAIM}
+            value={claim}
+            onChange={(event) => onChange({ claim: event.target.value })}
+          />
+        )}
+      </Field>
+      {children}
+      <Field label="What you think (required)">
+        {(control) => (
+          <textarea
+            {...control}
+            aria-describedby={describedBy}
+            required
+            dir="auto"
+            maxLength={50_000}
+            value={text}
+            onChange={(event) => onChange({ text: event.target.value })}
+          />
+        )}
+      </Field>
+    </div>
+  );
+}
+
+interface CorrectProps {
+  item: Reflection;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+  onReload: () => Promise<void>;
+}
+
+function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
+  const draft = useDraft(`reflection:${item.id}`, { claim: item.claim, text: item.text });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("PATCH", `/reflections/${item.id}`, { ...draft.value, baseRevision: item.revision });
+      draft.clear();
+      await onSaved();
+    } catch (reason) {
+      setStale(reason instanceof ApiError && reason.code === "stale_revision");
+      setError(messageOf(reason));
+      setBusy(false);
+    }
+  };
+  return (
+    <form
+      className="stack"
+      aria-label="Correct wording"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy) void save();
+      }}
+    >
+      <p className="small quiet">
+        This fixes the words you saved on {day(item.createdAt)}. If you changed your mind, write a new
+        reflection, so both stay.
+      </p>
+      {draft.outdated && (
+        <Message tone="warn">
+          <p>These words were also corrected somewhere else. Saving replaces this newer version:</p>
+          <p className="serif prose">{item.claim}</p>
+          <p className="prose">{item.text}</p>
+        </Message>
+      )}
+      <Words {...draft.value} onChange={(change) => !busy && draft.set(change)} />
+      {error && (
+        <Message tone="bad">
+          <p>{error} What you typed is still here.</p>
+          {stale && (
+            <Button onClick={() => void onReload().then(() => setError(null))}>Load the newer version</Button>
+          )}
+        </Message>
+      )}
+      <div className="row">
+        <Button type="submit" kind="primary" busy={busy}>
+          Save correction
+        </Button>
+        <Button
+          onClick={() => {
+            draft.clear();
+            onClose();
+          }}
+        >
+          {draft.dirty ? "Discard" : "Cancel"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export type Passage = Pick<QuoteItem, "id" | "noteId" | "start" | "end" | "text">;
+
+interface NewReflectionProps {
+  from: Picked;
+  start: Start;
+  onClose: () => void;
+  onSaving: (start: Start) => void;
+  onFailed: () => void;
+  onSaved: () => Promise<void>;
+}
+
+const EMPTY = {
+  claim: "",
+  question: "",
+  text: "",
+  decision: "" as Decision | "",
+  evidence: [] as Passage[],
+  id: "",
+};
+
+function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: NewReflectionProps) {
+  const draft = useDraft(newKey(from), EMPTY);
+  // Words that came from elsewhere become a draft with the first change, so closing an untouched form leaves nothing.
+  const [touched, setTouched] = useState(draft.dirty);
+  const value = touched ? draft.value : { ...EMPTY, ...start };
+  /** An earlier draft stays until the reader saves or discards it. */
+  const isEarlier =
+    draft.restored && Boolean(start.claim || start.evidence) && draft.value.claim !== start.claim;
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const evidence = useRef<HTMLUListElement>(null);
+  const add = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Other words make another reflection, so they need another ID.
+  const set = (change: Partial<typeof EMPTY>) => {
+    if (busy) return;
+    draft.set({ ...value, ...change, id: "" });
+    setTouched(true);
+  };
+  const save = async () => {
+    setBusy(true);
+    onSaving(start);
+    setError(null);
+    try {
+      const id = value.id || crypto.randomUUID();
+      draft.set({ ...value, id });
+      setTouched(true);
+      await api("POST", "/reflections", {
+        id,
+        claim: value.claim,
+        question: value.question,
+        text: value.text,
+        decision: value.decision || null,
+        from,
+        evidence: value.evidence.map(({ noteId, start, end, text }) => ({ noteId, start, end, words: text })),
+      });
+      draft.clear();
+      await onSaved();
+    } catch (reason) {
+      setError(messageOf(reason));
+      setBusy(false);
+      onFailed();
+    }
+  };
+  const asking = useRef<HTMLDivElement>(null);
+  const question = useId();
+  return (
+    <>
+      <form
+        className="panel stack"
+        aria-label="New reflection"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void save();
+        }}
+      >
+        {isEarlier && (
+          <Message>
+            You began this reflection earlier. Save or discard it first, then challenge the new words.
+          </Message>
+        )}
+        <Words claim={value.claim} text={value.text} onChange={set} describedBy={question}>
+          <section className="stack-tight" aria-label="A question about the claim">
+            <div aria-live="polite" id={question}>
+              {value.question && <p className="serif">{value.question}</p>}
+            </div>
+            <div className="row" ref={asking}>
+              <Button onClick={() => set({ question: nextChallenge(value.question) })}>
+                {value.question ? "Ask another question" : "Add a question about the claim"}
+              </Button>
+              {value.question && (
+                <Button
+                  onClick={() => {
+                    set({ question: "" });
+                    rescueFocus(() => asking.current?.querySelector("button"));
+                  }}
+                >
+                  Leave the question out
+                </Button>
+              )}
+            </div>
+          </section>
+        </Words>
+        <ChoiceGroup<Decision | "">
+          legend="Where that leaves the claim"
+          name="decision"
+          value={value.decision}
+          onChange={(decision) => set({ decision })}
+          options={[{ value: "", label: "Leave it open" }, ...DECISIONS]}
+        />
+        <section className="stack-tight" aria-label="Evidence">
+          <h3>Passages to weigh</h3>
+          <p className="small quiet">
+            Add passages that support the claim and passages that do not. You decide what they show.
+          </p>
+          {value.evidence.length > 0 && (
+            <ul className="stack-tight" ref={evidence}>
+              {value.evidence.map((part, position) => (
+                <li key={part.id} className="row row-between">
+                  <q className="serif clamp">{part.text}</q>
+                  <Button
+                    aria-label={`Leave out: ${part.text.slice(0, 60)}`}
+                    onClick={() => {
+                      set({ evidence: value.evidence.filter((other) => other.id !== part.id) });
+                      if (value.evidence.length > 1) focusRow(evidence.current, position);
+                      else rescueFocus(() => add.current?.querySelector("button"));
+                    }}
+                  >
+                    Leave out
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {value.evidence.length < MAX_EVIDENCE && (
+            <div ref={add}>
+              <Button icon="quote" onClick={() => setPicking(true)}>
+                Add a Quote
+              </Button>
+            </div>
+          )}
+        </section>
+        {error && <Message tone="bad">{error} What you typed is still here.</Message>}
+        <div className="row">
+          <Button type="submit" kind="primary" busy={busy}>
+            Save reflection
+          </Button>
+          {/* Closing keeps what was typed, in case it was a mistake. */}
+          <Button onClick={onClose}>Close</Button>
+          {draft.dirty && <Button onClick={() => setDiscarding(true)}>Discard reflection</Button>}
+          <span className="small quiet" role="status">
+            {draft.dirty ? "Not saved yet" : ""}
+          </span>
+        </div>
+      </form>
+      <Confirm
+        title="Discard this reflection?"
+        open={discarding}
+        action="Discard"
+        onClose={() => setDiscarding(false)}
+        onConfirm={() => {
+          draft.clear();
+          onClose();
+        }}
+      >
+        <p>It has not been saved. This cannot be undone.</p>
+      </Confirm>
+      <Dialog title="Add a Quote" open={picking} onClose={() => setPicking(false)}>
+        <QuotePicker
+          from={from}
+          onPick={({ id, noteId, start, end, text }) => {
+            // Choosing a Quote again brings in its current words.
+            const others = value.evidence.filter((part) => part.id !== id);
+            set({ evidence: [...others, { id, noteId, start, end, text }] });
+            setPicking(false);
+          }}
+        />
+      </Dialog>
+    </>
+  );
+}
+
+/** Places to look, narrowest first. Looking wider is always the reader's choice. */
+const PLACES: Record<Picked["kind"], { value: string; label: string; empty: string }[]> = {
+  note: [
+    { value: "note", label: "Quotes linked to this Note", empty: "No Quote is linked to this Note yet." },
+  ],
+  subject: [
+    {
+      value: "subject",
+      label: "Quotes linked to this subject",
+      empty: "No Quote is linked to this subject yet.",
+    },
+  ],
+  essay: [
+    { value: "links", label: "Quotes linked to this essay", empty: "No Quote is linked to this essay yet." },
+    {
+      value: "books",
+      label: "Books in this essay",
+      empty: "No saved Quote comes from this essay’s books yet.",
+    },
+  ],
+};
+const scopeOf = ({ kind, id }: Picked, place: string): Record<string, string> =>
+  !place ? {} : kind === "essay" ? { essay: id, from: place } : { [kind]: id };
+
+function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem) => void }) {
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const places = PLACES[from.kind];
+  const [place, setPlace] = useState(places[0]!.value);
+  const chosen = places.find((option) => option.value === place);
+  return (
+    <>
+      <form
+        className="row row-end"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(search);
+        }}
+      >
+        <SearchBox label="Search your Quotes" value={search} onChange={setSearch} />
+      </form>
+      <Field label="Look in">
+        {(control) => (
+          <select {...control} value={place} onChange={(event) => setPlace(event.target.value)}>
+            {places.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+            <option value="">All quotes</option>
+          </select>
+        )}
+      </Field>
+      <Paged<QuotePage>
+        path={`/quotes?${new URLSearchParams({ q: query, ...scopeOf(from, place) })}`}
+        what="Quotes"
+      >
+        {({ quotes }) =>
+          quotes.length ? (
+            <ul className="stack-tight">
+              {quotes.map((quote) => (
+                <li key={quote.id}>
+                  <Button className="button-wide" onClick={() => onPick(quote)}>
+                    <span className="clamp">
+                      {quote.text}{" "}
+                      <span className="small quiet">
+                        {sourceLine({
+                          source: quote.book,
+                          attribution: quote.attribution,
+                          place: quote.place,
+                        })}
+                      </span>
+                    </span>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="quiet">
+              {chosen
+                ? `${query ? "No Quote matches that here." : chosen.empty} Choose All quotes to look further.`
+                : query
+                  ? "No Quote matches that."
+                  : "Save a Quote first. It will appear here."}
+            </p>
+          )
+        }
+      </Paged>
+    </>
+  );
+}

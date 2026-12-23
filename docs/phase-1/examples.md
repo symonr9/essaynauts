@@ -1,6 +1,6 @@
 # Offline reader journey
 
-Use these synthetic inputs as independent expectations for the first packaged end-to-end test. This is a planned check. Exact prompt wording, citation style and Markdown dialect are illustrative.
+Use these synthetic inputs as independent expectations for the first packaged end-to-end test. `tests/browser/journey.spec.ts` follows the main path on a checkout or an installed copy. [1H](stage-1h.md#steps-the-installed-journey-leaves-out) lists the steps it leaves out. Exact prompt wording, citation style and Markdown dialect are illustrative.
 
 ## From a book to a question
 

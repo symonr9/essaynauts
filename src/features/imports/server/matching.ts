@@ -1,0 +1,331 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import type { Db } from "@/server/db/library";
+import { fold } from "@/server/db/query";
+import { book, bookTag, edition, importLink, tag } from "@/server/db/schema";
+import { tagKey } from "@/features/library/shared/library";
+import type { App } from "@/server/platform/app";
+import type { ParsedRow } from "../shared/goodreads";
+import {
+  type Additions,
+  type Candidate,
+  type FieldChange,
+  type FieldName,
+  type FieldValue,
+  type Incoming,
+  MAX_BOOK_TAGS,
+  type Proposal,
+  type Target,
+} from "../shared/imports";
+
+type Book = typeof book.$inferSelect;
+type Link = typeof importLink.$inferSelect;
+type Values = Partial<Record<FieldName, FieldValue>>;
+
+export const readValues = (json: string): Values => JSON.parse(json) as Values;
+
+/** Two records of the same work: equal title and author, whatever the case, accents or spacing. */
+const workKey = (title: string, author: string) =>
+  `${fold(title).replace(/\s+/g, " ").trim()}|${fold(author).replace(/\s+/g, " ").trim()}`;
+
+/** More than this many rows or matches for one title is a damaged file, and comparing them all would be slow. */
+const MAX_SAME_WORK = 20;
+
+/** An ISBN-10 and the ISBN-13 made from it name the same edition. */
+export function isbnKey(isbn: string): string {
+  if (isbn.length === 13) return isbn;
+  const digits = `978${isbn.slice(0, 9)}`;
+  const sum = [...digits].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
+  return `${digits}${(10 - (sum % 10)) % 10}`;
+}
+
+/** Everything needed to recognize a book, read once for a whole file or batch. */
+export class LibraryIndex {
+  readonly books = new Map<string, Book>();
+  readonly links = new Map<string, Link>();
+  readonly linksOf = new Map<string, Link[]>();
+  readonly tagsOf = new Map<string, Set<string>>();
+  private readonly works = new Map<string, Book[]>();
+  private readonly isbns = new Map<string, Set<string>>();
+  private readonly editionsOf = new Map<string, Set<string>>();
+
+  constructor(app: App, db: Db) {
+    for (const row of db.select().from(book).where(eq(book.ownerId, app.ownerId)).all()) this.addBook(row);
+    for (const row of db.select().from(edition).where(eq(edition.ownerId, app.ownerId)).all()) {
+      this.addEdition(row.bookId, row.isbn);
+    }
+    for (const row of db.select().from(importLink).where(eq(importLink.ownerId, app.ownerId)).all()) {
+      this.links.set(row.sourceKey, row);
+      this.linksOf.set(row.bookId, [...(this.linksOf.get(row.bookId) ?? []), row]);
+    }
+    for (const row of db
+      .select({ id: bookTag.itemId, key: tag.key })
+      .from(bookTag)
+      .innerJoin(tag, eq(bookTag.tagId, tag.id))
+      .innerJoin(book, eq(bookTag.itemId, book.id))
+      .where(eq(book.ownerId, app.ownerId))
+      .all()) {
+      this.tagsOf.set(row.id, (this.tagsOf.get(row.id) ?? new Set<string>()).add(row.key));
+    }
+  }
+
+  addBook(row: Book) {
+    this.books.set(row.id, row);
+    const key = workKey(row.title, row.author);
+    const same = this.works.get(key);
+    if (same) same.push(row);
+    else this.works.set(key, [row]);
+  }
+
+  addEdition(bookId: string, isbn: string | null) {
+    if (!isbn) return;
+    const key = isbnKey(isbn);
+    this.isbns.set(key, (this.isbns.get(key) ?? new Set()).add(bookId));
+    this.editionsOf.set(bookId, (this.editionsOf.get(bookId) ?? new Set()).add(key));
+  }
+
+  withIsbn(incoming: Incoming): Book[] {
+    const keys = [incoming.isbn, incoming.otherIsbn].filter((isbn) => isbn !== null).map(isbnKey);
+    const ids = new Set(keys.flatMap((key) => [...(this.isbns.get(key) ?? [])]));
+    return [...ids].map((id) => this.books.get(id)!);
+  }
+
+  withWork(incoming: Incoming): Book[] {
+    return this.works.get(workKey(incoming.title, incoming.author)) ?? [];
+  }
+
+  /** True when the book has a known edition and it is not this one. */
+  hasOtherEdition(bookId: string, incoming: Incoming): boolean {
+    const known = this.editionsOf.get(bookId);
+    return known !== undefined && incoming.isbn !== null && !known.has(isbnKey(incoming.isbn));
+  }
+}
+
+/** What earlier files brought beside the values that are compared. */
+export const broughtBy = (link: Link): Partial<Additions> => JSON.parse(link.applied) as Partial<Additions>;
+
+/**
+ * Tags and a first year that a row brings to a book that is there. What any earlier file already brought is left alone,
+ * in case the reader removed it since.
+ */
+export function additions(
+  incoming: Incoming,
+  current: Book,
+  links: Link[],
+  has: ReadonlySet<string>,
+): Additions {
+  const earlier = links.map(broughtBy);
+  const before = new Set(earlier.flatMap(({ tags }) => (tags ?? []).map(tagKey)));
+  const firstYear = incoming.firstYear ?? null;
+  // Once a file has brought a year, an empty field means that the reader emptied it.
+  const isNew = current.firstYear === null && !earlier.some((one) => one.firstYear);
+  return {
+    tags: (incoming.tags ?? [])
+      .filter((name) => !before.has(tagKey(name)) && !has.has(tagKey(name)))
+      .slice(0, Math.max(0, MAX_BOOK_TAGS - has.size)),
+    firstYear: isNew ? firstYear : null,
+  };
+}
+const NOTHING: Additions = { tags: [], firstYear: null };
+
+const isBlank = (field: FieldName, value: FieldValue) =>
+  value === null ||
+  value === "" ||
+  (field === "status" && value === "unread") ||
+  (field === "readCount" && value === 0);
+
+/**
+ * Compare a file's values with the reader's. A value the reader never touched follows the file. A value that changed on
+ * both sides waits for a choice. A blank in the file never removes anything.
+ */
+export function compare(
+  incoming: Incoming,
+  current: Book,
+  link: Link | undefined,
+  careful: boolean,
+): FieldChange[] {
+  const applied = link ? readValues(link.applied) : {};
+  const declined = link ? readValues(link.declined) : {};
+  const changes: FieldChange[] = [];
+  // Values taken from a file without a date may be newer than this file.
+  const unsure = careful || (link !== undefined && !link.exportedOn);
+  const consider = (field: FieldName) => {
+    const value = incoming[field];
+    const local = current[field];
+    if (value === null || value === "" || value === local || value === declined[field]) return;
+    const last = applied[field];
+    if (last === value) return;
+    const untouched = last === undefined ? isBlank(field, local) : last === local;
+    changes.push({ field, local, incoming: value, ask: unsure || !untouched });
+  };
+  // Without an earlier import there is no reason to prefer the file's spelling of a title or name.
+  if (link) (["title", "author"] as const).forEach(consider);
+  (["status", "rating", "finishedOn"] as const).forEach(consider);
+  // Essaynauts counts finishes as well, so only a higher number in the file can add anything.
+  const { readCount } = incoming;
+  const known = [applied.readCount, declined.readCount];
+  if (readCount !== null && readCount > current.readCount && !known.includes(readCount)) {
+    const lowered = typeof applied.readCount === "number" && current.readCount < applied.readCount;
+    changes.push({
+      field: "readCount",
+      local: current.readCount,
+      incoming: readCount,
+      ask: unsure || lowered,
+    });
+  }
+  return changes;
+}
+
+const bare = { reason: null, bookId: null, candidates: [], changes: [] };
+const inLibrary = (row: Book): Candidate => ({
+  in: "library",
+  bookId: row.id,
+  title: row.title,
+  author: row.author,
+});
+
+/** Compare a row with the book it belongs to. */
+export function proposeFor(
+  incoming: Incoming,
+  current: Book,
+  index: LibraryIndex,
+  careful: boolean,
+): Proposal {
+  if (current.hiddenAt) {
+    return { ...bare, kind: "hidden", bookId: current.id, reason: "You hid this book, so it stays hidden." };
+  }
+  const link = index.links.get(incoming.sourceKey);
+  const changes = compare(incoming, current, link, careful);
+  const links = index.linksOf.get(current.id) ?? [];
+  const found = additions(incoming, current, links, index.tagsOf.get(current.id) ?? new Set());
+  const brings = found.tags.length > 0 || found.firstYear !== null;
+  // A file that may be old adds nothing by itself.
+  const adds = careful ? NOTHING : found;
+  const kind = changes.some((change) => change.ask)
+    ? "conflict"
+    : changes.length || (link && brings && !careful)
+      ? "update"
+      : link
+        ? "same"
+        : "connect";
+  const reason =
+    careful && brings
+      ? "This file may be old, so its shelves and first year are not added to your book."
+      : null;
+  return { ...bare, kind, reason, bookId: current.id, changes, adds };
+}
+
+/** Decide what one row would do. Anything uncertain becomes a question with its candidates. */
+function propose(
+  row: ParsedRow,
+  index: LibraryIndex,
+  careful: boolean,
+  earlier: Map<string, ParsedRow>,
+): Proposal {
+  const { incoming } = row;
+  if (!incoming) return { ...bare, kind: "invalid", reason: row.problem };
+  const same = earlier.get(incoming.sourceKey)?.incoming;
+  if (same) {
+    return JSON.stringify(same) === JSON.stringify(incoming)
+      ? { ...bare, kind: "repeat", reason: "An earlier row says exactly the same." }
+      : {
+          ...bare,
+          kind: "repeat",
+          reason: "An earlier row describes this edition differently. That row is used.",
+        };
+  }
+  const link = index.links.get(incoming.sourceKey);
+  if (link) return proposeFor(incoming, index.books.get(link.bookId)!, index, careful);
+
+  const byIsbn = index.withIsbn(incoming);
+  const byWork = index.withWork(incoming);
+  if (byIsbn.length === 1 && byWork.some((item) => item.id === byIsbn[0]!.id)) {
+    return proposeFor(incoming, byIsbn[0]!, index, careful);
+  }
+  if (!byIsbn.length && byWork.length === 1 && !index.hasOtherEdition(byWork[0]!.id, incoming)) {
+    return proposeFor(incoming, byWork[0]!, index, careful);
+  }
+  const twin = earlier.get(`work:${workKey(incoming.title, incoming.author)}`);
+  const candidates = [...new Set([...byIsbn, ...byWork])].slice(0, MAX_SAME_WORK).map(inLibrary);
+  if (twin?.incoming) {
+    candidates.push({
+      in: "file",
+      line: twin.line,
+      title: twin.incoming.title,
+      author: twin.incoming.author,
+    });
+  }
+  if (!candidates.length) return { ...bare, kind: "new" };
+  const reason = byIsbn.length
+    ? "Its ISBN belongs to a book with a different title or author."
+    : "This may be another edition of a book you already have.";
+  return { ...bare, kind: "choose", reason, candidates };
+}
+
+export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: boolean): Proposal[] {
+  const earlier = new Map<string, ParsedRow>();
+  const joined = new Map<string, number>();
+  return rows.map((row) => {
+    let proposal = propose(row, index, careful, earlier);
+    if (row.incoming && proposal.bookId && !index.links.has(row.incoming.sourceKey)) {
+      const count = (joined.get(proposal.bookId) ?? 0) + 1;
+      joined.set(proposal.bookId, count);
+      if (count > MAX_SAME_WORK) {
+        const reason = `More than ${MAX_SAME_WORK} rows name this book, so the rest are left out.`;
+        proposal = { ...bare, kind: "invalid", reason };
+      }
+    }
+    if (row.incoming && proposal.kind !== "repeat") {
+      earlier.set(row.incoming.sourceKey, row);
+      const work = `work:${workKey(row.incoming.title, row.incoming.author)}`;
+      if (!earlier.has(work)) earlier.set(work, row);
+    }
+    return proposal;
+  });
+}
+
+/**
+ * Decide again about one row, because the library changed after the preview. Earlier rows that are still waiting can be
+ * joined, as in the preview.
+ */
+export function proposeAgain(
+  incoming: Incoming,
+  line: number,
+  index: LibraryIndex,
+  careful: boolean,
+  waiting: { line: number; incoming: Incoming }[],
+): Proposal {
+  const key = workKey(incoming.title, incoming.author);
+  const twin = waiting.find(
+    (row) => row.line < line && workKey(row.incoming.title, row.incoming.author) === key,
+  );
+  const earlier = new Map(twin ? [[`work:${key}`, { ...twin, problem: null }]] : []);
+  return propose({ incoming, line, problem: null }, index, careful, earlier);
+}
+
+/** Re-read a row after the reader picked the book it belongs to. Keeps the list so the pick can change. */
+export function proposeWithTarget(
+  incoming: Incoming,
+  before: Proposal,
+  target: Target,
+  index: LibraryIndex,
+  careful: boolean,
+  /** The library book that an earlier row of the file belongs to, when it already has one. */
+  bookOf: (line: number) => string | null,
+): Proposal | null {
+  const { candidates, reason } = before;
+  if (target === "new") return { ...bare, kind: "choose", candidates, reason };
+  const listed = candidates.some((item) =>
+    item.in === "file"
+      ? "line" in target && item.line === target.line
+      : "bookId" in target && item.bookId === target.bookId,
+  );
+  if (!listed) return null;
+  const known = "line" in target ? bookOf(target.line) : target.bookId;
+  // The earlier row adds this book, so the values are compared once it is there.
+  if (!known) return { ...bare, kind: "choose", candidates, reason };
+  const current = index.books.get(known);
+  if (!current) return null;
+  const { changes, bookId, adds } = proposeFor(incoming, current, index, careful);
+  return { kind: "choose", candidates, reason, changes, bookId, adds };
+}

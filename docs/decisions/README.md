@@ -49,10 +49,29 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0043. Writing invitations](0043-writing-invitations.md) | Accepted for Phase 1 | How can prompts stay fresh offline? |
 | [0044. Living worlds](0044-living-worlds.md) | Accepted for Phase 1 | How do reading, imports, odds and interactions change a world while Fauna stay the same? |
 | [0045. Tiptap and Markdown](0045-tiptap.md) | Accepted for Phase 1 | How do switching modes and pasting preserve text and evidence? |
-| [0046. Essay templates](0046-essay-templates.md) | Planned for Phase 2 | How can writers reuse an outline without copying private evidence? |
+| [0046. Essay outlines](0046-essay-templates.md) | In progress | How can writers reuse an outline without copying private evidence? |
 | [0047. Shared skills and hooks](0047-agent-hooks.md) | Accepted | How does a fresh checkout get the same guidance and checks in each assistant? |
+| [0048. SQLite driver](0048-sqlite-driver.md) | Proposed, in use | Which driver keeps a confirmed save and works offline on Windows? |
+| [0049. Local session](0049-local-session.md) | Proposed, in use | How does one browser tab reach the library while other pages cannot? |
+| [0050. Windows package](0050-windows-package.md) | Proposed, in use | How are the launcher, tray and installer built? |
+| [0051. Essay content](0051-essay-content.md) | Proposed, in use | How does essay text stay safe from paste to deletion? |
+| [0052. Library records](0052-library-records.md) | Proposed, in use | How do a reader's words survive imports and corrections? |
+| [0053. Linked writing](0053-linked-writing.md) | Proposed, in use | How do links and dated judgments survive renames and removals? |
+| [0054. Writing sidebar](0054-writing-sidebar.md) | Proposed, in use | How can word and Quote lookup stay private and leave the draft alone? |
+| [0055. Prompts and challenges](0055-prompts-and-challenges.md) | Proposed, in use | How can the app help someone begin or test a claim without claiming to know their books? |
+| [0056. Drawn worlds](0056-drawn-worlds.md) | Proposed, in use | How can every reader find worlds and creatures of their own, offline and unchanged by updates? |
+| [0057. Desktop window](0057-desktop-window.md) | Accepted for Windows | Why does the installed app open in its own window, and what happens when it closes? |
+| [0058. Focused layout](0058-focused-layout.md) | Proposed, in progress | How does the essay keep its room, and which controls do all pages share? |
+| [0059. Open Library search](0059-open-library-search.md) | Proposed, in progress | How can a reader find a book and its cover without making the core workflow depend on a service? |
+| [0060. Backup and restore](0060-backup-and-restore.md) | Proposed, in progress | How can a reader keep a copy elsewhere and bring it back without losing what they have? |
+| [0061. Essay files](0061-essay-files.md) | In progress | How does an essay reach Word, print or PDF without a new dependency? |
+| [0062. More discoveries](0062-more-discoveries.md) | In progress | What earns an artifact, a celestial event or a later category? |
+| [0063. Fewer pages](0063-fewer-pages.md) | Proposed, in use | Where do worlds, prompts and subjects belong? |
+| [0064. World tuning](0064-world-tuning.md) | Proposed, in use | How much of a world can a reader shape? |
+| [0065. Library search](0065-library-search.md) | Proposed, in use | How can a reader find a passage when they only remember the idea? |
+| [0066. Grounded answers](0066-grounded-answers.md) | Proposed, in use | How can a model help without inventing evidence? |
 
-Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply when application development begins.
+Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 
 ## Adding a record
 

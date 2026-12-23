@@ -2,6 +2,8 @@
 
 **Status** Proposed
 
+**Revised on 2026-12-22.** The desktop app uses SQLite full-text search and a local model. See [0065](0065-library-search.md). The PostgreSQL plan below remains for a hosted edition.
+
 ## Context
 
 A writer may recall a phrase exactly or remember only an idea. Exact matches and paraphrases need different evaluation examples. Indexing private text also creates storage and permission obligations.

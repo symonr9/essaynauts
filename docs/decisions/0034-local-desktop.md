@@ -1,6 +1,6 @@
 # 0034. Deliver a complete local desktop product first
 
-**Status** Accepted for product direction and scope. [Decision 0037](0037-local-nextjs-sqlite.md) selects local Next.js, SQLite and Drizzle. [Decision 0038](0038-browser-launcher.md) selects Inno Setup, a lightweight tray launcher and the default browser. Platform order after Windows remains open.
+**Status** Accepted for product direction and scope. [Decision 0037](0037-local-nextjs-sqlite.md) selects local Next.js, SQLite and Drizzle. [Decision 0038](0038-browser-launcher.md) selects Inno Setup, a lightweight tray launcher. [Decision 0057](0057-desktop-window.md) opens it in its own window. Platform order after Windows remains open.
 
 ## Context
 
@@ -12,7 +12,9 @@ Start with a Windows installer and a local store owned by the desktop applicatio
 
 Use the [Phase 1 contract](../phase-1/README.md) for stages 1A through 1H. Include onboarding, the editor, Goodreads CSV, manual entry, Notes, Quotes, subjects, links, search, curated questions, Markdown export, Book Worlds and the Field Journal. [Essay completion](0035-essay-completion.md) governs eligibility for Fauna.
 
-Keep optional inference outside the required path. Defer whole-library transfer, backup and restore, additional export formats and interactive guides to Phase 2. Revisit hosted accounts, synchronization and paid services in Phase 3 or 4. This revises the earlier service timing in [0025](0025-rag.md). [0027](0027-challenge-my-thinking.md) places the model-free challenge in stage 1F.
+Revised 2026-12-20: "offline" means the core workflow. Reading, saving evidence, writing, finding it again and keeping discoveries must work with no connection. A peripheral feature may reach a service when the reader asks for it, if adding the book by hand stays available and nothing is sent before the reader acts. Book search through Open Library is the first. See [Decision 0059](0059-open-library-search.md).
+
+Keep optional inference outside the required path. [Decision 0066](0066-grounded-answers.md) lets a reader turn on summaries from Claude, Ollama Cloud or Ollama. Defer whole-library transfer, backup and restore, additional export formats and interactive guides to Phase 2. Revisit hosted accounts, synchronization and paid services in Phase 3 or 4. This revises the earlier service timing in [0025](0025-rag.md). [0027](0027-challenge-my-thinking.md) places the model-free challenge in stage 1F.
 
 ## Alternatives and consequences
 

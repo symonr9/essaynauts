@@ -1,0 +1,208 @@
+import { z } from "zod";
+import { lookupKey } from "@/features/lookup/shared/lookup";
+
+export const STATUSES = [
+  { value: "unread", label: "Not started" },
+  { value: "reading", label: "Reading" },
+  { value: "finished", label: "Finished" },
+  { value: "stopped", label: "Set aside" },
+] as const;
+export type Status = (typeof STATUSES)[number]["value"];
+export const statusLabel = (status: Status) => STATUSES.find((option) => option.value === status)!.label;
+
+export const SORTS = [
+  { value: "recent", label: "Date changed" },
+  { value: "added", label: "Date added" },
+  { value: "title", label: "Title" },
+  { value: "author", label: "Author" },
+  { value: "rating", label: "Rating" },
+] as const;
+export type Sort = (typeof SORTS)[number]["value"];
+
+const isDate = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+/** A day as the reader wrote it. It never moves with the time zone. */
+export const calendarDate = z.string().refine((value) => {
+  try {
+    return isDate(value);
+  } catch {
+    return false;
+  }
+}, "Use a real date, such as 2026-02-18.");
+
+const optional = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((value) => value.trim() || null)
+    .nullable();
+const required = (max: number, message: string) => z.string().trim().min(1, message).max(max);
+
+/** Keep an ISBN as text. Spaces and hyphens go, and leading zeros stay. */
+export const cleanIsbn = (value: string) => value.replace(/[\s-]/g, "").toUpperCase();
+export const isIsbn = (value: string) => /^(\d{9}[\dX]|\d{13})$/.test(value);
+
+const isbn = z
+  .string()
+  .max(40)
+  .transform(cleanIsbn)
+  .refine((value) => !value || isIsbn(value), "An ISBN has 10 or 13 digits.")
+  .transform((value) => value || null)
+  .nullable();
+
+const editionFields = {
+  isbn: isbn.default(null),
+  binding: optional(100).default(null),
+  publisher: optional(200).default(null),
+  year: z.int().min(0).max(9999).nullable().default(null),
+  pages: z.int().min(1).max(100_000).nullable().default(null),
+  language: optional(100).default(null),
+  /** The works inside an anthology, one per line and in order. */
+  contents: optional(10_000).default(null),
+};
+export const editionInput = z.strictObject(editionFields);
+/** New details with the ones they replace, so a change made elsewhere is never lost. */
+export const newEditionInput = editionInput.extend({ id: z.uuid().optional() });
+export const editionChange = z.strictObject({ ...editionFields, base: editionInput });
+
+const title = required(500, "Add a title.");
+const author = z.string().trim().max(300);
+const status = z.enum(STATUSES.map((option) => option.value) as [Status, ...Status[]]);
+const firstYear = z.int().min(0).max(9999).nullable();
+const seriesPlace = z.number().min(0).max(999).nullable();
+/** Half stars count, so 3.5 is a rating. No rating is null, never 0. */
+const rating = z.number().min(0.5).max(5).multipleOf(0.5).nullable();
+const readCount = z.int().min(0).max(999);
+
+export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
+export const tagKey = (name: string) => cleanTag(name).toLowerCase();
+export const MAX_TAG = 60;
+const tagName = z.string().transform(cleanTag).pipe(z.string().min(1).max(MAX_TAG));
+/** Tags one new book can bring with it, from a search result or a file. */
+export const MAX_NEW_TAGS = 20;
+
+export const bookInput = z.strictObject({
+  /** Chosen by the page, so a repeated request finds the record the first one made. */
+  id: z.uuid().optional(),
+  title,
+  author: author.default(""),
+  status: status.default("unread"),
+  /** Asked for here because a world takes its shape as soon as it is first shown. */
+  description: optional(5000).default(null),
+  edition: editionInput.prefault({}),
+  genre: optional(200).default(null),
+  series: optional(200).default(null),
+  seriesPlace: seriesPlace.default(null),
+  firstYear: firstYear.default(null),
+  rating: rating.default(null),
+  startedOn: calendarDate.nullable().default(null),
+  finishedOn: calendarDate.nullable().default(null),
+  /** 0 when the reader did not say. A finished book then counts as read once. */
+  readCount: readCount.default(0),
+  reflection: optional(50_000).default(null),
+  tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
+  /** The Open Library work the reader picked, kept so the book can be recognized in later searches. */
+  lookupKey: lookupKey.nullable().default(null),
+});
+
+export const bookChange = z.strictObject({
+  baseRevision: z.int().positive(),
+  title: title.optional(),
+  author: author.optional(),
+  status: status.optional(),
+  rating: rating.optional(),
+  startedOn: calendarDate.nullable().optional(),
+  finishedOn: calendarDate.nullable().optional(),
+  readCount: readCount.optional(),
+  genre: optional(200).optional(),
+  series: optional(200).optional(),
+  seriesPlace: seriesPlace.optional(),
+  firstYear: firstYear.optional(),
+  description: optional(5000).optional(),
+  reflection: optional(50_000).optional(),
+  preferredEditionId: z.string().min(1).max(64).optional(),
+});
+
+export interface Edition {
+  id: string;
+  isbn: string | null;
+  binding: string | null;
+  publisher: string | null;
+  year: number | null;
+  pages: number | null;
+  language: string | null;
+  contents: string | null;
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+}
+
+export interface BookSummary {
+  id: string;
+  title: string;
+  author: string;
+  status: Status;
+  rating: number | null;
+  finishedOn: string | null;
+  /** Names the stored cover. It changes whenever the picture does. */
+  cover: string | null;
+}
+
+export interface BookPage {
+  total: number;
+  books: BookSummary[];
+  next: string | null;
+}
+
+export interface Book extends BookSummary {
+  revision: number;
+  startedOn: string | null;
+  readCount: number;
+  genre: string | null;
+  series: string | null;
+  seriesPlace: number | null;
+  firstYear: number | null;
+  description: string | null;
+  reflection: string | null;
+  preferredEditionId: string | null;
+  lookupKey: string | null;
+  hidden: boolean;
+  editions: (Edition & { goodreadsId: string | null })[];
+  tags: Tag[];
+  /** Discoveries already earned. They stay when the status changes. */
+  discoveries: { planetRevealed: boolean; started: boolean; finished: boolean };
+  essays: { id: string; title: string }[];
+}
+
+/** One thing the reader has earned and not looked at yet. */
+export interface Discovery {
+  id: string;
+  kind: "planet" | "started" | "finished";
+  bookId: string;
+  title: string;
+}
+
+export interface DiscoveryPage {
+  discoveries: Discovery[];
+  planets: number;
+  flora: number;
+}
+
+export function describeEdition(edition: Edition): string {
+  const parts = [
+    edition.binding,
+    edition.publisher,
+    edition.year?.toString(),
+    edition.language,
+    edition.isbn && `ISBN ${edition.isbn}`,
+  ].filter(Boolean);
+  return parts.join(", ") || "Edition without details";
+}
+
+export const tagInput = z.strictObject({
+  name: tagName,
+});
+export const TAGGED = ["books", "notes", "essays"] as const;
+export type Tagged = (typeof TAGGED)[number];

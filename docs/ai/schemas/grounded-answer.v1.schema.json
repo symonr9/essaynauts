@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GroundedAnswer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "points",
+    "missing"
+  ],
+  "properties": {
+    "points": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "evidenceRefs"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 900
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^source_[1-9][0-9]*$"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "maxItems": 4
+          }
+        }
+      }
+    },
+    "missing": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500
+    }
+  }
+}

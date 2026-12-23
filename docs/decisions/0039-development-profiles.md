@@ -24,4 +24,4 @@ Synthetic profiles support repeatable tests but can miss interactions in a real 
 
 ## Verification
 
-Use [LOCAL-03 through LOCAL-05](../test-suites/01-private-writing.md) with disposable synthetic libraries. Verify independence after editing, migration and restart. Repeat failure cases under [SCALE-09](../test-suites/10-scalability.md). See the [development workflow](../development.md#development-profiles). No clone tool has been implemented yet.
+Use [LOCAL-03 through LOCAL-05](../test-suites/01-private-writing.md) with disposable synthetic libraries. Verify independence after editing, migration and restart. Repeat failure cases under [SCALE-09](../test-suites/10-scalability.md). See the [development workflow](../development.md#development-profiles).

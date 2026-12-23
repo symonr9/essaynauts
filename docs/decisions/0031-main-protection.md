@@ -10,6 +10,8 @@ A new local commit has no GitHub Actions result. Requiring a passing check for e
 
 Protect `main` against deletion and force pushes for everyone. In a separate ruleset, require the GitHub Actions `verify` check and an up-to-date branch for contributors without bypass. Repository admins may bypass the check. No pull request is mandatory in GitHub. Follow the [branch conventions](../git-conventions.md#branches) for major features.
 
+The `verify` job passes only when the jobs before it pass. `checks` covers the repository, the application and Chromium. `browsers` covers Firefox and WebKit in a job each. One job ran all three until 2026-12-22, when it met its 30 minute limit on several runs and hid a failing check. The Windows package has its own job, which `main` does not require.
+
 ## Consequences
 
 Admin commits can land before CI finishes. Run the [local checks](../development.md#run-the-repository-checks) first and inspect the workflow after pushing. Fix a failing commit promptly or revert it with a new commit. Revisit the bypass if more admins join or a failed build can trigger a release.

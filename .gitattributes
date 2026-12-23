@@ -5,3 +5,4 @@
 *.jpg binary
 *.webp binary
 /.githooks/pre-commit text eol=lf
+*.ico binary

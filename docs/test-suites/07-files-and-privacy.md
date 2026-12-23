@@ -8,6 +8,20 @@ Keep a writer's files private and portable. Check access at each delivery point 
 | --- | --- | --- | --- |
 | TRASH-01 | Archive and unarchive a completed essay. Verify unchanged status and links. Move an essay to Trash, restart offline and restore it. Repeat with a linked Note. Release a delayed search after removal. | Trash is private. Ordinary lists, search and new exports omit removed records. Restore preserves identity, content and eligible links without duplicating discoveries. | Use two synthetic profiles and inspect saved IDs, links and search results. Try a stale save, wrong-profile restore and a failed restore. Repeat after discovery rendering lands. |
 | TRASH-02 | Cancel permanent deletion, then confirm on an essay and retain its Fauna. Remove a second creature. Test emptying Trash with mixed choices. Interrupt cleanup and retry. | Only confirmed actions remove records. Retained Fauna loses its essay link. Removed Fauna leaves interactions and the journal. Unrelated writing survives. Removed content stays unavailable after restart. | Compare before and after cancellation, failure and retry. Check links, derived indexes, exports and profile isolation. |
+| TRASH-03 | Archive, unarchive, move to Trash and restore from each essay's menu. Cancel each once. | Every move asks first and names the essay. Cancel changes nothing. Focus returns to the menu button or the next essay. | Playwright. Assert the dialog text, stored state after cancel and confirm, and focus. |
+| TRASH-04 | Fill Trash past one page, including an essay with Fauna. Choose **Empty Trash**, cancel, then confirm. Move another essay to Trash while the question is open. Interrupt one batch, then retry or cancel. Leave a reflection about one essay unsaved. | One question names the total and asks about each Fauna, with a shortcut to choose the same for all. Everything counted goes. What arrived later stays. An interruption removes nothing from its batch and says how many were deleted before it. | Jest for batches, the cutoff and an aborted write. Playwright for the question, focus and the empty list. |
+
+## Backup and restore
+
+See [Decision 0060](../decisions/0060-backup-and-restore.md).
+
+| Case | Try this | Expected result | Automation |
+| --- | --- | --- | --- |
+| BACKUP-01 | Download a backup, change the library, then restore the file here and in an empty library. Keep a second tab open. Bring back the replaced library. | The question shows both libraries. Books, pictures and settings return. The old tab is refused until it reloads. The replaced library can be restored. | Jest and Playwright. |
+| BACKUP-02 | Offer another file, half a backup, one from a later version, and backups edited to hold a trigger, a view, a computed column, a program, an unsafe name or a Link that is not a web address. | Each is refused with a reason, or its extra parts are left behind. The current library is unchanged. | Jest for each file. Playwright for the message. |
+| BACKUP-03 | Stop the application before and during a restore. Fill the disk while the current library is copied. Hold a picture so it cannot be read. Set the clock back. Leave unsaved text open. | Before the commit nothing changes. After it the next start finishes. A failure leaves the current library open and saving. The library just replaced is always kept. | Jest with a staged library. |
+| BACKUP-04 | Turn on daily backups, pass nine days, remove the folder and return it. Repeat with older files that carry later dates and with a full disk. Try network, relative and library folders. | One backup a day and the last seven of this library. Other files stay. Home shows a failure until a backup works. | Jest with a moved clock. Playwright for the setting and notice. |
+| BACKUP-05 | Start two backups together and remove a cover while one runs. | The second is refused. No picture disappears from the running backup. | Jest. |
 
 ## Attach and clean up images
 

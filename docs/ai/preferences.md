@@ -1,6 +1,6 @@
 # Search and AI settings
 
-A reader who remembers a phrase may want exact wording first. Someone exploring a theme may prefer connections across books. All three layouts below support the same [proposed preferences](../decisions/0026-preferences.md).
+A reader who remembers a phrase may want exact wording first. Someone exploring a theme may prefer connections across books. All three layouts below support the same [proposed preferences](../decisions/0026-preferences.md). The app has the three presets on its search page and none of these layouts yet.
 
 ## Option A. Presets first
 
@@ -69,7 +69,7 @@ You highlighted this line and linked the book to this essay.
 [ Open paragraph ]   [ See ranking details ]   [ Cite sentence ]
 ```
 
-With scores enabled, show the [61-point breakdown](README.md#rank-search-results), active preset, omitted signals, index version and any fallback. Let the reader follow the passage revision back to its saved location. Keep the detailed explanation in the current session by default.
+With scores enabled, show the [58-point breakdown](README.md#rank-search-results), active preset, omitted signals, index version and any fallback. Let the reader follow the passage revision back to its saved location. Keep the detailed explanation in the current session by default.
 
 Under **Permissions and data use**, explain what leaves the device and who processes it before asking separately for semantic indexing, query or draft processing, and question generation. Start external processing off. Revocation stops new dispatches and invalidates pending results. Remove affected derived data and exclude it from lookup immediately.
 

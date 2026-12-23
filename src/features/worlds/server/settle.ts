@@ -1,0 +1,369 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notExists, notInArray, sql } from "drizzle-orm";
+import type { z } from "zod";
+import { getSettings } from "@/features/settings/server/settings";
+import type { Db } from "@/server/db/library";
+import { book, creature, milestone, planet, specimen } from "@/server/db/schema";
+import type { App } from "@/server/platform/app";
+import { shapeFrom } from "../shared/fauna";
+import { MOTIF_KEYS, type MotifKey } from "../shared/motifs";
+import { makePlanet, type PlanetRecipe, planetRecipe } from "../shared/planet";
+import { random } from "../shared/random";
+import {
+  makeFauna,
+  makeFlora,
+  type Neighborhood,
+  type Roots,
+  signatureOf,
+  type SpecimenRecipe,
+  specimenRecipe,
+} from "../shared/specimens";
+import type { Settled } from "../shared/worlds";
+import { detailsOf } from "./details";
+
+/** Designs tried for variety, then designs tried only to be distinct. The work stays bounded either way. */
+const VARIED = 8;
+const TRIES = 72;
+/** A crowded library runs out of names long before it runs out of shapes. Stop looking for an unused one after this. */
+const NAMED = 24;
+const RECENT = 32;
+/** A new creature has another kind of body than this many found before it, when it can. */
+const RECENT_BODIES = 5;
+/** Traits a discovery can take from the essay and from its books. */
+const FROM_ESSAY = 2;
+const ROOTS = 4;
+/** Small enough that a save never waits long behind one batch. */
+const BATCH = 40;
+/** A discovery with no free design costs far more than one that finds it, so a batch ends after this many. */
+const FAILURES = 4;
+
+function read<Schema extends z.ZodType>(schema: Schema, stored: string | null): z.output<Schema> | null {
+  try {
+    return schema.safeParse(JSON.parse(stored ?? "null")).data ?? null;
+  } catch {
+    return null;
+  }
+}
+export const readPlanet = (stored: string | null): PlanetRecipe | null => read(planetRecipe, stored);
+export const readSpecimen = (stored: string | null): SpecimenRecipe | null => read(specimenRecipe, stored);
+export const readMotif = (stored: string | null): MotifKey | null =>
+  MOTIF_KEYS.find((key) => key === stored) ?? null;
+
+/** Find a world's design, or choose and save it now. */
+function planetOf(app: App, tx: Db, bookId: string) {
+  const row = tx
+    .select({
+      id: planet.id,
+      seed: planet.seed,
+      recipe: planet.recipe,
+      influence: planet.influence,
+    })
+    .from(planet)
+    .where(and(eq(planet.bookId, bookId), eq(planet.ownerId, app.ownerId)))
+    .get();
+  if (!row) return null;
+  const influence = readMotif(row.influence);
+  if (row.recipe) {
+    const recipe = readPlanet(row.recipe);
+    return recipe && { recipe, influence };
+  }
+  const recipe = makePlanet(row.seed, detailsOf(app, tx, bookId), getSettings(app).worlds, {
+    avoid: influence,
+  });
+  tx.update(planet)
+    .set({ recipe: JSON.stringify(recipe) })
+    .where(eq(planet.id, row.id))
+    .run();
+  return { recipe, influence };
+}
+
+interface Found {
+  id: string;
+  kind: "flora" | "fauna";
+  seed: string;
+  bookId: string | null;
+  foundAt: string;
+  /** What the essay dwelt on, for a creature. */
+  themes?: MotifKey[];
+  /** The other books its essay was about. */
+  alsoAbout?: string[];
+}
+
+interface Recent {
+  quirks: string[];
+  bodies: string[];
+}
+
+/** What this discovery grows from: the essay first, then the book it lives with, then the essay's other books. */
+function rootsOf(app: App, tx: Db, found: Found, recipe: PlanetRecipe | undefined): Roots {
+  const seen = new Set<MotifKey>();
+  const roots: Roots = [];
+  const add = (motif: MotifKey, from: Roots[number]["from"]) => {
+    if (seen.has(motif) || roots.length === ROOTS) return;
+    seen.add(motif);
+    roots.push({ motif, from });
+  };
+  for (const theme of found.themes?.slice(0, FROM_ESSAY) ?? []) add(theme, "essay");
+  if (recipe) add(recipe.motif, "book");
+  const others = found.alsoAbout?.length
+    ? tx
+        .select({ recipe: planet.recipe })
+        .from(planet)
+        .where(and(eq(planet.ownerId, app.ownerId), inArray(planet.bookId, found.alsoAbout.slice(0, ROOTS))))
+        .orderBy(asc(planet.bookId))
+        .all()
+    : [];
+  for (const other of others) {
+    const world = readPlanet(other.recipe);
+    if (world) add(world.motif, "book");
+  }
+  for (const { motif } of [...(recipe?.far ? [recipe.far] : []), ...(recipe?.echoes ?? [])])
+    add(motif, "book");
+  return roots;
+}
+
+/**
+ * Give one earned discovery its design and save it. The tier comes from the event alone, so looking for something
+ * distinct never changes how rare it is. Returns false when nothing distinct was found.
+ */
+function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
+  const world = found.bookId ? planetOf(app, tx, found.bookId) : null;
+  const neighbors =
+    found.kind === "flora" && found.bookId
+      ? tx
+          .select({ recipe: specimen.recipe })
+          .from(specimen)
+          .where(and(eq(specimen.bookId, found.bookId), eq(specimen.kind, "flora")))
+          .all()
+          .map(({ recipe }) => readSpecimen(recipe))
+      : [];
+  const tuning = getSettings(app).worlds;
+  const roots = rootsOf(app, tx, found, world?.recipe);
+  const home: Neighborhood = {
+    motif: world?.recipe.motif ?? roots[0]?.motif ?? random(found.seed, "motif").pick(MOTIF_KEYS),
+    influence: world?.influence ?? null,
+    settled: world !== null,
+    plants: neighbors.flatMap((recipe) => (recipe?.kind === "flora" ? [recipe.growth.plan] : [])),
+    roots,
+    tuning,
+  };
+  const motifs = roots.map(({ motif }) => motif);
+  const isTaken = (same: ReturnType<typeof eq>) =>
+    tx
+      .select({ id: specimen.id })
+      .from(specimen)
+      .where(and(eq(specimen.ownerId, app.ownerId), same))
+      .get() !== undefined;
+  type Choice = { recipe: SpecimenRecipe; signature: string };
+  let chosen: Choice | null = null;
+  /** A distinct species whose name is used. */
+  let namesake: Choice | null = null;
+  for (let attempt = 0; attempt < TRIES; attempt++) {
+    if ((chosen && attempt >= VARIED) || (namesake && attempt >= NAMED)) break;
+    const recipe =
+      found.kind === "flora"
+        ? makeFlora(found.seed, attempt, home)
+        : makeFauna(found.seed, attempt, home, shapeFrom(found.seed, attempt, motifs, tuning.fantasy));
+    const isFresh =
+      !recent.quirks.includes(recipe.quirk) &&
+      (recipe.kind === "flora" || !recent.bodies.includes(recipe.outline.plan));
+    if (chosen && !isFresh) continue;
+    const isNamesake = isTaken(eq(specimen.name, recipe.name));
+    // Comparing shapes means drawing them, so skip it when the result could not be used.
+    if (isNamesake && (chosen || namesake)) continue;
+    const signature = signatureOf(recipe);
+    if (isTaken(eq(specimen.signature, signature))) continue;
+    if (isNamesake) {
+      namesake = { recipe, signature };
+      continue;
+    }
+    chosen = { recipe, signature };
+    if (isFresh) break;
+  }
+  if (!chosen && namesake) {
+    const { name } = namesake.recipe;
+    let number = 2;
+    while (isTaken(eq(specimen.name, `${name} No. ${number}`))) number++;
+    chosen = { ...namesake, recipe: { ...namesake.recipe, name: `${name} No. ${number}` } };
+  }
+  if (!chosen) return false;
+  const { recipe, signature } = chosen;
+  tx.insert(specimen)
+    .values({
+      id: found.id,
+      ownerId: app.ownerId,
+      kind: found.kind,
+      bookId: found.bookId,
+      tier: recipe.tier,
+      name: recipe.name,
+      signature,
+      offers: recipe.offers,
+      needs: recipe.needs,
+      recipe: JSON.stringify(recipe),
+      foundAt: found.foundAt,
+    })
+    .run();
+  recent.quirks = [recipe.quirk, ...recent.quirks].slice(0, RECENT);
+  if (recipe.kind === "fauna")
+    recent.bodies = [recipe.outline.plan, ...recent.bodies].slice(0, RECENT_BODIES);
+  return true;
+}
+
+function recentOf(app: App, tx: Db): Recent {
+  const recipes = tx
+    .select({ recipe: specimen.recipe })
+    .from(specimen)
+    .where(eq(specimen.ownerId, app.ownerId))
+    .orderBy(desc(specimen.foundAt), desc(specimen.id))
+    .limit(RECENT)
+    .all()
+    .flatMap(({ recipe }) => readSpecimen(recipe) ?? []);
+  return {
+    quirks: recipes.map(({ quirk }) => quirk),
+    bodies: recipes
+      .flatMap((recipe) => (recipe.kind === "fauna" ? [recipe.outline.plan] : []))
+      .slice(0, RECENT_BODIES),
+  };
+}
+
+interface Context {
+  bookIds: unknown[];
+  themes: MotifKey[];
+}
+function readContext(stored: string | null): Context {
+  const list = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
+  try {
+    const found = JSON.parse(stored ?? "null") as { bookIds?: unknown; themes?: unknown } | null;
+    return {
+      bookIds: list(found?.bookIds),
+      themes: list(found?.themes).flatMap((theme) => readMotif(String(theme)) ?? []),
+    };
+  } catch {
+    return { bookIds: [], themes: [] };
+  }
+}
+
+/** The books an essay was about when its creature was unlocked. */
+const booksIn = (app: App, tx: Db, { bookIds }: Context): string[] =>
+  [...new Set(bookIds)]
+    .filter((id): id is string => typeof id === "string")
+    .filter((id) =>
+      tx
+        .select({ id: book.id })
+        .from(book)
+        .where(and(eq(book.id, id), eq(book.ownerId, app.ownerId)))
+        .get(),
+    )
+    .sort();
+
+const unsettledFauna = (app: App, tx: Db) =>
+  and(
+    eq(creature.ownerId, app.ownerId),
+    isNotNull(creature.unlockedAt),
+    notExists(tx.select({ id: specimen.id }).from(specimen).where(eq(specimen.id, creature.id))),
+  );
+
+function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): Found {
+  const { id, seed, unlockedAt } = row;
+  const context = readContext(row.context);
+  const books = booksIn(app, tx, context);
+  // Each book has the same chance of being its home.
+  const bookId = books.length ? random(seed, "origin").pick(books) : null;
+  const alsoAbout = books.filter((other) => other !== bookId);
+  return { id, kind: "fauna", seed, bookId, foundAt: unlockedAt!, themes: context.themes, alsoAbout };
+}
+
+/** Settle one essay's creature now, before its link goes away. Returns false if its design is still owed. */
+export function settleCreature(app: App, tx: Db, essayId: string): boolean {
+  const row = tx
+    .select()
+    .from(creature)
+    .where(and(unsettledFauna(app, tx), eq(creature.essayId, essayId)))
+    .get();
+  return !row || settleOne(app, tx, faunaFrom(app, tx, row), recentOf(app, tx));
+}
+
+/**
+ * Discoveries that found no free design since Essaynauts started. They stay owed, and go behind the others so that they
+ * never hold up a newer one.
+ */
+const stuckIn = new WeakMap<App, Set<string>>();
+
+/**
+ * Give designs to the next few discoveries. The browser calls this until none are left, so a large import, a save and
+ * an export never wait for art. Calling it again changes nothing that is already settled.
+ */
+export async function settle(app: App, limit = BATCH): Promise<Settled> {
+  const stuck = stuckIn.get(app) ?? new Set<string>();
+  stuckIn.set(app, stuck);
+  return app.write((tx) => {
+    const blank = and(eq(planet.ownerId, app.ownerId), isNull(planet.recipe), isNotNull(planet.revealedAt));
+    const grown = and(
+      eq(milestone.ownerId, app.ownerId),
+      isNotNull(milestone.revealedAt),
+      notExists(tx.select({ id: specimen.id }).from(specimen).where(eq(specimen.id, milestone.id))),
+    );
+    const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
+    const owed = (ids: string[], isStuck: boolean, room: number): Found[] => {
+      if (room <= 0) return [];
+      const pick = isStuck ? inArray : notInArray;
+      const flora = tx
+        .select()
+        .from(milestone)
+        .where(and(grown, pick(milestone.id, among(ids))))
+        .orderBy(asc(milestone.createdAt), desc(milestone.kind), asc(milestone.id))
+        .limit(room)
+        .all();
+      const fauna = tx
+        .select()
+        .from(creature)
+        .where(and(unsettledFauna(app, tx), pick(creature.id, among(ids))))
+        .orderBy(asc(creature.unlockedAt), asc(creature.id))
+        .limit(room - flora.length)
+        .all();
+      return [
+        ...flora.map(({ id, seed, bookId, createdAt }): Found => {
+          return { id, kind: "flora", seed, bookId, foundAt: createdAt };
+        }),
+        ...fauna.map((row) => faunaFrom(app, tx, row)),
+      ];
+    };
+    const planets = tx.select({ bookId: planet.bookId }).from(planet).where(blank).limit(limit).all();
+    for (const { bookId } of planets) planetOf(app, tx, bookId);
+    const fresh = owed([...stuck], false, limit - planets.length);
+    // Try a few of the stuck ones again only when nothing else waits, the longest untried first.
+    const found =
+      fresh.length || planets.length ? fresh : owed([...stuck].slice(0, FAILURES), true, FAILURES);
+    const recent = found.length ? recentOf(app, tx) : { quirks: [], bodies: [] };
+    let failures = 0;
+    for (const item of found) {
+      stuck.delete(item.id);
+      if (settleOne(app, tx, item, recent)) continue;
+      stuck.add(item.id);
+      if (++failures === FAILURES) break;
+    }
+    const count = { total: sql<number>`count(*)` };
+    const total =
+      tx.select(count).from(planet).where(blank).get()!.total +
+      tx.select(count).from(milestone).where(grown).get()!.total +
+      tx.select(count).from(creature).where(unsettledFauna(app, tx)).get()!.total;
+    const ids = among([...stuck]);
+    // Report the stuck ones apart, so nobody waits for them.
+    const unresolved =
+      tx
+        .select(count)
+        .from(milestone)
+        .where(and(grown, inArray(milestone.id, ids)))
+        .get()!.total +
+      tx
+        .select(count)
+        .from(creature)
+        .where(and(unsettledFauna(app, tx), inArray(creature.id, ids)))
+        .get()!.total;
+    return { left: total - unresolved, unresolved };
+  });
+}
+
+/** A private starting value for a new creature. Its rarity comes from this, and its shape waits for the essay. */
+export const freshSeed = (): string => randomBytes(16).toString("hex");

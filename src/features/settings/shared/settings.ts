@@ -1,0 +1,48 @@
+import { z } from "zod";
+import { tuning, type Tuning } from "@/features/worlds/shared/tuning";
+
+export const THEMES = ["night", "day"] as const;
+export const MOTIONS = ["system", "reduced", "paused"] as const;
+
+/** Plain ASCII with no spaces or brackets, so it can sit inside a request header unchanged. */
+const CONTACT = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
+export const lookupContact = z
+  .string()
+  .trim()
+  .max(254)
+  .refine((value) => !value || CONTACT.test(value), "Use an email address, such as name@example.com.")
+  .transform((value) => value || null);
+
+export const settingsChange = z.strictObject({
+  theme: z.enum(THEMES).optional(),
+  motion: z.enum(MOTIONS).optional(),
+  completionMinimum: z.int().min(0).max(100_000).optional(),
+  welcomed: z.literal(true).optional(),
+  railCollapsed: z.boolean().optional(),
+  sidebarStartsOpen: z.boolean().optional(),
+  bookSearch: z.boolean().optional(),
+  lookupContact: lookupContact.optional(),
+  worlds: tuning.optional(),
+});
+export type SettingsChange = z.infer<typeof settingsChange>;
+
+export interface Settings {
+  theme: (typeof THEMES)[number];
+  motion: (typeof MOTIONS)[number];
+  /** As the reader entered it. Use effectiveMinimum for decisions. */
+  completionMinimum: number;
+  welcomed: boolean;
+  /** Whether the navigation rail shows only its icons. */
+  railCollapsed: boolean;
+  /** Whether a new essay opens with the writing sidebar shown. */
+  sidebarStartsOpen: boolean;
+  /** Whether adding a book can search Open Library. */
+  bookSearch: boolean;
+  /** Sent to Open Library with each request when set. */
+  lookupContact: string | null;
+  /** How new planets, Flora and Fauna are made. */
+  worlds: Tuning;
+}
+
+export const LOWEST_MINIMUM = 100;
+export const effectiveMinimum = (setting: number) => Math.max(LOWEST_MINIMUM, setting);

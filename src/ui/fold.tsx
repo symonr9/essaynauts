@@ -1,0 +1,65 @@
+"use client";
+
+import { type ReactNode, useEffect, useRef } from "react";
+
+const keyOf = (id: string) => `essaynauts-folded:${id}`;
+/** Which sections are folded is remembered in this browser. It says nothing about what is in them. */
+const remembered = {
+  isFolded(id: string) {
+    try {
+      return localStorage.getItem(keyOf(id)) !== null;
+    } catch {
+      return false;
+    }
+  },
+  write(id: string, folded: boolean) {
+    try {
+      if (folded) localStorage.setItem(keyOf(id), "yes");
+      else localStorage.removeItem(keyOf(id));
+    } catch {
+      // The browser refuses storage. The section still folds for this visit.
+    }
+  },
+};
+
+interface FoldProps {
+  /** Names the heading, so a link can lead here, and remembers whether the section is folded. */
+  id: string;
+  title: string;
+  /** Draw the section as a panel of its own. */
+  panel?: boolean;
+  children: ReactNode;
+}
+
+/** A section with a heading that opens and closes it. It starts open and stays as the reader left it. */
+export function Fold({ id, title, panel, children }: FoldProps) {
+  const section = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const element = section.current!;
+    const isWanted = () => location.hash === `#${id}`;
+    if (remembered.isFolded(id) && !isWanted()) element.open = false;
+    // A link to a folded section opens it.
+    const arrive = () => {
+      if (isWanted()) element.open = true;
+    };
+    window.addEventListener("hashchange", arrive);
+    return () => window.removeEventListener("hashchange", arrive);
+  }, [id]);
+  return (
+    <section className={panel ? "panel" : undefined} aria-labelledby={id}>
+      <details
+        ref={section}
+        className="fold"
+        open
+        onToggle={(event) => {
+          if (event.target === event.currentTarget) remembered.write(id, !event.currentTarget.open);
+        }}
+      >
+        <summary>
+          <h2 id={id}>{title}</h2>
+        </summary>
+        <div className="stack fold-body">{children}</div>
+      </details>
+    </section>
+  );
+}

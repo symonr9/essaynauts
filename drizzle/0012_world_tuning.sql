@@ -1,0 +1,1 @@
+ALTER TABLE `reader_settings` ADD `world_tuning` text;

@@ -40,7 +40,15 @@ Use the [product terminology](terminology.md) for concepts shared by the interfa
 
 Use semantic HTML, visible focus, and keyboard controls. Follow the [accessibility review](accessibility.md) for both themes, zoom, and screen reader output. Start with Baseline Widely available browser features. Test fallbacks in the affected browsers.
 
-Use the same terms for the same state across the interface and documentation. Reserve **Saved on this device** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
+Keep the search box on the Search page narrower than the page. It may fill the width of a phone. The maintainer asked for this on 2026-12-22, and SEARCH-01 checks it.
+
+Let a link take the press when its picture can arrive late. Browsers drop a click when the pressed element leaves the page before release. BW-03 checks this in the library.
+
+Load lists and records with `useResource`. It holds a reply that arrives during a press until the press ends, for at most two seconds, so nothing moves under the pointer. CHAL-01 in `note-press.spec.ts` checks this on a Note.
+
+Send changes to one record in the order they were made. Settings wait for the save before them, and W-02 in `foundation.spec.ts` checks it.
+
+Use the same terms for the same state across the interface and documentation. Reserve **Saved** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
 
 ## Tests
 

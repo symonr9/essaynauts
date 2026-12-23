@@ -1,0 +1,222 @@
+{
+  "passages": {
+    "candles": "My friend, before you go, here are your candlesticks. Take them.",
+    "candles-note": "He stole the silver, and the bishop protects him from arrest and gives him even more.",
+    "thief": "They flogged the thief in the market square and nobody spoke for him.",
+    "debt": "She tore up the letter that proved what her brother owed her.",
+    "grief-1": "For a year she set two places at the table and never explained it to the guests.",
+    "grief-2": "The house was quiet in a way it had not been while he was alive.",
+    "grief-3": "I still save things to tell my father, and then remember there is nobody to tell.",
+    "sea-1": "The tide had taken the lower steps, and the boats knocked against the wall all night.",
+    "sea-2": "Every sailor on the coast knew the bell that rang under the water.",
+    "storm": "Rain came sideways off the headland and the lamp went out twice before dawn.",
+    "keeper": "The lighthouse keeper logged the weather in a neat hand and his own sadness not at all.",
+    "courage-1": "His knees shook the whole way up the ladder, and he went up it.",
+    "courage-2": "Being afraid and walking in anyway is the only bravery I have ever seen.",
+    "power-1": "No one in the village said the governor's name aloud, not even to praise him.",
+    "power-2": "The minister smiled as he signed the order, and by morning the printing house was shut.",
+    "power-3": "A crown is heavier for the people beneath it than for the head that wears it.",
+    "truth-1": "She told the story so often that she no longer knew which parts had happened.",
+    "truth-2": "Memory edits. It cuts the dull rooms and brightens the lamps.",
+    "truth-3": "A diary is a letter to someone who will believe you.",
+    "work-1": "The loom kept its own time, and the women learned to breathe with it.",
+    "work-2": "Twelve hours at the mill and his hands still moved in his sleep.",
+    "money-1": "They measured each other by the carriage, the curtains and the number of servants.",
+    "money-2": "The rent was due on Friday and there was nothing in the tin.",
+    "love-1": "He learned the names of her plants before he dared to ask for hers.",
+    "love-2": "They had quarreled for forty years and could not sleep in separate rooms.",
+    "child-1": "At seven she believed the moon followed their car home to keep an eye on them.",
+    "child-2": "The boy hid under the stairs with a biscuit tin full of treasures.",
+    "winter": "Snow had closed the pass, and the last mail lay unread in the station.",
+    "desert": "By noon the sand had covered their tracks and the wells were a rumor.",
+    "garden": "She pruned the pear tree hard, because it had forgotten how to bear fruit.",
+    "forest": "The path went in among the firs and did not seem to come out again.",
+    "machine": "The machine answered every question politely and understood none of them.",
+    "robot-note": "Is it kindness if it was programmed? The robot cannot choose to be cruel.",
+    "freedom-1": "They opened the gate, and the old horse stood where he was.",
+    "freedom-2": "I had asked for no chains and been given longer ones.",
+    "identity": "In the city she used a name her mother could not have pronounced.",
+    "exile": "He kept the key to a house that was no longer in his country.",
+    "food": "Two cups of flour, a pinch of salt, and the patience to leave it alone.",
+    "music": "The cello said what the whole family had agreed not to mention.",
+    "library": "The library smelled of rain and glue, and every book was a door left ajar.",
+    "teacher": "She gave him back his essay without a mark and asked what he had meant to say.",
+    "war-1": "The bridge was gone by Tuesday, and by Thursday nobody remembered who had wanted it down.",
+    "war-2": "He wrote home about the birds, because he could not write about the rest.",
+    "time": "The clock in the hall had stopped, and they lived by it all the same.",
+    "unreliable-note": "The narrator leaves out the fire twice. I think he started it.",
+    "promise-note": "She breaks her promise to protect a friend. Is that still disloyal?"
+  },
+  "queries": [
+    {
+      "kind": "exact",
+      "text": "candlesticks",
+      "want": ["candles"]
+    },
+    {
+      "kind": "exact",
+      "text": "biscuit tin",
+      "want": ["child-2"]
+    },
+    {
+      "kind": "exact",
+      "text": "pear tree",
+      "want": ["garden"]
+    },
+    {
+      "kind": "exact",
+      "text": "the governor's name",
+      "want": ["power-1"]
+    },
+    {
+      "kind": "exact",
+      "text": "programmed kindness",
+      "want": ["robot-note"]
+    },
+    {
+      "kind": "exact",
+      "text": "longer chains",
+      "want": ["freedom-2"]
+    },
+    {
+      "kind": "exact",
+      "text": "two cups of flour",
+      "want": ["food"]
+    },
+    {
+      "kind": "exact",
+      "text": "narrator",
+      "want": ["unreliable-note"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "mercy instead of punishment",
+      "want": ["candles-note", "candles", "debt"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "forgiving someone what they owe",
+      "want": ["debt", "candles-note", "candles"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "missing someone who has died",
+      "want": ["grief-1", "grief-2", "grief-3"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "being brave while scared",
+      "want": ["courage-1", "courage-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "fear of those in charge",
+      "want": ["power-1", "power-2", "power-3"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "censorship of the press",
+      "want": ["power-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "can we trust what we remember",
+      "want": ["truth-2", "truth-1"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "a storyteller who hides something",
+      "want": ["unreliable-note", "truth-1"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "factory labor wearing people down",
+      "want": ["work-1", "work-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "poverty and unpaid bills",
+      "want": ["money-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "showing off wealth and status",
+      "want": ["money-1"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "a long marriage",
+      "want": ["love-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "refugees who can never go home",
+      "want": ["exile"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "artificial intelligence",
+      "want": ["machine", "robot-note"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "bad weather at sea",
+      "want": ["storm", "sea-1"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "soldier hiding the horror from his family",
+      "want": ["war-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "not knowing what to do with liberty",
+      "want": ["freedom-1", "freedom-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "changing who you are to fit in",
+      "want": ["identity"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "loyalty between friends",
+      "want": ["promise-note"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "imagination of children",
+      "want": ["child-1", "child-2"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "good teaching",
+      "want": ["teacher"]
+    },
+    {
+      "kind": "paraphrase",
+      "text": "baking bread",
+      "want": ["food"]
+    },
+    {
+      "kind": "none",
+      "text": "quarterly tax return deadline",
+      "want": []
+    },
+    {
+      "kind": "none",
+      "text": "how to install a printer driver",
+      "want": []
+    },
+    {
+      "kind": "none",
+      "text": "football league results",
+      "want": []
+    },
+    {
+      "kind": "none",
+      "text": "photosynthesis equation",
+      "want": []
+    }
+  ]
+}

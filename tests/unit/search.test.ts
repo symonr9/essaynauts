@@ -1,0 +1,424 @@
+import { createHash } from "node:crypto";
+import Database from "better-sqlite3";
+import fs from "node:fs";
+import path from "node:path";
+import { Embedder, type ModelFile } from "@/features/search/server/embedder";
+import { finderOf } from "@/features/search/server/finder";
+import { likeness, passagesOf, scoreOf, termsOf, WEIGHTS } from "@/features/search/shared/ranking";
+import type { BesideReply, Found, SearchInput, SearchReply } from "@/features/search/shared/search";
+import { explain, grouped } from "@/features/search/shared/search";
+import cases from "../fixtures/search/cases.json";
+import { RecordedEmbedder } from "./support/embedder";
+import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
+
+let app: TestApp;
+let browse: ReturnType<typeof browserFor>;
+beforeEach(() => {
+  app = openTestApp();
+  browse = browserFor(app);
+});
+afterEach(() => app.close());
+afterAll(removeTemporaryRoots);
+
+const ok = async (method: string, url: string, body?: unknown) => {
+  const reply = await browse(method, url, body);
+  if (reply.status !== 200) throw new Error(`${method} ${url}: ${reply.status} ${reply.text}`);
+  return reply.body;
+};
+const search = (input: SearchInput): Promise<SearchReply> => ok("POST", "/search", input);
+const texts = async (input: SearchInput) => (await search(input)).results.map((found) => found.text);
+const quote = (text: string, more: object = {}) => ok("POST", "/notes", { kind: "quote", text, ...more });
+const thought = (text: string, more: object = {}) => ok("POST", "/notes", { kind: "thought", text, ...more });
+const indexFile = () => path.join(app.root, "search", "index.sqlite");
+
+describe("SEARCH-01 finding words", () => {
+  it("finds every kind of record, and shows a Quote once with its thoughts and highlights", async () => {
+    const book = await ok("POST", "/books", {
+      title: "The Orchard Gate",
+      author: "A. Vale",
+      description: "A lantern maker leaves the valley.",
+    });
+    const passage = await quote("The lantern burned all night at the gate.", {
+      bookId: book.id,
+      commentary: "A lantern again, always beside a door.",
+    });
+    await ok("POST", `/notes/${passage.id}/highlights`, {
+      revision: passage.revision,
+      start: 0,
+      end: 41,
+      comment: "",
+    });
+    await thought("Lanterns stand for being waited for.");
+    await ok("POST", "/essays", { title: "On lanterns" });
+    const { results, byMeaning } = await search({ text: "lantern" });
+    expect(byMeaning).toBe(false);
+    expect(results.map((found) => found.root.kind).sort()).toEqual(["book", "essay", "note", "note"]);
+    const shown = results.find((found) => found.root.id === passage.id)!;
+    expect(shown).toMatchObject({ label: "Highlight", source: "A. Vale, The Orchard Gate", more: 2 });
+    expect(explain(shown.why)).toBe("It contains “lantern” and you highlighted it.");
+    // The author leads to the Quote although the words are not in it.
+    expect(await texts({ text: "Vale", place: "quote" })).toEqual([
+      "The lantern burned all night at the gate.",
+    ]);
+  });
+
+  it("SEARCH-03 groups results by whose words they are and names words that nothing holds", async () => {
+    const book = await ok("POST", "/books", { title: "The Lantern", author: "A. Vale" });
+    await quote("A lantern burned.", { bookId: book.id });
+    await quote("Here is a door.", { commentary: "Like the lantern." });
+    await thought("Lantern light is patient.");
+    await ok("POST", "/essays", { title: "On the lantern" });
+    const { results, unmatched } = await search({ text: "What about a lantern and photosynthesis?" });
+    expect(unmatched).toEqual(["photosynthesis"]);
+    const groups = grouped(results);
+    expect(groups.map(({ label, results }) => [label, results.length]).sort()).toEqual([
+      ["From your books", 2],
+      ["From your essays", 1],
+      ["What you thought", 2],
+    ]);
+    expect(groups[0]!.results[0]).toBe(results[0]);
+    expect((await search({ text: "vale", style: "exact" })).unmatched).toEqual([]);
+  });
+
+  it("SIDE-07 searches beside an essay, without it, and says which results can be cited", async () => {
+    const cited = await quote("Here is a door.", { commentary: "Like the lantern." });
+    const own = await thought("Lantern light is patient.");
+    const essay = await ok("POST", "/essays", { title: "On the lantern" });
+    const { results, quotes } = (await ok("POST", "/search/beside", {
+      text: "lantern",
+      essay: essay.id,
+    })) as BesideReply;
+    expect(results.map(({ root }) => root.id).sort()).toEqual([cited.id, own.id].sort());
+    expect(Object.values(quotes)).toMatchObject([{ noteId: cited.id, text: "Here is a door." }]);
+    expect(results.find(({ id }) => id in quotes)).toMatchObject({ isThought: true });
+  });
+
+  it("follows edits, Trash and deletion, and leaves no removed words in its file", async () => {
+    const note = await thought("The zanzibar clock struck twice.");
+    expect(await texts({ text: "zanzibar" })).toHaveLength(1);
+    const changed = await ok("PATCH", `/notes/${note.id}`, {
+      baseRevision: 1,
+      text: "The hall clock struck.",
+    });
+    expect(changed.revision).toBe(2);
+    expect(await texts({ text: "zanzibar" })).toEqual([]);
+    expect(await texts({ text: "hall clock" })).toEqual(["The hall clock struck."]);
+    await ok("POST", `/notes/${note.id}/trash`);
+    expect(await texts({ text: "hall clock" })).toEqual([]);
+    const held = [indexFile(), `${indexFile()}-wal`]
+      .filter((file) => fs.existsSync(file))
+      .map((file) => fs.readFileSync(file, "latin1"))
+      .join("");
+    expect(held).not.toContain("zanzibar");
+    expect(held).not.toContain("struck");
+    await ok("POST", `/notes/${note.id}/restore`);
+    expect(await texts({ text: "hall clock" })).toHaveLength(1);
+  });
+
+  it("keeps to the chosen place, book and way of looking", async () => {
+    const [one, two] = await Promise.all(
+      ["Harbor", "Mountain"].map((title) => ok("POST", "/books", { title, author: "B. Reed" })),
+    );
+    await quote("Silence is a kind of answer.", { bookId: one.id });
+    await quote("Silence fell on the ridge.", { bookId: two.id });
+    await thought("Silence in both books is chosen.");
+    expect(await texts({ text: "silence", book: one.id })).toEqual(["Silence is a kind of answer."]);
+    expect(await texts({ text: "silence", place: "note" })).toEqual(["Silence in both books is chosen."]);
+    expect(await texts({ text: "silence", place: "quote" })).toHaveLength(2);
+    expect(await texts({ text: "silence answer", style: "exact" })).toEqual(["Silence is a kind of answer."]);
+    await ok("POST", "/notes", { kind: "thought", text: `"silence" OR 1=1 NEAR(answer) *` });
+    // Signs that mean something to the index are only words here.
+    expect(await texts({ text: `" OR text:* ) NEAR(` })).toEqual([`"silence" OR 1=1 NEAR(answer) *`]);
+    expect((await browse("POST", "/search", { text: "  " })).status).toBe(400);
+    expect((await browse("POST", "/search", { text: "a", owner: "someone" })).status).toBe(400);
+  });
+
+  it("follows a book that is linked to an essay or renamed", async () => {
+    const { id: book } = await ok("POST", "/books", { title: "The Orchard Gate", author: "A. Vale" });
+    const { id: essay } = await ok("POST", "/essays", { title: "On leaving" });
+    const kinds = async (text: string) =>
+      (await search({ text, style: "exact" })).results.map(({ root }) => root.kind).sort();
+    expect(await kinds("orchard")).toEqual(["book"]);
+    app.library.sqlite
+      .prepare("INSERT INTO essay_book (essay_id, book_id, added_at) VALUES (?, ?, '2026-01-01')")
+      .run(essay, book);
+    await thought("Something else, so the index looks again.");
+    expect(await kinds("orchard")).toEqual(["book", "essay"]);
+    await ok("PATCH", `/books/${book}`, { baseRevision: 1, title: "The River Gate" });
+    expect(await kinds("river")).toEqual(["book", "essay"]);
+  });
+
+  it.each([
+    ["정원에는 인내가 필요하다", "인내가"],
+    ["がまん は ちから", "がまん"],
+    ["किताब पढ़ना", "किताब"],
+    ["Émile était prêt", "emile pret"],
+    ["cafe\u0301 noir", "café"],
+  ])("finds %s by its own words", async (text, words) => {
+    await thought(text);
+    expect(await texts({ text: words, style: "exact" })).toEqual([text]);
+  });
+
+  it("waits for a catch-up that has begun, so no search sees half a library", async () => {
+    for (let at = 0; at < 60; at++) await thought(`Note ${at}. ${"Long words about a harbor. ".repeat(60)}`);
+    await thought("The very last lantern.");
+    const finder = finderOf(app);
+    const first = finder.sync();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(await texts({ text: "lantern" })).toEqual(["The very last lantern."]);
+    expect(await texts({ text: "harbor" })).toHaveLength(20);
+    await first;
+  });
+
+  it("ends a catch-up although the reader never stops writing", async () => {
+    for (let at = 0; at < 30; at++) await thought(`Note ${at}. ${"A harbor in winter. ".repeat(80)}`);
+    const finder = finderOf(app);
+    let isDone = false;
+    const syncing = finder.sync().then(() => (isDone = true));
+    for (let at = 0; at < 400 && !isDone; at++) {
+      await thought(`Meanwhile ${at}.`);
+      // Real requests come between turns of the event loop.
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(isDone).toBe(true);
+    await syncing;
+  });
+
+  it("follows a Quote's new source in its highlights", async () => {
+    const { id } = await quote("Bread and salt.", { attribution: "Smith" });
+    await ok("POST", `/notes/${id}/highlights`, { revision: 1, start: 0, end: 5, comment: "" });
+    expect((await search({ text: "smith", style: "exact" })).results[0]!.more).toBe(1);
+    await ok("PATCH", `/notes/${id}`, { baseRevision: 1, attribution: "Jones" });
+    expect(await texts({ text: "smith", style: "exact" })).toEqual([]);
+    expect((await search({ text: "jones", style: "exact" })).results[0]!.more).toBe(1);
+  });
+
+  it("says when a passage that a page kept no longer reads the same", async () => {
+    const { id } = await thought("Bread is patience.");
+    const { results } = await search({ text: "bread" });
+    const passages = results.map(({ id, text, quote }) => ({ id, text, quote }));
+    const current = async () => (await ok("POST", "/search/kept", { passages })).current;
+    expect(await current()).toBe(true);
+    await ok("POST", `/notes/${id}/trash`);
+    expect(await current()).toBe(false);
+  });
+
+  it("makes a damaged index again from the library", async () => {
+    await thought("A kept thought.");
+    expect(await texts({ text: "kept" })).toHaveLength(1);
+    app.close();
+    for (const end of ["-wal", "-shm"]) fs.rmSync(`${indexFile()}${end}`, { force: true });
+    fs.writeFileSync(indexFile(), "not a database at all, only words");
+    app = openTestApp(app.root);
+    browse = browserFor(app);
+    expect(await texts({ text: "kept" })).toEqual(["A kept thought."]);
+  });
+});
+
+describe("SEARCH-02 finding meaning", () => {
+  /** Save the evaluation passages and read them with the recorded numbers. */
+  async function prepared() {
+    const embedder = new RecordedEmbedder(app);
+    const finder = finderOf(app, embedder);
+    const ids = new Map<string, string>();
+    for (const [name, text] of Object.entries(cases.passages)) ids.set((await thought(text)).id, name);
+    await finder.sync();
+    await finder.readPassages();
+    expect(finder.status().waiting).toBe(0);
+    return { embedder, finder, ids };
+  }
+
+  it("finds exact words first, most paraphrases, and little for what the library does not hold", async () => {
+    const { ids } = await prepared();
+    const names = async (text: string) =>
+      (await search({ text })).results.map((found: Found) => ids.get(found.root.id)!);
+    let [exact, paraphrased, found, stray] = [0, 0, 0, 0];
+    for (const { kind, text, want } of cases.queries) {
+      const got = await names(text);
+      if (kind === "exact") exact += Number(want.includes(got[0]!));
+      else if (kind === "none") stray += got.length;
+      else {
+        paraphrased++;
+        found += Number(got.slice(0, 5).some((name) => want.includes(name)));
+      }
+    }
+    // Recorded figures, not goals. A change that lowers one needs a reason.
+    expect({ exact, paraphrased, found, stray }).toMatchInlineSnapshot(`
+      {
+        "exact": 8,
+        "found": 14,
+        "paraphrased": 22,
+        "stray": 1,
+      }
+    `);
+  });
+
+  it("reads only what changed, and says how much waits", async () => {
+    const { embedder, finder } = await prepared();
+    const [first] = (await search({ text: "candlesticks" })).results;
+    const before = embedder.asked.length;
+    await ok("PATCH", `/notes/${first!.root.id}`, { baseRevision: 1, commentary: "A new thought." });
+    await finder.sync();
+    expect(finder.status().waiting).toBe(1);
+    embedder.ready = false;
+    expect((await search({ text: "candlesticks" })).byMeaning).toBe(false);
+    expect(embedder.asked).toHaveLength(before);
+  });
+
+  it("goes on past a passage the model cannot read, after a few tries", async () => {
+    const embedder = new RecordedEmbedder(app, { "Bread.": [1, 2] });
+    const finder = finderOf(app, embedder);
+    await thought("Bread.");
+    await thought("No numbers were recorded for this one.");
+    await finder.sync();
+    await finder.readPassages();
+    expect(finder.status().waiting).toBeGreaterThan(0);
+    for (let more = 0; more < 3; more++) await finder.readPassages();
+    expect(finder.status().waiting).toBe(0);
+  });
+
+  it("shows what is near a saved passage without its own parts", async () => {
+    const { finder, ids } = await prepared();
+    const id = [...ids].find(([, name]) => name === "grief-3")![0];
+    const near = (await finder.near("note", id)).map((hit) => ids.get(hit.found.root.id));
+    expect(near).not.toContain("grief-3");
+    expect(near.length).toBeGreaterThan(0);
+  });
+
+  it("forgets every number when the model is removed", async () => {
+    const { finder } = await prepared();
+    await finder.removeModel();
+    const { passages, waiting } = finder.status();
+    expect(waiting).toBe(passages);
+  });
+});
+
+describe("RANK-01 the order of results", () => {
+  const all = { meaning: true, wording: true, emphasis: true, tags: true, context: true };
+  it("gives the example in the search design its stated score", () => {
+    const signals = { meaning: 0.8, wording: 0, emphasis: 0.8, tags: 0.5, context: 1 };
+    expect(scoreOf(signals, WEIGHTS.balanced, all)).toBeCloseTo(58, 5);
+  });
+  it("leaves a missing signal out for every result and stays within 0 and 100", () => {
+    const full = { meaning: 1, wording: 1, emphasis: 1, tags: 1, context: 1 };
+    for (const weights of Object.values(WEIGHTS)) {
+      expect(scoreOf(full, weights, { ...all, meaning: false })).toBeCloseTo(100, 5);
+      expect(scoreOf({ ...full, meaning: 0 }, weights, { ...all, meaning: false })).toBeCloseTo(100, 5);
+    }
+  });
+  it("never lifts a highlight above a better match only because it is highlighted", async () => {
+    const weak = await quote("A copper bell and a wooden bridge.");
+    await ok("POST", `/notes/${weak.id}/highlights`, { revision: 1, start: 0, end: 34, comment: "" });
+    await thought("Copper wire, tin wire and a silver lamp.");
+    expect(await texts({ text: "copper wire silver bridge" })).toEqual([
+      "Copper wire, tin wire and a silver lamp.",
+      "A copper bell and a wooden bridge.",
+    ]);
+  });
+  it("orders ties the same way every time and cuts the list last", async () => {
+    for (let at = 0; at < 25; at++) await thought(`Copper bell ${"x".repeat(at)}`);
+    const [one, two] = [await search({ text: "copper" }), await search({ text: "copper" })];
+    expect(one.results).toHaveLength(20);
+    expect(one.results.map((found) => found.id)).toEqual(two.results.map((found) => found.id));
+  });
+  it("compares numbers by direction only", () => {
+    const one = Int8Array.from([10, 0, 5]);
+    expect(likeness(one, Int8Array.from([20, 0, 10]))).toBeCloseTo(1, 5);
+    expect(likeness(one, Int8Array.from([0, 0, 0]))).toBe(0);
+  });
+});
+
+describe("SCALE-04 cutting long texts", () => {
+  it("cuts exact pieces of a bounded size and number", () => {
+    const sentence = "The rope held while the tide went out, and nobody spoke. ";
+    const long = `${sentence.repeat(60)}\n\nShort end.`;
+    const pieces = passagesOf(long);
+    expect(pieces.length).toBeGreaterThan(2);
+    for (const piece of pieces) {
+      expect(long).toContain(piece);
+      expect(piece.length).toBeLessThanOrEqual(900);
+    }
+    expect(passagesOf("x".repeat(2_000_000)).length).toBeLessThanOrEqual(400);
+    expect(passagesOf(" \n\n ")).toEqual([]);
+  });
+  it("keeps the words that say something", () => {
+    expect(termsOf("What does the Café say about grief?")).toEqual(["cafe", "grief"]);
+    // Such words say where to look only in a question.
+    expect(termsOf("notes from the underground")).toEqual(["notes", "underground"]);
+    expect(termsOf("What have I written?")).toEqual(["what", "have", "i", "written"]);
+    expect(termsOf("to be or not to be")).toEqual(["to", "be", "or", "not"]);
+  });
+});
+
+describe("NET-SEARCH the model download", () => {
+  const body = Buffer.from("a small stand-in for the model");
+  const file: ModelFile = {
+    from: "/model/model.onnx",
+    name: "model.onnx",
+    bytes: body.length,
+    sha256: createHash("sha256").update(body).digest("hex"),
+  };
+  const calls: string[] = [];
+  const online = (answer: (url: string) => Response) => {
+    calls.length = 0;
+    app.network = {
+      ...app.network,
+      models: "https://huggingface.co",
+      fetch: async (url) => {
+        calls.push(String(url));
+        return answer(String(url));
+      },
+    };
+  };
+  const folder = () => path.join(app.root, "search", "model");
+  const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } });
+
+  it("follows the site to its own file server and keeps a file that is whole", async () => {
+    online((url) =>
+      url.startsWith("https://huggingface.co") ? redirect("https://us.aws.cdn.hf.co/x") : new Response(body),
+    );
+    const embedder = new Embedder(app, [file]);
+    await embedder.fetchModel();
+    expect(embedder.status().state).toBe("ready");
+    expect(calls).toEqual(["https://huggingface.co/model/model.onnx", "https://us.aws.cdn.hf.co/x"]);
+    await embedder.remove();
+    expect(embedder.status().state).toBe("none");
+  });
+
+  it.each([
+    ["another site", () => redirect("https://hf.co.example.com/x")],
+    ["an address on this computer", () => redirect("http://127.0.0.1:80/x")],
+    ["other contents of the same size", () => new Response(Buffer.alloc(body.length, 1))],
+    ["a file that never ends", () => new Response(Buffer.alloc(body.length * 3, 1))],
+    ["a page that is missing", () => new Response("no", { status: 404 })],
+  ])("refuses %s and keeps nothing", async (_, answer) => {
+    online(answer);
+    const embedder = new Embedder(app, [file]);
+    await expect(embedder.fetchModel()).rejects.toMatchObject({ code: expect.stringMatching(/^model_/) });
+    expect(embedder.status()).toMatchObject({ state: "failed", problem: expect.any(String) });
+    expect(fs.readdirSync(folder())).toEqual([]);
+  });
+
+  it("asks for nothing until the reader begins it", async () => {
+    online(() => new Response(body));
+    await thought("Something to read.");
+    await search({ text: "something" });
+    expect(calls).toEqual([]);
+  });
+});
+
+it("DATA-SEARCH keeps the search files out of a backup", async () => {
+  await thought("Only in the library.");
+  await search({ text: "only" });
+  expect(fs.existsSync(indexFile())).toBe(true);
+  const { id } = await ok("POST", "/backup");
+  const file = path.join(app.root, "copy.sqlite");
+  const { response } = await browse("GET", `/backup/files/${id}`);
+  fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  const copy = new Database(file, { readonly: true });
+  expect(copy.prepare("SELECT count(*) FROM note").pluck().get()).toBe(1);
+  expect(
+    copy.prepare("SELECT count(*) FROM sqlite_master WHERE name IN ('unit', 'words')").pluck().get(),
+  ).toBe(0);
+  copy.close();
+});

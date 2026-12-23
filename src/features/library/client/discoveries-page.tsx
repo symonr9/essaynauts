@@ -1,0 +1,123 @@
+"use client";
+
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
+import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
+import { BackLink } from "@/ui/back-link";
+import { api, messageOf } from "@/ui/api";
+import { Button, Message, Notice } from "@/ui/controls";
+import { Loaded } from "@/ui/loaded";
+import { PageHeader } from "@/features/help/client/page-header";
+import { focusRow } from "@/ui/paged";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { useResource } from "@/ui/use-resource";
+import type { Discovery, DiscoveryPage } from "../shared/library";
+
+const FOUND: Record<Discovery["kind"], string> = {
+  planet: "A new world",
+  started: "A Flora from starting",
+  finished: "A Flora from finishing",
+};
+const things = (planets: number, flora: number) =>
+  [planets && `${planets} ${planets === 1 ? "world" : "worlds"}`, flora && `${flora} Flora`]
+    .filter(Boolean)
+    .join(" and ");
+
+/** Discoveries that arrived with an import. Opening them changes nothing about what the reader owns. */
+export function DiscoveriesPage() {
+  const resource = useResource<DiscoveryPage>("/discoveries");
+  const [revealed, setRevealed] = useState<Discovery[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const reveal = async (one: Discovery | null, position: number) => {
+    setError(null);
+    const before = resource.data!;
+    try {
+      const next = await api<DiscoveryPage>(
+        "POST",
+        one ? `/discoveries/${one.id}/reveal` : "/discoveries/reveal",
+      );
+      resource.set(next);
+      if (one) setRevealed((current) => [one, ...current]);
+      setNotice(
+        one
+          ? `${FOUND[one.kind]} ${one.title}.`
+          : `You revealed ${things(before.planets, before.flora)}. Find them in your library and the Field Journal.`,
+      );
+      if (next.planets + next.flora) focusRow(list.current, position);
+      else rescueFocus(() => heading.current);
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <>
+      <BackLink home="/library" />
+      <PageHeader title="Discoveries" icon={iconFor("/library")} help="library" headingRef={heading} />
+      {error && <Message tone="bad">{error}</Message>}
+      <Notice>{notice}</Notice>
+      <Loaded resource={resource} what="discoveries">
+        {({ discoveries, planets, flora }) =>
+          planets + flora ? (
+            <>
+              <div className="row row-between">
+                <p>{things(planets, flora)} from your books. They are yours already.</p>
+                <Button kind="primary" onClick={() => void reveal(null, 0)}>
+                  Reveal all
+                </Button>
+              </div>
+              <ul ref={list} tabIndex={-1} className="stack-tight focus-target">
+                {discoveries.map((item, position) => (
+                  <li key={item.id} className="card row row-between">
+                    <span className="grow">
+                      {FOUND[item.kind]} <span className="serif">{item.title}</span>
+                    </span>
+                    <Button
+                      aria-label={`Reveal: ${FOUND[item.kind]} ${item.title}`}
+                      onClick={() => void reveal(item, position)}
+                    >
+                      Reveal
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {planets + flora > discoveries.length && (
+                <p className="small quiet">More appear here as you reveal these.</p>
+              )}
+            </>
+          ) : (
+            <div className="empty stack-tight">
+              <p className="quiet">You have seen everything you found.</p>
+              <p className="row">
+                <Link href="/library">Open your library</Link>
+                <Link href="/journal">Open the Field Journal</Link>
+              </p>
+            </div>
+          )
+        }
+      </Loaded>
+      {revealed.length > 0 && (
+        <section className="stack-tight" aria-label="Revealed now">
+          <h2>Revealed now</h2>
+          <ul className="stack-tight">
+            {revealed.map((item) => (
+              <li key={item.id} className="row">
+                {item.kind === "planet" ? (
+                  <BookWorldLink bookId={item.bookId} />
+                ) : (
+                  <FoundSpecimen id={item.id} />
+                )}
+                <span>
+                  {FOUND[item.kind]} <Link href={`/library/${item.bookId}`}>{item.title}</Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

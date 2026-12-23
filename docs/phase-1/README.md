@@ -2,7 +2,7 @@
 
 A reader can install Essaynauts offline, bring in a book, save evidence, write an essay from a question, find it again and keep a discovery. The first editor milestone proves saving and export. Phase 1 covers the full journey.
 
-Start at [P1A-001](stage-1a.md#a-project-and-checks). Use the [web application tasks](web-app.md) for the individual changes and [agent crew guidance](stage-1a.md#when-to-use-the-agent-crew) for focused help. Apply the [definition of done](stage-1a.md#definition-of-done) throughout 1A through 1H.
+To continue current work, open the [Stage 1H handoff](stage-1h.md). The order began at [P1A-001](stage-1a.md#a-project-and-checks). Use the [web application tasks](web-app.md) for the individual changes and [agent crew guidance](stage-1a.md#when-to-use-the-agent-crew) for focused help. Apply the [definition of done](stage-1a.md#definition-of-done) throughout 1A through 1H.
 
 ## Scope and authority
 
@@ -10,7 +10,7 @@ Use the [modular monolith](../decisions/0012-application-workers.md), [autosave 
 
 - Work without login, hosted services, models, browser persistence or external connectivity. Support an installed application with its own durable local store. Keep the web interface compatible with modern browsers under the [development guide](../development.md).
 - Include lightweight [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) in 1F and the welcome tour. Use curated questions, scoped keyword search, manual links and optional dated reflections. Keep automatic critique and model integration out of this workflow.
-- The developer snapshot is a private working copy. Phase 2 covers [essay templates](../decisions/0046-essay-templates.md), deeper guides, reader-facing whole-library transfer, backup and restore, automatic backup options and more export formats. Keep individual Markdown export and the linked writing checks in scope. Use one writable tab per essay locally. Defer cloud conflict handling, collaborative editing and SaaS to the later service phase.
+- The developer snapshot is a private working copy. Phase 2 covers [essay outlines](../decisions/0046-essay-templates.md), deeper guides, [backup and restore](../decisions/0060-backup-and-restore.md) and [more export formats](../decisions/0061-essay-files.md). Keep individual Markdown export and the linked writing checks in scope. Use one writable tab per essay locally. Defer cloud conflict handling, collaborative editing and SaaS to the later service phase.
 - Optional local inference remains a proposal. Evaluate a user-configured local HTTP endpoint separately. Keep all model features off without setup. Never silently redirect to a hosted service. Require separate approval of data flows and provider contracts before integration.
 
 ## Implementation backlog
@@ -70,7 +70,7 @@ Use disposable synthetic profiles for the 1A migration experiment. Bring the dur
 
 ## Decisions before implementation
 
-The foundation can start at [P1A-001](stage-1a.md#a-project-and-checks) once the maintainer authorizes implementation. The following questions remain open. Record the answer in the owning decision before relying on it. Continue unrelated tasks while a question is open.
+The foundation can start at [P1A-001](stage-1a.md#a-project-and-checks) once the maintainer authorizes implementation. The maintainer has not settled these questions. Some have an answer in use with synthetic data, awaiting approval: [counting](stage-1b.md), a [wrong imported finish](../decisions/0052-library-records.md) and [binding a creature to a book](../decisions/0056-drawn-worlds.md#discoveries). Record the answer in the owning decision.
 
 | When | Reader decision | Proposed starting point |
 | --- | --- | --- |
@@ -97,20 +97,20 @@ Keep the [accepted save guarantees](../decisions/0015-revision-storage.md). Veri
 | Second tab | Offer read-only access and return to the active editor. Reject stale writes server-side and preserve conflicting text for copying. | Race two writes to the same revision and reopen the winner. |
 | Upgrade failure | Verify a pre-migration copy before altering the library. Stop on insufficient space. Offer a compatible recovery path and never silently initialize an empty library. | Interrupt migration in an isolated profile and verify old writing and assets. |
 
-Internal recovery points share the device's failure risks. Reader-managed library backups and restore remain Phase 2 work.
+Internal recovery points share the device's failure risks. A [backup kept elsewhere](../decisions/0060-backup-and-restore.md) covers those.
 
 ## Stage handoff
 
 | Stage | Status | Evidence or next decision |
 | --- | --- | --- |
-| 1A | Planned | Start [P1A-001](stage-1a.md#a-project-and-checks). Follow the three review groups and cumulative review. |
-| 1B | Planned | Verify Tiptap round trips and count boundaries at 100 and 500. |
-| 1C | Planned | Test missing book details, conflict choices, historical awards and corrections. |
-| 1D | Planned | Exercise linked writing after a failed save. |
-| 1E | Planned | Choose an offline word source with suitable redistribution terms. |
-| 1F | Planned | Review successive invitations for repetition. Verify the tour, a supported judgment and an unanswered question. |
-| 1G | Planned | Check 78% Common, 20% Rare and 2% Mythical. Review the [interaction proposal](variety.md#how-many-interactions-should-we-build), sampling tolerances and preview milestones. Compare stills across reading states and both discovery orders. Review surprise within one habitat and across a 500-book map. Compare map and list navigation. |
-| 1H | Planned | Confirm platforms, viewports and [benchmark conditions](../decisions/0016-performance-budgets.md). |
+| 1A | Needs human | Automated and packaged checks pass on a development computer. See the [results and remaining checks](stage-1a.md#results-so-far). |
+| 1B | In progress | Writing, saving, Markdown, images, completion and Trash work. Continue from the [open work](stage-1b.md#state-of-each-task). |
+| 1C | Needs human | Books, Notes, highlights, tags and Goodreads import work. Check them with a screen reader and one real export. See the [results](stage-1c.md#state-of-each-task). |
+| 1D | Needs human | Linked writing works and its automated checks pass. Approve the records and export format, and try it with a screen reader. See the [handoff](stage-1d.md). |
+| 1E | Needs human | The sidebar works and its automated checks pass. Approve the word source and try it with a screen reader and a touch screen. See the [handoff](stage-1e.md). |
+| 1F | Needs human | Prompts and challenges work and their automated checks pass. Readers must judge whether the prompts feel different. See the [handoff](stage-1f.md). |
+| 1G | Needs human | Worlds, discoveries and the Field Journal work and their automated checks pass. Approve the saved recipes, run the blind review and try the pages with a screen reader. See the [handoff](stage-1g.md). |
+| 1H | Needs human | The package and the main installed journey pass on a development computer. A large library was measured and missed one proposed target. People still need to try a clean computer. See the [handoff](stage-1h.md). |
 
 For each stage record status, baseline and candidate, dependencies, accepted decisions, open questions, changed files, failing reproduction, passing checks, fixture version, build and platform, manual observations, skipped checks and next task. Follow [AGENTS.md](../../AGENTS.md) for independent phase and final reviews. Review installer, local file, import, renderer and optional model boundaries as they change. Keep sensitive data out of evidence.
 
@@ -118,7 +118,7 @@ For each stage record status, baseline and candidate, dependencies, accepted dec
 
 - [ ] Verify Windows installation from an offline installer without developer tools. Verify the Inno Setup EXE, shortcut, browser launch and keyboard access to all tray actions. Track macOS and Linux builds separately. Agree which platforms block release before claiming support.
 - [ ] Repeat DESK-02 and LOCAL-01 through LOCAL-05 with a release build and isolated development checkout. Confirm that an interrupted migration leaves the prior library recoverable.
-- [ ] Run the complete journey with networking denied and zero provider calls. Compare Markdown outside the app. Verify relaunch and independence from browser data.
+- [ ] Run the complete journey with networking denied and zero provider calls. Add books by hand. Book search may stay on, since it sends nothing until the reader searches ([0059](../decisions/0059-open-library-search.md)). Compare Markdown outside the app. Verify relaunch and independence from browser data.
 - [ ] Fail a save and an upgrade. Explain the failure, preserve the last usable data and provide a safe retry or recovery path. Never reset a library silently.
 - [ ] Complete every [**Needs human** check](stage-1a.md#evidence-and-handoff) with a named build and an observed result. A recorded gap leaves this item open.
 - [ ] Run keyboard, screen reader, input method, theme, zoom and reflow checks. Verify the web UI in Chromium, Firefox and WebKit and repeat critical paths in the installed browser workflow.

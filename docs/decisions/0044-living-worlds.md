@@ -2,6 +2,8 @@
 
 **Status** Accepted for Phase 1. The reader can see rarity after discovery. Individual designs, motion timing, pairing rules, intermediate progress cues and statistical test tolerances remain open.
 
+**Revised on 2026-12-22.** A creature no longer has an outline before it is unlocked. See [0064](0064-world-tuning.md).
+
 ## Context
 
 A reader should recognize a book at a glance and notice something new on returning to it. The stable world in [0042](0042-personal-worlds.md) can change visibly without replacing its identity. The two reading milestones in [0033](0033-flora-and-fauna.md) already work for books with no page counts.
@@ -67,4 +69,4 @@ The [Fauna interaction study](../phase-1/variety.md#how-many-interactions-should
 
 ## Verification
 
-Use [BW-04 and BW-09 through BW-22](../test-suites/05-book-worlds.md), [TRASH-02](../test-suites/07-files-and-privacy.md#local-trash) and [SCALE-03](../test-suites/10-scalability.md). Compare [worked examples](../phase-1/variety.md) without disclosing tiers to reviewers. These checks are planned.
+Use [BW-04 and BW-09 through BW-22](../test-suites/05-book-worlds.md), [TRASH-02](../test-suites/07-files-and-privacy.md#local-trash) and [SCALE-03](../test-suites/10-scalability.md). Compare [worked examples](../phase-1/variety.md) without disclosing tiers to reviewers. [Stage 1G](../phase-1/stage-1g.md#state-of-each-task) records the results. The comparison by reviewers is still open.

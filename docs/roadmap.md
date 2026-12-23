@@ -21,13 +21,20 @@ Run the [subject and history checks](test-suites/04-reading-prompts.md#subjects-
 
 Verify keyboard and screen reader access, readability in both themes, and typing performance while search is slow. Test account isolation, interrupted saves, and recovery from backup. See the [pilot checks](test-suites/09-delivery-and-operations.md).
 
-## Phase 2 essay templates
+## Phase 2 local improvements
 
-[Reusable essay templates](decisions/0046-essay-templates.md) will let a writer preview an outline and start a fresh, independent draft. Try a comparison of two books and a personal reflection. Preserve the blank page option.
+These are built on `feat/phase-2` and wait for release checks in the installed app.
+
+- [Back up the library to one file, restore it and make daily backups](decisions/0060-backup-and-restore.md).
+- [Begin an essay from an outline and save your own](decisions/0046-essay-templates.md).
+- [Download an essay for Word or to print](decisions/0061-essay-files.md).
+- Step-by-step guides inside each help topic.
+- [Search the whole library by words and meaning](decisions/0065-library-search.md).
+- [Summarize your own passages with Claude, Ollama Cloud or Ollama](decisions/0066-grounded-answers.md).
 
 ## Phase 2 discoveries
 
-Explore Field Journal entries for artifacts, ruins, minerals, geological formations, celestial events, unusual weather and mysterious structures. Before introducing each category, define what earns an entry, how repeats work and how to distinguish a collectible from ordinary scenery. Preserve existing planets and specimens. Phase 1 can still show these ideas as scenery or as living Flora and Fauna.
+Artifacts and celestial events are built. [Decision 0062](decisions/0062-more-discoveries.md) says what earns them, how repeats work and how a discovery differs from scenery. It proposes rules for ruins, minerals, geological formations, unusual weather and mysterious structures. Preserve existing planets and specimens. Phase 1 can still show these ideas as scenery or as living Flora and Fauna.
 
 ## Writing about other media
 

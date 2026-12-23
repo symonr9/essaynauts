@@ -1,0 +1,395 @@
+/* Shared controls: tooltip, menu, icon switch, filter bar, page header and help. */
+@layer parts {
+  .tooltip {
+    position: fixed;
+    z-index: 50;
+    inline-size: max-content;
+    max-inline-size: min(20rem, calc(100vw - 1rem));
+    padding: 0.3rem 0.55rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
+    background: var(--raised);
+    color: var(--ink);
+    font-size: var(--text-small);
+    font-weight: 600;
+    line-height: 1.35;
+    /* The popover's own centring would fight the script's placement. */
+    margin: 0;
+    inset: auto;
+    overflow: visible;
+    translate: -50% 0;
+    pointer-events: auto;
+    &[data-side="above"] {
+      translate: -50% -100%;
+    }
+    &[data-side="end"] {
+      translate: 0 -50%;
+    }
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    z-index: 40;
+    min-inline-size: 12rem;
+    inline-size: max-content;
+    max-inline-size: min(20rem, calc(100vw - 1rem));
+    padding: var(--gap-1);
+    border: 1px solid var(--edge);
+    border-radius: var(--round-card);
+    background: var(--raised);
+    color: var(--ink);
+    &[hidden] {
+      display: none;
+    }
+    & hr {
+      margin: var(--gap-1) 0;
+      border: 0;
+      border-block-start: 1px solid var(--line);
+    }
+    & [data-look] {
+      line-height: 1.2;
+    }
+    & [data-look="h1"] {
+      font: 600 1.6rem/1.2 var(--font-read);
+    }
+    & [data-look="h2"] {
+      font: 600 1.35rem/1.2 var(--font-read);
+    }
+    & [data-look="h3"] {
+      font: 600 1.15rem/1.2 var(--font-read);
+    }
+    & [data-look="h4"] {
+      font: 600 1rem/1.2 var(--font-read);
+    }
+    & [data-look="codeBlock"] {
+      font-family: var(--font-code);
+    }
+    & .menu-keys {
+      margin-inline-start: auto;
+      padding-inline-start: var(--gap-4);
+      font-family: inherit;
+      font-weight: 400;
+      white-space: nowrap;
+    }
+    & [role^="menuitem"] {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-2);
+      inline-size: 100%;
+      min-block-size: 2.5rem;
+      padding: 0.4rem 0.6rem;
+      border: 0;
+      border-radius: var(--round-control);
+      background: transparent;
+      color: inherit;
+      font-weight: 600;
+      text-align: start;
+      cursor: pointer;
+      &:focus {
+        outline: none;
+        background: var(--selected);
+      }
+      &:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+      }
+      &[data-kind="danger"] {
+        color: var(--bad);
+      }
+      &[aria-disabled="true"] {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+    }
+    & .menu-why {
+      display: block;
+      padding: 0 0.6rem var(--gap-1) 2.35rem;
+    }
+  }
+  @supports not selector(:popover-open) {
+    .menu[popover] {
+      display: none;
+    }
+  }
+
+  /* Stars are one filled strip cut to shape, so a half is as easy to show as a whole. */
+  .stars,
+  .rating-stars {
+    --star: 1rem;
+    --star-empty: color-mix(in oklab, var(--edge) 45%, var(--surface));
+    --fill: calc(var(--rating) * var(--star));
+    --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z'/%3E%3C/svg%3E");
+    --strip: linear-gradient(to right, var(--warn) var(--fill), var(--star-empty) var(--fill));
+  }
+  .stars {
+    display: inline-block;
+    flex: none;
+    inline-size: calc(5 * var(--star));
+    block-size: var(--star);
+    background: var(--strip);
+    mask: var(--shape) 0 0 / var(--star) 100% repeat-x;
+  }
+  .rating {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-1);
+    min-block-size: var(--target);
+  }
+  .rating-text {
+    min-inline-size: 4.5rem;
+  }
+  .rating-clear[data-empty] {
+    visibility: hidden;
+  }
+  /*
+   * A slider drawn as stars. Its thumb is invisible and half a star wide, so each step lands on half a star. The track
+   * begins half a star early, and that first part means no rating.
+   */
+  .rating-stars {
+    --star: 2rem;
+    appearance: none;
+    flex: none;
+    inline-size: calc(5.5 * var(--star));
+    block-size: var(--star);
+    margin-inline-start: calc(var(--star) / -2);
+    border-radius: var(--round-control);
+    background: none;
+    cursor: pointer;
+    touch-action: pan-y;
+    &::-webkit-slider-runnable-track {
+      block-size: var(--star);
+      background: var(--strip) calc(var(--star) / 2) 0 / calc(5 * var(--star)) 100% no-repeat;
+      mask: var(--shape) calc(var(--star) / 2) 0 / var(--star) 100% repeat-x;
+      forced-color-adjust: none;
+    }
+    &::-moz-range-track {
+      block-size: var(--star);
+      background: var(--strip) calc(var(--star) / 2) 0 / calc(5 * var(--star)) 100% no-repeat;
+      mask: var(--shape) calc(var(--star) / 2) 0 / var(--star) 100% repeat-x;
+      forced-color-adjust: none;
+    }
+    &::-webkit-slider-thumb {
+      appearance: none;
+      inline-size: calc(var(--star) / 2);
+      block-size: var(--star);
+      opacity: 0;
+    }
+    &::-moz-range-thumb {
+      inline-size: calc(var(--star) / 2);
+      block-size: var(--star);
+      border: 0;
+      opacity: 0;
+    }
+  }
+  @media (forced-colors: active) {
+    .stars,
+    .rating-stars {
+      --strip: linear-gradient(to right, CanvasText var(--fill), GrayText var(--fill));
+      forced-color-adjust: none;
+    }
+  }
+
+  .switch-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+  }
+  .switch {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .switch-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.5rem;
+    block-size: 2.5rem;
+    border: 0;
+    border-radius: var(--round-control);
+    background: transparent;
+    color: var(--quiet);
+    cursor: pointer;
+    /* The arrow that shows which way a sort runs. */
+    & .icon + .icon {
+      inline-size: 0.9em;
+      block-size: 0.9em;
+    }
+    &:hover {
+      color: var(--ink);
+      background: var(--selected);
+    }
+    &[aria-pressed="true"] {
+      color: var(--ink);
+      background: var(--selected);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+
+  .filter-bar {
+    display: block;
+    & form {
+      display: grid;
+      gap: var(--gap-3);
+    }
+  }
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    align-items: center;
+  }
+  .filter-search {
+    flex: 0 1 18rem;
+    min-inline-size: 0;
+  }
+  .search-field {
+    flex: 0 1 18rem;
+    display: grid;
+    gap: var(--gap-1);
+    min-inline-size: min(100%, 12rem);
+    &[data-wide] {
+      flex: 1 1 100%;
+    }
+    & .field-error {
+      color: var(--bad);
+      font-size: var(--text-small);
+      font-weight: 600;
+    }
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.5rem;
+    border: 1px solid var(--edge);
+    border-radius: var(--round-control);
+    background: var(--page);
+    &:has([aria-invalid="true"]) {
+      border-color: var(--bad);
+    }
+    &:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    & input {
+      flex: 1;
+      min-inline-size: 0;
+      block-size: 2.4rem;
+      padding: 0 0 0 0.75rem;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      &:focus-visible {
+        outline: none;
+      }
+      &::placeholder {
+        color: var(--quiet);
+        opacity: 1;
+      }
+    }
+    & button {
+      display: grid;
+      place-items: center;
+      flex: none;
+      inline-size: 2.4rem;
+      block-size: 2.4rem;
+      border: 0;
+      border-radius: var(--round-control);
+      background: transparent;
+      color: var(--quiet);
+      cursor: pointer;
+      &:hover {
+        color: var(--ink);
+      }
+    }
+  }
+  .filter-end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-3);
+    margin-inline-start: auto;
+  }
+  .filter-count {
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: 1.4rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: var(--text-small);
+  }
+  .filter-panel {
+    display: grid;
+    gap: var(--gap-3);
+    padding: var(--gap-4);
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--surface);
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .page-header {
+    display: grid;
+    gap: var(--gap-1);
+  }
+  .page-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-2) var(--gap-3);
+  }
+  .page-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+    & .icon {
+      color: var(--accent);
+    }
+  }
+  .page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    margin-inline-start: auto;
+  }
+  .help-example {
+    padding: var(--gap-3);
+    border-inline-start: 3px solid var(--accent);
+    background: var(--selected);
+  }
+  .choice-hint {
+    display: block;
+    margin-block-start: var(--gap-1);
+    font-weight: 400;
+  }
+
+  /* A small table of numbers side by side. */
+  .compare {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    & :is(th, td) {
+      padding: var(--gap-2);
+      border-block-end: 1px solid var(--line);
+      text-align: start;
+    }
+  }
+
+  /* High contrast removes fills and shadows, so a chosen switch keeps a border and colour of its own. */
+  @media (forced-colors: active) {
+    .switch-button[aria-pressed="true"] {
+      border: 2px solid Highlight;
+      color: Highlight;
+    }
+  }
+}

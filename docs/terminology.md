@@ -11,7 +11,9 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |
 | Flora | Plants discovered when a reader starts and finishes a book. Each represents a unique species in that collection. |
 | Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
-| Field Journal | The reader’s private collection of Flora, Fauna and observations. |
+| Artifact | An object found with the first saved reflection that rests on a Quote from a book. |
+| Celestial event | A sight found by completing an essay about two or more books. |
+| Field Journal | The reader’s private collection of discoveries and observations. |
 | Backlink | An incoming link from another record the reader can access. |
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
@@ -28,11 +30,13 @@ Changing the preferred edition of a book leaves existing citations tied to the e
 | --- | --- |
 | Essay | A piece of writing, optionally a Book review, Character study, Literary analysis, Exploratory essay or Personal essay. |
 | Mini-essay | An essay with a removable 500-word target. Writing can continue past the target. |
+| Outline | A set of headings an essay can begin from. Hints stay beside the text. |
 | Draft | The initial progress state of an essay. A completed essay also stays editable. See [essay completion](decisions/0035-essay-completion.md). |
 | Trash | Private holding area for removed writing that the reader can restore or permanently delete. |
 | Revision | A recorded state of a draft that can be identified later. |
+| Backup | One file that holds the whole library. The reader keeps it and can restore from it. |
 | Recovery copy | A private copy that preserves work the application could not merge safely. |
-| Saved on this device | The device has committed the current draft to local storage. |
+| Saved | The device has committed the current draft to local storage. |
 | Synced | The service has acknowledged all saved changes, including any changes preserved in a recovery copy disclosed to the writer. |
 | Published | The writer has approved a particular revision and that version is publicly available. Later edits remain private. |
 

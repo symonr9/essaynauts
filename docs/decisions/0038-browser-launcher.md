@@ -1,6 +1,6 @@
 # 0038. Open the installed application in the default browser
 
-**Status** Accepted for Phase 1 on Windows. The launcher language and update source remain open. [Decision 0039](0039-development-profiles.md) settles profile isolation and cloning.
+**Status** Accepted for Phase 1 on Windows. [Decision 0057](0057-desktop-window.md) replaces the default browser with a window. The installer, tray and shutdown rules below still apply. [Proposal 0050](0050-windows-package.md) selects the launcher language. The update source remains open. [Decision 0039](0039-development-profiles.md) settles profile isolation and cloning.
 
 ## Context
 
@@ -35,4 +35,4 @@ A dedicated desktop window would give more control over closing and focus. A ter
 
 ## Verification
 
-Run [DESK-01, DESK-02, LOCAL-01 and LOCAL-03](../test-suites/01-private-writing.md) on clean Windows. Repeat shutdown with W-02 after editing exists. Check keyboard access to each tray action. Record installer, browser and observed results. These are planned checks.
+Run [DESK-01, DESK-02, LOCAL-01 and LOCAL-03](../test-suites/01-private-writing.md) on clean Windows. Repeat shutdown with W-02 after editing exists. Check keyboard access to each tray action. Record installer, browser and observed results. [Stage 1A](../phase-1/stage-1a.md#results-so-far) records what has run. Clean Windows is still open.

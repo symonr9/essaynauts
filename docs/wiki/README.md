@@ -8,33 +8,53 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 ## Can I challenge a claim without AI?
 
-Yes, in the [planned stage 1F workflow](../decisions/0027-challenge-my-thinking.md). Choose a claim and inspect linked or matching passages within your selection. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
+Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts from an essay, a highlight, a Note or a subject. One press shows some of the words there and a question about them, with nothing to fill in. If you decide to write an answer, you can add passages you saved. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
 
 ## Can I edit raw Markdown?
 
-Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) will let you switch between Tiptap and editable Markdown, enter focus mode and insert a selected passage from a saved Quote. A footnote can carry a readable citation outside the app. Editing the words requires rechecking the match. [ED-08](../test-suites/01-private-writing.md) will test unfinished source and round trips. The conversion design still needs verification.
+Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the end of the toolbar, at any time after a save, without a question. Every formatting button works in both, a preview shows in place, and going back without a change to the text returns it exactly while the essay stays open. All or part of a saved Quote can be inserted in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
+
+## Does looking up a word send my draft anywhere?
+
+No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.
+
+## How does the app sum up what my library says?
+
+It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page groups what it found by whose words they are, with no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. The writing sidebar uses the same search and groups, without **Summarize**. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the groups.
+
+## Why is averaging better than the model's own advice here?
+
+The authors of bge-small suggest reading only its first output, with a prefix for queries. On our [22 paraphrased queries](../decisions/0065-library-search.md#evidence), averaging all outputs without a prefix found a right answer in the first five for 64% and the suggested way for 61%. Without the prefix, the first output alone reached 54%. The set is small and synthetic. Compare again before changing the model.
 
 ## Book Worlds and prompts
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [BW-04](../test-suites/05-book-worlds.md) covers this planned behavior.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
 
 ### Do two readers get the same planet?
 
-Each reader gets a [personal interpretation](../decisions/0042-personal-worlds.md) shaped by the same book. For example, one reader might see the tree holding up an ocean as a tall crown, another as a low arch. Each keeps their own landscape on reopen. The [generator study](../phase-1/generation.md) proposes using a relationship from the book to shape both views. A tidal route might appear as a chain of stepping stones or two ramps meeting at low tide. The [gallery checks](../test-suites/05-book-worlds.md) are planned.
+No. The book chooses the landmark and each reader gets a different land around it. Two people who add “The Orchard Below High Water” both see a great fruit tree, on worlds with different shapes, colors and terrain. Each world stays the same when they return. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads to choose a landmark.
 
 ### Can I influence a world or discover the same species twice?
 
-You can [choose an influence or skip it](../decisions/0042-personal-worlds.md#optional-influence-and-unique-species). A reader might focus on the tide in a story about a postal crossing. Another might focus on a letter. Both should still see how the islands connect. Each plant and creature is its own species in your collection. Different species can share features. A walking house, an opinionated chair or a flock that moves as one animal can all be Fauna.
+You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#worlds), or skip it. It appears in the distance and later discoveries may take after it. Each plant and creature is its own species in your collection. Different species can share features. A walking house or a school of fish that moves as one animal can both be Fauna.
+
+### Can I change a planet I do not like?
+
+Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
 
 ### Will my creature evolve?
 
-[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities). [Phase 2](../roadmap.md#phase-2-discoveries) will explore additional discoveries such as ruins and celestial events.
+[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).
+
+### Can I find anything besides plants and creatures?
+
+Yes. A reflection that rests on a book's Quote finds that book's artifact. Completing an essay about two books finds a celestial event. Each is found once, and it stays if you delete the writing it came from. [Decision 0062](../decisions/0062-more-discoveries.md) gives the rules and proposes others that are not built. DISC-01 and DISC-02 in `tests/unit/wonders.test.ts` check them.
 
 ### How will we check the artwork?
 
-The [planned renderer evaluation](../phase-1/renderer-evaluation.md) compares fixed pixel grids, checks saved individuals after upgrades and asks reviewers to match unlabeled worlds to books. [BW-20 through BW-22](../test-suites/05-book-worlds.md) describe the checks. No renderer has passed them yet.
+Automated checks compare exact pixels and prove that they catch a shifted, blurred or incomplete drawing. They also check that saved discoveries keep their drawing. Run `tests/unit/worlds-art.test.ts` to see them. People still have to judge the art. [The 1G handoff](../phase-1/stage-1g.md#run-the-blind-review) explains how to make unlabeled sheets for [BW-22](../test-suites/05-book-worlds.md). Nobody has done that review yet.
 
 ### Can my planet change without losing my discoveries?
 
@@ -42,39 +62,53 @@ Yes. [Reading milestones](../decisions/0044-living-worlds.md) change the scenery
 
 ### How can I tell whether a discovery is unusual?
 
-After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. The locked silhouette keeps the surprise. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. [BW-13 and BW-18](../test-suites/05-book-worlds.md) are planned checks.
+After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. A locked essay shows only a plain shaded square. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively, unless you change the luck in Settings. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. BW-13 in `tests/unit/worlds-art.test.ts` and BW-18 in `tests/browser/worlds.spec.ts` check this.
 
 ### Will the map move while I write?
 
-The [Phase 1 plan](../phase-1/motion.md) keeps drafting still. In a focused world a planet can bob, a flower can nod or a creature can shift its weight. Reduced motion keeps the resting picture and the same discovery text. [Decision 0044](../decisions/0044-living-worlds.md#art-and-persistence) sets the direction. [BW-19](../test-suites/05-book-worlds.md) is planned. Recheck this answer when the motion controls ship.
+No. Only the world under your pointer or keyboard focus drifts, and a creature in the Field Journal makes its gesture three times. The writing page stays still apart from one short reveal when you unlock Fauna. Reduced motion stops all of it and keeps the same text. BW-19 in `tests/browser/worlds.spec.ts` checks this.
 
 ### Can two Mythical creatures interact?
 
-Compatible discovered creatures can interact. The [design study](../phase-1/variety.md#how-many-interactions-should-we-build) explores special Mythical encounters and interactions across all tiers. The precise pairing system is still open. Each specimen must make sense alone.
+Yes, if one offers something the other needs, such as shelter or light. The tier makes no difference. Both entries tell the same story, and each still makes sense alone. [Decision 0056](../decisions/0056-drawn-worlds.md#discoveries) describes the rule.
 
 ### Must a writing prompt be a question?
 
-No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” Review a sequence for different kinds of thinking in [PRM-04](../test-suites/04-reading-prompts.md).
+No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” The next prompt asks for a different kind of thinking from the last few. [Decision 0055](../decisions/0055-prompts-and-challenges.md) explains the choice and [PRM-04](../test-suites/04-reading-prompts.md) checks it.
 
 ## Engineering
 
 ### Where should an implementation start?
 
-Start at [P1A-001](../phase-1/stage-1a.md#a-project-and-checks). Choose the matching [web task](../phase-1/web-app.md) and use the [crew](../phase-1/stage-1a.md#when-to-use-the-agent-crew) for focused independent questions. A route calls a feature operation in the [modular monolith](../architecture.md#module-boundaries). Shared controls follow the [approved prototype style](../decisions/0041-prototype-and-components.md). The [definition of done](../phase-1/stage-1a.md#definition-of-done) explains what evidence to keep. All foundation work is planned.
+Open the [stage status](../phase-1/README.md#stage-handoff) and take the first open item. Choose the matching [web task](../phase-1/web-app.md) and use the [crew](../phase-1/stage-1a.md#when-to-use-the-agent-crew) for focused independent questions. A route calls a feature operation in the [modular monolith](../architecture.md#module-boundaries). Shared controls follow the [approved prototype style](../decisions/0041-prototype-and-components.md). The [definition of done](../phase-1/stage-1a.md#definition-of-done) explains what evidence to keep.
 
 ### Does an essay need artwork before it can be saved?
 
-No. In 1B the essay reserves a preview and can record an unlock before completion. In 1G Book Worlds displays the [silhouette and unlocked creature](essay-completion.md) even after a restart. Restoring the same essay from [Trash](../decisions/0040-trash.md) preserves its identity. Book Worlds, Flora, Fauna and the Field Journal are [Phase 1 requirements](../phase-1/README.md). Check [ED-07](../test-suites/01-private-writing.md), [TRASH-01](../test-suites/07-files-and-privacy.md) and [BW-07 through BW-19](../test-suites/05-book-worlds.md) when the workflows exist.
+No. The essay is saved first and its picture is made afterward. If the picture fails, the words and the unlock are safe, and the creature appears on a later visit. BW-06 in `tests/browser/worlds.spec.ts` holds the picture back and keeps typing. Restoring an essay from [Trash](../decisions/0040-trash.md) brings back the same creature.
+
+### Can a client component check for a browser feature while it renders?
+
+Not if the answer changes the markup. The server renders without the feature, so hydration keeps the server's attributes while the browser's answer says otherwise. During the [focused layout](../decisions/0058-focused-layout.md) work the tooltip took the popover path, called `showPopover` on an element without a `popover` attribute and crashed every page. Read the answer with `useSyncExternalStore` and a server snapshot of `false`, as `src/ui/tooltip.tsx` and `src/ui/menu.tsx` do, so hydration matches and the browser's value follows. The full browser suite caught the crash, because every page showed the error screen.
+
+### How should a feature call a service outside the app?
+
+From the server, never the page, and only when the reader asks. [Open Library search](../decisions/0059-open-library-search.md) is the pattern. `app.network` names the addresses, so a test profile reaches nothing unless a test points it at a 127.0.0.1 stand-in. Each request follows redirects by hand against an exact host list, counts decoded bytes against a limit and parses the reply with a schema before anything reaches the page. Pictures go through `cleanImage` and reach the page as `blob:` addresses, so the content security policy stays the same. Check the setting again after any wait for a turn, because the reader can turn the feature off meanwhile. A review found that gap. Count how often the feature was turned off too, so a reply that started before is dropped even when it is on again. See LIB-21 to LIB-27 in `tests/unit/book-search.test.ts`.
 
 ### Can I switch between the installed app and my development build?
 
-The [planned Windows launcher](../decisions/0038-browser-launcher.md) opens Essaynauts in your default browser. Closing the tab leaves the installed server running. Use **Open Essaynauts** to return or **Quit Essaynauts** to stop it from the tray.
+Yes. The installed app opens in [its own window](../decisions/0057-desktop-window.md), and the checkout opens in your browser. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two windows using the same installed server still show one build. To compare different builds, check the development profile label.
 
-Yes. The [Phase 1 profile decision](../decisions/0039-development-profiles.md) gives the checkout a separate database and session. Two tabs using the same installed server still show one build. To compare different builds, check the development profile label.
+### Can I get my library back after losing a device?
+
+Only from a backup you kept somewhere else. Settings can download the whole library as one file or save one each day to a folder you choose. A restore replaces the library on the device and keeps the replaced one beside it. The file is not encrypted, so anyone who has it can read it. [Decision 0060](../decisions/0060-backup-and-restore.md) explains the limits, and `tests/unit/backup.test.ts` interrupts a restore at each step. The writing export is for reading elsewhere and cannot be restored.
+
+### Can I run Essaynauts on macOS or Linux?
+
+Only from the source, in your browser. Follow the [development guide](../development.md#start-the-application). It uses a development library, because only the installed Windows app opens the personal one. CI runs the application checks on Linux. Nobody has recorded a run on macOS. [Decision 0057](../decisions/0057-desktop-window.md) explains why only Windows has an installer.
 
 ### Can I try a change on a copy of my library?
 
-The [planned clone workflow](../development.md#reproduce-an-issue-with-your-library) gives you a private snapshot alongside your ordinary development library. For example, rename a book in the snapshot and reopen the installed app. The original title should remain. New personal edits reach development only when you explicitly clone again. Keep snapshots private and use synthetic profiles for tests and demos. [LOCAL-03 through LOCAL-05](../test-suites/01-private-writing.md) are planned checks. Revisit this answer if profile ownership or refresh behavior changes.
+The [clone workflow](../development.md#reproduce-an-issue-with-your-library) gives you a private snapshot alongside your ordinary development library. For example, rename a book in the snapshot and reopen the installed app. The original title should remain. New personal edits reach development only when you explicitly clone again. Keep snapshots private and use synthetic profiles for tests and demos. `tests/unit/profiles.test.ts` and `tests/unit/snapshot.test.ts` check this with synthetic libraries. Revisit this answer if profile ownership or refresh behavior changes.
 
 ### Can I personalize a reviewer without sharing the name?
 

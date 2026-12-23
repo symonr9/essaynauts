@@ -15,6 +15,9 @@
 # production
 /build
 
+# The thesaurus made by scripts/words.mjs
+/words/
+
 # misc
 .DS_Store
 *.pem
@@ -64,3 +67,14 @@ auth.json
 
 # Local crew preferences
 /.agents/local/
+
+# Build output and local evidence
+/.next-test/
+/dist/
+/test-results/
+/playwright-report/
+*.sqlite
+*.sqlite-*
+
+# npm creates this beside the project when its cache setting lost its separators
+/*npm-cache/

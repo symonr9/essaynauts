@@ -1,0 +1,704 @@
+import { z } from "zod";
+import { CLOUD, drawWonder, GLOW, GROUND, LAND, LANDMARK, landmark, MARK, SEA, WONDERS } from "./landmarks";
+import {
+  type BookDetails,
+  type Change,
+  CHANGES,
+  type Climate,
+  CLIMATES,
+  CUE_PLACES,
+  isPlain,
+  MOTIF_KEYS,
+  type MotifKey,
+  motifOf,
+  readCues,
+  readPlot,
+  TERRAINS,
+} from "./motifs";
+import { drawTier, random, type Tier, TIERS } from "./random";
+import { Canvas, type Raster } from "./raster";
+import { BALANCED, lean, tint, type Tuning } from "./tuning";
+
+export const GLOBE = 80;
+export const SHELLS = ["round", "wide", "lobes", "broken", "stepped", "tilted"] as const;
+const NATURAL_SHELLS = ["round", "wide"] as const;
+const STRANGE_SHELLS = ["lobes", "broken", "stepped", "tilted"] as const;
+const COMMON = ["mist", "peaks", "lakes", "dust"] as const;
+const RARE = ["ring", "twin", "hollow", "stripes"] as const;
+export const FEATURES = [...COMMON, ...RARE, ...WONDERS] as const;
+
+/** How rare a world is always follows from what is special about it. */
+export const tierOfFeature = (feature: PlanetRecipe["feature"]): Tier =>
+  COMMON.some((one) => one === feature)
+    ? "common"
+    : RARE.some((one) => one === feature)
+      ? "rare"
+      : "mythical";
+
+/** Everything a world looks like. Saved once, so a better generator never changes a world that exists. */
+export const planetRecipe = z.strictObject({
+  v: z.literal(1),
+  motif: z.enum(MOTIF_KEYS),
+  /** The word that shaped the world. Without one, the world is imagined. */
+  cue: z.strictObject({ word: z.string().max(60), from: z.enum(CUE_PLACES) }).nullable(),
+  /** A second place or object from the book, far off. Worlds made before this, or with only one cue, have none. */
+  far: z
+    .strictObject({ motif: z.enum(MOTIF_KEYS), word: z.string().max(60), from: z.enum(CUE_PLACES) })
+    .optional(),
+  /** More places and objects from the book, small and near. Worlds made before this have none. */
+  echoes: z
+    .array(z.strictObject({ motif: z.enum(MOTIF_KEYS), word: z.string().max(60), from: z.enum(CUE_PLACES) }))
+    .max(4)
+    .optional(),
+  /** Who shaped it, when the reader changed it. Left out for a world made from its book alone. */
+  by: z.enum(["chance", "reader"]).optional(),
+  /** How vivid its colors are. Left out at the middle, which is how every earlier world looks. */
+  color: z.int().min(0).max(100).optional(),
+  shell: z.enum(SHELLS),
+  terrain: z.enum(TERRAINS),
+  climate: z.enum(CLIMATES),
+  change: z.enum(CHANGES),
+  feature: z.enum(FEATURES),
+  tier: z.enum(TIERS),
+  /** Where the landmark stands, and which way it faces. */
+  lean: z.int().min(-6).max(6),
+  mirrored: z.boolean(),
+  grain: z.string().max(40),
+});
+export type PlanetRecipe = z.infer<typeof planetRecipe>;
+
+/** 0 when added, 1 once started, 2 once finished. */
+export type Stage = 0 | 1 | 2;
+
+function shuffle<T>(seed: string, items: T[]): T[] {
+  const choose = random(seed, "cues");
+  return items
+    .map((item) => ({ item, at: choose.next() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
+}
+
+/** Put another landmark in a world. One the book already gave keeps its word and trades places. */
+export function withLandmark(recipe: PlanetRecipe, motif: MotifKey): PlanetRecipe {
+  if (recipe.motif === motif) return recipe;
+  const { cue, far, echoes = [], ...rest } = recipe;
+  const known = [...(far ? [far] : []), ...echoes];
+  const found = known.find((one) => one.motif === motif);
+  // The old landmark takes the place of the one that came forward, so nothing from the book is lost.
+  const swap = (one: NonNullable<typeof far>) =>
+    one === found && cue ? { motif: recipe.motif, ...cue } : one;
+  const moved = known.filter((one) => one !== found || cue).map(swap);
+  const [next, ...others] = moved;
+  return {
+    ...rest,
+    by: "reader",
+    motif,
+    cue: found ? { word: found.word, from: found.from } : null,
+    ...(next && { far: next }),
+    ...(others.length && { echoes: others }),
+  };
+}
+
+export const SHELL_LABEL: Record<PlanetRecipe["shell"], string> = {
+  round: "Round",
+  wide: "Wide",
+  lobes: "Lobed",
+  broken: "Broken",
+  stepped: "Stepped",
+  tilted: "Tilted",
+};
+export const TERRAIN_LABEL: Record<PlanetRecipe["terrain"], string> = {
+  atolls: "Islands",
+  continent: "One continent",
+  belts: "Belts of land",
+  terraces: "Terraces",
+  split: "Split by a rift",
+  cap: "Polar caps",
+};
+
+interface Wishes {
+  /** Already stands in this world because the reader chose it. */
+  avoid?: MotifKey | null;
+  /** Let any word from the book come first, so another try can look different. */
+  shuffled?: boolean;
+}
+
+export function makePlanet(
+  seed: string,
+  details: BookDetails,
+  tuning: Tuning = BALANCED,
+  { avoid = null, shuffled = false }: Wishes = {},
+): PlanetRecipe {
+  const cues = readCues(details).filter((cue) => cue.motif !== avoid);
+  const [cue, far, ...more] = shuffled ? shuffle(seed, cues) : cues;
+  const { fantasy, color, detail, planetLuck } = tuning;
+  const taste = random(seed, "taste");
+  const echoes = more
+    .filter(({ word }) => !isPlain(word))
+    .slice(0, detail)
+    .map(({ motif, word, from }) => ({ motif, word: word.slice(0, 60), from }));
+  // The book sets the weather, the land and what changes. Where it says nothing, the landmark suggests them.
+  const plot = readPlot(details);
+  const key = cue?.motif ?? random(seed, "motif").pick(MOTIF_KEYS.filter((one) => one !== avoid));
+  const motif = motifOf(key);
+  const tier = drawTier(seed, planetLuck);
+  const features = { common: COMMON, rare: RARE, mythical: WONDERS }[tier];
+  const place = random(seed, "place");
+  return {
+    v: 1,
+    motif: key,
+    cue: cue ? { word: cue.word.slice(0, 60), from: cue.from } : null,
+    ...(far && { far: { motif: far.motif, word: far.word.slice(0, 60), from: far.from } }),
+    ...(echoes.length && { echoes }),
+    ...(color !== 50 && { color }),
+    shell: lean(
+      taste,
+      fantasy,
+      random(seed, "shell").pick<(typeof SHELLS)[number]>(SHELLS),
+      NATURAL_SHELLS,
+      STRANGE_SHELLS,
+    ),
+    terrain: plot.terrain ?? random(seed, "terrain").pick(motif.terrains),
+    // A dreamlike sky need not match the weather in the book.
+    climate: lean(
+      taste,
+      fantasy > 50 ? 50 + (fantasy - 50) * 0.4 : 50,
+      plot.climate ?? random(seed, "climate").pick<Climate>(motif.climates),
+      [],
+      CLIMATES,
+    ),
+    change: plot.change ?? random(seed, "change").pick(motif.changes),
+    feature: random(seed, "feature").pick<(typeof FEATURES)[number]>(features),
+    tier,
+    lean: place.int(-6, 6),
+    mirrored: place.chance(0.5),
+    grain: random(seed, "grain")
+      .int(0, 2 ** 31)
+      .toString(36),
+  };
+}
+
+type Triple = [string, string, string];
+const COLORS: Record<
+  Climate,
+  { sea: Triple; land: Triple; mark: Triple; glow: [string, string]; cloud: string; sky: Triple }
+> = {
+  lagoon: {
+    sea: ["#2f8f9d", "#1f6478", "#74c9c4"],
+    land: ["#c9b27a", "#96804f", "#ead9a8"],
+    mark: ["#64748f", "#45536d", "#93a3bf"],
+    glow: ["#ffd98a", "#d99a4e"],
+    cloud: "#e9f7f4",
+    sky: ["#173a52", "#24607a", "#5fa9ad"],
+  },
+  dusk: {
+    sea: ["#5b4a94", "#3c3069", "#8f7cc9"],
+    land: ["#b2749a", "#7d4c74", "#dca3bd"],
+    mark: ["#7d6fb3", "#54488a", "#a99bdb"],
+    glow: ["#ffcf7a", "#d18b46"],
+    cloud: "#f1e4f5",
+    sky: ["#1f1a3d", "#43336e", "#8a5688"],
+  },
+  ember: {
+    sea: ["#7a3340", "#50212e", "#b15a55"],
+    land: ["#c9794a", "#8f4d32", "#eeaa70"],
+    mark: ["#8a5f6c", "#5e3f4b", "#b98d99"],
+    glow: ["#ffe08a", "#e8913f"],
+    cloud: "#f6e1cf",
+    sky: ["#2c1622", "#6b2c35", "#c2663f"],
+  },
+  moss: {
+    sea: ["#356b63", "#234a48", "#68a48b"],
+    land: ["#7fa657", "#557a3d", "#b4cf7c"],
+    mark: ["#8a6b54", "#614835", "#b8957a"],
+    glow: ["#f4a6a0", "#c46c70"],
+    cloud: "#eef4de",
+    sky: ["#17302f", "#2f5e52", "#8bae78"],
+  },
+  frost: {
+    sea: ["#4a7ab3", "#31568a", "#86b5dd"],
+    land: ["#c2d8e6", "#8fabc2", "#eef7fb"],
+    mark: ["#55638f", "#3a4569", "#8b9ac4"],
+    glow: ["#ffd5e0", "#d492ae"],
+    cloud: "#ffffff",
+    sky: ["#1c2b4a", "#3a5c8c", "#9dc0d8"],
+  },
+  dune: {
+    sea: ["#5f8a8b", "#416466", "#98bdb3"],
+    land: ["#dba765", "#a97640", "#f3cf93"],
+    mark: ["#a5624a", "#73432f", "#cf8f6c"],
+    glow: ["#8fe3d0", "#4fa796"],
+    cloud: "#fbf1dd",
+    sky: ["#3d2a3a", "#8d5a4b", "#e0a56c"],
+  },
+  storm: {
+    sea: ["#3d5570", "#283a51", "#6d8aa6"],
+    land: ["#7d8f86", "#566660", "#adbdb0"],
+    mark: ["#b9c2cf", "#848fa1", "#e3e8ee"],
+    glow: ["#f7e07a", "#c9a53f"],
+    cloud: "#d5dde6",
+    sky: ["#161d2b", "#2f3f55", "#66798c"],
+  },
+  rose: {
+    sea: ["#8a6fb5", "#624c88", "#b9a1dc"],
+    land: ["#eaa3a5", "#b87179", "#fbd0c8"],
+    mark: ["#7d6fa6", "#54497a", "#ada0d0"],
+    glow: ["#fff0a8", "#dbb95c"],
+    cloud: "#fff3f0",
+    sky: ["#3a2a4d", "#80587f", "#e59c9d"],
+  },
+};
+
+const CLIMATE_LABEL: Record<Climate, string> = {
+  lagoon: "Warm and bright",
+  dusk: "Always early evening",
+  ember: "Dry and glowing",
+  moss: "Mild and damp",
+  frost: "Cold and clear",
+  dune: "Hot and wide open",
+  storm: "Windy, with rain on the way",
+  rose: "Soft light, all day",
+};
+export const climateLabel = (climate: Climate): string => CLIMATE_LABEL[climate];
+
+/** Colors in ink order, for globes and scenes alike. */
+export function planetColors({ climate, color = 50 }: Pick<PlanetRecipe, "climate" | "color">): string[] {
+  const { sea, land, mark, glow, cloud, sky } = COLORS[climate];
+  return ["#14121f", ...sea, ...land, ...mark, ...glow, cloud, "#d9d4e6", "#9a93b0", ...sky].map((hex) =>
+    tint(hex, color),
+  );
+}
+
+/** Smooth hills and hollows between 0 and 1 that always come out the same. */
+function field(grain: string, size: number): (x: number, y: number) => number {
+  const points = new Map<string, number>();
+  const at = (x: number, y: number) => {
+    const key = `${x},${y}`;
+    let value = points.get(key);
+    if (value === undefined) points.set(key, (value = random(grain, key).next()));
+    return value;
+  };
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t * t * (3 - 2 * t);
+  return (x, y) => {
+    const [gx, gy] = [x / size, y / size];
+    const [left, top] = [Math.floor(gx), Math.floor(gy)];
+    return mix(
+      mix(at(left, top), at(left + 1, top), gx - left),
+      mix(at(left, top + 1), at(left + 1, top + 1), gx - left),
+      gy - top,
+    );
+  };
+}
+
+const CX = 40;
+const CY = 47;
+
+/** Copy a landmark, facing either way. It can be half size for something far off, or a whole number of times larger. */
+export function placeLandmark(
+  art: Canvas,
+  recipe: Pick<PlanetRecipe, "motif" | "mirrored">,
+  x: number,
+  ground: number,
+  by = 1,
+) {
+  const source = landmark(recipe.motif);
+  for (let row = 0; row < LANDMARK * by; row++) {
+    for (let column = 0; column < LANDMARK * by; column++) {
+      const from = Math.floor(column / by);
+      const ink = source.at(recipe.mirrored ? LANDMARK - 1 - from : from, Math.floor(row / by));
+      if (ink) art.put(x - (LANDMARK * by) / 2 + column, ground - LANDMARK * by + 1 + row, ink);
+    }
+  }
+}
+
+const ECHO_SPOTS = [
+  [-9, 9],
+  [9, 13],
+  [-1, 17],
+  [14, 3],
+] as const;
+
+/** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
+export function drawGlobe(
+  recipe: PlanetRecipe,
+  stage: Stage,
+  moons = 0,
+  influence: MotifKey | null = null,
+): Raster {
+  const art = new Canvas(GLOBE, GLOBE);
+  const shell = art.mask();
+  if (recipe.shell === "wide") shell.ellipse(CX, CY, 26, 19);
+  else if (recipe.shell === "lobes") shell.ellipse(CX - 9, CY + 2, 17, 17).ellipse(CX + 10, CY, 16, 19);
+  else if (recipe.shell === "stepped") {
+    shell
+      .rect(CX - 14, CY - 21, CX + 14, CY + 21)
+      .rect(CX - 19, CY - 15, CX + 19, CY + 15)
+      .rect(CX - 23, CY - 8, CX + 23, CY + 8);
+  } else if (recipe.shell === "tilted") {
+    shell.fill(8, 20, 72, 76, (x, y) => {
+      const [dx, dy] = [(x - CX) * 0.94 + (y - CY) * 0.34, (y - CY) * 0.94 - (x - CX) * 0.34];
+      return (dx / 26) ** 2 + (dy / 19) ** 2 <= 1;
+    });
+  } else shell.ellipse(CX, CY, 22, 22);
+  if (recipe.shell === "broken")
+    shell.polygon(
+      [
+        [CX + 11, CY - 2],
+        [CX + 30, CY + 4],
+        [CX + 18, CY + 20],
+      ],
+      0,
+    );
+
+  const [broad, fine] = [field(`${recipe.grain}a`, 11), field(`${recipe.grain}b`, 5)];
+  const land = art.mask();
+  land.fill(0, 0, GLOBE - 1, GLOBE - 1, (x, y) => {
+    if (!shell.has(x, y)) return false;
+    const [a, b] = [broad(x, y), fine(x, y)];
+    if (recipe.terrain === "atolls") return b > 0.62;
+    if (recipe.terrain === "continent")
+      return a * 0.8 + b * 0.2 + (1 - Math.hypot(x - CX, y - CY + 8) / 26) * 0.35 > 0.6;
+    if (recipe.terrain === "belts") return Math.sin((y + a * 12) * 0.62) > 0.1;
+    if (recipe.terrain === "terraces") return Math.floor((y + a * 10) / 5) % 2 === 0 && b > 0.2;
+    if (recipe.terrain === "split") return Math.abs(x - CX - (a - 0.5) * 18 + (y - CY) * 0.3) > 6;
+    return y < CY - 8 + a * 10 || y > CY + 12 - b * 8;
+  });
+  art.part(shell, SEA);
+  art.flat(land, LAND.land);
+  // Coasts, then the side that faces away from the light.
+  for (let y = 0; y < GLOBE; y++) {
+    for (let x = 0; x < GLOBE; x++) {
+      if (!shell.has(x, y)) continue;
+      const isLand = land.has(x, y);
+      const dark = ((x - CX + 5) / 23) ** 2 + ((y - CY + 5) / 21) ** 2 > 1;
+      if (dark) art.put(x, y, isLand ? LAND.landShade : LAND.seaShade);
+      else if (isLand && !land.has(x, y - 1)) art.put(x, y, LAND.landLight);
+      else if (!isLand && fine(x + 40, y) > 0.8) art.put(x, y, LAND.seaLight);
+    }
+  }
+  const spot = CX + recipe.lean;
+  let top = 0;
+  while (top < CY && !shell.has(spot, top)) top++;
+  const ground = top + 4;
+
+  // Smaller things from the book stand on the face. What reading earned and what is remarkable go in front of them.
+  const drawEchoes = () => {
+    for (const [at, { motif }] of (recipe.echoes ?? []).entries()) {
+      const [dx, dy] = ECHO_SPOTS[at]!;
+      placeLandmark(art, { motif, mirrored: at % 2 === 1 }, CX + (recipe.lean > 0 ? -dx : dx), CY + dy, 0.5);
+    }
+  };
+  // Ice covers everything below it, so anything remarkable is drawn on top of it.
+  if (recipe.change !== "thaw") {
+    drawEchoes();
+    drawFeature(art, recipe, shell);
+  }
+  drawChange(art, recipe.change, stage, spot, ground, shell);
+  if (recipe.change === "thaw") {
+    drawEchoes();
+    drawFeature(art, recipe, shell);
+  }
+  if (influence) {
+    const side = CX + (recipe.lean > 0 ? 18 : -18);
+    let edge = 0;
+    while (edge < CY && !shell.has(side, edge)) edge++;
+    placeLandmark(art, { motif: influence, mirrored: false }, side, edge + 2, 0.5);
+  }
+  if (recipe.far) {
+    const side = CX + (recipe.lean > 0 ? -18 : 18);
+    let edge = 0;
+    while (edge < CY && !shell.has(side, edge)) edge++;
+    placeLandmark(art, { motif: recipe.far.motif, mirrored: true }, side, edge + 2, 0.5);
+  }
+  placeLandmark(art, recipe, spot, ground);
+  for (let moon = 0; moon < Math.min(6, moons); moon++) {
+    const angle = 2.5 + moon * 0.62 + (moon > 2 ? 1 : 0);
+    art.part(art.mask().ellipse(CX + Math.cos(angle) * 34, CY - 4 + Math.sin(angle) * 33, 2, 2), [
+      LAND.moon,
+      LAND.moonShade,
+      LAND.moon,
+    ]);
+  }
+  return art;
+}
+
+function drawFeature(art: Canvas, { feature, lean }: PlanetRecipe, shell: ReturnType<Canvas["mask"]>) {
+  // Keep clear of the landmark.
+  const side = lean > 0 ? -1 : 1;
+  const on = (mask: ReturnType<Canvas["mask"]>) => {
+    for (let at = 0; at < mask.on.length; at++) if (!shell.on[at]) mask.on[at] = 0;
+    return mask;
+  };
+  if (feature === "mist") {
+    art.flat(
+      on(
+        art
+          .mask()
+          .ellipse(CX - 8, CY + 4, 13, 1.4)
+          .ellipse(CX + 9, CY + 9, 11, 1.4),
+      ),
+      LAND.cloud,
+    );
+  } else if (feature === "peaks") {
+    for (const [dx, high] of [
+      [15, 8],
+      [19, 6],
+      [22, 4],
+    ] as const) {
+      const x = CX + side * dx;
+      let y = 0;
+      while (y < CY && !shell.has(x, y)) y++;
+      art.part(
+        art.mask().polygon([
+          [x - 3, y + 3],
+          [x, y - high],
+          [x + 3, y + 3],
+        ]),
+        GROUND,
+      );
+    }
+  } else if (feature === "lakes") {
+    for (const [dx, dy] of [
+      [-12, 4],
+      [-3, 10],
+      [8, 5],
+      [13, 12],
+      [-9, 15],
+    ] as const) {
+      art.flat(on(art.mask().ellipse(CX + dx, CY + dy, 2.6, 1.4)), LAND.seaLight);
+    }
+  } else if (feature === "dust") {
+    for (let dot = 0; dot < 9; dot++) {
+      const angle = -0.3 - dot * 0.13;
+      art.put(CX + side * Math.cos(angle) * 29, CY + Math.sin(angle) * 29, dot % 3 ? LAND.glow : LAND.cloud);
+    }
+  } else if (feature === "ring") {
+    for (let isle = 0; isle < 13; isle++) {
+      const along = (isle / 12) * 2 - 1;
+      const [x, y] = [CX + along * 36, CY + 5 + Math.sqrt(1 - along * along) * 8];
+      art.part(art.mask().ellipse(x, y, isle % 3 ? 1.4 : 2.4, 1), GROUND);
+    }
+  } else if (feature === "twin") {
+    const [x, y] = [CX + side * 28, CY - 13];
+    art.part(art.mask().line(CX + side * 16, CY - 8, x, y, 2), MARK);
+    art.part(art.mask().ellipse(x, y, 6, 6), GROUND);
+    art.flat(art.mask().ellipse(x - 1, y + 1, 3, 1.4), LAND.seaLight);
+  } else if (feature === "hollow") {
+    art.part(art.mask().ellipse(CX + side * 4, CY + 8, 10, 6), MARK);
+    art.flat(art.mask().ellipse(CX + side * 4, CY + 8, 8, 4.4), LAND.outline);
+    art.part(art.mask().ellipse(CX + side * 4, CY + 8, 2.4, 2.4), GLOW, null);
+  } else if (feature === "stripes") {
+    for (const drop of [1, 7, 13]) {
+      const band = on(
+        art.mask().curve([CX - 30, CY + drop], [CX, CY + drop + 8], [CX + 30, CY + drop], 2, 2),
+      );
+      art.flat(band, LAND.glow);
+    }
+  } else {
+    drawWonder(art, feature, CX + side * 20, CY - 8);
+  }
+}
+
+/** Show what reading has changed so far. The last step reaches the rim, where the smallest view can see it. */
+function drawChange(
+  art: Canvas,
+  change: Change,
+  stage: Stage,
+  x: number,
+  ground: number,
+  shell: ReturnType<Canvas["mask"]>,
+) {
+  const on = (mask: ReturnType<Canvas["mask"]>) => {
+    for (let at = 0; at < mask.on.length; at++) if (!shell.on[at]) mask.on[at] = 0;
+    return mask;
+  };
+  if (change === "bridge") {
+    const far = [
+      [CX - 18, CY + 8],
+      [CX + 18, CY + 8],
+    ] as const;
+    for (const [at, [left, y]] of far.entries()) {
+      const whole = stage === 2 || (stage === 1 && at === 0);
+      const end = whole ? ([x, ground] as const) : ([left + (x - left) * 0.35, y - 4] as const);
+      art.part(art.mask().curve([left, y], [left, ground + 4], end, 2, 2), MARK);
+    }
+    if (stage === 2) art.part(art.mask().ellipse(CX, CY + 10, 6, 2), GLOW);
+  } else if (change === "lights") {
+    const spots = [
+      [-12, 2],
+      [-7, 8],
+      [3, 6],
+      [9, 1],
+      [12, 9],
+      [-2, 13],
+      [-14, 10],
+      [6, 14],
+      [0, 1],
+      [15, 4],
+      [-9, 16],
+      [10, 17],
+    ] as const;
+    for (const [dx, dy] of spots.slice(0, [1, 5, 12][stage])) {
+      art.flat(on(art.mask().rect(CX + dx, CY + dy, CX + dx + 1, CY + dy + 1)), LAND.glow);
+    }
+    if (stage === 2) {
+      for (const side of [-1, 1])
+        art.part(art.mask().line(x + side * 9, ground - 14, x + side * 20, ground - 20, 1, 3), GLOW, null);
+    }
+  } else if (change === "bloom") {
+    const beds = [
+      [-11, 4],
+      [8, 8],
+      [-3, 12],
+      [13, 1],
+      [-14, 11],
+      [4, 17],
+    ] as const;
+    for (const [dx, dy] of beds.slice(0, [1, 3, 6][stage])) {
+      art.part(on(art.mask().ellipse(CX + dx, CY + dy, 3.6, 2)), GLOW, null);
+    }
+    if (stage === 2) {
+      for (const angle of [-0.4, -0.75, -2.4, -2.75]) {
+        art.part(art.mask().ellipse(CX + Math.cos(angle) * 24, CY + Math.sin(angle) * 22, 3, 3), GLOW);
+      }
+    }
+  } else if (change === "thaw") {
+    const line = [CY - 3, CY + 7, CY + 16][stage]!;
+    art.flat(
+      on(art.mask().fill(0, line, 79, 79, (px, y) => y > line + Math.sin(px * 0.7) * 1.5)),
+      LAND.cloud,
+    );
+    if (stage > 0) art.part(on(art.mask().ellipse(CX - 4, line - 5, stage * 5, 2)), SEA, null);
+    if (stage === 2) art.part(on(art.mask().ellipse(CX + 9, CY + 2, 5, 3)), GLOW, null);
+  } else {
+    const path = [8, 16, 28][stage]!;
+    art.part(
+      on(art.mask().curve([x, ground], [CX + 12, ground + path * 0.5], [CX - 4, ground + path], 2, 4)),
+      [LAND.seaLight, LAND.sea, LAND.cloud],
+      null,
+    );
+    art.flat(
+      on(art.mask().curve([x, ground], [CX + 12, ground + path * 0.5], [CX - 4, ground + path], 1, 1)),
+      LAND.seaLight,
+    );
+    if (stage === 2) {
+      art.part(on(art.mask().ellipse(CX - 5, CY + 15, 13, 4)), [LAND.seaLight, LAND.sea, LAND.cloud], null);
+      art.part(art.mask().line(CX - 8, CY + 20, CX - 10, CY + 31, 3, 2), CLOUD);
+    }
+  }
+}
+
+export const MOON_PAGES = 250;
+/** One moon for every 250 pages, rounded up, and six at most. A book with no page count has none. */
+export const moonsFor = (pages: number | null | undefined): number =>
+  pages ? Math.min(6, Math.ceil(pages / MOON_PAGES)) : 0;
+
+const CHANGE_TEXT: Record<Change, readonly [string, string, string]> = {
+  bridge: [
+    "Two spurs of rock reach toward it and stop short.",
+    "One spur has reached it. The other is still missing a span.",
+    "The spurs meet, and the crossing holds in any weather.",
+  ],
+  lights: [
+    "A single lamp burns where you can just see it.",
+    "More lamps are lit, each within sight of the next.",
+    "Every lamp is lit, and two long beams sweep the sky.",
+  ],
+  bloom: [
+    "One patch of ground is in flower.",
+    "The flowers have spread along the low ground.",
+    "The flowers have climbed over the edge and crown the whole rim.",
+  ],
+  thaw: [
+    "Ice covers everything below it.",
+    "The ice has drawn back and left open water.",
+    "Only the far south is still frozen, and the new shore is warm.",
+  ],
+  flood: [
+    "A thin stream starts beside it and sinks into the ground.",
+    "The stream has found its way to the lowlands.",
+    "The stream fills a wide lake and falls over the edge of the world.",
+  ],
+};
+const FEATURE_TEXT: Record<(typeof FEATURES)[number], string> = {
+  mist: "Two bands of mist never quite meet.",
+  peaks: "Three sharp peaks stand in order of height.",
+  lakes: "Small lakes lie scattered like dropped coins.",
+  dust: "An arc of bright dust hangs above one shoulder.",
+  ring: "What looks like a ring is a chain of small islands, each with its own weather.",
+  twin: "A second, smaller world is moored to it by a causeway.",
+  hollow: "The middle is hollow, and something in there is lit.",
+  stripes: "Bright roads circle it without ever crossing.",
+  uprain: "Rain leaves the ground here and goes home to the clouds.",
+  hour: "A slice of some other afternoon hangs above the horizon, with its own small sun.",
+  door: "A door stands open on the rim. The horizon inside it belongs to somewhere else.",
+  night: "Part of it keeps the night, even at noon. The stars in there are its own.",
+  grove: "Trees arrive all at once here, the newest always the smallest.",
+  arc: "A path of light bends over open air and comes down where it began.",
+};
+const FROM: Record<(typeof CUE_PLACES)[number], string> = {
+  description: "the description",
+  research: "the research",
+  tags: "its tags",
+  genre: "its genre",
+  quotes: "your saved Quotes",
+  series: "its series",
+  contents: "its contents",
+  title: "the title",
+};
+
+const upper = (text: string) => text[0]!.toUpperCase() + text.slice(1);
+
+export interface PlanetText {
+  landscape: string;
+  change: string;
+  feature: string;
+  why: string;
+  /** What the reader's own choice added. */
+  influence: string | null;
+}
+
+type Cued = NonNullable<PlanetRecipe["cue"]>;
+export const listed = (items: string[]) =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? "");
+/** Name the words that shaped a world and where the reader can find them. */
+function source(cues: Cued[]): string {
+  const places = CUE_PLACES.flatMap((from) => {
+    const words = cues.filter((cue) => cue.from === from).map(({ word }) => `“${word}”`);
+    return words.length ? [`${listed(words)} in ${FROM[from]}`] : [];
+  });
+  return `the ${cues.length > 1 ? "words" : "word"} ${listed(places)}`;
+}
+
+/** Say what the picture shows, and how much of it came from the book. */
+export function describePlanet(
+  recipe: PlanetRecipe,
+  stage: Stage,
+  influence: MotifKey | null = null,
+): PlanetText {
+  const { place, landmark: name } = motifOf(recipe.motif);
+  const { cue, far, echoes = [] } = recipe;
+  const nearby = echoes.length
+    ? ` Closer in: ${listed(echoes.map(({ motif }) => motifOf(motif).landmark))}.`
+    : "";
+  const beyond = far ? `, with ${motifOf(far.motif).landmark} far off` : "";
+  return {
+    landscape: `${upper(name)} ${name.startsWith("three ") ? "rise" : "rises"} over ${place}${beyond}.${nearby}`,
+    change: CHANGE_TEXT[recipe.change][stage],
+    feature: FEATURE_TEXT[recipe.feature],
+    why: [
+      recipe.by === "reader" && "Shaped by you.",
+      cue
+        ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes])}.`
+        : recipe.by === "chance"
+          ? "Imagined by chance, apart from the book."
+          : !recipe.by &&
+            "Imagined freely, because nothing in the book’s details named a place or an object.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+    influence: influence
+      ? `${upper(motifOf(influence).landmark)} stands in the distance, because something like it stayed with you.`
+      : null,
+  };
+}

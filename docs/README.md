@@ -1,12 +1,12 @@
 # Essaynauts documentation
 
-For an overview of the planned reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
+For an overview of the reading and writing experience, start with the [project introduction](../README.md). The [roadmap](roadmap.md) separates the first editor milestone from later work on the library, prompts, Book Worlds, and sync.
 
 See [Windows startup and shutdown](architecture.md#windows-startup-and-shutdown), [the local stack decision](decisions/0037-local-nextjs-sqlite.md) and [how local storage works](wiki/local-saves.md). See the [development profiles and snapshot workflow](development.md#development-profiles). Start implementation with the [Phase 1 contract and backlog](phase-1/README.md) and [offline reader journey](phase-1/examples.md).
 
-See [Tiptap and editable Markdown](decisions/0045-tiptap.md), [Phase 2 templates](decisions/0046-essay-templates.md) and [implementation checkpoints](phase-1/README.md#agent-authority).
+See [Tiptap and editable Markdown](decisions/0045-tiptap.md), [essay outlines](decisions/0046-essay-templates.md) and [implementation checkpoints](phase-1/README.md#agent-authority).
 
-See [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md), [generation study](phase-1/generation.md), [pixel renderer evaluation](phase-1/renderer-evaluation.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
+See the [current handoff](phase-1/stage-1h.md), [1G results](phase-1/stage-1g.md), [1F results](phase-1/stage-1f.md), [1E results](phase-1/stage-1e.md), [1D results](phase-1/stage-1d.md), [1C results](phase-1/stage-1c.md), [1B results](phase-1/stage-1b.md), [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md), [generation study](phase-1/generation.md), [pixel renderer evaluation](phase-1/renderer-evaluation.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
 
 See [evolving planets, interacting specimens and rarity](decisions/0044-living-worlds.md), [personal worlds and Fauna unlocks](decisions/0042-personal-worlds.md) and [model-free writing invitations](decisions/0043-writing-invitations.md).
 
@@ -23,6 +23,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |
 | Search and AI | [Data flow and ranking](ai/README.md), [choosing between search, RAG and a wiki](decisions/0025-rag.md), [settings options](ai/preferences.md), [JSON schemas and examples](ai/contracts.md) |
 | Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
+| Local storage, sessions and packaging | [SQLite driver](decisions/0048-sqlite-driver.md), [local session](decisions/0049-local-session.md) and [Windows package](decisions/0050-windows-package.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
 | Assistant setup | [Shared skills](../.agents/skills/THIRD_PARTY.md) and [hooks](development.md#assistant-hooks) |
@@ -30,13 +31,13 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 
 ## Review the first milestone
 
-What happens if a writer closes the editor immediately after seeing **Saved on this device**?
+What happens if a writer closes the editor immediately after seeing **Saved**?
 
 1. Read [how local saves work](architecture.md#save-on-the-device-first). The editor should confirm a save only after the device has stored the draft.
 2. Check the [private writing scenarios](test-suites/01-private-writing.md#first-milestone-smoke-test). **ED-01** follows a draft through offline editing and export. **W-01** checks what survives a restart. **W-02** covers a failed write and the writer’s ability to export unsaved text.
 3. Find those IDs in the [automation plan](test-suites/automation.md#private-writing-and-offline-use). It specifies how to tell the latest edit from an older copy and which results to compare.
 
-These scenarios describe the intended behavior. The application tests still need to be implemented.
+These checks run today. See the [stage 1B results](phase-1/stage-1b.md#state-of-each-task).
 
 ## Explore the design
 
@@ -53,7 +54,7 @@ The [test suite index](test-suites/README.md) lists all ten suites, when each ap
 
 ## Verify the repository
 
-The [development guide](development.md) lists the commands you can run with Git and Python. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [hook tests](../.agents/hooks/test_agent_hooks.py) check the shared assistant hooks. The [CI workflow](../.github/workflows/checks.yml) runs all three groups.
+The [development guide](development.md) explains how to run the application and its checks. The [repository tests](../tests/test_repository.py) check tracked paths, Markdown formatting, local links and headings, and the match between case IDs and automation plans. The [guard tests](../.githooks/test_pre_commit.py) use temporary repositories to check which commits the guard accepts or blocks. The [hook tests](../.agents/hooks/test_agent_hooks.py) check the shared assistant hooks. The [CI workflow](../.github/workflows/checks.yml) runs all three groups.
 
 ## Propose a change
 

@@ -2,7 +2,7 @@
 
 A reader with years of notes should be able to open a draft, keep typing, and export it while a large import runs. Start by testing a single large library. Then add concurrent readers and background work to find where they compete for resources.
 
-**Status** Proposed design and test plan. The application has no measured capacity yet. The figures below include [Phase 1 planning targets](decisions/0016-performance-budgets.md) and additional experiments. They do not set account limits or release requirements.
+**Status** Proposed design and test plan. The application has one measured library on [one development computer](phase-1/stage-1h.md#large-library). The figures below include [Phase 1 planning targets](decisions/0016-performance-budgets.md) and additional experiments. They do not set account limits or release requirements.
 
 ## What grows
 
@@ -77,6 +77,32 @@ Use the typical profile for an initial baseline. Report heavy and stress results
 | Cloud save | Send change to acknowledgment of the matching committed revision | Under 1 s |
 
 Record debounce and queue delays separately, along with elapsed time from the last edit to confirmation or a useful suggestion. Count missing relevant results as misses. Keep cold starts separate from warm runs. See [proposal 0016](decisions/0016-performance-budgets.md).
+
+## Measured library search
+
+Measured once on 2026-12-22 on a laptop with an i7-1165G7 and 16 GB. The library had 12,000 synthetic Notes of 60 words. The numbers that stand for meaning were random, which costs the same to compare as real ones.
+
+| Operation | Samples | Median | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Search by words and meaning | 60 | 66 ms | 78 ms | 1 s |
+| Search right after a save | 20 | 214 ms | 235 ms | 1 s |
+| List what is close to a Note | 20 | 22 ms | 40 ms | none |
+| Index every word for the first time | 1 | 2.5 s | | none |
+| Save a Note during that first index | 59 | 6 ms | 8 ms | 250 ms |
+
+The search rows leave out reading the query itself for meaning. The real model took a median of 17 ms for 8 words and 63 ms for 60, after 0.8 s to start. A library of 12,000 such Notes would need about 13 minutes of reading in the background after the download. Words work during that time. Typing during that reading and memory in the installed app were not measured.
+
+`npm run test:scale` was run again with search in place, on 500 books, 2,000 Quotes and 10,000 essays. A search by words took a median of 20 ms and a p95 of 37 ms. Saves stayed at 8 ms and typing at 16 ms, both p95. Three rows missed their target:
+
+| Operation | Samples | Median | p95 | Target p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Show the library with its worlds | 10 | 416 ms | 1,020 ms | 1,000 ms |
+| Open a draft from the list | 20 | 270 ms | 309 ms | 300 ms |
+| Find essays, 20 requests at once | 20 | 230 ms | 612 ms | 300 ms |
+
+One slow sample decides the first row. The last was missed [before search existed](phase-1/stage-1h.md#large-library) as well.
+
+An earlier version of the index started over after every save. While essays were being added without a pause, it took about nine tenths of the server's time. A catch-up now covers the library as it was when it began, and later changes wait for the next one. SEARCH-01 checks this.
 
 ## How to test a change
 

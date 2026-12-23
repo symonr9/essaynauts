@@ -14,7 +14,7 @@ Commit the five development skills with their [pinned sources and license terms]
 | --- | --- | --- |
 | Session start | Adds a short checklist and reports whether the commit guard is active. Mentions that local crew preferences exist. | Never reads the preferences or changes Git settings. |
 | Before a shell command | Stops a commit or push that skips the guard or runs while it is inactive. | Every other command. |
-| End of a turn | Runs the repository checks when there are uncommitted changes. A failure asks the assistant to continue once. | Clean checkouts and a second attempt. Application tests join after they exist. |
+| End of a turn | Runs the repository checks when there are uncommitted changes. A failure asks the assistant to continue once. | Clean checkouts and a second attempt. Application tests take minutes, so run `npm run verify` yourself before a commit. |
 
 ## Alternatives
 
