@@ -44,6 +44,12 @@ function character(code: number): string {
     return " ";
   }
 }
+/** Replace each "&amp;" and its like once, so text that spells out a tag stays text. */
+export const decode = (text: string): string =>
+  text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,6}));/gi, (whole, dec, hex, name) =>
+    dec || hex ? character(dec ? Number(dec) : parseInt(hex, 16)) : (NAMED[name.toLowerCase()] ?? whole),
+  );
+
 /** Plain paragraphs from a short piece of HTML. The page shows the result as text, never as markup. */
 export function readHtml(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -52,12 +58,8 @@ export function readHtml(value: unknown): string | null {
     .replace(/<(script|style)\b[\s\S]*?(<\/\1\s*>|$)/gi, "")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li)\s*>/gi, "\n\n")
-    .replace(/<\/?[a-z][^<>]*>/gi, "")
-    // Once and last, so text that spells out a tag stays text.
-    .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,6}));/gi, (whole, dec, hex, name) =>
-      dec || hex ? character(dec ? Number(dec) : parseInt(hex, 16)) : (NAMED[name.toLowerCase()] ?? whole),
-    );
-  return readDescription(text);
+    .replace(/<\/?[a-z][^<>]*>/gi, "");
+  return readDescription(decode(text));
 }
 
 /** What a work is about, in plain paragraphs. Open Library keeps Markdown, sources and lists of editions in here. */

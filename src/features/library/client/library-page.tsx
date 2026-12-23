@@ -188,7 +188,7 @@ export function LibraryPage() {
             <p className="empty quiet">
               {filtered
                 ? "Nothing matches. Change the search or filters, or choose Clear filters."
-                : "Books, movies, TV shows and games will appear here. Add one by hand or import a file."}
+                : "Books, movies, TV shows, games and articles will appear here. Add one by hand or import a file."}
             </p>
           )
         }

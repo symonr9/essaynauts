@@ -76,6 +76,10 @@ Yes, if one offers something the other needs, such as shelter or light. The tier
 
 Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays and discoveries as books, with one entry for each TV show. Add one by hand, search TVmaze for shows or Wikidata for movies and games, or import a Letterboxd or IMDb file. No key or account is needed. Covers come from a web search in your own browser, because most posters have no free source. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) give the reasons. [MED-01 to MED-16](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is still open.
 
+### Can I add an article from its link?
+
+Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article gets its planet when you start or finish it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.
+
 ### Must a writing prompt be a question?
 
 No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” The next prompt asks for a different kind of thinking from the last few. [Decision 0055](../decisions/0055-prompts-and-challenges.md) explains the choice and [PRM-04](../test-suites/04-reading-prompts.md) checks it.
@@ -97,6 +101,10 @@ Not if the answer changes the markup. The server renders without the feature, so
 ### How should a feature call a service outside the app?
 
 From the server, never the page, and only when the reader asks. [Open Library search](../decisions/0059-open-library-search.md) is the pattern. `app.network` names the addresses, so a test profile reaches nothing unless a test points it at a 127.0.0.1 stand-in. Each request follows redirects by hand against an exact host list, counts decoded bytes against a limit and parses the reply with a schema before anything reaches the page. Pictures go through `cleanImage` and reach the page as `blob:` addresses, so the content security policy stays the same. Check the setting again after any wait for a turn, because the reader can turn the feature off meanwhile. A review found that gap. Count how often the feature was turned off too, so a reply that started before is dropped even when it is on again. See LIB-21 to LIB-27 in `tests/unit/book-search.test.ts`.
+
+### How can the server open an address a reader typed?
+
+Through `openPublicPage` in `src/server/platform/public-web.ts`, never through `fetch`. Checking a name and then calling `fetch` looks the name up twice, and it can answer with a private address the second time. This function checks every answer and connects to the ones it checked. Follow redirects one at a time through the same function. Limit parsing too. `htmlparser2` slows with the square of the nesting, and 160,000 nested elements held it for over nine seconds, so `article-page.ts` stops at a depth and a time. ART-03 and ART-05 in `tests/unit/articles.test.ts` check both. Use this only when the reader's own link is the point. A known service keeps an exact host list.
 
 ### Can I switch between the installed app and my development build?
 

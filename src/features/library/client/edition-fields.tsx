@@ -62,6 +62,7 @@ const VERSION_FIELDS: Record<Exclude<Medium, "book">, string> = {
   film: "For example Director’s cut.",
   show: "For example the original or a dubbed version.",
   game: "For example PC or Switch.",
+  article: "For example an updated or translated version.",
 };
 const fieldsFor = (medium: Medium): EditionField[] =>
   medium === "book"

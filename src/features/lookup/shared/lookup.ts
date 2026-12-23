@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_ADDRESS } from "@/features/library/shared/address";
 import type { Medium, WorkFacts } from "@/features/library/shared/media";
 
 /** One search result, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
@@ -53,6 +54,27 @@ export interface FoundDetails {
   partial: boolean;
 }
 
+/** What the page of an article says about itself. */
+export interface FoundArticle {
+  title: string;
+  /** The address to keep. The page may name a better one than the link the reader pasted. */
+  url: string;
+  year: number | null;
+  /** Names the picture the page offers, so it can be asked for next. */
+  picture: string | null;
+  details: FoundDetails;
+}
+/** An article already in the library is named without asking its site again. */
+export interface ArticleReply {
+  inLibrary: { id: string; title: string; hidden: boolean } | null;
+  found: FoundArticle | null;
+}
+export const articleInput = z.strictObject({
+  url: z.string().max(MAX_ADDRESS),
+  /** Read the page even though the library has it. */
+  again: z.boolean().default(false),
+});
+
 /** Two rows of six. */
 export const PAGE_RESULTS = 12;
 export const MAX_PAGES = 20;
@@ -92,10 +114,14 @@ const SOURCES: readonly Source[] = [
     link: (id) => `https://www.wikidata.org/wiki/${id}`,
   },
 ];
-export const sourceFor = (kind: Medium): Source => SOURCES.find(({ media }) => media.includes(kind))!;
+/** An article has no source to search. Its own page says what it is. */
+export type Searched = Exclude<Medium, "article">;
+export const isSearched = (kind: Medium): kind is Searched => kind !== "article";
+export const sourceFor = (kind: Searched): Source => SOURCES.find(({ media }) => media.includes(kind))!;
 const sourceWith = (key: string) => SOURCES.find((source) => source.key.test(key));
 /** Whether a result belongs to this medium. */
-export const isKeyFor = (key: string, kind: Medium): boolean => sourceFor(kind).key.test(key);
+export const isKeyFor = (key: string, kind: Medium): boolean =>
+  isSearched(kind) && sourceFor(kind).key.test(key);
 
 export const lookupKey = z
   .string()

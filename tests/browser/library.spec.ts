@@ -472,7 +472,7 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
   await page.getByRole("link", { name: "Open the library" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
   ).toBeVisible();
 });
 
@@ -491,7 +491,7 @@ test("DESK-01: the guided example saves nothing and leads to a real start", asyn
   await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
   await page.getByRole("link", { name: "Add my first work" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
   ).toBeVisible();
   await page.goto(`${server.url}/essays`);
   await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();

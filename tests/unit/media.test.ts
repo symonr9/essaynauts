@@ -168,8 +168,8 @@ describe("MED-06 finding other media", () => {
       ((await ok("GET", `/books?sort=title&${query}`)) as BookPage).books.map((item) => item.title);
     expect(await titles("medium=film")).toEqual(["film one", "film two"]);
     expect(await titles("medium=game&status=reading")).toEqual(["game one"]);
-    expect(await titles("medium=nonsense")).toHaveLength(8);
-    expect(await titles("")).toHaveLength(8);
+    expect(await titles("medium=nonsense")).toHaveLength(MEDIA.length * 2);
+    expect(await titles("")).toHaveLength(MEDIA.length * 2);
   });
 });
 
@@ -231,7 +231,10 @@ describe("wording for each medium", () => {
     for (const medium of MEDIA.filter((one) => one !== "book")) {
       const { status, chapter, page, ...words } = wordsFor(medium);
       const said = [status, chapter, page, words].flatMap((part) => Object.values(part)).join(" ");
-      expect(said).not.toMatch(/\b(book|read|reading|edition|author)\b/i);
+      // An article is read, like a book, and has no editions.
+      expect(said).not.toMatch(
+        medium === "article" ? /\b(book|edition)\b/i : /\b(book|read|reading|edition|author)\b/i,
+      );
       const names = factFields(medium).map(({ name }) => name);
       expect(new Set(names).size).toBe(names.length);
     }

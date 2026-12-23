@@ -357,11 +357,14 @@ describe("WIKI-03 and WIKI-04 dated reflections", () => {
     await link("essay", study.id, "subject", trust.id);
     await link("essay", hidden.id, "subject", trust.id);
     await trash(hidden.id);
+    const article = { title: "The Slow Tide", medium: "article", url: "https://harbor.example/story" };
+    await ok("POST", "/books", article);
     const before = await unpack();
     expect([...before.values()].join()).toContain(marker);
     expect([...before.values()].join()).not.toContain("In the bin");
     const data = JSON.parse(before.get("relationships.json")!);
     expect(data).toMatchObject({ format: "essaynauts-writing", version: 1 });
+    expect(data.books).toContainEqual(expect.objectContaining(article));
     expect(data.links).toEqual([
       [
         { kind: "essay", id: study.id },

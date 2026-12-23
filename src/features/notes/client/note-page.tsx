@@ -9,6 +9,7 @@ import { Reflections, type Start } from "@/features/connections/client/reflectio
 import { type Challenge, challenge } from "@/features/connections/shared/challenges";
 import { asClaim, MAX_CLAIM } from "@/features/connections/shared/connections";
 import { displayTitle } from "@/features/essays/shared/essays";
+import { AddBook } from "@/features/library/client/add-book";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
 import type { Book } from "@/features/library/shared/library";
@@ -103,6 +104,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const highlight = useRef<NonNullable<Start["evidence"]>[number] | null>(null);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [isAdding, setAdding] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,6 +199,14 @@ function Detail({ note, onChange, onReload }: DetailProps) {
                 <span className="address">{note.url}</span>
               )}
             </p>
+          )}
+          {note.kind === "link" && note.url && isWebAddress(note.url) && !note.trashed && (
+            <div>
+              <Button icon="plus" onClick={() => setAdding(true)}>
+                Add as an article
+              </Button>
+              <AddBook open={isAdding} onClose={() => setAdding(false)} link={note.url} />
+            </div>
           )}
           {note.text &&
             (note.kind === "quote" ? (

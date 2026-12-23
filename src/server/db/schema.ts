@@ -71,7 +71,7 @@ export const book = sqliteTable(
     title: text("title").notNull(),
     author: text("author").notNull(),
     /** What the work is. The table keeps the name it had when it held only books. */
-    medium: text("medium", { enum: ["book", "film", "show", "game"] })
+    medium: text("medium", { enum: ["book", "film", "show", "game", "article"] })
       .notNull()
       .default("book"),
     /** Details that only one medium has, as JSON. See src/features/library/shared/media.ts. */
@@ -99,10 +99,12 @@ export const book = sqliteTable(
     preferredEditionId: text("preferred_edition_id"),
     /** The stored picture of the cover, from the image table. */
     coverFile: text("cover_file"),
-    /** Where that picture came from: "uploaded" or "openlibrary:" and its number. Null for older covers. */
+    /** Where that picture came from: "uploaded", "openlibrary:" and its number, or "page" for the picture an article's page names. Null for older covers. */
     coverSource: text("cover_source"),
     /** The Open Library work this book was added from, such as /works/OL59800W. */
     lookupKey: text("lookup_key"),
+    /** The page of an article, as src/features/library/shared/address.ts cleans it. */
+    url: text("url"),
     /** Hidden books leave the library and stay hidden when a file is imported again. */
     hiddenAt: text("hidden_at"),
     createdAt: text("created_at").notNull(),
@@ -114,6 +116,7 @@ export const book = sqliteTable(
     index("book_changed").on(table.ownerId, table.updatedAt),
     index("book_lookup").on(table.ownerId, table.lookupKey),
     index("book_cover").on(table.coverFile),
+    index("book_url").on(table.ownerId, table.url),
   ],
 );
 
@@ -140,7 +143,7 @@ export const edition = sqliteTable(
   (table) => [index("edition_book").on(table.bookId), index("edition_isbn").on(table.ownerId, table.isbn)],
 );
 
-/** One personal world per book. The seed fixes its identity before any art exists. */
+/** One personal world per work. An article gets its own at its first start or finish. The seed fixes its identity before any art exists. */
 export const planet = sqliteTable(
   "planet",
   {

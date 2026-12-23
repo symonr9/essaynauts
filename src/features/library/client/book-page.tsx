@@ -8,7 +8,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteList } from "@/features/notes/client/note-list";
 import { BookWorldView } from "@/features/worlds/client/book-world";
 import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
-import type { NotePage } from "@/features/notes/shared/notes";
+import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
@@ -21,6 +21,7 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
+import { MAX_ADDRESS } from "../shared/address";
 import { factsFrom, factsText, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { BookMenu } from "./book-menu";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
@@ -84,7 +85,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       <BackLink home="/library" />
       <header className="panel stack">
         <div className="row row-between">
-          <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} />
+          <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} whole />
           <BookWorldArt
             bookId={book.id}
             version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown])}
@@ -108,6 +109,13 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             </p>
           </div>
           <div className="row">
+            {book.url && isWebAddress(book.url) && (
+              <a className="button" href={book.url} target="_blank" rel="noopener noreferrer">
+                <Icon name="external" />
+                Open article
+                <span className="visually-hidden"> (opens in a new window)</span>
+              </a>
+            )}
             <Link className="button" data-kind="primary" href={`/notes/new?kind=quote&book=${book.id}`}>
               <Icon name="quote" />
               Save a Quote
@@ -138,7 +146,12 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       <Tabs label={`About this ${words.noun}`} value={view} onChange={setView} options={VIEWS[book.medium]}>
         {view === "notes" && <BookNotes book={book} />}
         {view === "world" && (
-          <BookWorldView bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
+          <>
+            {book.medium === "article" && !book.discoveries.planetRevealed && (
+              <Message>Its world takes shape when you start or finish the article.</Message>
+            )}
+            <BookWorldView bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
+          </>
         )}
         {view === "reading" && <Reading key={book.id} book={book} onSaved={onChange} onReload={onReload} />}
         {view === "details" && (
@@ -345,6 +358,8 @@ function Reading(props: FormProps) {
     const found = ({ discoveries }: Book) => Number(discoveries.started) + Number(discoveries.finished);
     const saved = await save(values, (next) => {
       const gained = found(next) - found(book);
+      const isNewWorld = next.discoveries.planetRevealed && !book.discoveries.planetRevealed;
+      if (isNewWorld) return `This ${wordsFor(next.medium).noun} has a world now.`;
       return gained ? `${gained === 1 ? "A new Flora" : "Two new Flora"} grew in this world.` : "";
     });
     if (saved) draft.clear(value);
@@ -378,6 +393,7 @@ const aboutOf = (book: Book) => ({
   series: book.series ?? "",
   seriesPlace: book.seriesPlace?.toString() ?? "",
   firstYear: book.firstYear?.toString() ?? "",
+  url: book.url ?? "",
 });
 
 const isSameFacts = (one: Record<string, string>, other: Record<string, string>) =>
@@ -391,7 +407,7 @@ function About(props: FormProps) {
   const submit = async () => {
     const seriesPlace = value.series.trim() && value.seriesPlace.trim() ? Number(value.seriesPlace) : null;
     const firstYear = value.firstYear.trim() ? Number(value.firstYear) : null;
-    const { medium, facts, ...rest } = value;
+    const { medium, facts, url, ...rest } = value;
     const sent = {
       ...rest,
       seriesPlace,
@@ -399,6 +415,8 @@ function About(props: FormProps) {
       // Sent only when changed, so details this version cannot read stay as they are.
       ...(isSameFacts(facts, factsText(medium, book.facts)) ? {} : { facts: factsFrom(medium, facts) }),
       ...(medium !== book.medium && { medium }),
+      // Only an article has one. The server lets go of it when the medium changes.
+      ...(medium === "article" && { url }),
     };
     if (await save(sent)) draft.clear(value);
   };
@@ -496,13 +514,35 @@ function About(props: FormProps) {
             />
           )}
         </Field>
+        {value.medium === "article" && (
+          <Field label="Web address">
+            {(control) => (
+              <input
+                {...control}
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={MAX_ADDRESS}
+                value={value.url}
+                onChange={(event) => set({ url: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
         <FactFields
           medium={value.medium}
           value={value.facts}
           onChange={(change) => set((now) => ({ facts: { ...now.facts, ...change } }))}
         />
       </div>
-      <Field label="What it is about" hint="Setting, ideas or images. Its world keeps the shape it has.">
+      <Field
+        label="What it is about"
+        hint={
+          book.discoveries.planetRevealed
+            ? "Setting, ideas or images. Its world keeps the shape it has."
+            : "Setting, ideas or images."
+        }
+      >
         {(control) => (
           <textarea
             {...control}

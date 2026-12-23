@@ -1,6 +1,15 @@
 import { z } from "zod";
 import { isKeyFor, lookupKey } from "@/features/lookup/shared/lookup";
-import { checkFacts, factsInput, medium, type Medium, wordsFor, type WorkFacts } from "./media";
+import { cleanAddress, MAX_ADDRESS } from "./address";
+import {
+  checkFacts,
+  factsInput,
+  isCalendarDate,
+  medium,
+  type Medium,
+  wordsFor,
+  type WorkFacts,
+} from "./media";
 
 export const STATUSES = [
   { value: "unread" },
@@ -20,16 +29,8 @@ export const SORTS = [
 ] as const;
 export type Sort = (typeof SORTS)[number]["value"];
 
-const isDate = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 /** A day as the reader wrote it. It never moves with the time zone. */
-export const calendarDate = z.string().refine((value) => {
-  try {
-    return isDate(value);
-  } catch {
-    return false;
-  }
-}, "Use a real date, such as 2026-02-18.");
+export const calendarDate = z.string().refine(isCalendarDate, "Use a real date, such as 2026-02-18.");
 
 const optional = (max: number) =>
   z
@@ -73,6 +74,18 @@ const firstYear = z.int().min(0).max(9999).nullable();
 const seriesPlace = z.number().min(0).max(999).nullable();
 /** Half stars count, so 3.5 is a rating. No rating is null, never 0. */
 const rating = z.number().min(0.5).max(5).multipleOf(0.5).nullable();
+/** The page of an article. An empty one is no address. */
+const url = z
+  .string()
+  .max(MAX_ADDRESS)
+  .transform((value, context) => {
+    if (!value.trim()) return null;
+    const address = cleanAddress(value);
+    if (address === null)
+      context.addIssue({ code: "custom", message: "Use a web address, such as https://example.com/story." });
+    return address;
+  })
+  .nullable();
 const readCount = z.int().min(0).max(999);
 
 export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
@@ -106,6 +119,8 @@ const bookFields = z.strictObject({
   tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
   /** The search result the reader picked, kept so the work can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
+  /** Where an article is on the web. */
+  url: url.default(null),
 });
 export const bookInput = bookFields
   .refine(({ medium: kind, facts }) => checkFacts(kind, facts) !== null, {
@@ -115,6 +130,10 @@ export const bookInput = bookFields
   .refine(({ medium: kind, lookupKey: key }) => key === null || isKeyFor(key, kind), {
     path: ["lookupKey"],
     message: "That search result is something else.",
+  })
+  .refine(({ medium: kind, url: address }) => address === null || kind === "article", {
+    path: ["url"],
+    message: "Only an article has a web address.",
   });
 
 export const bookChange = z.strictObject({
@@ -133,6 +152,7 @@ export const bookChange = z.strictObject({
   series: optional(200).optional(),
   seriesPlace: seriesPlace.optional(),
   firstYear: firstYear.optional(),
+  url: url.optional(),
   description: optional(5000).optional(),
   reflection: optional(50_000).optional(),
   preferredEditionId: z.string().min(1).max(64).optional(),
@@ -187,6 +207,8 @@ export interface Book extends BookSummary {
   reflection: string | null;
   preferredEditionId: string | null;
   lookupKey: string | null;
+  /** Where an article is on the web. */
+  url: string | null;
   hidden: boolean;
   editions: (Edition & { goodreadsId: string | null })[];
   tags: Tag[];
@@ -209,7 +231,7 @@ export interface DiscoveryPage {
   flora: number;
 }
 
-/** A version of a movie, show or game with nothing recorded has no words, because most works have only one. */
+/** A version of anything but a book with nothing recorded has no words, because most works have only one. */
 export function describeEdition(edition: Edition, kind: Medium): string {
   const parts = [
     edition.binding,

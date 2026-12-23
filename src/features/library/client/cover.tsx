@@ -90,10 +90,12 @@ interface PictureProps {
   size: CoverSize;
   /** What stands in for a missing picture. */
   medium?: Medium;
+  /** Show the picture of an article in its own wide shape, not cut to the shape of a book. */
+  whole?: boolean;
 }
 
 /** A cover or its place. The picture is decorative: the title beside it carries the meaning. */
-function Picture({ name, path, size, medium = "book" }: PictureProps) {
+function Picture({ name, path, size, medium = "book", whole }: PictureProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState<{ name: string; url: string | null } | null>(null);
   useEffect(() => {
@@ -116,7 +118,13 @@ function Picture({ name, path, size, medium = "book" }: PictureProps) {
   }, [name, path]);
   const url = shown && shown.name === name ? shown.url : null;
   return (
-    <span ref={box} className="cover" data-size={size} data-cover={url ? "shown" : "missing"}>
+    <span
+      ref={box}
+      className="cover"
+      data-size={size}
+      data-cover={url ? "shown" : "missing"}
+      data-wide={(whole && medium === "article") || undefined}
+    >
       {url ? (
         // A blob from the local server. next/image would fetch the picture again and skip the session check.
         // eslint-disable-next-line @next/next/no-img-element
@@ -133,12 +141,19 @@ interface BookCoverProps {
   cover: string | null;
   size: CoverSize;
   medium: Medium;
+  whole?: boolean;
 }
 
 /** A work's own cover, if it has one. */
-export function BookCover({ id, cover, size, medium }: BookCoverProps) {
+export function BookCover({ id, cover, size, medium, whole }: BookCoverProps) {
   return (
-    <Picture name={cover && `book:${id}:${cover}`} path={`/books/${id}/cover`} size={size} medium={medium} />
+    <Picture
+      name={cover && `book:${id}:${cover}`}
+      path={`/books/${id}/cover`}
+      size={size}
+      medium={medium}
+      whole={whole}
+    />
   );
 }
 
@@ -190,8 +205,12 @@ export const isCoverType = (file: Blob) => TYPES.includes(file.type);
 export const COVER_TYPE_ERROR = "Choose a PNG, JPEG or WebP picture.";
 
 /** Store a book's cover. The server reports an unreadable picture, so one that cannot be redrawn is sent as it is. */
-export async function saveCover(bookId: string, file: Blob): Promise<{ cover: string }> {
-  return api("PUT", `/books/${bookId}/cover`, await shrink(file).catch(() => file));
+export async function saveCover(bookId: string, file: Blob, fromPage = false): Promise<{ cover: string }> {
+  return api(
+    "PUT",
+    `/books/${bookId}/cover${fromPage ? "?from=page" : ""}`,
+    await shrink(file).catch(() => file),
+  );
 }
 
 interface CoverFieldProps {
@@ -265,12 +284,16 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
       onDragOver={(event) => event.preventDefault()}
       onDrop={drop}
     >
-      <BookCover id={bookId} cover={cover} size="large" medium={subject.medium} />
+      <BookCover id={bookId} cover={cover} size="large" medium={subject.medium} whole />
       <div className="stack-tight">
         <h2 id={`${id}-title`}>Cover</h2>
         <p id={`${id}-hint`} className="small quiet">
-          {cover ? "" : "No cover yet. Its planet is shown until you add one. "}PNG, JPEG or WebP. You can
-          also drop a picture here, or click or tab to this box and paste.
+          {cover
+            ? ""
+            : subject.medium === "article"
+              ? "No cover yet. "
+              : "No cover yet. Its planet is shown until you add one. "}
+          PNG, JPEG or WebP. You can also drop a picture here, or click or tab to this box and paste.
         </p>
         {work && settings.bookSearch && (
           <WorkCovers

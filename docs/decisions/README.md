@@ -72,6 +72,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0066. Grounded answers](0066-grounded-answers.md) | Proposed, in use | How can a model help without inventing evidence? |
 | [0067. Other media](0067-other-media.md) | Proposed | How do movies, TV shows and games fit in a library built for books? |
 | [0068. Media sources and covers](0068-media-sources.md) | Proposed | Where can a paid product get details and covers for free? |
+| [0069. Articles](0069-articles.md) | Proposed | How can a link become part of the library without letting it reach a private network? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

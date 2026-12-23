@@ -42,7 +42,7 @@ Expand the library beyond books so one essay can compare a novel, its film adapt
 
 Start by exploring manual entries and links from one essay to several works. Distinguish films and cuts, TV shows and episodes, podcasts and episodes, and games and versions. Try timestamps, scenes, quests and level names as optional citation locations. Preserve the source of each passage. Design medium-specific prompts, worlds and milestones separately. Keep book milestones intact. Imports from other services, downloads and playback need separate decisions.
 
-[Movies, TV shows and games](other-media/README.md) are built on a branch for phase 2. On 2026-12-22 the maintainer chose the same discovery rules as books and one entry for each TV show, then asked for the whole plan in one pull request. Podcasts and other media have no plan yet.
+[Movies, TV shows and games](other-media/README.md) are built on a branch for phase 2. On 2026-12-22 the maintainer chose the same discovery rules as books and one entry for each TV show, then asked for the whole plan in one pull request. [Articles](decisions/0069-articles.md) are added from their link, on a branch that builds on it. Reading an article inside the app, importing many links at once and podcasts have no plan yet.
 
 ## Later possibilities
 

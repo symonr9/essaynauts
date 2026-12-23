@@ -56,7 +56,16 @@
       block-size: 100%;
       object-fit: cover;
     }
+    /* The picture of an article is wide. Its own page shows all of it, and lists crop it like any cover. */
+    &[data-wide] {
+      aspect-ratio: 16 / 9;
+      max-inline-size: 100%;
+      & > img {
+        object-fit: contain;
+      }
+    }
     & > .icon {
+      max-block-size: 60%;
       inline-size: 40%;
       block-size: auto;
     }

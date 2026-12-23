@@ -5,6 +5,7 @@ import { route } from "@/server/http/api";
 import type { App } from "@/server/platform/app";
 import { type Settings, settingsChange, type SettingsChange } from "../shared/settings";
 import { readTuning } from "@/features/worlds/shared/tuning";
+import { forgetArticles } from "@/features/lookup/server/article";
 import { forgetLookups } from "@/features/lookup/server/open-library";
 
 type Row = typeof readerSettings.$inferSelect;
@@ -90,7 +91,10 @@ export const settingsRoutes = [
   route("PATCH /settings", { input: settingsChange }, async ({ app, input }) => {
     const settings = await changeSettings(app, input);
     // Nothing fetched while search was on is served after it is turned off.
-    if (!settings.bookSearch) forgetLookups(app);
+    if (!settings.bookSearch) {
+      forgetLookups(app);
+      forgetArticles(app);
+    }
     return settings;
   }),
 ];

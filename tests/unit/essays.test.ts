@@ -279,6 +279,12 @@ describe("FILE-01 to FILE-03 images", () => {
     expect((await upload(png().subarray(0, 60))).status).toBe(415);
     expect((await upload(Buffer.from("<svg/>"))).status).toBe(415);
     expect((await upload(png(8001))).status).toBe(415);
+    // A second size after the first.
+    const small = png();
+    const header = png(8001).subarray(8, 33);
+    expect((await upload(Buffer.concat([small.subarray(0, 33), header, small.subarray(33)]))).status).toBe(
+      415,
+    );
     expect((await upload(Buffer.alloc(10 * 1024 * 1024 + 1))).status).toBe(413);
     expect(fs.readdirSync(app.profile.assets)).toHaveLength(1);
 

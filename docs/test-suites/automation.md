@@ -103,6 +103,14 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | MED-14 | Jest and Playwright. Use synthetic files with the confirmed columns. | Assert ratings, dates, counts, tags, distinct works and an empty second proposal. |
 | MED-15 | Jest. Use synthetic IMDb files with the reported columns, and one row for each odd case. | Assert converted ratings, medium, skipped count, an empty watched date, a valid row beside a broken one and a second preview without changes. |
 | MED-16 | Jest and Playwright. Seed one work of each medium with a Quote and capture model requests with a stub. | Assert offered prompt keys, labels, the request fields and moons for each medium. |
+| ART-01 | Jest. Post valid and hostile addresses through the real routes. | Assert the stored address and facts, a 400 for each refusal and an empty address after the medium changes. |
+| ART-02 | Jest and Playwright. Move one article through every status. | Count one planet and two milestones, and compare the series slots. |
+| ART-03 | Jest. Pass synthetic pages to the page reader. | Compare exact fields, and bound the time for hostile pages. |
+| ART-04 | Jest with a stand-in opener. Playwright with a 127.0.0.1 server. | Assert the addresses asked for, error codes, kept words, a 404 for an unoffered picture and no address in audit rows. |
+| ART-05 | Jest. Give the resolver public and private answers and open written-out addresses. | Assert a refusal before any connection, and the exact request headers of an allowed one. |
+| ART-06 | Jest. | Compare the cleaned address and the set of equal ones. |
+| ART-07 | Playwright with a stand-in page. | Assert the popup's address and a null `window.opener`. |
+| ART-08 | Playwright. | Assert the filled address, the new article and the remaining Note. |
 
 ## Writing sidebar and word tools
 

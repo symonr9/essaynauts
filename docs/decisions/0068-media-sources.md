@@ -15,7 +15,7 @@ Details have open sources. Covers mostly do not, because posters and game art ar
 3. **One lookup, several providers.** Share the network limits, redirect checks and picture cleaning of book search. Each provider adds its own hosts, limits and field mapping.
 4. **Let readers bring covers from the web.** This is the main way to get a cover for every medium, and it needs no API. **Search the web** opens the reader's search engine in its own window. **Paste cover** saves a copied picture. Upload, drop and keyboard paste also work. The same picker appears when adding a work and on its details page.
 5. **Offer more covers for books.** The picker also shows several Open Library covers. Other media have no source the app may offer. Leave out TVmaze posters unless it agrees that readers may save copies.
-6. **No address box and no relay.** The server never fetches an address a reader types and never passes a search page through itself.
+6. **No address box and no relay.** The server never fetches an address a reader types and never passes a search page through itself. [Decision 0069](0069-articles.md) makes one exception, for the page of an article and the picture it names.
 7. **Covers stay private.** They do not appear in public essays.
 
 [Search and covers](../other-media/search-and-covers.md) describes the screens, the providers and the Windows app.

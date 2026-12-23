@@ -183,6 +183,32 @@ describe("BW-07 and BW-08 creatures", () => {
     expect(await ok("GET", `/journal/${id}`)).toEqual(before);
   });
 
+  it("lives in a work that has a world when an unread article is among them", async () => {
+    const one = await addBook("One");
+    const article = await addBook("Two", { medium: "article" });
+    for (let at = 0; at < 10; at++) await unlock([one.id, article.id]);
+    const essay = await unlock([article.id]);
+    const alone = app.db.select().from(creature).where(eq(creature.essayId, essay)).get()!.id;
+    await settleAll();
+    const homes = app.db.select().from(specimen).where(eq(specimen.kind, "fauna")).all();
+    expect(homes).toHaveLength(11);
+    for (const { id, bookId } of homes) expect(bookId).toBe(id === alone ? article.id : one.id);
+  });
+
+  it("leaves the world of a book that is not its home undesigned", async () => {
+    const books = [(await addBook("One")).id, (await addBook("Two")).id];
+    app.db.update(planet).set({ recipe: null, revealedAt: null }).run();
+    await unlock(books);
+    await settleAll();
+    const home = app.db.select().from(specimen).get()!.bookId;
+    const other = app.db
+      .select()
+      .from(planet)
+      .all()
+      .find(({ bookId }) => bookId !== home)!;
+    expect(other.recipe).toBeNull();
+  });
+
   it("remembers the books of the moment it was unlocked, not the ones chosen later", async () => {
     const [one, two] = [await addBook("The Sea"), await addBook("The Forest")];
     const { id } = await ok("POST", "/essays", { books: [one.id] });
@@ -660,7 +686,7 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     }
     expect((await library()).total).toBe(0);
     expect((await journal()).total).toBe(0);
-    app.db.update(planet).set({ recipe: null }).run();
+    app.db.update(planet).set({ recipe: null, revealedAt: null }).run();
     expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
     expect(app.db.select().from(planet).get()!.recipe).toBeNull();
     expect(

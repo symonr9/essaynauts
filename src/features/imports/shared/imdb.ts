@@ -37,7 +37,13 @@ const KINDS: Record<string, Medium> = {
   tvminiseries: "show",
   videogame: "game",
 };
-const SHELF: Record<Medium, string> = { book: "Books", film: "Movies", show: "TV shows", game: "Games" };
+const SHELF: Record<Medium, string> = {
+  book: "Books",
+  film: "Movies",
+  show: "TV shows",
+  game: "Games",
+  article: "Articles",
+};
 
 /** Read ratings, or a list, exported from IMDb. A rated title counts as finished. */
 export function readImdb(rows: CsvRow[]): ParsedRow[] {
