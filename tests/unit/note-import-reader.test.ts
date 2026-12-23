@@ -512,3 +512,14 @@ describe("NF-07 what a heading sets", () => {
     ]);
   });
 });
+
+describe("NF-07 a heading between two dash lines", () => {
+  it("is not taken for a comment in a header", () => {
+    expect(
+      readFile("My reading notes\n---\n# Book: Dune\npage: 4\n---\nPaul is tested.").notes,
+    ).toMatchObject([{ work: null }, { work: { name: "Dune" }, page: "4" }]);
+  });
+  it("leaves comments in a real header alone", () => {
+    expect(readFile("---\n# mine\nbook: Dune\n---\nOne.").notes).toMatchObject([{ work: { name: "Dune" } }]);
+  });
+});

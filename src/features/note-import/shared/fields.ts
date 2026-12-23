@@ -167,6 +167,8 @@ export function readFenced(lines: string[], at: number, needsKnown: boolean): Gr
       const isHeader = needsKnown ? entries.some((entry) => entry.id) : entries.length > 0;
       return isHeader ? { entries, next: index + 1 } : null;
     }
+    // Below a title, two dash lines can be rules around a heading. Only a real header has comments.
+    if (needsKnown && /^ {0,3}#{1,6}[ \t]/.test(line)) return null;
     if (!line.trim() || COMMENT.test(line)) continue;
     const last = entries.at(-1);
     const entry = /^\s/.test(line) ? null : readLine(line, false);

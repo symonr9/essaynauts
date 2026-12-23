@@ -123,6 +123,11 @@ function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: Preview
     setView({ ...view, ...next });
   };
   const query = queryOf(view);
+  const shown = `${review.generation} ${query}`;
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    shownRef.current = shown;
+  });
   const select = async (key: string | null) => {
     try {
       const more = key === null ? "" : `&key=${encodeURIComponent(key)}`;
@@ -130,6 +135,8 @@ function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: Preview
         "GET",
         `/note-imports/${review.id}/positions?${query}${more}`,
       );
+      // Another list is on screen by now, and these places are not in it.
+      if (shownRef.current !== shown) return;
       setSelected((before) => new Set(key === null ? positions : [...before, ...positions]));
     } catch (reason) {
       await fail(reason);

@@ -153,7 +153,7 @@ In stage 2, **Remember these choices** keeps field names, heading levels and bot
 
 ## Importing again
 
-The app remembers a fingerprint of each imported Note, and how each file was read. Notes of a few words with no work, such as “Loved it.”, count only in the same file.
+The app remembers a fingerprint of each imported Note, and how each file was read. Notes of a few words with no work, such as “Loved it.”, count only in the same file. All pasted text counts as one file.
 
 | The file’s Note | Result |
 | --- | --- |

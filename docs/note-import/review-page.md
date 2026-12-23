@@ -86,7 +86,7 @@ Ways to select:
 Rules:
 
 1. A change applies to all the selected Notes or to none. If one cannot take it, say which and why, and offer to change the rest. A Note without an address cannot become a Link, for example.
-2. The selection stays after a change that keeps its Notes in the list, so several can follow. It clears when the Notes leave the list, when the filter, search or grouping changes, and after any other change to the import.
+2. The selection stays after a change that keeps its Notes in the list, so several can follow. It clears after a change that can move Notes out of the list, when the filter, search or grouping changes, and after any other change to the import.
 3. **Undo last change** reverses one step, whether it touched one Note or a thousand.
 4. A change made by hand wins over the settings in **How this was read**. If a new setting would split or join a Note the reader changed, ask first and name how many would be reset.
 5. **Work** answers the question for those Notes only. An answer at the top covers every Note that names that work, except ones set by hand.

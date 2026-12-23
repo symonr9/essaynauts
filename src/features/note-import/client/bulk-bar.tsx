@@ -55,7 +55,7 @@ export function BulkBar({
   const change = async (next: Change, done: (count: string) => string, others?: number) => {
     const rows = [...selected];
     onChange(
-      filter === "choice" ||
+      (filter === "choice" && next.set !== "tags") ||
         ["out", "comment", "reset"].includes(next.set) ||
         (isSearched && next.set === "tags"),
     );

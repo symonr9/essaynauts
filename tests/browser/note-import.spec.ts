@@ -326,3 +326,25 @@ test("NF-13: losing unsaved text and losing saved edits are two questions", asyn
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("button", { name: "Open: Saved words." })).toBeVisible();
 });
+
+test("NF-13: a late Select all does not select in another list", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await paste(page, "One.\n\n> Two.");
+  let answer = () => {};
+  const waited = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/positions?**", async (route) => {
+    await waited;
+    await route.continue();
+  });
+  await page
+    .getByRole("button", { name: /^Select all/ })
+    .first()
+    .click();
+  await page.getByRole("tab", { name: /^Left out/ }).click();
+  const reply = page.waitForResponse(/positions/);
+  answer();
+  await (await reply).finished();
+  await page.getByRole("tab", { name: /^Ready/ }).click();
+  await expect(page.locator("[data-row] input").first()).not.toBeChecked();
+  await expect(page.getByText("None selected")).toBeVisible();
+});
