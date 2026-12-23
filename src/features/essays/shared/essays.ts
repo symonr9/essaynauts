@@ -8,7 +8,7 @@ import { type EssayDocument, isEssayDocument } from "./document";
 import type { Outline } from "./outlines";
 
 export const ESSAY_TYPES = [
-  { value: "review", label: "Book review", example: "What stayed with me after rereading a novel?" },
+  { value: "review", label: "Review", example: "What stayed with me after rereading a novel?" },
   { value: "character", label: "Character study", example: "How do two characters respond to betrayal?" },
   {
     value: "analysis",

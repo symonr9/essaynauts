@@ -41,7 +41,7 @@ export const own = (app: App, id: string) => and(eq(book.id, id), eq(book.ownerI
 
 export function findBook(app: App, db: Db, id: string): Row {
   const row = db.select().from(book).where(own(app, id)).get();
-  if (!row) throw notFound("book");
+  if (!row) throw notFound("work");
   return row;
 }
 

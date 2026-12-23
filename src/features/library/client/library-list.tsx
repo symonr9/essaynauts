@@ -100,7 +100,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
             {view === "list" && (
               <p className="small">{residents ? count(residents, "resident") : "No residents yet"}</p>
             )}
-            {view === "cards" && world && <Details world={world} />}
+            {view === "cards" && world && <Details world={world} isBook={medium === "book"} />}
           </li>
         );
       })}
@@ -108,7 +108,13 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
   );
 }
 
-function Details({ world: { recipe, stage, moons, residents, previews } }: { world: World }) {
+interface DetailsProps {
+  world: World;
+  /** Moons count the pages of a book, so nothing else mentions them. */
+  isBook: boolean;
+}
+
+function Details({ world: { recipe, stage, moons, residents, previews }, isBook }: DetailsProps) {
   return (
     <>
       {recipe && (
@@ -117,8 +123,12 @@ function Details({ world: { recipe, stage, moons, residents, previews } }: { wor
         </p>
       )}
       <p className="small quiet">
-        {moons ? count(moons, "moon") : "No moons"} ·{" "}
-        {residents ? count(residents, "resident") : "No residents yet"}
+        {[
+          isBook && (moons ? count(moons, "moon") : "No moons"),
+          residents ? count(residents, "resident") : "No residents yet",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       {previews.length > 0 && (
         <p className="row sky">

@@ -39,7 +39,7 @@ async function keepCover(app: App, bookId: string, picture: CleanImage, source: 
         .set({ coverFile: fileName, coverSource: source, updatedAt: app.timestamp() })
         .where(own(app, bookId))
         .run().changes;
-      if (!changed) throw notFound("book");
+      if (!changed) throw notFound("work");
       app.audit(tx, `book.cover_${source === "uploaded" ? source : "from_open_library"}`, bookId);
     },
     (tx, fileName) => {
@@ -65,7 +65,7 @@ export const uploadCover = (app: App, bookId: string, bytes: Buffer) =>
 
 export async function coverFromOpenLibrary(app: App, bookId: string, coverId: number) {
   // Check the book first, so a missing one never costs a request.
-  if (!app.db.select({ id: book.id }).from(book).where(own(app, bookId)).get()) throw notFound("book");
+  if (!app.db.select({ id: book.id }).from(book).where(own(app, bookId)).get()) throw notFound("work");
   return keepCover(app, bookId, await lookupCover(app, coverId), `openlibrary:${coverId}`);
 }
 
@@ -76,7 +76,7 @@ export async function removeCover(app: App, bookId: string) {
       .set({ coverFile: null, coverSource: null, updatedAt: app.timestamp() })
       .where(own(app, bookId))
       .run().changes;
-    if (!changed) throw notFound("book");
+    if (!changed) throw notFound("work");
     app.audit(tx, "book.cover_removed", bookId);
   });
   await removeUnusedImages(app).catch(() => {});

@@ -87,7 +87,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         }
       />
       <BackupNotice />
-      <Loaded resource={resource} what="works">
+      <Loaded resource={resource} what="your library">
         {(summary) => <Summary summary={summary} onAddBook={() => setAdding(true)} />}
       </Loaded>
       <AddBook open={adding} onClose={() => setAdding(false)} />
@@ -154,7 +154,7 @@ function Summary({ summary, onAddBook }: { summary: HomeSummary; onAddBook: () =
   );
 }
 
-/** The number leads, so the item reads as one phrase such as "3 books". */
+/** The number leads, so the item reads as one phrase such as "3 Notes". */
 function Count({ total, noun }: { total: number; noun: string }) {
   return (
     <>

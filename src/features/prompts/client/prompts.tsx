@@ -271,7 +271,7 @@ export function NewPrompt() {
                   Random work
                 </Button>
               )}
-              <Button icon="book" onClick={() => setPicking(true)}>
+              <Button icon="library" onClick={() => setPicking(true)}>
                 {about ? "Change work" : "Choose a work"}
               </Button>
             </div>

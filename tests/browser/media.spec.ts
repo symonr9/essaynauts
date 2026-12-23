@@ -116,11 +116,13 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await expect(dialog.getByText("Cover added. It is saved when you add the movie.")).toBeAttached();
   await dialog.getByLabel("Status", { exact: true }).selectOption({ label: "Watched" });
+  await dialog.getByLabel("Finished on").fill("2026-01-02");
   await dialog.getByRole("button", { name: "Add movie", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Harbor Light" })).toBeVisible();
   await expect(page.locator("header img")).toHaveCount(1);
   await expect(page.getByText("Movie · A. Vale · 1997")).toBeVisible();
+  await expect(page.getByText("Watched 2026-01-02")).toBeVisible();
   await page.getByRole("tab", { name: "Movie details" }).click();
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("109");
   await page.getByRole("tab", { name: "World" }).click();
@@ -129,6 +131,9 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await expect(page.getByText(/moon/i)).toHaveCount(0);
 
   await page.goto(`${server.url}/library`);
+  await page.getByRole("button", { name: "Relaxed cards" }).click();
+  await expect(page.getByText(/resident/).first()).toBeVisible();
+  await expect(page.getByText(/moon/i)).toHaveCount(0);
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Show", { exact: true }).selectOption("game");
   await page.getByRole("button", { name: "Apply filters" }).click();
@@ -245,6 +250,11 @@ test("MED-09: a book here already can take another of its covers", async ({ serv
   await first.click();
   await expect(first).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("header img")).toHaveCount(1);
+  // With search off, nothing offers to ask Open Library.
+  await call(page, "PATCH", "/settings", { bookSearch: false });
+  await page.reload();
+  await expect(area.getByRole("button", { name: "Upload cover" })).toBeVisible();
+  await expect(area.getByRole("button", { name: "Covers from Open Library" })).toHaveCount(0);
 });
 
 test("MED-14: a Letterboxd file is previewed as movies and brought in", async ({ server, page }) => {

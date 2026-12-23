@@ -16,7 +16,7 @@ import {
 const ICONS: Record<Found["root"]["kind"], IconName> = {
   note: "quote",
   essay: "essay",
-  book: "book",
+  book: "library",
   reflection: "challenge",
 };
 

@@ -19,8 +19,8 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
 | Highlight | A sentence or phrase selected within a saved passage. It keeps a link to the surrounding text. |
-| Note | A Thought, Quote, Anecdote or Link. A Note can belong to several book lists while retaining its original source. |
-| Prompt | A writing invitation, such as a question or a short exercise. A prompt can refer to several books. |
+| Note | A Thought, Quote, Anecdote or Link. A Note can belong to several works while retaining its original source. |
+| Prompt | A writing invitation, such as a question or a short exercise. A prompt can refer to several works. |
 | Citation | A reference from an essay to a source, including the original edition and location when known. |
 
 Changing the preferred edition of a book leaves existing citations tied to the edition used by the writer. See [LIB-02](test-suites/02-library-and-imports.md#books-quotes-and-tags).
@@ -29,7 +29,7 @@ Changing the preferred edition of a book leaves existing citations tied to the e
 
 | Term | Meaning |
 | --- | --- |
-| Essay | A piece of writing, optionally a Book review, Character study, Literary analysis, Exploratory essay or Personal essay. |
+| Essay | A piece of writing, optionally a Review, Character study, Literary analysis, Exploratory essay or Personal essay. |
 | Mini-essay | An essay with a removable 500-word target. Writing can continue past the target. |
 | Outline | A set of headings an essay can begin from. Hints stay beside the text. |
 | Draft | The initial progress state of an essay. A completed essay also stays editable. See [essay completion](decisions/0035-essay-completion.md). |

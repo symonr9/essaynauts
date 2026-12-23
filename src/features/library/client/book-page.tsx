@@ -104,7 +104,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             <p className="row small">
               <span className="badge">{statusLabel(book.status, book.medium)}</span>
               <Stars rating={book.rating} />
-              {book.finishedOn && <span>Finished {book.finishedOn}</span>}
+              {book.finishedOn && <span>{`${words.status.finished} ${book.finishedOn}`}</span>}
             </p>
           </div>
           <div className="row">

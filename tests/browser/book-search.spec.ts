@@ -392,7 +392,7 @@ test("Says search needs a connection and still adds a book by hand", async ({
   const dialog = await openAdd(page);
   await search(dialog, "left hand of darkness");
   await expect(
-    dialog.getByText("Book search needs a connection. You can still add the book by hand."),
+    dialog.getByText("Library search needs a connection. You can still add the book by hand."),
   ).toBeVisible();
   await dialog.getByLabel("Title (required)").fill("The Harbor Clock");
   await dialog.getByRole("button", { name: "Add book" }).click();

@@ -27,7 +27,7 @@ export const STARTERS: Outline[] = [
       {
         level: 2,
         text: "The passage",
-        hint: "Choose a few lines and cite them. Say where they come in the book and who is speaking.",
+        hint: "Choose a few lines and cite them. Say where they come in the work and who is speaking.",
       },
       {
         level: 2,
@@ -42,8 +42,8 @@ export const STARTERS: Outline[] = [
       { level: 2, text: "Another way to read it", hint: "What would a reader who disagrees notice first?" },
       {
         level: 2,
-        text: "Why it matters to the book",
-        hint: "How does the rest of the book look after this?",
+        text: "Why it matters to the work",
+        hint: "How does the rest of the work look after this?",
       },
     ],
   },
@@ -77,7 +77,7 @@ export const STARTERS: Outline[] = [
       { level: 2, text: "What happened", hint: "Begin with one moment, a place or something someone said." },
       { level: 2, text: "What I thought then", hint: "Write it as you saw it at the time." },
       { level: 2, text: "What I think now", hint: "What do you see that you missed?" },
-      { level: 2, text: "What changed", hint: "A book, a person or time. Say how it moved you." },
+      { level: 2, text: "What changed", hint: "A work, a person or time. Say how it moved you." },
       { level: 2, text: "What I still wonder", hint: "Leave a question open if it is open." },
     ],
   },

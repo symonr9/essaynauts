@@ -296,7 +296,7 @@ export async function savePrompt(app: App, input: z.output<typeof saveInput>) {
           .where(and(eq(book.ownerId, app.ownerId), inArray(book.id, input.books)))
           .all()
       : [];
-    if (books.length !== new Set(input.books).size) throw notFound("book");
+    if (books.length !== new Set(input.books).size) throw notFound("work");
     const quote = usableQuote(app, tx, input.noteId);
     if (input.noteId && !quote) throw new AppError("quote_gone", 409, "That Quote is in Trash or deleted.");
     // Saving the same prompt again, or after a lost reply, keeps the one already there.

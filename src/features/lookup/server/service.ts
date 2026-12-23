@@ -45,7 +45,7 @@ export function problems({ name, noun }: Service) {
       new AppError(
         "lookup_offline",
         503,
-        `${noun === "book" ? "Book search" : name} needs a connection. You can still add the ${noun} by hand.`,
+        `${noun === "book" ? "Library search" : name} needs a connection. You can still add the ${noun} by hand.`,
       ),
     busy: () =>
       new AppError("lookup_busy", 503, `${name} is busy. Try again in a minute, or add the ${noun} by hand.`),

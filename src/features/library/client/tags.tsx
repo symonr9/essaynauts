@@ -282,7 +282,7 @@ export function TagManager() {
       >
         <p>
           {removing?.name} is on {removing?.uses} {removing?.uses === 1 ? "item" : "items"}. Deleting the tag
-          removes it from all of them. The books, Notes and essays stay. This cannot be undone.
+          removes it from all of them. The works, Notes and essays stay. This cannot be undone.
         </p>
       </Confirm>
     </div>

@@ -148,7 +148,7 @@ test("ED-06 and ED-05: each essay keeps its sidebar, type and target", async ({ 
   await expect(page.getByRole("complementary", { name: "Writing sidebar" })).toHaveCount(0);
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   await page.getByRole("button", { name: "Type or outline" }).click();
-  await page.getByRole("radio", { name: /Book review/ }).check();
+  await page.getByRole("radio", { name: /^Review/ }).check();
   await page.getByRole("checkbox", { name: /Mini-essay/ }).check();
   await page.getByRole("button", { name: "Start writing" }).click();
   await page.getByRole("tab", { name: "Properties" }).click();

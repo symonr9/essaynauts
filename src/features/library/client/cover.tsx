@@ -1,6 +1,7 @@
 "use client";
 
 import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from "react";
+import { useSettings } from "@/features/settings/client/settings-context";
 import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Confirm } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -205,6 +206,7 @@ interface CoverFieldProps {
 /** Show, find, paste, drop, upload or remove a cover. Pasting works while this area or a button in it has focus. */
 export function CoverField({ bookId, subject, work, cover, onChange }: CoverFieldProps) {
   const id = useId();
+  const { settings } = useSettings();
   const input = useRef<HTMLInputElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
@@ -270,7 +272,7 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
           {cover ? "" : "No cover yet. Its planet is shown until you add one. "}PNG, JPEG or WebP. You can
           also drop a picture here, or click or tab to this box and paste.
         </p>
-        {work && (
+        {work && settings.bookSearch && (
           <WorkCovers
             work={work}
             chosen={picked}
