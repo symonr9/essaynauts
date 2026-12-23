@@ -1,8 +1,8 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import type { Db } from "@/server/db/library";
-import { fold } from "@/server/db/query";
 import { book, bookTag, edition, importLink, tag } from "@/server/db/schema";
+import { isbnKey, plain, workKey } from "@/features/library/server/work-keys";
 import { tagKey } from "@/features/library/shared/library";
 import type { App } from "@/server/platform/app";
 import { type Medium, wordsFor } from "@/features/library/shared/media";
@@ -26,9 +26,6 @@ type Values = Partial<Record<FieldName, FieldValue>>;
 
 export const readValues = (json: string): Values => JSON.parse(json) as Values;
 
-/** Two records of the same work: equal title and author, whatever the case, accents or spacing. */
-const plain = (words: string) => fold(words).replace(/\s+/g, " ").trim();
-const workKey = (title: string, author: string) => `${plain(title)}|${plain(author)}`;
 /**
  * Anything but a book goes by its title alone here, because files often name no creator. `isSameWork` then looks at the
  * year.
@@ -53,14 +50,6 @@ function isSameWork(
 
 /** More than this many rows or matches for one title is a damaged file, and comparing them all would be slow. */
 const MAX_SAME_WORK = 20;
-
-/** An ISBN-10 and the ISBN-13 made from it name the same edition. */
-export function isbnKey(isbn: string): string {
-  if (isbn.length === 13) return isbn;
-  const digits = `978${isbn.slice(0, 9)}`;
-  const sum = [...digits].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
-  return `${digits}${(10 - (sum % 10)) % 10}`;
-}
 
 /** Everything needed to recognize a book, read once for a whole file or batch. */
 export class LibraryIndex {

@@ -783,3 +783,143 @@ export const essayOutline = sqliteTable("essay_outline", {
   /** A list of headings with their hints, as JSON. */
   sections: text("sections").notNull(),
 });
+
+/**
+ * Notes read from files and waiting for the reader's approval. Nothing in the first four of these tables is a Note yet. What the
+ * files said is removed when the import ends.
+ */
+export const noteImport = sqliteTable(
+  "note_import",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    state: text("state", {
+      enum: ["preview", "applying", "applied", "undone", "cancelled", "expired"],
+    }).notNull(),
+    /** Goes up with every change, so a page that shows an older review cannot approve this one. */
+    generation: integer("generation").notNull(),
+    /** Every heading starts a Note. */
+    headings: integer("headings", { mode: "boolean" }).notNull(),
+    /** Each block of lines that start with ">" is a Quote. */
+    quotes: integer("quotes", { mode: "boolean" }).notNull(),
+    /** What "Undo last change" would reverse. */
+    undo: text("undo"),
+    /** The library changed under some matches while the import ran, so they need the reader again. */
+    recheck: integer("recheck", { mode: "boolean" }).notNull().default(false),
+    /** How the import ended, in numbers. */
+    outcome: text("outcome"),
+    createdAt: text("created_at").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    finishedAt: text("finished_at"),
+  },
+  (table) => [index("note_import_recent").on(table.ownerId, table.createdAt)],
+);
+
+/** One file of an import. Its name and digest stay, to recognize the same file later. */
+export const noteImportFile = sqliteTable(
+  "note_import_file",
+  {
+    batchId: text("batch_id")
+      .notNull()
+      .references(() => noteImport.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+    origin: text("origin", { enum: ["folder", "file", "pasted"] }).notNull(),
+    digest: text("digest").notNull(),
+    problem: text("problem", { enum: ["encoding", "empty", "essay"] }),
+    /** The words of the file, to read them again with other settings. Private. */
+    text: text("text"),
+    /** Fields nobody knows, headings with nothing below them and values that could not be used. Private. */
+    remarks: text("remarks"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.batchId, table.position] }),
+    index("note_import_file_digest").on(table.digest),
+  ],
+);
+
+/** A work that Notes in an import name, with the reader's answer about it. */
+export const noteImportWork = sqliteTable(
+  "note_import_work",
+  {
+    id: text("id").primaryKey(),
+    batchId: text("batch_id")
+      .notNull()
+      .references(() => noteImport.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    /** What the files say about it. */
+    ref: text("ref").notNull(),
+    match: text("match", { enum: ["exact", "title", "several", "none"] }).notNull(),
+    /** Library works it may be. */
+    candidates: text("candidates").notNull(),
+    answer: text("answer", { enum: ["library", "new", "none"] }),
+    bookId: text("book_id").references(() => book.id),
+    /** Whether the work was hidden when the reader saw this. */
+    hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
+    /** This import added the work. */
+    created: integer("created", { mode: "boolean" }).notNull().default(false),
+    /** The answer before the last change. */
+    before: text("before"),
+  },
+  (table) => [uniqueIndex("note_import_work_key").on(table.batchId, table.key)],
+);
+
+/** One Note that a file describes. Its ID becomes the Note's ID, so it can only ever arrive once. */
+export const noteImportRow = sqliteTable(
+  "note_import_row",
+  {
+    id: text("id").primaryKey(),
+    batchId: text("batch_id")
+      .notNull()
+      .references(() => noteImport.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    file: integer("file").notNull(),
+    line: integer("line").notNull(),
+    /** The same as in the draft, to filter and group by. */
+    kind: text("kind", { enum: ["thought", "quote", "anecdote", "link"] }).notNull(),
+    workId: text("work_id"),
+    status: text("status", {
+      enum: ["ready", "choice", "out", "already", "joined", "added"],
+    }).notNull(),
+    out: integer("out", { mode: "boolean" }).notNull(),
+    edited: integer("edited", { mode: "boolean" }).notNull().default(false),
+    /** How it relates to earlier imports, or to an earlier Note in this one. */
+    known: text("known", { enum: ["already", "changed", "twin"] }),
+    earlierId: text("earlier_id"),
+    /** What the file says, what the reader made of it, and the lines it came from. Private. */
+    read: text("read"),
+    draft: text("draft"),
+    original: text("original"),
+    /** What it was before the last change. */
+    before: text("before"),
+    /** Fingerprints of everything the file says, of its words and of its place in the file. */
+    exact: text("exact").notNull(),
+    words: text("words"),
+    place: text("place"),
+  },
+  (table) => [
+    uniqueIndex("note_import_row_position").on(table.batchId, table.position),
+    index("note_import_row_status").on(table.batchId, table.status, table.position),
+  ],
+);
+
+/** Fingerprints of the Notes that came from files. They stay when a Note goes, so it is not offered again. */
+export const noteImportMark = sqliteTable(
+  "note_import_mark",
+  {
+    ownerId: ownerId(),
+    exact: text("exact").notNull(),
+    words: text("words"),
+    place: text("place"),
+    batchId: text("batch_id")
+      .notNull()
+      .references(() => noteImport.id, { onDelete: "cascade" }),
+    noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.ownerId, table.exact] }),
+    index("note_import_mark_note").on(table.noteId),
+    index("note_import_mark_batch").on(table.batchId),
+  ],
+);

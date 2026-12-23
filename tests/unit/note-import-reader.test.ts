@@ -1,0 +1,439 @@
+import {
+  FileProblem,
+  decodeText,
+  type ReadNote,
+  readFile,
+  splitBy,
+} from "@/features/note-import/shared/read";
+
+const EXAMPLE = `---
+book: Dune
+author: Frank Herbert
+tags: [power, ecology]
+---
+
+## Chapter 3
+
+> Fear is the mind-killer.
+page: 12
+note: Compare with the ending.
+
+Paul is tested before he knows what the test is for.
+
+## Book: Emma
+
+She is wrong about everyone, and happily so.
+`;
+const HEADINGS = `---
+book: Dune
+---
+
+## Fear as a test
+
+Paul is tested before he knows what the test is for.
+
+## Water
+
+> A line copied from the book.
+
+Every custom in the desert comes back to water.
+`;
+const texts = (source: string) => readFile(source).notes.map(({ kind, text }) => [kind, text]);
+const only = (source: string): ReadNote => {
+  const { notes } = readFile(source);
+  expect(notes).toHaveLength(1);
+  return notes[0]!;
+};
+const reasonOf = (work: () => unknown) => {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof FileProblem) return error.reason;
+    throw error;
+  }
+  return null;
+};
+
+describe("NF-01 files without fields", () => {
+  it.each([
+    ["Unix line endings", "One thought.\n\nIts second paragraph.\n"],
+    ["Windows line endings", "One thought.\r\n\r\nIts second paragraph.\r\n"],
+    ["a byte order mark", "\uFEFFOne thought.\n\nIts second paragraph."],
+  ])("keeps the words of a file with %s as one Thought", (_, source) => {
+    const note = only(source);
+    expect(note).toMatchObject({
+      kind: "thought",
+      text: "One thought.\n\nIts second paragraph.",
+      work: null,
+      tags: [],
+      line: 1,
+    });
+  });
+
+  it("names what it cannot read", () => {
+    expect(reasonOf(() => decodeText(new Uint8Array([0xc3, 0x28])))).toBe("encoding");
+    expect(reasonOf(() => decodeText(new Uint8Array([0x50, 0x4b, 0, 0])))).toBe("encoding");
+    expect(reasonOf(() => readFile(" \n\n\t\n"))).toBe("empty");
+    expect(reasonOf(() => readFile("---\ntype: Essay\n---\nLong."))).toBe("essay");
+  });
+});
+
+describe("NF-02 fields", () => {
+  it.each([
+    ["between dashes", "---\nbook: Dune\npage: 012\n---\nText."],
+    ["without dashes", "book: Dune\npage: 012\n\nText."],
+    ["after one long dash", "—\nbook: Dune\npage: 012\n—\nText."],
+    ["after mixed dashes", "—-\nBook : Dune\nPAGE: 012\n–––\n\nText."],
+    ["with bold labels", "**Book:** Dune\n**Page**: 012\n\nText."],
+    ["with quotation marks", "---\nbook: \"Dune\"\npage: '012'\n---\nText."],
+    ["as a link to a page", "book: [[Books/Dune|the novel]]\npage: 012\n\nText."],
+    ["without a space", "book:Dune\npage:012\n\nText."],
+    ["right before the text", "book: Dune\npage: 012\nText."],
+  ])("reads them %s", (_, source) => {
+    expect(only(source)).toMatchObject({
+      text: "Text.",
+      page: "012",
+      work: { medium: "book", name: "Dune" },
+    });
+  });
+
+  it.each([
+    ["directly after a title", "Sand\nbook: Dune\n\nText."],
+    ["in dashes after a title", "Sand\n\n—\nbook: Dune\n—\n\nText."],
+    ["after a title that is a heading", "# Sand\nbook: Dune\n\nText."],
+  ])("reads them %s", (_, source) => {
+    expect(only(source)).toMatchObject({ text: "Sand\n\nText.", work: { name: "Dune" } });
+  });
+
+  it("ignores case, spaces, hyphens and underscores in a name", () => {
+    const { notes } = readFile("Director: Someone\nM-O_V I E: Stalker\nTV show: no\n\nText.");
+    // The last work wins, and everything named stays.
+    expect(notes[0]).toMatchObject({ work: { medium: "film", name: "Stalker", author: "Someone" } });
+    expect(notes[0]!.also).toMatchObject([{ medium: "show", name: "no" }]);
+  });
+
+  it.each([
+    ["[power, ecology]", ["power", "ecology"]],
+    ["power, ecology, Power", ["power", "ecology"]],
+    ["\n- power\n- ecology", ["power", "ecology"]],
+    ["\n• #power\n• ecology", ["power", "ecology"]],
+    ['["one, two", three]', ["one, two", "three"]],
+  ])("reads the tags %j", (value, tags) => {
+    expect(only(`book: Dune\ntags: ${value}\n\nText.`).tags).toEqual(tags);
+  });
+
+  it("does not split works at commas", () => {
+    const note = only("also: Eat, Pray, Love\n\nText.");
+    expect(note.also.map(({ name }) => name)).toEqual(["Eat, Pray, Love"]);
+    expect(only("also: [[Dune]], [[Emma]]\n\nText.").also.map(({ name }) => name)).toEqual(["Dune", "Emma"]);
+  });
+
+  it.each([
+    "Remember: milk\nbook club is on Friday",
+    "https://example.com/story is worth it",
+    "12:30 lunch\n\nThen a walk.",
+    "She said: go",
+    "---\nJust a line across the page\n---\nMore",
+  ])("leaves ordinary text alone: %j", (source) => {
+    const { notes, unknown } = readFile(source);
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.text).toBe(source);
+    expect(unknown).toEqual([]);
+  });
+
+  it("lists what it does not know and never fails", () => {
+    const { notes, unknown } = readFile("---\nmood: calm\nowner: someone\nid: 1\nbook: Dune\n---\nText.");
+    expect(unknown).toEqual([
+      { name: "mood", value: "calm" },
+      { name: "owner", value: "someone" },
+      { name: "id", value: "1" },
+    ]);
+    expect(notes).toHaveLength(1);
+    for (const name of ["owner", "id"]) expect(notes[0]).not.toHaveProperty(name);
+  });
+
+  it("refuses values that cannot be used, and says so", () => {
+    const { notes, problems } = readFile(
+      "---\nurl: javascript:alert(1)\ndate: 2026-02-31\nisbn: 12\nyear: soon\ntype: poem\n---\nText.",
+    );
+    expect(notes[0]).toMatchObject({ kind: "thought", url: null, date: null, work: null });
+    expect(problems).toHaveLength(5);
+  });
+
+  it("makes a Link of an address with words or with a comment", () => {
+    expect(only("url: https://example.com/a\n\nWorth keeping.")).toMatchObject({
+      kind: "link",
+      url: "https://example.com/a",
+      text: "Worth keeping.",
+    });
+    expect(only("source: https://example.com/a\nnote: Read later")).toMatchObject({
+      kind: "link",
+      work: null,
+      commentary: "Read later",
+    });
+    expect(texts("## First\nlink: https://example.com/1\n\n## Second\nlink: https://example.com/2")).toEqual([
+      ["link", "First"],
+      ["link", "Second"],
+    ]);
+  });
+
+  it("uses the title as the first line, once", () => {
+    expect(only("---\ntitle: Sand\n---\nText.").text).toBe("Sand\n\nText.");
+    expect(only("---\ntitle: Sand\n---\n# Sand\n\nText.").text).toBe("Sand\n\nText.");
+    expect(only("---\ntitle: Sand\n---\nSand\nText.").text).toBe("Sand\nText.");
+    expect(readFile("---\ntitle: Sand\n---\n# Water\n\nText.").emptyHeadings).toEqual(["Sand"]);
+  });
+
+  it("reads a block of text in a field", () => {
+    const note = only("---\nnote: |\n  First line\n  and more\nbook: Dune\n---\n> Words.");
+    expect(note).toMatchObject({ commentary: "First line and more", work: { name: "Dune" } });
+  });
+});
+
+describe("NF-07 headings and Quotes", () => {
+  it("reads the first example in the plan", () => {
+    const { notes, emptyHeadings } = readFile(EXAMPLE);
+    expect(notes).toMatchObject([
+      {
+        kind: "quote",
+        text: "Fear is the mind-killer.",
+        commentary: "Compare with the ending.",
+        work: { medium: "book", name: "Dune", author: "Frank Herbert" },
+        chapter: "3",
+        page: "12",
+        tags: ["power", "ecology"],
+        original: "> Fear is the mind-killer.\npage: 12\nnote: Compare with the ending.",
+      },
+      {
+        kind: "thought",
+        text: "Paul is tested before he knows what the test is for.",
+        commentary: "",
+        work: { name: "Dune" },
+        chapter: "3",
+        page: "",
+      },
+      {
+        kind: "thought",
+        text: "She is wrong about everyone, and happily so.",
+        work: { name: "Emma", author: "" },
+        chapter: "",
+        tags: ["power", "ecology"],
+      },
+    ]);
+    expect(emptyHeadings).toEqual([]);
+  });
+
+  it("reads the second example in the plan", () => {
+    const { notes } = readFile(HEADINGS);
+    expect(notes.map(({ kind, text, commentary }) => [kind, text, commentary])).toEqual([
+      ["thought", "Fear as a test\n\nPaul is tested before he knows what the test is for.", ""],
+      ["quote", "A line copied from the book.", ""],
+      ["thought", "Water\n\nEvery custom in the desert comes back to water.", ""],
+    ]);
+    expect(notes.every(({ work }) => work?.name === "Dune")).toBe(true);
+  });
+
+  it("starts a Note at any level and keeps every heading", () => {
+    const { notes, emptyHeadings } = readFile(
+      "# One\n\nA\n\n### **Two** ###\n\nB\n\n###### Three\n\n## Four\n\n> Q\n\n## Five",
+    );
+    expect(notes.map(({ text, commentary }) => [text, commentary])).toEqual([
+      ["One\n\nA", ""],
+      ["Two\n\nB", ""],
+      ["Q", "Four"],
+    ]);
+    expect(emptyHeadings).toEqual(["Three", "Five"]);
+  });
+
+  it("does not take a tag or code for a heading or a Quote", () => {
+    const source = "#idea about code\n\n```sh\n# not a heading\n> not a quote\n~~~\n```\n\nDone.";
+    expect(texts(source)).toEqual([["thought", source]]);
+    expect(texts("~~~\n# open to the end\n> of the file")).toHaveLength(1);
+  });
+
+  it("keeps two paragraphs in one Quote, and ends it at an empty line", () => {
+    expect(texts("> One.\n>\n> Two.\n\n>Three.\n> > Nested.\nMine.")).toEqual([
+      ["quote", "One.\n\nTwo."],
+      ["quote", "Three.\n> Nested."],
+      ["thought", "Mine."],
+    ]);
+  });
+
+  it("gives fields under a Quote to that Quote only", () => {
+    const { notes } = readFile(
+      "book: Dune\n\n> One.\nbook: Emma\nspeaker: Emma\ntags: wit\n\n> Two.\n\nMine.",
+    );
+    expect(notes.map(({ work, speaker, tags }) => [work?.name, speaker, tags])).toEqual([
+      ["Emma", "Emma", ["wit"]],
+      ["Dune", "", []],
+      ["Dune", "", []],
+    ]);
+  });
+
+  it("does not take text under a Quote for a field", () => {
+    expect(texts("> One.\nRemember: this matters.")).toEqual([
+      ["quote", "One."],
+      ["thought", "Remember: this matters."],
+    ]);
+  });
+
+  it.each([
+    ["## Chapter IV", { chapter: "IV" }],
+    ["## Chapter 3: The test", { chapter: "3: The test" }],
+    ["### Page: 42", { page: "42" }],
+    ["### Tags: power, sand", { tags: ["power", "sand"] }],
+    ["# Movie: Stalker", { work: { medium: "film", name: "Stalker" } }],
+  ])("sets a field with the heading %s", (heading, expected) => {
+    const note = only(`${heading}\n\nText.`);
+    expect(note).toMatchObject({ text: "Text.", ...expected });
+  });
+
+  it.each(["Chapter I loved most", "Page turners", "Note: buy milk", "Date: at the lake", "Book club"])(
+    "keeps the heading “%s” as the start of a Note",
+    (heading) => {
+      expect(only(`## ${heading}\n\nText.`).text).toBe(`${heading}\n\nText.`);
+    },
+  );
+
+  it("ends the page with its chapter and the place with its work", () => {
+    const { notes } = readFile(
+      "# Book: Dune by Frank Herbert\n## Chapter 3\n### Page: 42\nA\n## Chapter 4\nB\n# Book: Emma\nC",
+    );
+    expect(notes.map(({ work, chapter, page }) => [work?.name, chapter, page])).toEqual([
+      ["Dune by Frank Herbert", "3", "42"],
+      ["Dune by Frank Herbert", "4", ""],
+      ["Emma", "", ""],
+    ]);
+  });
+
+  it("keeps the fields of one pasted note away from the next", () => {
+    const { notes } = readFile(
+      "## First\nbook: Dune\ntags: sand\n\nA\n\n### Inside it\n\nB\n\n## Second\n\nC\n\n## Third\n—\nbook: Emma\n—\nD",
+    );
+    expect(notes.map(({ work, tags }) => [work?.name, tags])).toEqual([
+      ["Dune", ["sand"]],
+      ["Dune", ["sand"]],
+      [undefined, []],
+      ["Emma", []],
+    ]);
+  });
+
+  it("gives a comment above everything to one Note", () => {
+    const { notes } = readFile("---\nnote: From the train\n---\n## Chapter 1\n\n> One.\npage: 3\n\n> Two.");
+    expect(notes.map(({ commentary }) => commentary)).toEqual(["From the train", ""]);
+  });
+
+  it("can leave headings or Quotes in the text", () => {
+    const source = "# One\n\nA\n\n> Q\n\n# Two\n\nB";
+    const kinds = (headings: boolean, quotes: boolean) =>
+      readFile(source, { headings, quotes }).notes.map(({ kind, text }) => [kind, text]);
+    expect(kinds(false, false)).toEqual([["thought", source]]);
+    expect(kinds(true, false)).toEqual([
+      ["thought", "One\n\nA\n\n> Q"],
+      ["thought", "Two\n\nB"],
+    ]);
+    expect(kinds(false, true)).toEqual([
+      ["thought", "# One\n\nA"],
+      ["quote", "Q"],
+      ["thought", "# Two\n\nB"],
+    ]);
+  });
+
+  it.each([
+    ["headings", (index: number) => `## Note ${index}\n\nWords ${index}.\n\n`],
+    ["Quotes", (index: number) => `> Words ${index}.\npage: ${index}\n\n`],
+  ])("reads a long file of %s in one pass", (_, part) => {
+    const read = (length: number) => {
+      const source = Array.from({ length }, (_, index) => part(index)).join("");
+      const began = performance.now();
+      expect(readFile(source).notes).toHaveLength(length);
+      return performance.now() - began;
+    };
+    read(20_000);
+    // Ten times the file takes about ten times as long. Work that grows with its square would take a hundred.
+    expect(read(200_000)).toBeLessThan(40 * Math.max(read(20_000), 5));
+  });
+});
+
+describe("words are never lost or given to the wrong work", () => {
+  it("ends what is written under a field heading with that part", () => {
+    const { notes } = readFile(
+      "## Book: Dune\nauthor: Frank Herbert\ntags: desert\nspeaker: Paul\n\nA\n\n## Fear\n\nB\n\n## Book: Emma\n\nC",
+    );
+    expect(notes.map(({ work, tags, speaker }) => [work?.name, work?.author, tags, speaker])).toEqual([
+      ["Dune", "Frank Herbert", ["desert"], "Paul"],
+      ["Dune", "Frank Herbert", [], ""],
+      ["Emma", "", [], ""],
+    ]);
+  });
+
+  it.each([
+    [
+      "speech after a field",
+      "## Scene\nspeaker: Paul\nJessica: You must go.",
+      "Scene\n\nJessica: You must go.",
+    ],
+    ["a sentence that begins like a date", "Date: the evening we talked", "Date: the evening we talked"],
+    [
+      "a list after a list of tags",
+      "tags: [sand, power]\n- Paul is tested\n- Water",
+      "- Paul is tested\n- Water",
+    ],
+  ])("keeps %s in the Note", (_, source, text) => {
+    expect(only(source).text).toBe(text);
+  });
+
+  it("keeps a sentence under a Quote that begins like a field", () => {
+    const words = `Date: the evening ${"we talked ".repeat(30)}`.trim();
+    expect(texts(`> Q\n${words}`)).toEqual([
+      ["quote", "Q"],
+      ["thought", words],
+    ]);
+  });
+
+  it("still lists a field nobody knows between two known ones, in full", () => {
+    const mood = "calm ".repeat(40).trim();
+    const { notes, unknown } = readFile(`book: Dune\nmood: ${mood}\npage: 3\n\nText.`);
+    expect(notes).toMatchObject([{ text: "Text.", page: "3" }]);
+    expect(unknown).toEqual([{ name: "mood", value: mood }]);
+  });
+
+  it("uses an author without a work as the speaker of a Quote, and mentions it elsewhere", () => {
+    expect(only("> Fear.\nby: Frank Herbert").speaker).toBe("Frank Herbert");
+    expect(only("## By: the river\n\nText.").text).toBe("By: the river\n\nText.");
+    const { problems } = readFile("author: Frank Herbert\n\nText.\n\nMore.");
+    expect(problems).toEqual(["author: Frank Herbert is not used, because no work is named."]);
+  });
+
+  it("keeps every comment and related work", () => {
+    expect(only("---\nnote: From the train\n---\n## Water\nnote: Compare\n\n> Q").commentary).toBe(
+      "Water\n\nFrom the train\n\nCompare",
+    );
+    expect(only("> Q\nnote: one\nnote: two").commentary).toBe("one\ntwo");
+    expect(only("also: Dune\nalso: Emma\n\nText.").also).toHaveLength(2);
+    const { problems } = readFile("url: https://a.test\nurl: https://b.test\n\nText.");
+    expect(problems).toEqual(["url: https://a.test is not used, because a Note has one address."]);
+  });
+
+  it.each([
+    ["## Chapter 2 The Water", "2 The Water"],
+    ["## Chapter Three", "Three"],
+    ["## Chapter twenty-one: Sand", "twenty-one: Sand"],
+  ])("does not leave the chapter before in place at %s", (heading, chapter) => {
+    expect(readFile(`## Chapter 1\n\nA\n\n${heading}\n\nB`).notes[1]).toMatchObject({ chapter, text: "B" });
+  });
+
+  it("does not split an essay whose title is a heading", () => {
+    expect(reasonOf(() => readFile("# My essay\ntype: essay\n\nIntro\n\n## Part\n\nMore"))).toBe("essay");
+  });
+
+  it("does not take inline code for the start of a block", () => {
+    const { notes } = readFile("# Book: Dune\n\n```x = 1```\n\n# Book: Emma\n\nB");
+    expect(notes.map(({ work }) => work?.name)).toEqual(["Dune", "Emma"]);
+  });
+});
+
+it("splits a title from its author at the last “by”", () => {
+  expect(splitBy("Stand by Me by Rob Reiner")).toEqual({ title: "Stand by Me", author: "Rob Reiner" });
+  expect(splitBy("Dune")).toBeNull();
+});

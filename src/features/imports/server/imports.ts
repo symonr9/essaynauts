@@ -1,4 +1,5 @@
 import "server-only";
+import { isbnKey } from "@/features/library/server/work-keys";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
@@ -36,7 +37,6 @@ import {
   additions,
   broughtBy,
   compare,
-  isbnKey,
   LibraryIndex,
   proposeAgain,
   proposeAll,
