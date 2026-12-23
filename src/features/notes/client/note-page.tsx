@@ -14,6 +14,7 @@ import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
 import type { Book } from "@/features/library/shared/library";
 import { BackLink } from "@/ui/back-link";
+import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
@@ -57,8 +58,12 @@ export function NewNotePage() {
   );
   return (
     <>
-      <BackLink home={bookId ? `/library/${bookId}` : "/notes"} />
-      <PageHeader title="New Note" icon={iconFor("/notes")} help="notes" />
+      <PageHeader
+        title="New Note"
+        icon={iconFor("/notes")}
+        help="notes"
+        back={bookId ? `/library/${bookId}` : "/notes"}
+      />
       {bookId ? (
         <Loaded resource={book} what="this work">
           {() => form}
@@ -74,7 +79,7 @@ export function NotePageView({ id }: { id: string }) {
   const resource = useResource<Note>(`/notes/${id}`);
   return (
     <>
-      <BackLink home="/notes" />
+      <PageTop back={<BackLink home="/notes" />} />
       <Loaded resource={resource} what="this Note">
         {(note) => <Detail note={note} onChange={resource.set} onReload={resource.reload} />}
       </Loaded>
@@ -140,6 +145,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         title={kindLabel(note.kind)}
         icon={iconFor("/notes")}
         headingRef={heading}
+        joined
         actions={
           !editing && (
             <>

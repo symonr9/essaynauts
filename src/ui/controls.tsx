@@ -2,6 +2,7 @@
 
 import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import { Icon, type IconName } from "./icon";
+import { InPageTop } from "./page-top";
 
 type Kind = "primary" | "quiet" | "danger";
 
@@ -227,10 +228,13 @@ interface TabsProps<Value extends string> {
   options: { value: Value; label: string; icon?: IconName }[];
   onChange: (value: Value) => void;
   children: ReactNode;
+  /** Keep the row of tabs in the page's sticky top. */
+  inTop?: boolean;
 }
 
 /** Tabs with arrow key movement. The panel belongs to the selected tab. */
-export function Tabs<Value extends string>({ label, value, options, onChange, children }: TabsProps<Value>) {
+export function Tabs<Value extends string>(props: TabsProps<Value>) {
+  const { label, value, options, onChange, children, inTop } = props;
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   // The row scrolls sideways when it is narrow, so the chosen tab always comes into view.
@@ -247,37 +251,40 @@ export function Tabs<Value extends string>({ label, value, options, onChange, ch
     onChange(next.value);
     list.current?.querySelector<HTMLElement>(`[data-value="${next.value}"]`)?.focus();
   };
+  const tabs = (
+    <div
+      className="tabs"
+      role="tablist"
+      aria-label={label}
+      ref={list}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowRight") move(1);
+        else if (event.key === "ArrowLeft") move(-1);
+        else return;
+        event.preventDefault();
+      }}
+    >
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="tab"
+          id={`${id}-${option.value}`}
+          data-value={option.value}
+          aria-selected={option.value === value}
+          aria-controls={`${id}-panel`}
+          tabIndex={option.value === value ? 0 : -1}
+          onClick={() => onChange(option.value)}
+        >
+          {option.icon && <Icon name={option.icon} />}
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className="stack">
-      <div
-        className="tabs"
-        role="tablist"
-        aria-label={label}
-        ref={list}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight") move(1);
-          else if (event.key === "ArrowLeft") move(-1);
-          else return;
-          event.preventDefault();
-        }}
-      >
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            role="tab"
-            id={`${id}-${option.value}`}
-            data-value={option.value}
-            aria-selected={option.value === value}
-            aria-controls={`${id}-panel`}
-            tabIndex={option.value === value ? 0 : -1}
-            onClick={() => onChange(option.value)}
-          >
-            {option.icon && <Icon name={option.icon} />}
-            {option.label}
-          </button>
-        ))}
-      </div>
+      {inTop ? <InPageTop slot="tabs">{tabs}</InPageTop> : tabs}
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${value}`} className="stack">
         {children}
       </div>

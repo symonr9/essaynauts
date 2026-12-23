@@ -41,7 +41,7 @@ export function Pixels({ raster, palette, className, label }: PixelsProps) {
   );
 }
 
-type Size = "small" | "medium" | "large";
+type Size = "tiny" | "small" | "medium" | "large";
 
 interface GlobeProps {
   recipe: PlanetRecipe | null;

@@ -60,6 +60,7 @@ export function AllSubjects() {
         </Button>
       </form>
       <FilterBar
+        inTop
         label="Find subjects"
         keep="subjects"
         active={0}

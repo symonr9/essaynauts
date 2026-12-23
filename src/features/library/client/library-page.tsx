@@ -93,93 +93,97 @@ export function LibraryPage() {
             </Button>
           </>
         }
+        tools={
+          <FilterBar
+            label="Find in your library"
+            keep="library"
+            active={active}
+            onSubmit={() => setShown(filters)}
+            onClear={
+              filtered
+                ? () => {
+                    const cleared = { ...START, sort: shown.sort, dir: shown.dir };
+                    setFilters(cleared);
+                    setShown(cleared);
+                  }
+                : undefined
+            }
+            search={
+              <SearchBox
+                label="Search by title, creator, series or ISBN"
+                value={filters.q}
+                onChange={(q) => change({ q })}
+              />
+            }
+            end={
+              <>
+                <SortSwitch value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
+                <IconSwitch label="View" value={view} options={WORLD_VIEWS} onChange={setView} />
+              </>
+            }
+          >
+            <Field label="Show">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.medium}
+                  onChange={(event) => change({ medium: event.target.value as Medium | "" })}
+                >
+                  <option value="">Everything</option>
+                  {MEDIUM_OPTIONS.map(({ value }) => (
+                    <option key={value} value={value}>
+                      {wordsFor(value).plural.replace(/^./, (first) => first.toUpperCase())}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Status">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.status}
+                  onChange={(event) => change({ status: event.target.value as Status | "" })}
+                >
+                  <option value="">Any status</option>
+                  {STATUSES.map((status) => (
+                    <option key={status.value} value={status.value}>
+                      {filters.medium
+                        ? wordsFor(filters.medium).status[status.value]
+                        : ANY_STATUS[status.value]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Kind of world">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.kind}
+                  onChange={(event) => change({ kind: event.target.value as WorldKind })}
+                >
+                  {WORLD_KINDS.map((kind) => (
+                    <option key={kind.value} value={kind.value}>
+                      {kind.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
+            <label className="filter-check">
+              <input
+                type="checkbox"
+                checked={filters.hidden}
+                onChange={(event) => change({ hidden: event.target.checked })}
+              />
+              Only hidden works
+            </label>
+          </FilterBar>
+        }
       />
       <Waiting />
-      <FilterBar
-        label="Find in your library"
-        keep="library"
-        active={active}
-        onSubmit={() => setShown(filters)}
-        onClear={
-          filtered
-            ? () => {
-                const cleared = { ...START, sort: shown.sort, dir: shown.dir };
-                setFilters(cleared);
-                setShown(cleared);
-              }
-            : undefined
-        }
-        search={
-          <SearchBox
-            label="Search by title, creator, series or ISBN"
-            value={filters.q}
-            onChange={(q) => change({ q })}
-          />
-        }
-        end={
-          <>
-            <SortSwitch value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
-            <IconSwitch label="View" value={view} options={WORLD_VIEWS} onChange={setView} />
-          </>
-        }
-      >
-        <Field label="Show">
-          {(control) => (
-            <select
-              {...control}
-              value={filters.medium}
-              onChange={(event) => change({ medium: event.target.value as Medium | "" })}
-            >
-              <option value="">Everything</option>
-              {MEDIUM_OPTIONS.map(({ value }) => (
-                <option key={value} value={value}>
-                  {wordsFor(value).plural.replace(/^./, (first) => first.toUpperCase())}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Status">
-          {(control) => (
-            <select
-              {...control}
-              value={filters.status}
-              onChange={(event) => change({ status: event.target.value as Status | "" })}
-            >
-              <option value="">Any status</option>
-              {STATUSES.map((status) => (
-                <option key={status.value} value={status.value}>
-                  {filters.medium ? wordsFor(filters.medium).status[status.value] : ANY_STATUS[status.value]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Kind of world">
-          {(control) => (
-            <select
-              {...control}
-              value={filters.kind}
-              onChange={(event) => change({ kind: event.target.value as WorldKind })}
-            >
-              {WORLD_KINDS.map((kind) => (
-                <option key={kind.value} value={kind.value}>
-                  {kind.label}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
-        <label className="filter-check">
-          <input
-            type="checkbox"
-            checked={filters.hidden}
-            onChange={(event) => change({ hidden: event.target.checked })}
-          />
-          Only hidden works
-        </label>
-      </FilterBar>
       <Paged<WorldBookPage> path={`/books?${query}`} what="works">
         {({ books }, { reload }) =>
           books.length ? (

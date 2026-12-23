@@ -576,10 +576,13 @@
   }
 
   .content {
+    /* The sticky top of a page reaches the edges of this padding. */
+    --content-inline: var(--gap-6);
+    --content-start: var(--gap-5);
     display: grid;
     gap: var(--gap-5);
     align-content: start;
-    padding: var(--gap-5) var(--gap-6) var(--gap-6);
+    padding: var(--content-start) var(--content-inline) var(--gap-6);
     max-inline-size: 90rem;
     /* An essay uses the whole window. */
     &:has(.essay-layout) {
@@ -599,7 +602,7 @@
 
   @media (max-width: 56rem) {
     .content {
-      padding-inline: var(--gap-4);
+      --content-inline: var(--gap-4);
     }
     .split {
       grid-template-columns: minmax(0, 1fr);
@@ -906,7 +909,16 @@
     border-radius: var(--round-control);
     background: linear-gradient(160deg, #37334d, #221f33);
   }
-  /* Whole multiples only, so each pixel stays a square. */
+  /* Whole multiples only, so each pixel stays a square. A tiny globe is half size, so it is smoothed instead. */
+  .art-globe-tiny {
+    inline-size: 40px;
+    block-size: 40px;
+    image-rendering: auto;
+  }
+  .art-sprite-tiny {
+    inline-size: 32px;
+    block-size: 32px;
+  }
   .art-globe-small {
     inline-size: 80px;
     block-size: 80px;
@@ -1043,6 +1055,16 @@
       z-index: 1;
       place-self: end;
     }
+  }
+  .resident-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-1);
+    padding: var(--gap-1) var(--gap-2);
+    overflow: hidden;
+    white-space: nowrap;
   }
   .world-cards {
     display: grid;

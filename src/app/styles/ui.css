@@ -346,6 +346,54 @@
     display: grid;
     gap: var(--gap-1);
   }
+
+  /* The top of a page stays in view: a back link, the title row, then tabs and a toolbar. */
+  .page-top {
+    align-self: start;
+    margin-block-start: calc(-1 * var(--content-start, 0px));
+    margin-inline: calc(-1 * var(--content-inline, 0px));
+  }
+  .page-top-bar {
+    display: grid;
+    gap: var(--gap-3);
+    padding: var(--content-start, 0px) var(--content-inline, 0px) var(--gap-3);
+    border-block-end: 1px solid transparent;
+    background: var(--page);
+    transition:
+      border-color 120ms ease-out,
+      box-shadow 120ms ease-out;
+    & > .back-link {
+      margin-block-end: calc(-1 * var(--gap-2));
+    }
+    /* A filter panel can be long, so it scrolls inside the top instead of pushing the page out of view. */
+    & .filter-panel {
+      max-block-size: 45dvh;
+      overflow-y: auto;
+    }
+  }
+  .page-top-slot:empty {
+    display: none;
+  }
+  /* Only where the window has room, so at high zoom or on a short screen the top scrolls away with the page. */
+  @media (min-height: 34rem) and (min-width: 30rem) {
+    .page-top {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 20;
+      container: page-top / scroll-state;
+    }
+    /* Focus moved by the keyboard lands below the top, not under it. */
+    html:has(.page-top) {
+      scroll-padding-block-start: calc(var(--page-top-size, 12rem) + var(--gap-3));
+    }
+    /* A line under the top once the page has scrolled under it. Without support the top still stays in view. */
+    @container page-top scroll-state(stuck: block-start) {
+      .page-top-bar {
+        border-block-end-color: var(--line);
+        box-shadow: 0 6px 12px -10px rgb(0 0 0 / 0.5);
+      }
+    }
+  }
   .page-title-row {
     display: flex;
     flex-wrap: wrap;

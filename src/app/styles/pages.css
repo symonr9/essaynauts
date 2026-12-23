@@ -296,12 +296,16 @@
       opacity: 1;
     }
   }
-  /* A box as wide as the page looks like a banner. It keeps a readable line, and its buttons line up with it. */
+  /* A box as wide as the page looks like a banner. Its buttons sit beside it and the options at the far end. */
   .search-form {
-    max-inline-size: 42rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--gap-2);
   }
   .search-form textarea {
-    inline-size: 100%;
+    flex: 0 1 30rem;
+    min-inline-size: min(100%, 14rem);
     min-block-size: 3.25rem;
     max-block-size: 12rem;
     padding: var(--gap-3) var(--gap-4);
@@ -311,6 +315,9 @@
   }
   .search-options {
     margin-inline-start: auto;
+  }
+  .search-form > .button {
+    min-block-size: 3.25rem;
   }
   .found {
     transition: border-color 120ms ease-out;

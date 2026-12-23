@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useId } from "react";
 import { Button } from "./controls";
 import { Icon } from "./icon";
+import { InPageTop } from "./page-top";
 import { useKept } from "./use-kept";
 
 interface FilterBarProps {
@@ -21,18 +22,20 @@ interface FilterBarProps {
   onClear?: () => void;
   /** Controls that sit at the end of the row, such as a sort or view switch. */
   end?: ReactNode;
+  /** Show it in the page's sticky top, for a list that sits inside a tab. */
+  inTop?: boolean;
 }
 
 /** Search in the row, everything else behind one Filters button. Every list page uses it. */
 export function FilterBar(props: FilterBarProps) {
-  const { label, keep, search, children, active, onSubmit, onClear, end } = props;
+  const { label, keep, search, children, active, onSubmit, onClear, end, inTop } = props;
   const id = useId();
   const [open, setOpen] = useKept(`${keep}:filters-open`, false);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit();
   };
-  return (
+  const bar = (
     <search className="filter-bar">
       <form aria-label={label} onSubmit={submit}>
         <div className="filter-row">
@@ -82,4 +85,5 @@ export function FilterBar(props: FilterBarProps) {
       </form>
     </search>
   );
+  return inTop ? <InPageTop>{bar}</InPageTop> : bar;
 }

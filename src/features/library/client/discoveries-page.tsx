@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
-import { BackLink } from "@/ui/back-link";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -55,8 +54,13 @@ export function DiscoveriesPage() {
   };
   return (
     <>
-      <BackLink home="/library" />
-      <PageHeader title="Discoveries" icon={iconFor("/library")} help="library" headingRef={heading} />
+      <PageHeader
+        title="Discoveries"
+        icon={iconFor("/library")}
+        help="library"
+        headingRef={heading}
+        back="/library"
+      />
       {error && <Message tone="bad">{error}</Message>}
       <Notice>{notice}</Notice>
       <Loaded resource={resource} what="discoveries">

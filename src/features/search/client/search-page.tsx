@@ -117,76 +117,80 @@ export function SearchPage() {
   const canAsk = isReady(settings);
   return (
     <>
-      <PageHeader title="Search" icon={iconFor("/search")} help="search" />
-      <form
-        role="search"
-        className="stack-tight search-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void search();
-        }}
-      >
-        <label className="visually-hidden" htmlFor="search-library">
-          Search your library
-        </label>
-        <textarea
-          id="search-library"
-          data-search-library=""
-          ref={box}
-          rows={1}
-          dir="auto"
-          maxLength={MAX_ASKED}
-          placeholder="Words, an idea or a question"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            void search();
-          }}
-        />
-        <div className="row">
-          <Button type="submit" kind="primary" icon="search" busy={searching}>
-            Search
-          </Button>
-          {canAsk && (
-            <Button
-              icon="list"
-              busy={asking.busy}
-              data-tip={`${nameOf(settings)} says what the passages add up to`}
-              onClick={() => void summarize()}
-            >
-              Summarize
-            </Button>
-          )}
-          <span className="row search-options">
-            <IconSwitch
-              label="Match by"
-              value={style}
-              options={STYLE_OPTIONS}
-              onChange={(next) => {
-                setStyle(next);
-                if (reply) void search({ style: next });
+      <PageHeader
+        title="Search"
+        icon={iconFor("/search")}
+        help="search"
+        tools={
+          <form
+            role="search"
+            className="search-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void search();
+            }}
+          >
+            <label className="visually-hidden" htmlFor="search-library">
+              Search your library
+            </label>
+            <textarea
+              id="search-library"
+              data-search-library=""
+              ref={box}
+              rows={1}
+              dir="auto"
+              maxLength={MAX_ASKED}
+              placeholder="Words, an idea or a question"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                void search();
               }}
             />
-            <select
-              aria-label="Look in"
-              value={place}
-              onChange={(event) => {
-                const next = event.target.value as Place;
-                setPlace(next);
-                if (reply) void search({ place: next });
-              }}
-            >
-              {PLACES.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </span>
-        </div>
-      </form>
+            <Button type="submit" kind="primary" icon="search" busy={searching}>
+              Search
+            </Button>
+            {canAsk && (
+              <Button
+                icon="list"
+                busy={asking.busy}
+                data-tip={`${nameOf(settings)} says what the passages add up to`}
+                onClick={() => void summarize()}
+              >
+                Summarize
+              </Button>
+            )}
+            <span className="row search-options">
+              <IconSwitch
+                label="Match by"
+                value={style}
+                options={STYLE_OPTIONS}
+                onChange={(next) => {
+                  setStyle(next);
+                  if (reply) void search({ style: next });
+                }}
+              />
+              <select
+                aria-label="Look in"
+                value={place}
+                onChange={(event) => {
+                  const next = event.target.value as Place;
+                  setPlace(next);
+                  if (reply) void search({ place: next });
+                }}
+              >
+                {PLACES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </form>
+        }
+      />
       {error && <Message tone="bad">{error}</Message>}
       <AnswerView
         busy={asking.busy}

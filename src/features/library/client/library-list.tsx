@@ -11,6 +11,8 @@ import { wordsFor } from "../shared/media";
 import { BookMenu } from "./book-menu";
 import { BookCover } from "./cover";
 
+/** One row of residents fits on a card. The world's own page shows them all. */
+const MAX_RESIDENTS = 6;
 const count = (total: number, one: string) => `${total} ${one}${total === 1 ? "" : "s"}`;
 
 /** The planet of a book, or an empty orbit until the reader has revealed it. */
@@ -21,7 +23,7 @@ function Planet({ world, large }: { world: World | null; large?: boolean }) {
       stage={world?.stage ?? 0}
       moons={world?.moons}
       influence={world?.influence}
-      size={large ? "medium" : "small"}
+      size={large ? "small" : "tiny"}
     />
   );
 }
@@ -75,7 +77,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
                   />
                 )}
                 <span className={isMap && system ? "orbit" : undefined}>
-                  <Planet world={world} large={view === "cards"} />
+                  <Planet world={world} large={view !== "list"} />
                 </span>
               </span>
               <h2 className="serif">{title}</h2>
@@ -131,10 +133,13 @@ function Details({ world: { recipe, stage, moons, residents, previews }, isBook 
           .join(" · ")}
       </p>
       {previews.length > 0 && (
-        <p className="row sky">
-          {previews.map((specimen) => (
-            <Portrait key={specimen.id} specimen={specimen} label={specimen.name} />
+        <p className="sky resident-row">
+          {previews.slice(0, MAX_RESIDENTS).map((specimen) => (
+            <Portrait key={specimen.id} specimen={specimen} label={specimen.name} size="tiny" />
           ))}
+          {residents > Math.min(previews.length, MAX_RESIDENTS) && (
+            <span className="small">+{residents - Math.min(previews.length, MAX_RESIDENTS)} more</span>
+          )}
         </p>
       )}
     </>

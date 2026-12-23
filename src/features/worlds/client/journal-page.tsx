@@ -114,71 +114,78 @@ export function JournalPageView() {
           </Link>
         }
         lead="Everything you have found, with your own observations of plants and creatures."
+        tools={
+          <FilterBar
+            label="Find discoveries"
+            keep="journal"
+            active={active}
+            onSubmit={() => setShown({ ...filters, kind: shown.kind, sort: shown.sort, dir: shown.dir })}
+            onClear={filtered ? clear : undefined}
+            search={
+              <SearchBox
+                label="Search by name, title or observation"
+                value={filters.q}
+                onChange={(q) => change({ q })}
+              />
+            }
+            end={
+              <>
+                <IconSwitch
+                  label="Show"
+                  value={shown.kind}
+                  options={KINDS}
+                  onChange={(kind) => show({ kind })}
+                />
+                <SortSwitch
+                  value={shown.sort}
+                  dir={shown.dir}
+                  options={SORTS}
+                  onChange={(sort, dir) => show({ sort, dir })}
+                />
+                <IconSwitch label="View" value={view} options={VIEWS} onChange={setView} />
+              </>
+            }
+          >
+            <Field label="Home">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.book}
+                  onChange={(event) => change({ book: event.target.value })}
+                >
+                  <option value="">Anywhere</option>
+                  <option value="none">No source</option>
+                  {homes.map(({ id, title }) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Found from">
+              {(control) => (
+                <input
+                  {...control}
+                  type="date"
+                  value={filters.since}
+                  onChange={(event) => change({ since: event.target.value })}
+                />
+              )}
+            </Field>
+            <Field label="Found until">
+              {(control) => (
+                <input
+                  {...control}
+                  type="date"
+                  value={filters.until}
+                  onChange={(event) => change({ until: event.target.value })}
+                />
+              )}
+            </Field>
+          </FilterBar>
+        }
       />
-      <FilterBar
-        label="Find discoveries"
-        keep="journal"
-        active={active}
-        onSubmit={() => setShown({ ...filters, kind: shown.kind, sort: shown.sort, dir: shown.dir })}
-        onClear={filtered ? clear : undefined}
-        search={
-          <SearchBox
-            label="Search by name, title or observation"
-            value={filters.q}
-            onChange={(q) => change({ q })}
-          />
-        }
-        end={
-          <>
-            <IconSwitch label="Show" value={shown.kind} options={KINDS} onChange={(kind) => show({ kind })} />
-            <SortSwitch
-              value={shown.sort}
-              dir={shown.dir}
-              options={SORTS}
-              onChange={(sort, dir) => show({ sort, dir })}
-            />
-            <IconSwitch label="View" value={view} options={VIEWS} onChange={setView} />
-          </>
-        }
-      >
-        <Field label="Home">
-          {(control) => (
-            <select
-              {...control}
-              value={filters.book}
-              onChange={(event) => change({ book: event.target.value })}
-            >
-              <option value="">Anywhere</option>
-              <option value="none">No source</option>
-              {homes.map(({ id, title }) => (
-                <option key={id} value={id}>
-                  {title}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Found from">
-          {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={filters.since}
-              onChange={(event) => change({ since: event.target.value })}
-            />
-          )}
-        </Field>
-        <Field label="Found until">
-          {(control) => (
-            <input
-              {...control}
-              type="date"
-              value={filters.until}
-              onChange={(event) => change({ until: event.target.value })}
-            />
-          )}
-        </Field>
-      </FilterBar>
       <Settling>
         <OnShow run={reload} />
         <div className="journal" data-view={view}>

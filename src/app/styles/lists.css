@@ -16,6 +16,7 @@
     grid-template-areas:
       "title actions"
       "meta meta"
+      "preview preview"
       "art art";
     gap: var(--gap-2) var(--gap-3);
     align-items: start;
@@ -50,12 +51,32 @@
       margin: 0;
     }
   }
+  /* One row of small pictures. What does not fit is counted at the end. */
   .essay-sky {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
-    gap: var(--gap-2);
+    justify-content: start;
+    gap: var(--gap-1);
+    padding: var(--gap-1) var(--gap-2);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .essay-sky-more {
+    flex: none;
+    margin-inline-start: var(--gap-1);
+    color: #d9d4e6;
+  }
+  /* A few lines of the essay, cut short with an ellipsis. */
+  .essay-preview {
+    grid-area: preview;
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--quiet);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
   .essay-meta {
     grid-area: meta;
@@ -66,11 +87,16 @@
     margin: 0;
   }
   /* A list row puts the details beside the title where there is room. */
+  .essay-list .essay-preview {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
   .essay-list > .essay-card {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "title actions"
       "meta actions"
+      "preview actions"
       "art actions";
     padding-block: var(--gap-2);
     gap: var(--gap-1) var(--gap-3);
@@ -81,6 +107,7 @@
       grid-template-columns: minmax(0, 1fr) auto auto;
       grid-template-areas:
         "title meta actions"
+        "preview preview actions"
         "art art actions";
     }
   }

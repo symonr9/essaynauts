@@ -84,7 +84,7 @@ export function EssaysPage() {
           </>
         }
       />
-      <Tabs label="Essays" value={view} onChange={setView} options={[...VIEWS]}>
+      <Tabs label="Essays" value={view} onChange={setView} options={[...VIEWS]} inTop>
         {view === "prompt" ? (
           <NewPrompt />
         ) : view === "saved" ? (
@@ -252,6 +252,7 @@ function EssayList({ view }: { view: EssayView }) {
       {error && <Message tone="bad">{error}</Message>}
       <Notice>{notice}</Notice>
       <FilterBar
+        inTop
         label="Find essays"
         keep={`essays:${view}`}
         search={<SearchBox label="Search titles" value={search} onChange={setSearch} />}
@@ -346,6 +347,7 @@ function EssayList({ view }: { view: EssayView }) {
                           .join(" · ")}
                       </span>
                     </p>
+                    {essay.preview && <p className="essay-preview small">{essay.preview}</p>}
                     {essay.art && <EssayArtwork art={essay.art} />}
                     <ActionMenu
                       className="essay-actions"

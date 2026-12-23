@@ -10,6 +10,7 @@ import { BookWorldView } from "@/features/worlds/client/book-world";
 import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
 import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
+import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -82,7 +83,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
   };
   return (
     <>
-      <BackLink home="/library" />
+      <PageTop back={<BackLink home="/library" />} />
       <header className="panel stack">
         <div className="row row-between">
           <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} whole />

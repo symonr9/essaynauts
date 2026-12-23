@@ -52,7 +52,7 @@ export function NotesPage() {
           </Link>
         }
       />
-      <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]}>
+      <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop>
         {view === "all" && <AllNotes />}
         {view === "quotes" && <AllQuotes />}
         {view === "subjects" && <AllSubjects />}
@@ -96,6 +96,7 @@ function AllNotes() {
   return (
     <>
       <FilterBar
+        inTop
         label="Find Notes"
         keep="notes"
         active={active}
@@ -171,6 +172,7 @@ function AllQuotes() {
   return (
     <>
       <FilterBar
+        inTop
         label="Find Quotes"
         keep="quotes"
         active={0}
