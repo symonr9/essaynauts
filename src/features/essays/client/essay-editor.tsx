@@ -75,6 +75,8 @@ const PRESENCE_MS = 2000;
 const isUncertain = (error: unknown, isRepeat = false) =>
   error instanceof ApiError &&
   (error.status === 0 || (isRepeat && ([401, 403].includes(error.status) || error.status >= 500)));
+/** Where the writer types, in either view. */
+const WRITING = ".essay-text, .essay-source:not([hidden])";
 const MARKER = "\uE000";
 /** How much of the window the header and toolbar cover. The caret is kept clear of them. */
 let covered = 112;
@@ -105,8 +107,20 @@ function OpenedEssay({ id, first }: { id: string; first: Unsaved | null }) {
   const essay = useResource<Essay>(`/essays/${id}`);
   const [version, setVersion] = useState(0);
   const [waiting, setWaiting] = useState(first);
+  const { set } = essay;
+  const isOpen = useRef(false);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  /** Throws when the newer version cannot be read. The open editor then stays, as the text held here is older. */
   const reload = async () => {
-    await essay.reload();
+    const newer = await api<Essay>("GET", `/essays/${id}`);
+    // Another editor may hold this essay by now, and its waiting text is not for this one to stop.
+    if (!isOpen.current) return;
+    set(newer);
     setWaiting(await waitingText(id));
     setVersion((current) => current + 1);
   };
@@ -254,6 +268,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   /** The writer typed before the queue was ready, so it has to be told once it is. */
   const isEarly = useRef(false);
   const handedOver = useRef(false);
+  /** This editor closed, so text set aside is the only copy left. */
+  const isGone = useRef(false);
   /** A newer version is loading into this tab. Words typed now would belong to neither version. */
   const [isReplaced, setReplaced] = useState(false);
   /** The essay is on its way elsewhere. Words typed now could miss it. */
@@ -311,18 +327,57 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   useEffect(() => {
     reload.current = onReload;
   });
-  /** Open the newer saved version. Text that this tab could not save is set aside for the writer. */
-  const overtake = useCallback(async () => {
+  /**
+   * Open the newer saved version. Text that this tab could not save is set aside for the writer. Returns false when the
+   * newer version could not be read. This tab then keeps its text and carries on.
+   */
+  const openNewer = useCallback(async (): Promise<boolean> => {
+    if (isGone.current) return false;
     const saver = queue.current!;
+    const held = document.activeElement as HTMLElement | null;
     flushSync(() => setReplaced(true));
     await saver.stop();
+    if (isGone.current) {
+      // The page closed meanwhile, and this queue now finishes its text in the background.
+      saver.resume();
+      return false;
+    }
+    let aside: Unsaved | null = null;
     if (saver.dirty) {
       handedOver.current = true;
-      const { title: unsavedTitle } = open.current;
-      keepOvertaken(loaded.id, { title: unsavedTitle, document: current(), revision: revision.current });
+      aside = { title: open.current.title, document: current(), revision: revision.current };
+      keepOvertaken(loaded.id, aside);
     }
-    await reload.current();
+    try {
+      await reload.current();
+      return true;
+    } catch {
+      if (isGone.current) return false;
+      if (aside) discardOvertaken(loaded.id, aside);
+      handedOver.current = false;
+      saver.resume();
+      // The text takes focus only once it can be edited again, so that has to happen first.
+      flushSync(() => setReplaced(false));
+      // Waiting text saves again. The server refuses it if a newer version really exists.
+      if (saver.dirty) void saver.flush();
+      // The toolbar was away meanwhile, so a button that had focus is gone.
+      rescueFocus(() => (held?.isConnected ? held : document.querySelector<HTMLElement>(WRITING)));
+      return false;
+    }
   }, [loaded.id, current]);
+  /**
+   * One at a time. A second one could replace the editor after the first gave it back to the writer. After a success
+   * this editor is about to close, so it never starts another.
+   */
+  const overtaking = useRef<Promise<boolean> | null>(null);
+  const overtake = useCallback(
+    () =>
+      (overtaking.current ??= openNewer().then((isOpened) => {
+        if (!isOpened) overtaking.current = null;
+        return isOpened;
+      })),
+    [openNewer],
+  );
 
   // The queue and presence reports live as long as this essay is open.
   useEffect(() => {
@@ -350,6 +405,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       isUncertain,
     });
     queue.current = saver;
+    isGone.current = false;
     claim(loaded.id);
     if (restored || isEarly.current) saver.changed();
     if (waiting && !restored) keepOvertaken(loaded.id, waiting);
@@ -369,7 +425,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         });
         if (ended || mine !== turn) return;
         // Another tab saved since this one read the essay. Read it again before anyone types here.
-        if (answer.writer && saver.settled && answer.revision > revision.current) return await overtake();
+        if (answer.writer && saver.settled && answer.revision > revision.current) {
+          if (await overtake()) return;
+        }
+        if (ended || mine !== turn) return;
         setWriter(answer.writer);
         setClosing(answer.quitting ? PAUSED : null);
         if (answer.quitting && saver.dirty && (await saver.flush())) return await report();
@@ -407,6 +466,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     const unguard = guardLeaving(() => saver.flush());
     return () => {
       ended = true;
+      isGone.current = true;
       clearTimeout(timer);
       unguard();
       document.removeEventListener("visibilitychange", hide);
@@ -861,13 +921,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       setWriter(true);
       return;
     }
-    await overtake();
+    if (!(await overtake())) setNotice("The newer version could not be opened. Try again.");
   };
   const shown: SaveState = problem && status !== "saved" ? "failed" : status;
   const retry = async () => {
     if (!(await queue.current!.flush())) return;
     setRecovered(true);
-    rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source:not([hidden])"));
+    rescueFocus(() => document.querySelector<HTMLElement>(WRITING));
   };
   const download = async () => setNotice(await downloadEssay(open.current.title, current()));
   const downloadFile = async (format: "word" | "web") =>

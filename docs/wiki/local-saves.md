@@ -20,6 +20,8 @@ The title field can appear a moment before saving is ready. A title typed in tha
 
 The second tab opens read-only. While storage is available, the active editor starts saving after 400 ms idle or two seconds of continuous editing. A save starting is different from a confirmed write. If the disk fills, copy the current text or export elsewhere before closing. [SAVE-02](../test-suites/01-private-writing.md) passes for two tabs, a stale save and a damaged essay. Filling a real disk is untested.
 
+A tab that hears of a newer version opens it in place of its own. If reading that version fails, for example because Essaynauts just stopped, the tab keeps the text it has. It once went back to the text from when the essay was opened, which is a blank page for a new essay. It also asked again many times a second. The confirmed save was not affected. Two SAVE-02 checks in `tests/browser/leaving.spec.ts` cover this.
+
 ## Where does the draft live?
 
 In Phase 1 the browser talks to Next.js on the same computer. The server uses Drizzle to write a SQLite file in the reader's application data directory. Closing the browser or clearing its data must leave committed drafts intact. Clearing a profile on disk or losing the device can still destroy the only copy.

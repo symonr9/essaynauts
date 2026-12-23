@@ -82,6 +82,104 @@ test("SAVE-02: nobody can type into a tab while a newer version replaces its tex
   await expect(page.locator(".ProseMirror")).toHaveAttribute("contenteditable", "true");
 });
 
+test("SAVE-02: a newer version that cannot be opened leaves the text and the writer where they were", async ({
+  server,
+  page,
+}) => {
+  await write(server, page, "First.");
+  const isOpening = (url: URL) => /^\/api\/essays\/[0-9a-f-]+$/.test(url.pathname);
+  let tries = 0;
+  // Once, the server says a newer version exists. Reading that version then fails.
+  await page.route(isOpening, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    tries++;
+    await route.abort();
+  });
+  await page.route(
+    "**/presence",
+    (route) => route.fulfill({ json: { writer: true, quitting: false, revision: 99 } }),
+    { times: 1 },
+  );
+  await expect.poll(() => tries).toBeGreaterThan(0);
+  await expect(body(page)).toHaveText("First.");
+  // Long enough for a tab that kept asking to be caught.
+  await page.waitForTimeout(1000);
+  expect(tries).toBe(1);
+  await expect(page.locator(".ProseMirror")).toHaveAttribute("contenteditable", "true");
+  await page.unroute(isOpening);
+  // The caret never left the text.
+  await page.keyboard.type(" Second.");
+  await expect(body(page)).toHaveText("First. Second.");
+  await saved(page);
+  await page.reload();
+  await expect(body(page)).toHaveText("First. Second.");
+});
+
+test("SAVE-02: leaving while a newer version fails to open keeps the unsaved text", async ({
+  server,
+  page,
+}) => {
+  await write(server, page, "First.");
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  let isAsked = false;
+  await page.route(/\/api\/essays\/[0-9a-f-]+$/, async (route) => {
+    if (route.request().method() === "PUT")
+      return route.fulfill({ status: 500, json: { error: { code: "storage", message: "Not saved." } } });
+    isAsked = true;
+    await held;
+    await route.abort();
+  });
+  await page.keyboard.type(" Unsaved.");
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await page.route("**/presence", (route) =>
+    route.fulfill({ json: { writer: true, quitting: false, revision: 99 } }),
+  );
+  await expect.poll(() => isAsked).toBe(true);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  fail();
+  await page.waitForTimeout(300);
+  await page.unrouteAll({ behavior: "wait" });
+  await page.getByRole("link", { name: "Gate" }).click();
+  await expect(page.getByText("A newer version was saved")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy the unsaved text" })).toBeVisible();
+});
+
+test("SAVE-02: two reports of a newer version open it once and keep what is typed next", async ({
+  server,
+  page,
+}) => {
+  await write(server, page, "First.");
+  const asked: (() => Promise<void>)[] = [];
+  await page.route(/\/api\/essays\/[0-9a-f-]+$/, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    asked.push(() => (asked.length === 1 ? route.abort() : route.continue()));
+  });
+  let reports = 0;
+  await page.route("**/presence", async (route) => {
+    reports++;
+    await route.fulfill({ json: { writer: true, quitting: false, revision: 99 } });
+  });
+  await expect.poll(() => asked.length).toBe(1);
+  // Hiding the tab reports again while the first reading is still on its way.
+  const before = reports;
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Reflect.deleteProperty(document, "visibilityState");
+  });
+  await expect.poll(() => reports).toBeGreaterThan(before);
+  await page.waitForTimeout(300);
+  expect(asked).toHaveLength(1);
+  await page.unroute("**/presence");
+  await asked[0]!();
+  await expect(page.locator(".ProseMirror")).toHaveAttribute("contenteditable", "true");
+  await page.keyboard.type(" Second.");
+  await expect(body(page)).toHaveText("First. Second.");
+  await saved(page);
+});
+
 test("SAVE-02: text from a tab that lost its turn never replaces newer text", async ({
   server,
   page,
