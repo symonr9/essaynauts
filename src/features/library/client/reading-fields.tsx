@@ -1,9 +1,19 @@
 "use client";
 
-import { Field } from "@/ui/controls";
+import { Field, StagePicker } from "@/ui/controls";
+import type { IconName } from "@/ui/icon";
 import { RatingInput } from "@/ui/rating";
 import { type Book, type Status, STATUSES } from "../shared/library";
-import { type Medium, wordsFor } from "../shared/media";
+import { type Medium, type StatusWords, wordsFor } from "../shared/media";
+
+/** Each status in the order a reading goes, with setting it aside off the path. */
+export const statusStages = (words: StatusWords) =>
+  STATUSES.map(({ value }) => ({
+    value,
+    label: words[value],
+    icon: `status-${value}` as IconName,
+    aside: value === "stopped",
+  }));
 
 /** What the reader typed. The number stays text until the form is sent. */
 export interface ReadingValues {
@@ -72,23 +82,20 @@ export function ReadingFields({ medium, value, onChange, statusHint }: ReadingFi
             <RatingInput id={id} value={value.rating} onChange={(rating) => onChange({ rating })} />
           )}
         </Field>
-        <Field label={medium === "book" ? "Reading status" : "Status"} hint={statusHint}>
-          {(control) => (
-            <select
-              {...control}
-              value={value.status}
-              onChange={(event) => onChange({ status: event.target.value as Status })}
-            >
-              {STATUSES.map((status) => (
-                <option key={status.value} value={status.value}>
-                  {words.status[status.value]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+      </div>
+      <StagePicker<Status>
+        legend={medium === "book" ? "Reading status" : "Status"}
+        name="status"
+        value={value.status}
+        options={statusStages(words.status)}
+        hint={statusHint}
+        onChange={(status) => onChange({ status })}
+      />
+      <div className="grid reading-days">
         {day("startedOn", "Started on")}
         {day("finishedOn", "Finished on")}
+      </div>
+      <div className="grid">
         <Field label={words.times} hint={words.timesHint}>
           {(control) => (
             <input

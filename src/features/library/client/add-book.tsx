@@ -4,9 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
-import { type Found, type FoundDetails, sourceFor } from "@/features/lookup/shared/lookup";
-import { api, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import {
+  type Found,
+  type FoundArticle,
+  type FoundDetails,
+  isSearched,
+  sourceFor,
+} from "@/features/lookup/shared/lookup";
+import { api, apiFile, messageOf } from "@/ui/api";
+import { Button, CardChoice, Confirm, Dialog, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { Icon } from "@/ui/icon";
 import { useCreate } from "@/ui/use-create";
@@ -16,6 +22,7 @@ import {
   clearSpecial,
   type Fact,
   type Facts,
+  fillArticle,
   fillDetails,
   type Filled,
   fillFrom,
@@ -25,6 +32,8 @@ import {
 } from "../shared/fill";
 import { type Book, cleanTag } from "../shared/library";
 import { factsFrom, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import { cleanAddress } from "../shared/address";
+import { ArticleLink } from "./article-link";
 import { BookSearch } from "./book-search";
 import { CoverChoices } from "./cover-choices";
 import { COVER_TYPE_ERROR, COVER_TYPES, FoundCover, isCoverType, noteCoverMissed, saveCover } from "./cover";
@@ -55,33 +64,78 @@ const NEW_BOOK = {
   coverId: null as number | null,
   /** Every cover the source has for the result. */
   covers: [] as number[],
+  /** The address of an article. */
+  url: "",
+  /** The address of the page that filled in some of this. */
+  page: null as string | null,
+  /** The name under which the server offers that page's picture. */
+  picture: null as string | null,
   /** The reader chose to add the book without that cover. */
   coverLeftOut: false,
 };
 
 const number = (value: string) => (value.trim() ? Number(value) : null);
 
-export function AddBook({ open, onClose }: { open: boolean; onClose: () => void }) {
+interface AddBookProps {
+  open: boolean;
+  onClose: () => void;
+  /** A link to add as an article. Its form keeps its words apart from the ordinary one. */
+  link?: string;
+}
+
+export function AddBook({ open, onClose, link }: AddBookProps) {
   const { settings } = useSettings();
   return (
     <Dialog title="Add to library" open={open} onClose={onClose} wide={settings.bookSearch}>
-      <AddBookForm onClose={onClose} search={settings.bookSearch} />
+      <AddBookForm onClose={onClose} search={settings.bookSearch} link={link} />
     </Dialog>
   );
 }
 
-function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean }) {
-  const create = useCreate("book:new");
+interface AddBookFormProps {
+  onClose: () => void;
+  search: boolean;
+  link?: string;
+}
+
+function AddBookForm({ onClose, search, link }: AddBookFormProps) {
+  const draftKey = link ? `book:new:${link}` : "book:new";
+  const create = useCreate(draftKey);
   const router = useRouter();
-  const draft = useDraft("book:new", NEW_BOOK);
-  const { medium, special, facts, tags, tag, contents, lookupKey, details, coverId, covers, coverLeftOut } =
-    draft.value;
+  const [empty] = useState(() => (link ? { ...NEW_BOOK, medium: "article" as Medium, url: link } : NEW_BOOK));
+  const draft = useDraft(draftKey, empty);
+  const {
+    medium,
+    special,
+    facts,
+    tags,
+    tag,
+    contents,
+    lookupKey,
+    details,
+    coverId,
+    covers,
+    coverLeftOut,
+    url,
+    page,
+    picture,
+  } = draft.value;
   const words = wordsFor(medium);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
   /** The reader's own picture. The browser cannot keep it with the typed words, so leaving the form lets it go. */
   const [ownCover, setOwnCover] = useState<File | null>(null);
+  /** The article's page is being read. */
+  const [isReading, setIsReading] = useState(false);
+  /** The picture that page names, for as long as the reader has not chosen another. */
+  const pagePicture = useRef<Promise<File | null> | null>(null);
+  const [isFromPage, setIsFromPage] = useState(false);
+  /** The cover now, for a page that was asked for before the reader chose one. */
+  const cover = useRef({ ownCover, isFromPage });
+  useEffect(() => {
+    cover.current = { ownCover, isFromPage };
+  });
   const [coverError, setCoverError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<{ found: Found; isbn: string | null } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -92,6 +146,9 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
     const isUsable = !file || isCoverType(file);
     setCoverError(problem ?? (isUsable ? null : COVER_TYPE_ERROR));
     if (problem || !isUsable) return;
+    pagePicture.current = null;
+    draft.set({ picture: null });
+    setIsFromPage(false);
     setOwnCover(file);
     setPreview(file && URL.createObjectURL(file));
     setSaid(file ? `Cover added. It is saved when you add the ${words.noun}.` : "Cover removed.");
@@ -153,6 +210,56 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
       form.current?.scrollIntoView({ block: "start" });
     });
   };
+  const letGoOfPicture = () => {
+    pagePicture.current = null;
+    setCoverError(null);
+    if (!cover.current.isFromPage) return;
+    setIsFromPage(false);
+    setOwnCover(null);
+    setPreview(null);
+  };
+  const loadPicture = (id: string) => {
+    const wanted = apiFile("GET", `/lookup/article/pictures/${id}`).then(
+      (blob) => new File([blob], "cover", { type: blob.type }),
+      () => null,
+    );
+    pagePicture.current = wanted;
+    void wanted.then((file) => {
+      // The reader brought a cover, asked about another link or left meanwhile.
+      if (pagePicture.current !== wanted) return;
+      if (!file) {
+        pagePicture.current = null;
+        latest.current.set({ picture: null });
+        return setCoverError("The picture from that page could not be used. You can add another.");
+      }
+      setIsFromPage(true);
+      setOwnCover(file);
+      setPreview(URL.createObjectURL(file));
+      setSaid("The picture from the page is added as the cover.");
+    });
+  };
+  const fillFromPage = (found: FoundArticle) => {
+    letGoOfPicture();
+    const isOwn = cover.current.ownCover !== null && !cover.current.isFromPage;
+    draft.set((now) => ({
+      ...fillArticle(now, found),
+      ...fillSpecial({ ...now, ...clearSpecial(now) }, "article", found.details),
+      url: found.url,
+      page: found.url,
+      picture: isOwn ? null : found.picture,
+    }));
+    setSaid(`Filled in ${found.title}. Check the details, then choose Add article.`);
+    // Whoever went on typing in the form stays where they are.
+    if (!form.current?.contains(document.activeElement))
+      requestAnimationFrame(() => titleField.current?.focus());
+    if (found.picture && !isOwn) loadPicture(found.picture);
+  };
+  // The words of a form that was closed come back by themselves. The picture has to be asked for again.
+  const restoredPicture = useRef(picture);
+  useEffect(() => {
+    if (restoredPicture.current) loadPicture(restoredPicture.current);
+    return () => void (pagePicture.current = null);
+  }, []);
   const choose = (found: Found, isbn: string | null) => {
     if (busy || found.key === lookupKey) return;
     if (typedOver(draft.value)) setReplacing({ found, isbn });
@@ -171,9 +278,12 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
     return () => field.removeEventListener("beforeinput", look);
   }, []);
   /** What a result filled in belongs to the medium it was found for. Everything typed stays. */
-  const switchTo = (next: Medium) =>
+  const switchTo = (next: Medium) => {
+    letGoOfPicture();
+    // The link form goes away and stops its request.
+    setIsReading(false);
     set((now) =>
-      now.lookupKey === null
+      now.lookupKey === null && now.page === null
         ? { medium: next }
         : {
             ...clear(now),
@@ -181,11 +291,14 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
             medium: next,
             covers: [],
             lookupKey: null,
+            page: null,
+            picture: null,
             details: "none",
             coverId: null,
             coverLeftOut: false,
           },
     );
+  };
   const retitle = (title: string) => {
     const isOther = lookupKey !== null && (replaced.current || !title.trim());
     replaced.current = false;
@@ -215,6 +328,8 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
     try {
       // Only the book's own fields are sent. The cover comes after, once the book exists.
       const chosenCover = coverLeftOut ? null : coverId;
+      // Taken now, because closing the form lets go of it.
+      const pending = ownCover ? null : pagePicture.current;
       const last = cleanTag(tag);
       const book = await create<Book>("/books", {
         medium,
@@ -231,10 +346,16 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         tags: last ? [...tags, last] : tags,
         edition: editionValues(edition),
         lookupKey,
+        ...(medium === "article" && { url }),
       });
       // The book is kept either way. Its page says when the cover could not come with it.
       const missed = () => noteCoverMissed(book.id);
-      if (ownCover) await saveCover(book.id, ownCover).catch(missed);
+      const late = await pending;
+      // With another address, that picture is no longer the one of this article's page.
+      const isSamePage = page !== null && cleanAddress(url) === cleanAddress(page);
+      if (ownCover) await saveCover(book.id, ownCover, isFromPage && isSamePage).catch(missed);
+      else if (late) await saveCover(book.id, late, isSamePage).catch(missed);
+      else if (pending) missed();
       else if (chosenCover !== null) {
         await api("POST", `/books/${book.id}/cover/lookup`, { coverId: chosenCover }).catch(missed);
       }
@@ -262,16 +383,25 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
   return (
     <div className="stack">
       <div className="media-choice">
-        <ChoiceGroup
+        <CardChoice
           legend="What are you adding?"
           name="medium"
           value={medium}
-          options={MEDIUM_OPTIONS}
+          options={MEDIUM_OPTIONS.map((option) => ({ ...option, icon: option.value }))}
           disabled={busy}
           onChange={switchTo}
         />
       </div>
-      {search ? (
+      {!isSearched(medium) ? (
+        <ArticleLink
+          value={url}
+          canAsk={search}
+          disabled={busy}
+          onChange={(next) => set({ url: next })}
+          onFound={fillFromPage}
+          onBusy={setIsReading}
+        />
+      ) : search ? (
         // A new medium is a new search.
         <BookSearch key={medium} medium={medium} chosen={lookupKey} onChoose={choose} />
       ) : (
@@ -285,14 +415,14 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         aria-label={`${words.label} details`}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy && !waiting) void save();
+          if (!busy && !waiting && !isReading) void save();
         }}
       >
         {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
         <p className="visually-hidden" role="status">
           {said}
         </p>
-        {lookupKey && (
+        {lookupKey && isSearched(medium) && (
           <div className="row found-chosen">
             <FoundCover coverId={coverLeftOut ? null : coverId} size="tiny" medium={medium} />
             <div className="grow stack-tight small">
@@ -342,7 +472,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         </div>
         <Field
           label="What it is about"
-          hint="A place, an idea or an image. Its world takes shape from this when you add it."
+          hint={`A place, an idea or an image. Its world takes shape from this when you ${medium === "article" ? "start or finish" : "add"} it.`}
         >
           {(control) => (
             <textarea
@@ -381,7 +511,12 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
             );
           }}
         >
-          <span className="cover" data-size="small" data-cover={preview ? "shown" : "missing"}>
+          <span
+            className="cover"
+            data-size="small"
+            data-cover={preview ? "shown" : "missing"}
+            data-wide={medium === "article" || undefined}
+          >
             {preview ? (
               // The reader's own file, not saved yet. next/image has nothing to fetch.
               // eslint-disable-next-line @next/next/no-img-element
@@ -414,7 +549,9 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
               hint={
                 coverId !== null && !coverLeftOut
                   ? "Used in place of the cover from the search result."
-                  : "Or choose a file, drop one here or paste one. Its planet is shown without a cover."
+                  : medium === "article"
+                    ? "Or choose a file, drop one here or paste one."
+                    : "Or choose a file, drop one here or paste one. Its planet is shown without a cover."
               }
               error={coverError}
             >
@@ -497,7 +634,7 @@ function AddBookForm({ onClose, search }: { onClose: () => void; search: boolean
         <p className="small quiet">Only the title is needed. You can fill in the rest at any time.</p>
         {error && <Message tone="bad">{error}</Message>}
         <div className="row">
-          <Button type="submit" kind="primary" busy={busy || waiting}>
+          <Button type="submit" kind="primary" busy={busy || waiting || isReading}>
             Add {words.noun}
           </Button>
           <Button

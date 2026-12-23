@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/ui/back-link";
+import { PageTop } from "@/ui/page-top";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
@@ -20,7 +21,7 @@ export function SubjectPageView({ id }: { id: string }) {
   const resource = useResource<Subject>(`/subjects/${id}`);
   return (
     <>
-      <BackLink home="/notes?tab=subjects" />
+      <PageTop back={<BackLink home="/notes?tab=subjects" />} />
       <Loaded resource={resource} what="this subject">
         {(subject) => <Detail subject={subject} resource={resource} />}
       </Loaded>
@@ -84,6 +85,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
           title={subject.name}
           icon="subject"
           headingRef={heading}
+          joined
           actions={
             <>
               <Button onClick={() => setRenaming(true)}>Rename</Button>

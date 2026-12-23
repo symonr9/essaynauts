@@ -39,7 +39,9 @@ function cleanPng(input: Buffer): CleanImage {
     const type = input.toString("latin1", at + 4, at + 8);
     if (crc32(input.subarray(at + 4, end - 4)) !== input.readUInt32BE(end - 4)) throw broken();
     if (at === 8 && (type !== "IHDR" || length !== 13)) throw broken();
+    // A second size could make a small picture unpack to a huge one.
     if (type === "IHDR") {
+      if (at !== 8) throw broken();
       width = input.readUInt32BE(at + 8);
       height = input.readUInt32BE(at + 12);
     }

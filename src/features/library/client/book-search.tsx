@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { type Found, type FoundPage, sourceFor } from "@/features/lookup/shared/lookup";
+import { type Found, type FoundPage, type Searched, sourceFor } from "@/features/lookup/shared/lookup";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -29,7 +29,7 @@ type Shown =
 const count = new Intl.NumberFormat("en");
 
 interface BookSearchProps {
-  medium: Medium;
+  medium: Searched;
   /** The work already chosen, so its card shows as pressed. */
   chosen: string | null;
   /** Fill the form from a result. The ISBN is set when the reader searched for one. */

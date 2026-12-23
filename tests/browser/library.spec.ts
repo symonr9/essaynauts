@@ -40,11 +40,16 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await addBook(page, "The Orchard Gate", "A. Vale");
   await page.getByRole("tab", { name: "Your reading" }).click();
   await page.getByRole("slider", { name: "Rating" }).fill("3.5");
-  await page.getByLabel("Reading status").selectOption("finished");
+  await page
+    .getByRole("group", { name: "Reading status", exact: true })
+    .getByRole("radio", { name: "Finished", exact: true })
+    .check();
   await page.getByLabel("Finished on").fill("2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/new Flora grew/)).toBeVisible();
+  // The new discoveries join the top of the page and push the tabs down, so a click must wait for them.
+  await expect(page.getByRole("group", { name: "This world" }).getByRole("link").nth(1)).toBeVisible();
 
   await page.getByRole("tab", { name: "Book details" }).click();
   await page.getByRole("button", { name: "Add an edition" }).click();
@@ -472,7 +477,7 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
   await page.getByRole("link", { name: "Open the library" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
   ).toBeVisible();
 });
 
@@ -491,7 +496,7 @@ test("DESK-01: the guided example saves nothing and leads to a real start", asyn
   await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
   await page.getByRole("link", { name: "Add my first work" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
   ).toBeVisible();
   await page.goto(`${server.url}/essays`);
   await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
@@ -581,7 +586,10 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   await expect(stars).toHaveValue("3.5");
 
   await dialog.getByLabel("Title (required)").fill("The Harbor Lamp");
-  await dialog.getByLabel("Reading status").selectOption("finished");
+  await dialog
+    .getByRole("group", { name: "Reading status", exact: true })
+    .getByRole("radio", { name: "Finished", exact: true })
+    .check();
   await dialog.getByLabel("Started on").fill("2026-01-02");
   await dialog.getByLabel("Finished on").fill("2026-02-18");
   await dialog.getByLabel("Your reflection").fill("Slow, then all at once.");

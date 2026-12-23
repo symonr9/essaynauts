@@ -9,10 +9,12 @@ import { Reflections, type Start } from "@/features/connections/client/reflectio
 import { type Challenge, challenge } from "@/features/connections/shared/challenges";
 import { asClaim, MAX_CLAIM } from "@/features/connections/shared/connections";
 import { displayTitle } from "@/features/essays/shared/essays";
+import { AddBook } from "@/features/library/client/add-book";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
 import type { Book } from "@/features/library/shared/library";
 import { BackLink } from "@/ui/back-link";
+import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
@@ -56,8 +58,12 @@ export function NewNotePage() {
   );
   return (
     <>
-      <BackLink home={bookId ? `/library/${bookId}` : "/notes"} />
-      <PageHeader title="New Note" icon={iconFor("/notes")} help="notes" />
+      <PageHeader
+        title="New Note"
+        icon={iconFor("/notes")}
+        help="notes"
+        back={bookId ? `/library/${bookId}` : "/notes"}
+      />
       {bookId ? (
         <Loaded resource={book} what="this work">
           {() => form}
@@ -73,7 +79,7 @@ export function NotePageView({ id }: { id: string }) {
   const resource = useResource<Note>(`/notes/${id}`);
   return (
     <>
-      <BackLink home="/notes" />
+      <PageTop back={<BackLink home="/notes" />} />
       <Loaded resource={resource} what="this Note">
         {(note) => <Detail note={note} onChange={resource.set} onReload={resource.reload} />}
       </Loaded>
@@ -103,6 +109,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const highlight = useRef<NonNullable<Start["evidence"]>[number] | null>(null);
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [isAdding, setAdding] = useState(false);
   const [trashing, setTrashing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -138,6 +145,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         title={kindLabel(note.kind)}
         icon={iconFor("/notes")}
         headingRef={heading}
+        joined
         actions={
           !editing && (
             <>
@@ -197,6 +205,14 @@ function Detail({ note, onChange, onReload }: DetailProps) {
                 <span className="address">{note.url}</span>
               )}
             </p>
+          )}
+          {note.kind === "link" && note.url && isWebAddress(note.url) && !note.trashed && (
+            <div>
+              <Button icon="plus" onClick={() => setAdding(true)}>
+                Add as an article
+              </Button>
+              <AddBook open={isAdding} onClose={() => setAdding(false)} link={note.url} />
+            </div>
           )}
           {note.text &&
             (note.kind === "quote" ? (

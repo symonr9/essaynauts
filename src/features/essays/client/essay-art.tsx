@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
-import { BookCover } from "@/features/library/client/cover";
 import { Globe, Portrait, Unshaped } from "@/features/worlds/client/art";
 import type { EssayArt } from "@/features/worlds/shared/worlds";
 import type { EssaySummary } from "../shared/essays";
 
-/** A card is small, so only a few residents fit. The book's own page shows them all. */
-const MAX_RESIDENTS = 3;
+/** A card shows one row of small pictures. The rest are counted, and the book's own page shows them all. */
+const MAX_SHOWN = 6;
 
 /** Names what on these cards has no design yet, so the list can ask for it once. */
 export const missingArt = (essays: EssaySummary[] = []): string =>
@@ -22,29 +21,32 @@ export const missingArt = (essays: EssaySummary[] = []): string =>
 /** The books an essay is about, with their worlds and who lives there. The picture repeats nothing the card needs. */
 export function EssayArtwork({ art: { books, more, creature } }: { art: EssayArt }) {
   const own = creature?.found;
-  const residents = books
-    .flatMap(({ world }) => world?.previews ?? [])
-    .filter(({ id }) => id !== own?.id)
-    .slice(0, MAX_RESIDENTS);
+  const residents = books.flatMap(({ world }) => world?.previews ?? []).filter(({ id }) => id !== own?.id);
   if (!books.length && !creature) return null;
+  const pictures = [
+    ...(own
+      ? [<Portrait key={own.id} specimen={own} size="tiny" />]
+      : creature
+        ? [<Unshaped key="unshaped" size="tiny" />]
+        : []),
+    ...books.map(({ id, world }) => (
+      <Globe
+        key={id}
+        recipe={world?.recipe ?? null}
+        stage={world?.stage ?? 0}
+        moons={world?.moons}
+        influence={world?.influence}
+        size="tiny"
+      />
+    )),
+    ...residents.map((specimen) => <Portrait key={specimen.id} specimen={specimen} size="tiny" />),
+  ];
+  const hidden = Math.max(0, pictures.length - MAX_SHOWN) + more;
   return (
     <div className="essay-artwork">
       <div className="sky essay-sky" aria-hidden="true">
-        {books.map(({ id, medium, cover, world }) => (
-          <Fragment key={id}>
-            {cover && <BookCover id={id} cover={cover} size="tiny" medium={medium} />}
-            <Globe
-              recipe={world?.recipe ?? null}
-              stage={world?.stage ?? 0}
-              moons={world?.moons}
-              influence={world?.influence}
-            />
-          </Fragment>
-        ))}
-        {residents.map((specimen) => (
-          <Portrait key={specimen.id} specimen={specimen} />
-        ))}
-        {own ? <Portrait specimen={own} /> : creature && <Unshaped />}
+        {pictures.slice(0, MAX_SHOWN)}
+        {hidden > 0 && <span className="essay-sky-more small">+{hidden} more</span>}
       </div>
       {books.length > 0 && (
         <p className="small quiet">

@@ -217,6 +217,34 @@ interface EssayQuery {
   down?: boolean;
 }
 
+/** A card shows a few lines, so this much of the saved copy is enough however long the essay is. */
+const PREVIEW_READ = 12_000;
+export const PREVIEW_LENGTH = 240;
+
+/**
+ * The first words of an essay, from the start of its saved copy. Reading a fixed amount keeps a list of long essays
+ * as quick as a list of short ones. A cut at the end of what was read only shortens the preview.
+ */
+export function previewOf(head: string): string {
+  const decode = (raw: string) => {
+    try {
+      // Only an odd run of backslashes at the very end, or a \u with fewer than four digits, was cut off mid-escape.
+      const whole = raw.replace(/(?<!\\)((?:\\\\)*)\\(u[0-9a-fA-F]{0,3})?$/, "$1");
+      return JSON.parse(`"${whole}"`) as string;
+    } catch {
+      return "";
+    }
+  };
+  const source = head.includes('"mode":"source"') ? /"content":"((?:[^"\\]|\\.)*)/.exec(head) : null;
+  const words = source
+    ? decode(source[1]!)
+        .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s+/gm, "")
+        .replace(/[*_`~]|!?\[([^\]]*)\]\([^)]*\)/g, (_, label: string | undefined) => label ?? "")
+    : [...head.matchAll(/"text":"((?:[^"\\]|\\.)*)"/g)].map((match) => decode(match[1]!)).join(" ");
+  const flat = words.replace(/\s+/g, " ").trim();
+  return flat.length > PREVIEW_LENGTH ? `${flat.slice(0, PREVIEW_LENGTH).trimEnd()}…` : flat;
+}
+
 export function listEssays(app: App, query: EssayQuery): EssayPage {
   const { view, search, tagId } = query;
   const byTitle = query.sort === "title";
@@ -236,6 +264,7 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
       wordCount: essay.wordCount,
       modifiedAt: essay.modifiedAt,
       unlockedAt: creature.unlockedAt,
+      head: sql<string>`substr(${essay.content}, 1, ${PREVIEW_READ})`,
       key: by,
     })
     .from(essay)
@@ -254,7 +283,11 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
     .all();
   const { items, next } = pageOf(rows, PAGE_SIZE);
   return {
-    essays: items.map(({ unlockedAt, ...row }) => ({ ...row, unlocked: unlockedAt !== null })),
+    essays: items.map(({ unlockedAt, head, ...row }) => ({
+      ...row,
+      unlocked: unlockedAt !== null,
+      preview: previewOf(head),
+    })),
     next,
   };
 }

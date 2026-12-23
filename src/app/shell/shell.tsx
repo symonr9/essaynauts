@@ -8,6 +8,7 @@ import { messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { isGuarded, mayLeave } from "@/ui/leave-guard";
+import { PageSlots } from "@/ui/page-top";
 import { TooltipLayer } from "@/ui/tooltip";
 import { visit } from "@/ui/trail";
 import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
@@ -173,7 +174,7 @@ export function Shell({ profileLabel, children }: { profileLabel: string | null;
           </p>
         )}
         <main id="content" className="content" tabIndex={-1}>
-          {children}
+          <PageSlots>{children}</PageSlots>
         </main>
       </div>
       <TooltipLayer />

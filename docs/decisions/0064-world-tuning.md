@@ -1,6 +1,6 @@
 # 0064. Let readers shape how worlds are made
 
-**Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for these controls, for a way to randomize a planet and for later Fauna on 2026-12-21. The stored format needs their approval. Revises [0056](0056-drawn-worlds.md).
+**Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for these controls, for a way to randomize a planet and for later Fauna on 2026-12-21. The stored format needs their approval. Revises [0056](0056-drawn-worlds.md). [0070](0070-source-led-worlds.md) adds a seventh control and removes landmarks from Common worlds.
 
 ## Context
 

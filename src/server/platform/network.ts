@@ -1,6 +1,8 @@
 import "server-only";
 import type { ProfileName } from "./profile";
+import packageJson from "../../../package.json";
 import { report } from "./diagnostics";
+import { NotPublicError, openPublicPage, type OpenPage } from "./public-web";
 
 /** Where outside lookups go. A null address turns that lookup off without any request. */
 export interface Network {
@@ -15,6 +17,8 @@ export interface Network {
   items: string | null;
   /** The English Wikipedia, for what a movie or game is about. */
   articles: string | null;
+  /** One page anywhere on the public web, for the link of an article. Every other lookup has its own exact hosts. */
+  page: OpenPage | null;
   /** The Hugging Face site, for the search model the reader chooses to download. */
   models: string | null;
   /** The Claude API, for answers the reader turns on with their own key. */
@@ -40,6 +44,8 @@ const OTHER_MEDIA = {
   items: "https://www.wikidata.org",
   articles: "https://en.wikipedia.org",
 };
+
+const PAGE = { page: openPublicPage(`Essaynauts/${packageJson.version}`) };
 
 const ANSWERS = {
   models: "https://huggingface.co",
@@ -77,7 +83,7 @@ export function networkFor(profile: ProfileName, env: Record<string, string | un
   const local = env.ESSAYNAUTS_TEST_LOOKUP_URL;
   if (profile !== "test") {
     if (local) report({ event: "lookup_override_ignored" });
-    return { fetch: fetcher, ...OPEN_LIBRARY, ...OTHER_MEDIA, ...ANSWERS };
+    return { fetch: fetcher, ...OPEN_LIBRARY, ...OTHER_MEDIA, ...PAGE, ...ANSWERS };
   }
   const origin = local && /^http:\/\/127\.0\.0\.1:\d+$/.test(local) ? local : null;
   return {
@@ -87,6 +93,13 @@ export function networkFor(profile: ProfileName, env: Record<string, string | un
     shows: origin,
     items: origin,
     articles: origin,
+    page:
+      origin === null
+        ? null
+        : async (url, { accept, signal }) => {
+            if (url.origin !== origin) throw new NotPublicError("not the stand-in");
+            return fetcher(url.href, { headers: { accept }, redirect: "manual", signal });
+          },
     models: origin,
     claude: origin,
     ollama: origin,

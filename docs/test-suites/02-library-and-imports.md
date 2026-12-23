@@ -73,6 +73,24 @@ These cases belong to the [movies, TV shows and games design](../other-media/REA
 | MED-15 | Import an IMDb file with movies, shows, episodes and odd ratings. Import it again after typing another director. | Ratings convert to half stars, episodes are skipped with a count and a rating date is not a watched date. The second import changes nothing. | Jest. |
 | MED-16 | Ask for prompts, open worlds, search and ask a question in a library of all four media. | No text calls a movie, show or game a book. Page prompts appear only for books. World research names the medium and year. | Jest and Playwright. |
 
+## Articles
+
+These cases belong to [Decision 0069](../decisions/0069-articles.md). The checks are in `tests/unit/articles.test.ts` and `tests/browser/articles.spec.ts`. These parts are still open:
+
+- **ART-04** — Few real sites were tried. A person should paste a dozen links, including a news site, a blog and one behind a subscription.
+- **ART-07** — The Windows app, Firefox and Safari need a person.
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| ART-01 | Add an article by hand with and without an address. Try a script address, a file, a name with a password and an address on a book. Change an article to a movie. | A web address is kept without tracking codes. The others are refused. Another medium lets go of the address. | Jest. |
+| ART-02 | Add an unread article and open its world. Start it, finish it and return it to unread. Put two in a series. | The world and both Flora appear at the first start or finish, once. An unread article still holds its place in a series. | Jest and Playwright. |
+| ART-03 | Read pages with preview tags, structured data, damaged data, only a title, hidden characters, another character set and very deep nesting. | Details arrive as plain text. Missing ones stay empty. The day does not move with the time zone. A hostile page cannot hold up the app. | Jest. |
+| ART-04 | Get details for a good link, a short link, a known link, a refusal, a PDF, an endless page and a page whose picture is not one. Turn search off before and during a request. | The form fills in around what the reader typed. Each failure says what happened and keeps the link. Nothing is asked before the press or while search is off. | Jest with stand-in replies, Playwright. |
+| ART-05 | Connect to private, local, reserved and disguised addresses, by number and by name, and through a redirect. | None is reached. A public name connects to the address that was checked and learns nothing about the reader. | Jest. |
+| ART-06 | Write one address with and without `www.`, a last slash, tracking codes and a place on the page. | They count as one article. A different query is a different article. | Jest. |
+| ART-07 | Open an article from its page. | It opens in a new window with no way back into the app, and the app stays where it was. | Playwright, then by hand in the Windows app. |
+| ART-08 | Choose **Add as an article** on a Link Note. | The form opens with the link. The article is added and the Note stays. | Playwright. |
+
 ## Highlights and browsing
 
 | ID | What to try | Expected outcome | How to implement |

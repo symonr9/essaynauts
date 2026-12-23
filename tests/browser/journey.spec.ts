@@ -41,7 +41,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
     await page.goto(`${server.url}/library`);
     await expect(
-      page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+      page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
     ).toBeVisible();
     await preview(page, server.url);
     await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
@@ -59,7 +59,10 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   const setStatus = async (label: string) => {
     await openBook();
     await page.getByRole("tab", { name: "Your reading" }).click();
-    await page.getByLabel("Reading status").selectOption({ label });
+    await page
+      .getByRole("group", { name: "Reading status", exact: true })
+      .getByRole("radio", { name: label, exact: true })
+      .check();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Saved. A new Flora grew", { exact: false })).toBeVisible();
   };

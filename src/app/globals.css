@@ -107,6 +107,8 @@
   html {
     font-size: 100%;
     scrollbar-gutter: stable;
+    /* A sideways swipe or scroll never goes back or forward a page. The back link does that. */
+    overscroll-behavior-x: none;
   }
   body {
     min-block-size: 100dvh;
@@ -168,6 +170,24 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  /*
+   * A radio button drawn by its label. The real one lies invisible over the whole label, so a press anywhere on it
+   * lands on the radio, and the label shows its focus instead.
+   */
+  .drawn-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  /* A fieldset is never narrower than its contents unless told, so a row of choices could widen the page. */
+  .drawn-choice {
+    min-inline-size: 0;
   }
   .skip {
     position: fixed;
@@ -524,6 +544,8 @@
     scrollbar-width: none;
     scroll-padding-inline: 2rem;
     overscroll-behavior-x: contain;
+    /* A mouse can drag the row, so dragging selects no words. */
+    user-select: none;
     border-block-end: 1px solid var(--line);
     @supports (animation-timeline: scroll()) {
       mask-image: linear-gradient(
@@ -576,10 +598,13 @@
   }
 
   .content {
+    /* The sticky top of a page reaches the edges of this padding. */
+    --content-inline: var(--gap-6);
+    --content-start: var(--gap-5);
     display: grid;
     gap: var(--gap-5);
     align-content: start;
-    padding: var(--gap-5) var(--gap-6) var(--gap-6);
+    padding: var(--content-start) var(--content-inline) var(--gap-6);
     max-inline-size: 90rem;
     /* An essay uses the whole window. */
     &:has(.essay-layout) {
@@ -599,7 +624,7 @@
 
   @media (max-width: 56rem) {
     .content {
-      padding-inline: var(--gap-4);
+      --content-inline: var(--gap-4);
     }
     .split {
       grid-template-columns: minmax(0, 1fr);
@@ -867,13 +892,12 @@
 }
 
 @layer features {
-  /* Art keeps its own night sky, so its colors read the same in both themes. */
+  /* A row of art sits on whatever card holds it, in both themes. */
   .sky {
     display: grid;
     place-items: center;
     padding: var(--gap-2);
     border-radius: var(--round-card);
-    background: #11101a;
     color: var(--ink);
   }
   .sky.row {
@@ -906,7 +930,16 @@
     border-radius: var(--round-control);
     background: linear-gradient(160deg, #37334d, #221f33);
   }
-  /* Whole multiples only, so each pixel stays a square. */
+  /* Whole multiples only, so each pixel stays a square. A tiny globe is half size, so it is smoothed instead. */
+  .art-globe-tiny {
+    inline-size: 40px;
+    block-size: 40px;
+    image-rendering: auto;
+  }
+  .art-sprite-tiny {
+    inline-size: 32px;
+    block-size: 32px;
+  }
   .art-globe-small {
     inline-size: 80px;
     block-size: 80px;
@@ -954,6 +987,15 @@
         inline-size: 704px;
       }
     }
+  }
+  /* Half the size, for a modal or a page meant to be taken in at a glance. */
+  .scene-small {
+    /* A container sized by its contents would collapse, so it gets a width of its own. */
+    inline-size: min(100%, 22rem);
+    margin-inline: auto;
+  }
+  .journal-spread[data-compact] {
+    gap: var(--gap-4);
   }
   .art-link {
     display: inline-flex;
@@ -1044,6 +1086,16 @@
       place-self: end;
     }
   }
+  .resident-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-1);
+    padding: var(--gap-1) var(--gap-2);
+    overflow: hidden;
+    white-space: nowrap;
+  }
   .world-cards {
     display: grid;
     gap: var(--gap-4);
@@ -1082,7 +1134,9 @@
       border-inline-start-color: var(--accent);
     }
   }
+  /* A system keeps its night sky in both themes, like the library map, because its star and labels need it. */
   .system {
+    background: #11101a;
     grid-template-columns: auto minmax(0, 1fr);
     justify-items: start;
     gap: var(--gap-5);

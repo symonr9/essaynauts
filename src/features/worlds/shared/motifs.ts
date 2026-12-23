@@ -4,7 +4,20 @@ export type Terrain = (typeof TERRAINS)[number];
 /** What reading changes. Each has a beginning, a first step and an ending. */
 export const CHANGES = ["bridge", "lights", "bloom", "thaw", "flood"] as const;
 export type Change = (typeof CHANGES)[number];
-export const CLIMATES = ["lagoon", "dusk", "ember", "moss", "frost", "dune", "storm", "rose"] as const;
+export const CLIMATES = [
+  "lagoon",
+  "dusk",
+  "ember",
+  "moss",
+  "frost",
+  "dune",
+  "storm",
+  "rose",
+  "abyss",
+  "jungle",
+  "ash",
+  "amber",
+] as const;
 export type Climate = (typeof CLIMATES)[number];
 
 interface Motif {
@@ -34,7 +47,7 @@ export const MOTIFS = {
     landmark: "a tall sea arch",
     thing: "wet shell",
     terrains: ["atolls", "split"],
-    climates: ["lagoon", "storm", "dusk"],
+    climates: ["lagoon", "storm", "dusk", "abyss"],
     changes: ["bridge", "flood"],
     names: ["Tide", "Brine", "Shoal", "Ebb", "Salt"],
   }),
@@ -58,7 +71,7 @@ export const MOTIFS = {
     landmark: "a fruit tree as tall as weather",
     thing: "windfallen pear",
     terrains: ["terraces", "continent"],
-    climates: ["moss", "rose", "dune"],
+    climates: ["moss", "rose", "dune", "amber"],
     changes: ["bloom", "flood"],
     names: ["Orchard", "Windfall", "Pear", "Bough", "Pip"],
   }),
@@ -69,7 +82,7 @@ export const MOTIFS = {
     landmark: "three old pines that share a shadow",
     thing: "pine cone",
     terrains: ["continent", "belts"],
-    climates: ["moss", "frost", "dusk"],
+    climates: ["moss", "frost", "dusk", "jungle", "amber"],
     changes: ["bloom", "lights"],
     names: ["Fern", "Pine", "Moss", "Hollow", "Bramble"],
   }),
@@ -115,7 +128,7 @@ export const MOTIFS = {
     landmark: "a stack of crooked towers",
     thing: "loose button",
     terrains: ["terraces", "split"],
-    climates: ["dusk", "ember", "storm"],
+    climates: ["dusk", "ember", "storm", "ash"],
     changes: ["lights", "bridge"],
     names: ["Gutter", "Chimney", "Awning", "Alley", "Tram"],
   }),
@@ -127,7 +140,7 @@ export const MOTIFS = {
     landmark: "a house with one lit window",
     thing: "spare key",
     terrains: ["continent", "terraces"],
-    climates: ["rose", "dusk", "moss"],
+    climates: ["rose", "dusk", "moss", "amber"],
     changes: ["lights", "bloom"],
     names: ["Attic", "Latch", "Parlor", "Cupboard", "Hearth"],
   }),
@@ -139,7 +152,7 @@ export const MOTIFS = {
     landmark: "a leaning tower of books",
     thing: "paper slip",
     terrains: ["terraces", "belts"],
-    climates: ["dune", "rose", "dusk"],
+    climates: ["dune", "rose", "dusk", "amber"],
     changes: ["lights", "bridge"],
     names: ["Vellum", "Footnote", "Margin", "Inkwell", "Folio"],
   }),
@@ -163,7 +176,7 @@ export const MOTIFS = {
     landmark: "a clock face on a stone post",
     thing: "brass cog",
     terrains: ["split", "belts"],
-    climates: ["dusk", "dune", "storm"],
+    climates: ["dusk", "dune", "storm", "amber"],
     changes: ["lights", "thaw"],
     names: ["Minute", "Pendulum", "Noon", "Cog", "Sundial"],
   }),
@@ -199,7 +212,7 @@ export const MOTIFS = {
     landmark: "a broken gate that still stands",
     thing: "warm cinder",
     terrains: ["continent", "split"],
-    climates: ["ember", "storm", "dusk"],
+    climates: ["ember", "storm", "dusk", "ash"],
     changes: ["bloom", "lights"],
     names: ["Cinder", "Ash", "Ember", "Kindling", "Smolder"],
   }),
@@ -211,7 +224,7 @@ export const MOTIFS = {
     landmark: "an open observatory",
     thing: "fallen spark",
     terrains: ["cap", "belts"],
-    climates: ["dusk", "storm", "frost"],
+    climates: ["dusk", "storm", "frost", "abyss"],
     changes: ["lights", "thaw"],
     names: ["Comet", "Orbit", "Zenith", "Meteor", "Halo"],
   }),
@@ -223,7 +236,7 @@ export const MOTIFS = {
     landmark: "an aqueduct on stilts",
     thing: "leaking bucket",
     terrains: ["belts", "continent"],
-    climates: ["lagoon", "moss", "storm"],
+    climates: ["lagoon", "moss", "storm", "jungle"],
     changes: ["flood", "bridge"],
     names: ["Sluice", "Eddy", "Puddle", "Bucket", "Weir"],
   }),
@@ -235,7 +248,7 @@ export const MOTIFS = {
     landmark: "a standing mirror with no back",
     thing: "folded shadow",
     terrains: ["atolls", "cap"],
-    climates: ["dusk", "frost", "rose"],
+    climates: ["dusk", "frost", "rose", "abyss"],
     changes: ["thaw", "lights"],
     names: ["Glint", "Shade", "Veil", "Mirror", "Wisp"],
   }),
@@ -279,6 +292,12 @@ const WEATHER: Record<Climate, string> = {
   storm:
     "storm storms hurricane tempest shipwreck sailor sailors whaling rain flood thunder lightning typhoon wind monster revenge",
   rose: "love romance romantic marriage wedding courtship ball garden rose roses paris childhood friendship affair passion",
+  abyss:
+    "deep depths abyss underwater submarine drowned drowning kraken leviathan trench diver divers sunken",
+  jungle:
+    "jungle jungles rainforest vines expedition explorer explorers amazon parrot parrots tiger tigers monsoon",
+  ash: "wasteland plague dystopia dystopian survivor survivors gray grey smog factory factories industrial",
+  amber: "autumn harvest nostalgia grandmother grandfather october remembering heirloom heirlooms",
 };
 /** What the land of a plot looks like. */
 const LAY: Record<Terrain, string> = {

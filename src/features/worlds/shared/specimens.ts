@@ -23,10 +23,11 @@ import {
   hasPetals,
 } from "./flora";
 import { type Wonder, WONDERS } from "./landmarks";
+import { KIN } from "./life";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { drawTier, random, type Random, type Tier, TIERS } from "./random";
 import type { Raster } from "./raster";
-import { BALANCED, tint, type Tuning } from "./tuning";
+import { BALANCED, follow, tint, type Tuning } from "./tuning";
 
 /** What one resident can give another. A pair meets when an offer fits a need. */
 export const OFFERS = ["shelter", "light", "seed", "water", "sound", "perch"] as const;
@@ -127,8 +128,14 @@ const DETAILS = [
   ["#e6e0f5", "#a79fc4"],
 ] as const;
 
-function colorsFor(choose: Random, plant: boolean): string[] {
-  const body = choose.pick(plant ? [1, 1, 7, 7, 9, 10, 5, 0] : TONES.map((_, at) => at));
+/** The body color takes after the theme, as often as the reader asked. */
+function colorsFor(choose: Random, plant: boolean, theme: MotifKey, source: number): string[] {
+  const body = follow(
+    choose,
+    source,
+    KIN[theme].tones,
+    plant ? [1, 1, 7, 7, 9, 10, 5, 0] : TONES.map((_, at) => at),
+  );
   const accent = choose.pick(TONES.map((_, at) => at).filter((at) => at !== body));
   return ["#1a1724", ...TONES[body]!, ...TONES[accent]!, "#12121a", "#ffffff", ...choose.pick(DETAILS)];
 }
@@ -270,6 +277,54 @@ const LIFE: Record<FaunaPlan, { nouns: string[]; moves: string[] }> = {
       "Lands one piece at a time.",
     ],
   },
+  beetle: {
+    nouns: ["Beetle", "Scarab", "Weevil", "Carapace"],
+    moves: [
+      "Trundles in straight lines and climbs whatever is in the way.",
+      "Opens its shell to fly, then thinks better of it.",
+      "Rolls over to rest and back again to leave.",
+    ],
+  },
+  jelly: {
+    nouns: ["Jelly", "Bell", "Drifter", "Medusa"],
+    moves: [
+      "Pulses upward and sinks back slowly.",
+      "Drifts with the air and steers with its threads.",
+      "Rises when it is pleased and sinks when it is thinking.",
+    ],
+  },
+  lizard: {
+    nouns: ["Lizard", "Skink", "Basker", "Gecko"],
+    moves: [
+      "Darts from warm stone to warm stone.",
+      "Freezes so long that it seems to have left.",
+      "Runs on its back legs when it is in a hurry.",
+    ],
+  },
+  owl: {
+    nouns: ["Owl", "Hooter", "Watcher", "Nightjar"],
+    moves: [
+      "Turns its head instead of its body.",
+      "Flies without a sound and lands with a small cough.",
+      "Sits so still that branches grow around it.",
+    ],
+  },
+  book: {
+    nouns: ["Folio", "Volume", "Tome", "Quarto"],
+    moves: [
+      "Walks with its pages open and closes them to listen.",
+      "Flaps its covers to cross a stream.",
+      "Turns its own pages while it waits.",
+    ],
+  },
+  lantern: {
+    nouns: ["Lantern", "Lamplegs", "Wick", "Glimmer"],
+    moves: [
+      "Walks at dusk and sets itself down where it is needed.",
+      "Sways as it goes, so its light swings with it.",
+      "Dims to pass anything sleeping.",
+    ],
+  },
 };
 const TEMPERS = [
   "Punctual.",
@@ -384,6 +439,11 @@ const PLANTS: Record<FloraPlan, string[]> = {
   arch: ["Vine", "Archway", "Trellis"],
   lantern: ["Lantern", "Lampstalk", "Glowpod"],
   spire: ["Spire", "Steeple", "Cone"],
+  kelp: ["Kelp", "Wrack", "Streamer"],
+  crystal: ["Crystal", "Prism", "Geode"],
+  thistle: ["Thistle", "Burr", "Teasel"],
+  willow: ["Willow", "Weeper", "Curtain"],
+  pitcher: ["Pitcher", "Ewer", "Urn"],
 };
 const EPITHETS = [
   "Lesser",
@@ -464,6 +524,10 @@ const ALONE = [
   "Keeps its own small weather, far from any planet.",
 ];
 
+/** Every quirk in a fixed order. The general ones keep their old places, so earlier signatures still match. */
+const ALL_FAUNA_QUIRKS = [...FAUNA_QUIRKS, ...MOTIF_KEYS.flatMap((key) => KIN[key].faunaQuirks)];
+const ALL_FLORA_QUIRKS = [...FLORA_QUIRKS, ...MOTIF_KEYS.flatMap((key) => KIN[key].floraQuirks)];
+
 const article = (noun: string) => noun.replace(/^(a|an|the|three) /, "");
 function fill(text: string, motif: MotifKey): string {
   const { place, landmark, thing } = motifOf(motif);
@@ -496,7 +560,7 @@ export function shapeKey(raster: Raster): string {
 export function signatureOf(recipe: SpecimenRecipe): string {
   const bare = recipe.kind === "fauna" ? drawFauna(recipe.outline) : drawFlora(recipe.growth);
   const marking = recipe.kind === "fauna" ? recipe.marking : "";
-  const quirks: readonly string[] = recipe.kind === "fauna" ? FAUNA_QUIRKS : FLORA_QUIRKS;
+  const quirks: readonly string[] = recipe.kind === "fauna" ? ALL_FAUNA_QUIRKS : ALL_FLORA_QUIRKS;
   const quirk = quirks.findIndex((text) => fill(text, recipe.theme) === recipe.quirk);
   return [recipe.kind, shapeKey(bare), marking, recipe.offers, quirk].join(":");
 }
@@ -528,6 +592,22 @@ const fitting = (texts: readonly string[], growth: Growth) =>
       (hasPetals(growth) || !/\bpetals|\bflowers/i.test(text)),
   );
 
+/** Lines that name something from the place, so they read as belonging to it. */
+const isPlaced = (text: string) => text.includes("{");
+
+/**
+ * What a discovery takes after: sometimes what stayed with the reader, otherwise what its essay dwells on most, or
+ * its book. The reader's `source` sets how often the first root wins over any other.
+ */
+export function themeOf(seed: string, attempt: number, home: Neighborhood): MotifKey {
+  const { roots = [], tuning = BALANCED } = home;
+  const choose = random(seed, `theme/${attempt}`);
+  const [chosen, first] = [choose.chance(0.5), choose.next() < tuning.source / 100];
+  if (home.influence && chosen) return home.influence;
+  if (!roots.length) return home.motif;
+  return first ? roots[0]!.motif : choose.pick(roots).motif;
+}
+
 /** The parts that a plant and a creature share. A later attempt differs in what it does, never in tier. */
 function common(
   seed: string,
@@ -538,14 +618,11 @@ function common(
 ) {
   const plant = growth !== null;
   const { motif, roots = [], tuning = BALANCED } = home;
+  const source = tuning.source;
   const tier = drawTier(seed, plant ? tuning.floraLuck : tuning.faunaLuck);
   const choose = random(seed, `life/${attempt}`);
-  const theme =
-    home.influence && choose.chance(0.5)
-      ? home.influence
-      : roots.length
-        ? random(seed, `root/${attempt}`).pick(roots).motif
-        : motif;
+  const theme = themeOf(seed, attempt, home);
+  const kin = KIN[theme];
   const offers = choose.pick(OFFERS);
   const adaptation = tier === "rare" ? choose.pick(ADAPTATIONS) : null;
   const wonder = tier === "mythical" ? choose.pick(WONDERS) : null;
@@ -565,11 +642,21 @@ function common(
     name: `${epithet}${first} ${noun}`,
     offers,
     needs: choose.pick(OFFERS.filter((offer) => offer !== offers)),
-    colors: colorsFor(choose, plant).map((hex) => tint(hex, tuning.color)),
+    colors: colorsFor(choose, plant, theme, source).map((hex) => tint(hex, tuning.color)),
     size: choose.pick(SIZES[tier]),
     habitat: home.settled ? fill(choose.pick(PLACES), motif) : choose.pick(ALONE),
     habit: fill(choose.pick(growth ? fitting(FLORA_HABITS, growth) : FAUNA_HABITS), motif),
-    quirk: fill(choose.pick(growth ? fitting(FLORA_QUIRKS, growth) : FAUNA_QUIRKS), theme),
+    quirk: fill(
+      follow(
+        choose,
+        source,
+        growth
+          ? fitting([...kin.floraQuirks, ...FLORA_QUIRKS.filter(isPlaced)], growth)
+          : [...kin.faunaQuirks, ...FAUNA_QUIRKS.filter(isPlaced)],
+        growth ? fitting(FLORA_QUIRKS, growth) : FAUNA_QUIRKS,
+      ),
+      theme,
+    ),
     adaptation,
     wonder,
     power: power && fill(power, motif),
@@ -578,7 +665,9 @@ function common(
 }
 
 export function makeFlora(seed: string, attempt: number, home: Neighborhood): FloraRecipe {
-  const growth = growthOf(random(seed, `growth/${attempt}`), home.plants);
+  const { plants, blooms } = KIN[themeOf(seed, attempt, home)];
+  const source = (home.tuning ?? BALANCED).source;
+  const growth = growthOf(random(seed, `growth/${attempt}`), home.plants, { plans: plants, blooms, source });
   const choose = random(seed, `ground/${attempt}`);
   return {
     ...common(seed, attempt, home, PLANTS[growth.plan], growth),
@@ -593,15 +682,17 @@ export function makeFlora(seed: string, attempt: number, home: Neighborhood): Fl
 export function makeFauna(seed: string, attempt: number, home: Neighborhood, outline: Outline): FaunaRecipe {
   const choose = random(seed, `manner/${attempt}`);
   const life = LIFE[outline.plan];
+  const kin = KIN[themeOf(seed, attempt, home)];
+  const source = (home.tuning ?? BALANCED).source;
   return {
     ...common(seed, attempt, home, life.nouns, null),
     kind: "fauna",
     outline,
     shape: describeOutline(outline),
-    marking: choose.pick<Marking>(MARKINGS),
+    marking: follow<Marking>(choose, source, kin.markings, MARKINGS),
     movement: choose.pick(life.moves),
     temperament: choose.pick(TEMPERS),
-    diet: choose.pick(DIETS),
+    diet: follow(choose, source, kin.diets, DIETS),
   };
 }
 

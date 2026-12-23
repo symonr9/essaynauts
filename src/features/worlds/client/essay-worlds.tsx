@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useState } from "react";
 import { api } from "@/ui/api";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
+import { useOpensDiscovery } from "./discovery-open";
 import { settleAll } from "./settling";
 
 /**
@@ -31,7 +32,7 @@ export const useEssayWorlds = (essayId: string, version: string) =>
   useArt<EssayWorlds>(`/essays/${essayId}/worlds`, version);
 
 /** A planet that was not designed yet when its page was read. */
-export function LateGlobe({ bookId }: { bookId: string }) {
+export function LateGlobe({ bookId, size }: { bookId: string; size?: ComponentProps<typeof Globe>["size"] }) {
   const world = useArt<BookWorld>(`/worlds/${bookId}`, "").data?.world;
   return (
     <Globe
@@ -39,6 +40,7 @@ export function LateGlobe({ bookId }: { bookId: string }) {
       stage={world?.stage ?? 0}
       moons={world?.moons}
       influence={world?.influence}
+      size={size}
     />
   );
 }
@@ -57,17 +59,25 @@ export function BookWorldArt({ bookId, version }: { bookId: string; version: str
     <div className="sky row book-worldly" role="group" aria-label="This world">
       <WorldLink world={world} label={`The world of ${world.title}`} />
       {world.previews.map((specimen) => (
-        <Link
-          key={specimen.id}
-          className="art-link"
-          href={`/journal/${specimen.id}`}
-          aria-label={shownName(specimen)}
-          title={shownName(specimen)}
-        >
-          <Portrait specimen={specimen} />
-        </Link>
+        <ResidentLink key={specimen.id} specimen={specimen} />
       ))}
     </div>
+  );
+}
+
+/** A small picture of a resident that opens its entry. */
+function ResidentLink({ specimen }: { specimen: Specimen }) {
+  const opens = useOpensDiscovery(specimen.id);
+  return (
+    <Link
+      className="art-link"
+      href={`/journal/${specimen.id}`}
+      aria-label={shownName(specimen)}
+      title={shownName(specimen)}
+      onClick={opens}
+    >
+      <Portrait specimen={specimen} />
+    </Link>
   );
 }
 

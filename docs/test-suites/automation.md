@@ -103,6 +103,14 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | MED-14 | Jest and Playwright. Use synthetic files with the confirmed columns. | Assert ratings, dates, counts, tags, distinct works and an empty second proposal. |
 | MED-15 | Jest. Use synthetic IMDb files with the reported columns, and one row for each odd case. | Assert converted ratings, medium, skipped count, an empty watched date, a valid row beside a broken one and a second preview without changes. |
 | MED-16 | Jest and Playwright. Seed one work of each medium with a Quote and capture model requests with a stub. | Assert offered prompt keys, labels, the request fields and moons for each medium. |
+| ART-01 | Jest. Post valid and hostile addresses through the real routes. | Assert the stored address and facts, a 400 for each refusal and an empty address after the medium changes. |
+| ART-02 | Jest and Playwright. Move one article through every status. | Count one planet and two milestones, and compare the series slots. |
+| ART-03 | Jest. Pass synthetic pages to the page reader. | Compare exact fields, and bound the time for hostile pages. |
+| ART-04 | Jest with a stand-in opener. Playwright with a 127.0.0.1 server. | Assert the addresses asked for, error codes, kept words, a 404 for an unoffered picture and no address in audit rows. |
+| ART-05 | Jest. Give the resolver public and private answers and open written-out addresses. | Assert a refusal before any connection, and the exact request headers of an allowed one. |
+| ART-06 | Jest. | Compare the cleaned address and the set of equal ones. |
+| ART-07 | Playwright with a stand-in page. | Assert the popup's address and a null `window.opener`. |
+| ART-08 | Playwright. | Assert the filled address, the new article and the remaining Note. |
 
 ## Writing sidebar and word tools
 
@@ -190,6 +198,7 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | BW-28 | Jest and Playwright. Draw thousands of fixed seeds at each end of every control. Save settings, add books and unlock Fauna. | Assert shapes, colors, odds within 1.5 points and unchanged earlier recipes. In the browser, assert that the sample changes, the slider keeps focus and the values return after a reload. |
 | BW-29 | Jest and Playwright. Request drafts, keep one, send a false tier, an unknown shape and the reader's influence. | Assert that drafts save nothing, the tier is corrected, bad designs are refused and undo returns the exact first picture. |
 | BW-30 | Jest. Capture the request and return known and unknown books. | Assert that only the medium, title and creator are sent, with the year for other media, the saved names, and that a new title removes them. |
+| BW-31 | Jest and Playwright. Make Flora and Fauna of every size, then open a resident from a work’s World tab. | Assert that measurements repeat for the same recipe and stay within each size class, and that the resident opens in a modal with its natural history. |
 | DISC-01 | Jest and Playwright. Reflect on Quotes from two books, repeat the request and remove the reflection. | Assert one artifact for each book and that it survives. |
 | DISC-02 | Jest and Playwright. Complete essays about the same pair in both orders and about three books. | Assert one event for each essay and pair, and no hidden title. |
 | DISC-03 | Jest. Draw 200 seeded designs. | Assert repeatable output and all twelve shapes. |

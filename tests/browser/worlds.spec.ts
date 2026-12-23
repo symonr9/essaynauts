@@ -98,10 +98,13 @@ test("BW-03 and BW-09: names and links work when pictures cannot be drawn", asyn
   await page.reload();
   await page.getByRole("link", { name: "The Last Orchard" }).click();
   await page.getByRole("tab", { name: "World" }).click();
-  await expect(page.getByText("rises over an orchard in uneven rows")).toBeVisible();
-  await page.locator(".specimen-card a").click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page.locator("dl")).toContainText("Growth habit");
+  await expect(page.getByText(/orchard in uneven rows/i)).toBeVisible();
+  // On a work's page, a resident opens in a modal and the page stays where it is.
+  await page.locator(".resident-entry a").click();
+  const entry = page.getByRole("dialog");
+  await expect(entry.getByRole("heading", { name: "Natural history" })).toBeVisible();
+  await expect(entry.locator("dl").first()).toContainText("Growth habit");
+  await expect(entry.locator("dl").last()).toContainText("Height");
 });
 
 test("BW-21: a reader adds one thing that stayed with them", async ({ server, page }) => {
@@ -111,7 +114,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
   const view = page.getByRole("region", { name: "This world" });
   const plain = await page.locator(".world-view canvas").first().evaluate(picture);
   const before = await painted(page, ".world-view");
-  expect(before).toMatchObject({ scale: 4, imageRendering: "pixelated" });
+  expect(before).toMatchObject({ scale: 2, imageRendering: "pixelated" });
   await page.getByText("What stayed with you?").click();
   await page.getByRole("button", { name: "Add it to this world" }).click();
   await expect(page.getByText("Choose something first.")).toBeVisible();
@@ -264,7 +267,7 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
   await page.reload();
   await expect(page.locator(".gesture canvas")).toHaveCount(2);
   expect(await moving(".gesture > :last-child")).toBe("none");
-  await expect(page.locator("dl")).toContainText("Growth habit");
+  await expect(page.locator("dl").first()).toContainText("Growth habit");
 });
 
 test("O-03: worlds and entries fit a narrow window in both themes", async ({ server, page }) => {

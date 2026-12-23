@@ -67,8 +67,13 @@ export const libraryRoutes = [
     changeBook(app, params.id!, input),
   ),
   route("GET /books/:id/cover", {}, ({ app, params }) => coverResponse(app, params.id!)),
-  route("PUT /books/:id/cover", { raw: true, maxBytes: MAX_IMAGE_BYTES }, async ({ app, params, request }) =>
-    uploadCover(app, params.id!, Buffer.from(await readLimited(request, MAX_IMAGE_BYTES))),
+  route(
+    "PUT /books/:id/cover",
+    { raw: true, maxBytes: MAX_IMAGE_BYTES },
+    async ({ app, params, query, request }) => {
+      const bytes = Buffer.from(await readLimited(request, MAX_IMAGE_BYTES));
+      return uploadCover(app, params.id!, bytes, query.get("from") === "page");
+    },
   ),
   route("DELETE /books/:id/cover", {}, ({ app, params }) => removeCover(app, params.id!)),
   route("POST /books/:id/cover/lookup", { input: coverFromLookup }, ({ app, params, input }) =>

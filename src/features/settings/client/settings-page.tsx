@@ -165,7 +165,7 @@ export function SettingsPage() {
           <span>
             <strong>Search for details when adding to your library</strong>
             <span id="book-search-hint" className="choice-hint small quiet">
-              Fill in the details from a search in Add to library.
+              Fill in the details from a search, or from the page of an article, in Add to library.
             </span>
           </span>
         </label>

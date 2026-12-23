@@ -11,7 +11,7 @@ interface FactFieldsProps {
 
 /** The details only this medium has. A book has none here, because its editions hold them. */
 export function FactFields({ medium, value, onChange }: FactFieldsProps) {
-  return factFields(medium).map(({ name, label, hint, most, options }) => (
+  return factFields(medium).map(({ name, label, hint, most, options, isDate }) => (
     <Field key={name} label={label} hint={hint}>
       {(control) =>
         options ? (
@@ -30,6 +30,7 @@ export function FactFields({ medium, value, onChange }: FactFieldsProps) {
         ) : (
           <input
             {...control}
+            type={isDate ? "date" : "text"}
             maxLength={most === undefined ? 500 : String(most).length}
             inputMode={most === undefined ? undefined : "numeric"}
             pattern={most === undefined ? undefined : "[0-9]*"}

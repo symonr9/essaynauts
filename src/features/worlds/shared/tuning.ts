@@ -10,6 +10,8 @@ export const tuning = z.strictObject({
   fantasy: percent,
   /** 0 is muted and 100 is vivid. */
   color: percent,
+  /** How closely shapes, colors and habits follow the work or essay a discovery came from. 0 leaves them to chance. */
+  source: percent.default(85),
   /** How many more places and objects from the book a planet shows, beyond its first two. */
   detail: z.int().min(0).max(4),
   /** Multiplies the chance of Rare and Mythical. */
@@ -22,6 +24,7 @@ export type Tuning = z.infer<typeof tuning>;
 export const BALANCED: Tuning = {
   fantasy: 50,
   color: 50,
+  source: 85,
   detail: 3,
   planetLuck: 1,
   floraLuck: 1,
@@ -47,6 +50,13 @@ export function readTuning(stored: unknown): Tuning {
 export function oddsOf(luck: number): Record<Tier, number> {
   const total = 78 + 22 * luck;
   return { common: 7800 / total, rare: (2000 * luck) / total, mythical: (200 * luck) / total };
+}
+
+/** Keep to what the source suggests, as often as the reader asked. Always one draw, so later choices never move. */
+export function follow<T>(choose: Random, source: number, suited: readonly T[], all: readonly T[]): T {
+  const [chance, at] = [choose.next(), choose.next()];
+  const pool = suited.length && chance < source / 100 ? suited : all;
+  return pool[Math.floor(at * pool.length)]!;
 }
 
 /** How far a choice leans from the middle: negative toward nature, positive toward fantasy. From -1 to 1. */

@@ -47,6 +47,7 @@ function online(table: Record<string, Answer>, spacing = 0) {
     shows: null,
     items: null,
     articles: null,
+    page: null,
     models: null,
     claude: null,
     ollama: null,

@@ -164,7 +164,12 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
     const recipe =
       found.kind === "flora"
         ? makeFlora(found.seed, attempt, home)
-        : makeFauna(found.seed, attempt, home, shapeFrom(found.seed, attempt, motifs, tuning.fantasy));
+        : makeFauna(
+            found.seed,
+            attempt,
+            home,
+            shapeFrom(found.seed, attempt, motifs, tuning.fantasy, tuning.source),
+          );
     const isFresh =
       !recent.quirks.includes(recipe.quirk) &&
       (recipe.kind === "flora" || !recent.bodies.includes(recipe.outline.plan));
@@ -268,8 +273,13 @@ function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): Found {
   const { id, seed, unlockedAt } = row;
   const context = readContext(row.context);
   const books = booksIn(app, tx, context);
-  // Each book has the same chance of being its home.
-  const bookId = books.length ? random(seed, "origin").pick(books) : null;
+  // Each book has the same chance of being its home. An article without a world yet is one only when nothing else is.
+  // Only look. Designing a planet here would fix its shape before anyone has seen it.
+  const worlds = books.filter((id) =>
+    tx.select({ id: planet.bookId }).from(planet).where(eq(planet.bookId, id)).get(),
+  );
+  const homes = worlds.length ? worlds : books;
+  const bookId = homes.length ? random(seed, "origin").pick(homes) : null;
   const alsoAbout = books.filter((other) => other !== bookId);
   return { id, kind: "fauna", seed, bookId, foundAt: unlockedAt!, themes: context.themes, alsoAbout };
 }

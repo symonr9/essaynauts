@@ -249,7 +249,8 @@ function seriesOf(app: App, bookId: string, name: string): Slot[] {
   const volumes = app.db
     .select({ ...worldColumns, revealedAt: planet.revealedAt, hiddenAt: book.hiddenAt })
     .from(book)
-    .innerJoin(planet, eq(planet.bookId, book.id))
+    // An article in a series may have no world yet. It still has its place.
+    .leftJoin(planet, eq(planet.bookId, book.id))
     .leftJoin(edition, eq(edition.id, book.preferredEditionId))
     .where(and(eq(book.ownerId, app.ownerId), sql`fold(${book.series}) = fold(${name})`))
     .orderBy(sql`${book.seriesPlace} is null`, asc(book.seriesPlace), asc(book.createdAt), asc(book.id))

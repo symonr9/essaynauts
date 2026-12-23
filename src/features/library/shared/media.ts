@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /** What a work is. Everything a reader sees that depends on it comes from this file. */
-export const MEDIA = ["book", "film", "show", "game"] as const;
+export const MEDIA = ["book", "film", "show", "game", "article"] as const;
 export type Medium = (typeof MEDIA)[number];
 export const medium = z.enum(MEDIA);
 
-type StatusWords = Record<"unread" | "reading" | "finished" | "stopped", string>;
+export type StatusWords = Record<"unread" | "reading" | "finished" | "stopped", string>;
 interface PlaceWords {
   label: string;
   hint?: string;
@@ -97,9 +97,27 @@ const WORDS: Record<Medium, Words> = {
     page: { label: "Time or checkpoint" },
     coverSearch: "game cover",
   },
+  article: {
+    label: "Article",
+    noun: "article",
+    plural: "articles",
+    creator: "Writer",
+    firstYear: "Year published",
+    status: { unread: NOT_STARTED, reading: "Reading", finished: "Read", stopped: SET_ASIDE },
+    times: "Times read",
+    timesHint: "Finishing the article counts by itself.",
+    own: "Your reading",
+    version: "version",
+    versions: "Versions",
+    chapter: { label: "Section" },
+    page: { label: "Paragraph" },
+    coverSearch: "article",
+  },
 };
 
 export const wordsFor = (kind: Medium): Words => WORDS[kind];
+/** "a book" or "an article". */
+export const oneOf = (kind: Medium): string => `${kind === "article" ? "an" : "a"} ${WORDS[kind].noun}`;
 export const MEDIUM_OPTIONS = MEDIA.map((value) => ({ value, label: WORDS[value].label }));
 
 /** The one-word stage for a list that holds more than one medium. */
@@ -117,6 +135,8 @@ interface FactField {
   /** Whole numbers. Text when neither this nor options is set. */
   most?: number;
   options?: readonly { value: string; label: string }[];
+  /** A calendar day, such as 2026-02-18. */
+  isDate?: boolean;
 }
 
 /** Details that only one medium has. Their names are stored, so a name is never reused or renamed. */
@@ -160,8 +180,20 @@ const FACTS: Record<Medium, readonly FactField[]> = {
     },
     { name: "parent", label: "Based on", hint: "The game an expansion or remake belongs to." },
   ],
+  article: [
+    { name: "site", label: "Website or magazine" },
+    { name: "published", label: "Date published", isDate: true },
+    { name: "minutes", label: "Minutes to read", most: 10_000 },
+  ],
 };
 export const factFields = (kind: Medium): readonly FactField[] => FACTS[kind];
+
+/** A real day as the reader wrote it, with no time zone. */
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
 
 const MAX_FACT = 500;
 export type WorkFacts = Record<string, string | number>;
@@ -173,7 +205,7 @@ export function checkFacts(kind: Medium, facts: WorkFacts): WorkFacts | null {
   const kept: WorkFacts = {};
   const names = Object.keys(facts);
   if (names.some((name) => !FACTS[kind].some((field) => field.name === name))) return null;
-  for (const { name, most, options } of FACTS[kind]) {
+  for (const { name, most, options, isDate } of FACTS[kind]) {
     const value = facts[name];
     if (value === undefined) continue;
     if (most !== undefined) {
@@ -182,6 +214,7 @@ export function checkFacts(kind: Medium, facts: WorkFacts): WorkFacts | null {
     } else {
       if (typeof value !== "string" || (options && value && !options.some((one) => one.value === value)))
         return null;
+      if (isDate && value && !isCalendarDate(value)) return null;
       if (value.trim()) kept[name] = value.trim();
     }
   }

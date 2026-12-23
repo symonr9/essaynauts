@@ -24,6 +24,7 @@ import {
   describePlanet,
   drawGlobe,
   FEATURES,
+  hasStructure,
   makePlanet,
   moonsFor,
   planetColors,
@@ -265,14 +266,19 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
       expect(world).toMatchObject({ motif: "desert", climate: "dune", terrain: "belts" });
       expect(world.far).toEqual({ motif: "ember", word: "heir", from: "description" });
       expect(planetRecipe.parse(JSON.parse(JSON.stringify(world)))).toEqual(world);
-      // The far place is drawn, not only described.
-      const alone = { ...world, far: undefined };
-      expect(drawGlobe(world, 0).data).not.toEqual(drawGlobe(alone, 0).data);
+      // The far place is drawn, not only described, with or without a landmark.
+      for (const built of [world, { ...world, tier: "rare" as const, structure: true }]) {
+        const alone = { ...built, far: undefined };
+        expect(drawGlobe(built, 0).data).not.toEqual(drawGlobe(alone, 0).data);
+      }
     }
-    expect(describePlanet(worlds[0]!, 0)).toMatchObject({
+    expect(describePlanet({ ...worlds[0]!, tier: "rare", structure: true }, 0)).toMatchObject({
       landscape: expect.stringContaining("with a broken gate that still stands far off"),
       why: "Imagined from the words “desert” and “heir” in the description.",
     });
+    expect(describePlanet({ ...worlds[0]!, tier: "common" }, 0).landscape).toBe(
+      "A dune field that moves at night covers most of it.",
+    );
     const winter = details("X", { description: "An envoy crosses the ice to a frozen kingdom of snow." });
     expect(makePlanet("reader 1", winter)).toMatchObject({
       motif: "winter",
@@ -307,6 +313,8 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
           motif,
           change,
           feature: "mist",
+          tier: "rare",
+          structure: true,
         };
         const views = ([0, 1, 2] as const).map((stage) => drawGlobe(recipe, stage));
         const above = (raster: Raster) => raster.data.subarray(0, 80 * 22).filter(Boolean).length;
@@ -353,6 +361,47 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
         }
       }
     }
+  });
+
+  it("keeps landmarks off Common worlds and puts them on only some rarer ones", () => {
+    const worlds = spread(1, 4000).map((at) =>
+      makePlanet(`built ${at}`, details("The Lighthouse"), { ...BALANCED, planetLuck: 4 }),
+    );
+    const share = (tier: string) => {
+      const some = worlds.filter((world) => world.tier === tier);
+      return some.filter(hasStructure).length / some.length;
+    };
+    expect(share("common")).toBe(0);
+    expect(share("rare")).toBeGreaterThan(0.25);
+    expect(share("rare")).toBeLessThan(0.45);
+    expect(share("mythical")).toBeGreaterThan(0.45);
+    expect(share("mythical")).toBeLessThan(0.75);
+    // A world saved before the rule keeps its landmark only if it is rarer than Common.
+    const saved = { ...worlds[0]! };
+    delete saved.structure;
+    expect(hasStructure({ ...saved, tier: "common" })).toBe(false);
+    expect(hasStructure({ ...saved, tier: "rare" })).toBe(true);
+    // Its landmark is gone from the picture, and natural ground breaks the rim instead.
+    const common = { ...saved, tier: "common" as const };
+    const built = { ...saved, tier: "rare" as const, structure: true };
+    expect(drawGlobe(common, 0).data).not.toEqual(drawGlobe(built, 0).data);
+    expect(
+      drawGlobe(common, 0)
+        .data.subarray(0, 80 * 24)
+        .filter(Boolean).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("takes its features and weather from the work as often as the reader asks", () => {
+    const sea = details("X", { description: "An island in the sea, waves on every shore." });
+    const worlds = (source: number) =>
+      spread(1, 600).map((at) => makePlanet(`sea ${at}`, sea, { ...BALANCED, source }));
+    const suited = (source: number) =>
+      worlds(source).filter(
+        (world) => world.tier !== "common" || ["reefs", "mist", "storm"].includes(world.feature),
+      ).length;
+    expect(suited(100)).toBe(600);
+    expect(suited(0)).toBeLessThan(suited(100) * 0.6);
   });
 
   it("BW-02: counts one moon for every 250 pages and six at most", () => {
@@ -450,7 +499,7 @@ describe("BW-14 and BW-21 identity", () => {
   it("reaches every body, including those no animal has", () => {
     const plans = new Set(spread(1, 800).map((at) => outlineOf(`s${at}`).plan));
     expect(plans).toEqual(new Set(FAUNA_PLANS));
-    expect(STRANGE).toHaveLength(7);
+    expect(STRANGE).toHaveLength(9);
   });
 
   it("treats a new name, a new color or a mirror image as the same species", () => {
@@ -585,6 +634,34 @@ describe("BW-28 the reader's taste", () => {
     )!;
     expect(withLandmark(world, outside)).toMatchObject({ motif: outside, cue: null, far: world.far });
     expect(FEATURES.map(tierOfFeature)).toContain("mythical");
+  });
+
+  it("grows Flora and Fauna that take after their essay and their work", () => {
+    const rooted = (source: number) => ({
+      ...home,
+      motif: "desert" as const,
+      roots: [
+        { motif: "tide" as const, from: "essay" as const },
+        { motif: "desert" as const, from: "book" as const },
+      ],
+      tuning: { ...BALANCED, source },
+    });
+    const sea = ["kelp", "raft", "reeds", "fan"];
+    const plants = (source: number) =>
+      spread(1, 400).filter((at) => sea.includes(makeFlora(`kin ${at}`, 0, rooted(source)).growth.plan))
+        .length;
+    // What the essay dwells on most leads by default.
+    expect(plants(85)).toBeGreaterThan(200);
+    expect(plants(0)).toBeLessThan(plants(85) / 2);
+    const marine = ["ray", "fish", "crab", "snail", "jelly"];
+    const bodies = spread(1, 400).filter((at) =>
+      marine.includes(shapeFrom(`kin ${at}`, 0, ["tide", "desert"], 0, 85).plan),
+    ).length;
+    expect(bodies).toBeGreaterThan(160);
+    const diets = spread(1, 200).map(
+      (at) => makeFauna(`kin ${at}`, 0, rooted(100), outlineOf(`kin ${at}`)).diet,
+    );
+    expect(diets.filter((diet) => /tide|shallows/.test(diet)).length).toBeGreaterThan(60);
   });
 
   it("reads what an essay dwells on, and ignores a passing plain word", () => {

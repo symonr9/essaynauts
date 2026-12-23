@@ -29,7 +29,7 @@ import type {
   newEditionInput,
   Sort,
 } from "../shared/library";
-import { checkFacts, type Medium, readFacts, writeFacts, wordsFor } from "../shared/media";
+import { checkFacts, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -86,7 +86,27 @@ export function recordMilestones(
   return added;
 }
 
-/** Add a book with its first edition and its one world. */
+/** Give a work its one world, unless it has one. Returns how many were new. */
+function addWorld(app: App, tx: Db, bookId: string, source: "reader" | "import"): number {
+  const now = app.timestamp();
+  return tx
+    .insert(planet)
+    .values({
+      id: randomUUID(),
+      ownerId: app.ownerId,
+      bookId,
+      seed: newSeed(),
+      createdAt: now,
+      revealedAt: source === "reader" ? now : null,
+    })
+    .onConflictDoNothing()
+    .run().changes;
+}
+
+/** Links pile up unread, so an article earns its world by being started. Anything else has one from the beginning. */
+const hasWorld = (medium: Medium, status: Status) => medium !== "article" || status !== "unread";
+
+/** Add a book with its first edition, and its one world unless that waits. */
 export function insertBook(
   app: App,
   tx: Db,
@@ -113,17 +133,8 @@ export function insertBook(
   tx.insert(edition)
     .values({ ...details, id: editionId, ownerId: app.ownerId, bookId, createdAt: now })
     .run();
-  tx.insert(planet)
-    .values({
-      id: randomUUID(),
-      ownerId: app.ownerId,
-      bookId,
-      seed: newSeed(),
-      createdAt: now,
-      revealedAt: source === "reader" ? now : null,
-    })
-    .run();
-  return { bookId, editionId, gained: 1 + recordMilestones(app, tx, bookId, status, source) };
+  const worlds = hasWorld(values.medium ?? "book", status) ? addWorld(app, tx, bookId, source) : 0;
+  return { bookId, editionId, gained: worlds + recordMilestones(app, tx, bookId, status, source) };
 }
 
 export async function createBook(app: App, input: z.output<typeof bookInput>): Promise<Book> {
@@ -217,6 +228,7 @@ export function getBook(app: App, id: string): Book {
     preferredEditionId: row.preferredEditionId,
     cover: row.coverFile,
     lookupKey: row.lookupKey,
+    url: row.url,
     hidden: row.hiddenAt !== null,
     editions: editions.map(({ source, ...item }) => ({
       ...item,
@@ -333,11 +345,14 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
       throw new AppError(
         "medium_fixed",
         409,
-        `This stays a ${wordsFor(current.medium).noun}, because a Quote, a version, an import or a search result depends on it.`,
+        `This stays ${oneOf(current.medium)}, because a Quote, a version, an import or a search result depends on it.`,
       );
     }
     const checked = facts && checkFacts(kind, facts);
     if (checked === null) throw new AppError("invalid_input", 400, "One of these details does not fit.");
+    if (changes.url && kind !== "article") {
+      throw new AppError("invalid_input", 400, "Only an article has a web address.");
+    }
     if (isOther && kind !== "book") {
       // Only a book has these. The one edition is all there is, or the medium could not change.
       tx.update(edition)
@@ -361,6 +376,7 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
         ...changes,
         // Research names what is in one book. Another title or author may be another book.
         ...(renamed || redated || isOther ? { research: null } : {}),
+        ...(kind !== "article" ? { url: null } : {}),
         ...(checked ? { facts: writeFacts(checked) } : isOther ? { facts: null } : {}),
         readCount: changes.readCount ?? current.readCount + (finishing ? 1 : 0),
         revision: current.revision + 1,
@@ -368,6 +384,7 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
       })
       .where(own(app, id))
       .run();
+    if (hasWorld(kind, changes.status ?? current.status)) addWorld(app, tx, id, "reader");
     if (changes.status) recordMilestones(app, tx, id, changes.status, "reader");
   });
   return getBook(app, id);

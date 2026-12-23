@@ -135,6 +135,9 @@
   .essay-back {
     grid-column: 1;
   }
+  .essay-header > .back-link {
+    margin-inline-start: var(--gap-3);
+  }
   .essay-sidebar.panel {
     padding: var(--gap-3);
   }
@@ -143,11 +146,11 @@
     gap: 0;
     & > button {
       display: grid;
-      flex: 1 1 0;
+      /* Tabs share the row and never shrink below their names, so a narrow row scrolls instead. */
+      flex: 1 0 auto;
       justify-items: center;
       gap: 2px;
-      min-inline-size: 0;
-      padding: var(--gap-1) 2px;
+      padding: var(--gap-1) var(--gap-2);
       font-size: 0.75rem;
     }
   }
@@ -177,6 +180,9 @@
   .essay-prompt details[open] > summary {
     margin-block-end: var(--gap-2);
   }
+  .essay-prompt-label {
+    font-family: var(--font-ui);
+  }
 
   /*
    * The sidebar stays beside the writing position under the header, and scrolls on its own.
@@ -187,6 +193,8 @@
     inset-block-start: var(--essay-header, 0px);
     max-block-size: calc(100dvh - var(--essay-header, 0px) - var(--gap-6));
     overflow-y: auto;
+    /* Only the row of tabs scrolls sideways. What is below them stays put. */
+    overflow-x: hidden;
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
   }

@@ -120,6 +120,8 @@ export interface EssaySummary {
   wordCount: number;
   modifiedAt: string;
   unlocked: boolean;
+  /** The start of its text, for a card. Only in a list. */
+  preview?: string;
   /** Only in a list that asked for it. */
   art?: EssayArt;
 }

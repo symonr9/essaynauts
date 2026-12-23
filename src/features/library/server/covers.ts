@@ -16,7 +16,12 @@ import { lookupCover, MAX_COVER_SIDE } from "@/features/lookup/server/open-libra
 import { own } from "./books";
 
 /** An Open Library cover carries its number, so its origin can be found again. */
-type Source = "uploaded" | `openlibrary:${number}`;
+type Source = "uploaded" | "page" | `openlibrary:${number}`;
+
+const AUDITED: Partial<Record<Source, string>> = {
+  uploaded: "book.cover_uploaded",
+  page: "book.cover_from_page",
+};
 
 async function keepCover(app: App, bookId: string, picture: CleanImage, source: Source) {
   let previous: string | null = null;
@@ -40,7 +45,7 @@ async function keepCover(app: App, bookId: string, picture: CleanImage, source: 
         .where(own(app, bookId))
         .run().changes;
       if (!changed) throw notFound("work");
-      app.audit(tx, `book.cover_${source === "uploaded" ? source : "from_open_library"}`, bookId);
+      app.audit(tx, AUDITED[source] ?? "book.cover_from_open_library", bookId);
     },
     (tx, fileName) => {
       // Another upload may already have removed the earlier picture. Then there is nothing to put back.
@@ -60,8 +65,9 @@ async function keepCover(app: App, bookId: string, picture: CleanImage, source: 
   return { cover: fileName };
 }
 
-export const uploadCover = (app: App, bookId: string, bytes: Buffer) =>
-  keepCover(app, bookId, cleanImage(bytes, MAX_COVER_SIDE), "uploaded");
+/** Keep a picture the page sent. `fromPage` says it is the one an article's own page named, for the record. */
+export const uploadCover = (app: App, bookId: string, bytes: Buffer, fromPage = false) =>
+  keepCover(app, bookId, cleanImage(bytes, MAX_COVER_SIDE), fromPage ? "page" : "uploaded");
 
 export async function coverFromOpenLibrary(app: App, bookId: string, coverId: number) {
   // Check the book first, so a missing one never costs a request.

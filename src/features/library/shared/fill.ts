@@ -1,4 +1,4 @@
-import type { Found, FoundDetails } from "@/features/lookup/shared/lookup";
+import type { Found, FoundArticle, FoundDetails } from "@/features/lookup/shared/lookup";
 import { MAX_NEW_TAGS, tagKey } from "./library";
 import { factsText, type Medium } from "./media";
 
@@ -114,6 +114,11 @@ export function fillSpecial(form: FilledSpecial, medium: Medium, details: FoundD
     specialFrom[name] = value;
   }
   return { special, specialFrom };
+}
+
+/** Fill the form from an article's page. Unlike a chosen result, a link does not replace a title the reader typed. */
+export function fillArticle(form: Filled, { title, year, details }: FoundArticle): Filled {
+  return fillDetails(fill(clear(form), { title, firstYear: text(year) }, []), details);
 }
 
 /** Add what arrived after the result was picked. */

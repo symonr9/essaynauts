@@ -31,6 +31,17 @@ const fancy = (fantasy: number) =>
         : fantasy <= 80
           ? "Often strange"
           : "Rarely natural";
+/** How closely new discoveries take after their work or essay. */
+const closeness = (source: number) =>
+  source < 20
+    ? "Mostly chance"
+    : source < 50
+      ? "Loosely"
+      : source < 75
+        ? "Often"
+        : source < 95
+          ? "Closely"
+          : "Always";
 const percent = (value: number) => `${value > 0 && value < 1 ? "under 1" : Math.round(value)}%`;
 function chances(luck: number): string {
   const { rare, mythical } = oddsOf(luck);
@@ -131,6 +142,16 @@ export function WorldTuner() {
             onCommit={() => save()}
           />
           <Slider
+            label="Follow the source"
+            min={0}
+            max={100}
+            step={5}
+            text={closeness(tuning.source)}
+            ends={["Anything goes", "Close"]}
+            {...slider("source")}
+            onCommit={() => save()}
+          />
+          <Slider
             label="Details from the work"
             min={0}
             max={4}
@@ -193,7 +214,12 @@ function Preview({ tuning, sample }: { tuning: Tuning; sample: number }) {
     };
     const flora = makeFlora(`${seed} flora`, 0, home);
     const creatures = [0, 1, 2].map((at) =>
-      makeFauna(`${seed} fauna ${at}`, 0, home, shapeFrom(`${seed} fauna ${at}`, 0, motifs, tuning.fantasy)),
+      makeFauna(
+        `${seed} fauna ${at}`,
+        0,
+        home,
+        shapeFrom(`${seed} fauna ${at}`, 0, motifs, tuning.fantasy, tuning.source),
+      ),
     );
     return {
       globe: { raster: drawGlobe(planet, 2), palette: planetColors(planet) },
