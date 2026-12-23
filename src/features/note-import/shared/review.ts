@@ -4,7 +4,7 @@ import { medium } from "@/features/library/shared/media";
 import { type BookLabel, isWebAddress, KINDS, type NoteKind } from "@/features/notes/shared/notes";
 import { MAX_ALSO, MAX_NOTE_TAGS, type WorkRef } from "./fields";
 
-export const LIMITS = { bytes: 50 * 1024 * 1024, files: 2_000, notes: 10_000 } as const;
+export const LIMITS = { bytes: 50 * 1024 * 1024, files: 2_000, notes: 10_000, works: 2_000 } as const;
 export const MAX_WORDS = 500_000;
 
 const id = z.string().min(1).max(64);
@@ -189,6 +189,8 @@ export interface RowView {
   edited: boolean;
   /** Why it needs a choice, or why it starts left out. */
   reason: string | null;
+  /** What this kind of Note has no place for, such as "The date". */
+  unused: string[];
   /** The Note from an earlier import that this one may be a newer version of. */
   earlier: { id: string; title: string } | null;
   group: string;
@@ -231,6 +233,8 @@ export interface FolderFile {
   name: string;
   state: "new" | "changed" | "imported" | "unreadable";
   notes: number;
+  /** How many of them no earlier import brought. */
+  fresh: number;
   reason: string | null;
 }
 export interface FolderView {

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { plain } from "@/features/library/server/work-keys";
 import type { Db } from "@/server/db/library";
 import { note, noteImportMark } from "@/server/db/schema";
@@ -49,10 +49,11 @@ export function openFile({ name, origin, bytes }: SourceFile): StoredFile {
 export function readStored(
   file: StoredFile,
   settings: ReadSettings,
+  most: number = LIMITS.notes,
 ): { problem: Unreadable | null; reading: FileReading | null } {
   if (file.text === null) return { problem: file.problem, reading: null };
   try {
-    return { problem: null, reading: readFile(file.text, settings) };
+    return { problem: null, reading: readFile(file.text, settings, most) };
   } catch (error) {
     if (!(error instanceof FileProblem)) throw error;
     return { problem: error.reason, reading: null };
@@ -76,11 +77,12 @@ const exactOf = (read: ReadNote) =>
       read.date,
     ]),
   );
-/** Short words such as “Loved it.” can belong to many Notes, so they say nothing about which one this is. */
 const LONG_ENOUGH = 40;
-const wordsOf = (text: string) => {
+/** Short words such as “Loved it.” can belong to many Notes, so they count only at the same place in a file. */
+const wordsOf = (text: string, place: string | null) => {
   const words = plain(text);
-  return words.length < LONG_ENOUGH ? null : hash(words);
+  if (words.length >= LONG_ENOUGH) return hash(words);
+  return place && hash(JSON.stringify([place, words]));
 };
 
 export interface Prints {
@@ -96,7 +98,7 @@ export function printsOf(file: Pick<StoredFile, "name" | "origin">, notes: ReadN
   for (const key of keys) times.set(key, (times.get(key) ?? 0) + 1);
   return notes.map((read, index) => ({
     exact: exactOf(read),
-    words: wordsOf(read.text),
+    words: wordsOf(read.text, file.origin === "pasted" ? null : keys[index]!),
     place: file.origin !== "pasted" && times.get(keys[index]!) === 1 ? hash(keys[index]!) : null,
   }));
 }
@@ -114,15 +116,19 @@ export class Marks {
   private readonly exact = new Map<string, string | null>();
   private readonly words = new Map<string, string | null>();
   private readonly places = new Map<string, string>();
+  private readonly ownerId: string;
 
   constructor(
     app: App,
     private readonly db: Db,
   ) {
+    this.ownerId = app.ownerId;
+    // The newest version of a place wins.
     for (const mark of db
       .select()
       .from(noteImportMark)
       .where(eq(noteImportMark.ownerId, app.ownerId))
+      .orderBy(asc(noteImportMark.createdAt))
       .all()) {
       this.exact.set(mark.exact, mark.noteId);
       if (mark.words) this.words.set(mark.words, mark.noteId);
@@ -137,8 +143,14 @@ export class Marks {
     if (alike !== undefined) return { known: "changed", earlierId: alike };
     const there = prints.place ? this.places.get(prints.place) : undefined;
     if (!there) return null;
-    const earlier = this.db.select({ text: note.text }).from(note).where(eq(note.id, there)).get();
-    return earlier && isAlike(earlier.text, text) ? { known: "changed", earlierId: there } : null;
+    const earlier = this.db
+      .select({ text: note.text, commentary: note.commentary })
+      .from(note)
+      .where(and(eq(note.id, there), eq(note.ownerId, this.ownerId)))
+      .get();
+    // A Thought may have become the comment of a Quote.
+    const isLater = earlier && (isAlike(earlier.text, text) || isAlike(earlier.commentary, text));
+    return isLater ? { known: "changed", earlierId: there } : null;
   }
 
   has = ({ exact }: Prints) => this.exact.has(exact);
@@ -169,15 +181,15 @@ export function readAll(
   const rows: NewRow[] = [];
   const seen = new Set<string>();
   const results = files.map((file, index): FileResult => {
-    const { problem, reading } = readStored(file, settings);
-    if (!reading) return { problem, remarks: null };
-    if (rows.length + reading.notes.length > LIMITS.notes) {
+    const { problem, reading } = readStored(file, settings, LIMITS.notes - rows.length);
+    if (problem === "many") {
       throw new AppError(
         "too_many_notes",
         413,
         `These files hold more than ${LIMITS.notes.toLocaleString("en")} Notes. Import fewer files at a time.`,
       );
     }
+    if (!reading) return { problem, remarks: null };
     const prints = printsOf(file, reading.notes);
     reading.notes.forEach((read, at) => {
       const print = prints[at]!;
@@ -216,9 +228,13 @@ export function readAll(
 }
 
 /** The first words of some Notes, to name them. */
-export function titlesOf(db: Db, ids: string[]): Map<string, string> {
+export function titlesOf(app: App, ids: string[]): Map<string, string> {
   if (!ids.length) return new Map();
-  const rows = db.select({ id: note.id, text: note.text }).from(note).where(inArray(note.id, ids)).all();
+  const rows = app.db
+    .select({ id: note.id, text: note.text })
+    .from(note)
+    .where(and(inArray(note.id, ids), eq(note.ownerId, app.ownerId)))
+    .all();
   return new Map(rows.map(({ id, text }) => [id, shorten(text)]));
 }
 export const shorten = (text: string, most = 80) => {

@@ -101,7 +101,8 @@ export class WorkIndex {
     if (author) {
       const key = plain(author);
       const same = found.filter((one) => plain(one.author) === key);
-      return same.length === 1 ? { match: "exact", bookId: same[0]!.id, candidates: [] } : ask();
+      if (!same.length) return ask();
+      found = same;
     }
     // A year tells a remake from the first film.
     if (year) {
@@ -109,7 +110,9 @@ export class WorkIndex {
       if (dated.length) found = dated;
       else if (found.some((one) => one.firstYear)) return ask();
     }
-    return found.length === 1 ? { match: "title", bookId: found[0]!.id, candidates: [] } : ask();
+    return found.length === 1
+      ? { match: author ? "exact" : "title", bookId: found[0]!.id, candidates: [] }
+      : ask();
   }
 
   /** Titles that are close to this one, to offer as choices. They are never attached. */
@@ -136,7 +139,10 @@ export class WorkIndex {
 }
 
 /** The library may hold the subtitle that the file leaves out. */
-const isLonger = (known: Known, name: string) => plain(known.title).startsWith(plain(name));
+const isLonger = (known: Known, name: string) => {
+  const [title, start] = [plain(known.title), plain(name)];
+  return title.startsWith(start) && !/^[\p{L}\p{N}]/u.test(title.slice(start.length));
+};
 
 /** How many letters differ, when that is no more than `most`. */
 function within(a: string, b: string, most: number): number {
@@ -157,5 +163,14 @@ function within(a: string, b: string, most: number): number {
 }
 
 /** Notes that name a work the same way share one question. */
-export const refKey = ({ medium, name, author, isbn, year }: WorkRef) =>
-  JSON.stringify([medium, workKey(name, author), isbn ? isbnKey(isbn) : null, year]);
+export function refKey(ref: WorkRef): string {
+  let key = keys.get(ref);
+  if (key === undefined) {
+    const { medium, name, author, isbn, year } = ref;
+    key = JSON.stringify([medium, workKey(name, author), isbn ? isbnKey(isbn) : null, year]);
+    keys.set(ref, key);
+  }
+  return key;
+}
+/** Thousands of Notes can share one work, and folding its name each time would add up. */
+const keys = new WeakMap<WorkRef, string>();

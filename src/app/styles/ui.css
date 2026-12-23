@@ -422,6 +422,7 @@
     margin-inline-start: auto;
   }
   .help-example {
+    white-space: pre-line;
     padding: var(--gap-3);
     border-inline-start: 3px solid var(--accent);
     background: var(--selected);

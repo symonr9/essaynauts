@@ -93,15 +93,15 @@ These cases belong to [Decision 0069](../decisions/0069-articles.md). The checks
 
 ## Note files
 
-Planned with [Import notes](../note-import/README.md). Nothing is built.
+For [Import notes](../note-import/README.md). NF-08 to NF-12, and splitting and joining in NF-13, are planned. The iCloud route in NF-14 and the real folder button in NF-15 still need a person.
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
-| NF-01 | Import plain text and Markdown files without fields. Include Windows line endings, a file that is not UTF-8 and an empty file. | Each readable file becomes one Thought with its words unchanged. The others are named with a reason and the rest still import. | Jest on the reader and the real routes. |
+| NF-01 | Import plain text and Markdown files without fields. Include Windows line endings, a file that is not UTF-8 and an empty file. | Each readable file becomes one Thought with its words unchanged. The others are named with a reason and the rest still import. Files made to be slow or to hold too much are refused or read within two seconds. | Jest on the reader and the real routes. |
 | NF-02 | Write fields between `---` lines, without them, after a title and after a long dash. Try other spellings, lists, `012`, an unknown field, a script address, an `owner` field and text such as “Remember: milk”. | Known fields are read as text. Ordinary text stays text. Unknown fields are listed. Nothing sets an owner or an ID. | Table-driven Jest cases on the reader. |
 | NF-03 | Name works by ISBN, by title and author, by title alone, with “by”, with a typing mistake and with a title two works share. Include *Stand by Me* and a hidden work. | Only exact matches attach. Title-only matches are marked. The rest ask once for each work. | Jest with a small mixed library. |
 | NF-04 | Review an import, answer the questions, change one Note, leave some out, close the app and return. Use only the keyboard, then a 320 px width. | The changes are still there. Selecting a Note never changes what is imported, and the button states the right number. Nothing is stored as a Note before approval. | Playwright. |
-| NF-05 | Import, edit one Note, delete another and import the same files again. Then change a file. Undo the import. | Repeats are skipped. A changed Note starts in **Left out**. Undo moves only untouched Notes to Trash. | Jest and Playwright. |
+| NF-05 | Import, edit one Note, delete another and import the same files again. Then change a file. Undo the import. | Repeats are skipped, short Notes and other settings included. A changed Note starts in **Left out**. Undo moves only untouched Notes to Trash. | Jest and Playwright. |
 | NF-06 | Stop the app partway through applying, then continue. Change a matched work while the preview is open. Read the audit rows and diagnostics. | Every approved Note arrives once. A changed match asks again. Records hold counts and no text or file names. | Jest with a fault between batches. |
 | NF-07 | Read both examples in the plan. Try headings at several levels, a heading with only a Quote below, one with nothing below, a Quote of two paragraphs and a `#` inside a code block. Turn each split setting off. | The Notes match the plan. Each heading starts a Note and each `>` block is a Quote with only the source words. No heading is lost. The closest value wins, tags add up and a new work clears the author, chapter and page. | Jest. Keep the examples as fixtures. |
 | NF-08 | Use plain headings with each heading level setting, in a file whose level 1 headings match works. | Headings begin Notes by default. The preview suggests the other setting and never turns it on by itself. | Jest and Playwright. |

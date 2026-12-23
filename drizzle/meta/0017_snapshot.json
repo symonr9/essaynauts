@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fdb08d6b-2e77-400a-b566-70ce97e5e28d",
+  "id": "880aec7a-1919-4020-a1d9-4e373363523d",
   "prevId": "2d971fb8-72f2-4bcc-a211-dacbd5b5193d",
   "tables": {
     "audit_event": {
@@ -2883,6 +2883,13 @@
         },
         "before": {
           "name": "before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tags": {
+          "name": "tags",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

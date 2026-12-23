@@ -1,0 +1,234 @@
+import type { Page } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { expect, openReady, type TestServer, test } from "./support/app";
+
+/** Where an import looks for files, inside the disposable library of the test. */
+async function folderOf(page: Page) {
+  const folder = await page.locator(".import-path code").textContent();
+  fs.mkdirSync(folder!, { recursive: true });
+  return folder!;
+}
+
+async function call(server: TestServer, page: Page, method: string, where: string, data?: object) {
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  const reply = await page.request.fetch(`${server.url}/api${where}`, {
+    method,
+    data,
+    headers: { origin: server.url, "x-essaynauts-key": key },
+  });
+  expect(reply.ok(), await reply.text()).toBe(true);
+  return reply.json();
+}
+
+const paste = async (page: Page, text: string) => {
+  await page.getByRole("button", { name: "Paste text" }).click();
+  await page.getByLabel("Your notes").fill(text);
+  await page.getByRole("form", { name: "Paste text" }).getByRole("button", { name: "Review" }).click();
+  await expect(page.getByRole("heading", { name: "Review your import" })).toBeFocused();
+};
+const importButton = (page: Page) => page.getByRole("button", { name: /^Import [\d,]+ Notes?$/ });
+
+const SAND = `book: Dunes of Glass
+author: Ada Example
+tags: sand
+
+## A quiet start
+The desert is a character here.
+
+## Chapter 3
+
+> The wind kept no promises.
+page: 12
+note: Compare the opening.
+
+## Book: Glas Dunes
+An afterthought.
+`;
+
+test("NF-04 NF-05 NF-15: review files from the folder, import, repeat and undo", async ({ server, page }) => {
+  await openReady(server, page, "/notes");
+  await call(server, page, "POST", "/books", { title: "Dunes of Glass", author: "Ada Example" });
+  await page.getByRole("link", { name: "Import notes" }).click();
+  const folder = await folderOf(page);
+  fs.writeFileSync(path.join(folder, "sand.md"), SAND);
+  fs.writeFileSync(path.join(folder, "picture.png"), "x");
+  await page.getByRole("button", { name: "Check again" }).click();
+  const files = page.getByRole("list", { name: "Files in the folder" });
+  await expect(files.getByRole("listitem")).toHaveCount(2);
+  await expect(files).toContainText("Cannot be read");
+  await page.getByRole("button", { name: "Review 3 Notes" }).click();
+
+  await expect(page.getByRole("heading", { name: "1 work to match" })).toBeVisible();
+  await expect(importButton(page)).toHaveText("Import 2 Notes");
+  // Choosing a Note changes nothing about what is imported.
+  await page.getByRole("checkbox", { name: "Select: The wind kept no promises." }).check();
+  await expect(importButton(page)).toHaveText("Import 2 Notes");
+
+  await page.getByRole("button", { name: "Work for “Glas Dunes”" }).click();
+  await page.getByRole("menuitem", { name: "Choose from your library…" }).click();
+  await page.getByRole("dialog").getByText("Dunes of Glass").click();
+  await expect(page.getByRole("heading", { name: "Every work is matched" })).toBeVisible();
+  await expect(importButton(page)).toHaveText("Import 3 Notes");
+
+  await page.getByRole("button", { name: /^Open: .*The desert is a character/ }).click();
+  await expect(page.getByRole("heading", { name: "Edit this Note" })).toBeFocused();
+  await expect(page.getByRole("region", { name: "What the file says" })).toContainText("A quiet start");
+  const text = page.getByLabel("Text", { exact: true });
+  await text.fill("The desert is a character.");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByLabel("Exact words")).toHaveValue("The wind kept no promises.");
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("12");
+  await page.getByRole("button", { name: "Back to the list" }).click();
+  await expect(page.getByRole("button", { name: "Open: The wind kept no promises." })).toBeFocused();
+
+  // The review is still there after leaving.
+  await page.goto(`${server.url}/notes`);
+  await page.getByRole("link", { name: "Continue import" }).click();
+  await expect(page.getByRole("button", { name: "Open: The desert is a character." })).toBeVisible();
+  expect((await call(server, page, "GET", "/notes")).total).toBe(0);
+
+  await importButton(page).click();
+  await expect(page.getByRole("heading", { name: "3 Notes imported" })).toBeFocused();
+
+  // Editing an imported Thought keeps the work it is from.
+  await page.getByRole("link", { name: "The desert is a character." }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Where it is from" })).toContainText("Dunes of Glass");
+  await page.getByLabel("Your thought (required)").fill("The desert speaks.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  const { notes } = await call(server, page, "GET", "/notes");
+  const edited = notes.find((note: { title?: string; text?: string }) =>
+    JSON.stringify(note).includes("The desert speaks."),
+  );
+  expect(await call(server, page, "GET", `/notes/${edited.id}`)).toMatchObject({
+    source: { title: "Dunes of Glass" },
+  });
+
+  // The folder offers only what is new.
+  await page.goto(`${server.url}/notes/import`);
+  await expect(files).toContainText("Imported");
+  await expect(page.getByRole("button", { name: /^Review/ })).toHaveCount(0);
+  fs.appendFileSync(path.join(folder, "sand.md"), "\n## Book: Dunes of Glass\nSomething new.\n");
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByRole("button", { name: "Review 1 Note" }).click();
+  await expect(importButton(page)).toHaveText("Import 1 Note");
+  await expect(page.getByRole("tab", { name: "Already imported 3" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel import" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel import" }).click();
+
+  await page.getByRole("button", { name: "See it" }).click();
+  await page.getByRole("button", { name: "Move these to Trash" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByRole("heading", { name: "2 Notes moved to Trash" })).toBeVisible();
+  await expect(page.getByText("1 Note stayed")).toBeVisible();
+});
+
+test("NF-13: change many Notes over more than one page, then undo", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  const many = (name: string, count: number) =>
+    Array.from({ length: count }, (_, index) => `## ${name} ${index + 1}\nBody.`).join("\n\n");
+  await paste(page, `tags: a\n\n${many("First", 70)}\n\ntags: b\n\n`);
+  const status = page.getByRole("group", { name: "Change the selected Notes" }).getByRole("status");
+  const boxes = page.getByRole("list").getByRole("checkbox");
+  await boxes.nth(1).check();
+  await boxes.nth(4).click({ modifiers: ["Shift"] });
+  await expect(status).toHaveText("4 selected");
+  await page.getByRole("button", { name: "Select all 70", exact: true }).click();
+  await expect(status).toHaveText("70 selected");
+
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Add").fill("later");
+  await page.getByRole("button", { name: "Change tags" }).click();
+  await expect(page.locator("[data-row]").first()).toContainText("later");
+  // The Notes stay in this list, so they stay selected for the next change.
+  await expect(status).toHaveText("70 selected");
+  await page.getByRole("button", { name: "Undo last change" }).click();
+  await expect(page.locator("[data-row]").first()).not.toContainText("later");
+
+  // No Quote stands above these.
+  await boxes.nth(0).check();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Make it the comment of the Quote above" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Some Notes cannot take this change");
+  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+
+  await page.getByRole("button", { name: "Leave out", exact: true }).click();
+  await expect(importButton(page)).toHaveText("Import 69 Notes");
+  await page.getByRole("searchbox", { name: "Find in these Notes" }).fill("First 7");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Select all 2", exact: true })).toBeVisible();
+  await importButton(page).click();
+  await expect(page.getByRole("heading", { name: "69 Notes imported" })).toBeVisible();
+  await expect(page.getByText("1 Note left out.")).toBeVisible();
+});
+
+test("NF-04: the keyboard and a 320 px window are enough", async ({ server, page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openReady(server, page, "/notes/import");
+  const fits = () =>
+    expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
+      .toBeLessThanOrEqual(0);
+  await fits();
+  const press = async (
+    name: string | RegExp,
+    role: "button" | "checkbox" | "menuitem" | "tab" = "button",
+  ) => {
+    await page.getByRole(role, { name }).first().focus();
+    await page.keyboard.press(role === "checkbox" ? "Space" : "Enter");
+  };
+  await press("Paste text");
+  await expect(page.getByLabel("Your notes")).toBeFocused();
+  await page.keyboard.insertText(`book: Unknown Work\n\n## One\nA line.\n\n## Two\nAnother.`);
+  await page.getByRole("form", { name: "Paste text" }).getByRole("button", { name: "Review" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Review your import" })).toBeFocused();
+  await fits();
+  await expect(page.getByRole("tab", { name: "Needs a choice 2" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  await fits();
+  await press(/^Select: /, "checkbox");
+  await press("Change selected");
+  await fits();
+  await press("Leave out", "menuitem");
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await press("Work for “Unknown Work”");
+  await press("No work", "menuitem");
+  await expect(importButton(page)).toHaveText("Import 1 Note");
+  await press("Ready 1", "tab");
+  await press(/^Open: /);
+  await expect(page.getByRole("heading", { name: "Edit this Note" })).toBeFocused();
+  await fits();
+  await press("Back to the list");
+  await press("Import 1 Note");
+  await expect(page.getByRole("heading", { name: "1 Note imported" })).toBeFocused();
+  await fits();
+});
+
+test("NF-14: the page and Help give the same steps, and the example imports", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  const example = (await page.getByRole("region", { name: "An example file" }).textContent())!;
+  const steps = await page.locator(".import-guide li").allTextContents();
+  expect(steps.length).toBeGreaterThan(5);
+  await paste(page, example);
+  await page.getByRole("button", { name: "Work for “Dune, Frank Herbert”" }).click();
+  await page.getByRole("menuitem", { name: "Add to your library…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(importButton(page)).toHaveText("Import 2 Notes");
+  await importButton(page).click();
+  await expect(page.getByText("1 work was added to your library.")).toBeVisible();
+
+  await page.getByRole("button", { name: "About Notes" }).click();
+  const help = page.getByRole("dialog");
+  let all = "";
+  for (;;) {
+    all += await help.innerText();
+    const next = help.getByRole("button", { name: "Next" });
+    if (!(await next.isVisible()) || (await next.isDisabled())) break;
+    if ((await next.getAttribute("aria-disabled")) === "true") break;
+    await next.click();
+  }
+  for (const step of steps) expect(all).toContain(step);
+});

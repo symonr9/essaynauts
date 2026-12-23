@@ -14,6 +14,10 @@ Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts 
 
 Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the end of the toolbar, at any time after a save, without a question. Every formatting button works in both, a preview shows in place, and going back without a change to the text returns it exactly while the essay stays open. All or part of a saved Quote can be inserted in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
 
+## What happens if I import the same notes twice?
+
+They are skipped, even if you have since edited or deleted the Notes. [Import notes](../note-import/README.md#importing-again) remembers a fingerprint of each one. If you changed a note in the file, the new version starts in **Left out** beside a link to the earlier one, so you decide. A file with Notes you never decided about is offered again. NF-05 and NF-15 in `tests/unit/note-import.test.ts` and `tests/browser/note-import.spec.ts` check this.
+
 ## Does looking up a word send my draft anywhere?
 
 No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.

@@ -1,12 +1,12 @@
 # Review page
 
-A reader should be able to check what an import will add, fix one Note or many at once, and leave without losing that work. The maintainer asked for this page and its bulk changes on 2026-12-23. The details are proposed and nothing is built. Return to the [import plan](README.md).
+A reader should be able to check what an import will add, fix one Note or many at once, and leave without losing that work. The maintainer asked for this page and its bulk changes on 2026-12-23. Stage 1 is built. Parts marked with a later stage are proposed. Return to the [import plan](README.md).
 
 ## Steps
 
-**Notes** gets an **Import** button that opens `/notes/import`.
+**Notes** gets an **Import notes** button that opens `/notes/import`.
 
-1. **Choose.** Use the [import folder](#import-folder), drop files, a folder or a ZIP on the page, press **Choose files**, or paste text. [Instructions](instructions.md) for each app sit beside it.
+1. **Choose.** Use the [import folder](#import-folder), drop files on the page, press **Choose files**, or paste text. [Instructions](instructions.md) for each app sit beside it.
 2. **Review.** Questions come first, then the list of Notes. Nothing has been added yet.
 3. **Import.** A progress count, then a summary with links to the new Notes and a list of anything left out. **Move these to Trash** undoes the import for Notes that have not changed since.
 
@@ -16,7 +16,7 @@ The maintainer asked on 2026-12-23 for a folder to drop files into and a way to 
 
 - It is `Essaynauts\Import` inside the reader’s Documents. It stays outside the program, the library and any copy of the source code, so notes cannot be committed by accident. A development profile uses its own folder.
 - **Open folder** makes the folder if needed and shows it in File Explorer. A page cannot open a folder itself, so the local server does. The request carries no path, and the server opens only this folder.
-- The page lists the files with how many Notes each holds, and marks them **New**, **Changed** or **Imported**. It looks when the page opens, when the reader returns to it and on **Check again**.
+- The page lists the files with how many Notes each holds, and marks them **New**, **Changed** or **Imported**. It says why a file cannot be read. It looks when the page opens, when the reader returns to it and on **Check again**.
 - Nothing imports by itself. **Review** reads the new and changed files.
 - The app never moves, edits or deletes these files. It follows no shortcuts or links to other folders, and reads only the listed file kinds.
 - If the folder cannot be opened, show its address with **Copy**. The other ways to add files still work.
@@ -33,7 +33,7 @@ Review your import                              42 Notes, 18 files
   "Solaris"           4 Notes   [ Add to library      v ]
   How this was read  >
 
-  [ Ready 38 ] [ Needs a choice 1 ] [ Left out 3 ] [ Cannot be read 0 ]
+  [ Ready 38 ] [ Needs a choice 1 ] [ Left out 3 ] [ Already imported 0 ]
   [ Find in these notes   ]   Group by [ File v ]
 
   3 selected   Work   Kind   Tags   Place   Leave out   More   Clear
@@ -50,7 +50,7 @@ Review your import                              42 Notes, 18 files
 
 A checkbox only selects a Note for a change. It never decides whether the Note is imported. **Leave out** does that, and moves the Note to its own filter, where **Put back** returns it. The main button always states how many Notes it adds.
 
-**How this was read** holds the settings for headings, Quotes and unknown fields. Changing one reads the files again.
+**How this was read** holds the settings for headings and Quotes, and lists what could not be used. Changing a setting reads the files again.
 
 ## Change one Note
 
@@ -58,7 +58,7 @@ Open a row to see the whole Note beside the text it came from, with the file’s
 
 - edit the text and the comment
 - change its kind, work, other works, chapter, page, speaker, date and tags
-- **Split here** at the cursor, or **Join with the Note above** from the same file
+- in stage 2, **Split here** at the cursor, or **Join with the Note above** from the same file
 - **Leave out**, or **Start over** to return to what the file said
 - move to the next or previous Note
 
@@ -73,8 +73,8 @@ The original file never changes.
 | **Tags** | Add some or remove some. Other tags stay. |
 | **Place** | Set or clear the chapter and page |
 | **Leave out** or **Put back** | Choose what is imported |
-| **Join** | Make one Note from neighbors in the same file, in file order |
-| **Text under a Quote** | Make each Thought the comment of the Quote directly above it |
+| **Join** (stage 2) | Make one Note from neighbors in the same file, in file order |
+| **Make it the comment of the Quote above** | Move each Thought into the comment of the Quote before it in the file, with its address, tags and works |
 | **Start over** | Return to what the files said |
 
 Ways to select:

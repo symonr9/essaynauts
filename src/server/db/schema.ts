@@ -815,7 +815,7 @@ export const noteImport = sqliteTable(
   (table) => [index("note_import_recent").on(table.ownerId, table.createdAt)],
 );
 
-/** One file of an import. Its name and digest stay, to recognize the same file later. */
+/** One file of an import. Only its digest stays afterwards, to recognize the same file later. */
 export const noteImportFile = sqliteTable(
   "note_import_file",
   {
@@ -823,10 +823,11 @@ export const noteImportFile = sqliteTable(
       .notNull()
       .references(() => noteImport.id, { onDelete: "cascade" }),
     position: integer("position").notNull(),
+    /** Private. Empty once the import has ended. */
     name: text("name").notNull(),
     origin: text("origin", { enum: ["folder", "file", "pasted"] }).notNull(),
     digest: text("digest").notNull(),
-    problem: text("problem", { enum: ["encoding", "empty", "essay"] }),
+    problem: text("problem", { enum: ["encoding", "empty", "essay", "many"] }),
     /** The words of the file, to read them again with other settings. Private. */
     text: text("text"),
     /** Fields nobody knows, headings with nothing below them and values that could not be used. Private. */
@@ -892,6 +893,8 @@ export const noteImportRow = sqliteTable(
     original: text("original"),
     /** What it was before the last change. */
     before: text("before"),
+    /** The tags the Note got, as one fingerprint, to see whether the reader changed them since. */
+    tags: text("tags"),
     /** Fingerprints of everything the file says, of its words and of its place in the file. */
     exact: text("exact").notNull(),
     words: text("words"),

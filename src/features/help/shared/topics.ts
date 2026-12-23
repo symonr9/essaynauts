@@ -1,3 +1,5 @@
+import { EXAMPLE, GUIDES } from "@/features/note-import/shared/guides";
+
 /**
  * Short help for each part of the application, opened from its question mark button.
  * The first page says what a part is for. Later pages are guides, one task each.
@@ -107,6 +109,16 @@ export const HELP_TOPICS = {
         ],
         example: "Make a subject called “trust” and link a Quote, an Anecdote and two essays to it.",
       },
+      {
+        body: [
+          "Import notes brings in what you already wrote elsewhere. Put files in your import folder, choose them, or paste text. You check every Note, change several at once and choose its work before anything is added.",
+          "Lines at the top such as book:, author:, chapter:, page: and tags: fill in those parts. A heading starts a new Note, and lines that start with > become a Quote. Notes you imported before are skipped.",
+        ],
+        example: EXAMPLE,
+      },
+      ...GUIDES.map(({ title, aside, steps, after }) => ({
+        body: [`Import notes: ${title}, ${aside}.`, ...steps, ...(after ? [after] : [])],
+      })),
     ],
   },
   essays: {

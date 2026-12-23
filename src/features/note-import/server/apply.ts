@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import { insertBook } from "@/features/library/server/books";
 import { plain } from "@/features/library/server/work-keys";
@@ -16,8 +17,11 @@ import {
   noteImportMark,
   noteImportRow,
   noteImportWork,
+  noteTag,
+  essayPrompt,
   reflection,
   reflectionEvidence,
+  savedPrompt,
 } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -70,8 +74,10 @@ function recheck(app: App, tx: Db, works: Works, rows: Row[]): number {
     } else {
       const again = index.match(refOf(work));
       if (work.answer === "new") {
-        // The reader added it to the library while the review was open.
-        if (again.bookId) candidates = [again.bookId];
+        // Works the reader turned down do not count, only ones that came into the library since.
+        const seen = new Set(JSON.parse(work.candidates) as string[]);
+        const matching = again.bookId ? [again.bookId] : again.candidates;
+        if (matching.some((one) => !seen.has(one))) candidates = [...new Set([...matching, ...seen])];
       } else if (!isSame || again.bookId !== work.bookId) {
         const known = [work.bookId, again.bookId, ...again.candidates].filter((one) => one !== null);
         candidates = [...new Set(known)].filter((one) => index.books.has(one));
@@ -92,31 +98,65 @@ function recheck(app: App, tx: Db, works: Works, rows: Row[]): number {
   return changed;
 }
 
+/**
+ * Which new works are one and the same, when files name them differently, such as with and without the author. A name
+ * without an author or a year joins another only when there is a single one it can mean.
+ */
+function sameNew(works: Works): Map<string, Work[]> {
+  const only = (values: (string | number | null)[]) => {
+    const known = new Set(values.filter(Boolean));
+    return known.size === 1 ? [...known][0]! : "";
+  };
+  const titles = new Map<string, Work[]>();
+  for (const work of works.values()) {
+    if (work.answer !== "new" && !work.created) continue;
+    const { medium, name } = refOf(work);
+    const key = JSON.stringify([medium ?? "book", plain(name)]);
+    titles.set(key, [...(titles.get(key) ?? []), work]);
+  }
+  const same = new Map<string, Work[]>();
+  for (const group of titles.values()) {
+    const authorOf = (work: Work) => plain(refOf(work).author);
+    const sole = only(group.map(authorOf));
+    const byAuthor = Map.groupBy(group, (work) => authorOf(work) || sole);
+    for (const mine of byAuthor.values()) {
+      const year = only(mine.map((work) => refOf(work).year));
+      for (const one of Map.groupBy(mine, (work) => refOf(work).year ?? year).values()) {
+        for (const work of one) same.set(work.id, one);
+      }
+    }
+  }
+  return same;
+}
+
 /** The library work to attach. The first Note that needs a new work adds it. */
 function bookFor(app: App, tx: Db, works: Works, id: string): string | null {
   const work = works.get(id)!;
   if (work.answer === "none") return null;
   if (work.bookId) return work.bookId;
-  const { name, author, medium, isbn, year } = refOf(work);
+  const group = sameNew(works)
+    .get(id)!
+    .map((one) => works.get(one.id)!);
+  const made = group.find((one) => one.created);
+  const refs = group.map(refOf);
+  const { name, medium } = refOf(work);
   const kind = medium ?? "book";
-  // Files can name one new work in two ways, such as with and without its author.
-  const twin = [...works.values()].find((other) => {
-    if (!other.created) return false;
-    const its = refOf(other);
-    const isAuthor = !author || !its.author || plain(author) === plain(its.author);
-    const isYear = !year || !its.year || year === its.year;
-    return (its.medium ?? "book") === kind && plain(its.name) === plain(name) && isAuthor && isYear;
-  });
+  const isbn = refs.find((ref) => ref.isbn)?.isbn ?? null;
   const bookId =
-    twin?.bookId ??
+    made?.bookId ??
     insertBook(
       app,
       tx,
-      { title: name, author, medium: kind, firstYear: year },
+      {
+        title: name,
+        author: refs.find((ref) => ref.author)?.author ?? "",
+        medium: kind,
+        firstYear: refs.find((ref) => ref.year)?.year ?? null,
+      },
       editionInput.parse({ isbn: kind === "book" ? isbn : null }),
       "import",
     ).bookId;
-  const next = { bookId, answer: "library", created: !twin } as const;
+  const next = { bookId, answer: "library", created: !made } as const;
   tx.update(noteImportWork).set(next).where(eq(noteImportWork.id, id)).run();
   works.set(id, { ...work, ...next });
   return bookId;
@@ -130,11 +170,26 @@ function partsOf(tx: Db, batch: Batch): Map<number, Row[]> {
     .from(noteImportRow)
     .where(and(eq(noteImportRow.batchId, batch.id), eq(noteImportRow.status, "joined")))
     .all()) {
-    const quote = draftOf(row).joined!;
+    const quote = draftOf(row).joined!.to;
     parts.set(quote, [...(parts.get(quote) ?? []), row]);
   }
   return parts;
 }
+
+/** One value for the tags of a Note, so a later look can tell whether they changed. */
+const tagsOn = (tx: Db, noteId: string) =>
+  createHash("sha256")
+    .update(
+      tx
+        .select({ id: noteTag.tagId })
+        .from(noteTag)
+        .where(eq(noteTag.itemId, noteId))
+        .orderBy(asc(noteTag.tagId))
+        .all()
+        .map(({ id }) => id)
+        .join(),
+    )
+    .digest("hex");
 
 function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, parts: Row[]) {
   const draft = draftOf(row);
@@ -158,13 +213,18 @@ function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, parts: 
   // The Thoughts in this Quote's comment came in with it.
   for (const { exact, words, place } of [row, ...parts]) {
     const mark = { words, place, batchId: batch.id, noteId: row.id, createdAt: app.timestamp() };
+    // A Note that is still here keeps its fingerprint, even when the reader brings its words in twice.
     tx.insert(noteImportMark)
       .values({ ownerId: app.ownerId, exact, ...mark })
-      .onConflictDoUpdate({ target: [noteImportMark.ownerId, noteImportMark.exact], set: mark })
+      .onConflictDoUpdate({
+        target: [noteImportMark.ownerId, noteImportMark.exact],
+        set: mark,
+        setWhere: isNull(noteImportMark.noteId),
+      })
       .run();
   }
   tx.update(noteImportRow)
-    .set({ status: "added", read: null, draft: null, original: null, before: null })
+    .set({ status: "added", tags: tagsOn(tx, row.id), read: null, draft: null, original: null, before: null })
     .where(eq(noteImportRow.id, row.id))
     .run();
 }
@@ -266,6 +326,8 @@ export async function undoImport(app: App, id: string): Promise<Review> {
       ),
       notExists(tx.select({ one }).from(reflection).where(eq(reflection.noteId, note.id))),
       notExists(tx.select({ one }).from(reflectionEvidence).where(eq(reflectionEvidence.noteId, note.id))),
+      notExists(tx.select({ one }).from(savedPrompt).where(eq(savedPrompt.noteId, note.id))),
+      notExists(tx.select({ one }).from(essayPrompt).where(eq(essayPrompt.noteId, note.id))),
     );
     const at = app.timestamp();
     const total = tx
@@ -273,14 +335,22 @@ export async function undoImport(app: App, id: string): Promise<Review> {
       .from(note)
       .where(mine)
       .get()!.total;
-    const trashed = tx.update(note).set({ trashedAt: at }).where(untouched).run().changes;
+    const chosen = tx
+      .select({ id: note.id, tags: noteImportRow.tags })
+      .from(note)
+      .innerJoin(noteImportRow, eq(noteImportRow.id, note.id))
+      .where(untouched)
+      .all()
+      .filter(({ id: noteId, tags }) => tags === tagsOn(tx, noteId))
+      .map(({ id: noteId }) => noteId);
+    const inTrash = sql`(select value from json_each(${JSON.stringify(chosen)}))`;
+    tx.update(note)
+      .set({ trashedAt: at })
+      .where(sql`${note.id} in ${inTrash}`)
+      .run();
+    const trashed = chosen.length;
     tx.delete(noteImportMark)
-      .where(
-        and(
-          eq(noteImportMark.batchId, id),
-          inArray(noteImportMark.noteId, tx.select({ id: note.id }).from(note).where(eq(note.trashedAt, at))),
-        ),
-      )
+      .where(and(eq(noteImportMark.batchId, id), sql`${noteImportMark.noteId} in ${inTrash}`))
       .run();
     const outcome = JSON.parse(batch.outcome!) as Outcome;
     const next = {

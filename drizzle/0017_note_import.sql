@@ -62,6 +62,7 @@ CREATE TABLE `note_import_row` (
 	`draft` text,
 	`original` text,
 	`before` text,
+	`tags` text,
 	`exact` text NOT NULL,
 	`words` text,
 	`place` text,

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expireNoteImports } from "@/features/note-import/server/review";
-import { importFolder, openerFor, openFolder } from "@/features/note-import/server/folder";
+import { importFolder, openerFor, openFolder, safeEnv } from "@/features/note-import/server/folder";
 import { auditEvent, noteImportFile, noteImportMark, noteImportRow } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
 import { importer, packFiles } from "./support/note-import";
@@ -35,6 +35,8 @@ async function setup(...books: object[]) {
   const notes = async (query = "sort=added&dir=asc") => (await browse("GET", `/notes?${query}`)).body.notes;
   return { app, browse, ids, notes, run: importer(browse) };
 }
+const answerNew = async (run: ReturnType<typeof importer>) =>
+  run.answer(...(await run.works()).map(({ id }: { id: string }) => ({ work: id, to: "new" })));
 const DUNE = { title: "Dune", author: "Frank Herbert" };
 const EMMA = { title: "Emma", author: "Jane Austen" };
 const long = (index: number) =>
@@ -160,10 +162,11 @@ describe("NF-03 finding the right work", () => {
   it("adds a new work once when files name it in two ways", async () => {
     const { run, browse } = await setup();
     await run.start(["a.md", "book: Emma\n\nOne"], ["b.md", "book: Emma\nauthor: Jane Austen\n\nTwo"]);
-    const works = await run.works();
-    await run.answer(...works.map(({ id }: { id: string }) => ({ work: id, to: "new" })));
+    await answerNew(run);
     await run.apply();
-    expect((await browse("GET", "/books")).body.total).toBe(1);
+    expect((await browse("GET", "/books")).body.books).toMatchObject([
+      { title: "Emma", author: "Jane Austen" },
+    ]);
   });
 
   it("does not take “Me” for an author", async () => {
@@ -574,11 +577,17 @@ describe("NF-15 the import folder", () => {
     fs.symlinkSync(secret, path.join(folder, "link.txt"));
     fs.symlinkSync(app.root, path.join(folder, "outside"));
     expect((await list()).files).toEqual([
-      { name: "inside/two.txt", state: "new", notes: 1, reason: null },
-      { name: "link.txt", state: "unreadable", notes: 0, reason: expect.stringContaining("link") },
-      { name: "one.md", state: "new", notes: 2, reason: null },
-      { name: "outside", state: "unreadable", notes: 0, reason: expect.stringContaining("link") },
-      { name: "picture.png", state: "unreadable", notes: 0, reason: expect.stringContaining(".md") },
+      { name: "inside/two.txt", state: "new", notes: 1, fresh: 1, reason: null },
+      { name: "link.txt", state: "unreadable", notes: 0, fresh: 0, reason: expect.stringContaining("link") },
+      { name: "one.md", state: "new", notes: 2, fresh: 2, reason: null },
+      { name: "outside", state: "unreadable", notes: 0, fresh: 0, reason: expect.stringContaining("link") },
+      {
+        name: "picture.png",
+        state: "unreadable",
+        notes: 0,
+        fresh: 0,
+        reason: expect.stringContaining(".md"),
+      },
     ]);
     expect(await run.folder()).toMatchObject({ files: 2, counts: { ready: 3 } });
     await run.change([0], { set: "out", to: true });
@@ -636,5 +645,229 @@ describe("NF-15 the import folder", () => {
     expect(calls).toEqual([]);
     expect((await browse("GET", "/note-imports/folder")).body.problem).toContain("link");
     expect((await browse("POST", "/note-imports/folder/review", {})).status).toBe(409);
+  });
+});
+
+describe("findings of the first reviews", () => {
+  it("adds a new work that shares its title with one the reader turned down", async () => {
+    const { run, browse } = await setup(DUNE, { title: "Solaris" }, { title: "Solaris", medium: "film" });
+    await run.start(["a.md", "book: Dune\n\nOne"], ["b.md", "source: Solaris\n\nTwo"]);
+    await answerNew(run);
+    expect(await run.apply()).toMatchObject({ state: "applied", outcome: { added: 2, worksAdded: 2 } });
+    expect((await browse("GET", "/books")).body.total).toBe(5);
+  });
+
+  it("keeps two new works with one title apart", async () => {
+    const { run, browse } = await setup();
+    await run.start(
+      ["a.md", "book: Emma\n\nOne"],
+      ["b.md", "book: Emma\nauthor: Jane Austen\n\nTwo"],
+      ["c.md", "book: Emma\nauthor: Alexander McCall Smith\n\nThree"],
+    );
+    await answerNew(run);
+    await run.apply();
+    const { books } = (await browse("GET", "/books")).body;
+    expect(books.map(({ author }: { author: string }) => author).sort()).toEqual([
+      "",
+      "Alexander McCall Smith",
+      "Jane Austen",
+    ]);
+  });
+
+  it("keeps the comment, address, tags and works of a joined Thought", async () => {
+    const { run } = await setup(DUNE, EMMA);
+    await run.start(["a.md", "book: Dune\n\n> Q\n\nMine."]);
+    const { draft } = await run.row(1);
+    const { works } = await run.row(1);
+    await run.edit(1, {
+      ...draft,
+      commentary: "More.",
+      url: "https://example.com/a",
+      tags: ["b"],
+      also: [],
+      work: works[0].id,
+    });
+    await run.change([1], { set: "work", to: { book: (await run.works())[0].book.id } });
+    await run.change([1], { set: "comment" });
+    expect((await run.rows()).rows).toMatchObject([
+      { commentary: "Mine.\n\nMore.\n\nhttps://example.com/a", tags: ["b"] },
+    ]);
+    // Starting over with the Quote gives the Thought back as it was edited.
+    await run.change([0], { set: "reset" });
+    expect(await run.row(1)).toMatchObject({ commentary: "More.", tags: ["b"], edited: true });
+  });
+
+  it("does not join a Quote that holds other text already", async () => {
+    const { run } = await setup();
+    await run.start(["a.md", "> One\n\n> Two\n\nMine."]);
+    await run.change([2], { set: "comment" });
+    await run.change([1], { set: "kind", to: "thought" });
+    expect((await run.tryChange([1], { set: "comment" })).body.error.code).toBe("cannot_change");
+  });
+
+  it("offers a folder file again until all of it was decided", async () => {
+    const { app, run, browse } = await setup();
+    const folder = importFolder(app);
+    fs.mkdirSync(folder);
+    const many = Array.from({ length: 60 }, (_, index) => `# ${index}\n${long(index)}`).join("\n\n");
+    fs.writeFileSync(path.join(folder, "many.md"), many);
+    fs.writeFileSync(path.join(folder, "ask.md"), "One.\n\n# Book: Lost\nTwo.");
+    fs.writeFileSync(path.join(folder, "done.md"), "Done.");
+    await run.folder();
+    await run.applyOnce();
+    await run.end();
+    const list = async () =>
+      Object.fromEntries(
+        (await browse("GET", "/note-imports/folder")).body.files.map(
+          ({ name, state, fresh }: Record<string, string>) => [name, [state, fresh]],
+        ),
+      );
+    expect(await list()).toEqual({
+      "ask.md": ["changed", 1],
+      "done.md": ["imported", 0],
+      "many.md": ["changed", 12],
+    });
+  });
+
+  it("lets the reader choose a work again after it was hidden", async () => {
+    const { run, ids, browse } = await setup(EMMA);
+    await run.start(["a.md", "One."]);
+    await run.change([0], { set: "work", to: { book: ids[0] } });
+    await browse("POST", `/books/${ids[0]}/hide`);
+    expect(await run.applyOnce()).toMatchObject({ recheck: true, questions: 1 });
+    expect(await run.works()).toMatchObject([{ book: null, candidates: [{ id: ids[0] }] }]);
+    await run.change([0], { set: "work", to: { book: ids[0] } });
+    expect(await run.apply()).toMatchObject({ outcome: { added: 1 } });
+  });
+
+  it("recognizes a file that was read with other settings", async () => {
+    const { run } = await setup();
+    const file = ["a.md", "# A\nOne\n\n# B\nTwo"] as [string, string];
+    await run.start(file);
+    await run.settings({ headings: false, quotes: true });
+    await run.apply();
+    expect(await run.start(file)).toMatchObject({ headings: false, counts: { ready: 0, already: 1 } });
+    // More was added to the same file.
+    expect(await run.tryStart("?replace=yes", ["a.md", `${file[1]}\n\nThree`])).toMatchObject({
+      body: { counts: { ready: 0, out: 1 } },
+    });
+  });
+
+  it("recognizes short Notes and joined comments after a small change", async () => {
+    const { run } = await setup();
+    await run.start([
+      "a.md",
+      "# A\n\n> Yes.\n\n> No.\n\n# B\n\n> Words of the source.\n\nMy comment, quite short.",
+    ]);
+    await run.change([3], { set: "comment" });
+    await run.apply();
+    await run.start([
+      "a.md",
+      "tags: new\n\n# A\n\n> Yes.\n\n> No.\n\n# B\n\n> Words of the source.\n\nMy comment, quite short now.",
+    ]);
+    expect(run.review.counts).toMatchObject({ ready: 0, out: 4 });
+  });
+
+  it("undoes only its own import, and keeps a Note that was tagged since", async () => {
+    const { run, browse, notes } = await setup();
+    await run.start(["a.md", long(1)]);
+    await run.apply();
+    await run.start(["a.md", long(1)]);
+    await run.change([0], { set: "out", to: false });
+    await run.apply();
+    await run.trash();
+    expect(await notes()).toHaveLength(1);
+    expect(await run.start(["a.md", long(1)])).toMatchObject({ counts: { already: 1 } });
+    await run.end();
+    await run.start(["b.md", long(2)]);
+    await run.apply();
+    const [note] = (await browse("GET", `/note-imports/${run.review.id}/added`)).body.notes;
+    expect((await browse("POST", `/tagged/notes/${note.id}`, { name: "mine" })).status).toBe(200);
+    expect(await run.trash()).toMatchObject({ outcome: { trashed: 0, kept: 1 } });
+  });
+
+  it("asks before it resets a Quote whose comment would be read again", async () => {
+    const { run } = await setup();
+    await run.start(["a.md", "> Q\n\nMine.\n\n# H\nMore."]);
+    await run.change([1], { set: "comment" });
+    expect((await run.trySettings({ headings: false, quotes: true })).body.error.details.count).toBe(2);
+    await run.settings({ headings: false, quotes: true, reset: true });
+    expect((await run.rows()).rows.map(({ commentary }: { commentary: string }) => commentary)).toEqual([
+      "",
+      "",
+    ]);
+  });
+
+  it("says when a kind of Note cannot keep something", async () => {
+    const { run } = await setup();
+    await run.start(["a.md", "date: 2020-05-01\nspeaker: Ana\n\nA day."]);
+    expect((await run.rows()).rows[0].unused).toEqual(["The date", "The speaker"]);
+    await run.change([0], { set: "kind", to: "anecdote" });
+    expect((await run.rows()).rows[0].unused).toEqual(["The speaker"]);
+  });
+
+  it("uses the year beside the author, and whole words of a title", async () => {
+    const film = { title: "The Man Who Knew Too Much", author: "Alfred Hitchcock", medium: "film" };
+    const { run, ids } = await setup(
+      { ...film, firstYear: 1956 },
+      { title: "Italian Folktales", edition: { isbn: "9780306406157" } },
+    );
+    const fields = `movie: ${film.title}\nauthor: ${film.author}\nyear:`;
+    expect(await run.start(["a.md", `${fields} 1934\n\nOne`])).toMatchObject({ questions: 1 });
+    await run.end();
+    await run.start(["a.md", `${fields} 1956\n\nOne`]);
+    expect(await run.works()).toMatchObject([{ match: "exact", book: { id: ids[0] } }]);
+    await run.end();
+    expect(await run.start(["a.md", "book: It\nisbn: 9780306406157\n\nOne"])).toMatchObject({ questions: 1 });
+  });
+
+  it("limits works, one comment and the description of an upload", async () => {
+    const { run, browse } = await setup();
+    const names = Array.from({ length: 2_001 }, (_, index) => `# Book: Work ${index}\nx`).join("\n");
+    expect((await run.tryStart("", ["a.md", names])).body.error.code).toBe("too_many_works");
+    const big = Buffer.alloc(3 * 1024 * 1024 + 4, " ");
+    big.writeUInt32BE(3 * 1024 * 1024);
+    expect((await browse("POST", "/note-imports", big)).status).toBe(400);
+    const part = `# H\n${"word ".repeat(60_000)}\n`;
+    await run.start(["b.md", `> Q\n\n${part.repeat(2)}`]);
+    expect((await run.tryChange([1, 2], { set: "comment" })).body.error.details.examples[0].reason).toContain(
+      "too long",
+    );
+  });
+
+  it("keeps no file names after an import", async () => {
+    const { app, run } = await setup();
+    await run.start(["private.md", "One."]);
+    await run.end();
+    expect(app.db.select().from(noteImportFile).all()).toEqual([]);
+    await run.start(["private.md", "One."]);
+    await run.apply();
+    expect(app.db.select().from(noteImportFile).all()).toMatchObject([{ name: "", text: null }]);
+  });
+
+  it("reads around what it cannot open, and gives the file manager no secrets", async () => {
+    const { app, browse } = await setup();
+    const folder = importFolder(app);
+    fs.mkdirSync(path.join(folder, "closed"), { recursive: true });
+    fs.writeFileSync(path.join(folder, "one.md"), "One.");
+    fs.writeFileSync(path.join(folder, "dense.md"), "> a\n\n".repeat(10_001));
+    const real = fs.opendirSync;
+    const closed = jest.spyOn(fs, "opendirSync").mockImplementation((target, ...rest) => {
+      if (String(target).endsWith("closed")) throw Object.assign(new Error("no"), { code: "EACCES" });
+      return real(target, ...rest);
+    });
+    const { problem, files } = (await browse("GET", "/note-imports/folder")).body;
+    closed.mockRestore();
+    expect(problem).toBeNull();
+    expect(files).toMatchObject([
+      { name: "closed", state: "unreadable" },
+      { name: "dense.md", state: "unreadable", reason: expect.stringContaining("10,000") },
+      { name: "one.md", state: "new" },
+    ]);
+    // Each variable holds its own name, so nothing here looks like a real value.
+    const passed = ["PATH", "DISPLAY", "XDG_RUNTIME_DIR", "SystemRoot"];
+    const kept = ["ESSAYNAUTS_CONTROL_SECRET", "ANTHROPIC_API_KEY", "NODE_OPTIONS"];
+    const env = safeEnv(Object.fromEntries([...passed, ...kept].map((name) => [name, name])));
+    expect(Object.keys(env)).toEqual(passed);
   });
 });

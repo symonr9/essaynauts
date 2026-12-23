@@ -38,7 +38,7 @@ Artifacts and celestial events are built. [Decision 0062](decisions/0062-more-di
 
 ## Bringing in existing notes
 
-[Import notes](note-import/README.md) is planned and not built. It would read Markdown, text and Word files, and use frontmatter and headings to attach each Note to its work. No delivery phase is assigned yet.
+[Import notes](note-import/README.md) reads Markdown and text files and uses frontmatter and headings to attach each Note to its work. Word files, ZIPs, essays and remembered choices are planned. No delivery phase is assigned yet.
 
 ## Writing about other media
 

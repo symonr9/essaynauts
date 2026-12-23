@@ -53,7 +53,7 @@ export interface FileReading {
   problems: string[];
 }
 
-export type Unreadable = "encoding" | "empty" | "essay";
+export type Unreadable = "encoding" | "empty" | "essay" | "many";
 export class FileProblem extends Error {
   constructor(readonly reason: Unreadable) {
     super(reason);
@@ -75,8 +75,14 @@ export function decodeText(bytes: Uint8Array): string {
 
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
 const QUOTE = /^ {0,3}>/;
+const CODE = /^ {0,3}(`{3,}|~{3,})/;
 /** Three marks open a block. With more of them later in the line it is code inside a sentence. */
-const CODE = /^ {0,3}(`{3,}(?!.*`)|~{3,})/;
+const codeMark = (line: string): string | undefined => {
+  const found = CODE.exec(line);
+  if (!found) return undefined;
+  const mark = found[1]!;
+  return mark[0] === "`" && line.includes("`", found[0].length) ? undefined : mark;
+};
 const isBlank = (line: string | undefined) => line !== undefined && !line.trim();
 /** Lines that only draw a line across the page. */
 const isRule = (line: string) => isFence(line) || /^\s*(?:(?:\*\s*){3,}|(?:_\s*){3,})$/.test(line);
@@ -126,12 +132,25 @@ interface Section {
 /** Longer first lines are the start of the text and not its title. */
 const MAX_TITLE = 150;
 
-/** Split one file into Notes. The rules are in docs/note-import/README.md. */
-export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTINGS): FileReading {
-  const lines = source
-    .replace(/^\uFEFF/, "")
-    .replace(/\r\n?/g, "\n")
-    .split("\n");
+/** No file written by hand comes near this. It keeps the memory that one file can take within bounds. */
+const MAX_LINES = 1_000_000;
+
+/**
+ * Split one file into Notes. The rules are in docs/note-import/README.md. `most` stops a file that holds too many
+ * before they are all made.
+ */
+export function readFile(
+  source: string,
+  settings: ReadSettings = DEFAULT_SETTINGS,
+  most = Infinity,
+): FileReading {
+  // Notes apps use the last two for a line break inside a paragraph.
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?|[\u2028\u2029]/g, "\n");
+  let count = 1;
+  for (let next = text.indexOf("\n"); next !== -1; next = text.indexOf("\n", next + 1)) {
+    if (++count > MAX_LINES) throw new FileProblem("many");
+  }
+  const lines = text.split("\n");
   const reading: FileReading = { notes: [], unknown: [], emptyHeadings: [], problems: [] };
   let context = EMPTY_CONTEXT;
   let pending = NOTHING;
@@ -141,6 +160,10 @@ export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTIN
   const lonely = new Set<string>();
   let section: Section = { heading: "", line: 0, blocks: [], isNote: false };
 
+  const addBlock = (block: Block) => {
+    section.blocks.push(block);
+    if (reading.notes.length + section.blocks.length > most) throw new FileProblem("many");
+  };
   const take = (entries: Entry[], onto: Context): { context: Context; own: Pending } => {
     for (const { id, label, values } of entries) {
       if (!id) reading.unknown.push({ name: label, value: values.join(", ") });
@@ -183,6 +206,7 @@ export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTIN
         ? notesOf(whole, pending, lines)
         : [leftover(whole, pending, context, lines)];
       for (const note of made) reading.notes.push(note);
+      if (reading.notes.length > most) throw new FileProblem("many");
       for (const { context: from, isQuote } of blocks) {
         const { author } = from.work;
         if (author && !isUsed(from.work) && !(isQuote && !from.speaker)) lonely.add(author);
@@ -224,7 +248,7 @@ export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTIN
     const kept = lines.slice(from, last + 1);
     if (!kept.every((line) => isBlank(line) || isRule(line))) {
       const text = kept.join("\n").trimEnd();
-      section.blocks.push({ isQuote: false, text, from, to: last, context, own: NOTHING });
+      addBlock({ isQuote: false, text, from, to: last, context, own: NOTHING });
     }
     start = null;
   };
@@ -233,7 +257,7 @@ export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTIN
   let isStarted = Boolean(top) || section.heading !== "";
   while (at < lines.length) {
     const line = lines[at]!;
-    const mark = CODE.exec(line)?.[1];
+    const mark = codeMark(line);
     const isPlain = !code && !mark;
     if (code) {
       // Only the same mark, at least as long and with nothing after it, closes the block.
@@ -274,11 +298,11 @@ export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTIN
         .join("\n")
         .replace(/^(?:[ \t]*\n)+/, "")
         .trimEnd();
-      const fields = readOpen(lines, at, true);
+      const fields = readBelowQuote(lines, at);
       const mine = fields ? take(fields.entries, context) : { context, own: NOTHING };
       if (fields) at = fields.next;
       if (mine.own.title) reading.unknown.push({ name: "title", value: mine.own.title });
-      if (text) section.blocks.push({ isQuote: true, text, from, to: at - 1, ...mine });
+      if (text) addBlock({ isQuote: true, text, from, to: at - 1, ...mine });
       continue;
     }
     if (!isBlank(line)) isStarted = true;
@@ -290,11 +314,26 @@ export function readFile(source: string, settings: ReadSettings = DEFAULT_SETTIN
   for (const author of lonely) {
     reading.problems.push(`author: ${author} is not used, because no work is named.`);
   }
+  for (const list of [reading.unknown, reading.emptyHeadings, reading.problems]) {
+    if (list.length > MOST_REMARKS) list.length = MOST_REMARKS;
+  }
   return reading;
 }
 
+/** Markdown often needs an empty line below a Quote. Across one, only what can belong to nothing else counts. */
+function readBelowQuote(lines: string[], at: number) {
+  const next = readOpen(lines, at, true);
+  if (next || !isBlank(lines[at] ?? "x")) return next;
+  const apart = readOpen(lines, at + 1, true);
+  return apart?.entries.every(({ id }) => id && QUOTE_ONLY.has(id)) ? apart : null;
+}
+const QUOTE_ONLY = new Set<string>(["page", "speaker", "note", "url"]);
+
+/** Enough to see what a file did wrong. */
+const MOST_REMARKS = 200;
+
 const isTitle = (line: string) =>
-  line.trim().length <= MAX_TITLE && !QUOTE.test(line) && !CODE.test(line) && !isRule(line);
+  line.trim().length <= MAX_TITLE && !QUOTE.test(line) && !codeMark(line) && !isRule(line);
 
 const detailsOf = ({ work, also, tags, chapter, page, speaker, date }: Context) => ({
   work: isUsed(work) ? work : null,

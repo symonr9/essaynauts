@@ -11,7 +11,7 @@ import { note, noteImport, noteImportFile, noteImportRow, noteImportWork } from 
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import type { WorkRef } from "../shared/fields";
-import { DEFAULT_SETTINGS } from "../shared/read";
+import { DEFAULT_SETTINGS, type ReadSettings } from "../shared/read";
 import {
   type AddedNote,
   type answerInput,
@@ -24,6 +24,7 @@ import {
   type Filter,
   FILTERS,
   type Group,
+  LIMITS,
   MAX_WORDS,
   type Outcome,
   type Review,
@@ -35,7 +36,7 @@ import {
   workName,
 } from "../shared/review";
 import { MAX_ALSO, MAX_NOTE_TAGS } from "../shared/fields";
-import { composeWords } from "./compose";
+import { composeWords, join, unusedIn } from "./compose";
 import {
   Marks,
   type NewRow,
@@ -52,7 +53,7 @@ export type Batch = typeof noteImport.$inferSelect;
 export type Row = typeof noteImportRow.$inferSelect;
 type Work = typeof noteImportWork.$inferSelect;
 /** A Thought that became the comment of a Quote remembers which one, to go back when the Quote starts over. */
-type Stored = Draft & { joined?: number };
+type Stored = Draft & { joined?: { to: number; out: boolean } };
 
 const KEEP_MS = 7 * 24 * 60 * 60_000;
 const PAGE_SIZE = 50;
@@ -227,9 +228,21 @@ export function close(app: App, tx: Db, batch: Batch, state: "applied" | "cancel
   const counts = countRows(tx, batch.id);
   const works = worksOf(tx, batch.id);
   const { unreadable } = summarize(tx, batch);
+  const rows = tx.select().from(noteImportRow).where(inBatch(batch)).all();
+  const arrived = new Set(rows.filter(({ status }) => status === "added").map(({ position }) => position));
+  /** Comments of a Quote that stayed out stayed out with it. */
+  const lostParts = rows.filter(
+    (row) => row.status === "joined" && !arrived.has(draftOf(row).joined!.to),
+  ).length;
+  // A file with Notes that were neither added nor left out has to be offered again.
+  const unfinished = [
+    ...new Set(
+      rows.filter(({ status }) => status === "ready" || status === "choice").map(({ file }) => file),
+    ),
+  ];
   const outcome: Outcome = {
     added: counts.added,
-    out: counts.out,
+    out: counts.out + lostParts,
     already: counts.already,
     unanswered: counts.choice + counts.ready,
     unreadable,
@@ -239,10 +252,11 @@ export function close(app: App, tx: Db, batch: Batch, state: "applied" | "cancel
     .where(and(inBatch(batch), ne(noteImportRow.status, "added")))
     .run();
   tx.delete(noteImportWork).where(eq(noteImportWork.batchId, batch.id)).run();
-  tx.update(noteImportFile)
-    .set({ text: null, remarks: null })
-    .where(eq(noteImportFile.batchId, batch.id))
+  const files = eq(noteImportFile.batchId, batch.id);
+  tx.delete(noteImportFile)
+    .where(state === "applied" ? and(files, inArray(noteImportFile.position, unfinished)) : files)
     .run();
+  tx.update(noteImportFile).set({ name: "", text: null, remarks: null }).where(files).run();
   const next: Batch = {
     ...batch,
     state,
@@ -293,6 +307,13 @@ class WorkList {
     const known = this.ids.get(key);
     if (known) return known;
     this.index ??= new WorkIndex(this.app, this.db);
+    if (this.ids.size >= LIMITS.works) {
+      throw new AppError(
+        "too_many_works",
+        413,
+        `These files name more than ${LIMITS.works.toLocaleString("en")} works. Import fewer files at a time.`,
+      );
+    }
     const id = randomUUID();
     this.ids.set(key, id);
     const found = this.index.match(ref);
@@ -345,6 +366,33 @@ function insertRows(tx: Db, batchId: string, rows: NewRow[], kept: Map<number, K
   }
 }
 
+const appliedFiles = (app: App, db: Db) =>
+  db
+    .select({ digest: noteImportFile.digest, headings: noteImport.headings, quotes: noteImport.quotes })
+    .from(noteImportFile)
+    .innerJoin(noteImport, eq(noteImport.id, noteImportFile.batchId))
+    .where(and(eq(noteImport.ownerId, app.ownerId), eq(noteImport.state, "applied")))
+    .orderBy(desc(noteImport.createdAt), desc(noteImport.id));
+
+/** Files that an import finished with, whatever the reader decided about their Notes. */
+export const importedDigests = (app: App, db: Db) =>
+  new Set(
+    appliedFiles(app, db)
+      .all()
+      .map(({ digest }) => digest),
+  );
+
+/**
+ * How to read these files at first: as they were read before, or like the last import. Read another way, Notes that
+ * are here already would not be recognized.
+ */
+export function lastSettings(app: App, db: Db, digests: string[]): ReadSettings {
+  const wanted = new Set(digests);
+  const files = appliedFiles(app, db).all();
+  const { headings, quotes } = files.find(({ digest }) => wanted.has(digest)) ?? files[0] ?? DEFAULT_SETTINGS;
+  return { headings, quotes };
+}
+
 /** Read files and keep them for review. Nothing becomes a Note yet. */
 export async function startImport(app: App, sources: SourceFile[], replace: boolean): Promise<Review> {
   const files = sources.map(openFile);
@@ -362,13 +410,18 @@ export async function startImport(app: App, sources: SourceFile[], replace: bool
       close(app, tx, batch, countRows(tx, batch.id).added ? "applied" : "cancelled");
     }
     const works = new WorkList(app, tx, id);
-    const { rows, results } = readAll(files, DEFAULT_SETTINGS, new Marks(app, tx), works.idOf);
+    const settings = lastSettings(
+      app,
+      tx,
+      files.map(({ digest }) => digest),
+    );
+    const { rows, results } = readAll(files, settings, new Marks(app, tx), works.idOf);
     const batch: Batch = {
       id,
       ownerId: app.ownerId,
       state: "preview",
       generation: 1,
-      ...DEFAULT_SETTINGS,
+      ...settings,
       undo: null,
       recheck: false,
       outcome: null,
@@ -430,7 +483,13 @@ function pickBook(tx: Db, batch: Batch, index: WorkIndex, works: Map<string, Wor
   if (!book) throw notFound("work");
   const key = `book:${bookId}`;
   const known = [...works.values()].find((work) => work.key === key);
-  if (known) return known.id;
+  if (known) {
+    // It may have been hidden or asked about since. Choosing it again settles that.
+    const next = { answer: "library", bookId, hidden: book.hidden } as const;
+    tx.update(noteImportWork).set(next).where(eq(noteImportWork.id, known.id)).run();
+    works.set(known.id, { ...known, ...next });
+    return known.id;
+  }
   const work: Work = {
     id: randomUUID(),
     batchId: batch.id,
@@ -515,7 +574,8 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
         }
       }
       for (const row of partsOf) {
-        add(row, JSON.parse(row.read!) as Stored, { edited: false, out: row.known !== null });
+        const { joined, ...draft } = draftOf(row);
+        add(row, draft, { edited: JSON.stringify(draft) !== row.read, out: joined!.out });
       }
     }
     if (refused.length && (!input.skip || !changed.length)) {
@@ -588,7 +648,7 @@ function joinedTo(tx: Db, batch: Batch, rows: Row[]): Row[] {
     .from(noteImportRow)
     .where(and(inBatch(batch), eq(noteImportRow.status, "joined")))
     .all()
-    .filter((row) => quotes.has(draftOf(row).joined!));
+    .filter((row) => quotes.has(draftOf(row).joined!.to));
 }
 
 /** Make each Thought the comment of the Quote directly above it in the same file. */
@@ -610,7 +670,16 @@ function joinComments(
     .where(inBatch(batch))
     .orderBy(asc(noteImportRow.position))
     .all();
-  const quotes = new Map<number, { row: Row; draft: Stored }>();
+  const quotes = new Map<number, { row: Row; draft: Stored; parts: string[]; size: number }>();
+  /** Notes that other text was joined to while they were Quotes. */
+  const holding = new Set(
+    tx
+      .select()
+      .from(noteImportRow)
+      .where(and(inBatch(batch), eq(noteImportRow.status, "joined")))
+      .all()
+      .map((row) => draftOf(row).joined!.to),
+  );
   const joining = new Set<number>();
   // Quotes in the selection stay as they are, so a whole file can be selected at once.
   const texts = rows.filter((row) => row.kind !== "quote");
@@ -633,21 +702,42 @@ function joinComments(
       );
       continue;
     }
+    if (holding.has(row.position)) {
+      refused.push(refusal(row, "Other text was joined to it. Start over with it first."));
+      continue;
+    }
     if (!quotes.has(above)) {
       const found = tx
         .select()
         .from(noteImportRow)
         .where(and(inBatch(batch), eq(noteImportRow.position, above)))
         .get()!;
-      quotes.set(above, { row: found, draft: draftOf(found) });
+      const draft = draftOf(found);
+      quotes.set(above, { row: found, draft, parts: [], size: composeWords(draft).commentary.length });
     }
-    const { draft } = quotes.get(above)!;
-    const { text } = draftOf(row);
-    draft.commentary = [draft.commentary, text].filter(Boolean).join("\n\n");
+    const target = quotes.get(above)!;
+    const mine = draftOf(row);
+    const { text } = composeWords({ ...mine, kind: "thought" });
+    if (target.size + text.length + 2 > MAX_WORDS) {
+      refused.push(refusal(row, "The comment would be too long for one Note."));
+      continue;
+    }
+    target.size += text.length + 2;
+    target.parts.push(text);
+    const tags = new Set(target.draft.tags.map((name) => name.toLowerCase()));
+    target.draft.tags.push(...mine.tags.filter((name) => !tags.has(name.toLowerCase())));
+    const about = [...(mine.work ? [mine.work] : []), ...mine.also];
+    target.draft.also = [...new Set([...target.draft.also, ...about])].filter(
+      (id) => id !== target.draft.work,
+    );
+    target.draft.tags.length = Math.min(target.draft.tags.length, MAX_NOTE_TAGS);
+    target.draft.also.length = Math.min(target.draft.also.length, MAX_ALSO);
     joining.add(row.position);
-    add(row, { ...draftOf(row), joined: above }, { out: false });
+    add(row, { ...mine, joined: { to: above, out: row.out } }, { out: false });
   }
-  for (const { row, draft } of quotes.values()) add(row, draft);
+  for (const { row, draft, parts } of quotes.values()) {
+    add(row, { ...draft, commentary: join(draft.commentary, ...parts) });
+  }
 }
 const refusal = (row: Row, reason: string) => ({ position: row.position, title: titleOf(row), reason });
 
@@ -708,6 +798,7 @@ export async function answerWorks(
       const work = works.get(answer.work);
       if (!work) throw notFound("work");
       const { ref, bookId, answer: earlier, hidden, match, candidates } = work;
+      const choices = [...(bookId ? [bookId] : []), ...candidatesOf(work)];
       const before = JSON.stringify({ ref, bookId, answer: earlier, hidden, match, candidates });
       let next: Partial<Work> = {
         answer: answer.to === "ask" ? null : answer.to,
@@ -722,18 +813,21 @@ export async function answerWorks(
         const said = refOf(work);
         const title = answer.title || titleFor(said).title;
         if (!title) throw new AppError("invalid_input", 400, "Add a title.");
-        next.ref = JSON.stringify({
+        const named: WorkRef = {
           ...said,
           name: title,
           author: answer.author ?? titleFor(said).author,
           medium: answer.medium ?? said.medium ?? "book",
-        } satisfies WorkRef);
+        };
+        next.ref = JSON.stringify(named);
+        // The reader turned these down. Only a work that arrives later asks again.
+        const again = index.match(named);
+        choices.push(...(again.bookId ? [again.bookId] : again.candidates));
       } else if (answer.to === "ask") {
         // Only a question comes back. Something the library no longer settles must not attach by itself.
-        const choices = [...new Set([...(bookId ? [bookId] : []), ...candidatesOf(work)])];
         next.match = choices.length ? "several" : "none";
-        next.candidates = JSON.stringify(choices);
       }
+      next.candidates = JSON.stringify([...new Set(choices)]);
       tx.update(noteImportWork)
         .set({ ...next, before })
         .where(eq(noteImportWork.id, work.id))
@@ -830,25 +924,17 @@ export async function changeSettings(
       .orderBy(asc(noteImportRow.position))
       .all()
       .filter((row) => row.edited || row.out !== (row.known !== null));
-    let lost = 0;
-    for (const row of mine) {
-      const position = next.get(keyOf(row));
-      if (position === undefined) lost++;
-      else {
-        moved.set(row.position, position);
-        kept.set(position, { id: row.id, draft: draftOf(row), out: row.out, edited: row.edited });
-      }
+    /** A Quote and the text joined to it are kept together or read again together. */
+    const familyOf = (row: Row) => draftOf(row).joined?.to ?? row.position;
+    const broken = new Set(mine.filter((row) => !next.has(keyOf(row))).map(familyOf));
+    const whole = mine.filter((row) => !broken.has(familyOf(row)));
+    for (const row of whole) moved.set(row.position, next.get(keyOf(row))!);
+    for (const row of whole) {
+      const draft = draftOf(row);
+      if (draft.joined) draft.joined.to = moved.get(draft.joined.to)!;
+      kept.set(moved.get(row.position)!, { id: row.id, draft, out: row.out, edited: row.edited });
     }
-    for (const [position, { draft }] of kept) {
-      if (draft.joined === undefined) continue;
-      const quote = moved.get(draft.joined);
-      if (quote !== undefined) draft.joined = quote;
-      else {
-        // Its Quote is gone, and the comment with it.
-        kept.delete(position);
-        lost++;
-      }
-    }
+    const lost = mine.length - whole.length;
     if (lost && !reset) {
       throw new AppError(
         "would_reset",
@@ -911,7 +997,7 @@ export function listWorks(app: App, id: string): { works: WorkView[]; more: numb
   const rank = (work: Work) =>
     waiting.has(work.id) ? 0 : work.match === "title" && !work.answer ? 1 : work.answer ? 2 : 3;
   const all = [...works.values()]
-    .filter((work) => used.has(work.id) && !work.key.startsWith("book:"))
+    .filter((work) => used.has(work.id) && (waiting.has(work.id) || !work.key.startsWith("book:")))
     .sort((a, b) => rank(a) - rank(b) || used.get(b.id)! - used.get(a.id)! || (a.key < b.key ? -1 : 1));
   return {
     works: all.slice(0, MOST_WORKS).map((work) => present(work, index, used.get(work.id)!)),
@@ -1035,6 +1121,7 @@ function viewRow(row: Row, file: string, group: string, names: Names, titles: Ma
     place: describePlace(draft.chapter, draft.page, work?.medium ?? "book"),
     tags: draft.tags,
     edited: row.edited,
+    unused: unusedIn(draft),
     reason:
       problem ??
       (row.status === "choice"
@@ -1054,7 +1141,9 @@ export function listRows(app: App, id: string, query: RowQuery, after: number): 
   const batch = find(app, app.db, id);
   const names = new Names(app, id);
   const { rows, files } = lightRows(app, batch, query, names);
-  const shown = rows.slice(after, after + PAGE_SIZE);
+  // A change can empty the last page. Show the one before it.
+  const start = after < rows.length ? after : Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1) * PAGE_SIZE;
+  const shown = rows.slice(start, start + PAGE_SIZE);
   const full = new Map(
     (shown.length
       ? app.db
@@ -1074,7 +1163,7 @@ export function listRows(app: App, id: string, query: RowQuery, after: number): 
     ).map((row) => [row.position, row]),
   );
   const titles = titlesOf(
-    app.db,
+    app,
     [...full.values()].flatMap(({ earlierId }) => earlierId ?? []),
   );
   const here = new Set(shown.map(({ key }) => key));
@@ -1091,7 +1180,7 @@ export function listRows(app: App, id: string, query: RowQuery, after: number): 
       viewRow(full.get(position)!, files.get(file)!, key, names, titles),
     ),
     groups: [...groups.values()],
-    next: after + PAGE_SIZE < rows.length ? after + PAGE_SIZE : null,
+    next: start + PAGE_SIZE < rows.length ? start + PAGE_SIZE : null,
   };
 }
 
@@ -1112,7 +1201,7 @@ export function getRow(app: App, id: string, position: number, query: RowQuery):
   const at = rows.findIndex((one) => one.position === position);
   const draft = draftOf(row);
   return {
-    ...viewRow(row, files.get(row.file)!, "", names, titlesOf(app.db, row.earlierId ? [row.earlierId] : [])),
+    ...viewRow(row, files.get(row.file)!, "", names, titlesOf(app, row.earlierId ? [row.earlierId] : [])),
     draft,
     original: row.original!,
     works: namedBy(draft).map((work) => present(names.works.get(work)!, names.index, 0)),
@@ -1124,6 +1213,7 @@ export function getRow(app: App, id: string, position: number, query: RowQuery):
 const PROBLEMS = {
   encoding: "This is not a text file, or it uses an older text format. Save it again as UTF-8.",
   empty: "There are no words in it.",
+  many: "It holds more than 10,000 Notes. Split it into smaller files.",
   essay: "It is marked as an essay, and essays cannot be imported yet.",
 } as const;
 export const describeProblem = (problem: keyof typeof PROBLEMS) => PROBLEMS[problem];

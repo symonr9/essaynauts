@@ -17,7 +17,7 @@ import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOpt
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { leaveFor, useKept } from "@/ui/use-kept";
 import { useTab } from "@/ui/use-tab";
-import type { Resource } from "@/ui/use-resource";
+import { type Resource, useResource } from "@/ui/use-resource";
 import {
   KINDS,
   type NoteKind,
@@ -38,6 +38,16 @@ const VIEWS = [
   { value: "trash", label: "Trash" },
 ] as const;
 
+/** An import that is still open waits here until it is finished or cancelled. */
+function ImportLink() {
+  const { data } = useResource<{ current: { state: string } | null }>("/note-imports/current");
+  return (
+    <Link className="button" href="/notes/import">
+      {data?.current ? "Continue import" : "Import notes"}
+    </Link>
+  );
+}
+
 export function NotesPage() {
   const [view, setView] = useTab<(typeof VIEWS)[number]["value"]>("notes:view", VIEWS);
   return (
@@ -47,9 +57,12 @@ export function NotesPage() {
         icon={iconFor("/notes")}
         help="notes"
         actions={
-          <Link className="button" data-kind="primary" href="/notes/new">
-            New Note
-          </Link>
+          <>
+            <ImportLink />
+            <Link className="button" data-kind="primary" href="/notes/new">
+              New Note
+            </Link>
+          </>
         }
       />
       <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop>

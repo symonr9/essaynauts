@@ -437,3 +437,52 @@ it("splits a title from its author at the last “by”", () => {
   expect(splitBy("Stand by Me by Rob Reiner")).toEqual({ title: "Stand by Me", author: "Rob Reiner" });
   expect(splitBy("Dune")).toBeNull();
 });
+
+describe("NF-T1 files made to be slow", () => {
+  const long = (part: string) => part.repeat(200_000);
+  it.each([
+    ["a line of backticks", `${long("`")}x\``],
+    ["spaces before another kind of line break", `# ${long(" ")}\u2028x`],
+    ["spaces after a field", `book: ${long(" ")}\u2028x`],
+    ["spaces in a list item", `tags:\n- ${long(" ")}\u2028x`],
+    ["stars", `${long("* ")}x`],
+    ["number signs", `# a${long(" #")}x`],
+    ["dashes", `${long("—-")}x`],
+    ["quotation marks", `tags: ${long("' ")}x`],
+    ["brackets", `tags: ${long("[[")}x`],
+    ["a name with many words", `book: a${long(" by")} x`],
+    ["a chapter", `# Chapter 3${long(" ")}x`],
+    ["bold marks", `# ${long("**")}x`],
+    ["quoted spaces", `>${long(" \n>")}`],
+  ])("reads %s quickly", (_, source) => {
+    const began = performance.now();
+    try {
+      readFile(source);
+    } catch (error) {
+      expect(error).toBeInstanceOf(FileProblem);
+    }
+    expect(performance.now() - began).toBeLessThan(2000);
+  });
+
+  it("stops at the most Notes and lines it may hold", () => {
+    const refused = expect.objectContaining({ reason: "many" });
+    expect(() => readFile("> a\n\n".repeat(11), undefined, 10)).toThrow(refused);
+    expect(() => readFile("# a\nb\n".repeat(11), undefined, 10)).toThrow(refused);
+    expect(readFile("> a\n\n".repeat(10), undefined, 10).notes).toHaveLength(10);
+    expect(() => readFile("\n".repeat(1_000_001))).toThrow(refused);
+  });
+});
+
+describe("NF-02 fields below a Quote", () => {
+  it("reads them across one empty line when they can only be about the Quote", () => {
+    const { notes } = readFile("> Q\n\npage: 12\nnote: Mine.\n\nMore.");
+    expect(notes).toMatchObject([
+      { kind: "quote", text: "Q", page: "12", commentary: "Mine." },
+      { kind: "thought", text: "More.", page: "" },
+    ]);
+  });
+  it("leaves a work or a second empty line alone", () => {
+    expect(readFile("> Q\n\nbook: Emma\npage: 3").notes[0]).toMatchObject({ work: null, page: "" });
+    expect(readFile("> Q\n\n\npage: 3").notes[0]).toMatchObject({ page: "" });
+  });
+});

@@ -1,8 +1,8 @@
 # Import notes
 
-A reader with years of notes in iPhone Notes, Google Docs or a folder of text files should be able to bring them in together, with each one attached to the right book. Nothing here is built. The maintainer asked for the plan on 2026-12-23, including frontmatter and headings that map to books and other fields. The details below are proposed.
+A reader with years of notes in iPhone Notes, Google Docs or a folder of text files should be able to bring them in together, with each one attached to the right book. The maintainer asked for this on 2026-12-23, including frontmatter and headings that map to books and other fields. [Stage 1](#build-stages) is built. Word files, ZIPs, essays, remembered choices, and splitting and joining Notes are still proposed.
 
-[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-15](../test-suites/02-library-and-imports.md#note-files) are the planned cases.
+[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-15](../test-suites/02-library-and-imports.md#note-files) are the cases.
 
 ## An example
 
@@ -54,16 +54,20 @@ A file with no fields still imports as one Thought. The reader can choose its wo
 | `title` | | The title of an essay. Other Notes have no title, so it becomes their first line unless the text already starts with it. |
 | `essay type` | | `review`, `character`, `analysis`, `exploratory` or `personal` |
 
-Field names ignore case, spaces, hyphens and underscores. An unknown field never stops an import. The review page lists it so the reader can match it to a field or leave it out.
+Field names ignore case, spaces, hyphens and underscores. An unknown field never stops an import. The review page lists it. Matching it to a field comes in stage 2.
+
+A `date` is kept only with an Anecdote and a `speaker` only with a Quote or a Link. The review page says so on any other Note.
 
 A file cannot change a work’s rating, status or dates. Notes only attach to works.
 
 ### Writing the fields
 
 - **Between two `---` lines**, as in Obsidian and similar apps.
-- **Without the lines.** iPhone Notes can turn `---` into a dash, and its first line is the title. Fields can therefore begin on the first line, or directly after a title. They end at the first empty line. At least the first one must be a known field, or everything stays as text. A line of long dashes also counts as `---`.
+- **Without the lines.** iPhone Notes can turn `---` into a dash, and its first line is the title. Fields can therefore begin on the first line, or directly after a title. They end at the first empty line, or after the last known field if other text follows. At least the first one must be a known field with a usable value, or everything stays as text. A line of long dashes also counts as `---`.
 - **Lists** can be `[power, ecology]` or one `- item` on each line. `tags` also accepts commas. Works do not, because titles contain commas.
 - **Works** can be `Dune`, `Dune by Frank Herbert` or `[[Dune]]`. The whole value is tried as a title first, so *Stand by Me* stays whole.
+
+Bold names such as `**Book:** Dune` and the bullet `•` are read too.
 
 Values are plain text. `page: 012` stays `012`, and `no` stays a word.
 
@@ -93,9 +97,11 @@ Notes have no title, so the heading becomes the first line of the first Thought 
 
 ### Headings that set a field
 
-A heading with a field name sets that field for what follows and does not appear in the Note: `## Book: Dune`, `### Page: 42`, `### Tags: power`. `Chapter 3` needs no colon.
+A heading with a field name sets that field for what follows and does not appear in the Note: `## Book: Dune`, `### Page: 42`, `### Tags: power`. `Chapter 3`, `Chapter Three` and `Chapter 2 The Water` need no colon. Headings such as `Note: buy milk`, `Title: ideas` and `By: the river` stay the name of a Note.
 
-For headings that hold only a name, the reader chooses once on the review page what each level means:
+Fields can also stand directly below a heading. They last until the next heading of the same or a higher level. A work named by a heading lasts until the next work.
+
+In stage 2, for headings that hold only a name, the reader chooses once on the review page what each level means:
 
 | Setting | `# Dune` and `## Arrakis` |
 | --- | --- |
@@ -110,7 +116,7 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 
 - The `>` marks are removed and the words stay exact.
 - An empty line that also starts with `>` keeps two paragraphs in one Quote. An empty line without it ends the Quote.
-- Fields on the lines directly below, such as `page: 12`, belong to that Quote.
+- Fields on the lines directly below, such as `page: 12`, belong to that Quote. One empty line may stand between for `page`, `speaker`, `note` and `url`.
 - Other text around it becomes a Thought. The reader can turn Quotes off on the review page.
 
 ### Order of the rules
@@ -118,14 +124,19 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 1. The closest value wins. A heading replaces the frontmatter, and a field under a quote replaces both.
 2. Tags add up.
 3. A new work clears the author, ISBN, year, chapter and page above it, so *Emma* in the example does not inherit Frank Herbert.
-4. An `essay` file is never split. Its headings and `>` blocks stay in the essay.
+4. A new chapter clears the page above it.
+5. A comment, an address or a title above the text belongs to the next Note only. Several comments join.
+6. Words with an address and no kind become a Link. An address in `source` counts as an address.
+7. An author with no work becomes the speaker of a Quote. Elsewhere the review page reports it.
+8. An `essay` file is listed as unreadable until stage 4.
 
 ## Finding the right work
 
 | What the file says | What happens |
 | --- | --- |
 | An ISBN, or a title and author, that match one work | Attached |
-| A title that matches one work, with no author given | Attached, and marked **Matched by title** |
+| A title that matches one work, with no author given | Attached, and marked as the same title |
+| A title and year that match no work of that year | The reader chooses, because it may be a remake |
 | A title that matches several works | The reader chooses |
 | A title that matches none | The reader chooses **Add to library**, another work or no work |
 | A work the reader hid | The Note attaches and the work stays hidden |
@@ -138,16 +149,17 @@ A work added here is unread. It earns what any [unread work](../decisions/0044-l
 
 The [review page](review-page.md) lists every Note before anything is added. The reader can fix one Note or many at once, leave some out, undo a change and return later.
 
-**Remember these choices** keeps field names, heading levels and both split settings for next time. **Settings** can clear them.
+In stage 2, **Remember these choices** keeps field names, heading levels and both split settings for next time. **Settings** can clear them.
 
 ## Importing again
 
-The app remembers a fingerprint of each imported Note.
+The app remembers a fingerprint of each imported Note, and how each file was read. Short Notes such as “Yes.” count only at the same place in the same file.
 
 | The file’s Note | Result |
 | --- | --- |
 | Same as before | **Already imported**, skipped, even if the reader has since edited or deleted the Note |
-| Changed or new | Offered as a new Note. A changed one names the earlier Note and starts in **Left out**. |
+| Changed | Starts in **Left out** and names the earlier Note |
+| New | Offered |
 
 An import never edits or removes a Note.
 
@@ -156,14 +168,16 @@ An import never edits or removes a Note.
 | Kind | Read |
 | --- | --- |
 | `.md`, `.markdown`, `.txt` | As UTF-8 text |
-| `.docx`, which Google Docs can download | Headings, paragraphs, bold, italic, lists, quotes, links and tables, converted to Markdown. Comments and deleted text are left out. |
-| `.zip` | The files above, including those in folders. A ZIP inside a ZIP is refused. |
+| `.docx` (stage 3), which Google Docs can download | Headings, paragraphs, bold, italic, lists, quotes, links and tables, converted to Markdown. Comments and deleted text are left out. |
+| `.zip` (stage 3) | The files above, including those in folders. A ZIP inside a ZIP is refused. |
 
-Pictures and attachments are left out of the first version. The summary names each file that had some. Proposed limits are 50 MB for one upload, 200 MB unpacked, 2,000 files and 10,000 Notes. Check them against the [scale plan](../scalability.md) in stage 1.
+Pictures and attachments are left out of the first version. The summary names each file that had some. One import holds up to 50 MB, 2,000 files, 10,000 Notes and 2,000 different works. The proposed limit for unpacked ZIPs is 200 MB.
+
+On 2026-12-23, in Jest on a cloud Linux container, 10,000 synthetic Notes took 1.7 seconds to read, 0.31 seconds for one change to all of them and 0.13 seconds for each batch of 50 added. These are single runs of small Notes, not a measurement of the installed app.
 
 ## Getting notes out
 
-The app explains each route on the import page and in Help. The [draft instructions](instructions.md) cover pasted text, iPhone Notes, Google Docs and Obsidian. Each route needs a trial with real notes first.
+The app explains each route on the import page and in Help. Stage 1 covers pasted text and Markdown. The [draft instructions](instructions.md) also cover pasted text, iPhone Notes and Google Docs. Each of those needs a trial with real notes first.
 
 ## Build stages
 
@@ -176,17 +190,15 @@ Each stage is one pull request. Write its failing cases first.
 | 3. Word and ZIP | Google Docs in bulk, with its instructions | NF-10, NF-11, NF-14 |
 | 4. Essays | `type: essay`, and choosing **Essay** on the review page. Essays arrive as drafts. | NF-12 |
 
-Stage 1 is useful alone. It is large, so review the file reader before starting the page. Stage 3 matters most for Google Docs and does not depend on stage 2, so the two can swap.
+Stage 1 is built. Stage 3 matters most for Google Docs and does not depend on stage 2, so the two can swap.
 
 ### Where the code goes
 
-- `src/features/note-import/shared/` for the field list and the file reader. Keep them free of server code so Jest can test them directly.
-- `src/features/note-import/server/` for matching, the stored review and applying it. Move the title and ISBN keys in `imports/server/matching.ts` to a shared place instead of copying them.
-- Three new tables for the batch, its rows and the fingerprints. The CSV tables cannot hold these, because every `import_link` needs a book and an edition.
-- `createNote` checks and writes a Note. Give it a form that runs inside a transaction the import already holds, so both paths keep the same rules.
+- `src/features/note-import/shared/` holds the field list, the file reader and the instructions. Keep them free of server code so Jest can test them directly.
+- `src/features/note-import/server/` holds matching, the stored review, the import folder and applying it.
+- `src/features/note-import/client/` holds the page. The review lives on the server, so a reload loses nothing.
+- An imported Note is written by `insertNote`, which `createNote` also uses.
 - `htmlparser2` is installed and can read the XML inside a Word file. `src/server/zip.ts` only writes, so reading needs a small addition using Node’s `zlib`. No new dependency is expected.
-
-A migration also needs its entry in `SHIPPED` in `tests/unit/library-storage.test.ts` and `UNDO` in `tests/unit/backup.test.ts`.
 
 ## Still open
 

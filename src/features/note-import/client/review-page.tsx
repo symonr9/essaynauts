@@ -1,0 +1,620 @@
+"use client";
+
+import Link from "next/link";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { iconFor } from "@/app/shell/destinations";
+import { PageHeader } from "@/features/help/client/page-header";
+import { kindLabel } from "@/features/notes/shared/notes";
+import { api, ApiError } from "@/ui/api";
+import { Button, Confirm, Message, Notice, Tabs } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
+import { ActionMenu } from "@/ui/menu";
+import { Paged } from "@/ui/paged";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { SearchBox } from "@/ui/search-box";
+import { useKept } from "@/ui/use-kept";
+import { useResource } from "@/ui/use-resource";
+import {
+  countNotes,
+  type FileView,
+  type Filter,
+  FILTERS,
+  type Group,
+  GROUPS,
+  type Review,
+  type RowPage,
+  type RowView,
+} from "../shared/review";
+import { BulkBar, kindIcon } from "./bulk-bar";
+import { NoteEditor } from "./note-editor";
+import { Questions } from "./questions";
+import { type Actions, useReview } from "./use-review";
+
+interface ReviewPageProps {
+  review: Review;
+  onChange: (review: Review) => void;
+}
+
+/** Check what an import will add, change it, then add it. */
+export function ReviewPage({ review, onChange }: ReviewPageProps) {
+  const actions = useReview(review, onChange);
+  const [editing, setEditing] = useState<number | null>(null);
+  const { counts } = review;
+  const [view, setView] = useKept<View>(`note-import:${review.id}`, {
+    filter: FILTERS.find(({ value }) => counts[value] > 0)?.value ?? "ready",
+    q: "",
+    group: "file",
+  });
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const total = counts.ready + counts.choice + counts.out + counts.already;
+  const files = `${review.files.toLocaleString("en")} ${review.files === 1 ? "file" : "files"}`;
+  const isPreview = review.state === "preview";
+  return (
+    <>
+      <PageHeader
+        title="Review your import"
+        icon={iconFor("/notes")}
+        help="notes"
+        back="/notes"
+        headingRef={heading}
+        lead={
+          isPreview ? `${countNotes(total)} from ${files}. Nothing is added until you import.` : undefined
+        }
+      />
+      {!isPreview ? (
+        <Applying actions={actions} />
+      ) : editing !== null ? (
+        <NoteEditor
+          key={editing}
+          actions={actions}
+          position={editing}
+          query={queryOf(view)}
+          onMove={setEditing}
+          onClose={() => {
+            const row = editing;
+            setEditing(null);
+            rescueFocus(
+              () =>
+                document.querySelector<HTMLElement>(`[data-row="${row}"] .import-open`) ?? heading.current,
+              120,
+            );
+          }}
+        />
+      ) : (
+        <Preview actions={actions} view={view} setView={setView} onOpen={setEditing} />
+      )}
+    </>
+  );
+}
+
+interface View {
+  filter: Filter;
+  q: string;
+  group: Group;
+}
+const queryOf = ({ filter, q, group }: View) => new URLSearchParams({ filter, q, group }).toString();
+
+interface PreviewProps {
+  actions: Actions;
+  view: View;
+  setView: (view: View) => void;
+  onOpen: (position: number) => void;
+}
+
+function Preview({ actions, view, setView, onOpen }: PreviewProps) {
+  const { review, busy, error, done, say, send, fail } = actions;
+  const { counts } = review;
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [search, setSearch] = useState(view.q);
+  const [asking, setAsking] = useState<"import" | "cancel" | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const show = (next: Partial<View>) => {
+    setSelected(new Set());
+    setView({ ...view, ...next });
+  };
+  const query = queryOf(view);
+  const select = async (key: string | null) => {
+    try {
+      const more = key === null ? "" : `&key=${encodeURIComponent(key)}`;
+      const { positions } = await api<{ positions: number[] }>(
+        "GET",
+        `/note-imports/${review.id}/positions?${query}${more}`,
+      );
+      setSelected((before) => new Set(key === null ? positions : [...before, ...positions]));
+    } catch (reason) {
+      await fail(reason);
+    }
+  };
+  const start = () => void apply(actions);
+  const [total, setTotal] = useState(counts[view.filter]);
+  return (
+    <>
+      {review.recheck && (
+        <Message tone="warn">
+          Your library changed while this was open. Look at the works below again, then import.
+        </Message>
+      )}
+      <Questions actions={actions} />
+      <HowRead actions={actions} />
+      <Tabs
+        label="Notes in this import"
+        value={view.filter}
+        onChange={(filter) => show({ filter })}
+        options={FILTERS.filter(({ value }) => value !== "already" || counts.already > 0).map(
+          ({ value, label }) => ({ value, label: `${label} ${counts[value].toLocaleString("en")}` }),
+        )}
+      >
+        <search className="import-tools">
+          <form
+            className="row"
+            aria-label="Find in this import"
+            onSubmit={(event) => {
+              event.preventDefault();
+              show({ q: search.trim() });
+            }}
+          >
+            <SearchBox
+              label="Find in these Notes"
+              placeholder="Find in these Notes"
+              value={search}
+              onChange={(next) => {
+                setSearch(next);
+                if (!next && view.q) show({ q: "" });
+              }}
+            />
+            <ActionMenu
+              className="import-choice"
+              choice
+              label="Group by"
+              text={`By ${view.group}`}
+              items={GROUPS.map(({ value, label }) => ({
+                label,
+                checked: value === view.group,
+                onSelect: () => show({ group: value }),
+              }))}
+            />
+          </form>
+        </search>
+        {counts[view.filter] > 0 && (
+          <BulkBar
+            actions={actions}
+            filter={view.filter}
+            total={total}
+            selected={selected}
+            onAll={() => void select(null)}
+            onClear={() => {
+              setSelected(new Set());
+              rescueFocus(() => list.current?.querySelector<HTMLElement>("input"));
+            }}
+            onChanged={(left) => {
+              if (!left) return;
+              setSelected(new Set());
+              // The Notes that had focus may be gone. Go on with the first one that is left.
+              rescueFocus(() => list.current?.querySelector<HTMLElement>("input") ?? list.current, 120);
+            }}
+          />
+        )}
+        <div ref={list} tabIndex={-1} className="focus-target">
+          <Rows
+            review={review}
+            query={query}
+            view={view}
+            selected={selected}
+            onSelect={setSelected}
+            onGroup={(key) => void select(key)}
+            onOpen={onOpen}
+            onTotal={setTotal}
+          />
+        </div>
+      </Tabs>
+      <div className="import-foot">
+        {error && <Message tone="bad">{error}</Message>}
+        <Notice>{done}</Notice>
+        <div className="row">
+          {review.undo && (
+            <Button
+              kind="quiet"
+              icon="restore"
+              busy={busy}
+              title={`Undo ${review.undo}`}
+              onClick={() => {
+                const what = review.undo;
+                void send("undo", {}, `Undid ${what}.`).then(() => {
+                  setSelected(new Set());
+                  rescueFocus(() => list.current, 60);
+                });
+              }}
+            >
+              Undo last change
+            </Button>
+          )}
+          <span className="import-foot-end row">
+            <Button onClick={() => setAsking("cancel")}>
+              {review.added ? "Stop and keep what was added" : "Cancel import"}
+            </Button>
+            <Button
+              kind="primary"
+              busy={busy}
+              aria-disabled={counts.ready === 0}
+              onClick={() => {
+                say(null);
+                if (counts.choice) setAsking("import");
+                else start();
+              }}
+            >
+              Import {countNotes(counts.ready)}
+            </Button>
+          </span>
+        </div>
+      </div>
+      <Confirm
+        title={`${countNotes(counts.choice)} still ${counts.choice === 1 ? "needs" : "need"} a choice`}
+        open={asking === "import"}
+        action={`Import ${countNotes(counts.ready)}`}
+        tone="primary"
+        cancel="Go back"
+        onClose={() => setAsking(null)}
+        onConfirm={start}
+      >
+        <p>
+          {counts.choice === 1 ? "It is" : "They are"} left out this time. Import the same files again later
+          to answer.
+        </p>
+      </Confirm>
+      <Confirm
+        title={review.added ? "Stop this import?" : "Cancel this import?"}
+        open={asking === "cancel"}
+        action={review.added ? "Stop" : "Cancel import"}
+        cancel="Keep reviewing"
+        onClose={() => setAsking(null)}
+        onConfirm={() => void end(actions)}
+      >
+        <p>
+          {review.added
+            ? `${countNotes(review.added)} stay in Essaynauts. The rest is not added.`
+            : "Nothing is added, and your changes here are lost. Your files stay as they are."}
+        </p>
+      </Confirm>
+    </>
+  );
+}
+
+async function end({ review, accept, fail }: Actions) {
+  try {
+    accept(await api<Review>("POST", `/note-imports/${review.id}/end`, {}));
+  } catch (reason) {
+    await fail(reason);
+  }
+}
+
+/** Approve what the page shows. The first Notes are added at once, and the progress view goes on from there. */
+const apply = ({ send }: Actions) => send("apply", {}, "");
+
+/** Each request adds a few Notes. Leaving the page pauses the import between requests. */
+function Applying({ actions }: { actions: Actions }) {
+  const { review, accept, fail, error } = actions;
+  const [paused, setPaused] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { id, generation, state } = review;
+  const latest = useRef({ accept, fail });
+  useEffect(() => {
+    latest.current = { accept, fail };
+  });
+  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => {
+    if (paused || state !== "applying") return;
+    let isGone = false;
+    const run = async () => {
+      try {
+        for (;;) {
+          const next = await api<Review>("POST", `/note-imports/${id}/apply`, { generation });
+          if (isGone) return;
+          latest.current.accept(next);
+          if (next.state !== "applying") return;
+        }
+      } catch (reason) {
+        if (isGone) return;
+        setPaused(true);
+        await latest.current.fail(reason);
+      }
+    };
+    void run();
+    return () => {
+      isGone = true;
+    };
+  }, [paused, state, id, generation]);
+  const total = review.added + review.counts.ready;
+  return (
+    <section className="panel stack" aria-labelledby="import-progress">
+      <h2 id="import-progress" ref={heading} tabIndex={-1}>
+        Adding your Notes
+      </h2>
+      <progress max={total} value={review.added} aria-label="Added so far" />
+      <p>
+        {review.added.toLocaleString("en")} of {countNotes(total)}
+      </p>
+      {error && <Message tone="bad">{error}</Message>}
+      <div className="row">
+        <Button kind={paused ? "primary" : undefined} onClick={() => setPaused(!paused)}>
+          {paused ? "Continue" : "Pause"}
+        </Button>
+        {paused && <Button onClick={() => void end(actions)}>Stop and keep what was added</Button>}
+      </div>
+    </section>
+  );
+}
+
+/** How the files were read, with what could not be used. */
+function HowRead({ actions }: { actions: Actions }) {
+  const { review, send } = actions;
+  const resource = useResource<{ files: FileView[] }>(`/note-imports/${review.id}/files`);
+  const [asking, setAsking] = useState<{ message: string; again: () => void } | null>(null);
+  const { reload } = resource;
+  const first = useRef(`${review.headings}${review.quotes}`);
+  useEffect(() => {
+    const now = `${review.headings}${review.quotes}`;
+    if (now !== first.current) void reload();
+    first.current = now;
+  }, [review.headings, review.quotes, reload]);
+  const files = resource.data?.files ?? [];
+  const unreadable = files.filter(({ problem }) => problem);
+  const change = async (next: { headings?: boolean; quotes?: boolean }, reset = false) => {
+    const { headings, quotes } = review;
+    try {
+      await send("settings", { headings, quotes, ...next, reset }, "The files were read again.");
+    } catch (reason) {
+      setAsking({ message: (reason as ApiError).message, again: () => void change(next, true) });
+    }
+  };
+  return (
+    <>
+      <details className="import-read">
+        <summary>
+          How this was read
+          {unreadable.length > 0 && (
+            <span className="badge">
+              {unreadable.length} {unreadable.length === 1 ? "file" : "files"} not read
+            </span>
+          )}
+        </summary>
+        <div className="stack">
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={review.headings}
+              onChange={(event) => void change({ headings: event.target.checked })}
+            />
+            Each heading starts a Note
+          </label>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={review.quotes}
+              onChange={(event) => void change({ quotes: event.target.checked })}
+            />
+            <span>
+              Lines that start with <code>&gt;</code> are Quotes
+            </span>
+          </label>
+          {files.length > 0 && (
+            <ul className="stack-tight">
+              {files.slice(0, 50).map((file) => (
+                <li key={file.position}>
+                  <strong>{file.name}</strong>
+                  <ul className="small quiet">
+                    {file.problem && <li>Not read. {file.problem}</li>}
+                    {file.unknown.length > 0 && (
+                      <li>
+                        Fields not used: {listed(file.unknown.map(({ name, value }) => `${name}: ${value}`))}
+                      </li>
+                    )}
+                    {file.emptyHeadings.length > 0 && (
+                      <li>Headings with nothing below them: {listed(file.emptyHeadings)}</li>
+                    )}
+                    {file.problems.slice(0, 5).map((problem) => (
+                      <li key={problem}>{problem}</li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+      <Confirm
+        title="Some of your changes would be reset"
+        open={asking !== null}
+        action="Read again"
+        onClose={() => setAsking(null)}
+        onConfirm={() => asking?.again()}
+      >
+        <p>{asking?.message}</p>
+      </Confirm>
+    </>
+  );
+}
+const listed = (all: string[]) =>
+  `${all.slice(0, 5).join("; ")}${all.length > 5 ? ` and ${all.length - 5} more` : ""}`;
+
+interface RowsProps {
+  review: Review;
+  query: string;
+  view: View;
+  selected: Set<number>;
+  onSelect: (next: Set<number>) => void;
+  onGroup: (key: string) => void;
+  onOpen: (position: number) => void;
+  onTotal: (total: number) => void;
+}
+
+const EMPTY: Record<Filter, string> = {
+  ready: "No Notes are ready.",
+  choice: "Every Note has what it needs.",
+  out: "Nothing is left out.",
+  already: "Nothing here was imported before.",
+};
+
+function Rows({ review, query, view, selected, onSelect, onGroup, onOpen, onTotal }: RowsProps) {
+  /** Where a range starts when Shift is held. */
+  const anchor = useRef<number | null>(null);
+  return (
+    <Paged<RowPage> path={`/note-imports/${review.id}/rows?${query}`} what="Notes">
+      {(page, { reload }) => {
+        const toggle = (position: number, isOn: boolean, isRange: boolean) => {
+          const next = new Set(selected);
+          const all = page.rows.map((row) => row.position);
+          const from = isRange && anchor.current !== null ? all.indexOf(anchor.current) : -1;
+          const to = all.indexOf(position);
+          const range = from < 0 ? [position] : all.slice(Math.min(from, to), Math.max(from, to) + 1);
+          for (const one of range) {
+            if (isOn) next.add(one);
+            else next.delete(one);
+          }
+          anchor.current = position;
+          onSelect(next);
+        };
+        const labels = new Map(page.groups.map((group) => [group.key, group]));
+        return (
+          <>
+            <Follow generation={review.generation} total={page.total} reload={reload} onTotal={onTotal} />
+            {page.rows.length === 0 && (
+              <p className="empty quiet">{view.q ? "No Notes match that." : EMPTY[view.filter]}</p>
+            )}
+            {page.groups.map(({ key }) => {
+              const { label, count } = labels.get(key)!;
+              const name = view.group === "kind" ? kindLabel(label as RowView["kind"]) : label;
+              return (
+                <section key={key} aria-label={name}>
+                  <div className="import-group">
+                    <h2>
+                      <Icon
+                        name={
+                          view.group === "file"
+                            ? "file"
+                            : view.group === "kind"
+                              ? kindIcon(label as RowView["kind"])
+                              : "library"
+                        }
+                      />
+                      <span>{name}</span>
+                    </h2>
+                    <span className="quiet small">{countNotes(count)}</span>
+                    <Button kind="quiet" aria-label={`Select all in ${name}`} onClick={() => onGroup(key)}>
+                      Select all
+                    </Button>
+                  </div>
+                  <ul className="import-rows">
+                    {page.rows
+                      .filter((row) => row.group === key)
+                      .map((row) => (
+                        <Row
+                          key={row.position}
+                          row={row}
+                          isOn={selected.has(row.position)}
+                          onToggle={toggle}
+                          onOpen={onOpen}
+                        />
+                      ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </>
+        );
+      }}
+    </Paged>
+  );
+}
+
+interface FollowProps {
+  generation: number;
+  total: number;
+  reload: () => Promise<void>;
+  onTotal: (total: number) => void;
+}
+
+/** Changes reach rows on this page, so read them again after each one. */
+function Follow({ generation, total, reload, onTotal }: FollowProps) {
+  const seen = useRef(generation);
+  const latest = useRef(reload);
+  useEffect(() => {
+    latest.current = reload;
+  }, [reload]);
+  useEffect(() => {
+    if (generation !== seen.current) void latest.current();
+    seen.current = generation;
+  }, [generation]);
+  useEffect(() => onTotal(total), [total, onTotal]);
+  return null;
+}
+
+interface RowProps {
+  row: RowView;
+  isOn: boolean;
+  onToggle: (position: number, isOn: boolean, isRange: boolean) => void;
+  onOpen: (position: number) => void;
+}
+
+function Row({ row, isOn, onToggle, onOpen }: RowProps) {
+  const { position, kind, text, url, work, place, tags, also, commentary, reason, earlier, unused } = row;
+  const words = text || url || "No words";
+  const name = words.slice(0, 80);
+  return (
+    <li data-row={position} data-on={isOn || undefined}>
+      <label className="import-check">
+        <input
+          type="checkbox"
+          aria-label={`Select: ${name}`}
+          checked={isOn}
+          onChange={(event) =>
+            onToggle(position, event.target.checked, (event.nativeEvent as MouseEvent).shiftKey === true)
+          }
+        />
+      </label>
+      <div className="import-words">
+        <button
+          type="button"
+          className={kind === "quote" ? "import-open serif" : "import-open"}
+          aria-label={`Open: ${name}`}
+          dir="auto"
+          onClick={() => onOpen(position)}
+        >
+          {words}
+        </button>
+        {commentary && (
+          <p className="small quiet import-comment" dir="auto">
+            {commentary}
+          </p>
+        )}
+        {reason && (
+          <p className="small import-reason">
+            {reason}{" "}
+            {earlier && <Link href={`/notes/${earlier.id}`}>Open the earlier one: {earlier.title}</Link>}
+          </p>
+        )}
+        {unused.length > 0 && (
+          <p className="small quiet">{unused.join(" and ")} will not be kept with this kind of Note.</p>
+        )}
+      </div>
+      <span className="import-kind quiet">
+        <Icon name={kindIcon(kind)} />
+        {kindLabel(kind)}
+      </span>
+      <span className="import-from" data-state={work?.state}>
+        {work ? work.label : <span className="quiet">No work</span>}
+        {work?.state === "new" && <span className="small quiet"> · new</span>}
+        {also.length > 0 && <span className="small quiet"> · also {also.join(", ")}</span>}
+        {place && <span className="small quiet import-place">{place}</span>}
+      </span>
+      <span className="import-tags">
+        {tags.slice(0, 4).map((tag) => (
+          <span key={tag} className="badge">
+            {tag}
+          </span>
+        ))}
+        {tags.length > 4 && <span className="small quiet">+{tags.length - 4}</span>}
+      </span>
+    </li>
+  );
+}

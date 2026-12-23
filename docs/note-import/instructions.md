@@ -1,12 +1,12 @@
 # Instructions in the app
 
-A reader should learn how to get notes out of the app they use without leaving Essaynauts to search. The maintainer asked for this on 2026-12-23. The wording is a draft. Return to the [import plan](README.md).
+A reader should learn how to get notes out of the app they use without leaving Essaynauts to search. The maintainer asked for this on 2026-12-23. The page shows the short guides in `src/features/note-import/shared/guides.ts` for pasted text, text files and Markdown folders. They name no menus of other apps. The steps below for specific apps are drafts and are not in the app. Return to the [import plan](README.md).
 
 ## Where they appear
 
-- **On the import page**, one closed section for each app below, next to the file button. The reader opens only theirs.
-- **In Help for Notes**, a guide with the same steps. Keep both from one source in `src/features/help/shared/topics.ts` or beside it.
-- **Copy an example** and **Download an example** give a small file with fields, headings and a Quote.
+- **On the import page**, one closed section for each way, next to the file button. The reader opens only theirs.
+- **In Help for Notes**, a guide with the same steps. Both come from `guides.ts`.
+- **Copy the example** and **Download it** give a small file with fields, headings and a Quote.
 
 ## Draft steps
 

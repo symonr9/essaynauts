@@ -1,6 +1,6 @@
 # Essaynauts test suites
 
-These ten suites describe application behavior. Phase 1 cases have checks in `tests/unit` and `tests/browser`. MED cases are [planned and not built](../other-media/README.md). NF cases are [planned and not built](../note-import/README.md). Search there for a case ID. Each case identifies what to try, what should happen, and how to verify the outcome. For a walkthrough of the first three cases, see [Review the first milestone](../README.md#review-the-first-milestone).
+These ten suites describe application behavior. Phase 1 cases have checks in `tests/unit` and `tests/browser`. MED cases are [planned and not built](../other-media/README.md). NF-08 to NF-12 are [planned and not built](../note-import/README.md#build-stages). Search there for a case ID. Each case identifies what to try, what should happen, and how to verify the outcome. For a walkthrough of the first three cases, see [Review the first milestone](../README.md#review-the-first-milestone).
 
 The [automation plan](automation.md) maps each case ID to a test method, sample inputs, and expected results. It also identifies where a person needs to assess usability or verify behavior in a live environment. The [repository checks](../development.md#run-the-repository-checks) verify that the case IDs match across documents. They do not run the application scenarios.
 

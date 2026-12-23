@@ -1,0 +1,350 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
+import { cleanTag } from "@/features/library/shared/library";
+import { wordsFor } from "@/features/library/shared/media";
+import { KINDS, type NoteKind } from "@/features/notes/shared/notes";
+import { api, messageOf } from "@/ui/api";
+import { Button, Field, Message } from "@/ui/controls";
+import { Loaded } from "@/ui/loaded";
+import { useDraft } from "@/ui/use-draft";
+import { useResource } from "@/ui/use-resource";
+import type { Draft, RowDetail, WorkView } from "../shared/review";
+import { workName } from "../shared/review";
+import type { Actions } from "./use-review";
+
+interface EditorProps {
+  actions: Actions;
+  position: number;
+  query: string;
+  onMove: (position: number) => void;
+  onClose: () => void;
+}
+
+/** One whole Note beside the lines it came from. */
+export function NoteEditor(props: EditorProps) {
+  const { actions, position, query } = props;
+  const resource = useResource<RowDetail>(`/note-imports/${actions.review.id}/rows/${position}?${query}`);
+  const { generation } = actions.review;
+  const seen = useRef(generation);
+  const { reload } = resource;
+  useEffect(() => {
+    if (generation !== seen.current) void reload();
+    seen.current = generation;
+  }, [generation, reload]);
+  return (
+    <Loaded resource={resource} what="the Note">
+      {(row) => <Editor {...props} row={row} />}
+    </Loaded>
+  );
+}
+
+type Values = Omit<Draft, "tags" | "url" | "date"> & { tags: string; url: string; date: string };
+const valuesOf = (draft: Draft): Values => ({
+  ...draft,
+  tags: draft.tags.join(", "),
+  url: draft.url ?? "",
+  date: draft.date ?? "",
+});
+
+const labelOf = ({ book, ref }: WorkView) => (book ? bookLabel(book) : workName(ref));
+
+function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row: RowDetail }) {
+  const { review, send, busy, error } = actions;
+  const draft = useDraft<Values>(`note-import:${review.id}:${position}`, valuesOf(row.draft));
+  const { value, set } = draft;
+  const [works, setWorks] = useState(() => new Map(row.works.map((work) => [work.id, work])));
+  const [picking, setPicking] = useState<"work" | "also" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const work = value.work ? works.get(value.work) : undefined;
+  const words = wordsFor(work?.book?.medium ?? work?.ref.medium ?? "book");
+  const isOut = row.status === "out" || row.status === "already";
+
+  /** Store what was typed. Returns false when it could not be, so nothing moves on without it. */
+  const save = async (): Promise<boolean> => {
+    if (!draft.dirty) return true;
+    if (!form.current!.reportValidity()) return false;
+    const sent: Draft = {
+      ...value,
+      tags: value.tags.split(",").map(cleanTag).filter(Boolean),
+      url: value.url.trim() || null,
+      date: value.date || null,
+    };
+    if (!(await send(`rows/${position}`, { draft: sent }, "Your changes are saved.", "PATCH"))) return false;
+    draft.clear();
+    return true;
+  };
+  const then = async (next: () => void) => {
+    if (await save()) next();
+  };
+  const change = async (what: object, done: string) => {
+    if (await send("change", { rows: [position], change: what }, done)) {
+      draft.clear();
+      onClose();
+    }
+  };
+  const pick = async (books: PickedBook[]) => {
+    setProblem(null);
+    try {
+      const found = await Promise.all(
+        books.map(({ id }) => api<WorkView>("POST", `/note-imports/${review.id}/books/${id}`, {})),
+      );
+      setWorks((before) => new Map([...before, ...found.map((one) => [one.id, one] as const)]));
+      const ids = found.map(({ id }) => id);
+      set(
+        picking === "work"
+          ? { work: ids[0]! }
+          : (now) => ({ also: [...new Set([...now.also, ...ids])].filter((id) => id !== now.work) }),
+      );
+    } catch (reason) {
+      setProblem(messageOf(reason));
+    }
+  };
+  const text = (name: "chapter" | "page" | "speaker", label: string, hint?: string) => (
+    <Field label={label} hint={hint}>
+      {(control) => (
+        <input
+          {...control}
+          maxLength={200}
+          autoComplete="off"
+          value={value[name]}
+          onChange={(event) => set({ [name]: event.target.value })}
+        />
+      )}
+    </Field>
+  );
+  const ownWords = value.kind === "thought" || value.kind === "anecdote";
+  return (
+    <div className="import-editor">
+      <form
+        ref={form}
+        className="panel stack"
+        aria-label="Edit this Note"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!busy) void then(onClose);
+        }}
+      >
+        <div className="row row-between">
+          <h2 ref={heading} tabIndex={-1}>
+            Edit this Note
+          </h2>
+          <div className="row">
+            <Button
+              kind="quiet"
+              icon="back"
+              aria-disabled={row.previous === null}
+              onClick={() => void then(() => onMove(row.previous!))}
+            >
+              Previous
+            </Button>
+            <Button
+              kind="quiet"
+              icon="next"
+              aria-disabled={row.following === null}
+              onClick={() => void then(() => onMove(row.following!))}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+        {row.reason && <Message tone="warn">{row.reason}</Message>}
+        <Field label="Kind">
+          {(control) => (
+            <select
+              {...control}
+              value={value.kind}
+              onChange={(event) => set({ kind: event.target.value as NoteKind })}
+            >
+              {KINDS.map((kind) => (
+                <option key={kind.value} value={kind.value}>
+                  {kind.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        {(value.kind === "link" || value.url) && (
+          <Field
+            label={value.kind === "link" ? "Address (required)" : "Address"}
+            hint={value.kind === "link" ? undefined : "Only a Link has an address. It goes below the words."}
+          >
+            {(control) => (
+              <input
+                {...control}
+                type="url"
+                data-long=""
+                required={value.kind === "link"}
+                maxLength={2000}
+                autoComplete="off"
+                spellCheck={false}
+                value={value.url}
+                onChange={(event) => set({ url: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
+        <Field label={value.kind === "quote" ? "Exact words" : "Text"}>
+          {(control) => (
+            <textarea
+              {...control}
+              className={value.kind === "quote" ? "serif note-text" : "note-text"}
+              dir="auto"
+              required={value.kind !== "link"}
+              maxLength={500_000}
+              value={value.text}
+              onChange={(event) => set({ text: event.target.value })}
+            />
+          )}
+        </Field>
+        {(!ownWords || value.commentary) && (
+          <Field
+            label="Your thoughts about it"
+            hint={ownWords ? "This kind of Note has one text, so it goes below the words above." : undefined}
+          >
+            {(control) => (
+              <textarea
+                {...control}
+                dir="auto"
+                maxLength={500_000}
+                value={value.commentary}
+                onChange={(event) => set({ commentary: event.target.value })}
+              />
+            )}
+          </Field>
+        )}
+        <fieldset className="stack-tight">
+          <legend>
+            <strong>Work</strong>
+          </legend>
+          <p>{work ? `${labelOf(work)}${work.answer === "none" ? " (no work)" : ""}` : "No work"}</p>
+          <div className="row">
+            <Button icon="library" onClick={() => setPicking("work")}>
+              {work ? "Change work" : "Choose from your library"}
+            </Button>
+            {work && <Button onClick={() => set({ work: null })}>No work</Button>}
+          </div>
+        </fieldset>
+        <fieldset className="stack-tight">
+          <legend>
+            <strong>Also about</strong>
+          </legend>
+          {value.also.length > 0 && (
+            <ul className="stack-tight">
+              {value.also.map((id) => {
+                const label = works.has(id) ? labelOf(works.get(id)!) : "A work";
+                return (
+                  <li key={id} className="row">
+                    {label}
+                    <Button
+                      kind="quiet"
+                      icon="close"
+                      iconOnly={`Remove ${label}`}
+                      onClick={() => set({ also: value.also.filter((other) => other !== id) })}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div>
+            <Button icon="plus" onClick={() => setPicking("also")}>
+              Add a work
+            </Button>
+          </div>
+        </fieldset>
+        <div className="grid">
+          {text("chapter", words.chapter.label, words.chapter.hint)}
+          {text("page", words.page.label, words.page.hint)}
+          {(!ownWords || value.speaker) &&
+            text(
+              "speaker",
+              value.kind === "link" ? "Author or site" : "Who said it",
+              ownWords ? "Not kept with this kind of Note." : undefined,
+            )}
+          {(value.kind === "anecdote" || value.date) && (
+            <Field
+              label="When it happened"
+              hint={value.kind === "anecdote" ? undefined : "Kept only with an Anecdote."}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type="date"
+                  value={value.date}
+                  onChange={(event) => set({ date: event.target.value })}
+                />
+              )}
+            </Field>
+          )}
+        </div>
+        <Field label="Tags" hint="Separate tags with commas.">
+          {(control) => (
+            <input
+              {...control}
+              autoComplete="off"
+              value={value.tags}
+              onChange={(event) => set({ tags: event.target.value })}
+            />
+          )}
+        </Field>
+        {(error ?? problem) && <Message tone="bad">{error ?? problem} What you typed is still here.</Message>}
+        <div className="row">
+          <Button type="submit" kind="primary" busy={busy}>
+            Save
+          </Button>
+          <Button
+            onClick={() => {
+              draft.clear();
+              onClose();
+            }}
+          >
+            {draft.dirty ? "Discard changes" : "Back to the list"}
+          </Button>
+          <Button
+            icon={isOut ? "restore" : "never"}
+            busy={busy}
+            onClick={() =>
+              void then(
+                () =>
+                  void change(
+                    { set: "out", to: !isOut },
+                    isOut ? "The Note is put back." : "The Note is left out.",
+                  ),
+              )
+            }
+          >
+            {isOut ? "Put back" : "Leave out"}
+          </Button>
+          {row.edited && (
+            <Button busy={busy} onClick={() => void change({ set: "reset" }, "The Note started over.")}>
+              Start over
+            </Button>
+          )}
+          <span className="small quiet" role="status">
+            {draft.dirty ? "Not saved yet" : ""}
+          </span>
+        </div>
+      </form>
+      <section className="stack-tight" aria-labelledby="import-original">
+        <h2 id="import-original">In {row.file}</h2>
+        <p className="small quiet">From line {row.line.toLocaleString("en")}. The file never changes.</p>
+        <pre className="import-example" tabIndex={0} role="region" aria-label="What the file says" dir="auto">
+          {row.original}
+        </pre>
+      </section>
+      <BookPicker
+        title={picking === "also" ? "What else is this Note about?" : "Which work is this Note from?"}
+        open={picking !== null}
+        single
+        picked={[]}
+        onClose={() => setPicking(null)}
+        onPick={(books) => void pick(books)}
+      />
+    </div>
+  );
+}

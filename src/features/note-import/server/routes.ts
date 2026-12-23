@@ -31,7 +31,7 @@ import {
   startImport,
   undoChange,
 } from "./review";
-import { readUpload } from "./upload";
+import { HEADER_ROOM, readUpload } from "./upload";
 
 const readQuery = (query: URLSearchParams): RowQuery => {
   const filter = query.get("filter");
@@ -43,8 +43,6 @@ const readQuery = (query: URLSearchParams): RowQuery => {
 };
 const readAfter = (query: URLSearchParams) => Math.max(0, Math.trunc(Number(query.get("after")) || 0));
 const wantsReplace = (query: URLSearchParams) => query.get("replace") === "yes";
-/** Room for the description of the files beside their bytes. */
-const HEADER_ROOM = 2 * 1024 * 1024;
 /** A list of 10,000 answers, or one Note with a long text and comment. */
 const maxBytes = 4 * 1024 * 1024;
 

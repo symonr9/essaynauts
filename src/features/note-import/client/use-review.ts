@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, ApiError, messageOf } from "@/ui/api";
+import type { Review } from "../shared/review";
+
+export interface Refusal {
+  message: string;
+  /** How many of the chosen Notes can take the change. */
+  others: number;
+  examples: { position: number; title: string; reason: string }[];
+  again: () => void;
+}
+
+export interface Actions {
+  review: Review;
+  busy: boolean;
+  error: string | null;
+  /** What the last change did, to announce it. */
+  done: string | null;
+  say: (done: string | null) => void;
+  /** Send one change. Resolves to true once it is stored. */
+  send: (action: string, body: object, done: string, method?: "POST" | "PATCH") => Promise<boolean>;
+  fail: (reason: unknown) => Promise<void>;
+  accept: (review: Review) => void;
+}
+
+/** One change at a time, each made from the review that the one before it left. */
+export function useReview(review: Review, onChange: (review: Review) => void): Actions {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, say] = useState<string | null>(null);
+  const latest = useRef(review);
+  const running = useRef(false);
+  useEffect(() => {
+    latest.current = review;
+  }, [review]);
+  const accept = useCallback(
+    (next: Review) => {
+      latest.current = next;
+      onChange(next);
+    },
+    [onChange],
+  );
+  const fail = async (reason: unknown) => {
+    setError(messageOf(reason));
+    if (reason instanceof ApiError && ["stale_import", "import_over"].includes(reason.code)) {
+      await api<Review>("GET", `/note-imports/${latest.current.id}`).then(accept, () => {});
+    }
+  };
+  const send: Actions["send"] = async (action, body, text, method = "POST") => {
+    if (running.current) return false;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    say(null);
+    try {
+      const { id, generation } = latest.current;
+      accept(await api<Review>(method, `/note-imports/${id}/${action}`, { generation, ...body }));
+      say(text);
+      return true;
+    } catch (reason) {
+      // Only the caller knows what to offer after these two.
+      if (reason instanceof ApiError && ["cannot_change", "would_reset"].includes(reason.code)) throw reason;
+      await fail(reason);
+      return false;
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  return { review, busy, error, done, say, send, fail, accept };
+}
