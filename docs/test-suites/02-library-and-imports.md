@@ -91,6 +91,25 @@ These cases belong to [Decision 0069](../decisions/0069-articles.md). The checks
 | ART-07 | Open an article from its page. | It opens in a new window with no way back into the app, and the app stays where it was. | Playwright, then by hand in the Windows app. |
 | ART-08 | Choose **Add as an article** on a Link Note. | The form opens with the link. The article is added and the Note stays. | Playwright. |
 
+## Note files
+
+Planned with [Import notes](../note-import/README.md). Nothing is built.
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| NF-01 | Import plain text and Markdown files without fields. Include Windows line endings, a file that is not UTF-8 and an empty file. | Each readable file becomes one Thought with its words unchanged. The others are named with a reason and the rest still import. | Jest on the reader and the real routes. |
+| NF-02 | Write fields between `---` lines, without them, after a title and after a long dash. Try other spellings, lists, `012`, an unknown field, a script address, an `owner` field and text such as “Remember: milk”. | Known fields are read as text. Ordinary text stays text. Unknown fields are listed. Nothing sets an owner or an ID. | Table-driven Jest cases on the reader. |
+| NF-03 | Name works by ISBN, by title and author, by title alone, with “by”, with a typing mistake and with a title two works share. Include *Stand by Me* and a hidden work. | Only exact matches attach. Title-only matches are marked. The rest ask once for each work. | Jest with a small mixed library. |
+| NF-04 | Review the import, answer the questions, untick rows and set a kind, work and tags for several rows. Use only the keyboard, then a 320 px width. | The list always shows what will be added. Nothing is stored as a Note before approval. | Playwright. |
+| NF-05 | Import, edit one Note, delete another and import the same files again. Then change a file. Undo the import. | Repeats are skipped. A changed Note is offered unticked. Undo moves only untouched Notes to Trash. | Jest and Playwright. |
+| NF-06 | Stop the app partway through applying, then continue. Change a matched work while the preview is open. Read the audit rows and diagnostics. | Every approved Note arrives once. A changed match asks again. Records hold counts and no text or file names. | Jest with a fault between batches. |
+| NF-07 | Read the example in the plan, then headings with field names at several levels. | The three Notes match the plan. The closest value wins, tags add up and a new work clears the author, chapter and page. | Jest. Keep the example as a fixture. |
+| NF-08 | Use plain headings with each heading setting. Turn Quotes on and off. | Headings stay as text by default. Quotes hold only the source words, with the comment kept apart. | Jest and Playwright. |
+| NF-09 | Match an unknown field, remember the choices and import another file. Clear them in Settings. | The next preview uses them, and clearing restores the defaults. | Playwright. |
+| NF-10 | Import Word files with headings, lists, tables, comments, deleted text, a remote picture and a macro. | Text and basic formatting arrive as Markdown. Comments and deleted text do not. No request is made and nothing runs. | Jest with synthetic files. Try one real Google Docs download by hand. |
+| NF-11 | Import a ZIP with folders, then ones with a false size, too many files, a ZIP inside, a damaged entry and a name such as `../x`. | Good files import. Limits stop the rest with a clear reason, and no file is written outside the library. | Jest. Measure memory and time at the limits. |
+| NF-12 | Import a file as an essay, by field and by choice, with a footnote and a table. | One draft arrives with its title, type and works. It is not complete and unlocks no Fauna. | Jest and Playwright. |
+
 ## Highlights and browsing
 
 | ID | What to try | Expected outcome | How to implement |

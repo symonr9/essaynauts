@@ -112,6 +112,25 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | ART-07 | Playwright with a stand-in page. | Assert the popup's address and a null `window.opener`. |
 | ART-08 | Playwright. | Assert the filled address, the new article and the remaining Note. |
 
+### Note files
+
+Planned. No check exists yet.
+
+| Case | How to automate it | What to compare |
+| --- | --- | --- |
+| NF-01 | Jest. Send synthetic files through the reader and the routes. | Assert exact text, one Thought for each file and a reason for each refusal. |
+| NF-02 | Jest table of headers and expected fields. | Compare the parsed fields, the remaining text and the list of unknown names. |
+| NF-03 | Jest with works that share titles. | Assert the attached work or the list of candidates for every spelling. |
+| NF-04 | Playwright with keyboard only and at 320 px. | Assert the row counts, no Notes before approval and no sideways scrolling. |
+| NF-05 | Jest and Playwright. Import the same files twice. | Count Notes after each import and after undo. |
+| NF-06 | Jest. Fail between two batches and resume. | Assert one Note for each approved row, and search records for the fixture's words. |
+| NF-07 | Jest with the example from the plan. | Compare all fields of the three Notes. |
+| NF-08 | Jest for each heading setting. Playwright for the controls. | Compare the split Notes and the exact Quote text. |
+| NF-09 | Playwright. Import, remember, import again and clear. | Assert the choices shown at each step. |
+| NF-10 | Jest with Word files built in the test and a request counter. | Compare the Markdown and assert no requests. |
+| NF-11 | Jest with hostile ZIPs built in the test. | Assert the refusal, bounded memory and no new files. |
+| NF-12 | Jest and Playwright. | Assert a draft with its type and works, and no Fauna. |
+
 ## Writing sidebar and word tools
 
 | Case | Test layer and controlled input | Assert in code |

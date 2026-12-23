@@ -36,6 +36,10 @@ These are built on `feat/phase-2` and wait for release checks in the installed a
 
 Artifacts and celestial events are built. [Decision 0062](decisions/0062-more-discoveries.md) says what earns them, how repeats work and how a discovery differs from scenery. It proposes rules for ruins, minerals, geological formations, unusual weather and mysterious structures. Preserve existing planets and specimens. Phase 1 can still show these ideas as scenery or as living Flora and Fauna.
 
+## Bringing in existing notes
+
+[Import notes](note-import/README.md) is planned and not built. It would read Markdown, text and Word files, and use frontmatter and headings to attach each Note to its work. No delivery phase is assigned yet.
+
 ## Writing about other media
 
 Expand the library beyond books so one essay can compare a novel, its film adaptation, a TV episode, a podcast and a video game. Keep free-form subjects available for other media. Schedule this after Phase 1. No delivery phase is assigned yet.
