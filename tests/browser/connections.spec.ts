@@ -168,6 +168,8 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   await expect(page.getByText("From the other tab.").first()).toBeVisible();
   await expect(page.getByLabel("What you think (required)")).toHaveValue("Not when it saved him.");
   await page.getByRole("button", { name: "Save correction" }).click();
+  // As above, the open form already holds these words.
+  await expect(page.getByRole("button", { name: "Save correction" })).toHaveCount(0);
   await expect(cards.first()).toContainText("Not when it saved him.");
 
   const unpack = async () => {
