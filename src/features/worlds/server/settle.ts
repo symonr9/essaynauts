@@ -164,7 +164,12 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
     const recipe =
       found.kind === "flora"
         ? makeFlora(found.seed, attempt, home)
-        : makeFauna(found.seed, attempt, home, shapeFrom(found.seed, attempt, motifs, tuning.fantasy));
+        : makeFauna(
+            found.seed,
+            attempt,
+            home,
+            shapeFrom(found.seed, attempt, motifs, tuning.fantasy, tuning.source),
+          );
     const isFresh =
       !recent.quirks.includes(recipe.quirk) &&
       (recipe.kind === "flora" || !recent.bodies.includes(recipe.outline.plan));

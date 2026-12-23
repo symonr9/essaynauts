@@ -1,3 +1,4 @@
+import { KIN } from "./life";
 import type { MotifKey } from "./motifs";
 import { type Random, random } from "./random";
 import { ACCENT, BODY, Canvas, EXTRA, INK, type Mask, type Raster } from "./raster";
@@ -23,10 +24,26 @@ export const FAUNA_PLANS = [
   "loop",
   "school",
   "stamps",
+  "beetle",
+  "jelly",
+  "lizard",
+  "owl",
+  "book",
+  "lantern",
 ] as const;
 export type FaunaPlan = (typeof FAUNA_PLANS)[number];
 /** Bodies that no animal has. Each one is still a single creature. */
-export const STRANGE: readonly FaunaPlan[] = ["house", "chair", "horn", "cloud", "loop", "school", "stamps"];
+export const STRANGE: readonly FaunaPlan[] = [
+  "house",
+  "chair",
+  "horn",
+  "cloud",
+  "loop",
+  "school",
+  "stamps",
+  "book",
+  "lantern",
+];
 /** Bodies made of separate pieces. The gaps are intended. */
 export const DETACHED: readonly FaunaPlan[] = ["school", "stamps"];
 
@@ -51,76 +68,76 @@ export interface Outline {
 /** Bodies that suit what a creature grew from. The first of each pair could live. The second could not. */
 const SUITED: Record<MotifKey, readonly [natural: readonly FaunaPlan[], strange: readonly FaunaPlan[]]> = {
   tide: [
-    ["ray", "fish", "crab", "snail"],
+    ["ray", "fish", "crab", "snail", "jelly"],
     ["school", "cloud"],
   ],
   beacon: [
-    ["bird", "fish", "crab", "moth"],
-    ["horn", "house"],
+    ["bird", "fish", "crab", "moth", "owl"],
+    ["lantern", "horn", "house"],
   ],
   orchard: [
-    ["snail", "moth", "hopper", "bird"],
+    ["snail", "moth", "hopper", "bird", "beetle"],
     ["chair", "cloud"],
   ],
   forest: [
-    ["walker", "moth", "crawler", "snail"],
+    ["walker", "moth", "crawler", "snail", "owl", "beetle"],
     ["house", "chair"],
   ],
   desert: [
-    ["serpent", "strider", "hopper", "crawler"],
+    ["serpent", "strider", "hopper", "crawler", "lizard", "beetle"],
     ["loop", "cloud"],
   ],
   mountain: [
-    ["walker", "strider", "bird"],
+    ["walker", "strider", "bird", "lizard"],
     ["loop", "cloud"],
   ],
   winter: [
-    ["walker", "hopper", "bird"],
+    ["walker", "hopper", "bird", "owl"],
     ["cloud", "house"],
   ],
   city: [
-    ["bird", "crawler", "walker"],
-    ["house", "stamps"],
+    ["bird", "crawler", "walker", "beetle"],
+    ["house", "lantern", "stamps"],
   ],
   house: [
     ["snail", "hopper", "moth"],
-    ["house", "chair"],
+    ["house", "chair", "lantern"],
   ],
   library: [
-    ["moth", "bird", "crawler"],
-    ["stamps", "chair"],
+    ["moth", "bird", "crawler", "owl"],
+    ["book", "stamps", "chair"],
   ],
   bell: [
     ["bird", "moth", "hopper"],
     ["horn", "loop"],
   ],
   clock: [
-    ["crab", "strider", "crawler"],
+    ["crab", "strider", "crawler", "beetle"],
     ["loop", "chair"],
   ],
   road: [
-    ["strider", "walker", "serpent"],
+    ["strider", "walker", "serpent", "lizard"],
     ["house", "loop"],
   ],
   letter: [
     ["bird", "moth", "snail"],
-    ["stamps", "school"],
+    ["book", "stamps", "school"],
   ],
   ember: [
-    ["serpent", "moth", "walker"],
-    ["horn", "cloud"],
+    ["serpent", "moth", "walker", "lizard"],
+    ["horn", "lantern", "cloud"],
   ],
   star: [
-    ["ray", "moth", "strider"],
-    ["loop", "school"],
+    ["ray", "moth", "strider", "jelly"],
+    ["lantern", "loop", "school"],
   ],
   river: [
-    ["fish", "serpent", "strider", "snail"],
+    ["fish", "serpent", "strider", "snail", "jelly"],
     ["school", "cloud"],
   ],
   mirror: [
-    ["moth", "serpent", "ray"],
-    ["loop", "stamps"],
+    ["moth", "serpent", "ray", "jelly"],
+    ["book", "loop", "stamps"],
   ],
 };
 
@@ -128,15 +145,37 @@ const SUITED: Record<MotifKey, readonly [natural: readonly FaunaPlan[], strange:
 const strangeness = (fantasy: number) =>
   fantasy <= 50 ? (0.26 * fantasy) / 50 : 0.26 + ((fantasy - 50) / 50) * 0.5;
 
-/** Choose a body from what the essay and its books are about. Each attempt is a different animal. */
-export function shapeFrom(seed: string, attempt: number, roots: readonly MotifKey[], fantasy = 50): Outline {
+/**
+ * Choose a body from what the essay and its books are about. The first root, what the essay dwells on most, counts
+ * twice. Each attempt is a different animal. `source` is how often the roots decide, from 0 to 100.
+ */
+export function shapeFrom(
+  seed: string,
+  attempt: number,
+  roots: readonly MotifKey[],
+  fantasy = 50,
+  source = 85,
+): Outline {
   const body = random(seed, `shape/${attempt}`);
   const isStrange = body.chance(strangeness(fantasy));
-  const suited = roots.flatMap((root) => SUITED[root][isStrange ? 1 : 0]);
+  const suited = roots.flatMap((root, at) => {
+    const plans = SUITED[root][isStrange ? 1 : 0];
+    return at === 0 ? [...plans, ...plans] : plans;
+  });
   const all = isStrange ? STRANGE : FAUNA_PLANS.filter((plan) => !STRANGE.includes(plan));
   // Now and then something unexpected moves in.
-  const isExpected = body.chance(0.85);
-  return measured(body, body.pick(suited.length && isExpected ? suited : all));
+  const isExpected = body.chance(source / 100);
+  const outline = measured(body, body.pick(suited.length && isExpected ? suited : all));
+  const first = roots[0];
+  if (!first) return outline;
+  // Its crest and tail take after the same place, as often as its body does.
+  const parts = random(seed, `parts/${attempt}`);
+  const [crest, tail] = [parts.next() < source / 100, parts.next() < source / 100];
+  return {
+    ...outline,
+    crest: crest ? parts.pick(KIN[first].crests) : outline.crest,
+    tail: tail ? parts.pick(KIN[first].tails) : outline.tail,
+  };
 }
 
 export function outlineOf(seed: string): Outline {
@@ -720,6 +759,152 @@ const DRAW: Record<FaunaPlan, (art: Canvas, o: Outline, pose: Pose) => void> = {
     );
     eye(art, 23, 10);
   },
+  beetle(art, o, pose) {
+    const y = 19;
+    const [rx, ry] = [Math.min(8, o.wide), Math.min(6, o.tall)];
+    for (let side = -1; side <= 1; side += 2) {
+      for (let leg = 0; leg < 3; leg++) {
+        const x = 16 + side * (2 + leg * 3);
+        const step = pose && leg === 1 ? -1 : 0;
+        art.part(art.mask().line(x, y, x + side * 3, 29 + step, 1), EXTRA);
+      }
+    }
+    art.part(art.mask().ellipse(16, y, rx, ry), BODY);
+    art.flat(art.mask().line(16, y - ry + 1, 16, y + ry - 1, 1), INK.outline);
+    const head = y - ry - 2;
+    art.part(art.mask().ellipse(16, head, 3.4, 2.6), BODY);
+    art.part(
+      art
+        .mask()
+        .line(15, head - 2, 12 - pose, head - 6, 1)
+        .line(17, head - 2, 20 + pose, head - 6, 1),
+      EXTRA,
+    );
+    eye(art, 14, head);
+    eye(art, 18, head);
+  },
+  jelly(art, o, pose) {
+    const top = 5 + Math.min(3, o.lift);
+    const [rx, ry] = [o.wide + 1, Math.min(6, o.tall + 1)];
+    const bottom = top + ry;
+    const bell = art.mask().ellipse(16, bottom, rx, ry);
+    bell.fill(0, bottom + 1, 31, 31, () => true, 0);
+    art.part(bell, BODY);
+    const count = 3 + o.legs;
+    for (let at = 0; at < count; at++) {
+      const x = 16 - o.wide + (2 * o.wide * at) / (count - 1);
+      const part = art.mask();
+      const end = Math.min(30, bottom + o.reach + 8);
+      for (let y = bottom; y <= end; y++) part.set(round(x + Math.sin((y + at * 2 + pose * 2) * 0.7)), y);
+      art.part(part, ACCENT, null);
+    }
+    eye(art, 13, bottom - 2);
+    eye(art, 19, bottom - 2);
+  },
+  lizard(art, o, pose) {
+    const ground = 28;
+    const y = ground - 4;
+    const long = 5 + Math.round(o.wide / 3);
+    art.part(art.mask().curve([16, y], [7, y + 1], [2, y - 3 - pose], 3, 1), BODY);
+    for (const [at, x] of [10, 13, 20, 23].entries()) {
+      const [out, step] = [at % 2 ? 1 : -1, pose && at % 2 ? -1 : 0];
+      art.part(
+        art
+          .mask()
+          .line(x, y, x + out, ground + step, 1.4, 1)
+          .line(x + out, ground + step, x + out * 2, ground + step, 1),
+        EXTRA,
+      );
+    }
+    art.part(art.mask().ellipse(17, y - 1, long, 2.6), BODY);
+    const [hx, hy] = [26, y - 2 - Math.floor(o.lift / 2)];
+    art.part(
+      art
+        .mask()
+        .line(21, y - 1, hx, hy, 3)
+        .ellipse(hx, hy, 3.6, 2.2),
+      BODY,
+    );
+    if (o.crest !== "none") crest(art, o, 17, y - 4, pose);
+    eye(art, hx + 1, hy - 1);
+  },
+  owl(art, o, pose) {
+    const ground = 29;
+    const y = 23 - o.tall;
+    const wide = 6 + Math.floor(o.wide / 4);
+    art.part(
+      art
+        .mask()
+        .line(13, ground - 3, 13, ground, 1)
+        .line(19, ground - 3, 19, ground, 1),
+      EXTRA,
+    );
+    art.part(art.mask().ellipse(16, y + 3, wide, o.tall + 4), BODY);
+    const head = y - o.tall;
+    art.part(
+      art
+        .mask()
+        .line(11, head - 3, 10, head - 7 - pose, 2, 1)
+        .line(21, head - 3, 22, head - 7 - pose, 2, 1),
+      BODY,
+    );
+    art.part(art.mask().ellipse(16, head, 6, 5), BODY);
+    art.part(art.mask().ellipse(13, head, 2.2, 2.2).ellipse(19, head, 2.2, 2.2), ACCENT);
+    eye(art, 13, head + 1);
+    eye(art, 19, head + 1);
+    art.part(
+      art.mask().polygon([
+        [15, head + 2],
+        [17, head + 2],
+        [16, head + 4],
+      ]),
+      EXTRA,
+    );
+    art.part(art.mask().ellipse(16 + wide - 2, y + 3, 2, o.tall + 1 - pose), ACCENT);
+  },
+  book(art, o, pose) {
+    const flap = pose ? 2 : 0;
+    const top = 8 + Math.floor(o.lift / 2);
+    const reach = 9 + Math.floor(o.wide / 3);
+    for (const x of [12, 20]) {
+      art.part(
+        art
+          .mask()
+          .line(x, top + 11, x - 1 + pose, 29, 1.4, 1)
+          .line(x - 1 + pose, 29, x + 1 + pose, 29, 1),
+        EXTRA,
+      );
+    }
+    for (const side of [-1, 1]) {
+      const lift = side > 0 ? flap : 0;
+      art.part(
+        art.mask().polygon([
+          [16, top + 3],
+          [16 + side * reach, top - lift],
+          [16 + side * reach, top + 12 - lift],
+          [16, top + 15],
+        ]),
+        side < 0 ? BODY : ACCENT,
+      );
+    }
+    for (const drop of [5, 8, 11]) art.flat(art.mask().line(9, top + drop - 1, 14, top + drop, 1), INK.shade);
+    eye(art, 13, top + 3);
+    eye(art, 19, top + 3 - Math.floor(flap / 2));
+  },
+  lantern(art, o, pose) {
+    const top = 6 + Math.floor(o.lift / 2);
+    art.part(art.mask().curve([12, top + 4], [16, top - 4], [20, top + 4], 1.4, 1), EXTRA);
+    art.part(art.mask().rect(11, top + 4, 21, top + 6), EXTRA);
+    art.part(art.mask().rect(12, top + 7, 20, top + 18), BODY);
+    art.part(art.mask().ellipse(16, top + 13 - pose, 2.2, 3.4), ACCENT);
+    art.part(art.mask().rect(11, top + 19, 21, top + 20), EXTRA);
+    for (const x of [13, 19]) {
+      const out = x < 16 ? -2 : 2;
+      art.part(art.mask().line(x, top + 20, x + out + pose, 29, 1.4, 1), EXTRA);
+    }
+    eye(art, 14, top + 9);
+    eye(art, 18, top + 9);
+  },
 };
 
 function markings(art: Canvas, marking: Marking) {
@@ -772,6 +957,12 @@ const BODY_WORDS: Record<FaunaPlan, string> = {
   loop: "A three-sided loop that shelters a smaller one",
   school: "A school of fish that moves as one creature",
   stamps: "Separate scraps that hold the shape of a bird",
+  beetle: "A round beetle with two feelers",
+  jelly: "A drifting bell with trailing threads",
+  lizard: "A low lizard with a long tail",
+  owl: "An upright owl with tufted ears",
+  book: "An open book that walks on two legs",
+  lantern: "A lantern on two thin legs",
 };
 const CREST_WORDS: Record<Outline["crest"], string> = {
   none: "",
@@ -790,7 +981,15 @@ const TAIL_WORDS: Record<Outline["tail"], string> = {
   fork: "a forked tail",
   paddle: "a paddle tail",
 };
-const HAS_CREST: readonly FaunaPlan[] = ["walker", "bird", "serpent", "hopper", "strider", "crawler"];
+const HAS_CREST: readonly FaunaPlan[] = [
+  "walker",
+  "bird",
+  "serpent",
+  "hopper",
+  "strider",
+  "crawler",
+  "lizard",
+];
 const HAS_TAIL: readonly FaunaPlan[] = ["walker", "bird", "hopper", "strider"];
 
 /** What the shape shows, in words. Says nothing the silhouette does not. */

@@ -15,6 +15,11 @@ export const FLORA_PLANS = [
   "arch",
   "lantern",
   "spire",
+  "kelp",
+  "crystal",
+  "thistle",
+  "willow",
+  "pitcher",
 ] as const;
 export type FloraPlan = (typeof FLORA_PLANS)[number];
 export const BLOOMS = ["star", "cup", "tassel", "coin", "bead", "none"] as const;
@@ -32,13 +37,27 @@ export interface Growth {
   lean: number;
 }
 
+/** What a plant's source suggests, and how often to follow it, from 0 to 100. */
+export interface Suited {
+  plans: readonly FloraPlan[];
+  blooms: readonly Bloom[];
+  source: number;
+}
+
 /** Choose a plant's shape. The plans to avoid are ones this world already has. */
-export function growthOf(choose: Random, avoid: readonly FloraPlan[] = []): Growth {
+export function growthOf(
+  choose: Random,
+  avoid: readonly FloraPlan[] = [],
+  suited: Suited = { plans: [], blooms: [], source: 0 },
+): Growth {
   const open = FLORA_PLANS.filter((plan) => !avoid.includes(plan));
+  const all = open.length ? open : FLORA_PLANS;
+  const fits = suited.plans.filter((plan) => all.includes(plan));
+  const [follows, bloomFollows] = [choose.next() < suited.source / 100, choose.next() < suited.source / 100];
   return {
     v: 1,
-    plan: choose.pick(open.length ? open : FLORA_PLANS),
-    bloom: choose.pick(BLOOMS),
+    plan: choose.pick(follows && fits.length ? fits : all),
+    bloom: choose.pick(bloomFollows && suited.blooms.length ? suited.blooms : BLOOMS),
     count: choose.int(2, 5),
     height: choose.int(17, 24),
     lean: choose.int(-2, 2),
@@ -275,6 +294,107 @@ const DRAW: Record<FloraPlan, (art: Canvas, g: Growth, pose: Pose) => void> = {
     }
     bloom(art, g.bloom === "none" ? "none" : "bead", 16 + g.lean, top - 1);
   },
+  kelp(art, g, pose) {
+    const strands = Math.max(2, g.count - 1);
+    for (let strand = 0; strand < strands; strand++) {
+      const x = 9 + (strand * 14) / Math.max(1, strands - 1);
+      const top = 31 - g.height + (strand % 2) * 3;
+      const part = art.mask();
+      for (let y = 30; y >= top; y--) {
+        part.dot(x + Math.sin((y + strand * 3 + pose * 2) * 0.5) * 2 + (g.lean * (30 - y)) / 20, y, 2);
+      }
+      art.part(part, strand % 2 ? ACCENT : BODY);
+      if (g.bloom !== "none") art.part(art.mask().ellipse(round(x) + 2, top + 5, 1.4, 1.4), EXTRA);
+    }
+  },
+  crystal(art, g, pose) {
+    const points = Math.min(5, g.count + 1);
+    for (let at = 0; at < points; at++) {
+      const spread = (at / (points - 1)) * 2 - 1;
+      const x = 16 + spread * 8;
+      const high = g.height - Math.abs(spread) * 8 - (at % 2) * 2;
+      const [tx, ty] = [x + spread * 4 + g.lean, 30 - high];
+      art.part(
+        art.mask().polygon([
+          [x - 2.5, 30],
+          [x + 2.5, 30],
+          [tx + 1.5, ty + 3],
+          [tx, ty],
+          [tx - 1.5, ty + 3],
+        ]),
+        at % 2 ? ACCENT : BODY,
+      );
+    }
+    const middle = Math.floor(points / 2);
+    const spread = (middle / (points - 1)) * 2 - 1;
+    const glint = [
+      round(16 + spread * 12 + g.lean),
+      round(30 - (g.height - Math.abs(spread) * 8)) + 3 + pose * 2,
+    ];
+    art.put(glint[0]!, glint[1]!, INK.extra);
+    art.put(glint[0]!, glint[1]! + 1, INK.extra);
+    if (g.bloom !== "none") bloom(art, "bead", 8, 28);
+  },
+  thistle(art, g, pose) {
+    const heads = Math.min(3, Math.max(1, g.count - 2));
+    art.part(art.mask().line(16, 29, 6, 25, 2, 1).line(16, 29, 26, 25, 2, 1), BODY);
+    for (let at = 0; at < heads; at++) {
+      const offset = at - (heads - 1) / 2;
+      const [x, y] = [16 + offset * 9 + g.lean, 34 - g.height + Math.abs(offset) * 4];
+      art.part(art.mask().line(16, 30, x, y + 3, 2, 1), BODY);
+      const spikes = art.mask();
+      for (let spike = 0; spike < 5; spike++) {
+        const angle = -Math.PI * (0.15 + spike * 0.175);
+        spikes.line(x, y, x + Math.cos(angle) * 5, y + Math.sin(angle) * (4 + pose), 1);
+      }
+      art.part(spikes, ACCENT);
+      art.part(art.mask().ellipse(x, y + 2, 3, 2.6), BODY);
+    }
+  },
+  willow(art, g, pose) {
+    const top = 31 - g.height;
+    art.part(art.mask().curve([16, 31], [15, 24], [16 + g.lean, top + 4], 3, 2), EXTRA);
+    const strands = g.count + 3;
+    for (let at = 0; at < strands; at++) {
+      const x = 16 + g.lean - 9 + (at * 18) / (strands - 1);
+      const long = 8 + ((at * 5 + g.height) % 6);
+      const out = x < 16 + g.lean ? -1 : 1;
+      art.part(
+        art
+          .mask()
+          .curve([x, top + 5], [x + pose, top + 5 + long / 2], [x + out * (1 + pose), top + 5 + long], 1, 1),
+        BODY,
+      );
+      if (g.bloom !== "none" && at % 2) art.put(x + out * (1 + pose), top + 6 + long, INK.accent);
+    }
+    art.part(art.mask().ellipse(16 + g.lean, top + 4, 9, 3.4), BODY);
+  },
+  pitcher(art, g, pose) {
+    const top = 31 - Math.min(g.height, 22);
+    art.part(art.mask().line(16, 31, 16, 26, 2).line(16, 29, 8, 26, 2, 1).line(16, 29, 24, 26, 2, 1), BODY);
+    art.part(
+      art
+        .mask()
+        .polygon([
+          [11, top + 4],
+          [21, top + 4],
+          [20, 26],
+          [12, 26],
+        ])
+        .ellipse(16, 25, 4.5, 2.4),
+      ACCENT,
+    );
+    art.flat(art.mask().ellipse(16, top + 4, 4, 1), INK.accentShade);
+    art.part(
+      art.mask().polygon([
+        [13, top + 2 - pose],
+        [22, top - 1 - pose],
+        [21, top + 2],
+      ]),
+      BODY,
+    );
+    if (g.bloom !== "none") bloom(art, "bead", 16, top + 10 + (g.count % 3) * 3);
+  },
 };
 const round = Math.round;
 const armsOf = ({ count }: Growth) => (count > 2 ? 2 : 1);
@@ -298,6 +418,11 @@ const PLAN_WORDS: Record<FloraPlan, string> = {
   arch: "A vine that has grown into an arch",
   lantern: "A stalk hung with glowing pods",
   spire: "A pointed plant in tiers",
+  kelp: "Long strands that sway as if under water",
+  crystal: "A cluster of crystal points",
+  thistle: "A thistle with spiked heads",
+  willow: "A small willow with trailing strands",
+  pitcher: "A lidded pitcher on a short stem",
 };
 export const describeGrowth = (growth: Growth): string =>
   growth.plan === "column" && armsOf(growth) === 1
@@ -305,6 +430,6 @@ export const describeGrowth = (growth: Growth): string =>
     : `${PLAN_WORDS[growth.plan]}.`;
 /** Parts a plant can be said to have. A cluster of caps has no leaves to close. */
 export const hasLeaves = ({ plan }: Growth) =>
-  !["column", "caps", "lantern", "reeds", "spire"].includes(plan);
+  !["column", "caps", "lantern", "reeds", "spire", "kelp", "crystal"].includes(plan);
 export const hasPetals = ({ plan, bloom }: Growth) =>
   ["cup", "star"].includes(bloom) || plan === "bell" || (plan === "column" && bloom === "none");

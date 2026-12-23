@@ -34,7 +34,7 @@ Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose w
 
 ### Do two readers get the same planet?
 
-No. The book chooses the landmark and each reader gets a different land around it. Two people who add “The Orchard Below High Water” both see a great fruit tree, on worlds with different shapes, colors and terrain. Each world stays the same when they return. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads to choose a landmark.
+No. The book chooses the theme and each reader gets a different world from it. Two people who add “The Orchard Below High Water” both get orchard worlds with different shapes, colors and terrain. A Common world has groves along its edge. Only some Rare and Mythical worlds have a landmark, such as a great fruit tree. Each world stays the same when they return. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads, and [Decision 0070](../decisions/0070-source-led-worlds.md) explains which worlds have a landmark.
 
 ### Can I influence a world or discover the same species twice?
 
@@ -42,7 +42,7 @@ You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#w
 
 ### Can I change a planet I do not like?
 
-Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
+Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
 
 ### Will my creature evolve?
 
