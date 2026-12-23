@@ -6,6 +6,7 @@ import { kindLabel } from "@/features/notes/shared/notes";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Message } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
+import { forgetPasted } from "./choose";
 import { type AddedNote, countNotes, type Review } from "../shared/review";
 
 interface ResultProps {
@@ -21,6 +22,7 @@ export function Result({ review, onChange, onAgain }: ResultProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => heading.current?.focus(), [review.state]);
+  useEffect(() => forgetPasted(review), [review]);
   const outcome = review.outcome!;
   const isUndone = review.state === "undone";
   const undo = async () => {
@@ -35,9 +37,11 @@ export function Result({ review, onChange, onAgain }: ResultProps) {
   };
   const left = [
     outcome.already > 0 && `${countNotes(outcome.already)} skipped, because you imported them before.`,
-    outcome.out > 0 && `${countNotes(outcome.out)} left out.`,
+    outcome.newer > 0 &&
+      `${countNotes(outcome.newer)} left out as newer versions of ones you have. Yours did not change.`,
+    outcome.out > outcome.newer && `${countNotes(outcome.out - outcome.newer)} left out.`,
     outcome.unanswered > 0 &&
-      `${countNotes(outcome.unanswered)} still needed a choice. Import the same files again to answer.`,
+      `${countNotes(outcome.unanswered)} still needed a choice. Import the same text again to answer.`,
     outcome.unreadable > 0 &&
       `${outcome.unreadable} ${outcome.unreadable === 1 ? "file" : "files"} could not be read.`,
     outcome.worksAdded > 0 &&

@@ -99,7 +99,7 @@ Notes have no title, so the heading becomes the first line of the first Thought 
 
 A heading with a field name sets that field for what follows and does not appear in the Note: `## Book: Dune`, `### Page: 42`, `### Tags: power`. `Chapter 3`, `Chapter Three` and `Chapter 2 The Water` need no colon. Headings such as `Note: buy milk`, `Title: ideas` and `By: the river` stay the name of a Note.
 
-Fields can also stand directly below a heading. They last until the next heading of the same or a higher level. A work named by a heading lasts until the next work.
+Fields can also stand directly below a heading. They last until the next heading of the same or a higher level. What a heading itself sets, such as `## Book: Emma`, lasts until another heading or field changes it.
 
 In stage 2, for headings that hold only a name, the reader chooses once on the review page what each level means:
 
@@ -153,7 +153,7 @@ In stage 2, **Remember these choices** keeps field names, heading levels and bot
 
 ## Importing again
 
-The app remembers a fingerprint of each imported Note, and how each file was read. Short Notes such as “Yes.” count only at the same place in the same file.
+The app remembers a fingerprint of each imported Note, and how each file was read. Notes of a few words with no work, such as “Loved it.”, count only in the same file.
 
 | The file’s Note | Result |
 | --- | --- |

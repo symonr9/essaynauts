@@ -232,3 +232,66 @@ test("NF-14: the page and Help give the same steps, and the example imports", as
   }
   for (const step of steps) expect(all).toContain(step);
 });
+
+test("NF-04: typing that was not saved is never left out without a word", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await paste(page, "## One\nA line.\n\n## Two\nAnother.");
+  await page
+    .getByRole("button", { name: /^Open: / })
+    .first()
+    .click();
+  await page.getByLabel("Text", { exact: true }).fill("My own words.");
+  await page.getByRole("button", { name: "Back to the list" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await page.getByRole("link", { name: "Notes", exact: true }).first().click();
+  await page.getByRole("link", { name: "Continue import" }).click();
+  await expect(page.getByText("What you typed in 1 Note is not saved yet.")).toBeVisible();
+  await importButton(page).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Open it" }).click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("My own words.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await importButton(page).click();
+  await expect(page.getByRole("heading", { name: "2 Notes imported" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "My own words." })).toBeVisible();
+  // The box is empty again, so nothing warns when the tab closes.
+  await page.getByRole("button", { name: "Import more" }).click();
+  await expect(page.getByRole("heading", { name: "Import notes", level: 1 })).toBeFocused();
+  await expect(page.getByLabel("Your notes")).toHaveCount(0);
+});
+
+test("NF-13: focus and selection follow the list", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await paste(page, "# A\nOne.\n\n# B\nTwo.\n\n# C\nThree.");
+  const box = (name: RegExp) => page.getByRole("checkbox", { name });
+  await box(/Select: A/).check();
+  await page.getByRole("button", { name: "Leave out", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  await expect(box(/Select: B/)).toBeFocused();
+  // Reading the files another way gives Notes other places, so nothing stays chosen.
+  await box(/Select: C/).check();
+  await page.getByText("How this was read").click();
+  await page.getByLabel("Each heading starts a Note").click();
+  const again = page.getByRole("button", { name: "Read again" });
+  await again.click();
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await expect(page.getByText("None selected")).toBeVisible();
+});
+
+test("NF-04: replacing an import from another tab shows the new one", async ({ server, page, context }) => {
+  await openReady(server, page, "/notes/import");
+  const other = await context.newPage();
+  await other.goto(`${server.url}/notes/import`);
+  await expect(other.getByRole("button", { name: "Paste text" })).toBeVisible();
+  await paste(page, "The first one.");
+  await other.route("**/api/note-imports?replace=yes", async (route) => {
+    // Long enough for anything that wrongly asks for the old import to be answered first.
+    await other.waitForTimeout(500);
+    await route.continue();
+  });
+  await other.getByRole("button", { name: "Paste text" }).click();
+  await other.getByLabel("Your notes").fill("The second one.");
+  await other.getByRole("form", { name: "Paste text" }).getByRole("button", { name: "Review" }).click();
+  await other.getByRole("button", { name: "Replace it" }).click();
+  await expect(other.getByRole("button", { name: "Open: The second one." })).toBeVisible();
+});

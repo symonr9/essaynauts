@@ -871,3 +871,87 @@ describe("findings of the first reviews", () => {
     expect(Object.keys(env)).toEqual(passed);
   });
 });
+
+describe("NF-T13 imports made to be slow", () => {
+  it("keeps one copy of a long heading, however many Notes stand below it", async () => {
+    const { run } = await setup();
+    const began = performance.now();
+    await run.start(["a.md", `# ${"a".repeat(200_000)}\n${"> x\n\n".repeat(2_000)}`]);
+    expect(performance.now() - began).toBeLessThan(5_000);
+    expect(run.review.counts.ready + run.review.counts.already + run.review.counts.out).toBe(2_000);
+  });
+
+  it("looks at a bounded number of Notes in the folder", async () => {
+    const { app, browse } = await setup();
+    const folder = importFolder(app);
+    fs.mkdirSync(folder, { recursive: true });
+    for (let file = 1; file <= 6; file++) {
+      fs.writeFileSync(path.join(folder, `${file}.md`), `${file}\n\n${"> a\n\n".repeat(9_998)}`);
+    }
+    const { files } = (await browse("GET", "/note-imports/folder")).body;
+    expect(files.slice(0, 5).every(({ state }: { state: string }) => state === "new")).toBe(true);
+    expect(files.at(-1)).toMatchObject({ name: "6.md", reason: expect.stringContaining("Move") });
+  });
+
+  it("adds many new works without holding up other saves for long", async () => {
+    const { run } = await setup();
+    const notes = Array.from({ length: 40 }, (_, note) => {
+      const names = Array.from({ length: 50 }, (_, index) => `- Work ${note} ${index}`).join("\n");
+      return `## Note ${note}\nalso:\n${names}\n\nWords ${note}.`;
+    });
+    await run.start(["a.md", notes.join("\n\n")]);
+    while (run.review.questions) await answerNew(run);
+    let slowest = 0;
+    do {
+      const began = performance.now();
+      await run.applyOnce();
+      slowest = Math.max(slowest, performance.now() - began);
+    } while (run.review.state === "applying");
+    expect(run.review.outcome).toMatchObject({ added: 40, worksAdded: 2_000 });
+    expect(slowest).toBeLessThan(2_000);
+  });
+});
+
+describe("findings of the second reviews", () => {
+  it("settles a work for every Note that uses it when it is chosen again", async () => {
+    const { run, ids, browse } = await setup(EMMA);
+    await run.start(["a.md", "# A\nOne.\n\n# B\nTwo."]);
+    await run.change([0, 1], { set: "work", to: { book: ids[0] } });
+    await browse("POST", `/books/${ids[0]}/hide`);
+    await run.applyOnce();
+    expect(run.review.counts).toMatchObject({ choice: 2 });
+    await run.change([0], { set: "work", to: { book: ids[0] } });
+    expect(run.review.counts).toMatchObject({ ready: 2, choice: 0 });
+  });
+
+  it("imports a few words from another file, and skips them in the same one", async () => {
+    const { run } = await setup(EMMA);
+    await run.start(["monday.txt", "Loved it."], ["m.md", "book: Emma\n\nLoved it."]);
+    await run.apply();
+    await run.start(["friday.txt", "Loved it."], ["f.md", "book: Emma\n\nLoved it."]);
+    expect(run.review.counts).toMatchObject({ ready: 1, already: 1 });
+    await run.tryStart("?replace=yes", ["monday.txt", "Loved it."]);
+  });
+
+  it("counts newer versions apart from other Notes left out", async () => {
+    const { run } = await setup();
+    await run.start(["a.md", `# A\n${long(1)}`]);
+    await run.apply();
+    expect(await run.start(["a.md", `# A\n${long(1)} More.`])).toMatchObject({
+      newer: 1,
+      counts: { out: 1 },
+    });
+    await run.end();
+  });
+
+  it("counts only the Notes that become comments, and refuses to drop tags", async () => {
+    const { run } = await setup();
+    await run.start(["a.md", "> Q\n\nMine.\n\n# H\nMore."]);
+    await run.change([2], { set: "kind", to: "anecdote" });
+    expect((await run.tryChange([1, 2], { set: "comment" })).body.error.details.others).toBe(1);
+    const names = (start: string) => Array.from({ length: 30 }, (_, index) => `${start}${index}`);
+    await run.change([0], { set: "tags", add: names("a"), remove: [] });
+    await run.change([1], { set: "tags", add: names("b"), remove: [] });
+    expect((await run.tryChange([1], { set: "comment" })).body.error.code).toBe("cannot_change");
+  });
+});

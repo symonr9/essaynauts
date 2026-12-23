@@ -438,7 +438,7 @@ it("splits a title from its author at the last “by”", () => {
   expect(splitBy("Dune")).toBeNull();
 });
 
-describe("NF-T1 files made to be slow", () => {
+describe("NF-T13 files made to be slow", () => {
   const long = (part: string) => part.repeat(200_000);
   it.each([
     ["a line of backticks", `${long("`")}x\``],
@@ -453,6 +453,11 @@ describe("NF-T1 files made to be slow", () => {
     ["a name with many words", `book: a${long(" by")} x`],
     ["a chapter", `# Chapter 3${long(" ")}x`],
     ["bold marks", `# ${long("**")}x`],
+    [
+      "tags on many lines",
+      `---\ntags: ${Array.from({ length: 300_000 }, (_, index) => index).join()}\n${"tags: x\n".repeat(290)}---\nx`,
+    ],
+    ["long tags in a list", `tags:\n${`- ${"a,".repeat(40_000)}\n`.repeat(290)}`],
     ["quoted spaces", `>${long(" \n>")}`],
   ])("reads %s quickly", (_, source) => {
     const began = performance.now();
@@ -484,5 +489,26 @@ describe("NF-02 fields below a Quote", () => {
   it("leaves a work or a second empty line alone", () => {
     expect(readFile("> Q\n\nbook: Emma\npage: 3").notes[0]).toMatchObject({ work: null, page: "" });
     expect(readFile("> Q\n\n\npage: 3").notes[0]).toMatchObject({ page: "" });
+  });
+});
+
+describe("NF-07 what a heading sets", () => {
+  it("lasts after the part of the file it stands in", () => {
+    const { notes } = readFile("book: Dune\n\n# A\ntags: x\n\n## Book: Emma\nOne.\n\n# B\nTwo.");
+    expect(notes).toMatchObject([
+      { work: { name: "Emma" }, tags: ["x"] },
+      { work: { name: "Emma" }, tags: [] },
+    ]);
+  });
+  it("keeps a chapter or page when the lines below it name the work or the chapter", () => {
+    expect(readFile("## Chapter 3\nbook: Dune\npage: 4\n\nOne.").notes).toMatchObject([
+      { work: { name: "Dune" }, chapter: "3", page: "4" },
+    ]);
+    expect(readFile("## Page: 42\nchapter: 3\n\nOne.").notes).toMatchObject([{ chapter: "3", page: "42" }]);
+  });
+  it("says when a Quote without words had fields", () => {
+    expect(readFile("One.\n\n>\nnote: Remember this").problems).toEqual([
+      expect.stringContaining("line 3 has no words"),
+    ]);
   });
 });

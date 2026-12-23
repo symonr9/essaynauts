@@ -209,10 +209,20 @@ export function readFile(
       if (reading.notes.length > most) throw new FileProblem("many");
       for (const { context: from, isQuote } of blocks) {
         const { author } = from.work;
-        if (author && !isUsed(from.work) && !(isQuote && !from.speaker)) lonely.add(author);
+        if (author && !isUsed(from.work) && !(isQuote && !from.speaker)) lonely.add(`author: ${author}`);
+        if (from.work.year && !isUsed(from.work)) lonely.add(`year: ${from.work.year}`);
       }
       pending = NOTHING;
     } else if (heading) reading.emptyHeadings.push(heading);
+  };
+
+  /** What a heading sets lasts until another one changes it, also after the part of the file it stands in. */
+  const lastInOuter = (entries: Entry[]) => {
+    if (!entries.length) return;
+    for (const one of outer) {
+      const { note, url, title } = one.context;
+      one.context = { ...applyFields(one.context, entries, []), note, url, title };
+    }
   };
 
   let at = 0;
@@ -272,7 +282,10 @@ export function readFile(
       while (outer.length && outer.at(-1)!.level >= level) context = outer.pop()!.context;
       const field = readHeadingField(words);
       section = { heading: field ? "" : words, line: at, blocks: [], isNote: false };
-      if (field) section.isNote = takeForSection([field]);
+      if (field) {
+        section.isNote = takeForSection([field]);
+        lastInOuter([field]);
+      }
       at++;
       const under = readUnder(at);
       const isPastFirst = isStarted;
@@ -282,8 +295,12 @@ export function readFile(
         if (!isPastFirst) refuseEssay(under.entries);
         const about = field ? under.entries.filter(({ id }) => id && ABOUT_WORK.has(id)) : [];
         takeForSection(about);
+        lastInOuter(about);
         outer.push({ level, context });
-        if (takeForSection(under.entries.filter((entry) => !about.includes(entry)))) section.isNote = true;
+        const rest = under.entries.filter((entry) => !about.includes(entry));
+        // A work below “Chapter 3” clears the place before it, but not the one this heading gives.
+        const isPlace = field?.id === "chapter" || field?.id === "page";
+        if (takeForSection(isPlace ? [field, ...rest] : rest)) section.isNote = true;
         at = under.next;
       }
       continue;
@@ -303,6 +320,11 @@ export function readFile(
       if (fields) at = fields.next;
       if (mine.own.title) reading.unknown.push({ name: "title", value: mine.own.title });
       if (text) addBlock({ isQuote: true, text, from, to: at - 1, ...mine });
+      else if (fields) {
+        reading.problems.push(
+          `The Quote on line ${from + 1} has no words, so the fields below it are not used.`,
+        );
+      }
       continue;
     }
     if (!isBlank(line)) isStarted = true;
@@ -311,8 +333,8 @@ export function readFile(
   }
   endText(lines.length - 1);
   endSection(true);
-  for (const author of lonely) {
-    reading.problems.push(`author: ${author} is not used, because no work is named.`);
+  for (const said of lonely) {
+    reading.problems.push(`${said} is not used, because no work is named.`);
   }
   for (const list of [reading.unknown, reading.emptyHeadings, reading.problems]) {
     if (list.length > MOST_REMARKS) list.length = MOST_REMARKS;

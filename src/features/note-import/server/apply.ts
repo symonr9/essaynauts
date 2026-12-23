@@ -45,6 +45,8 @@ import { WorkIndex } from "./works";
 
 /** How many Notes one request adds. A save in another tab waits for no more than this. */
 export const APPLY_ROWS = 50;
+/** How many works one request adds, give or take what one Note names. A new work costs more than a Note. */
+const APPLY_WORKS = 200;
 
 type Works = ReturnType<typeof worksOf>;
 type Work = typeof noteImportWork.$inferSelect;
@@ -112,7 +114,9 @@ function sameNew(works: Works): Map<string, Work[]> {
     if (work.answer !== "new" && !work.created) continue;
     const { medium, name } = refOf(work);
     const key = JSON.stringify([medium ?? "book", plain(name)]);
-    titles.set(key, [...(titles.get(key) ?? []), work]);
+    const known = titles.get(key);
+    if (known) known.push(work);
+    else titles.set(key, [work]);
   }
   const same = new Map<string, Work[]>();
   for (const group of titles.values()) {
@@ -129,14 +133,14 @@ function sameNew(works: Works): Map<string, Work[]> {
   return same;
 }
 
+type Groups = ReturnType<typeof sameNew>;
+
 /** The library work to attach. The first Note that needs a new work adds it. */
-function bookFor(app: App, tx: Db, works: Works, id: string): string | null {
+function bookFor(app: App, tx: Db, works: Works, groups: Groups, id: string): string | null {
   const work = works.get(id)!;
   if (work.answer === "none") return null;
   if (work.bookId) return work.bookId;
-  const group = sameNew(works)
-    .get(id)!
-    .map((one) => works.get(one.id)!);
+  const group = groups.get(id)!.map((one) => works.get(one.id)!);
   const made = group.find((one) => one.created);
   const refs = group.map(refOf);
   const { name, medium } = refOf(work);
@@ -191,11 +195,11 @@ const tagsOn = (tx: Db, noteId: string) =>
     )
     .digest("hex");
 
-function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, parts: Row[]) {
+function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, groups: Groups, parts: Row[]) {
   const draft = draftOf(row);
   const { kind, tags, chapter, page, speaker, url, date } = draft;
-  const bookId = draft.work && bookFor(app, tx, works, draft.work);
-  const books = draft.also.map((id) => bookFor(app, tx, works, id)).filter((id) => id !== null);
+  const bookId = draft.work && bookFor(app, tx, works, groups, draft.work);
+  const books = draft.also.map((id) => bookFor(app, tx, works, groups, id)).filter((id) => id !== null);
   const input = noteInput.parse({
     id: row.id,
     kind,
@@ -270,8 +274,12 @@ export async function applyNotes(
     } else if (changed) store({ recheck: true });
     const parts = partsOf(tx, batch);
     // After a change, other Notes move up that nobody looked at yet. The next call does.
+    const groups = sameNew(works);
+    const made = () => [...works.values()].filter(({ created }) => created).length;
+    const before = made();
     for (const row of changed ? [] : waiting(limit)) {
-      addNote(app, tx, batch, row, works, parts.get(row.position) ?? []);
+      if (made() - before >= APPLY_WORKS) break;
+      addNote(app, tx, batch, row, works, groups, parts.get(row.position) ?? []);
     }
     if (!countRows(tx, id).ready) {
       // Notes whose match changed meanwhile were approved for something else, so the reader looks at them again.

@@ -76,10 +76,10 @@ export function find(app: App, db: Db, id: string): Batch {
 export function findOpen(app: App, tx: Db, id: string, generation: number, states: Batch["state"][]): Batch {
   const batch = find(app, tx, id);
   if (!states.includes(batch.state)) {
-    throw new AppError("import_over", 409, "This import has moved on. Reload to see where it is.");
+    throw new AppError("import_over", 409, "This import ended in another tab.");
   }
   if (batch.generation !== generation) {
-    throw new AppError("stale_import", 409, "This import changed in another tab. Reload to see it.");
+    throw new AppError("stale_import", 409, "This import changed in another tab. Try again.");
   }
   return batch;
 }
@@ -171,6 +171,19 @@ export function countRows(db: Db, batchId: string) {
   return counts;
 }
 
+const countNewer = (db: Db, batchId: string) =>
+  db
+    .select({ total: count() })
+    .from(noteImportRow)
+    .where(
+      and(
+        eq(noteImportRow.batchId, batchId),
+        eq(noteImportRow.status, "out"),
+        eq(noteImportRow.known, "changed"),
+      ),
+    )
+    .get()!.total;
+
 export function summarize(db: Db, batch: Batch): Review {
   const { ready, choice, out, already, added } = countRows(db, batch.id);
   const files = db
@@ -197,6 +210,7 @@ export function summarize(db: Db, batch: Batch): Review {
     quotes: batch.quotes,
     undo: batch.undo,
     counts: { ready, choice, out, already },
+    newer: countNewer(db, batch.id),
     added,
     files: files.total,
     unreadable: files.unreadable,
@@ -244,6 +258,7 @@ export function close(app: App, tx: Db, batch: Batch, state: "applied" | "cancel
     added: counts.added,
     out: counts.out + lostParts,
     already: counts.already,
+    newer: countNewer(tx, batch.id),
     unanswered: counts.choice + counts.ready,
     unreadable,
     worksAdded: [...works.values()].filter((work) => work.created).length,
@@ -547,7 +562,7 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
       .orderBy(asc(noteImportRow.position))
       .all();
     if (rows.length !== positions.length) {
-      throw new AppError("stale_import", 409, "Some of these Notes are no longer here. Reload to see them.");
+      throw new AppError("stale_import", 409, "Some of these Notes are no longer here. Choose them again.");
     }
     beginChange(tx, batch);
     const works = worksOf(tx, batch.id);
@@ -578,17 +593,22 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
         add(row, draft, { edited: JSON.stringify(draft) !== row.read, out: joined!.out });
       }
     }
+    // A Quote that takes comments was not one of the chosen Notes.
+    const count =
+      change.set === "comment" ? changed.filter(({ draft }) => draft.joined).length : changed.length;
     if (refused.length && (!input.skip || !changed.length)) {
       const reasons = [...new Set(refused.map(({ reason }) => reason))];
       throw new AppError(
         "cannot_change",
         409,
         `${countNotes(refused.length)} cannot take this change, so nothing changed. ${reasons.slice(0, 2).join(" ")}`,
-        { refused: refused.length, others: changed.length, examples: refused.slice(0, 5) },
+        { refused: refused.length, others: count, examples: refused.slice(0, 5) },
       );
     }
     save(tx, changed, works);
-    return finishChange(app, tx, batch, `${LABEL[change.set]} ${countNotes(changed.length)}`);
+    // Choosing a work again can settle it for other Notes too.
+    if (target) refreshStatuses(tx, batch);
+    return finishChange(app, tx, batch, `${LABEL[change.set]} ${countNotes(count)}`);
   });
 }
 
@@ -722,16 +742,17 @@ function joinComments(
       refused.push(refusal(row, "The comment would be too long for one Note."));
       continue;
     }
+    const names = new Set(target.draft.tags.map((name) => name.toLowerCase()));
+    const tags = [...target.draft.tags, ...mine.tags.filter((name) => !names.has(name.toLowerCase()))];
+    const about = [...(mine.work ? [mine.work] : []), ...mine.also];
+    const also = [...new Set([...target.draft.also, ...about])].filter((id) => id !== target.draft.work);
+    if (tags.length > MAX_NOTE_TAGS || also.length > MAX_ALSO) {
+      refused.push(refusal(row, "The Quote would have too many tags or related works."));
+      continue;
+    }
     target.size += text.length + 2;
     target.parts.push(text);
-    const tags = new Set(target.draft.tags.map((name) => name.toLowerCase()));
-    target.draft.tags.push(...mine.tags.filter((name) => !tags.has(name.toLowerCase())));
-    const about = [...(mine.work ? [mine.work] : []), ...mine.also];
-    target.draft.also = [...new Set([...target.draft.also, ...about])].filter(
-      (id) => id !== target.draft.work,
-    );
-    target.draft.tags.length = Math.min(target.draft.tags.length, MAX_NOTE_TAGS);
-    target.draft.also.length = Math.min(target.draft.also.length, MAX_ALSO);
+    Object.assign(target.draft, { tags, also });
     joining.add(row.position);
     add(row, { ...mine, joined: { to: above, out: row.out } }, { out: false });
   }
@@ -779,6 +800,7 @@ export async function nameBook(app: App, id: string, bookId: string): Promise<Wo
     const works = worksOf(tx, batch.id);
     const index = new WorkIndex(app, tx);
     const work = works.get(pickBook(tx, batch, index, works, bookId))!;
+    refreshStatuses(tx, batch);
     return present(work, index, 0);
   });
 }

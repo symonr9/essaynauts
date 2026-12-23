@@ -1,12 +1,12 @@
 "use client";
 
-import { type DragEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, Confirm, Field, Message } from "@/ui/controls";
+import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { download } from "@/ui/download";
 import { Icon } from "@/ui/icon";
 import { rescueFocus } from "@/ui/rescue-focus";
-import { useDraft } from "@/ui/use-draft";
+import { forgetDraft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { EXAMPLE, EXAMPLE_NAME, GUIDES } from "../shared/guides";
 import { countNotes, type FolderFile, type FolderView, type Review } from "../shared/review";
@@ -19,16 +19,29 @@ interface ChooseProps {
   onContinue: () => void;
 }
 
+const PASTE = "note-import:paste";
+/** The import that holds the text in the paste box. */
+let pastedInto: string | null = null;
+/** Once pasted text is imported, the box starts empty. Text with open questions stays, to paste again. */
+export function forgetPasted({ id, state, outcome }: Review) {
+  if (id !== pastedInto || state !== "applied" || outcome?.unanswered) return;
+  forgetDraft(PASTE);
+  pastedInto = null;
+}
+
 /** Start an import from the folder, from files or from pasted text. */
 export function Choose({ last, onLast, onRead, onContinue }: ChooseProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<((replace: boolean) => Promise<Review>) | null>(null);
+  const isPasted = useRef(false);
   const start = async (send: (replace: boolean) => Promise<Review>, replace = false) => {
     setBusy(true);
     setError(null);
     try {
-      onRead(await send(replace));
+      const review = await send(replace);
+      if (isPasted.current) pastedInto = review.id;
+      onRead(review);
     } catch (reason) {
       if (reason instanceof ApiError && reason.code === "import_open") setReplacing(() => send);
       else setError(messageOf(reason));
@@ -39,10 +52,13 @@ export function Choose({ last, onLast, onRead, onContinue }: ChooseProps) {
     const refusal = refusalOf(files);
     if (refusal) return setError(refusal);
     const body = pack(files);
+    isPasted.current = files.some(({ pasted }) => pasted);
     void start((replace) => api("POST", `/note-imports${replace ? "?replace=yes" : ""}`, body));
   };
-  const readFolder = () =>
+  const readFolder = () => {
+    isPasted.current = false;
     void start((replace) => api("POST", `/note-imports/folder/review${replace ? "?replace=yes" : ""}`, {}));
+  };
   return (
     <>
       <div className="import-start">
@@ -65,19 +81,31 @@ export function Choose({ last, onLast, onRead, onContinue }: ChooseProps) {
         </section>
         <Guides />
       </div>
-      <Confirm
-        title="Another import is waiting"
-        open={replacing !== null}
-        action="Replace it"
-        cancel="Continue it"
-        onClose={() => {
-          setReplacing(null);
-          onContinue();
-        }}
-        onConfirm={() => void start(replacing!, true)}
-      >
+      {/* Not a Confirm, because closing this must not choose either way. */}
+      <Dialog title="Another import is waiting" open={replacing !== null} onClose={() => setReplacing(null)}>
         <p>You started a review and did not finish it. Replacing it loses the changes you made there.</p>
-      </Confirm>
+        <div className="row">
+          <Button
+            data-autofocus=""
+            onClick={() => {
+              setReplacing(null);
+              onContinue();
+            }}
+          >
+            Continue it
+          </Button>
+          <Button
+            kind="danger"
+            onClick={() => {
+              const send = replacing!;
+              setReplacing(null);
+              void start(send, true);
+            }}
+          >
+            Replace it
+          </Button>
+        </div>
+      </Dialog>
     </>
   );
 }
@@ -102,7 +130,10 @@ function ImportFolder({ busy, onReview }: { busy: boolean; onReview: () => void 
     return () => window.removeEventListener("focus", look);
   }, [reload]);
   const view = folder.data;
-  const files = view?.files ?? [];
+  // What needs the reader comes first, because a long list is cut.
+  const files = [...(view?.files ?? [])].sort(
+    (a, b) => Number(a.state === "imported") - Number(b.state === "imported"),
+  );
   const waiting = files.filter(({ state }) => state === "new" || state === "changed");
   const notes = waiting.reduce((total, file) => total + file.fresh, 0);
   const open = async () => {
@@ -142,12 +173,15 @@ function ImportFolder({ busy, onReview }: { busy: boolean; onReview: () => void 
           kind="quiet"
           icon="refresh"
           busy={folder.loading}
-          onClick={() => void reload().then(() => setSaid("The list is up to date."))}
+          onClick={() => {
+            setSaid(null);
+            void reload().then(() => setSaid("Checked."));
+          }}
         >
           Check again
         </Button>
         <span role="status" className="small quiet">
-          {said}
+          {folder.error ? null : said}
         </span>
       </div>
       {failure && <Message tone="bad">{failure}</Message>}
@@ -192,7 +226,7 @@ interface OtherWaysProps {
 
 function OtherWays({ busy, onRead, onError }: OtherWaysProps) {
   const input = useRef<HTMLInputElement>(null);
-  const paste = useDraft("note-import:paste", { text: "" });
+  const paste = useDraft(PASTE, { text: "" });
   const [pasting, setPasting] = useState(paste.restored);
   const [over, setOver] = useState(false);
   const area = useRef<HTMLFormElement>(null);
@@ -207,23 +241,37 @@ function OtherWays({ busy, onRead, onError }: OtherWaysProps) {
     }
     if (ready.length) onRead(ready);
   };
-  const drop = (event: DragEvent) => {
-    event.preventDefault();
-    setOver(false);
-    if (!busy) take([...event.dataTransfer.files]);
-  };
+  const latest = useRef(take);
+  useEffect(() => {
+    latest.current = busy ? () => {} : take;
+  });
+  // Anywhere on the page takes files. Otherwise a near miss makes the browser open the file instead.
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
+    const hover = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setOver(true);
+    };
+    const leave = (event: DragEvent) => !event.relatedTarget && setOver(false);
+    const drop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setOver(false);
+      latest.current([...event.dataTransfer!.files]);
+    };
+    window.addEventListener("dragover", hover);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", hover);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
   return (
     <>
-      <div
-        className="import-drop row"
-        data-over={over || undefined}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={drop}
-      >
+      <div className="import-drop row" data-over={over || undefined}>
         <Button
           icon="paste"
           aria-expanded={pasting}
@@ -237,7 +285,7 @@ function OtherWays({ busy, onRead, onError }: OtherWaysProps) {
         <Button icon="upload" busy={busy} onClick={() => input.current?.click()}>
           Choose files
         </Button>
-        <span className="small quiet">or drop them here</span>
+        <span className="small quiet">or drop them on this page</span>
         <input
           ref={input}
           type="file"

@@ -60,10 +60,14 @@ export function readStored(
   }
 }
 
-/** Everything the file says about a Note. Two that agree in all of it are the same Note. */
-const exactOf = (read: ReadNote) =>
+/**
+ * Everything the file says about a Note. Two that agree in all of it are the same Note. A few words such as “Loved it.”
+ * with no work say too little, so they are the same only in the same file.
+ */
+const exactOf = (read: ReadNote, file: string | null) =>
   hash(
     JSON.stringify([
+      !read.work && read.text.length < LONG_ENOUGH && !read.url ? file : null,
       read.kind,
       read.text,
       read.commentary,
@@ -93,13 +97,21 @@ export interface Prints {
 
 /** Fingerprints of each Note of a file. A place counts only when nothing else in the file shares it. */
 export function printsOf(file: Pick<StoredFile, "name" | "origin">, notes: ReadNote[]): Prints[] {
-  const keys = notes.map(({ heading, kind }) => JSON.stringify([plain(file.name), plain(heading), kind]));
+  const name = plain(file.name);
+  // Thousands of Notes can stand below one long heading, so keep a short key and work it out once.
+  const headings = new Map<string, string>();
+  const placeOf = ({ heading, kind }: ReadNote) => {
+    let known = headings.get(heading);
+    if (known === undefined) headings.set(heading, (known = hash(plain(heading))));
+    return hash(JSON.stringify([name, known, kind]));
+  };
+  const keys = notes.map(placeOf);
   const times = new Map<string, number>();
   for (const key of keys) times.set(key, (times.get(key) ?? 0) + 1);
   return notes.map((read, index) => ({
-    exact: exactOf(read),
+    exact: exactOf(read, file.origin === "pasted" ? null : name),
     words: wordsOf(read.text, file.origin === "pasted" ? null : keys[index]!),
-    place: file.origin !== "pasted" && times.get(keys[index]!) === 1 ? hash(keys[index]!) : null,
+    place: file.origin !== "pasted" && times.get(keys[index]!) === 1 ? keys[index]! : null,
   }));
 }
 

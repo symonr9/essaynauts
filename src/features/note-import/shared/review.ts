@@ -132,6 +132,8 @@ export interface Outcome {
   added: number;
   out: number;
   already: number;
+  /** Of those left out, how many looked like newer versions of Notes that are here. */
+  newer: number;
   unanswered: number;
   unreadable: number;
   worksAdded: number;
@@ -149,6 +151,8 @@ export interface Review {
   /** Names the change that can be undone. */
   undo: string | null;
   counts: Record<Filter, number>;
+  /** Notes left out because they look like newer versions of ones that are here. */
+  newer: number;
   added: number;
   files: number;
   unreadable: number;

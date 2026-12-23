@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { PageHeader } from "@/features/help/client/page-header";
 import { kindLabel } from "@/features/notes/shared/notes";
@@ -28,7 +28,7 @@ import {
 import { BulkBar, kindIcon } from "./bulk-bar";
 import { NoteEditor } from "./note-editor";
 import { Questions } from "./questions";
-import { type Actions, useReview } from "./use-review";
+import { type Actions, unsavedIn, useReview } from "./use-review";
 
 interface ReviewPageProps {
   review: Review;
@@ -46,6 +46,8 @@ export function ReviewPage({ review, onChange }: ReviewPageProps) {
     group: "file",
   });
   const heading = useRef<HTMLHeadingElement>(null);
+  /** The Note to focus once the list shows it again. */
+  const nextRef = useRef<{ position: number; control: string } | null>(null);
   useEffect(() => heading.current?.focus(), []);
   const total = counts.ready + counts.choice + counts.out + counts.already;
   const files = `${review.files.toLocaleString("en")} ${review.files === 1 ? "file" : "files"}`;
@@ -66,23 +68,18 @@ export function ReviewPage({ review, onChange }: ReviewPageProps) {
         <Applying actions={actions} />
       ) : editing !== null ? (
         <NoteEditor
-          key={editing}
+          key={`${editing} ${review.headings} ${review.quotes}`}
           actions={actions}
           position={editing}
           query={queryOf(view)}
           onMove={setEditing}
           onClose={() => {
-            const row = editing;
+            nextRef.current = { position: editing, control: ".import-open" };
             setEditing(null);
-            rescueFocus(
-              () =>
-                document.querySelector<HTMLElement>(`[data-row="${row}"] .import-open`) ?? heading.current,
-              120,
-            );
           }}
         />
       ) : (
-        <Preview actions={actions} view={view} setView={setView} onOpen={setEditing} />
+        <Preview actions={actions} view={view} setView={setView} onOpen={setEditing} focusRef={nextRef} />
       )}
     </>
   );
@@ -100,14 +97,16 @@ interface PreviewProps {
   view: View;
   setView: (view: View) => void;
   onOpen: (position: number) => void;
+  focusRef: RefObject<{ position: number; control: string } | null>;
 }
 
-function Preview({ actions, view, setView, onOpen }: PreviewProps) {
+function Preview({ actions, view, setView, onOpen, focusRef }: PreviewProps) {
   const { review, busy, error, done, say, send, fail } = actions;
   const { counts } = review;
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [keeps, setKeeps] = useState(false);
   const [search, setSearch] = useState(view.q);
-  const [asking, setAsking] = useState<"import" | "cancel" | null>(null);
+  const [asking, setAsking] = useState<"import" | "cancel" | "unsaved" | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const show = (next: Partial<View>) => {
     setSelected(new Set());
@@ -126,13 +125,58 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
       await fail(reason);
     }
   };
+  // Places can mean other Notes after a change. Only a bulk change that leaves its Notes in the list keeps them.
+  const [chosenIn, setChosenIn] = useState(review.generation);
+  if (chosenIn !== review.generation) {
+    setChosenIn(review.generation);
+    if (!keeps) setSelected(new Set());
+    setKeeps(false);
+  }
+  /** After the rows of the newest version arrived, give focus to the Note that took the place of the last one. */
+  const settle = useCallback(() => {
+    const wanted = focusRef.current;
+    focusRef.current = null;
+    if (!wanted) return;
+    rescueFocus(() => {
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+      const row = rows.find((one) => Number(one.dataset.row) >= wanted.position) ?? rows.at(-1);
+      return row?.querySelector<HTMLElement>(wanted.control) ?? list.current;
+    });
+  }, [focusRef]);
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Import was pressed far below, and this says why nothing was added.
+    if (review.recheck) notice.current?.focus();
+  }, [review.recheck, review.generation]);
+  const unsaved = unsavedIn(review);
   const start = () => void apply(actions);
   const [total, setTotal] = useState(counts[view.filter]);
   return (
     <>
-      {review.recheck && (
+      <div ref={notice} tabIndex={-1} className="focus-target" hidden={!review.recheck}>
+        {review.recheck && (
+          <Message tone="warn">
+            Your library changed while this was open. Look at the works below again, then import.
+          </Message>
+        )}
+      </div>
+      {unsaved.length > 0 && (
         <Message tone="warn">
-          Your library changed while this was open. Look at the works below again, then import.
+          <p>What you typed in {countNotes(unsaved.length)} is not saved yet.</p>
+          <div>
+            <Button onClick={() => onOpen(unsaved[0]!)}>Open it</Button>
+          </div>
+        </Message>
+      )}
+      {review.newer > 0 && view.filter !== "out" && (
+        <Message>
+          <p>
+            {countNotes(review.newer)} {review.newer === 1 ? "looks" : "look"} like a newer version of one you
+            have, so {review.newer === 1 ? "it is" : "they are"} left out.
+          </p>
+          <div>
+            <Button onClick={() => show({ filter: "out" })}>See left out</Button>
+          </div>
         </Message>
       )}
       <Questions actions={actions} />
@@ -141,9 +185,9 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
         label="Notes in this import"
         value={view.filter}
         onChange={(filter) => show({ filter })}
-        options={FILTERS.filter(({ value }) => value !== "already" || counts.already > 0).map(
-          ({ value, label }) => ({ value, label: `${label} ${counts[value].toLocaleString("en")}` }),
-        )}
+        options={FILTERS.filter(
+          ({ value }) => value !== "already" || counts.already > 0 || view.filter === "already",
+        ).map(({ value, label }) => ({ value, label: `${label} ${counts[value].toLocaleString("en")}` }))}
       >
         <search className="import-tools">
           <form
@@ -185,13 +229,19 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
             onAll={() => void select(null)}
             onClear={() => {
               setSelected(new Set());
-              rescueFocus(() => list.current?.querySelector<HTMLElement>("input"));
+              rescueFocus(() => list.current?.querySelector<HTMLElement>("[data-row] input"));
             }}
-            onChanged={(left) => {
-              if (!left) return;
-              setSelected(new Set());
-              // The Notes that had focus may be gone. Go on with the first one that is left.
-              rescueFocus(() => list.current?.querySelector<HTMLElement>("input") ?? list.current, 120);
+            onChange={(left) => {
+              setKeeps(!left);
+              const shown = [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])];
+              const last = shown.filter((row) => selected.has(Number(row.dataset.row))).at(-1);
+              if (left && last) {
+                focusRef.current = { position: Number(last.dataset.row) + 1, control: "input" };
+              }
+            }}
+            onFailed={() => {
+              setKeeps(false);
+              focusRef.current = null;
             }}
           />
         )}
@@ -205,6 +255,7 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
             onGroup={(key) => void select(key)}
             onOpen={onOpen}
             onTotal={setTotal}
+            onFresh={settle}
           />
         </div>
       </Tabs>
@@ -219,11 +270,10 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
               busy={busy}
               title={`Undo ${review.undo}`}
               onClick={() => {
-                const what = review.undo;
-                void send("undo", {}, `Undid ${what}.`).then(() => {
-                  setSelected(new Set());
-                  rescueFocus(() => list.current, 60);
-                });
+                setKeeps(false);
+                void send("undo", {}, "The last change is undone.").then(() =>
+                  rescueFocus(() => list.current, 60),
+                );
               }}
             >
               Undo last change
@@ -239,7 +289,8 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
               aria-disabled={counts.ready === 0}
               onClick={() => {
                 say(null);
-                if (counts.choice) setAsking("import");
+                if (unsaved.length) setAsking("unsaved");
+                else if (counts.choice) setAsking("import");
                 else start();
               }}
             >
@@ -258,8 +309,22 @@ function Preview({ actions, view, setView, onOpen }: PreviewProps) {
         onConfirm={start}
       >
         <p>
-          {counts.choice === 1 ? "It is" : "They are"} left out this time. Import the same files again later
-          to answer.
+          {counts.choice === 1 ? "It is" : "They are"} left out this time. Import the same text again later to
+          answer.
+        </p>
+      </Confirm>
+      <Confirm
+        title="Some changes are not saved"
+        open={asking === "unsaved"}
+        action="Open it"
+        tone="primary"
+        cancel="Go back"
+        onClose={() => setAsking(null)}
+        onConfirm={() => onOpen(unsaved[0]!)}
+      >
+        <p>
+          You typed something in {countNotes(unsaved.length)} and did not save it. Save or discard it, then
+          import.
         </p>
       </Confirm>
       <Confirm
@@ -325,22 +390,40 @@ function Applying({ actions }: { actions: Actions }) {
     };
   }, [paused, state, id, generation]);
   const total = review.added + review.counts.ready;
+  const [asking, setAsking] = useState(false);
+  const tenths = Math.floor((review.added / Math.max(total, 1)) * 10);
   return (
     <section className="panel stack" aria-labelledby="import-progress">
       <h2 id="import-progress" ref={heading} tabIndex={-1}>
         Adding your Notes
       </h2>
+      <p role="status" className="visually-hidden">
+        {tenths > 0 && `${tenths * 10}% added`}
+      </p>
       <progress max={total} value={review.added} aria-label="Added so far" />
       <p>
         {review.added.toLocaleString("en")} of {countNotes(total)}
       </p>
-      {error && <Message tone="bad">{error}</Message>}
+      {error && paused && <Message tone="bad">{error}</Message>}
       <div className="row">
         <Button kind={paused ? "primary" : undefined} onClick={() => setPaused(!paused)}>
           {paused ? "Continue" : "Pause"}
         </Button>
-        {paused && <Button onClick={() => void end(actions)}>Stop and keep what was added</Button>}
+        {paused && <Button onClick={() => setAsking(true)}>Stop and keep what was added</Button>}
       </div>
+      <Confirm
+        title="Stop this import?"
+        open={asking}
+        action="Stop"
+        cancel="Go back"
+        onClose={() => setAsking(false)}
+        onConfirm={() => void end(actions)}
+      >
+        <p>
+          {countNotes(review.added)} {review.added === 1 ? "stays" : "stay"} in Essaynauts. The other{" "}
+          {countNotes(review.counts.ready)} and your changes to them are lost.
+        </p>
+      </Confirm>
     </section>
   );
 }
@@ -359,8 +442,13 @@ function HowRead({ actions }: { actions: Actions }) {
   }, [review.headings, review.quotes, reload]);
   const files = resource.data?.files ?? [];
   const unreadable = files.filter(({ problem }) => problem);
+  const unsaved = unsavedIn(review).length;
   const change = async (next: { headings?: boolean; quotes?: boolean }, reset = false) => {
     const { headings, quotes } = review;
+    if (unsaved && !reset) {
+      const message = `What you typed in ${countNotes(unsaved)} is not saved and would be lost.`;
+      return setAsking({ message, again: () => void change(next, true) });
+    }
     try {
       await send("settings", { headings, quotes, ...next, reset }, "The files were read again.");
     } catch (reason) {
@@ -369,7 +457,7 @@ function HowRead({ actions }: { actions: Actions }) {
   };
   return (
     <>
-      <details className="import-read">
+      <details className="import-read" open={review.unreadable > 0 || undefined}>
         <summary>
           How this was read
           {unreadable.length > 0 && (
@@ -446,6 +534,8 @@ interface RowsProps {
   onGroup: (key: string) => void;
   onOpen: (position: number) => void;
   onTotal: (total: number) => void;
+  /** The rows are those of the newest version. */
+  onFresh: () => void;
 }
 
 const EMPTY: Record<Filter, string> = {
@@ -455,7 +545,7 @@ const EMPTY: Record<Filter, string> = {
   already: "Nothing here was imported before.",
 };
 
-function Rows({ review, query, view, selected, onSelect, onGroup, onOpen, onTotal }: RowsProps) {
+function Rows({ review, query, view, selected, onSelect, onGroup, onOpen, onTotal, onFresh }: RowsProps) {
   /** Where a range starts when Shift is held. */
   const anchor = useRef<number | null>(null);
   return (
@@ -477,7 +567,13 @@ function Rows({ review, query, view, selected, onSelect, onGroup, onOpen, onTota
         const labels = new Map(page.groups.map((group) => [group.key, group]));
         return (
           <>
-            <Follow generation={review.generation} total={page.total} reload={reload} onTotal={onTotal} />
+            <Follow
+              generation={review.generation}
+              total={page.total}
+              reload={reload}
+              onTotal={onTotal}
+              onFresh={onFresh}
+            />
             {page.rows.length === 0 && (
               <p className="empty quiet">{view.q ? "No Notes match that." : EMPTY[view.filter]}</p>
             )}
@@ -532,19 +628,21 @@ interface FollowProps {
   total: number;
   reload: () => Promise<void>;
   onTotal: (total: number) => void;
+  onFresh: () => void;
 }
 
 /** Changes reach rows on this page, so read them again after each one. */
-function Follow({ generation, total, reload, onTotal }: FollowProps) {
+function Follow({ generation, total, reload, onTotal, onFresh }: FollowProps) {
   const seen = useRef(generation);
   const latest = useRef(reload);
   useEffect(() => {
     latest.current = reload;
   }, [reload]);
   useEffect(() => {
-    if (generation !== seen.current) void latest.current();
+    if (generation === seen.current) return onFresh();
     seen.current = generation;
-  }, [generation]);
+    void latest.current().then(onFresh);
+  }, [generation, onFresh]);
   useEffect(() => onTotal(total), [total, onTotal]);
   return null;
 }

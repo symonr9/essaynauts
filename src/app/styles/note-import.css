@@ -279,6 +279,15 @@
       inset-block-end: 0;
       z-index: 10;
     }
+    /* What can be done stays in reach of the Notes it is done to. */
+    .import-bulk[data-on] {
+      position: sticky;
+      inset-block-start: var(--page-top-size, 0px);
+      z-index: 10;
+    }
+    html:has(.import-foot) {
+      scroll-padding-block: calc(var(--page-top-size, 12rem) + 5rem) 6rem;
+    }
   }
   @media (max-width: 62rem) {
     .import-rows > li {

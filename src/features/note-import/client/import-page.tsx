@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Loaded } from "@/ui/loaded";
@@ -27,13 +27,27 @@ export function NoteImportPage() {
 function Import({ initial, onContinue }: { initial: Current; onContinue: () => void }) {
   const [review, setReview] = useState(initial.current);
   const [last, setLast] = useState(initial.last);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const isChoosing = !review || review.state === "cancelled" || review.state === "expired";
+  const wasChoosing = useRef(isChoosing);
+  useEffect(() => {
+    // The button that led back here is gone.
+    if (isChoosing && !wasChoosing.current) heading.current?.focus();
+    wasChoosing.current = isChoosing;
+  }, [isChoosing]);
   if (review?.state === "preview" || review?.state === "applying") {
     return <ReviewPage key={review.id} review={review} onChange={setReview} />;
   }
   const isEnded = review?.state === "applied" || review?.state === "undone";
   return (
     <>
-      <PageHeader title="Import notes" icon={iconFor("/notes")} help="notes" back="/notes" />
+      <PageHeader
+        title="Import notes"
+        icon={iconFor("/notes")}
+        help="notes"
+        back="/notes"
+        headingRef={heading}
+      />
       {isEnded ? (
         <Result
           review={review}

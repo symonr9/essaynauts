@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, messageOf } from "@/ui/api";
+import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import type { Review } from "../shared/review";
 
 export interface Refusal {
@@ -8,6 +9,27 @@ export interface Refusal {
   others: number;
   examples: { position: number; title: string; reason: string }[];
   again: () => void;
+}
+
+/**
+ * Where the text typed for one Note is kept. The settings are part of it, because reading the files another way gives
+ * Notes other places.
+ */
+export const draftKey = ({ id, headings, quotes }: Review, position: number | "") =>
+  `note-import:${id}:${Number(headings)}${Number(quotes)}:${position}`;
+/** Places of the Notes with text that is not saved. */
+export const unsavedIn = (review: Review) =>
+  draftsUnder(draftKey(review, ""))
+    .map(Number)
+    .sort((a, b) => a - b);
+
+/** Let go of text that no Note of this import can show any more. */
+function forgetLost(next: Review) {
+  const start = `note-import:${next.id}:`;
+  const isOpen = next.state === "preview" || next.state === "applying";
+  for (const rest of draftsUnder(start)) {
+    if (!isOpen || !`${start}${rest}`.startsWith(draftKey(next, ""))) forgetDraft(`${start}${rest}`);
+  }
 }
 
 export interface Actions {
@@ -36,6 +58,7 @@ export function useReview(review: Review, onChange: (review: Review) => void): A
   const accept = useCallback(
     (next: Review) => {
       latest.current = next;
+      forgetLost(next);
       onChange(next);
     },
     [onChange],

@@ -6,13 +6,14 @@ import { cleanTag } from "@/features/library/shared/library";
 import { wordsFor } from "@/features/library/shared/media";
 import { KINDS, type NoteKind } from "@/features/notes/shared/notes";
 import { api, messageOf } from "@/ui/api";
-import { Button, Field, Message } from "@/ui/controls";
+import { Button, Confirm, Field, Message } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
-import { useDraft } from "@/ui/use-draft";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { forgetDraft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import type { Draft, RowDetail, WorkView } from "../shared/review";
 import { workName } from "../shared/review";
-import type { Actions } from "./use-review";
+import { type Actions, draftKey } from "./use-review";
 
 interface EditorProps {
   actions: Actions;
@@ -34,9 +35,23 @@ export function NoteEditor(props: EditorProps) {
     seen.current = generation;
   }, [generation, reload]);
   return (
-    <Loaded resource={resource} what="the Note">
-      {(row) => <Editor {...props} row={row} />}
-    </Loaded>
+    <>
+      <Loaded resource={resource} what="the Note">
+        {(row) => <Editor {...props} row={row} />}
+      </Loaded>
+      {resource.error && !resource.data && (
+        <div>
+          <Button
+            onClick={() => {
+              forgetDraft(draftKey(actions.review, position));
+              props.onClose();
+            }}
+          >
+            Back to the list
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -52,9 +67,14 @@ const labelOf = ({ book, ref }: WorkView) => (book ? bookLabel(book) : workName(
 
 function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row: RowDetail }) {
   const { review, send, busy, error } = actions;
-  const draft = useDraft<Values>(`note-import:${review.id}:${position}`, valuesOf(row.draft));
-  const { value, set } = draft;
-  const [works, setWorks] = useState(() => new Map(row.works.map((work) => [work.id, work])));
+  const draft = useDraft<Values>(draftKey(review, position), valuesOf(row.draft));
+  const { value } = draft;
+  // Nothing typed during a save can be lost, because the form takes no changes until it ends.
+  const set: typeof draft.set = (change) => !busy && draft.set(change);
+  const [picked, setPicked] = useState<WorkView[]>([]);
+  const works = new Map([...picked, ...row.works].map((work) => [work.id, work]));
+  /** What to do once the reader agrees to lose what they typed. */
+  const [losing, setLosing] = useState<{ next: () => void } | null>(null);
   const [picking, setPicking] = useState<"work" | "also" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -70,7 +90,11 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
     if (!form.current!.reportValidity()) return false;
     const sent: Draft = {
       ...value,
-      tags: value.tags.split(",").map(cleanTag).filter(Boolean),
+      // A tag can hold a comma, so only a list that was typed here is split.
+      tags:
+        value.tags === row.draft.tags.join(", ")
+          ? row.draft.tags
+          : value.tags.split(",").map(cleanTag).filter(Boolean),
       url: value.url.trim() || null,
       date: value.date || null,
     };
@@ -93,7 +117,7 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
       const found = await Promise.all(
         books.map(({ id }) => api<WorkView>("POST", `/note-imports/${review.id}/books/${id}`, {})),
       );
-      setWorks((before) => new Map([...before, ...found.map((one) => [one.id, one] as const)]));
+      setPicked((before) => [...before, ...found]);
       const ids = found.map(({ id }) => id);
       set(
         picking === "work"
@@ -152,6 +176,14 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
             </Button>
           </div>
         </div>
+        {draft.restored && (
+          <Message>This is what you typed earlier in this tab. It is not saved yet.</Message>
+        )}
+        {draft.outdated && (
+          <Message tone="warn">
+            Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
+          </Message>
+        )}
         {row.reason && <Message tone="warn">{row.reason}</Message>}
         <Field label="Kind">
           {(control) => (
@@ -226,7 +258,17 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
             <Button icon="library" onClick={() => setPicking("work")}>
               {work ? "Change work" : "Choose from your library"}
             </Button>
-            {work && <Button onClick={() => set({ work: null })}>No work</Button>}
+            {work && (
+              <Button
+                onClick={(event) => {
+                  const buttons = event.currentTarget.parentElement;
+                  set({ work: null });
+                  rescueFocus(() => buttons?.querySelector("button"));
+                }}
+              >
+                No work
+              </Button>
+            )}
           </div>
         </fieldset>
         <fieldset className="stack-tight">
@@ -244,7 +286,11 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
                       kind="quiet"
                       icon="close"
                       iconOnly={`Remove ${label}`}
-                      onClick={() => set({ also: value.also.filter((other) => other !== id) })}
+                      onClick={(event) => {
+                        const all = event.currentTarget.closest("fieldset");
+                        set({ also: value.also.filter((other) => other !== id) });
+                        rescueFocus(() => all?.querySelector("button"));
+                      }}
                     />
                   </li>
                 );
@@ -299,11 +345,15 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
           </Button>
           <Button
             onClick={() => {
-              draft.clear();
-              onClose();
+              const next = () => {
+                draft.clear();
+                onClose();
+              };
+              if (draft.dirty) setLosing({ next });
+              else next();
             }}
           >
-            {draft.dirty ? "Discard changes" : "Back to the list"}
+            Back to the list
           </Button>
           <Button
             icon={isOut ? "restore" : "never"}
@@ -321,7 +371,14 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
             {isOut ? "Put back" : "Leave out"}
           </Button>
           {row.edited && (
-            <Button busy={busy} onClick={() => void change({ set: "reset" }, "The Note started over.")}>
+            <Button
+              busy={busy}
+              onClick={() => {
+                const next = () => void change({ set: "reset" }, "The Note started over.");
+                if (draft.dirty) setLosing({ next });
+                else next();
+              }}
+            >
               Start over
             </Button>
           )}
@@ -337,6 +394,16 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
           {row.original}
         </pre>
       </section>
+      <Confirm
+        title="Discard what you typed?"
+        open={losing !== null}
+        action="Discard"
+        cancel="Keep editing"
+        onClose={() => setLosing(null)}
+        onConfirm={() => losing?.next()}
+      >
+        <p>Your last changes to this Note are not saved. This cannot be undone.</p>
+      </Confirm>
       <BookPicker
         title={picking === "also" ? "What else is this Note about?" : "Which work is this Note from?"}
         open={picking !== null}

@@ -49,6 +49,8 @@ const PASSED_ON =
   /^(?:PATH|HOME|USER|USERNAME|LOGNAME|USERPROFILE|HOMEDRIVE|HOMEPATH|SystemRoot|SystemDrive|windir|ComSpec|TEMP|TMP|TMPDIR|APPDATA|LOCALAPPDATA|ProgramData|ProgramFiles|LANG|LC_[A-Z]+|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_[A-Z_]+|DESKTOP_SESSION|DBUS_SESSION_BUS_ADDRESS)$/i;
 
 const MAX_DEPTH = 4;
+/** Notes looked at in all. Each one keeps a fingerprint in memory. */
+const MAX_NOTES = 5 * LIMITS.notes;
 /** Entries looked at in all, so a huge folder dropped here cannot hold up the app. */
 const MAX_ENTRIES = 20_000;
 
@@ -70,6 +72,7 @@ function lookThrough(folder: string, settings: ReadSettings): Found[] {
   let files = 0;
   let isFull = false;
   let budget: number = LIMITS.bytes;
+  let room = MAX_NOTES;
   const skip = (name: string, reason: string) => void found.push({ name, target: "", seen: null, reason });
   const walk = (directory: string, prefix: string, depth: number) => {
     const items: fs.Dirent[] = [];
@@ -105,10 +108,11 @@ function lookThrough(folder: string, settings: ReadSettings): Found[] {
         skip(name, `Only ${FILE_KINDS.join(", ")} files can be read for now.`);
       } else if (++files > LIMITS.files) isFull = true;
       else {
-        const looked = lookAt(folder, target, name, settings, budget);
+        const looked = lookAt(folder, target, name, settings, { budget, room });
         if (typeof looked === "string") skip(name, looked);
         else {
           budget -= looked.read;
+          room -= looked.seen.notes;
           found.push({ name, target, seen: looked.seen, reason: looked.seen.reason });
         }
       }
@@ -166,23 +170,29 @@ interface Seen {
 }
 /** What each file held, until it changes, so looking again does not read it all again. */
 const seen = new Map<string, Seen>();
-const MAX_SEEN = 4_000;
+/** Files, or groups of ten Notes, whichever is more. */
+const MAX_SEEN = 10_000;
+let seenSize = 0;
+const sizeOf = ({ notes }: Seen) => 1 + Math.floor(notes / 10);
+const CROWDED = "There are too many Notes here to look at all of them. Move some files elsewhere.";
 
 function lookAt(
   folder: string,
   target: string,
   name: string,
   settings: ReadSettings,
-  budget: number,
+  { budget, room }: { budget: number; room: number },
 ): { seen: Seen; read: number } | string {
   return openInside(folder, target, (opened) => {
     const key = JSON.stringify([opened.stamp, name, settings.headings, settings.quotes]);
     const known = seen.get(key);
-    if (known) return { seen: known, read: 0 };
+    if (known) return known.notes > room ? CROWDED : { seen: known, read: 0 };
+    if (room <= 0) return CROWDED;
     if (opened.size > LIMITS.bytes) return "It is larger than 50 MB.";
     if (opened.size > budget) return "There is a lot to read here. Choose Check again to go on.";
     const file = openFile({ name, origin: "folder", bytes: readAllOf(opened) });
-    const { problem, reading } = readStored(file, settings);
+    const { problem, reading } = readStored(file, settings, Math.min(room, LIMITS.notes));
+    if (problem === "many" && room < LIMITS.notes) return CROWDED;
     const next: Seen = {
       digest: file.digest,
       size: opened.size,
@@ -190,8 +200,12 @@ function lookAt(
       prints: reading ? printsOf(file, reading.notes) : [],
       reason: problem && describeProblem(problem),
     };
-    if (seen.size >= MAX_SEEN) seen.clear();
+    if (seenSize + sizeOf(next) > MAX_SEEN) {
+      seen.clear();
+      seenSize = 0;
+    }
     seen.set(key, next);
+    seenSize += sizeOf(next);
     return { seen: next, read: opened.size };
   });
 }

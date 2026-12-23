@@ -214,7 +214,8 @@ export function readOpen(lines: string[], at: number, knownOnly = false): Group 
     const last = entries.at(-1)!;
     // An empty field at the end of a filled-in template says nothing.
     const isBlank = last.id && last.isOpen && kept > 0 && !lines[index + 1]?.trim();
-    if (isBlank || isUsable(last)) {
+    // The end of a list is enough, because each item before it was looked at already.
+    if (isBlank || isUsable({ ...last, values: last.values.slice(-2) })) {
       kept = entries.length;
       next = index + 1;
     } else if (!kept && !(last.id && last.isOpen)) break;
@@ -310,7 +311,17 @@ export function applyFields(before: Context, entries: Entry[], problems: string[
       next.url = value;
     }
   };
+  let isFull = false;
+  const addAlso = (refs: WorkRef[], fromNone = false) => {
+    const known = fromNone ? [] : next.also;
+    if (known.length + refs.length > MAX_ALSO && !isFull) {
+      problems.push(`Only the first ${MAX_ALSO} related works are used.`);
+      isFull = true;
+    }
+    next.also = [...known, ...refs.slice(0, MAX_ALSO - known.length)];
+  };
   let isWorkSet = false;
+  let hasManyTags = false;
   let isAlsoSet = false;
   for (const entry of works) {
     const [name, ...others] = entry.values as [string, ...string[]];
@@ -331,7 +342,7 @@ export function applyFields(before: Context, entries: Entry[], problems: string[
       next.also = [];
       isWorkSet = true;
     }
-    next.also = [...next.also, ...refs];
+    addAlso(refs);
   }
   // A chapter comes before its page, whichever order the file has them in.
   const rest = usable.filter(({ id }) => id !== "work");
@@ -365,7 +376,7 @@ export function applyFields(before: Context, entries: Entry[], problems: string[
           .map((name) => ({ ...NO_WORK, name }));
         if (refs.length < entry.values.length) refuse(entry, "is too long.");
         // The closest list wins, and one place can fill it with several lines.
-        next.also = isAlsoSet || isWorkSet ? [...next.also, ...refs] : refs;
+        addAlso(refs, !isAlsoSet && !isWorkSet);
         isAlsoSet = true;
         break;
       }
@@ -377,16 +388,19 @@ export function applyFields(before: Context, entries: Entry[], problems: string[
         break;
       }
       case "tags": {
-        const names = (entry.isList ? entry.values : splitCommas(value)).map((name) =>
-          cleanTag(name.replace(/^#/, "")),
-        );
         const known = new Set(next.tags.map((name) => name.toLowerCase()));
         const added: string[] = [];
-        for (const name of names) {
+        for (const written of entry.isList ? entry.values : splitCommas(value)) {
+          const name = cleanTag(written.replace(/^#/, ""));
           if (!name || known.has(name.toLowerCase())) continue;
           if (name.length > MAX_TAG) {
             problems.push(`The tag ${name} is longer than ${MAX_TAG} characters.`);
             continue;
+          }
+          if (known.size >= MAX_NOTE_TAGS) {
+            if (!hasManyTags) problems.push(`Only the first ${MAX_NOTE_TAGS} tags are used.`);
+            hasManyTags = true;
+            break;
           }
           known.add(name.toLowerCase());
           added.push(name);
@@ -414,14 +428,6 @@ export function applyFields(before: Context, entries: Entry[], problems: string[
         next.title = entry.values.join(", ");
         break;
     }
-  }
-  if (next.also.length > MAX_ALSO) {
-    problems.push(`Only the first ${MAX_ALSO} related works are used.`);
-    next.also = next.also.slice(0, MAX_ALSO);
-  }
-  if (next.tags.length > MAX_NOTE_TAGS) {
-    problems.push(`Only the first ${MAX_NOTE_TAGS} tags are used.`);
-    next.tags = next.tags.slice(0, MAX_NOTE_TAGS);
   }
   return next;
 }

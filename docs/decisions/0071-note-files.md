@@ -41,7 +41,7 @@ New boundary: files written by other apps, or by other people, reach the local s
 | ID | Type | Threat | Score | Control | Check |
 | --- | --- | --- | ---: | --- | --- |
 | NF-T1 | Denial of service | A small ZIP or Word file unpacks to a huge size, or nests deeply, and freezes the app | 33 | Count bytes while unpacking and trust no declared size. Limit files, Notes and nesting. Refuse a ZIP in a ZIP. | NF-11 |
-| NF-T13 | Denial of service | A crafted text file makes the reader’s patterns slow, or holds millions of tiny Notes or works | 28 | Patterns that take time in step with the length, and limits on lines, Notes and works checked while reading | NF-01 |
+| NF-T13 | Denial of service | A crafted text file makes the reader’s patterns slow, or holds millions of tiny Notes or works | 28 | Patterns that take time in step with the length, limits on lines, Notes and works checked while reading, and a limit on all Notes in the folder | NF-01 |
 | NF-T2 | Tampering | A note lands on the wrong work without anyone noticing | 30 | Exact matches only, a mark on title-only matches, a preview and undo | NF-03, NF-05 |
 | NF-T3 | Elevation of privilege | A name in a ZIP such as `../library.db` writes outside the app | 27 | Read entries in memory. Never use their names as paths. | NF-11 |
 | NF-T4 | Tampering | A note carries markup or a script address | 25 | Store plain text or Markdown, accept only web addresses and keep the content security policy | NF-02, NF-10 |
@@ -50,7 +50,7 @@ New boundary: files written by other apps, or by other people, reach the local s
 | NF-T7 | Spoofing | A field tries to set an owner, an ID or another record | 20 | Accept only the listed fields. The server supplies the owner and IDs. | NF-02 |
 | NF-T8 | Information disclosure | Logs repeat file names or text | 18 | Use the existing log function, which has no field for text | NF-06 |
 | NF-T9 | Repudiation | Nobody can tell where many Notes came from | 14 | One audit row for each import with counts, and a link from each Note to its import | NF-06 |
-| NF-T10 | Denial of service | One bulk change over thousands of Notes blocks saving in another tab | 20 | One bounded request, a limit on rows and short write batches | NF-13 |
+| NF-T10 | Denial of service | One bulk change over thousands of Notes blocks saving in another tab | 20 | One bounded request, a limit on rows, and short write batches that also end after about 200 new works | NF-13 |
 | NF-T11 | Elevation of privilege | A request makes the server open another folder or start a program | 30 | Take no path or name from the request. Start one fixed program with one fixed folder and no command shell. Pass it only the environment it needs, without the server’s secret. | NF-15 |
 | NF-T12 | Information disclosure | A link in the folder leads to private files elsewhere | 22 | Open without following links, then check that the open file is an ordinary one inside the folder | NF-15 |
 | NF-T14 | Information disclosure | Text and file names of a finished import stay in the library file | 16 | Clear the text and names when an import ends, and end one that is left open too long | NF-06 |

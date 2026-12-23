@@ -86,14 +86,14 @@ Ways to select:
 Rules:
 
 1. A change applies to all the selected Notes or to none. If one cannot take it, say which and why, and offer to change the rest. A Note without an address cannot become a Link, for example.
-2. The selection stays after a change, so several can follow. It clears when the filter, search or grouping changes.
+2. The selection stays after a change that keeps its Notes in the list, so several can follow. It clears when the Notes leave the list, when the filter, search or grouping changes, and after any other change to the import.
 3. **Undo last change** reverses one step, whether it touched one Note or a thousand.
 4. A change made by hand wins over the settings in **How this was read**. If a new setting would split or join a Note the reader changed, ask first and name how many would be reset.
 5. **Work** answers the question for those Notes only. An answer at the top covers every Note that names that work, except ones set by hand.
 
 ## Leave and return
 
-Each change is stored as it is made. The reader can close the app and find the review where they left it, for as long as other imports are kept. **Notes** shows **Continue import** while one is open. Starting another asks before replacing it.
+Each change is stored as it is made. The reader can close the app and find the review where they left it, for as long as other imports are kept. **Notes** shows **Continue import** while one is open. Text typed for one Note and not saved is kept in the tab. The list points to it, and **Import** waits until it is saved or discarded. Starting another asks before replacing it.
 
 If the library changes in the meantime, for example when a chosen work is hidden, that Note asks again.
 

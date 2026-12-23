@@ -28,30 +28,42 @@ interface BulkBarProps {
   selected: Set<number>;
   onAll: () => void;
   onClear: () => void;
-  /** After Notes were changed. "Left" means that they may no longer be in this list. */
-  onChanged: (left: boolean) => void;
+  /** Before Notes are changed. "Left" means that they may no longer be in this list afterwards. */
+  onChange: (left: boolean) => void;
+  onFailed: () => void;
 }
 
 /** What can be done with the selected Notes. It never decides by itself what is imported. */
-export function BulkBar({ actions, filter, total, selected, onAll, onClear, onChanged }: BulkBarProps) {
+export function BulkBar({
+  actions,
+  filter,
+  total,
+  selected,
+  onAll,
+  onClear,
+  onChange,
+  onFailed,
+}: BulkBarProps) {
   const { send, busy } = actions;
   const [open, setOpen] = useState<"work" | "also" | "tags" | "place" | null>(null);
   const [refused, setRefused] = useState<Refusal | null>(null);
   const count = selected.size;
   const isOut = filter === "out" || filter === "already";
-  const change = async (next: Change, done: (count: string) => string, skip = false) => {
+  const change = async (next: Change, done: (count: string) => string, others?: number) => {
     const rows = [...selected];
+    onChange(filter === "choice" || ["out", "comment", "reset"].includes(next.set));
     try {
-      const names = countNotes(skip && refused ? refused.others : rows.length);
-      if (!(await send("change", { rows, change: next, skip }, done(names)))) return;
-      onChanged(filter === "choice" || ["out", "comment", "reset"].includes(next.set));
+      const names = countNotes(others ?? rows.length);
+      if (!(await send("change", { rows, change: next, skip: others !== undefined }, done(names))))
+        onFailed();
     } catch (reason) {
+      onFailed();
       const { message, details } = reason as ApiError;
       setRefused({
         message,
         others: details.others as number,
         examples: details.examples as Refusal["examples"],
-        again: () => void change(next, done, true),
+        again: () => void change(next, done, details.others as number),
       });
     }
   };

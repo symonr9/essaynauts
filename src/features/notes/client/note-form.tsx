@@ -309,7 +309,13 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         </p>
       </Confirm>
       <BookPicker
-        title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}
+        title={
+          picking === "source"
+            ? value.kind === "quote"
+              ? "Where is this Quote from?"
+              : "Where is this Note from?"
+            : "What is this about?"
+        }
         open={picking !== null}
         single={picking === "source"}
         picked={picking === "source" ? (value.source ? [value.source] : []) : value.books}
