@@ -9,6 +9,7 @@ import type { Review } from "../shared/review";
 import { Choose } from "./choose";
 import { Result } from "./result";
 import { ReviewPage } from "./review-page";
+import { forgetOthers } from "./use-review";
 
 interface Current {
   current: Review | null;
@@ -27,6 +28,8 @@ export function NoteImportPage() {
 function Import({ initial, onContinue }: { initial: Current; onContinue: () => void }) {
   const [review, setReview] = useState(initial.current);
   const [last, setLast] = useState(initial.last);
+  const openId = initial.current?.id;
+  useEffect(() => forgetOthers(openId), [openId]);
   const heading = useRef<HTMLHeadingElement>(null);
   const isChoosing = !review || review.state === "cancelled" || review.state === "expired";
   const wasChoosing = useRef(isChoosing);

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "880aec7a-1919-4020-a1d9-4e373363523d",
+  "id": "3f28bcba-44ea-426b-92d3-1ac3f9969962",
   "prevId": "2d971fb8-72f2-4bcc-a211-dacbd5b5193d",
   "tables": {
     "audit_event": {
@@ -2598,6 +2598,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "unfinished": {
+          "name": "unfinished",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "text": {
           "name": "text",

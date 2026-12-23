@@ -268,8 +268,10 @@ export function close(app: App, tx: Db, batch: Batch, state: "applied" | "cancel
     .run();
   tx.delete(noteImportWork).where(eq(noteImportWork.batchId, batch.id)).run();
   const files = eq(noteImportFile.batchId, batch.id);
-  tx.delete(noteImportFile)
-    .where(state === "applied" ? and(files, inArray(noteImportFile.position, unfinished)) : files)
+  if (state !== "applied") tx.delete(noteImportFile).where(files).run();
+  tx.update(noteImportFile)
+    .set({ unfinished: true })
+    .where(and(files, inArray(noteImportFile.position, unfinished)))
     .run();
   tx.update(noteImportFile).set({ name: "", text: null, remarks: null }).where(files).run();
   const next: Batch = {
@@ -381,12 +383,19 @@ function insertRows(tx: Db, batchId: string, rows: NewRow[], kept: Map<number, K
   }
 }
 
+/** Files of finished imports, the newest first. */
 const appliedFiles = (app: App, db: Db) =>
   db
-    .select({ digest: noteImportFile.digest, headings: noteImport.headings, quotes: noteImport.quotes })
+    .select({
+      digest: noteImportFile.digest,
+      unfinished: noteImportFile.unfinished,
+      state: noteImport.state,
+      headings: noteImport.headings,
+      quotes: noteImport.quotes,
+    })
     .from(noteImportFile)
     .innerJoin(noteImport, eq(noteImport.id, noteImportFile.batchId))
-    .where(and(eq(noteImport.ownerId, app.ownerId), eq(noteImport.state, "applied")))
+    .where(and(eq(noteImport.ownerId, app.ownerId), inArray(noteImport.state, ["applied", "undone"])))
     .orderBy(desc(noteImport.createdAt), desc(noteImport.id));
 
 /** Files that an import finished with, whatever the reader decided about their Notes. */
@@ -394,6 +403,7 @@ export const importedDigests = (app: App, db: Db) =>
   new Set(
     appliedFiles(app, db)
       .all()
+      .filter(({ unfinished, state }) => !unfinished && state === "applied")
       .map(({ digest }) => digest),
   );
 

@@ -171,7 +171,7 @@ An import never edits or removes a Note.
 | `.docx` (stage 3), which Google Docs can download | Headings, paragraphs, bold, italic, lists, quotes, links and tables, converted to Markdown. Comments and deleted text are left out. |
 | `.zip` (stage 3) | The files above, including those in folders. A ZIP inside a ZIP is refused. |
 
-Pictures and attachments are left out of the first version. The summary names each file that had some. One import holds up to 50 MB, 2,000 files, 10,000 Notes and 2,000 different works. The proposed limit for unpacked ZIPs is 200 MB.
+Pictures and attachments are left out of the first version. In stage 3 the summary names each file that had some. One import holds up to 50 MB, 2,000 files, 10,000 Notes and 2,000 different works. The proposed limit for unpacked ZIPs is 200 MB.
 
 On 2026-12-23, in Jest on a cloud Linux container, 10,000 synthetic Notes took 1.7 seconds to read, 0.31 seconds for one change to all of them and 0.13 seconds for each batch of 50 added. These are single runs of small Notes, not a measurement of the installed app.
 

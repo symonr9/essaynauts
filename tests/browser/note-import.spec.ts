@@ -295,3 +295,34 @@ test("NF-04: replacing an import from another tab shows the new one", async ({ s
   await other.getByRole("button", { name: "Replace it" }).click();
   await expect(other.getByRole("button", { name: "Open: The second one." })).toBeVisible();
 });
+
+test("NF-13: losing unsaved text and losing saved edits are two questions", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await call(server, page, "POST", "/books", { title: "Emma", author: "Jane Austen" });
+  await paste(page, "# A\nOne.\n\n# B\nTwo.");
+  const text = page.getByLabel("Text", { exact: true });
+  await page.getByRole("button", { name: /^Open: A/ }).click();
+  await text.fill("Saved words.");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(text).toHaveValue(/Two\./);
+  await page.getByRole("button", { name: "Choose from your library" }).click();
+  await page.getByRole("dialog").getByText("Emma").click();
+  await expect(page.getByRole("button", { name: "Change work" })).toBeVisible();
+  await page.getByRole("link", { name: "Notes", exact: true }).first().click();
+  await page.getByRole("link", { name: "Continue import" }).click();
+
+  // The work that was chosen is still named.
+  await page.getByRole("button", { name: "Open it" }).click();
+  await expect(page.getByRole("group", { name: "Work", exact: true })).toContainText("Emma, Jane Austen");
+  await page.getByRole("link", { name: "Notes", exact: true }).first().click();
+  await page.getByRole("link", { name: "Continue import" }).click();
+
+  await page.getByText("How this was read").click();
+  await page.getByLabel("Each heading starts a Note").click();
+  await expect(page.getByRole("dialog")).toContainText("is not saved and would be lost");
+  await page.getByRole("button", { name: "Read again" }).click();
+  await expect(page.getByRole("dialog")).toContainText(/1 Note/);
+  await expect(page.getByRole("dialog")).not.toContainText("is not saved");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Open: Saved words." })).toBeVisible();
+});

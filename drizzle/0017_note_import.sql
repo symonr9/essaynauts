@@ -22,6 +22,7 @@ CREATE TABLE `note_import_file` (
 	`origin` text NOT NULL,
 	`digest` text NOT NULL,
 	`problem` text,
+	`unfinished` integer DEFAULT false NOT NULL,
 	`text` text,
 	`remarks` text,
 	PRIMARY KEY(`batch_id`, `position`),

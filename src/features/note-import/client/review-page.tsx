@@ -46,6 +46,7 @@ export function ReviewPage({ review, onChange }: ReviewPageProps) {
     group: "file",
   });
   const heading = useRef<HTMLHeadingElement>(null);
+  const triedRef = useRef(false);
   /** The Note to focus once the list shows it again. */
   const nextRef = useRef<{ position: number; control: string } | null>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -79,7 +80,14 @@ export function ReviewPage({ review, onChange }: ReviewPageProps) {
           }}
         />
       ) : (
-        <Preview actions={actions} view={view} setView={setView} onOpen={setEditing} focusRef={nextRef} />
+        <Preview
+          actions={actions}
+          view={view}
+          setView={setView}
+          onOpen={setEditing}
+          focusRef={nextRef}
+          triedRef={triedRef}
+        />
       )}
     </>
   );
@@ -98,9 +106,11 @@ interface PreviewProps {
   setView: (view: View) => void;
   onOpen: (position: number) => void;
   focusRef: RefObject<{ position: number; control: string } | null>;
+  /** Import was pressed, and what came of it was not shown yet. */
+  triedRef: RefObject<boolean>;
 }
 
-function Preview({ actions, view, setView, onOpen, focusRef }: PreviewProps) {
+function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: PreviewProps) {
   const { review, busy, error, done, say, send, fail } = actions;
   const { counts } = review;
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -146,10 +156,15 @@ function Preview({ actions, view, setView, onOpen, focusRef }: PreviewProps) {
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Import was pressed far below, and this says why nothing was added.
+    if (!triedRef.current) return;
+    triedRef.current = false;
     if (review.recheck) notice.current?.focus();
-  }, [review.recheck, review.generation]);
+  }, [review.recheck, review.generation, triedRef]);
   const unsaved = unsavedIn(review);
-  const start = () => void apply(actions);
+  const start = () => {
+    triedRef.current = true;
+    void apply(actions);
+  };
   const [total, setTotal] = useState(counts[view.filter]);
   return (
     <>
@@ -224,6 +239,7 @@ function Preview({ actions, view, setView, onOpen, focusRef }: PreviewProps) {
           <BulkBar
             actions={actions}
             filter={view.filter}
+            isSearched={view.q !== ""}
             total={total}
             selected={selected}
             onAll={() => void select(null)}
@@ -443,16 +459,17 @@ function HowRead({ actions }: { actions: Actions }) {
   const files = resource.data?.files ?? [];
   const unreadable = files.filter(({ problem }) => problem);
   const unsaved = unsavedIn(review).length;
-  const change = async (next: { headings?: boolean; quotes?: boolean }, reset = false) => {
+  const change = async (next: { headings?: boolean; quotes?: boolean }, agreed = false, reset = false) => {
     const { headings, quotes } = review;
-    if (unsaved && !reset) {
+    if (unsaved && !agreed) {
       const message = `What you typed in ${countNotes(unsaved)} is not saved and would be lost.`;
       return setAsking({ message, again: () => void change(next, true) });
     }
+    // Edits that were saved are another question, with their own count.
     try {
       await send("settings", { headings, quotes, ...next, reset }, "The files were read again.");
     } catch (reason) {
-      setAsking({ message: (reason as ApiError).message, again: () => void change(next, true) });
+      setAsking({ message: (reason as ApiError).message, again: () => void change(next, true, true) });
     }
   };
   return (

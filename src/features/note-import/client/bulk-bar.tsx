@@ -24,6 +24,8 @@ const namesOf = (text: string) => text.split(",").map(cleanTag).filter(Boolean);
 interface BulkBarProps {
   actions: Actions;
   filter: Filter;
+  /** A search is on, and tags are part of what it looks through. */
+  isSearched: boolean;
   total: number;
   selected: Set<number>;
   onAll: () => void;
@@ -43,6 +45,7 @@ export function BulkBar({
   onClear,
   onChange,
   onFailed,
+  isSearched,
 }: BulkBarProps) {
   const { send, busy } = actions;
   const [open, setOpen] = useState<"work" | "also" | "tags" | "place" | null>(null);
@@ -51,7 +54,11 @@ export function BulkBar({
   const isOut = filter === "out" || filter === "already";
   const change = async (next: Change, done: (count: string) => string, others?: number) => {
     const rows = [...selected];
-    onChange(filter === "choice" || ["out", "comment", "reset"].includes(next.set));
+    onChange(
+      filter === "choice" ||
+        ["out", "comment", "reset"].includes(next.set) ||
+        (isSearched && next.set === "tags"),
+    );
     try {
       const names = countNotes(others ?? rows.length);
       if (!(await send("change", { rows, change: next, skip: others !== undefined }, done(names))))

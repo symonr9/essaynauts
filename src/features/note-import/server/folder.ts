@@ -236,6 +236,8 @@ function inspect(app: App): Inspected {
     const { name, seen: held, reason } = one;
     if (!held || reason) return { name, state: "unreadable", notes: 0, fresh: 0, reason };
     const { notes, prints, digest } = held;
+    if (!notes)
+      return { name, state: "unreadable", notes, fresh: 0, reason: "It holds headings and no Notes." };
     const known = prints.filter(marks.has).length;
     if (imported.has(digest) || (known > 0 && known === prints.length)) {
       return { name, state: "imported", notes, fresh: 0, reason: null };

@@ -1,6 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
-import { isbnKey, plain, workKey } from "@/features/library/server/work-keys";
+import { isbnKey } from "@/features/library/server/work-keys";
 import type { Medium } from "@/features/library/shared/media";
 import { readSeries } from "@/features/worlds/shared/worlds";
 import type { Db } from "@/server/db/library";
@@ -28,8 +28,8 @@ const MAX_CANDIDATES = 8;
 
 /** "Dune (Dune, #1)" and "Dune" are one title. Goodreads writes the series into it. */
 const titleKeys = (title: string) => {
-  const whole = plain(title);
-  return readSeries(title) ? [whole, plain(title.slice(0, title.lastIndexOf("(")))] : [whole];
+  const whole = titleKey(title);
+  return readSeries(title) ? [whole, titleKey(title.slice(0, title.lastIndexOf("(")))] : [whole];
 };
 
 /** Everything needed to recognize a work, read once for a whole import. */
@@ -58,7 +58,7 @@ export class WorkIndex {
   }
 
   private titled(name: string, medium: Medium | null): Known[] {
-    return (this.titles.get(plain(name)) ?? []).filter((one) => !medium || one.medium === medium);
+    return (this.titles.get(titleKey(name)) ?? []).filter((one) => !medium || one.medium === medium);
   }
 
   /** Attach only what is certain. Anything else becomes a question with its candidates. */
@@ -99,8 +99,8 @@ export class WorkIndex {
       candidates: found.slice(0, MAX_CANDIDATES).map(({ id }) => id),
     });
     if (author) {
-      const key = plain(author);
-      const same = found.filter((one) => plain(one.author) === key);
+      const key = titleKey(author);
+      const same = found.filter((one) => titleKey(one.author) === key);
       if (!same.length) return ask();
       found = same;
     }
@@ -117,7 +117,7 @@ export class WorkIndex {
 
   /** Titles that are close to this one, to offer as choices. They are never attached. */
   near(ref: WorkRef): string[] {
-    const names = [ref.name, splitBy(ref.name)?.title ?? ""].map(plain).filter((name) => name.length > 3);
+    const names = [ref.name, splitBy(ref.name)?.title ?? ""].map(titleKey).filter((name) => name.length > 3);
     const found: { id: string; distance: number }[] = [];
     if (!names.length) return [];
     for (const [title, books] of this.titles) {
@@ -140,7 +140,7 @@ export class WorkIndex {
 
 /** The library may hold the subtitle that the file leaves out. */
 const isLonger = (known: Known, name: string) => {
-  const [title, start] = [plain(known.title), plain(name)];
+  const [title, start] = [titleKey(known.title), titleKey(name)];
   return title.startsWith(start) && !/^[\p{L}\p{N}]/u.test(title.slice(start.length));
 };
 
@@ -167,10 +167,27 @@ export function refKey(ref: WorkRef): string {
   let key = keys.get(ref);
   if (key === undefined) {
     const { medium, name, author, isbn, year } = ref;
-    key = JSON.stringify([medium, workKey(name, author), isbn ? isbnKey(isbn) : null, year]);
+    key = JSON.stringify([
+      medium,
+      `${titleKey(name)}|${titleKey(author)}`,
+      isbn ? isbnKey(isbn) : null,
+      year,
+    ]);
     keys.set(ref, key);
   }
   return key;
 }
 /** Thousands of Notes can share one work, and folding its name each time would add up. */
 const keys = new WeakMap<WorkRef, string>();
+
+/**
+ * Names that differ only in case, accents or spacing. Accents go from alphabets where readers often leave them out. In
+ * other scripts a mark makes another letter, as in ハス and バス, so it stays.
+ */
+export const titleKey = (name: string) =>
+  name
+    .normalize("NFKD")
+    .replace(/([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, "$1")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();

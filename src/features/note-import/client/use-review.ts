@@ -32,6 +32,13 @@ function forgetLost(next: Review) {
   }
 }
 
+/** Let go of text from imports that ended or were replaced in another tab. */
+export function forgetOthers(id: string | undefined) {
+  for (const rest of draftsUnder("note-import:")) {
+    if (rest !== "paste" && !(id && rest.startsWith(`${id}:`))) forgetDraft(`note-import:${rest}`);
+  }
+}
+
 export interface Actions {
   review: Review;
   busy: boolean;

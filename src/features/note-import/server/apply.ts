@@ -2,7 +2,6 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { and, asc, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
 import { insertBook } from "@/features/library/server/books";
-import { plain } from "@/features/library/server/work-keys";
 import { editionInput } from "@/features/library/shared/library";
 import { insertNote } from "@/features/notes/server/notes";
 import { noteInput } from "@/features/notes/shared/notes";
@@ -41,7 +40,7 @@ import {
   summarize,
   worksOf,
 } from "./review";
-import { WorkIndex } from "./works";
+import { titleKey, WorkIndex } from "./works";
 
 /** How many Notes one request adds. A save in another tab waits for no more than this. */
 export const APPLY_ROWS = 50;
@@ -113,14 +112,14 @@ function sameNew(works: Works): Map<string, Work[]> {
   for (const work of works.values()) {
     if (work.answer !== "new" && !work.created) continue;
     const { medium, name } = refOf(work);
-    const key = JSON.stringify([medium ?? "book", plain(name)]);
+    const key = JSON.stringify([medium ?? "book", titleKey(name)]);
     const known = titles.get(key);
     if (known) known.push(work);
     else titles.set(key, [work]);
   }
   const same = new Map<string, Work[]>();
   for (const group of titles.values()) {
-    const authorOf = (work: Work) => plain(refOf(work).author);
+    const authorOf = (work: Work) => titleKey(refOf(work).author);
     const sole = only(group.map(authorOf));
     const byAuthor = Map.groupBy(group, (work) => authorOf(work) || sole);
     for (const mine of byAuthor.values()) {

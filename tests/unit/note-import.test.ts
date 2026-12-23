@@ -912,6 +912,38 @@ describe("NF-T13 imports made to be slow", () => {
   });
 });
 
+describe("findings of the final review", () => {
+  it("reads a file the same way again after some of it stayed open", async () => {
+    const { run } = await setup();
+    const file: [string, string] = ["a.md", "# A\nOne\n\n> Q\nbook: Lost"];
+    await run.start(file);
+    await run.settings({ headings: false, quotes: true });
+    await run.apply();
+    expect(run.review.outcome).toMatchObject({ added: 1, unanswered: 1 });
+    expect(await run.start(file)).toMatchObject({
+      headings: false,
+      counts: { ready: 0, already: 1, choice: 1 },
+    });
+    await run.end();
+  });
+
+  it("does not take another letter for an accent", async () => {
+    const { run } = await setup({ title: "ハス" }, { title: "Les Misérables" });
+    await run.start(["a.md", "book: バス\n\nOne"], ["b.md", "book: les miserables\n\nTwo"]);
+    expect(run.review.counts).toMatchObject({ ready: 1, choice: 1 });
+  });
+
+  it("does not offer a folder file that holds no Notes", async () => {
+    const { app, browse } = await setup();
+    const folder = importFolder(app);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, "ideas.md"), "# Ideas");
+    expect((await browse("GET", "/note-imports/folder")).body.files).toMatchObject([
+      { state: "unreadable", reason: expect.stringContaining("no Notes") },
+    ]);
+  });
+});
+
 describe("findings of the second reviews", () => {
   it("settles a work for every Note that uses it when it is chosen again", async () => {
     const { run, ids, browse } = await setup(EMMA);

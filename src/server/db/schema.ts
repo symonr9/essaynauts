@@ -828,6 +828,8 @@ export const noteImportFile = sqliteTable(
     origin: text("origin", { enum: ["folder", "file", "pasted"] }).notNull(),
     digest: text("digest").notNull(),
     problem: text("problem", { enum: ["encoding", "empty", "essay", "many"] }),
+    /** Some of its Notes were neither added nor left out, so the file has to be offered again. */
+    unfinished: integer("unfinished", { mode: "boolean" }).notNull().default(false),
     /** The words of the file, to read them again with other settings. Private. */
     text: text("text"),
     /** Fields nobody knows, headings with nothing below them and values that could not be used. Private. */

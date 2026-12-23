@@ -65,13 +65,15 @@ const valuesOf = (draft: Draft): Values => ({
 
 const labelOf = ({ book, ref }: WorkView) => (book ? bookLabel(book) : workName(ref));
 
+/** Works chosen in this tab. Text that is not saved can still name them after the page was left. */
+const picked: WorkView[] = [];
+
 function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row: RowDetail }) {
   const { review, send, busy, error } = actions;
   const draft = useDraft<Values>(draftKey(review, position), valuesOf(row.draft));
   const { value } = draft;
   // Nothing typed during a save can be lost, because the form takes no changes until it ends.
   const set: typeof draft.set = (change) => !busy && draft.set(change);
-  const [picked, setPicked] = useState<WorkView[]>([]);
   const works = new Map([...picked, ...row.works].map((work) => [work.id, work]));
   /** What to do once the reader agrees to lose what they typed. */
   const [losing, setLosing] = useState<{ next: () => void } | null>(null);
@@ -117,7 +119,7 @@ function Editor({ actions, position, onMove, onClose, row }: EditorProps & { row
       const found = await Promise.all(
         books.map(({ id }) => api<WorkView>("POST", `/note-imports/${review.id}/books/${id}`, {})),
       );
-      setPicked((before) => [...before, ...found]);
+      picked.push(...found);
       const ids = found.map(({ id }) => id);
       set(
         picking === "work"
