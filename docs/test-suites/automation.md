@@ -124,8 +124,8 @@ Planned. No check exists yet.
 | NF-04 | Playwright with keyboard only and at 320 px. | Assert the row counts, no Notes before approval and no sideways scrolling. |
 | NF-05 | Jest and Playwright. Import the same files twice. | Count Notes after each import and after undo. |
 | NF-06 | Jest. Fail between two batches and resume. | Assert one Note for each approved row, and search records for the fixture's words. |
-| NF-07 | Jest with the example from the plan. | Compare all fields of the three Notes. |
-| NF-08 | Jest for each heading setting. Playwright for the controls. | Compare the split Notes and the exact Quote text. |
+| NF-07 | Jest with both examples from the plan. | Compare all fields of every Note and the exact Quote text. |
+| NF-08 | Jest for each heading setting. Playwright for the controls. | Compare the work and chapter of each Note, and assert the default. |
 | NF-09 | Playwright. Import, remember, import again and clear. | Assert the choices shown at each step. |
 | NF-10 | Jest with Word files built in the test and a request counter. | Compare the Markdown and assert no requests. |
 | NF-11 | Jest with hostile ZIPs built in the test. | Assert the refusal, bounded memory and no new files. |

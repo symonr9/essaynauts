@@ -69,25 +69,56 @@ Values are plain text. `page: 012` stays `012`, and `no` stays a word.
 
 ## Headings
 
-A heading with a field name always works, at any level: `## Book: Dune`, `### Page: 42`, `### Tags: power`. `Chapter 3` needs no colon.
+Every heading starts a new Note, at any level. The maintainer asked for this on 2026-12-23. A file without headings or Quotes stays one Note. The reader can turn splitting off for one file or all of them.
+
+```markdown
+---
+book: Dune
+---
+
+## Fear as a test
+
+Paul is tested before he knows what the test is for.
+
+## Water
+
+> A line copied from the book.
+
+Every custom in the desert comes back to water.
+```
+
+This makes a Thought that begins “Fear as a test”, a Quote, and a Thought that begins “Water”. All three belong to Dune.
+
+Notes have no title, so the heading becomes the first line of the first Thought below it. If there are only Quotes below, it goes in the first Quote’s comment, because a Quote holds only source words. A heading with nothing below it makes no Note, and the preview lists it.
+
+### Headings that set a field
+
+A heading with a field name sets that field for what follows and does not appear in the Note: `## Book: Dune`, `### Page: 42`, `### Tags: power`. `Chapter 3` needs no colon.
 
 For headings that hold only a name, the reader chooses once in the preview what each level means:
 
 | Setting | `# Dune` and `## Arrakis` |
 | --- | --- |
-| **Leave as text**, the default | They stay in the Note |
+| **Start of a Note**, the default | Each begins its Note |
 | **Level 1 is a work, level 2 is a chapter** | Dune is the work and Arrakis the chapter |
 
 If most level 1 headings match titles in the library, the preview suggests that setting. It never turns it on by itself.
 
-Rules for reading a file:
+### Quotes
+
+Each `>` block becomes a Quote, whether or not its work is known. The maintainer asked for this on 2026-12-23.
+
+- The `>` marks are removed and the words stay exact.
+- An empty line that also starts with `>` keeps two paragraphs in one Quote. An empty line without it ends the Quote.
+- Fields on the lines directly below, such as `page: 12`, belong to that Quote.
+- Other text around it becomes a Thought. The reader can turn Quotes off in the preview.
+
+### Order of the rules
 
 1. The closest value wins. A heading replaces the frontmatter, and a field under a quote replaces both.
 2. Tags add up.
 3. A new work clears the author, ISBN, year, chapter and page above it, so *Emma* in the example does not inherit Frank Herbert.
-4. A heading that sets a field starts a new Note. Other headings stay in the text.
-5. When a work is known, each `>` block becomes a Quote. Fields on the lines directly below belong to it. The reader can turn this off.
-6. An `essay` file is never split.
+4. An `essay` file is never split. Its headings and `>` blocks stay in the essay.
 
 ## Finding the right work
 
@@ -121,7 +152,8 @@ Import notes
   "Solaris"           4 Notes   [ Add to library           v ]
 
   Headings     [ Level 1 is a work, level 2 is a chapter   v ]
-  Quotes       [x] Turn > blocks into Quotes
+  Split        [x] New Note at each heading
+               [x] Turn > blocks into Quotes
 
   [x] Fear is the mind-killer.     Quote    Dune   ch. 3, p. 12
   [x] Paul is tested before he...  Thought  Dune   ch. 3
@@ -132,7 +164,7 @@ Import notes
 
 Text boxes and menus stay narrower than the page. The layout becomes one column on a phone width. Follow the [accessibility guide](../accessibility.md) for the drop area, which must also work as a button, and for announcing progress.
 
-**Remember these choices** keeps field names, heading levels and the Quote setting for next time. **Settings** can clear them.
+**Remember these choices** keeps field names, heading levels and both split settings for next time. **Settings** can clear them.
 
 ## Importing again
 
@@ -172,8 +204,8 @@ Each stage is one pull request. Write its failing cases first.
 
 | Stage | Reader gets | Cases |
 | --- | --- | --- |
-| 1. Files with fields | Markdown and text files, frontmatter, matching to works, preview, import, repeat protection and undo | NF-01 to NF-06 |
-| 2. Headings and Quotes | Several Notes from one file, heading levels, unknown fields and remembered choices | NF-07 to NF-09 |
+| 1. Files with fields | Markdown and text files, frontmatter, Notes split by heading, `>` Quotes, matching to works, preview, import, repeat protection and undo | NF-01 to NF-07 |
+| 2. Your own patterns | Plain headings as works or chapters, unknown fields and remembered choices | NF-08, NF-09 |
 | 3. Word and ZIP | Google Docs in bulk | NF-10, NF-11 |
 | 4. Essays | `type: essay`, and choosing **Essay** in the preview. Essays arrive as drafts. | NF-12 |
 

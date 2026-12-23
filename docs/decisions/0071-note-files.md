@@ -13,9 +13,10 @@ The notes sit in apps that share no format, and most were written before the rea
 1. **Import files.** Read Markdown, plain text, Word files and ZIPs on the reader’s computer. Connect to no outside account.
 2. **Fields and headings fill in details.** The [field list](../note-import/README.md#fields) and [heading rules](../note-import/README.md#headings) are the contract. Files without them still import.
 3. **Read fields loosely, as plain text.** Accept them without `---`, since iPhone Notes can change it. Guess no types.
-4. **Ask when unsure.** Attach a Note only on an exact match. Offer near matches as choices.
-5. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md).
-6. **Only add.** An import never edits or removes a Note or changes a work. Repeating it skips what came before.
+4. **Headings separate Notes, and `>` marks a Quote.** The maintainer asked for both. The reader can turn either off in the preview.
+5. **Ask when unsure.** Attach a Note only on an exact match. Offer near matches as choices.
+6. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md).
+7. **Only add.** An import never edits or removes a Note or changes a work. Repeating it skips what came before.
 
 ## Alternatives
 
