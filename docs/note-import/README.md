@@ -2,7 +2,7 @@
 
 A reader with years of notes in iPhone Notes, Google Docs or a folder of text files should be able to bring them in together, with each one attached to the right book. Nothing here is built. The maintainer asked for the plan on 2026-12-23, including frontmatter and headings that map to books and other fields. The details below are proposed.
 
-[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-12](../test-suites/02-library-and-imports.md#note-files) are the planned cases.
+[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-14](../test-suites/02-library-and-imports.md#note-files) are the planned cases.
 
 ## An example
 
@@ -34,7 +34,7 @@ This file becomes three Notes:
 | Paul is tested before… | Thought | Dune | Chapter 3, two tags |
 | She is wrong about everyone… | Thought | Emma | Two tags |
 
-A file with no fields still imports as one Thought. The reader can choose its work in the preview.
+A file with no fields still imports as one Thought. The reader can choose its work on the review page.
 
 ## Fields
 
@@ -54,7 +54,7 @@ A file with no fields still imports as one Thought. The reader can choose its wo
 | `title` | | The title of an essay. Other Notes have no title, so it becomes their first line unless the text already starts with it. |
 | `essay type` | | `review`, `character`, `analysis`, `exploratory` or `personal` |
 
-Field names ignore case, spaces, hyphens and underscores. An unknown field never stops an import. The preview lists it so the reader can match it to a field or leave it out.
+Field names ignore case, spaces, hyphens and underscores. An unknown field never stops an import. The review page lists it so the reader can match it to a field or leave it out.
 
 A file cannot change a work’s rating, status or dates. Notes only attach to works.
 
@@ -89,20 +89,20 @@ Every custom in the desert comes back to water.
 
 This makes a Thought that begins “Fear as a test”, a Quote, and a Thought that begins “Water”. All three belong to Dune.
 
-Notes have no title, so the heading becomes the first line of the first Thought below it. If there are only Quotes below, it goes in the first Quote’s comment, because a Quote holds only source words. A heading with nothing below it makes no Note, and the preview lists it.
+Notes have no title, so the heading becomes the first line of the first Thought below it. If there are only Quotes below, it goes in the first Quote’s comment, because a Quote holds only source words. A heading with nothing below it makes no Note, and the review page lists it.
 
 ### Headings that set a field
 
 A heading with a field name sets that field for what follows and does not appear in the Note: `## Book: Dune`, `### Page: 42`, `### Tags: power`. `Chapter 3` needs no colon.
 
-For headings that hold only a name, the reader chooses once in the preview what each level means:
+For headings that hold only a name, the reader chooses once on the review page what each level means:
 
 | Setting | `# Dune` and `## Arrakis` |
 | --- | --- |
 | **Start of a Note**, the default | Each begins its Note |
 | **Level 1 is a work, level 2 is a chapter** | Dune is the work and Arrakis the chapter |
 
-If most level 1 headings match titles in the library, the preview suggests that setting. It never turns it on by itself.
+If most level 1 headings match titles in the library, the review page suggests that setting. It never turns it on by itself.
 
 ### Quotes
 
@@ -111,7 +111,7 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 - The `>` marks are removed and the words stay exact.
 - An empty line that also starts with `>` keeps two paragraphs in one Quote. An empty line without it ends the Quote.
 - Fields on the lines directly below, such as `page: 12`, belong to that Quote.
-- Other text around it becomes a Thought. The reader can turn Quotes off in the preview.
+- Other text around it becomes a Thought. The reader can turn Quotes off on the review page.
 
 ### Order of the rules
 
@@ -134,35 +134,9 @@ Capital letters, accents and extra spaces do not matter. Near spellings are offe
 
 A work added here is unread. It earns what any [unread work](../decisions/0044-living-worlds.md) earns, and only after the reader approves.
 
-## The screen
+## Review before adding
 
-**Notes** gets an **Import** button that opens `/notes/import`.
-
-1. **Choose.** Drop files, a folder or a ZIP, or press **Choose files**. Short instructions for iPhone Notes, Google Docs and Obsidian sit below in closed sections.
-2. **Match.** Shown only when something needs an answer. Unknown works come first, then unknown fields, then headings.
-3. **Review.** One row for each Note, with its first words, kind, work and tags. Filters show **Ready**, **Needs a choice**, **Already imported** and **Cannot be read**. The reader can untick rows, or select several to set their kind, work or tags.
-4. **Import.** A progress count, then a summary with links to the new Notes and a list of anything left out. **Move these to Trash** undoes the import for Notes that have not changed since.
-
-```text
-Import notes
-42 Notes from 18 files
-
-  Works to match                                       2 left
-  "The Dispossesed"   9 Notes   [ The Dispossessed         v ]
-  "Solaris"           4 Notes   [ Add to library           v ]
-
-  Headings     [ Level 1 is a work, level 2 is a chapter   v ]
-  Split        [x] New Note at each heading
-               [x] Turn > blocks into Quotes
-
-  [x] Fear is the mind-killer.     Quote    Dune   ch. 3, p. 12
-  [x] Paul is tested before he...  Thought  Dune   ch. 3
-  [ ] Shopping                     Thought  No work
-
-                                     [ Import 41 Notes ]
-```
-
-Text boxes and menus stay narrower than the page. The layout becomes one column on a phone width. Follow the [accessibility guide](../accessibility.md) for the drop area, which must also work as a button, and for announcing progress.
+The [review page](review-page.md) lists every Note before anything is added. The reader can fix one Note or many at once, leave some out, undo a change and return later.
 
 **Remember these choices** keeps field names, heading levels and both split settings for next time. **Settings** can clear them.
 
@@ -173,7 +147,7 @@ The app remembers a fingerprint of each imported Note.
 | The file’s Note | Result |
 | --- | --- |
 | Same as before | **Already imported**, skipped, even if the reader has since edited or deleted the Note |
-| Changed or new | Offered as a new Note. A changed one names the earlier Note and starts unticked. |
+| Changed or new | Offered as a new Note. A changed one names the earlier Note and starts in **Left out**. |
 
 An import never edits or removes a Note.
 
@@ -189,14 +163,7 @@ Pictures and attachments are left out of the first version. The summary names ea
 
 ## Getting notes out
 
-Try each route with real notes before the instructions reach the app. None has been tested here.
-
-| From | Route |
-| --- | --- |
-| Google Docs | Select documents or a folder in Drive and choose **Download**. Drive makes a ZIP. Check that it holds Word files. |
-| iPhone Notes, a few | Share a note and export it as Markdown, on iOS 26 |
-| iPhone Notes, many, with a Mac | Select all and export as Markdown |
-| iPhone Notes, many, without a Mac | A Shortcut that saves each note as a text file, or a copy of the data from Apple |
+The app explains each route on the import page and in Help. The [draft instructions](instructions.md) cover pasted text, iPhone Notes, Google Docs and Obsidian. Each route needs a trial with real notes first.
 
 ## Build stages
 
@@ -204,17 +171,17 @@ Each stage is one pull request. Write its failing cases first.
 
 | Stage | Reader gets | Cases |
 | --- | --- | --- |
-| 1. Files with fields | Markdown and text files, frontmatter, Notes split by heading, `>` Quotes, matching to works, preview, import, repeat protection and undo | NF-01 to NF-07 |
-| 2. Your own patterns | Plain headings as works or chapters, unknown fields and remembered choices | NF-08, NF-09 |
-| 3. Word and ZIP | Google Docs in bulk | NF-10, NF-11 |
-| 4. Essays | `type: essay`, and choosing **Essay** in the preview. Essays arrive as drafts. | NF-12 |
+| 1. Files with fields | Markdown and text files, frontmatter, Notes split by heading, `>` Quotes, pasted text, matching to works, import, repeat protection and undo. The review page with single and bulk changes, except splitting and joining. Instructions for pasted text and Markdown. | NF-01 to NF-07, NF-13, NF-14 |
+| 2. Your own patterns | Plain headings as works or chapters, unknown fields and remembered choices. Splitting and joining on the review page. | NF-08, NF-09, NF-13 |
+| 3. Word and ZIP | Google Docs in bulk, with its instructions | NF-10, NF-11, NF-14 |
+| 4. Essays | `type: essay`, and choosing **Essay** on the review page. Essays arrive as drafts. | NF-12 |
 
-Stage 1 is useful alone. Stage 3 matters most for Google Docs and does not depend on stage 2, so the two can swap.
+Stage 1 is useful alone. It is large, so review the file reader before starting the page. Stage 3 matters most for Google Docs and does not depend on stage 2, so the two can swap.
 
 ### Where the code goes
 
 - `src/features/note-import/shared/` for the field list and the file reader. Keep them free of server code so Jest can test them directly.
-- `src/features/note-import/server/` for matching, the preview and applying it. Move the title and ISBN keys in `imports/server/matching.ts` to a shared place instead of copying them.
+- `src/features/note-import/server/` for matching, the stored review and applying it. Move the title and ISBN keys in `imports/server/matching.ts` to a shared place instead of copying them.
 - Three new tables for the batch, its rows and the fingerprints. The CSV tables cannot hold these, because every `import_link` needs a book and an edition.
 - `createNote` checks and writes a Note. Give it a form that runs inside a transaction the import already holds, so both paths keep the same rules.
 - `htmlparser2` is installed and can read the XML inside a Word file. `src/server/zip.ts` only writes, so reading needs a small addition using Node’s `zlib`. No new dependency is expected.
@@ -226,6 +193,6 @@ A migration also needs its entry in `SHIPPED` in `tests/unit/library-storage.tes
 | Question | Proposed answer |
 | --- | --- |
 | Should an old note keep the date it was written? | Yes, through a `created` field, so old notes sort into their own year. It changes what “created” means, so the maintainer decides. |
-| Should imported Notes get a tag such as `imported`? | Offer it in the preview, off by default |
+| Should imported Notes get a tag such as `imported`? | Offer it on the review page, off by default |
 | Which folder names matter? | Offer the folder’s name as a tag or a work in a later version |
 | Should the app watch a folder for new files? | Later. It can reuse this reader. |

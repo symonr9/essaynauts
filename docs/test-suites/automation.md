@@ -121,7 +121,7 @@ Planned. No check exists yet.
 | NF-01 | Jest. Send synthetic files through the reader and the routes. | Assert exact text, one Thought for each file and a reason for each refusal. |
 | NF-02 | Jest table of headers and expected fields. | Compare the parsed fields, the remaining text and the list of unknown names. |
 | NF-03 | Jest with works that share titles. | Assert the attached work or the list of candidates for every spelling. |
-| NF-04 | Playwright with keyboard only and at 320 px. | Assert the row counts, no Notes before approval and no sideways scrolling. |
+| NF-04 | Playwright with keyboard only and at 320 px. | Assert the row counts, saved changes after a restart, no Notes before approval and no sideways scrolling. |
 | NF-05 | Jest and Playwright. Import the same files twice. | Count Notes after each import and after undo. |
 | NF-06 | Jest. Fail between two batches and resume. | Assert one Note for each approved row, and search records for the fixture's words. |
 | NF-07 | Jest with both examples from the plan. | Compare all fields of every Note and the exact Quote text. |
@@ -130,6 +130,8 @@ Planned. No check exists yet.
 | NF-10 | Jest with Word files built in the test and a request counter. | Compare the Markdown and assert no requests. |
 | NF-11 | Jest with hostile ZIPs built in the test. | Assert the refusal, bounded memory and no new files. |
 | NF-12 | Jest and Playwright. | Assert a draft with its type and works, and no Fauna. |
+| NF-13 | Jest with 10,000 rows. Playwright with two pages of rows. | Compare every row before and after each change and after undo. Assert one request for each bulk change. |
+| NF-14 | Playwright. Keep a dated record of each route followed by hand. | Compare the steps in both places and the Notes made from the example. |
 
 ## Writing sidebar and word tools
 

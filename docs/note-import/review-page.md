@@ -1,0 +1,99 @@
+# Review page
+
+A reader should be able to check what an import will add, fix one Note or many at once, and leave without losing that work. The maintainer asked for this page and its bulk changes on 2026-12-23. The details are proposed and nothing is built. Return to the [import plan](README.md).
+
+## Steps
+
+**Notes** gets an **Import** button that opens `/notes/import`.
+
+1. **Choose.** Drop files, a folder or a ZIP, press **Choose files**, or paste text. [Instructions](instructions.md) for each app sit beside it.
+2. **Review.** Questions come first, then the list of Notes. Nothing has been added yet.
+3. **Import.** A progress count, then a summary with links to the new Notes and a list of anything left out. **Move these to Trash** undoes the import for Notes that have not changed since.
+
+## Layout
+
+```text
+Review your import                              42 Notes, 18 files
+
+  2 questions
+  "The Dispossesed"   9 Notes   [ The Dispossessed    v ]
+  "Solaris"           4 Notes   [ Add to library      v ]
+  How this was read  >
+
+  [ Ready 38 ] [ Needs a choice 1 ] [ Left out 3 ] [ Cannot be read 0 ]
+  [ Find in these notes   ]   Group by [ File v ]
+
+  3 selected   Work   Kind   Tags   Place   Leave out   More   Clear
+  ----------------------------------------------------------------
+  arrakis.md                                              select all
+  [x] Fear is the mind-killer.      Quote    Dune   ch. 3, p. 12
+  [x] Paul is tested before he...   Thought  Dune   ch. 3
+  [x] Every custom in the desert... Thought  Dune   ch. 3
+  iphone-notes.txt                                        select all
+  [ ] She is wrong about every...   Thought  Emma
+
+  Undo last change                            [ Import 38 Notes ]
+```
+
+A checkbox only selects a Note for a change. It never decides whether the Note is imported. **Leave out** does that, and moves the Note to its own filter, where **Put back** returns it. The main button always states how many Notes it adds.
+
+**How this was read** holds the settings for headings, Quotes and unknown fields. Changing one reads the files again.
+
+## Change one Note
+
+Open a row to see the whole Note beside the text it came from, with the file’s name. The reader can:
+
+- edit the text and the comment
+- change its kind, work, other works, chapter, page, speaker, date and tags
+- **Split here** at the cursor, or **Join with the Note above** from the same file
+- **Leave out**, or **Start over** to return to what the file said
+- move to the next or previous Note
+
+The original file never changes.
+
+## Change many
+
+| Action | Effect on the selected Notes |
+| --- | --- |
+| **Work** | Set or clear the work, or add another work the Notes are about |
+| **Kind** | Thought, Quote, Anecdote or Link |
+| **Tags** | Add some or remove some. Other tags stay. |
+| **Place** | Set or clear the chapter and page |
+| **Leave out** or **Put back** | Choose what is imported |
+| **Join** | Make one Note from neighbors in the same file, in file order |
+| **Text under a Quote** | Make each Thought the comment of the Quote directly above it |
+| **Start over** | Return to what the files said |
+
+Ways to select:
+
+- a checkbox, or Shift with a second one for everything between
+- **select all** for a file, a work or a kind, depending on the grouping
+- **Select all 38** for every Note that matches the filter and search, including those not loaded yet
+
+Rules:
+
+1. A change applies to all the selected Notes or to none. If one cannot take it, say which and why, and offer to change the rest. A Note without an address cannot become a Link, for example.
+2. The selection stays after a change, so several can follow. It clears when the filter, search or grouping changes.
+3. **Undo last change** reverses one step, whether it touched one Note or a thousand.
+4. A change made by hand wins over the settings in **How this was read**. If a new setting would split or join a Note the reader changed, ask first and name how many would be reset.
+5. **Work** answers the question for those Notes only. An answer at the top covers every Note that names that work, except ones set by hand.
+
+## Leave and return
+
+Each change is stored as it is made. The reader can close the app and find the review where they left it, for as long as other imports are kept. **Notes** shows **Continue import** while one is open. Starting another asks before replacing it.
+
+If the library changes in the meantime, for example when a chosen work is hidden, that Note asks again.
+
+## Large imports
+
+Load the list in pages and draw only what is near the screen. Send a bulk change as one request that names the filter or the chosen Notes, never one request for each Note. Apply an import in batches so writing in another tab still saves. Test with 10,000 Notes.
+
+## Access
+
+- Everything works with a keyboard. Dragging is never the only way.
+- Announce how many Notes are selected, what a change did and how far the import is.
+- After Notes leave the list, focus moves to the next one.
+- At 320 px the row becomes two lines, and the bulk actions become one **Change selected** menu.
+- Text boxes and menus stay narrower than the page.
+
+Follow the [accessibility guide](../accessibility.md).

@@ -13,9 +13,9 @@ The notes sit in apps that share no format, and most were written before the rea
 1. **Import files.** Read Markdown, plain text, Word files and ZIPs on the reader’s computer. Connect to no outside account.
 2. **Fields and headings fill in details.** The [field list](../note-import/README.md#fields) and [heading rules](../note-import/README.md#headings) are the contract. Files without them still import.
 3. **Read fields loosely, as plain text.** Accept them without `---`, since iPhone Notes can change it. Guess no types.
-4. **Headings separate Notes, and `>` marks a Quote.** The maintainer asked for both. The reader can turn either off in the preview.
+4. **Headings separate Notes, and `>` marks a Quote.** The maintainer asked for both. The reader can turn either off on the review page.
 5. **Ask when unsure.** Attach a Note only on an exact match. Offer near matches as choices.
-6. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md).
+6. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md). The maintainer asked for a [review page](../note-import/review-page.md) with bulk changes, and for [instructions](../note-import/instructions.md) for each way to import.
 7. **Only add.** An import never edits or removes a Note or changes a work. Repeating it skips what came before.
 
 ## Alternatives
@@ -49,12 +49,13 @@ New boundary: files written by other apps, or by other people, reach the local s
 | NF-T7 | Spoofing | A field tries to set an owner, an ID or another record | 20 | Accept only the listed fields. The server supplies the owner and IDs. | NF-02 |
 | NF-T8 | Information disclosure | Logs repeat file names or text | 18 | Use the existing log function, which has no field for text | NF-06 |
 | NF-T9 | Repudiation | Nobody can tell where many Notes came from | 14 | One audit row for each import with counts, and a link from each Note to its import | NF-06 |
+| NF-T10 | Denial of service | One bulk change over thousands of Notes blocks saving in another tab | 20 | One bounded request, a limit on rows and short write batches | NF-13 |
 
 The existing session and origin checks cover who can call the new routes. Word files can hold macros. The app never runs them.
 
 ## Verification
 
-[NF-01 to NF-12](../test-suites/02-library-and-imports.md#note-files) are planned. None has run. Before stage 1 ends, try real exports from iPhone Notes, and before stage 3 ends, a real download from Google Drive. Keep those files out of the repository.
+[NF-01 to NF-14](../test-suites/02-library-and-imports.md#note-files) are planned. None has run. Before stage 1 ends, try real exports from iPhone Notes, and before stage 3 ends, a real download from Google Drive. Keep those files out of the repository.
 
 ## Revisit
 
