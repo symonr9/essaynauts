@@ -2,13 +2,14 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
+import type { Medium } from "@/features/library/shared/media";
 import { describePlace } from "@/features/notes/shared/notes";
 import type { Db } from "@/server/db/library";
 import { pageOf, readCursor } from "@/server/db/query";
 import { book, essayPrompt, note, promptState, savedPrompt, savedPromptBook } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { CATALOG, type CatalogPrompt, findPrompt, FORMS, type Needs } from "../shared/catalog";
+import { CATALOG, type CatalogPrompt, findPrompt, FORMS, type Needs, promptText } from "../shared/catalog";
 import {
   type Offer,
   type offerInput,
@@ -27,7 +28,7 @@ const MAX_QUOTE = 1200;
 /** How many earlier prompts a new one should differ from. */
 const RECENT = 4;
 
-const listed = { id: book.id, title: book.title, author: book.author };
+const listed = { id: book.id, title: book.title, author: book.author, medium: book.medium };
 
 /**
  * A book belongs to a period by the day it was finished, or by the day it was started if it has no finish date. Both
@@ -73,6 +74,7 @@ const quoteFields = {
   attribution: note.attribution,
   chapter: note.chapter,
   page: note.page,
+  medium: book.medium,
 };
 
 /** A left join leaves every column empty once the Quote is gone. */
@@ -82,7 +84,10 @@ const asQuote = (row: QuoteRow | null): PromptQuote | null =>
     ? {
         noteId: row.noteId,
         text: row.text!.length > MAX_QUOTE ? `${row.text!.slice(0, MAX_QUOTE)}…` : row.text!,
-        source: [row.title ?? row.attribution, describePlace(row.chapter!, row.page!)]
+        source: [
+          row.title ?? row.attribution,
+          describePlace(row.chapter!, row.page!, (row.medium as Medium | null) ?? "book"),
+        ]
           .filter(Boolean)
           .join(", "),
       }
@@ -90,7 +95,10 @@ const asQuote = (row: QuoteRow | null): PromptQuote | null =>
 
 const present = (prompt: CatalogPrompt, books: PromptBook[], quote: PromptQuote | null): Prompt => ({
   key: prompt.key,
-  text: prompt.text,
+  text: promptText(
+    prompt,
+    books.map((item) => item.medium),
+  ),
   form: FORMS[prompt.form],
   books,
   quote,
@@ -274,17 +282,21 @@ const usableQuote = (app: App, db: Db, noteId: string | null) =>
         .get()
     : undefined;
 
+/** What each work is, in the order the prompt named them. */
+const mediaIn = (books: { id: string; medium: Medium }[], order: string[]): Medium[] =>
+  order.flatMap((id) => books.find((item) => item.id === id)?.medium ?? []);
+
 export async function savePrompt(app: App, input: z.output<typeof saveInput>) {
   const prompt = known(input.key);
   return app.write((tx) => {
     const books = input.books.length
       ? tx
-          .select({ id: book.id })
+          .select({ id: book.id, medium: book.medium })
           .from(book)
           .where(and(eq(book.ownerId, app.ownerId), inArray(book.id, input.books)))
           .all()
       : [];
-    if (books.length !== new Set(input.books).size) throw notFound("book");
+    if (books.length !== new Set(input.books).size) throw notFound("work");
     const quote = usableQuote(app, tx, input.noteId);
     if (input.noteId && !quote) throw new AppError("quote_gone", 409, "That Quote is in Trash or deleted.");
     // Saving the same prompt again, or after a lost reply, keeps the one already there.
@@ -320,7 +332,7 @@ export async function savePrompt(app: App, input: z.output<typeof saveInput>) {
         id,
         ownerId: app.ownerId,
         promptKey: prompt.key,
-        text: prompt.text,
+        text: promptText(prompt, mediaIn(books, input.books)),
         noteId: quote?.id ?? null,
         createdAt: app.timestamp(),
       })
@@ -394,7 +406,7 @@ export function listSavedPrompts(app: App, after: string | null): SavedPromptPag
         form: prompt ? FORMS[prompt.form] : FORMS.question,
         books: books
           .filter((item) => item.promptId === id)
-          .map(({ id: bookId, title, author }) => ({ id: bookId, title, author })),
+          .map(({ id: bookId, title, author, medium }) => ({ id: bookId, title, author, medium })),
         quote: asQuote(quote),
       };
     }),
@@ -411,13 +423,26 @@ export function listSavedPrompts(app: App, after: string | null): SavedPromptPag
  * Remember which prompt an essay began from. The Quote may have gone since the prompt was shown, and the essay starts
  * anyway.
  */
-export function linkPrompt(app: App, tx: Db, essayId: string, input: z.output<typeof promptRef>) {
+export function linkPrompt(
+  app: App,
+  tx: Db,
+  essayId: string,
+  input: z.output<typeof promptRef>,
+  bookIds: string[],
+) {
   const prompt = known(input.key);
+  const books = bookIds.length
+    ? tx
+        .select({ id: book.id, medium: book.medium })
+        .from(book)
+        .where(and(eq(book.ownerId, app.ownerId), inArray(book.id, bookIds)))
+        .all()
+    : [];
   tx.insert(essayPrompt)
     .values({
       essayId,
       promptKey: prompt.key,
-      text: prompt.text,
+      text: promptText(prompt, mediaIn(books, bookIds)),
       noteId: usableQuote(app, tx, input.noteId)?.id ?? null,
     })
     .run();

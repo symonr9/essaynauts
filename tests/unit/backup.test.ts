@@ -603,6 +603,7 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "ALTER TABLE book DROP COLUMN medium; ALTER TABLE book DROP COLUMN facts; ALTER TABLE book DROP COLUMN cover_source; ALTER TABLE import_batch DROP COLUMN source; ALTER TABLE reader_settings DROP COLUMN image_search;",
   "ALTER TABLE reflection DROP COLUMN from_anecdote;",
   "ALTER TABLE book DROP COLUMN research;",
   "ALTER TABLE reader_settings DROP COLUMN world_tuning;",

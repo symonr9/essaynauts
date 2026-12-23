@@ -4,8 +4,8 @@ import { changeSettings, expect, openReady, test } from "./support/app";
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
 async function addBook(page: Page, title: string, author = "") {
-  await page.getByRole("button", { name: "Add a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
   await dialog.getByLabel("Title (required)").fill(title);
   await dialog.getByLabel("Author", { exact: true }).fill(author);
   await dialog.getByRole("button", { name: "Add book" }).click();
@@ -25,7 +25,7 @@ const csv = (...rows: string[]) => ({
   buffer: Buffer.from([HEADER, ...rows].join("\n")),
 });
 async function preview(page: Page, file: ReturnType<typeof csv>, exported = "2026-05-01") {
-  await page.getByLabel("Goodreads export (CSV)").setInputFiles(file);
+  await page.getByLabel("Exported file (CSV)").setInputFiles(file);
   await page.getByLabel("When you exported it").fill(exported);
   await page.getByRole("button", { name: "Preview the import" }).click();
   await expect(page.getByRole("heading", { name: "Check before anything changes" })).toBeFocused();
@@ -44,7 +44,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await page.getByLabel("Finished on").fill("2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(/Your reading grew/)).toBeVisible();
+  await expect(page.getByText(/new Flora grew/)).toBeVisible();
 
   await page.getByRole("tab", { name: "Book details" }).click();
   await page.getByRole("button", { name: "Add an edition" }).click();
@@ -58,10 +58,10 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await server.kill();
   await server.start();
   await openReady(server, page, "/library");
-  const search = page.getByLabel("Search by title, author, series or ISBN");
+  const search = page.getByLabel("Search by title, creator, series or ISBN");
   await search.fill("nothing like it");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No books match.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Nothing matches.", { exact: false })).toBeVisible();
   await search.fill("vale");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
@@ -126,7 +126,7 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   await expect(quoted).not.toContainText("He knows");
   // Books live under Properties in the sidebar.
   await page.getByRole("tab", { name: "Properties" }).click();
-  await expect(page.locator("summary", { hasText: "Books in this essay" })).toContainText("1");
+  await expect(page.locator("summary", { hasText: "Works in this essay" })).toContainText("1");
 });
 
 test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or removed", async ({
@@ -182,8 +182,8 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await page.goto(`${server.url}/notes/new?kind=anecdote`);
   await page.getByLabel("What happened (required)").fill("I tied the gate myself.");
   const choose = async (...names: string[]) => {
-    await page.getByRole("button", { name: /Link books|Change books/ }).click();
-    const dialog = page.getByRole("dialog", { name: "Which books is this about?" });
+    await page.getByRole("button", { name: /Link from your library|Change links/ }).click();
+    const dialog = page.getByRole("dialog", { name: "What is this about?" });
     for (const name of names) await dialog.getByRole("checkbox", { name }).click();
     await dialog.getByRole("button", { name: "Done" }).click();
   };
@@ -192,7 +192,7 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await choose("One");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  const books = page.getByRole("region", { name: "Books", exact: true });
+  const books = page.getByRole("region", { name: "From your library", exact: true });
   await expect(books.getByRole("link")).toHaveText(["Two"]);
   const note = page.url();
 
@@ -267,9 +267,9 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeFocused();
   await page.getByRole("link", { name: "See what you found" }).click();
-  await expect(page.getByText("1 world and 2 Flora from your books.", { exact: false })).toBeVisible();
+  await expect(page.getByText("1 world and 2 Flora from your library.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: /^Reveal: A new world/ }).click();
-  await expect(page.getByText("2 Flora from your books.", { exact: false })).toBeVisible();
+  await expect(page.getByText("2 Flora from your library.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Reveal all" }).click();
   await expect(page.getByText("You have seen everything you found.")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
@@ -301,17 +301,17 @@ test("LIB-02: finding a Quote's book does not save the Note, and Cancel asks bef
   await addBook(page, "The Orchard Gate", "A. Vale");
   await page.goto(`${server.url}/notes/new?kind=quote`);
   await page.getByLabel("Exact words (required)").fill("The gate stood open.");
-  await page.getByRole("button", { name: "Choose a book" }).click();
+  await page.getByRole("button", { name: "Choose from your library" }).click();
   const dialog = page.getByRole("dialog", { name: "Where is this Quote from?" });
-  await expect(dialog.getByLabel("Search your books")).toBeFocused();
-  await dialog.getByLabel("Search your books").fill("orchard");
+  await expect(dialog.getByLabel("Search your library")).toBeFocused();
+  await dialog.getByLabel("Search your library").fill("orchard");
   await page.keyboard.press("Enter");
-  await expect(dialog.getByText("1 book", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("1 work", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "The Orchard Gate, A. Vale" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "New Note" })).toBeVisible();
   await expect(page.getByText("Not saved yet")).toBeVisible();
-  await page.getByRole("button", { name: "Not from a book" }).click();
-  await expect(page.getByRole("button", { name: "Choose a book" })).toBeFocused();
+  await page.getByRole("button", { name: "Not from my library" }).click();
+  await expect(page.getByRole("button", { name: "Choose from your library" })).toBeFocused();
 
   await page.getByLabel("Your thoughts about it").fill("Mine");
   await page.getByRole("radio", { name: "Thought" }).check();
@@ -327,13 +327,13 @@ test("LIB-02: finding a Quote's book does not save the Note, and Cancel asks bef
 
 test("Words typed while a save runs stay, and a closed dialog keeps its text", async ({ server, page }) => {
   await openReady(server, page, "/library");
-  await page.getByRole("button", { name: "Add a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
   // Book search comes first, so the dialog starts there.
   await expect(dialog.getByLabel("Search Open Library")).toBeFocused();
   await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Add a book" }).click();
+  await page.getByRole("button", { name: "Add to library" }).click();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
 
@@ -367,8 +367,8 @@ test("Words typed while a save runs stay, and a closed dialog keeps its text", a
 
 test("A field set back to its old value while it saves stays set back", async ({ server, page }) => {
   await openReady(server, page, "/library");
-  await page.getByRole("button", { name: "Add a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
   await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
   await page.getByRole("tab", { name: "Your reading" }).click();
@@ -400,15 +400,15 @@ test("LIB-03: deleting a tag asks first, and a list keeps its filters when the r
   await page.getByRole("button", { name: "Add tag" }).click();
   await expect(page.getByRole("button", { name: "Remove tag silence" })).toBeVisible();
   await page.getByRole("link", { name: "Library", exact: true }).first().click();
-  await page.getByLabel("Search by title, author, series or ISBN").fill("orchard");
+  await page.getByLabel("Search by title, creator, series or ISBN").fill("orchard");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("1 book", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 work", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByLabel("Search by title, author, series or ISBN")).toHaveValue("orchard");
+  await expect(page.getByLabel("Search by title, creator, series or ISBN")).toHaveValue("orchard");
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.getByLabel("Search by title, author, series or ISBN")).toBeFocused();
+  await expect(page.getByLabel("Search by title, creator, series or ISBN")).toBeFocused();
 
   await page.getByRole("button", { name: "Edit tags" }).click();
   const tags = page.getByRole("dialog", { name: "Tags" });
@@ -459,9 +459,9 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
 }) => {
   await openReady(server, page, "/library/import");
   await page.getByRole("button", { name: "Preview the import" }).click();
-  await expect(page.getByText("Choose your Goodreads export first.")).toBeVisible();
+  await expect(page.getByText("Choose a file first.")).toBeVisible();
   await page
-    .getByLabel("Goodreads export (CSV)")
+    .getByLabel("Exported file (CSV)")
     .setInputFiles({ name: "other.csv", mimeType: "text/csv", buffer: Buffer.from("a,b\n1,2") });
   await page.getByRole("button", { name: "Preview the import" }).click();
   await expect(page.locator(".field-error")).toBeVisible();
@@ -471,7 +471,9 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
   await page.getByRole("link", { name: "Open the library" }).click();
-  await expect(page.getByText("Your books will appear here.", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+  ).toBeVisible();
 });
 
 test("DESK-01: the guided example saves nothing and leads to a real start", async ({ server, page }) => {
@@ -487,8 +489,10 @@ test("DESK-01: the guided example saves nothing and leads to a real start", asyn
   await page.getByRole("radio", { name: "It needs a qualification" }).check();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
-  await page.getByRole("link", { name: "Add my first book" }).click();
-  await expect(page.getByText("Your books will appear here.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Add my first work" }).click();
+  await expect(
+    page.getByText("Books, movies, TV shows and games will appear here.", { exact: false }),
+  ).toBeVisible();
   await page.goto(`${server.url}/essays`);
   await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
 });
@@ -531,8 +535,8 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   page,
 }) => {
   await openReady(server, page, "/library");
-  await page.getByRole("button", { name: "Add a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
   const stars = dialog.getByRole("slider", { name: "Rating" });
   await stars.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await stars.boundingBox())!;

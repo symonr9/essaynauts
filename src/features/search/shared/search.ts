@@ -17,7 +17,7 @@ export const PLACES = [
   { value: "note", label: "Thoughts, Anecdotes and Links" },
   { value: "essay", label: "Essays" },
   { value: "reflection", label: "Reflections" },
-  { value: "book", label: "Books" },
+  { value: "book", label: "Your library" },
 ] as const;
 export type Place = (typeof PLACES)[number]["value"];
 
@@ -111,7 +111,7 @@ export interface BesideReply extends SearchReply {
 
 /** Whose words a passage holds. This follows from what was saved and is never guessed. */
 export const GROUPS = [
-  { value: "book", label: "From your books" },
+  { value: "book", label: "From your library" },
   { value: "thought", label: "What you thought" },
   { value: "essay", label: "From your essays" },
 ] as const;
@@ -159,13 +159,13 @@ export function explain(why: Reason[]): string {
       case "thoughts":
         return "your thoughts on it match";
       case "source":
-        return "its book, author or tag matches";
+        return "its title, creator or tag matches";
       case "highlight":
         return "you highlighted it";
       case "tag":
         return `you tagged it ${reason.names.join(", ")}`;
       case "essay":
-        return "its book is in this essay";
+        return "its source is in this essay";
     }
   });
   const text = new Intl.ListFormat("en", { type: "conjunction" }).format(parts);

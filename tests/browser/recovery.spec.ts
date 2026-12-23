@@ -75,7 +75,8 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   await expect(form.getByText("so nothing was sent", { exact: false })).toBeVisible();
   await page.bringToFront();
   await page.keyboard.type(" A private thought.");
-  await expect(page.getByText("This tab is no longer connected, so nothing was sent.")).toBeVisible();
+  // The editor says so, and so does the Properties panel when it was still loading.
+  await expect(page.getByText("This tab is no longer connected, so nothing was sent.").first()).toBeVisible();
   await form.close({ runBeforeUnload: false });
   expect(heard.some((line) => line.startsWith("GET /api/proof?nonce="))).toBe(true);
   expect(heard.join()).not.toMatch(/private|First line|Harbor/i);
@@ -183,8 +184,8 @@ test("SAVE-01: a save whose reply was lost is recognized after Essaynauts opens 
 
 test("LIB-01: adding a book again after a lost reply adds it once", async ({ server, page }) => {
   await openReady(server, page, "/library");
-  await page.getByRole("button", { name: "Add a book" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
   await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
   let lost = false;
   await page.route("**/api/books", (route) => {
@@ -197,7 +198,7 @@ test("LIB-01: adding a book again after a lost reply adds it once", async ({ ser
   // Closing the form keeps its text, so it has to keep the unanswered attempt too.
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Add a book" }).click();
+  await page.getByRole("button", { name: "Add to library" }).click();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();
@@ -271,7 +272,7 @@ test("IMP-01: a large export arrives whole", async ({ server, page }) => {
   const buffer = Buffer.from(csv.join("\n"));
   expect(buffer.length).toBeGreaterThan(12 * 1024 * 1024);
   await page
-    .getByLabel("Goodreads export (CSV)")
+    .getByLabel("Exported file (CSV)")
     .setInputFiles({ name: "goodreads.csv", mimeType: "text/csv", buffer });
   await page.getByLabel("When you exported it").fill("2026-05-01");
   await page.getByRole("button", { name: "Preview the import" }).click();

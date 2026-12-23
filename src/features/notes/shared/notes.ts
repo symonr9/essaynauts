@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { calendarDate, cleanTag, type Tag } from "@/features/library/shared/library";
+import type { Medium } from "@/features/library/shared/media";
 
 export const KINDS = [
   { value: "thought", label: "Thought", hint: "An idea, observation or open question." },
@@ -96,6 +97,7 @@ export interface BookLabel {
   id: string;
   title: string;
   author: string;
+  medium: Medium;
 }
 
 export interface NoteSummary {
@@ -185,7 +187,9 @@ export interface QuotePage {
 }
 
 /** "Chapter 3, p. 17". Says only what the reader recorded. */
-export function describePlace(chapter: string, page: string): string {
+export function describePlace(chapter: string, page: string, medium: Medium): string {
+  // Only a book has numbered chapters and pages. Everywhere else the reader's own words are the place.
+  if (medium !== "book") return [chapter, page].filter(Boolean).join(", ");
   const parts = [
     chapter && (/^[\divxlc]+$/i.test(chapter) ? `Chapter ${chapter}` : chapter),
     page && (/^\d+$/.test(page) ? `p. ${page}` : /^\d+\s*[-–]\s*\d+$/.test(page) ? `pp. ${page}` : page),

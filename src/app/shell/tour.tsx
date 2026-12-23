@@ -10,10 +10,10 @@ import { Icon, type IconName } from "@/ui/icon";
 const PAGES: { icon: IconName; title: string; body: string[] }[] = [
   {
     icon: "library",
-    title: "Bring your books together",
+    title: "Bring what you love together",
     body: [
-      "Essaynauts keeps the books you read, the lines you saved and what you thought about them.",
-      "Add a book, save the lines that matter and find them again while you write.",
+      "Essaynauts keeps the books you read, the movies and shows you watch and the games you play.",
+      "Add one, save the lines that matter and find them again while you write.",
     ],
   },
   {
@@ -36,7 +36,7 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
     icon: "worlds",
     title: "Discover what grows there",
     body: [
-      "Each book becomes a world, shaped by the places and objects in its details. Reading changes its landscape.",
+      "Each work becomes a world, shaped by the places and objects in its details. Starting and finishing it change the landscape.",
       "Finish enough of an essay and a creature takes shape from it. Your Field Journal keeps them, with your own observations.",
     ],
   },
@@ -112,7 +112,7 @@ export function Tour() {
                 Try an example
               </Button>
               <Button icon="library" onClick={() => void finish("/library/import")}>
-                Import my books
+                Import what I have
               </Button>
               <Button icon="essay" onClick={() => void finish("/essays/new")}>
                 Start a blank essay

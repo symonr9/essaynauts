@@ -658,8 +658,8 @@ const PLACES: Record<Picked["kind"], { value: string; label: string; empty: stri
     { value: "links", label: "Quotes linked to this essay", empty: "No Quote is linked to this essay yet." },
     {
       value: "books",
-      label: "Books in this essay",
-      empty: "No saved Quote comes from this essay’s books yet.",
+      label: "Works in this essay",
+      empty: "No saved Quote comes from this essay’s works yet.",
     },
   ],
 };

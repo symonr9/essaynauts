@@ -20,12 +20,14 @@ import { type Direction, IconSwitch, type SortOption, SortSwitch } from "@/ui/sw
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
+import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { AddBook } from "./add-book";
 import { LibraryList } from "./library-list";
 import { TagManager, TagSelect } from "./tags";
 
 const START = {
   q: "",
+  medium: "" as Medium | "",
   status: "" as Status | "",
   tag: "",
   kind: "all" as WorldKind,
@@ -38,7 +40,7 @@ const SORT_OPTIONS = [
   { value: "recent", label: "Date changed", icon: "clock", first: "desc" },
   { value: "added", label: "Date added", icon: "added", first: "desc" },
   { value: "title", label: "Title", icon: "a-z", first: "asc" },
-  { value: "author", label: "Author", icon: "author", first: "asc" },
+  { value: "author", label: "Author or creator", icon: "author", first: "asc" },
   { value: "rating", label: "Rating", icon: "star", first: "desc" },
 ] as const satisfies readonly SortOption<Sort>[];
 
@@ -51,10 +53,13 @@ export function LibraryPage() {
   const [tagging, setTagging] = useState(false);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   // Counts what is applied, so the button matches the books on screen.
-  const active = [shown.status, shown.tag, shown.hidden, shown.kind !== START.kind].filter(Boolean).length;
+  const active = [shown.medium, shown.status, shown.tag, shown.hidden, shown.kind !== START.kind].filter(
+    Boolean,
+  ).length;
   const filtered = Boolean(shown.q) || active > 0;
   const query = new URLSearchParams({
     q: shown.q,
+    medium: shown.medium,
     status: shown.status,
     tag: shown.tag,
     kind: shown.kind,
@@ -74,24 +79,24 @@ export function LibraryPage() {
         title="Library"
         icon={iconFor("/library")}
         help="library"
-        lead="Each book is a world. Reading changes it, and writing brings creatures to it."
+        lead="Each work is a world. Time with it changes it, and writing brings creatures to it."
         actions={
           <>
             <Button kind="quiet" icon="adjust" onClick={() => setTagging(true)}>
               Edit tags
             </Button>
             <Link className="button" href="/library/import">
-              Import from Goodreads
+              Import
             </Link>
             <Button kind="primary" icon="plus" onClick={() => setAdding(true)}>
-              Add a book
+              Add to library
             </Button>
           </>
         }
       />
       <Waiting />
       <FilterBar
-        label="Find books"
+        label="Find in your library"
         keep="library"
         active={active}
         onSubmit={() => setShown(filters)}
@@ -106,7 +111,7 @@ export function LibraryPage() {
         }
         search={
           <SearchBox
-            label="Search by title, author, series or ISBN"
+            label="Search by title, creator, series or ISBN"
             value={filters.q}
             onChange={(q) => change({ q })}
           />
@@ -118,7 +123,23 @@ export function LibraryPage() {
           </>
         }
       >
-        <Field label="Reading status">
+        <Field label="Show">
+          {(control) => (
+            <select
+              {...control}
+              value={filters.medium}
+              onChange={(event) => change({ medium: event.target.value as Medium | "" })}
+            >
+              <option value="">Everything</option>
+              {MEDIUM_OPTIONS.map(({ value }) => (
+                <option key={value} value={value}>
+                  {wordsFor(value).plural.replace(/^./, (first) => first.toUpperCase())}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Status">
           {(control) => (
             <select
               {...control}
@@ -128,7 +149,7 @@ export function LibraryPage() {
               <option value="">Any status</option>
               {STATUSES.map((status) => (
                 <option key={status.value} value={status.value}>
-                  {status.label}
+                  {filters.medium ? wordsFor(filters.medium).status[status.value] : ANY_STATUS[status.value]}
                 </option>
               ))}
             </select>
@@ -156,18 +177,18 @@ export function LibraryPage() {
             checked={filters.hidden}
             onChange={(event) => change({ hidden: event.target.checked })}
           />
-          Only hidden books
+          Only hidden works
         </label>
       </FilterBar>
-      <Paged<WorldBookPage> path={`/books?${query}`} what="books">
+      <Paged<WorldBookPage> path={`/books?${query}`} what="works">
         {({ books }, { reload }) =>
           books.length ? (
             <LibraryList books={books} view={view} reload={reload} />
           ) : (
             <p className="empty quiet">
               {filtered
-                ? "No books match. Change the search or filters, or choose Clear filters."
-                : "Your books will appear here. Add one by hand or import a Goodreads export."}
+                ? "Nothing matches. Change the search or filters, or choose Clear filters."
+                : "Books, movies, TV shows and games will appear here. Add one by hand or import a file."}
             </p>
           )
         }
@@ -198,7 +219,7 @@ function Waiting() {
         <Message>
           <p>
             {open.data.current.state === "applying"
-              ? "An import stopped partway. The books that were added are safe."
+              ? "An import stopped partway. What was added is safe."
               : "An import is waiting for your review."}
           </p>
           <div>
@@ -211,7 +232,7 @@ function Waiting() {
       {count > 0 && (
         <Message>
           <p>
-            {count} {count === 1 ? "discovery is" : "discoveries are"} waiting from your books.
+            {count} {count === 1 ? "discovery is" : "discoveries are"} waiting in your library.
           </p>
           <div>
             <Link className="button" href="/library/discoveries">

@@ -36,7 +36,12 @@ export function NewNotePage() {
   const bookId = search.get("book");
   const kind = KINDS.find((option) => option.value === search.get("kind"))?.value ?? "thought";
   const book = useResource<Book>(bookId ? `/books/${bookId}` : null);
-  const picked = book.data && { id: book.data.id, title: book.data.title, author: book.data.author };
+  const picked = book.data && {
+    id: book.data.id,
+    title: book.data.title,
+    author: book.data.author,
+    medium: book.data.medium,
+  };
   const form = (
     <NoteForm
       draftKey={`note:new:${bookId ?? ""}:${kind}`}
@@ -54,7 +59,7 @@ export function NewNotePage() {
       <BackLink home={bookId ? `/library/${bookId}` : "/notes"} />
       <PageHeader title="New Note" icon={iconFor("/notes")} help="notes" />
       {bookId ? (
-        <Loaded resource={book} what="the book">
+        <Loaded resource={book} what="this work">
           {() => form}
         </Loaded>
       ) : (
@@ -238,8 +243,8 @@ function Detail({ note, onChange, onReload }: DetailProps) {
       )}
       {!editing && (
         <div className="grid">
-          <section className="stack-tight" aria-label="Books">
-            <h2 className="small">Books</h2>
+          <section className="stack-tight" aria-label="From your library">
+            <h2 className="small">From your library</h2>
             {note.source || note.books.length ? (
               <ul className="stack-tight">
                 {[...(note.source ? [note.source] : []), ...note.books].map((book, index) => (
@@ -250,7 +255,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
                 ))}
               </ul>
             ) : (
-              <p className="small quiet">Not linked to a book.</p>
+              <p className="small quiet">Not linked to anything in your library.</p>
             )}
           </section>
           <section className="stack-tight" aria-label="Essays">

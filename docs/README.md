@@ -22,6 +22,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | Product language | [Books, passages, and draft states](terminology.md) and [writing style](../tone.md) |
 | Design choices | [Product and engineering decisions](decisions/README.md) and [architecture overview](architecture.md) |
 | Search and AI | [Data flow and ranking](ai/README.md), [choosing between search, RAG and a wiki](decisions/0025-rag.md), [settings options](ai/preferences.md), [JSON schemas and examples](ai/contracts.md) |
+| Movies, TV shows and games | [Overview](other-media/README.md) and [build plan](other-media/build-plan.md) |
 | Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
 | Local storage, sessions and packaging | [SQLite driver](decisions/0048-sqlite-driver.md), [local session](decisions/0049-local-session.md) and [Windows package](decisions/0050-windows-package.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |

@@ -6,20 +6,21 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 
 | Term | Meaning |
 | --- | --- |
-| Book | A work in the reader’s library. A book can have several editions. |
-| Edition | A particular publication of a work. Page numbers and ISBNs belong to the edition. |
+| Work | Anything in the reader’s library. Its medium is a book, movie, TV show or game. Code and storage call every work a `book`. See [Decision 0067](decisions/0067-other-media.md). |
+| Book | A work of the book medium. A book can have several editions. |
+| Edition | A particular publication of a book. Page numbers and ISBNs belong to the edition. Other media say Version, such as a director’s cut. |
 | Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |
-| Flora | Plants discovered when a reader starts and finishes a book. Each represents a unique species in that collection. |
+| Flora | Plants discovered when a reader starts and finishes a work. Each represents a unique species in that collection. |
 | Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
-| Artifact | An object found with the first saved reflection that rests on a Quote from a book. |
-| Celestial event | A sight found by completing an essay about two or more books. |
+| Artifact | An object found with the first saved reflection that rests on a Quote from a work. |
+| Celestial event | A sight found by completing an essay about two or more works. |
 | Field Journal | The reader’s private collection of discoveries and observations. |
 | Backlink | An incoming link from another record the reader can access. |
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
 | Highlight | A sentence or phrase selected within a saved passage. It keeps a link to the surrounding text. |
-| Note | A Thought, Quote, Anecdote or Link. A Note can belong to several book lists while retaining its original source. |
-| Prompt | A writing invitation, such as a question or a short exercise. A prompt can refer to several books. |
+| Note | A Thought, Quote, Anecdote or Link. A Note can belong to several works while retaining its original source. |
+| Prompt | A writing invitation, such as a question or a short exercise. A prompt can refer to several works. |
 | Citation | A reference from an essay to a source, including the original edition and location when known. |
 
 Changing the preferred edition of a book leaves existing citations tied to the edition used by the writer. See [LIB-02](test-suites/02-library-and-imports.md#books-quotes-and-tags).
@@ -28,7 +29,7 @@ Changing the preferred edition of a book leaves existing citations tied to the e
 
 | Term | Meaning |
 | --- | --- |
-| Essay | A piece of writing, optionally a Book review, Character study, Literary analysis, Exploratory essay or Personal essay. |
+| Essay | A piece of writing, optionally a Review, Character study, Literary analysis, Exploratory essay or Personal essay. |
 | Mini-essay | An essay with a removable 500-word target. Writing can continue past the target. |
 | Outline | A set of headings an essay can begin from. Hints stay beside the text. |
 | Draft | The initial progress state of an essay. A completed essay also stays editable. See [essay completion](decisions/0035-essay-completion.md). |

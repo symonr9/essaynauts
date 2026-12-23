@@ -45,14 +45,14 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
 
   await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
   await expect(page.getByRole("button", { name: "About Library" })).toBeVisible();
-  const search = page.getByLabel("Search by title, author, series or ISBN");
+  const search = page.getByLabel("Search by title, creator, series or ISBN");
   await expect(search).toBeVisible();
-  await expect(page.getByLabel("Reading status")).toBeHidden();
+  await expect(page.getByLabel("Status", { exact: true })).toBeHidden();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
   await expect(filtersButton(page)).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: "Clear filters" })).toBeHidden();
 
-  const books = page.getByRole("list", { name: "Books" });
+  const books = page.getByRole("list", { name: "Your library" });
   await sortButton(page, "Title, ascending").click();
   await expect(sortButton(page, "Title, ascending")).toHaveAttribute("aria-pressed", "true");
   await expect(sortButton(page, "Date changed, descending")).toHaveAttribute("aria-pressed", "false");
@@ -64,7 +64,7 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await expect(page.locator(".tooltip")).toHaveText("Title DESC");
   await sortButton(page, "Title, descending").click();
   await expect.poll(() => titles(books)).toEqual(["Alpha Orchard", "Bravo Harbour", "Charlie Gate"]);
-  await sortButton(page, "Author, ascending").click();
+  await sortButton(page, "Author or creator, ascending").click();
   await expect.poll(() => titles(books)).toEqual(["Charlie Gate", "Alpha Orchard", "Bravo Harbour"]);
 
   // A different view shows the same books in the same order.
@@ -74,18 +74,18 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
 
   await filtersButton(page).click();
   await expect(filtersButton(page)).toHaveAttribute("aria-expanded", "true");
-  await page.getByLabel("Reading status").selectOption("finished");
+  await page.getByLabel("Status", { exact: true }).selectOption("finished");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
-  await expect(page.getByText("2 books", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 works", { exact: true })).toBeVisible();
   await expect.poll(() => titles(books)).toEqual(["Charlie Gate", "Alpha Orchard"]);
-  await expect(sortButton(page, "Author, ascending")).toHaveAttribute("aria-pressed", "true");
+  await expect(sortButton(page, "Author or creator, ascending")).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByLabel("Only hidden books").check();
+  await page.getByLabel("Only hidden works").check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*2 on$/);
-  await expect(page.getByText("No books match.", { exact: false })).toBeVisible();
-  await page.getByLabel("Only hidden books").uncheck();
+  await expect(page.getByText("Nothing matches.", { exact: false })).toBeVisible();
+  await page.getByLabel("Only hidden works").uncheck();
   await page.getByRole("button", { name: "Apply filters" }).click();
 
   // Keyboard order: search, Search, Filters, Clear filters, then the switches.
@@ -102,15 +102,15 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(search).toBeFocused();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
-  await expect(page.getByLabel("Reading status")).toHaveValue("");
-  await expect(page.getByText("3 books", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("");
+  await expect(page.getByText("3 works", { exact: true })).toBeVisible();
   // Sort and view are not filters, so clearing keeps them.
-  await expect(sortButton(page, "Author, ascending")).toHaveAttribute("aria-pressed", "true");
+  await expect(sortButton(page, "Author or creator, ascending")).toHaveAttribute("aria-pressed", "true");
   await expect(viewButton(page, "List")).toHaveAttribute("aria-pressed", "true");
 
   await search.fill("moss");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("2 books", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 works", { exact: true })).toBeVisible();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
   await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
 });
@@ -127,8 +127,8 @@ test("UI-03: a click outside closes a guide, and never a form", async ({ server,
   await expect(guide).toBeVisible();
   await page.mouse.click(5, 5);
   await expect(guide).toBeHidden();
-  await page.getByRole("button", { name: "Add a book" }).click();
-  const form = page.getByRole("dialog", { name: "Add a book" });
+  await page.getByRole("button", { name: "Add to library" }).click();
+  const form = page.getByRole("dialog", { name: "Add to library" });
   await form.getByLabel("Title (required)").fill("Half typed");
   await page.mouse.click(5, 5);
   await expect(form.getByLabel("Title (required)")).toHaveValue("Half typed");
@@ -147,12 +147,12 @@ test("LIB-07: paging keeps the filters, and a new sort starts again at the first
   await call(page, "POST", "/books", { title: "Not begun", status: "unread" });
   await page.reload();
   await filtersButton(page).click();
-  await page.getByLabel("Reading status").selectOption("finished");
+  await page.getByLabel("Status", { exact: true }).selectOption("finished");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await sortButton(page, "Title, ascending").click();
-  await expect(page.getByText("52 books", { exact: true })).toBeVisible();
+  await expect(page.getByText("52 works", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
-  const books = page.getByRole("list", { name: "Books" });
+  const books = page.getByRole("list", { name: "Your library" });
   await expect.poll(() => titles(books)).toEqual(["Finished 51", "Finished 52"]);
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
   await sortButton(page, "Date changed, descending").click();
@@ -245,9 +245,9 @@ test("LIB-07: subjects sit with Notes and prompts with essays, with search alone
 test("UI-03: a choice's detail sits on its own line under the label", async ({ server, page }) => {
   await openReady(server, page, "/prompts");
   await page.getByRole("button", { name: "Custom" }).click();
-  const anything = page.locator("label.choice", { hasText: "Any book" });
+  const anything = page.locator("label.choice", { hasText: "Anything" });
   await expectBelow(
-    anything.getByText("Any book", { exact: true }),
-    anything.getByText("One you have begun, or one with a saved Quote."),
+    anything.getByText("Anything", { exact: true }),
+    anything.getByText("Something you have begun, or with a saved Quote."),
   );
 });

@@ -61,7 +61,7 @@ const pressed = (locator: Locator) => expect(locator).toHaveAttribute("aria-pres
 
 async function importOne(page: Page, base: string) {
   await page.goto(`${base}/library/import`);
-  await page.getByLabel("Goodreads export (CSV)").setInputFiles({
+  await page.getByLabel("Exported file (CSV)").setInputFiles({
     name: "goodreads.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("Book Id,Title,Author,Exclusive Shelf\n81001,The Orchard Gate,A. Vale,to-read"),
@@ -99,7 +99,7 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
     "href",
     `/essays/${draft}`,
   );
-  await expect(fauna.locator(".specimen-card", { hasText: "No book" })).toHaveCount(1);
+  await expect(fauna.locator(".specimen-card", { hasText: "No source" })).toHaveCount(1);
   await expect(fauna).toContainText("No observation yet");
   await expect(page.getByRole("link", { name: "New discoveries from your import" })).toHaveAttribute(
     "href",
@@ -110,7 +110,7 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   const sorts = {
     "Name, ascending": "name",
     "Date found, descending": "found",
-    "Book, ascending": "book",
+    "Source, ascending": "book",
   } as const;
   for (const [sort, value] of Object.entries(sorts)) {
     await page.getByRole("button", { name: sort, exact: true }).click();
@@ -142,11 +142,11 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
   await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(page.getByLabel("Home")).toHaveValue(orchard.id);
-  await page.getByLabel("Name, book or observation").fill("nothing like this");
+  await page.getByLabel("Search by name, title or observation").fill("nothing like this");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("No plants or creatures match.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.getByLabel("Name, book or observation")).toHaveValue("");
+  await expect(page.getByLabel("Search by name, title or observation")).toHaveValue("");
   await expect(page.getByLabel("Home")).toHaveValue("");
   await pressed(worlds.getByRole("button", { name: "All worlds" }));
   await expect(names(page)).toHaveCount(5);
@@ -222,7 +222,9 @@ test("BW-23: an empty journal invites the first discovery, and one with only Flo
   page,
 }) => {
   await openReady(server, page, "/journal");
-  await expect(page.getByText("Start a book to find your first plant.", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("Start something in your library to find your first plant.", { exact: false }),
+  ).toBeVisible();
   await expect(page.locator("main .specimen-card")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Fauna" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "New discoveries from your import" })).toHaveCount(0);
@@ -270,7 +272,7 @@ test("DISC-01 and DISC-02: an artifact and a celestial event are announced where
   await openReady(server, page);
   const books = [(await addBook(page, "Orchard")).id, (await addBook(page, "Harbor")).id];
   await page.goto(`${server.url}/journal`);
-  await expect(page.getByText("Complete an essay about two books")).toBeVisible();
+  await expect(page.getByText("Complete an essay about two works")).toBeVisible();
   const words = "Leave the gate open.";
   const note = await call<{ id: string }>(page, "POST", "/notes", {
     kind: "quote",

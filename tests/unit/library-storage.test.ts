@@ -50,6 +50,7 @@ const SHIPPED: Record<string, string> = {
   "0012_world_tuning.sql": "383872e463986c28",
   "0013_book_research.sql": "e86b2a32644b26aa",
   "0014_reflection_anecdote.sql": "00b79a2035b22ae4",
+  "0015_other_media.sql": "246b4036867d3699",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -178,6 +179,34 @@ describe("LOCAL-02 migrations", () => {
     });
     const indexes = after.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all();
     expect(indexes).toContain("book_lookup");
+    after.close();
+  });
+
+  it("MED-02 makes every work a book when other media arrive, and changes nothing else", () => {
+    const location = place(temporaryRoot());
+    const early = temporaryRoot();
+    fs.cpSync("drizzle", early, { recursive: true });
+    const journal = path.join(early, "meta", "_journal.json");
+    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 15);
+    fs.writeFileSync(journal, JSON.stringify(kept));
+    const before = openLibrary(location, early);
+    const at = "2026-01-01T00:00:00.000Z";
+    before.sqlite
+      .prepare(
+        "INSERT INTO book (id, owner_id, title, author, rating, research, created_at, updated_at) VALUES ('b', ?, 'Kept', 'A. Vale', 4.5, 'a lake', ?, ?)",
+      )
+      .run(before.ownerId, at, at);
+    const was = before.sqlite.prepare("SELECT * FROM book").get() as object;
+    before.close();
+
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT * FROM book").get()).toEqual({
+      ...was,
+      medium: "book",
+      facts: null,
+      cover_source: null,
+    });
     after.close();
   });
 

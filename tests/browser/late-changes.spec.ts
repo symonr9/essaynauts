@@ -55,8 +55,8 @@ test("SIDE-06: a change that fails late is still reported", async ({ server, pag
   const change = async () => {
     await side.getByRole("tab", { name: "Properties" }).click();
     const sent = page.waitForRequest("**/api/essays/*/books");
-    await side.getByRole("button", { name: /^(Add|Change) books$/ }).click();
-    const picker = page.getByRole("dialog", { name: "Which books is this essay about?" });
+    await side.getByRole("button", { name: /^(Add|Change) works$/ }).click();
+    const picker = page.getByRole("dialog", { name: "What is this essay about?" });
     await picker.getByRole("checkbox", { name: "The Slow Harbor, A. Vale" }).check();
     await picker.getByRole("button", { name: "Done" }).click();
     await sent;

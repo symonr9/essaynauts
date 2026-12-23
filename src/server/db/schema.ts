@@ -36,6 +36,8 @@ export const readerSettings = sqliteTable("reader_settings", {
   lookupContact: text("lookup_contact"),
   /** How new planets, Flora and Fauna are made, as JSON. See src/features/worlds/shared/tuning.ts. */
   worldTuning: text("world_tuning"),
+  /** Where the reader looks for cover pictures: a name from src/features/library/shared/cover-search.ts or an address. */
+  imageSearch: text("image_search").notNull().default("google"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -68,6 +70,12 @@ export const book = sqliteTable(
     revision: integer("revision").notNull().default(1),
     title: text("title").notNull(),
     author: text("author").notNull(),
+    /** What the work is. The table keeps the name it had when it held only books. */
+    medium: text("medium", { enum: ["book", "film", "show", "game"] })
+      .notNull()
+      .default("book"),
+    /** Details that only one medium has, as JSON. See src/features/library/shared/media.ts. */
+    facts: text("facts"),
     /** Where the reader is now. The first start and finish are kept apart, in milestone. */
     status: text("status", { enum: ["unread", "reading", "finished", "stopped"] })
       .notNull()
@@ -91,6 +99,8 @@ export const book = sqliteTable(
     preferredEditionId: text("preferred_edition_id"),
     /** The stored picture of the cover, from the image table. */
     coverFile: text("cover_file"),
+    /** Where that picture came from: "uploaded" or "openlibrary:" and its number. Null for older covers. */
+    coverSource: text("cover_source"),
     /** The Open Library work this book was added from, such as /works/OL59800W. */
     lookupKey: text("lookup_key"),
     /** Hidden books leave the library and stay hidden when a file is imported again. */
@@ -521,6 +531,10 @@ export const importBatch = sqliteTable(
     ownerId: ownerId(),
     state: text("state", { enum: ["preview", "applying", "applied", "cancelled", "expired"] }).notNull(),
     generation: integer("generation").notNull(),
+    /** The service the file came from. */
+    source: text("source", { enum: ["goodreads", "letterboxd", "imdb"] })
+      .notNull()
+      .default("goodreads"),
     /** When the reader says the file was exported. Null means unknown. */
     exportedOn: text("exported_on"),
     /** The file may be older than one applied before, so nothing changes without a choice. */

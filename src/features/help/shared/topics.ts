@@ -21,7 +21,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Home shows where you left off: the essay to continue, what your library holds, your newest worlds and Fauna, and what you started each week.",
-          "Choose New to add an essay, a book or a Note, or New prompt for a question to start from. New here? Try the guided example, or take the tour again.",
+          "Choose New to add an essay, a library entry or a Note, or New prompt for a question to start from. New here? Try the guided example, or take the tour again.",
         ],
       },
     ],
@@ -31,7 +31,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Search looks through your Notes, highlights, essays, reflections and books at once. Press Ctrl+K on any page to open it.",
+          "Search looks through your Notes, highlights, essays, reflections and library at once. Press Ctrl+K on any page to open it.",
           "Match by Words and meaning finds your words and ideas close to them. Exact words keeps only results with every word. Themes looks past the wording. Each result can tell you why it is there.",
         ],
         example:
@@ -39,7 +39,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Results come in groups: words from your books, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
+          "Results come in groups: words from your library, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
           "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then reads your passages in the background.",
           "Summaries are optional. Choose Claude, Ollama Cloud or Ollama there, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
         ],
@@ -51,26 +51,27 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Your library holds the books you read. Add one by hand, where only the title is needed, or import a Goodreads export.",
-          "When you add a book, you can search Open Library by title, author or ISBN. Choose a result to fill in its details and cover, then change anything before you add it. Upload or paste a cover on the book's page under Book details. You can turn search off in Settings.",
-          "Set each book's reading status as you go, and rate it in half stars. Open a book to see its world, its Notes and its essays, add editions or hide it.",
+          "Your library holds the books you read, the movies and TV shows you watch and the games you play. Add one by hand, where only the title is needed, or import a file from another service.",
+          "Choose Add to library, then what you are adding, and search for it. Choose a result to fill in its details, then change anything before you add it. You can turn search off in Settings.",
+          "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page.",
+          "Set how far you are as you go, and rate it in half stars. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
         ],
         example:
           "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",
       },
       {
         body: [
-          "Each book is a world, and its landmark comes from what the book is about. Starting and finishing a book each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
-          "Choose World on a book's page to look around. You can add one thing that stayed with you, and it appears in the distance.",
-          "To try other looks, choose Change this world. Randomize draws from the book again, and Surprise me does not. Nothing changes until you keep one.",
+          "Each book, movie, show or game is a world, and its landmark comes from what it is about. Starting and finishing each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
+          "Choose World on its page to look around. You can add one thing that stayed with you, and it appears in the distance.",
+          "To try other looks, choose Change this world. Randomize draws from what it is about again, and Surprise me does not. Nothing changes until you keep one.",
         ],
         example:
           "A book about a lighthouse becomes a harbor world. Starting and finishing the book each change the harbor, and the lighthouse stays where it is.",
       },
       {
         body: [
-          "To bring in a Goodreads shelf, first export your library from Goodreads. Then choose Import from Goodreads on the Library page, pick the file and look over the list.",
-          "Mark which books you want and check any that may already be here. Nothing is added until you confirm. You can stop and come back later.",
+          "To bring in what you kept elsewhere, first export it from Goodreads, Letterboxd or IMDb. Then choose Import on the Library page, pick the file and look over the list.",
+          "Mark which ones you want and check any that may already be here. Nothing is added until you confirm. You can stop and come back later.",
         ],
       },
     ],
@@ -80,15 +81,15 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to books and subjects.",
-          "A Quote keeps the exact words from the page and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
+          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects.",
+          "A Quote keeps the exact words from the source and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
         ],
         example:
           "Save a Quote with page 17, then write why it matters in Your thoughts about it. Later, cite it in an essay and the essay keeps those exact words.",
       },
       {
         body: [
-          "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose the book and add the page.",
+          "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose where it is from and add the place, such as a page.",
           "Write your own thoughts below it. To use only part of a long Quote, open it and highlight those words. The highlight can be cited by itself.",
         ],
       },
@@ -112,15 +113,15 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "All your essays are listed here. Start with a blank page, or choose a type such as Book review or Personal essay. A Mini-essay aims for 500 words, and you can write past it or remove the target.",
+          "All your essays are listed here. Start with a blank page, or choose a type such as Review or Personal essay. A Mini-essay aims for 500 words, and you can write past it or remove the target.",
           "Type or outline also offers outlines for a close reading, a comparison and a personal reflection. An outline adds headings, and its hints stay beside the essay. To reuse your own, open an essay and choose Save as outline from its options.",
           "Archive an essay to set it aside with its status and links. Trash holds essays you removed until you restore them or delete them forever.",
         ],
       },
       {
         body: [
-          "New prompt shows a question or a small exercise at once, beside a book of yours. You never need one to write. Choose New prompt for different words or Random book for a different book.",
-          "Custom narrows it to books you choose, a reading period or no book at all. Start a draft to get an empty essay with the prompt beside it, or save the prompt for later.",
+          "New prompt shows a question or a small exercise at once, beside something from your library. You never need one to write. Choose New prompt for different words or Random work for something else you know.",
+          "Custom narrows it to works you choose, a period or nothing from your library. Start a draft to get an empty essay with the prompt beside it, or save the prompt for later.",
         ],
       },
     ],
@@ -158,7 +159,7 @@ export const HELP_TOPICS = {
           "Sources lists the Quotes your essay cites and whether each still matches what you saved. It also points out quoted words that match a Quote but are not linked to it.",
           "Quotes for this paragraph looks for saved Quotes that bear on the words you are in or have selected.",
           "Under Find a source, search everything you saved. A Quote can go into your essay, whole or in part, with its source. Use the button, the keyboard or drag it in. Your thoughts and other essays open instead.",
-          "Look in narrows the search to Quotes that hold your exact words, from all books, this essay's books or what you linked.",
+          "Look in narrows the search to Quotes that hold your exact words, from your whole library, this essay's works or what you linked.",
         ],
       },
     ],
@@ -195,7 +196,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Properties holds what surrounds the essay: its type, its Flora and Fauna, its books, linked writing, its word target and tags.",
+          "Properties holds what surrounds the essay: its type, its Flora and Fauna, its works, linked writing, its word target and tags.",
           "Once the essay reaches your minimum length, you can unlock its Fauna while it is still a Draft, or mark it complete. A complete essay stays editable, and you can return it to Draft.",
         ],
       },
@@ -207,13 +208,13 @@ export const HELP_TOPICS = {
       {
         body: [
           "The Field Journal keeps every Flora and Fauna you have found, with when you found it.",
-          "Search by name, book or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same.",
+          "Search by name, title or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same.",
         ],
       },
       {
         body: [
-          "To find a book's artifact, save a reflection that uses a Quote from it. Each book has one.",
-          "To see a celestial event, complete an essay about two or more books. Each essay finds at most one, and each pair of books gives one. Artifacts and events stay when you delete the writing they came from.",
+          "To find an artifact, save a reflection on a book, movie, show or game that uses a Quote from it. Each has one.",
+          "To see a celestial event, complete an essay about two or more works. Each essay finds at most one, and each pair of works gives one. Artifacts and events stay when you delete the writing they came from.",
         ],
       },
     ],

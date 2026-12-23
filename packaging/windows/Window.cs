@@ -209,7 +209,9 @@ namespace Essaynauts
             };
             core.PermissionRequested += delegate(object sender, CoreWebView2PermissionRequestedEventArgs e)
             {
-                e.State = CoreWebView2PermissionState.Deny;
+                // Paste cover reads a copied picture. Only our own page may ask, and only from a press.
+                bool wanted = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead && e.IsUserInitiated && IsOurs(e.Uri);
+                e.State = wanted ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
                 e.SavesInProfile = false;
             };
             core.NavigationCompleted += delegate(object sender, CoreWebView2NavigationCompletedEventArgs e)

@@ -50,6 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           sidebarStartsOpen: true,
           bookSearch: true,
           lookupContact: null,
+          imageSearch: "google",
           worlds: BALANCED,
         } as const);
   return (

@@ -1,6 +1,6 @@
 import type { Book } from "@/features/library/shared/library";
 import type { Note } from "@/features/notes/shared/notes";
-import { CATALOG, findPrompt, MOVES } from "@/features/prompts/shared/catalog";
+import { CATALOG, findPrompt, MOVES, promptText } from "@/features/prompts/shared/catalog";
 import type { OfferPage, SavedPromptPage } from "@/features/prompts/shared/prompts";
 import { eq } from "drizzle-orm";
 import { auditEvent, book, note, owner, promptState, savedPrompt, savedPromptBook } from "@/server/db/schema";
@@ -113,10 +113,28 @@ describe("PRM-05 drawing again", () => {
     const one = await addBook("One", { rating: 3.5 });
     await ok("POST", "/worlds/settle");
     const { cards, prompt } = await next();
-    expect(prompt!.books).toEqual([{ id: one.id, title: "One", author: "A. Vale" }]);
+    expect(prompt!.books).toEqual([{ id: one.id, title: "One", author: "A. Vale", medium: "book" }]);
     expect(cards).toMatchObject([
       { id: one.id, status: "finished", rating: 3.5, cover: null, world: { recipe: expect.any(Object) } },
     ]);
+  });
+});
+
+describe("MED-16 prompts beside other media", () => {
+  it("calls nothing but a book a book, and leaves no gap in the words", () => {
+    for (const prompt of CATALOG.filter(({ needs }) => needs !== "nothing")) {
+      expect(promptText(prompt, ["book", "book"])).toBe(prompt.text);
+      // A page the reader writes is still a page.
+      for (const medium of ["film", "show", "game"] as const) {
+        expect(promptText(prompt, [medium]).replace("one page of their own", "")).not.toMatch(
+          /\bbooks?\b|\bread(ing|er)?\b|\bpages?\b|[{}]/i,
+        );
+        expect(promptText(prompt, ["book", medium])).not.toMatch(/[{}]/);
+        if (prompt.needs === "books") {
+          expect(promptText(prompt, ["book", medium])).not.toMatch(/\bbooks?\b/i);
+        }
+      }
+    }
   });
 });
 

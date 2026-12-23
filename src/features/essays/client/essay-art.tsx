@@ -30,9 +30,9 @@ export function EssayArtwork({ art: { books, more, creature } }: { art: EssayArt
   return (
     <div className="essay-artwork">
       <div className="sky essay-sky" aria-hidden="true">
-        {books.map(({ id, cover, world }) => (
+        {books.map(({ id, medium, cover, world }) => (
           <Fragment key={id}>
-            {cover && <BookCover id={id} cover={cover} size="tiny" />}
+            {cover && <BookCover id={id} cover={cover} size="tiny" medium={medium} />}
             <Globe
               recipe={world?.recipe ?? null}
               stage={world?.stage ?? 0}

@@ -18,7 +18,7 @@ describe("UI-07 where Back leads", () => {
   it("stays short and names every kind of page", () => {
     const long = walk(...Array.from({ length: 100 }, (_, at) => `/notes/${at}`));
     expect(long).toHaveLength(40);
-    expect(placeName("/library/abc")).toBe("the book");
+    expect(placeName("/library/abc")).toBe("the work");
     expect(placeName("/nowhere")).toBeNull();
   });
 });

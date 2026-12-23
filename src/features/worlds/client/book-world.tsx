@@ -67,10 +67,10 @@ function Place({ bookId, onChange }: BookWorldProps) {
   );
 }
 
-const STAGES = ["Added to your library", "Reading started", "Reading finished"];
+const STAGES = ["Added to your library", "Started", "Finished"];
 
 function Landscape({ world, onChange }: { world: World; onChange: (next: BookWorld) => void }) {
-  const { recipe, stage, influence, moons, previews, bookId, title } = world;
+  const { recipe, stage, influence, moons, previews, bookId, title, medium } = world;
   const text = recipe && describePlanet(recipe, stage, influence);
   const view = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -118,10 +118,10 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
             </>
           ) : (
             <Message tone="warn">
-              This world’s picture cannot be shown. The book and its discoveries are safe.
+              This world’s picture cannot be shown. Your library and its discoveries are safe.
             </Message>
           )}
-          <ol className="world-steps small" aria-label="How reading changed it">
+          <ol className="world-steps small" aria-label="How it changed">
             {STAGES.map((label, step) => (
               <li key={label} data-done={step <= stage ? "" : undefined}>
                 {label}
@@ -129,11 +129,13 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               </li>
             ))}
           </ol>
-          <p className="small quiet">
-            {moons
-              ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages of your preferred edition, up to six.`
-              : "No moons, because your preferred edition has no page count."}
-          </p>
+          {medium === "book" && (
+            <p className="small quiet">
+              {moons
+                ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages of your preferred edition, up to six.`
+                : "No moons, because your preferred edition has no page count."}
+            </p>
+          )}
           {recipe && (
             <div className="row">
               <Button icon="random" onClick={() => setIsOpen(true)}>
@@ -186,8 +188,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               <SpecimenList specimens={specimens} />
             ) : (
               <p className="quiet">
-                Nobody yet. Starting and finishing this book each bring a plant. Essays about it bring
-                creatures.
+                Nobody yet. Starting and finishing each bring a plant. Essays about it bring creatures.
               </p>
             )
           }
@@ -225,7 +226,7 @@ function Influence({ bookId, own, onChosen }: InfluenceProps) {
   return (
     <details className="card">
       <summary>
-        <strong>What stayed with you from this book?</strong> <span className="quiet">Optional</span>
+        <strong>What stayed with you?</strong> <span className="quiet">Optional</span>
       </summary>
       <form
         className="stack-tight"
@@ -285,7 +286,7 @@ function SystemView({ bookId }: { bookId: string }) {
           title={`The ${data.series.name} system`}
           slots={data.series.slots}
           here={bookId}
-          what="Volume"
+          what="Number"
         />
       )}
       {data.contents && <Orbits title="Works in this edition" slots={data.contents.slots} what="Work" />}
@@ -319,7 +320,7 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
                   <Globe recipe={slot.recipe} stage={slot.stage} influence={slot.influence} />
                 )}
                 <span className="small quiet">{place}</span>
-                <span>{slot.title ?? (slot.hidden ? "A book you hid" : "Not in your library")}</span>
+                <span>{slot.title ?? (slot.hidden ? "One you hid" : "Not in your library")}</span>
               </>
             );
             const isHere = here !== undefined && slot.bookId === here;

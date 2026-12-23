@@ -23,13 +23,13 @@ Start blank or choose one of five optional essay types.
 
 | Type | Example |
 | --- | --- |
-| Book review | What stayed with me after rereading a novel? |
+| Review | What stayed with me after rereading a novel? |
 | Character study | How do two characters respond to betrayal? |
 | Literary analysis | How does one sentence develop a recurring theme? |
 | Exploratory essay | Can loyalty justify breaking a promise? |
 | Personal essay | When did I last change my mind about a friend? |
 
-Any type can compare works. Start an essay from a Note by linking back to it and preserving the original. **Mini-essay** sets a 500-word target on the same essay. Allow typing and saving beyond it. **Expand to essay** clears the target and preserves identity, history, citations and discoveries. The target has no effect on the separate [completion minimum](0035-essay-completion.md).
+Review was called Book review until 2026-12-22. An essay can now be about any [work](0067-other-media.md), and the stored value stays the same. Any type can compare works. Start an essay from a Note by linking back to it and preserving the original. **Mini-essay** sets a 500-word target on the same essay. Allow typing and saving beyond it. **Expand to essay** clears the target and preserves identity, history, citations and discoveries. The target has no effect on the separate [completion minimum](0035-essay-completion.md).
 
 ## Subjects and history
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTab } from "@/ui/use-tab";
 import { useRef, useState } from "react";
+import { creditFor, isKeyFor, SHARE_ALIKE } from "@/features/lookup/shared/lookup";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteList } from "@/features/notes/client/note-list";
 import { BookWorldView } from "@/features/worlds/client/book-world";
@@ -20,24 +21,31 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
+import { factsFrom, factsText, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { BookMenu } from "./book-menu";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
+import { FactFields } from "./fact-fields";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
-const VIEWS = [
-  { value: "notes", label: "Quotes and Notes" },
-  { value: "world", label: "World" },
-  { value: "reading", label: "Your reading" },
-  { value: "details", label: "Book details" },
-] as const;
-type View = (typeof VIEWS)[number]["value"];
+type View = "notes" | "world" | "reading" | "details";
+const VIEWS: Record<Medium, { value: View; label: string }[]> = Object.fromEntries(
+  MEDIUM_OPTIONS.map(({ value, label }) => [
+    value,
+    [
+      { value: "notes", label: "Quotes and Notes" },
+      { value: "world", label: "World" },
+      { value: "reading", label: wordsFor(value).own },
+      { value: "details", label: `${label} details` },
+    ],
+  ]),
+) as Record<Medium, { value: View; label: string }[]>;
 
 export function BookPageView({ id }: { id: string }) {
   const resource = useResource<Book>(`/books/${id}`);
   return (
-    <Loaded resource={resource} what="this book">
+    <Loaded resource={resource} what="this page">
       {(book) => <Detail book={book} onChange={resource.set} onReload={resource.reload} />}
     </Loaded>
   );
@@ -50,7 +58,8 @@ interface DetailProps {
 }
 
 function Detail({ book, onChange, onReload }: DetailProps) {
-  const [view, setView] = useTab<View>(`book:${book.id}`, VIEWS);
+  const words = wordsFor(book.medium);
+  const [view, setView] = useTab<View>(`book:${book.id}`, VIEWS[book.medium]);
   /** Goes up when the reader adds something to this world. */
   const [grown, setGrown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,8 +72,8 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       onChange(await api<Book>("POST", `/books/${book.id}/${hidden ? "hide" : "unhide"}`));
       setNotice(
         hidden
-          ? "This book is hidden. Its Notes, essays and discoveries stay. Importing it again will not bring it back."
-          : "This book is back in your library.",
+          ? `This ${words.noun} is hidden. Its Notes, essays and discoveries stay. Importing it again will not bring it back.`
+          : `This ${words.noun} is back in your library.`,
       );
     } catch (reason) {
       setError(messageOf(reason));
@@ -75,7 +84,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       <BackLink home="/library" />
       <header className="panel stack">
         <div className="row row-between">
-          <BookCover id={book.id} cover={book.cover} size="small" />
+          <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} />
           <BookWorldArt
             bookId={book.id}
             version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown])}
@@ -83,14 +92,19 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
             <p className="quiet">
-              {[book.author || "Author not recorded", preferred && describeEdition(preferred)]
+              {[
+                book.medium !== "book" && words.label,
+                book.author || `${words.creator} not recorded`,
+                book.medium !== "book" && book.firstYear,
+                preferred && describeEdition(preferred, book.medium),
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
             <p className="row small">
-              <span className="badge">{statusLabel(book.status)}</span>
+              <span className="badge">{statusLabel(book.status, book.medium)}</span>
               <Stars rating={book.rating} />
-              {book.finishedOn && <span>Finished {book.finishedOn}</span>}
+              {book.finishedOn && <span>{`${words.status.finished} ${book.finishedOn}`}</span>}
             </p>
           </div>
           <div className="row">
@@ -112,14 +126,16 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             />
           </div>
         </div>
-        {book.hidden && <Message>This book is hidden from your library.</Message>}
+        {book.hidden && <Message>This {words.noun} is hidden from your library.</Message>}
         {coverMissed && !book.cover && (
-          <Message tone="warn">The cover could not be added. You can upload one in Book details.</Message>
+          <Message tone="warn">
+            The cover could not be added. You can add one in {words.label} details.
+          </Message>
         )}
       </header>
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
-      <Tabs label="About this book" value={view} onChange={setView} options={[...VIEWS]}>
+      <Tabs label={`About this ${words.noun}`} value={view} onChange={setView} options={VIEWS[book.medium]}>
         {view === "notes" && <BookNotes book={book} />}
         {view === "world" && (
           <BookWorldView bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
@@ -129,11 +145,18 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           <>
             <CoverField
               bookId={book.id}
-              title={book.title}
+              subject={{
+                title: book.title,
+                creator: book.author,
+                year: book.firstYear?.toString() ?? "",
+                medium: book.medium,
+              }}
+              work={book.lookupKey && isKeyFor(book.lookupKey, "book") ? book.lookupKey : null}
               cover={book.cover}
               onChange={(cover) => onChange({ ...book, cover })}
             />
             <About key={book.id} book={book} onSaved={onChange} onReload={onReload} />
+            {book.lookupKey && <Credits book={book} work={book.lookupKey} />}
             <Editions book={book} onChange={onChange} onNotice={setNotice} onReload={onReload} />
             <TagEditor
               key={book.id}
@@ -151,6 +174,24 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         )}
       </Tabs>
     </>
+  );
+}
+
+/** Name the source of the details, and of words that may only be shared with a credit. */
+function Credits({ book, work }: { book: Book; work: string }) {
+  const credit = creditFor(work);
+  if (!credit) return null;
+  return (
+    <p className="small quiet">
+      Details from <a href={credit.link}>{credit.name}</a>.
+      {credit.words && book.description && (
+        <>
+          {" "}
+          The description began with words from <a href={credit.words.link}>{credit.words.name}</a>, shared
+          under <a href={SHARE_ALIKE.link}>{SHARE_ALIKE.name}</a>.
+        </>
+      )}
+    </p>
   );
 }
 
@@ -179,11 +220,11 @@ function BookNotes({ book }: { book: Book }) {
             notes={notes}
             from={book.id}
             reload={reload}
-            empty="Quotes and Notes about this book will appear here."
+            empty={`Quotes and Notes about this ${wordsFor(book.medium).noun} will appear here.`}
           />
         )}
       </Paged>
-      <section className="stack-tight" aria-label="Essays about this book">
+      <section className="stack-tight" aria-label={`Essays about this ${wordsFor(book.medium).noun}`}>
         <div className="row row-between">
           <h2>Essays</h2>
           <Link className="button" href={`/essays/new?book=${book.id}`}>
@@ -200,7 +241,7 @@ function BookNotes({ book }: { book: Book }) {
             ))}
           </ul>
         ) : (
-          <p className="quiet">Essays about this book will appear here.</p>
+          <p className="quiet">Essays about this {wordsFor(book.medium).noun} will appear here.</p>
         )}
       </section>
     </>
@@ -304,9 +345,7 @@ function Reading(props: FormProps) {
     const found = ({ discoveries }: Book) => Number(discoveries.started) + Number(discoveries.finished);
     const saved = await save(values, (next) => {
       const gained = found(next) - found(book);
-      return gained
-        ? `Your reading grew ${gained === 1 ? "a new Flora" : "two new Flora"} in this book’s world.`
-        : "";
+      return gained ? `${gained === 1 ? "A new Flora" : "Two new Flora"} grew in this world.` : "";
     });
     if (saved) draft.clear(value);
   };
@@ -319,6 +358,7 @@ function Reading(props: FormProps) {
       }}
     >
       <ReadingFields
+        medium={book.medium}
         value={value}
         onChange={set}
         statusHint="A first start or finish stays recorded if you change this later."
@@ -329,6 +369,8 @@ function Reading(props: FormProps) {
 }
 
 const aboutOf = (book: Book) => ({
+  medium: book.medium,
+  facts: factsText(book.medium, book.facts),
   title: book.title,
   author: book.author,
   genre: book.genre ?? "",
@@ -338,6 +380,9 @@ const aboutOf = (book: Book) => ({
   firstYear: book.firstYear?.toString() ?? "",
 });
 
+const isSameFacts = (one: Record<string, string>, other: Record<string, string>) =>
+  Object.keys(other).every((name) => one[name] === other[name]);
+
 function About(props: FormProps) {
   const { book } = props;
   const draft = useDraft(`about:${book.id}`, aboutOf(book));
@@ -346,8 +391,18 @@ function About(props: FormProps) {
   const submit = async () => {
     const seriesPlace = value.series.trim() && value.seriesPlace.trim() ? Number(value.seriesPlace) : null;
     const firstYear = value.firstYear.trim() ? Number(value.firstYear) : null;
-    if (await save({ ...value, seriesPlace, firstYear })) draft.clear(value);
+    const { medium, facts, ...rest } = value;
+    const sent = {
+      ...rest,
+      seriesPlace,
+      firstYear,
+      // Sent only when changed, so details this version cannot read stay as they are.
+      ...(isSameFacts(facts, factsText(medium, book.facts)) ? {} : { facts: factsFrom(medium, facts) }),
+      ...(medium !== book.medium && { medium }),
+    };
+    if (await save(sent)) draft.clear(value);
   };
+  const words = wordsFor(value.medium);
   return (
     <form
       className="panel stack"
@@ -356,6 +411,23 @@ function About(props: FormProps) {
         if (!form.busy) void submit();
       }}
     >
+      {!book.mediumFixed && (
+        <Field label="What it is" hint="Details that only the earlier choice has are cleared when you save.">
+          {(control) => (
+            <select
+              {...control}
+              value={value.medium}
+              onChange={(event) => set({ medium: event.target.value as Medium })}
+            >
+              {MEDIUM_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       <div className="grid">
         <Field label="Title (required)">
           {(control) => (
@@ -368,7 +440,7 @@ function About(props: FormProps) {
             />
           )}
         </Field>
-        <Field label="Author">
+        <Field label={words.creator}>
           {(control) => (
             <input
               {...control}
@@ -411,7 +483,7 @@ function About(props: FormProps) {
             />
           )}
         </Field>
-        <Field label="First published">
+        <Field label={words.firstYear}>
           {(control) => (
             <input
               {...control}
@@ -424,11 +496,13 @@ function About(props: FormProps) {
             />
           )}
         </Field>
+        <FactFields
+          medium={value.medium}
+          value={value.facts}
+          onChange={(change) => set((now) => ({ facts: { ...now.facts, ...change } }))}
+        />
       </div>
-      <Field
-        label="What it is about"
-        hint="Setting, ideas or images. The book’s world keeps the shape it has."
-      >
+      <Field label="What it is about" hint="Setting, ideas or images. Its world keeps the shape it has.">
         {(control) => (
           <textarea
             {...control}
@@ -452,6 +526,8 @@ interface EditionsProps {
 }
 
 function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
+  const words = wordsFor(book.medium);
+  const article = book.medium === "book" ? "an" : "a";
   const [editing, setEditing] = useState<Edition | "new" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const prefer = async (edition: Edition) => {
@@ -463,7 +539,7 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
           preferredEditionId: edition.id,
         }),
       );
-      onNotice("New Quotes will use this edition. Quotes you saved keep theirs.");
+      onNotice(`New Quotes will use this ${words.version}. Quotes you saved keep theirs.`);
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -471,15 +547,15 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
   return (
     <section className="stack-tight" aria-labelledby="editions-title">
       <div className="row row-between">
-        <h2 id="editions-title">Editions</h2>
+        <h2 id="editions-title">{words.versions}</h2>
         <Button icon="plus" onClick={() => setEditing("new")}>
-          Add an edition
+          Add {article} {words.version}
         </Button>
       </div>
       {error && <Message tone="bad">{error}</Message>}
       <ul className="stack-tight">
         {book.editions.map((edition) => {
-          const label = describeEdition(edition);
+          const label = describeEdition(edition, book.medium) || "Original version";
           const isPreferred = edition.id === book.preferredEditionId;
           return (
             <li key={edition.id} className="card row row-between">
@@ -517,13 +593,14 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
         })}
       </ul>
       <Dialog
-        title={editing === "new" ? "Add an edition" : "Edit edition"}
+        title={editing === "new" ? `Add ${article} ${words.version}` : `Edit ${words.version}`}
         open={editing !== null}
         onClose={() => setEditing(null)}
       >
         {editing && (
           <EditionForm
             bookId={book.id}
+            medium={book.medium}
             edition={book.editions.find((item) => editing !== "new" && item.id === editing.id) ?? null}
             onReload={onReload}
             onClose={() => setEditing(null)}
@@ -541,13 +618,14 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
 
 interface EditionFormProps {
   bookId: string;
+  medium: Medium;
   edition: Edition | null;
   onSaved: (book: Book) => void;
   onReload: () => Promise<void>;
   onClose: () => void;
 }
 
-function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFormProps) {
+function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: EditionFormProps) {
   const saved = edition ? editionText(edition) : NO_EDITION;
   const draftKey = `edition:${edition?.id ?? `new:${bookId}`}`;
   const create = useCreate(draftKey);
@@ -584,7 +662,7 @@ function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFor
           Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
         </Message>
       )}
-      <EditionFields value={draft.value} onChange={(next) => !busy && draft.set(next)} />
+      <EditionFields medium={medium} value={draft.value} onChange={(next) => !busy && draft.set(next)} />
       {error && (
         <Message tone="bad">
           <p>{error.text} What you typed is still here.</p>
@@ -599,7 +677,7 @@ function EditionForm({ bookId, edition, onSaved, onReload, onClose }: EditionFor
       )}
       <div className="row">
         <Button type="submit" kind="primary" busy={busy}>
-          Save edition
+          Save {wordsFor(medium).version}
         </Button>
         <Button
           onClick={() => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageSearch } from "@/features/library/shared/cover-search";
 import { tuning, type Tuning } from "@/features/worlds/shared/tuning";
 
 export const THEMES = ["night", "day"] as const;
@@ -22,6 +23,7 @@ export const settingsChange = z.strictObject({
   sidebarStartsOpen: z.boolean().optional(),
   bookSearch: z.boolean().optional(),
   lookupContact: lookupContact.optional(),
+  imageSearch: imageSearch.optional(),
   worlds: tuning.optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
@@ -40,6 +42,8 @@ export interface Settings {
   bookSearch: boolean;
   /** Sent to Open Library with each request when set. */
   lookupContact: string | null;
+  /** Where the reader looks for covers: a search engine's name or an address with %s in it. */
+  imageSearch: string;
   /** How new planets, Flora and Fauna are made. */
   worlds: Tuning;
 }

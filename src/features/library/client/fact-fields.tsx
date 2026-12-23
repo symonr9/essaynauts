@@ -1,0 +1,45 @@
+"use client";
+
+import { Field } from "@/ui/controls";
+import { factFields, type Medium } from "../shared/media";
+
+interface FactFieldsProps {
+  medium: Medium;
+  value: Record<string, string>;
+  onChange: (change: Record<string, string>) => void;
+}
+
+/** The details only this medium has. A book has none here, because its editions hold them. */
+export function FactFields({ medium, value, onChange }: FactFieldsProps) {
+  return factFields(medium).map(({ name, label, hint, most, options }) => (
+    <Field key={name} label={label} hint={hint}>
+      {(control) =>
+        options ? (
+          <select
+            {...control}
+            value={value[name] ?? ""}
+            onChange={(event) => onChange({ [name]: event.target.value })}
+          >
+            <option value="">Not recorded</option>
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            {...control}
+            maxLength={most === undefined ? 500 : String(most).length}
+            inputMode={most === undefined ? undefined : "numeric"}
+            pattern={most === undefined ? undefined : "[0-9]*"}
+            title={most === undefined ? undefined : "Use digits only."}
+            autoComplete="off"
+            value={value[name] ?? ""}
+            onChange={(event) => onChange({ [name]: event.target.value })}
+          />
+        )
+      }
+    </Field>
+  ));
+}

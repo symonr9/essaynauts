@@ -64,7 +64,7 @@ export function DiscoveriesPage() {
           planets + flora ? (
             <>
               <div className="row row-between">
-                <p>{things(planets, flora)} from your books. They are yours already.</p>
+                <p>{things(planets, flora)} from your library. They are yours already.</p>
                 <Button kind="primary" onClick={() => void reveal(null, 0)}>
                   Reveal all
                 </Button>

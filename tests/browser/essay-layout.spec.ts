@@ -225,7 +225,7 @@ test("ED-09: the header shows the essay's books and Fauna and opens Properties",
   });
   await page.goto(`${server.url}/essays/new?book=${book.id}`);
   await page.waitForURL(/essays\/(?!new)/);
-  const pill = page.getByRole("button", { name: /^Open Properties\. Books: The Slow Harbor/ });
+  const pill = page.getByRole("button", { name: /^Open Properties\. Works: The Slow Harbor/ });
   await expect(pill).toBeVisible();
   await expect(pill).toHaveAttribute("data-tip", /The Slow Harbor/);
   await expect(pill).toHaveAccessibleName(/Fauna/);
@@ -285,12 +285,12 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
     }),
   ).toEqual(["sticky", "auto"]);
   await expect(page.locator(".essay-main").getByText("Linked writing")).toHaveCount(0);
-  await expect(page.locator(".essay-main").getByText("Books in this essay")).toHaveCount(0);
+  await expect(page.locator(".essay-main").getByText("Works in this essay")).toHaveCount(0);
 
   // Books and links change from Properties, and stay changed.
   await expect(side.getByRole("link", { name: "The Slow Harbor, A. Vale" })).toBeVisible();
-  await side.getByRole("button", { name: /^(Add|Change) books$/ }).click();
-  const picker = page.getByRole("dialog", { name: "Which books is this essay about?" });
+  await side.getByRole("button", { name: /^(Add|Change) works$/ }).click();
+  const picker = page.getByRole("dialog", { name: "What is this essay about?" });
   await picker.getByRole("checkbox", { name: "The Slow Harbor, A. Vale" }).check();
   await picker.getByRole("checkbox", { name: "The Orchard Gate, A. Vale" }).check();
   await picker.getByRole("button", { name: "Done" }).click();
@@ -301,7 +301,7 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
   await links.getByLabel("Look in").selectOption({ label: "Notes" });
   await links.getByRole("button", { name: "Nobody checked the rope." }).click();
   await expect(side.getByText("Linked. It shows on both.")).toBeVisible();
-  const pill = page.getByRole("button", { name: /^Open Properties\. Books: / });
+  const pill = page.getByRole("button", { name: /^Open Properties\. Works: / });
   await expect(pill).toHaveAccessibleName(/The Orchard Gate/);
   await expect(pill).toHaveAccessibleName(/The Slow Harbor/);
 

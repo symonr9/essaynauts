@@ -7,6 +7,7 @@ import { climateLabel, describePlanet } from "@/features/worlds/shared/planet";
 import type { World, WorldBook, WorldView } from "@/features/worlds/shared/worlds";
 import { Stars } from "@/ui/rating";
 import { statusLabel } from "../shared/library";
+import { wordsFor } from "../shared/media";
 import { BookMenu } from "./book-menu";
 import { BookCover } from "./cover";
 
@@ -52,12 +53,13 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
   const isCard = view === "grid" || view === "cards";
   return (
     <ul
-      className={isMap ? "sky world-map" : `world-${view}`}
+      className={`library-list ${isMap ? "sky world-map" : `world-${view}`}`}
       data-theme={isMap ? "night" : undefined}
-      aria-label="Books"
+      aria-label="Your library"
     >
       {books.map((book) => {
-        const { id, title, author, status, rating, cover, world } = book;
+        const { id, medium, title, author, status, rating, cover, world } = book;
+        const words = wordsFor(medium);
         const system = world && systemText(world);
         const residents = world?.residents ?? 0;
         return (
@@ -68,6 +70,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
                   <BookCover
                     id={id}
                     cover={cover}
+                    medium={medium}
                     size={view === "cards" ? "result" : isCard ? "small" : "tiny"}
                   />
                 )}
@@ -78,12 +81,18 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
               <h2 className="serif">{title}</h2>
             </Link>
             {!isMap && <BookMenu id={id} title={title} />}
-            {!isMap && <p className="small quiet">{author || "Author not recorded"}</p>}
+            {!isMap && (
+              <p className="small quiet">
+                {[medium !== "book" && words.label, author || `${words.creator} not recorded`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
             {isMap ? (
               <Stars rating={rating} />
             ) : (
               <p className="row small">
-                <span className="badge">{statusLabel(status)}</span>
+                <span className="badge">{statusLabel(status, medium)}</span>
                 <Stars rating={rating} />
               </p>
             )}
@@ -91,7 +100,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
             {view === "list" && (
               <p className="small">{residents ? count(residents, "resident") : "No residents yet"}</p>
             )}
-            {view === "cards" && world && <Details world={world} />}
+            {view === "cards" && world && <Details world={world} isBook={medium === "book"} />}
           </li>
         );
       })}
@@ -99,7 +108,13 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
   );
 }
 
-function Details({ world: { recipe, stage, moons, residents, previews } }: { world: World }) {
+interface DetailsProps {
+  world: World;
+  /** Moons count the pages of a book, so nothing else mentions them. */
+  isBook: boolean;
+}
+
+function Details({ world: { recipe, stage, moons, residents, previews }, isBook }: DetailsProps) {
   return (
     <>
       {recipe && (
@@ -108,8 +123,12 @@ function Details({ world: { recipe, stage, moons, residents, previews } }: { wor
         </p>
       )}
       <p className="small quiet">
-        {moons ? count(moons, "moon") : "No moons"} ·{" "}
-        {residents ? count(residents, "resident") : "No residents yet"}
+        {[
+          isBook && (moons ? count(moons, "moon") : "No moons"),
+          residents ? count(residents, "resident") : "No residents yet",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       {previews.length > 0 && (
         <p className="row sky">

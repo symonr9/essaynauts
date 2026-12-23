@@ -460,7 +460,7 @@ const PLACES = [
 ];
 const ALONE = [
   "Found in the dark between worlds, on ground of its own.",
-  "Belongs to no book. It drifts where the maps run out.",
+  "Belongs to no world. It drifts where the maps run out.",
   "Keeps its own small weather, far from any planet.",
 ];
 

@@ -70,8 +70,8 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
   await openReady(server, page, "/library");
   for (const title of ["The Harbor Lamp", "The Night Ferry"]) {
     await page.goto(`${server.url}/library`);
-    await page.getByRole("button", { name: "Add a book" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add a book" });
+    await page.getByRole("button", { name: "Add to library" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add to library" });
     await dialog.getByLabel("Title (required)").fill(title);
     await dialog.getByLabel("Reading status").selectOption("finished");
     await dialog.getByRole("button", { name: "Add book", exact: true }).click();
@@ -80,7 +80,7 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
   await page.goto(`${server.url}/essays?tab=prompt`);
   const first = prompt(page).getByRole("article").first().getByRole("heading");
   const title = await first.textContent();
-  await page.getByRole("button", { name: "Random book" }).click();
+  await page.getByRole("button", { name: "Random work" }).click();
   await expect(first).not.toHaveText(title!);
 
   // A question that compares two books cannot stay with one, so begin from a question about one.
@@ -92,33 +92,33 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
   }
   await expect(prompt(page).getByRole("article")).toHaveCount(1);
   const kept = await text.textContent();
-  await page.getByRole("button", { name: "Change book" }).click();
-  const box = page.getByRole("dialog", { name: "Choose books" });
+  await page.getByRole("button", { name: "Change work" }).click();
+  const box = page.getByRole("dialog", { name: "Choose works" });
   await box.getByRole("checkbox", { name: new RegExp(title!) }).check();
   await box.getByRole("button", { name: "Done" }).click();
   await expect(prompt(page).getByRole("article")).toHaveCount(1);
   await expect(first).toHaveText(title!);
   // Choosing a book keeps the question, and one chosen book still leaves a way to a random one.
   await expect(prompt(page).locator(".quote-text")).toHaveText(kept!);
-  await page.getByRole("button", { name: "Random book" }).click();
+  await page.getByRole("button", { name: "Random work" }).click();
   await expect(first).not.toHaveText(title!);
   await expect(prompt(page).locator(".quote-text")).toHaveText(kept!);
 
   await page.getByRole("button", { name: "Custom" }).click();
-  await page.getByRole("radio", { name: "No book" }).check();
+  await page.getByRole("radio", { name: "Nothing from my library" }).check();
   await expect(prompt(page).getByRole("article")).toHaveCount(0);
-  await page.getByRole("radio", { name: "A reading period" }).check();
+  await page.getByRole("radio", { name: "A period of time" }).check();
   // Until both days are set, the choice before it still counts.
   await page.getByRole("tab", { name: "Archive" }).click();
   await page.getByRole("tab", { name: "New prompt" }).click();
   await expect(prompt(page).locator(".quote-text")).not.toBeEmpty();
   await page.getByRole("button", { name: "Custom" }).click();
-  await page.getByRole("radio", { name: "A reading period" }).check();
+  await page.getByRole("radio", { name: "A period of time" }).check();
   await page.getByLabel("First day").fill("2020-01-01");
   await page.getByLabel("Last day").fill("2020-12-31");
   await page.getByRole("button", { name: "Use this period" }).click();
   await expect(prompt(page)).toContainText("No prompt fits this choice.");
-  await expect(prompt(page)).toContainText("2 books without reading dates are left out.");
+  await expect(prompt(page)).toContainText("2 works without dates are left out.");
 });
 
 test("PRM-04: a prompt set aside stays away, and an empty library still gets a question", async ({

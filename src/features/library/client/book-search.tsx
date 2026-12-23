@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { Found, FoundPage } from "@/features/lookup/shared/lookup";
+import { type Found, type FoundPage, sourceFor } from "@/features/lookup/shared/lookup";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { SearchBox } from "@/ui/search-box";
 import { cleanIsbn, isIsbn } from "../shared/library";
+import { type Medium, wordsFor } from "../shared/media";
 import { FoundCover } from "./cover";
 
 type Shown =
@@ -28,14 +29,16 @@ type Shown =
 const count = new Intl.NumberFormat("en");
 
 interface BookSearchProps {
+  medium: Medium;
   /** The work already chosen, so its card shows as pressed. */
   chosen: string | null;
   /** Fill the form from a result. The ISBN is set when the reader searched for one. */
   onChoose: (found: Found, isbn: string | null) => void;
 }
 
-/** Search Open Library when the reader asks. Nothing is sent while they type. */
-export function BookSearch({ chosen, onChoose }: BookSearchProps) {
+/** Search the source for this medium when the reader asks. Nothing is sent while they type. */
+export function BookSearch({ medium, chosen, onChoose }: BookSearchProps) {
+  const source = sourceFor(medium);
   const [text, setText] = useState("");
   const [shown, setShown] = useState<Shown>({ state: "idle" });
   const [empty, setEmpty] = useState(false);
@@ -53,7 +56,7 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
     running.current?.abort();
     const controller = new AbortController();
     running.current = controller;
-    const address = `/lookup/books?q=${encodeURIComponent(asked)}${page > 1 ? `&page=${page}` : ""}`;
+    const address = `/lookup/books?q=${encodeURIComponent(asked)}${medium === "book" ? "" : `&medium=${medium}`}${page > 1 ? `&page=${page}` : ""}`;
     return { controller, reply: api<FoundPage>("GET", address, undefined, controller.signal) };
   };
   const search = async () => {
@@ -62,7 +65,7 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
     if (!asked) return;
     const { controller, reply } = ask(asked, 1);
     setShown({ state: "busy" });
-    const isbn = isIsbn(cleanIsbn(asked)) ? cleanIsbn(asked) : null;
+    const isbn = medium === "book" && isIsbn(cleanIsbn(asked)) ? cleanIsbn(asked) : null;
     try {
       const page = await reply;
       if (running.current === controller) setShown({ state: "done", asked, isbn, ...page, more: null });
@@ -82,7 +85,7 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
     try {
       const page = await reply;
       if (running.current !== controller) return;
-      // Open Library can name a book again on a later page.
+      // A source can name a work again on a later page.
       const seen = new Set(shown.results.map((found) => found.key));
       const added = page.results.filter((found) => !seen.has(found.key));
       arrived.current = added[0]?.key ?? null;
@@ -106,9 +109,11 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
           <SearchBox
             wide
             first
-            label="Search Open Library by title, author or ISBN"
-            placeholder="Search Open Library by title, author or ISBN"
-            error={empty ? "Type a title, an author or an ISBN." : null}
+            label={`Search ${source.name} by ${source.by}`}
+            placeholder={`Search ${source.name} by ${source.by}`}
+            error={
+              empty ? (medium === "book" ? "Type a title, an author or an ISBN." : "Type a title.") : null
+            }
             value={text}
             onChange={(value) => {
               setText(value);
@@ -118,8 +123,8 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
         </form>
       </search>
       <div role="status" className="found-status">
-        {shown.state === "busy" && <p className="small quiet">Searching Open Library…</p>}
-        {shown.state === "done" && <p className="small quiet">{summary(shown)}</p>}
+        {shown.state === "busy" && <p className="small quiet">Searching {source.name}…</p>}
+        {shown.state === "done" && <p className="small quiet">{summary(shown, medium)}</p>}
         {shown.state === "failed" && (
           <div className="message" data-tone="bad">
             <Icon name="warn" />
@@ -139,15 +144,17 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
                   aria-pressed={found.key === chosen}
                   onClick={() => onChoose(found, shown.isbn)}
                 >
-                  <FoundCover coverId={found.coverId} />
+                  <FoundCover coverId={found.coverId} medium={medium} />
                   <span className="visually-hidden">Choose </span>
                   <strong className="found-title">{found.title}</strong>
                   <span className="found-authors">
                     {found.authors.length > 0 && <span className="visually-hidden">by </span>}
-                    {found.authors.join(", ")}
+                    {found.authors.join(", ") || found.note}
                   </span>
                   <span className="found-year">
-                    {found.year !== null && <span className="visually-hidden">First published </span>}
+                    {found.year !== null && (
+                      <span className="visually-hidden">{wordsFor(medium).firstYear} </span>
+                    )}
                     {found.year}
                   </span>
                   {found.key === chosen && (
@@ -191,8 +198,15 @@ export function BookSearch({ chosen, onChoose }: BookSearchProps) {
   );
 }
 
-function summary({ total, results, next }: Pick<FoundPage, "total" | "results" | "next">): string {
-  if (!results.length) return "No books match. Try fewer words, or add the book by hand.";
-  if (next !== null) return `Showing ${results.length} of ${count.format(total)} books.`;
-  return results.length === 1 ? "1 book found." : `${results.length} books found.`;
+function summary(
+  { total, results, next }: Pick<FoundPage, "total" | "results" | "next">,
+  medium: Medium,
+): string {
+  const { noun, plural } = wordsFor(medium);
+  if (!results.length) return `No ${plural} match. Try fewer words, or add the ${noun} by hand.`;
+  // Wikidata lists longer titles before a short one, and the year brings the right work to the top.
+  const hint =
+    medium === "film" || medium === "game" ? ` Add the year to find the right ${noun} sooner.` : "";
+  if (next !== null) return `Showing ${results.length} of ${count.format(total)} ${plural}.${hint}`;
+  return results.length === 1 ? `1 ${noun} found.` : `${results.length} ${plural} found.`;
 }

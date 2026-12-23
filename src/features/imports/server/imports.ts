@@ -5,12 +5,14 @@ import type { z } from "zod";
 import { insertBook, recordMilestones } from "@/features/library/server/books";
 import { attachTag } from "@/features/library/server/tags";
 import { type Status, tagKey } from "@/features/library/shared/library";
+import { checkFacts, writeFacts } from "@/features/library/shared/media";
 import type { Db } from "@/server/db/library";
 import { book, bookTag, edition, importBatch, importLink, importRow, tag } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { CsvError, parseCsv } from "../shared/csv";
-import { HeaderError, type ParsedRow, readGoodreads } from "../shared/goodreads";
+import type { ParsedRow } from "../shared/cells";
+import { readExport, UnknownFile } from "../shared/readers";
 import {
   APPLICABLE,
   type Choice,
@@ -23,8 +25,12 @@ import {
   type ImportSummary,
   type Incoming,
   NO_SHELF,
+  mediumOf,
   type Proposal,
   type RowKind,
+  type ImportSource,
+  sourceOfKey,
+  SOURCES,
 } from "../shared/imports";
 import {
   additions,
@@ -35,6 +41,7 @@ import {
   proposeAgain,
   proposeAll,
   proposeFor,
+  isTakenBy,
   proposeWithTarget,
   readValues,
 } from "./matching";
@@ -48,30 +55,23 @@ const PAGE_SIZE = 50;
 const KEEP_MS = 7 * 24 * 60 * 60_000;
 
 const CSV_MESSAGE: Record<CsvError["reason"], string> = {
-  empty: "This file has no books in it.",
-  encoding:
-    "This file is not plain UTF-8 text. Export it from Goodreads again and choose that file unchanged.",
+  empty: "This file has nothing in it.",
+  encoding: "This file is not plain UTF-8 text. Export it again and choose that file unchanged.",
   unfinished: "A quotation mark never closes, so the file may be cut short. Export it again.",
   rows: "This file has more than 20,000 rows. Split it, then import each part.",
-  columns: "A row has too many columns for a Goodreads export.",
+  columns: "A row has too many columns for an export.",
   field: "One cell is larger than Essaynauts accepts.",
 };
 
-function parse(bytes: Uint8Array): ParsedRow[] {
+function parse(bytes: Uint8Array): { source: ImportSource; rows: ParsedRow[] } {
   try {
-    return readGoodreads(parseCsv(bytes));
+    return readExport(parseCsv(bytes));
   } catch (error) {
     if (error instanceof CsvError) {
       const where = error.line ? ` Look at line ${error.line}.` : "";
       throw new AppError("invalid_file", 400, CSV_MESSAGE[error.reason] + where, { line: error.line });
     }
-    if (error instanceof HeaderError) {
-      throw new AppError(
-        "invalid_file",
-        400,
-        `This does not look like a Goodreads export. Check the ${error.columns.join(" and ")} column.`,
-      );
-    }
+    if (error instanceof UnknownFile) throw new AppError("invalid_file", 400, error.message);
     throw error;
   }
 }
@@ -120,7 +120,8 @@ export async function previewImport(
   bytes: Uint8Array,
   exportedOn: string | null,
 ): Promise<ImportSummary> {
-  const rows = parse(bytes);
+  const { source, rows } = parse(bytes);
+  const { shelf: usual, isWhole } = SOURCES[source];
   if (new Set(rows.map((row) => row.incoming?.shelf)).size > MAX_SHELVES) {
     throw new AppError("invalid_file", 400, `This file names more than ${MAX_SHELVES} different shelves.`);
   }
@@ -133,7 +134,9 @@ export async function previewImport(
       close(app, tx, open, hasApplied(tx, open.id) ? "applied" : "cancelled");
     }
     const index = new LibraryIndex(app, tx);
-    const newest = [...index.links.values()].reduce<string | null>(
+    // Another service has its own files and its own dates.
+    const theirs = [...index.links.values()].filter((link) => sourceOfKey(link.sourceKey) === source);
+    const newest = theirs.reduce<string | null>(
       (latest, link) => (link.exportedOn && (!latest || link.exportedOn > latest) ? link.exportedOn : latest),
       null,
     );
@@ -141,12 +144,14 @@ export async function previewImport(
     const careful = index.books.size > 0 && (!exportedOn || (newest !== null && exportedOn < newest));
     const proposals = proposeAll(rows, index, careful);
     const present = new Set(rows.flatMap((row) => (row.incoming ? [row.incoming.sourceKey] : [])));
-    const missing = [...index.links.values()].filter(
-      (link) => !present.has(link.sourceKey) && !index.books.get(link.bookId)!.hiddenAt,
-    ).length;
+    const missing = isWhole
+      ? theirs.filter((link) => !present.has(link.sourceKey) && !index.books.get(link.bookId)!.hiddenAt)
+          .length
+      : 0;
     const batch: Batch = {
       id: randomUUID(),
       ownerId: app.ownerId,
+      source,
       state: "preview",
       generation: 1,
       exportedOn,
@@ -157,7 +162,7 @@ export async function previewImport(
       finishedAt: null,
     };
     tx.insert(importBatch).values(batch).run();
-    const onRead = rows.some((row) => row.incoming?.shelf === "read");
+    const hasUsual = usual !== null && rows.some((row) => row.incoming?.shelf === usual);
     for (const [position, row] of rows.entries()) {
       const proposal = proposals[position]!;
       const ready = APPLICABLE.includes(proposal.kind) && proposal.kind !== "choose";
@@ -171,7 +176,7 @@ export async function previewImport(
           proposal: JSON.stringify(proposal),
           choice: "{}",
           // Finished books come first. A file without that shelf starts with everything.
-          selected: ready && (!onRead || row.incoming?.shelf === "read"),
+          selected: ready && (!hasUsual || row.incoming?.shelf === usual),
           targetRevision: proposal.bookId ? index.books.get(proposal.bookId)!.revision : null,
           result: proposal.kind === "invalid" ? "failed" : null,
           bookId: proposal.bookId,
@@ -237,6 +242,7 @@ function summarize(db: Db, batch: Batch): ImportSummary {
     .all();
   return {
     id: batch.id,
+    source: batch.source,
     state: batch.state,
     generation: batch.generation,
     exportedOn: batch.exportedOn,
@@ -437,6 +443,8 @@ function addEdition(app: App, tx: Db, bookId: string, incoming: Incoming): strin
     .where(eq(edition.bookId, bookId))
     .orderBy(asc(edition.createdAt))
     .all();
+  // A file says nothing about which version of anything but a book the reader has.
+  if (mediumOf(incoming) !== "book" && known[0]) return known[0].id;
   const linked = new Set(
     tx
       .select({ id: importLink.editionId })
@@ -542,6 +550,8 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       finishedOn: incoming.finishedOn,
       readCount: incoming.readCount ?? undefined,
       firstYear: incoming.firstYear ?? null,
+      medium: mediumOf(incoming),
+      facts: writeFacts(checkFacts(mediumOf(incoming), incoming.facts ?? {}) ?? {}),
     };
     const { isbn, binding, publisher, year, pages } = incoming;
     const added = insertBook(
@@ -576,6 +586,15 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   if (!current || current.hiddenAt) return { ...none, result: "conflict" };
   if (!fromFile && current.revision !== stored.targetRevision) return { ...none, result: "conflict" };
 
+  const links = tx
+    .select()
+    .from(importLink)
+    .where(and(eq(importLink.ownerId, app.ownerId), eq(importLink.bookId, bookId)))
+    .all();
+  // An earlier row may have taken this work since the preview. Only the reader can say that both are the same.
+  if (!link && !target && current.medium !== "book" && isTakenBy(incoming.sourceKey, links))
+    return { ...none, result: "conflict" };
+
   const applied = link ? readValues(link.applied) : {};
   const declined = link ? readValues(link.declined) : {};
   const updates: Partial<Record<FieldName, unknown>> = {};
@@ -597,12 +616,14 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       applied[field] = incoming[field];
     }
   }
+  if (!link && current.medium !== "book") {
+    // Joined although the file names it in another way. The reader's own words stay, now and next time.
+    for (const field of ["title", "author"] as const) {
+      const isOpen = changes.some((change) => change.field === field);
+      if (incoming[field] && applied[field] === undefined && !isOpen) declined[field] = incoming[field];
+    }
+  }
   const editionId = link?.editionId ?? addEdition(app, tx, bookId, incoming);
-  const links = tx
-    .select()
-    .from(importLink)
-    .where(and(eq(importLink.ownerId, app.ownerId), eq(importLink.bookId, bookId)))
-    .all();
   // Compared again, because an earlier row of this file may have brought the same. Only what the preview showed is added,
   // and nothing while a question on the row is still open.
   const waits = changes.some(({ field, ask }) => ask && (choice.fields?.[field] ?? "later") === "later");
@@ -622,10 +643,19 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   saveLink(app, tx, batch, incoming, { bookId, editionId }, { ...applied, ...brought }, declined);
   const firstYear = current.firstYear ?? fills;
   const revision = current.revision + 1;
+  const isOtherMedium = current.medium !== "book";
+  // A file of ratings has no count, and a finished work was finished at least once.
+  const isFirstFinish =
+    isOtherMedium && updates.status === "finished" && !current.readCount && !updates.readCount;
+  // The names found for its world may belong to another film of the same title.
+  const isAnother =
+    isOtherMedium && Boolean(updates.title || updates.author || firstYear !== current.firstYear);
   if (Object.keys(updates).length || firstYear !== current.firstYear) {
     tx.update(book)
       .set({
         ...(updates as Partial<typeof book.$inferInsert>),
+        ...(isFirstFinish && { readCount: 1 }),
+        ...(isAnother && { research: null }),
         firstYear,
         revision,
         updatedAt: app.timestamp(),
@@ -697,7 +727,7 @@ export async function applyImport(
         )
         .orderBy(asc(importRow.line))
         .all()
-        .map((row) => ({ line: row.line, incoming: present(row).incoming! }));
+        .map((row) => ({ line: row.line, incoming: present(row).incoming!, bookId: row.bookId }));
       for (const stored of tx
         .select()
         .from(importRow)
@@ -705,16 +735,22 @@ export async function applyImport(
         .all()) {
         const row = present(stored);
         const link = fresh.links.get(row.incoming!.sourceKey);
-        const known = link?.bookId ?? stored.bookId;
+        // A book stays with its row. For the rest, another row may have taken the work, unless the reader picked it.
+        const isSettled = mediumOf(row.incoming!) === "book" || Boolean(row.choice.target);
+        const known = link?.bookId ?? (isSettled ? stored.bookId : null);
         const proposal = known
           ? proposeFor(row.incoming!, fresh.books.get(known)!, fresh, batch.careful)
           : proposeAgain(row.incoming!, row.line, fresh, batch.careful, waiting);
+        // The work that the reader picked stays picked. Only the answers about its values are asked again.
+        const picked = known && row.choice.target ? { target: { bookId: known } } : {};
+        const mine = waiting.find((one) => one.line === row.line);
+        if (mine) mine.bookId = proposal.bookId;
         const settled = !APPLICABLE.includes(proposal.kind);
         if (!settled) conflicts++;
         tx.update(importRow)
           .set({
             proposal: JSON.stringify(proposal),
-            choice: "{}",
+            choice: JSON.stringify(picked),
             selected: false,
             // Both sides may agree by now, which leaves nothing to ask.
             result: settled ? "skipped" : "conflict",

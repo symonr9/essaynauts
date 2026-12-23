@@ -223,6 +223,7 @@ describe("LOCAL-03 sessions", () => {
       railCollapsed: false,
       sidebarStartsOpen: true,
       bookSearch: true,
+      imageSearch: "google",
       lookupContact: null,
       worlds: BALANCED,
     });

@@ -298,7 +298,7 @@ export async function createEssay(app: App, input: z.output<typeof createInput>)
       findUsableNote(app, tx, input.noteId);
       tx.insert(essayNote).values({ essayId: row.id, noteId: input.noteId }).run();
     }
-    if (input.prompt) linkPrompt(app, tx, row.id, input.prompt);
+    if (input.prompt) linkPrompt(app, tx, row.id, input.prompt, input.books);
     if (begun) linkOutline(tx, row.id, begun);
     tx.insert(creature)
       .values({
@@ -675,7 +675,7 @@ export function findWords(app: App, tx: Db, input: WordsInput) {
     found.book
       ? { author: found.book.author, title: withEdition(found.book.title, found.edition) }
       : { title: "", author: found.note.attribution },
-    describePlace(found.note.chapter, found.note.page),
+    describePlace(found.note.chapter, found.note.page, found.book?.medium ?? "book"),
   );
   return {
     noteId: found.note.id,
@@ -747,7 +747,13 @@ function linkBooks(app: App, tx: Db, essayId: string, books: string[]) {
 
 /** The books an essay is about: those the writer chose and those it cites, each once. */
 export function booksOf(app: App, essayId: string): EssayBook[] {
-  const label = { id: book.id, title: book.title, author: book.author, cover: book.coverFile };
+  const label = {
+    id: book.id,
+    title: book.title,
+    author: book.author,
+    medium: book.medium,
+    cover: book.coverFile,
+  };
   const chosen = app.db
     .select(label)
     .from(essayBook)

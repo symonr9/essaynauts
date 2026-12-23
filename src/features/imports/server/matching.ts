@@ -5,7 +5,8 @@ import { fold } from "@/server/db/query";
 import { book, bookTag, edition, importLink, tag } from "@/server/db/schema";
 import { tagKey } from "@/features/library/shared/library";
 import type { App } from "@/server/platform/app";
-import type { ParsedRow } from "../shared/goodreads";
+import { type Medium, wordsFor } from "@/features/library/shared/media";
+import type { ParsedRow } from "../shared/cells";
 import {
   type Additions,
   type Candidate,
@@ -14,6 +15,7 @@ import {
   type FieldValue,
   type Incoming,
   MAX_BOOK_TAGS,
+  mediumOf,
   type Proposal,
   type Target,
 } from "../shared/imports";
@@ -25,8 +27,29 @@ type Values = Partial<Record<FieldName, FieldValue>>;
 export const readValues = (json: string): Values => JSON.parse(json) as Values;
 
 /** Two records of the same work: equal title and author, whatever the case, accents or spacing. */
-const workKey = (title: string, author: string) =>
-  `${fold(title).replace(/\s+/g, " ").trim()}|${fold(author).replace(/\s+/g, " ").trim()}`;
+const plain = (words: string) => fold(words).replace(/\s+/g, " ").trim();
+const workKey = (title: string, author: string) => `${plain(title)}|${plain(author)}`;
+/**
+ * Anything but a book goes by its title alone here, because files often name no creator. `isSameWork` then looks at the
+ * year.
+ */
+const keyOf = (medium: Medium, title: string, author: string) =>
+  medium === "book" ? workKey(title, author) : `${medium}:${plain(title)}`;
+
+/** Whether two films, shows or games with one title are one work. Null when nothing settles it. */
+function isSameWork(
+  medium: Medium,
+  a: { author: string; firstYear?: number | null },
+  b: { author: string; firstYear?: number | null },
+): boolean | null {
+  // A remake has the title of the first film and another year.
+  if (a.firstYear && b.firstYear) {
+    if (a.firstYear === b.firstYear) return true;
+    // Sources can disagree by a year about when a show began.
+    if (medium !== "show" || Math.abs(a.firstYear - b.firstYear) > 1) return false;
+  }
+  return a.author && plain(a.author) === plain(b.author) ? true : null;
+}
 
 /** More than this many rows or matches for one title is a damaged file, and comparing them all would be slow. */
 const MAX_SAME_WORK = 20;
@@ -71,7 +94,7 @@ export class LibraryIndex {
 
   addBook(row: Book) {
     this.books.set(row.id, row);
-    const key = workKey(row.title, row.author);
+    const key = keyOf(row.medium, row.title, row.author);
     const same = this.works.get(key);
     if (same) same.push(row);
     else this.works.set(key, [row]);
@@ -85,13 +108,22 @@ export class LibraryIndex {
   }
 
   withIsbn(incoming: Incoming): Book[] {
+    if (mediumOf(incoming) !== "book") return [];
     const keys = [incoming.isbn, incoming.otherIsbn].filter((isbn) => isbn !== null).map(isbnKey);
     const ids = new Set(keys.flatMap((key) => [...(this.isbns.get(key) ?? [])]));
     return [...ids].map((id) => this.books.get(id)!);
   }
 
   withWork(incoming: Incoming): Book[] {
-    return this.works.get(workKey(incoming.title, incoming.author)) ?? [];
+    const medium = mediumOf(incoming);
+    const same = this.works.get(keyOf(medium, incoming.title, incoming.author)) ?? [];
+    if (medium === "book") return same;
+    const found: Book[] = [];
+    for (const row of same) {
+      if (isSameWork(medium, incoming, row) !== false) found.push(row);
+      if (found.length > MAX_SAME_WORK) break;
+    }
+    return found;
   }
 
   /** True when the book has a known edition and it is not this one. */
@@ -160,6 +192,8 @@ export function compare(
   };
   // Without an earlier import there is no reason to prefer the file's spelling of a title or name.
   if (link) (["title", "author"] as const).forEach(consider);
+  // A film file often names no director, so a work can meet a second service without one.
+  else if (current.medium !== "book" && !current.author) consider("author");
   (["status", "rating", "finishedOn"] as const).forEach(consider);
   // Essaynauts counts finishes as well, so only a higher number in the file can add anything.
   const { readCount } = incoming;
@@ -192,7 +226,12 @@ export function proposeFor(
   careful: boolean,
 ): Proposal {
   if (current.hiddenAt) {
-    return { ...bare, kind: "hidden", bookId: current.id, reason: "You hid this book, so it stays hidden." };
+    return {
+      ...bare,
+      kind: "hidden",
+      bookId: current.id,
+      reason: `You hid this ${wordsFor(current.medium).noun}, so it stays hidden.`,
+    };
   }
   const link = index.links.get(incoming.sourceKey);
   const changes = compare(incoming, current, link, careful);
@@ -210,10 +249,20 @@ export function proposeFor(
         : "connect";
   const reason =
     careful && brings
-      ? "This file may be old, so its shelves and first year are not added to your book."
+      ? `This file may be old, so its shelves and first year are not added to your ${wordsFor(current.medium).noun}.`
       : null;
   return { ...bare, kind, reason, bookId: current.id, changes, adds };
 }
+
+/** Whether an earlier row of the file may name the same work. A book is found by its whole key already. */
+const mayBeTwin = (one: Incoming, other: Incoming) =>
+  mediumOf(one) === "book" || isSameWork(mediumOf(one), one, other) !== false;
+
+/** Whether the service that names this entry already has another one for the work. It lists each work once. */
+export const isTakenBy = (sourceKey: string, links: readonly { sourceKey: string }[]) => {
+  const service = `${sourceKey.split(":")[0]!}:`;
+  return links.some((link) => link.sourceKey !== sourceKey && link.sourceKey.startsWith(service));
+};
 
 /** Decide what one row would do. Anything uncertain becomes a question with its candidates. */
 function propose(
@@ -221,6 +270,10 @@ function propose(
   index: LibraryIndex,
   careful: boolean,
   earlier: Map<string, ParsedRow>,
+  /** Earlier rows with this title. */
+  titled: readonly ParsedRow[],
+  /** Works that other rows of the file already have. */
+  claimed: ReadonlySet<string>,
 ): Proposal {
   const { incoming } = row;
   if (!incoming) return { ...bare, kind: "invalid", reason: row.problem };
@@ -231,21 +284,36 @@ function propose(
       : {
           ...bare,
           kind: "repeat",
-          reason: "An earlier row describes this edition differently. That row is used.",
+          reason: "An earlier row describes it differently. That row is used.",
         };
   }
   const link = index.links.get(incoming.sourceKey);
   if (link) return proposeFor(incoming, index.books.get(link.bookId)!, index, careful);
 
+  const medium = mediumOf(incoming);
+  const twin = titled.find((one) => one.incoming && mayBeTwin(incoming, one.incoming));
   const byIsbn = index.withIsbn(incoming);
   const byWork = index.withWork(incoming);
+  if (medium !== "book") {
+    const same = byWork.filter((row) => isSameWork(medium, incoming, row));
+    const isTaken = (id: string) =>
+      claimed.has(id) || isTakenBy(incoming.sourceKey, index.linksOf.get(id) ?? []);
+    const [only] = same;
+    if (only && same.length === 1 && !isTaken(only.id) && !twin) {
+      return proposeFor(incoming, only, index, careful);
+    }
+  }
   if (byIsbn.length === 1 && byWork.some((item) => item.id === byIsbn[0]!.id)) {
     return proposeFor(incoming, byIsbn[0]!, index, careful);
   }
-  if (!byIsbn.length && byWork.length === 1 && !index.hasOtherEdition(byWork[0]!.id, incoming)) {
+  if (
+    medium === "book" &&
+    !byIsbn.length &&
+    byWork.length === 1 &&
+    !index.hasOtherEdition(byWork[0]!.id, incoming)
+  ) {
     return proposeFor(incoming, byWork[0]!, index, careful);
   }
-  const twin = earlier.get(`work:${workKey(incoming.title, incoming.author)}`);
   const candidates = [...new Set([...byIsbn, ...byWork])].slice(0, MAX_SAME_WORK).map(inLibrary);
   if (twin?.incoming) {
     candidates.push({
@@ -258,27 +326,37 @@ function propose(
   if (!candidates.length) return { ...bare, kind: "new" };
   const reason = byIsbn.length
     ? "Its ISBN belongs to a book with a different title or author."
-    : "This may be another edition of a book you already have.";
+    : medium === "book"
+      ? "This may be another edition of a book you already have."
+      : "It has the same title as another, and nothing here says whether they are the same.";
   return { ...bare, kind: "choose", reason, candidates };
 }
 
 export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: boolean): Proposal[] {
   const earlier = new Map<string, ParsedRow>();
+  /** By title. One row stands for all of its year, and for a book the first row is enough. */
+  const titled = new Map<string, Map<number | null, ParsedRow>>();
+  const titleOf = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
   const joined = new Map<string, number>();
+  const claimed = new Set<string>();
   return rows.map((row) => {
-    let proposal = propose(row, index, careful, earlier);
+    const alike = row.incoming && titled.get(titleOf(row.incoming));
+    let proposal = propose(row, index, careful, earlier, alike ? [...alike.values()] : [], claimed);
+    if (proposal.bookId) claimed.add(proposal.bookId);
     if (row.incoming && proposal.bookId && !index.links.has(row.incoming.sourceKey)) {
       const count = (joined.get(proposal.bookId) ?? 0) + 1;
       joined.set(proposal.bookId, count);
       if (count > MAX_SAME_WORK) {
-        const reason = `More than ${MAX_SAME_WORK} rows name this book, so the rest are left out.`;
+        const reason = `More than ${MAX_SAME_WORK} rows name this ${wordsFor(mediumOf(row.incoming)).noun}, so the rest are left out.`;
         proposal = { ...bare, kind: "invalid", reason };
       }
     }
     if (row.incoming && proposal.kind !== "repeat") {
       earlier.set(row.incoming.sourceKey, row);
-      const work = `work:${workKey(row.incoming.title, row.incoming.author)}`;
-      if (!earlier.has(work)) earlier.set(work, row);
+      const year = mediumOf(row.incoming) === "book" ? null : (row.incoming.firstYear ?? null);
+      const years = alike ?? new Map<number | null, ParsedRow>();
+      if (!years.has(year)) years.set(year, row);
+      titled.set(titleOf(row.incoming), years);
     }
     return proposal;
   });
@@ -293,14 +371,16 @@ export function proposeAgain(
   line: number,
   index: LibraryIndex,
   careful: boolean,
-  waiting: { line: number; incoming: Incoming }[],
+  waiting: { line: number; incoming: Incoming; bookId: string | null }[],
 ): Proposal {
-  const key = workKey(incoming.title, incoming.author);
+  const keyFor = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
+  const key = keyFor(incoming);
   const twin = waiting.find(
-    (row) => row.line < line && workKey(row.incoming.title, row.incoming.author) === key,
+    (row) => row.line < line && keyFor(row.incoming) === key && mayBeTwin(incoming, row.incoming),
   );
-  const earlier = new Map(twin ? [[`work:${key}`, { ...twin, problem: null }]] : []);
-  return propose({ incoming, line, problem: null }, index, careful, earlier);
+  const titled = twin ? [{ line: twin.line, incoming: twin.incoming, problem: null }] : [];
+  const claimed = new Set(waiting.flatMap((row) => (row.line !== line && row.bookId ? [row.bookId] : [])));
+  return propose({ incoming, line, problem: null }, index, careful, new Map(), titled, claimed);
 }
 
 /** Re-read a row after the reader picked the book it belongs to. Keeps the list so the pick can change. */

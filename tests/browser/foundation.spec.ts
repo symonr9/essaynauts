@@ -38,12 +38,12 @@ test("DESK-01 and UI-01: the tour works by keyboard and remembers that it finish
   await server.open(page);
   await expect(page).toHaveURL(`${server.url}/`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bring your books together");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bring what you love together");
   await page.getByRole("button", { name: "Next" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.getByRole("button", { name: "Back" }).press("Enter");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bring your books together");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bring what you love together");
   await page.getByRole("button", { name: "Next" }).press("Enter");
   await page.getByRole("button", { name: "Next" }).press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test what you think");

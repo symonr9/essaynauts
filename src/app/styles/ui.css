@@ -136,6 +136,7 @@
   }
   .rating {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--gap-1);
     min-block-size: var(--target);
@@ -281,6 +282,8 @@
     }
     & input {
       flex: 1;
+      /* A percentage lets the box shrink. Firefox otherwise holds a grid open to the input's own width. */
+      inline-size: 100%;
       min-inline-size: 0;
       block-size: 2.4rem;
       padding: 0 0 0 0.75rem;

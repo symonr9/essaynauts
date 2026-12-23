@@ -42,14 +42,14 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
     <div className="stack-tight" aria-live="polite" ref={box}>
       {names ? (
         <details className="small">
-          <summary>Researched for this book</summary>
+          <summary>Researched for this world</summary>
           <p>{names}</p>
           <Button onClick={() => void remove()}>Remove</Button>
         </details>
       ) : asking.busy ? (
         <div className="row small">
           <span className="working" aria-hidden="true" />
-          <span>{nameOf(settings)} is thinking about this book…</span>
+          <span>{nameOf(settings)} is thinking about this…</span>
           <Button
             onClick={() => {
               asking.stop();
@@ -63,10 +63,10 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
         <div>
           <Button
             icon="search"
-            data-tip={`${nameOf(settings)} names places and objects in this book, from its title and author`}
+            data-tip={`${nameOf(settings)} names its places and objects, from its title, creator and year`}
             onClick={() => void find()}
           >
-            Research this book
+            Research this world
           </Button>
         </div>
       )}

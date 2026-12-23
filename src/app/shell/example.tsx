@@ -149,10 +149,10 @@ export function ExamplePage() {
         ) : (
           <>
             <Link className="button" data-kind="primary" href="/library">
-              Add my first book
+              Add my first work
             </Link>
             <Link className="button" href="/library/import">
-              Import my books
+              Import what I have
             </Link>
             <Link className="button" href="/essays/new">
               Start a blank essay

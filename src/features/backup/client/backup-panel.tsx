@@ -69,7 +69,7 @@ function MakeBackup() {
   return (
     <>
       <p>
-        A backup is one file with everything in your library: books, covers, Notes, essays, images, worlds and
+        A backup is one file with everything in your library: works, covers, Notes, essays, images, worlds and
         Trash. Anyone who has the file can read it.
       </p>
       <Notice>
@@ -157,7 +157,7 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
 }
 
 const CONTENTS: { key: keyof LibraryCounts; label: string }[] = [
-  { key: "books", label: "Books" },
+  { key: "books", label: "Works" },
   { key: "notes", label: "Notes" },
   { key: "essays", label: "Essays" },
   { key: "images", label: "Pictures" },

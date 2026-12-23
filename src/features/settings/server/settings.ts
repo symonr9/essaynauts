@@ -20,6 +20,7 @@ const defaults = (app: App): Row => ({
   sidebarStartsOpen: true,
   bookSearch: true,
   lookupContact: null,
+  imageSearch: "google",
   worldTuning: null,
   updatedAt: app.timestamp(),
 });
@@ -44,6 +45,7 @@ const present = (row: Row): Settings => ({
   sidebarStartsOpen: row.sidebarStartsOpen,
   bookSearch: row.bookSearch,
   lookupContact: row.lookupContact,
+  imageSearch: row.imageSearch,
   worlds: tuningIn(row.worldTuning),
 });
 
@@ -71,6 +73,9 @@ export async function changeSettings(app: App, change: SettingsChange): Promise<
         values.lookupContact ? "settings.lookup_contact_set" : "settings.lookup_contact_cleared",
         null,
       );
+    }
+    if (values.imageSearch !== undefined && values.imageSearch !== current.imageSearch) {
+      app.audit(tx, "settings.image_search_changed", null);
     }
     tx.insert(readerSettings)
       .values(next)

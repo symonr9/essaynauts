@@ -40,7 +40,7 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   await page.getByLabel("Backup file").setInputFiles(saved);
   await page.getByRole("button", { name: "Check this backup" }).click();
   const dialog = page.getByRole("dialog", { name: "Replace your library?" });
-  await expect(dialog.getByRole("row", { name: "Books 2 1" })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: "Works 2 1" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Keep my library" })).toBeFocused();
   await dialog.getByRole("button", { name: "Replace my library" }).click();
   await page.waitForURL(`${server.url}/`);

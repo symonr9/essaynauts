@@ -49,7 +49,7 @@ export function useArrivingArt(missing: string, reload: () => Promise<void>): vo
 
 /** Long enough for one ordinary batch. After this the page shows what it already has. */
 const PATIENCE_MS = 1500;
-const GAP = "Some discoveries have no design yet. They are still yours, and your books are unchanged.";
+const GAP = "Some discoveries have no design yet. They are still yours, and your library is unchanged.";
 
 /**
  * Show worlds and discoveries while new ones get their designs. A few finish before anything appears. With many, the

@@ -44,6 +44,9 @@ function online(table: Record<string, Answer>, spacing = 0) {
     },
     search: "https://openlibrary.org",
     covers: "https://covers.openlibrary.org",
+    shows: null,
+    items: null,
+    articles: null,
     models: null,
     claude: null,
     ollama: null,
@@ -598,6 +601,7 @@ describe("LIB-26 the details of a chosen result", () => {
     online({ ...found, [WORK]: json(work), [EDITION]: json(edition) });
     await search();
     expect(await ok("GET", DETAILS)).toEqual({
+      covers: [],
       description: "A desert story by A. Vale.\n\nShe's lost.",
       genre: "Science fiction",
       series: "Dry",

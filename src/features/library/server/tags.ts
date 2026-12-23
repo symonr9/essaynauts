@@ -8,7 +8,7 @@ import type { App } from "@/server/platform/app";
 import { type Tag, type Tagged, tagKey } from "../shared/library";
 
 const LINKS = {
-  books: { links: bookTag, items: book, what: "book" },
+  books: { links: bookTag, items: book, what: "work" },
   notes: { links: noteTag, items: note, what: "Note" },
   essays: { links: essayTag, items: essay, what: "essay" },
 };

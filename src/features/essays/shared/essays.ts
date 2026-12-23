@@ -1,3 +1,4 @@
+import type { Medium } from "@/features/library/shared/media";
 import { z } from "zod";
 import { type PromptQuote, promptRef } from "@/features/prompts/shared/prompts";
 import type { Tag } from "@/features/library/shared/library";
@@ -7,7 +8,7 @@ import { type EssayDocument, isEssayDocument } from "./document";
 import type { Outline } from "./outlines";
 
 export const ESSAY_TYPES = [
-  { value: "review", label: "Book review", example: "What stayed with me after rereading a novel?" },
+  { value: "review", label: "Review", example: "What stayed with me after rereading a novel?" },
   { value: "character", label: "Character study", example: "How do two characters respond to betrayal?" },
   {
     value: "analysis",
@@ -163,6 +164,7 @@ export interface EssayBook {
   id: string;
   title: string;
   author: string;
+  medium: Medium;
   chosen: boolean;
   cited: boolean;
   /** Names the book's cover when the server sends it. */
