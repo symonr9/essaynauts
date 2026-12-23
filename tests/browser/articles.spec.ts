@@ -188,7 +188,10 @@ test("ART-02: an article gets its world when it is read", async ({ server, page 
   await page.getByRole("tab", { name: "World" }).click();
   await expect(page.getByText("Its world takes shape when you start or finish the article.")).toBeVisible();
   await page.getByRole("tab", { name: "Your reading" }).click();
-  await page.getByLabel("Status", { exact: true }).selectOption({ label: "Read" });
+  await page
+    .getByRole("group", { name: "Status", exact: true })
+    .getByRole("radio", { name: "Read", exact: true })
+    .check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved. This article has a world now.")).toBeVisible();
   await expect(page.getByRole("link", { name: "The world of Ebb" })).toBeVisible();

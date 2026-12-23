@@ -32,6 +32,7 @@ import {
 } from "../shared/worlds";
 import { type Wonder, WONDER_LABEL, type WonderPage } from "../shared/wonders";
 import { Portrait, Unshaped, WonderArt } from "./art";
+import { useOpensDiscovery } from "./discovery-open";
 import { Settling } from "./settling";
 
 interface Filters {
@@ -461,26 +462,35 @@ function Awaited({ waiting: { essay } }: { waiting: WaitingFauna }) {
 
 export const KIND_LABEL: Record<Specimen["kind"], string> = { flora: "Flora", fauna: "Fauna" };
 
+/** Who lives on one world, as small entries like the Field Journal's, to take in at a glance. */
 export function SpecimenList({ specimens }: { specimens: Specimen[] }) {
   return (
-    <ul className="grid">
+    <ul className="resident-entries">
       {specimens.map((specimen) => (
-        <li key={specimen.id} className="card specimen-card">
-          <span className="sky">
-            <Portrait specimen={specimen} size="medium" />
-          </span>
-          <div className="stack-tight">
-            <p className="serif">
-              <Link href={`/journal/${specimen.id}`}>{shownName(specimen)}</Link>
-            </p>
-            {specimen.nickname && <p className="small quiet">{specimen.name}</p>}
-            <p className="small">
-              {TIER_LABEL[specimen.tier]} {KIND_LABEL[specimen.kind]}
-            </p>
-            <p className="small quiet">{bookName(specimen)}</p>
-          </div>
-        </li>
+        <ResidentEntry key={specimen.id} specimen={specimen} />
       ))}
     </ul>
+  );
+}
+
+function ResidentEntry({ specimen }: { specimen: Specimen }) {
+  const opens = useOpensDiscovery(specimen.id);
+  return (
+    <li className="card resident-entry">
+      <span className="sky journal-frame">
+        <Portrait specimen={specimen} size="small" />
+      </span>
+      <div className="journal-text">
+        <p className="journal-name serif">
+          <Link href={`/journal/${specimen.id}`} onClick={opens}>
+            {shownName(specimen)}
+          </Link>
+        </p>
+        {specimen.nickname && <p className="small quiet">{specimen.name}</p>}
+        <p className="small quiet">
+          {TIER_LABEL[specimen.tier]} {KIND_LABEL[specimen.kind]}
+        </p>
+      </div>
+    </li>
   );
 }

@@ -99,7 +99,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
             stage={stage}
             moons={moons}
             influence={influence}
-            size="large"
+            size="medium"
             label={`The world of ${title}`}
           />
         </div>
@@ -161,6 +161,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
       />
       {recipe && previews.length > 0 && (
         <Scene
+          small
           home={{ recipe, influence, stage }}
           residents={previews}
           label={`On the ground: ${previews.map((item) => item.name).join(", ")} beside ${motifOf(recipe.motif).landmark}`}

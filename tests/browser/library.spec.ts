@@ -40,7 +40,10 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await addBook(page, "The Orchard Gate", "A. Vale");
   await page.getByRole("tab", { name: "Your reading" }).click();
   await page.getByRole("slider", { name: "Rating" }).fill("3.5");
-  await page.getByLabel("Reading status").selectOption("finished");
+  await page
+    .getByRole("group", { name: "Reading status", exact: true })
+    .getByRole("radio", { name: "Finished", exact: true })
+    .check();
   await page.getByLabel("Finished on").fill("2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -581,7 +584,10 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   await expect(stars).toHaveValue("3.5");
 
   await dialog.getByLabel("Title (required)").fill("The Harbor Lamp");
-  await dialog.getByLabel("Reading status").selectOption("finished");
+  await dialog
+    .getByRole("group", { name: "Reading status", exact: true })
+    .getByRole("radio", { name: "Finished", exact: true })
+    .check();
   await dialog.getByLabel("Started on").fill("2026-01-02");
   await dialog.getByLabel("Finished on").fill("2026-02-18");
   await dialog.getByLabel("Your reflection").fill("Slow, then all at once.");

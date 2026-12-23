@@ -12,7 +12,7 @@ import {
   sourceFor,
 } from "@/features/lookup/shared/lookup";
 import { api, apiFile, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { Button, CardChoice, Confirm, Dialog, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { Icon } from "@/ui/icon";
 import { useCreate } from "@/ui/use-create";
@@ -383,11 +383,11 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
   return (
     <div className="stack">
       <div className="media-choice">
-        <ChoiceGroup
+        <CardChoice
           legend="What are you adding?"
           name="medium"
           value={medium}
-          options={MEDIUM_OPTIONS}
+          options={MEDIUM_OPTIONS.map((option) => ({ ...option, icon: option.value }))}
           disabled={busy}
           onChange={switchTo}
         />

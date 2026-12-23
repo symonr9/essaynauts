@@ -1117,23 +1117,18 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           </div>
         )}
         {essay.prompt && (
-          <aside className="essay-prompt" aria-label="Your prompt">
-            <details>
-              <summary>
-                <strong>Prompt:</strong> <span className="clamp">{firstWords(essay.prompt.text)}</span>
-              </summary>
-              <div className="stack-tight">
-                <p className="serif prose">{essay.prompt.text}</p>
-                {essay.prompt.quote && (
-                  <p className="small">
-                    About{" "}
-                    <Link href={`/notes/${essay.prompt.quote.noteId}`}>
-                      <q dir="auto">{essay.prompt.quote.text.slice(0, 120)}</q>
-                    </Link>
-                  </p>
-                )}
-              </div>
-            </details>
+          <aside className="essay-prompt stack-tight" aria-label="Your prompt">
+            <p className="serif prose">
+              <strong className="essay-prompt-label">Prompt:</strong> {essay.prompt.text}
+            </p>
+            {essay.prompt.quote && (
+              <p className="small">
+                About{" "}
+                <Link href={`/notes/${essay.prompt.quote.noteId}`}>
+                  <q dir="auto">{essay.prompt.quote.text.slice(0, 120)}</q>
+                </Link>
+              </p>
+            )}
           </aside>
         )}
         {essay.outline && (
@@ -1270,12 +1265,6 @@ function shownSelection({ view }: Editor): { from: number; to: number } | null {
   if (!view.dom.contains(anchorNode) || !view.dom.contains(focusNode)) return null;
   const ends = [view.posAtDOM(anchorNode, anchorOffset!), view.posAtDOM(focusNode, focusOffset!)];
   return { from: Math.min(...ends), to: Math.max(...ends) };
-}
-
-/** The start of a prompt, for its folded line. */
-function firstWords(text: string): string {
-  const words = text.trim().split(/\s+/);
-  return words.length > 8 ? `${words.slice(0, 8).join(" ")}…` : text.trim();
 }
 
 function textLength(node: DocNode): number {

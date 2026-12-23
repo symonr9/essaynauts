@@ -73,7 +73,10 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
     await page.getByRole("button", { name: "Add to library" }).click();
     const dialog = page.getByRole("dialog", { name: "Add to library" });
     await dialog.getByLabel("Title (required)").fill(title);
-    await dialog.getByLabel("Reading status").selectOption("finished");
+    await dialog
+      .getByRole("group", { name: "Reading status", exact: true })
+      .getByRole("radio", { name: "Finished", exact: true })
+      .check();
     await dialog.getByRole("button", { name: "Add book", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
   }

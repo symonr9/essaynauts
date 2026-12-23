@@ -65,7 +65,7 @@
   .essay-sky-more {
     flex: none;
     margin-inline-start: var(--gap-1);
-    color: #d9d4e6;
+    color: var(--quiet);
   }
   /* A few lines of the essay, cut short with an ellipsis. */
   .essay-preview {

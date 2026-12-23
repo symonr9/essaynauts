@@ -374,6 +374,13 @@
   .page-top-slot:empty {
     display: none;
   }
+  /* A row of tabs or tools scrolls or wraps inside the top. Without this it would widen the page to fit. */
+  .page-top-bar {
+    grid-template-columns: minmax(0, 1fr);
+    & > * {
+      min-inline-size: 0;
+    }
+  }
   /* Only where the window has room, so at high zoom or on a short screen the top scrolls away with the page. */
   @media (min-height: 34rem) and (min-width: 30rem) {
     .page-top {
@@ -441,6 +448,190 @@
     .switch-button[aria-pressed="true"] {
       border: 2px solid Highlight;
       color: Highlight;
+    }
+  }
+}
+
+@layer parts {
+  /* A row of small cards, each an icon and a bold name. The row scrolls sideways if it cannot fit. */
+  .card-choice {
+    display: flex;
+    gap: var(--gap-2);
+    overflow-x: auto;
+    /* Room for the focus ring, lift and shadow, which the scrolling row would otherwise cut off. */
+    padding: var(--gap-2) var(--gap-1) var(--gap-3);
+    scrollbar-width: thin;
+  }
+  .card-choice-option {
+    position: relative;
+    flex: 1 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-2);
+    padding: var(--gap-2) var(--gap-3);
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--surface);
+    cursor: pointer;
+    transition:
+      border-color 160ms ease,
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        border-color 160ms ease,
+        background-color 160ms ease,
+        box-shadow 160ms ease,
+        translate 160ms ease;
+    }
+    & > .icon {
+      color: var(--quiet);
+      transition: color 160ms ease;
+    }
+    &:hover {
+      border-color: var(--accent);
+      box-shadow: 0 6px 16px -10px var(--shade);
+      @media (prefers-reduced-motion: no-preference) {
+        translate: 0 -2px;
+      }
+      & > .icon {
+        color: var(--accent);
+      }
+    }
+    &:has(:checked) {
+      border-color: var(--accent);
+      background: var(--selected);
+      & > .icon {
+        color: var(--accent);
+      }
+    }
+    &:has(:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    fieldset:disabled & {
+      cursor: default;
+      opacity: 0.6;
+      translate: none;
+    }
+  }
+
+  /* Stages along a path. The line fills up to the chosen stage, and setting aside sits off to one side. */
+  .stages {
+    --mark: 2.25rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--gap-3);
+    margin-block-start: var(--gap-1);
+  }
+  .stage-path {
+    position: relative;
+    flex: 3 1 16rem;
+    display: grid;
+    grid-template-columns: repeat(var(--stages), minmax(0, 1fr));
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block-start: calc(var(--mark) / 2 - 1px);
+      inset-inline: calc(50% / var(--stages));
+      block-size: 2px;
+      background: var(--line);
+    }
+    &::after {
+      background: var(--accent);
+      transform-origin: left;
+      scale: calc(max(0, var(--reached)) / (var(--stages) - 1)) 1;
+      @media (prefers-reduced-motion: no-preference) {
+        transition: scale 240ms ease;
+      }
+      &:dir(rtl) {
+        transform-origin: right;
+      }
+    }
+  }
+  .stage {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    gap: var(--gap-1);
+    min-inline-size: 0;
+    text-align: center;
+    cursor: pointer;
+    &[data-aside] {
+      flex: 1 1 5rem;
+      padding-inline-start: var(--gap-3);
+      border-inline-start: 1px dashed var(--line);
+    }
+    fieldset:disabled & {
+      cursor: default;
+      opacity: 0.6;
+    }
+  }
+  .stage-mark {
+    display: grid;
+    place-items: center;
+    inline-size: var(--mark);
+    block-size: var(--mark);
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--quiet);
+    transition:
+      border-color 160ms ease,
+      background-color 160ms ease,
+      color 160ms ease;
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        border-color 160ms ease,
+        background-color 160ms ease,
+        color 160ms ease,
+        scale 160ms ease;
+    }
+    .stage:hover & {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .stage[data-reached] & {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .stage:has(:checked) & {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: var(--accent-ink);
+      @media (prefers-reduced-motion: no-preference) {
+        scale: 1.1;
+      }
+    }
+    .stage:has(:focus-visible) & {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+  .stage-name {
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+    .stage:has(:checked) & {
+      color: var(--ink);
+      text-decoration: underline 2px var(--accent);
+      text-underline-offset: 0.3em;
+    }
+  }
+  /* Two dates side by side. Only a phone too narrow for both puts one under the other. */
+  .reading-days {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+  @media (forced-colors: active) {
+    .card-choice-option:has(:checked),
+    .stage:has(:checked) .stage-mark {
+      border-color: Highlight;
+    }
+    .stage-path::after {
+      background: Highlight;
     }
   }
 }

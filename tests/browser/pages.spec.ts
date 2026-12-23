@@ -74,7 +74,10 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
 
   await filtersButton(page).click();
   await expect(filtersButton(page)).toHaveAttribute("aria-expanded", "true");
-  await page.getByLabel("Status", { exact: true }).selectOption("finished");
+  await page
+    .getByRole("group", { name: "Status", exact: true })
+    .getByRole("radio", { name: "Finished", exact: true })
+    .check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
   await expect(page.getByText("2 works", { exact: true })).toBeVisible();
@@ -102,7 +105,11 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(search).toBeFocused();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
-  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("");
+  await expect(
+    page
+      .getByRole("group", { name: "Status", exact: true })
+      .getByRole("radio", { name: "Any status", exact: true }),
+  ).toBeChecked();
   await expect(page.getByText("3 works", { exact: true })).toBeVisible();
   // Sort and view are not filters, so clearing keeps them.
   await expect(sortButton(page, "Author or creator, ascending")).toHaveAttribute("aria-pressed", "true");
@@ -147,7 +154,10 @@ test("LIB-07: paging keeps the filters, and a new sort starts again at the first
   await call(page, "POST", "/books", { title: "Not begun", status: "unread" });
   await page.reload();
   await filtersButton(page).click();
-  await page.getByLabel("Status", { exact: true }).selectOption("finished");
+  await page
+    .getByRole("group", { name: "Status", exact: true })
+    .getByRole("radio", { name: "Finished", exact: true })
+    .check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await sortButton(page, "Title, ascending").click();
   await expect(page.getByText("52 works", { exact: true })).toBeVisible();

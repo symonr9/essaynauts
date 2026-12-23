@@ -1,6 +1,14 @@
 "use client";
 
-import { type ComponentProps, type MouseEvent, type ReactNode, useEffect, useId, useRef } from "react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { Icon, type IconName } from "./icon";
 import { InPageTop } from "./page-top";
 
@@ -99,6 +107,102 @@ export function ChoiceGroup<Value extends string>(props: ChoiceProps<Value>) {
   );
 }
 
+interface CardChoiceProps<Value extends string> {
+  legend: string;
+  name: string;
+  value: Value;
+  options: readonly { value: Value; label: string; icon: IconName }[];
+  onChange: (value: Value) => void;
+  disabled?: boolean;
+  /** Keep the legend for screen readers only, when the page already says what is being chosen. */
+  quietLegend?: boolean;
+}
+
+/** One row of small cards, each with an icon and a name. They are radio buttons underneath. */
+export function CardChoice<Value extends string>(props: CardChoiceProps<Value>) {
+  return (
+    <fieldset className="field drawn-choice" disabled={props.disabled}>
+      <legend className={props.quietLegend ? "visually-hidden" : undefined}>{props.legend}</legend>
+      <div className="card-choice">
+        {props.options.map((option) => (
+          <label key={option.value} className="card-choice-option">
+            <input
+              className="drawn-input"
+              type="radio"
+              name={props.name}
+              value={option.value}
+              checked={option.value === props.value}
+              onChange={() => props.onChange(option.value)}
+            />
+            <Icon name={option.icon} />
+            <strong>{option.label}</strong>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+interface StagesProps<Value extends string> {
+  legend: string;
+  name: string;
+  value: Value;
+  /** In order. A stage marked aside sits apart from the path, such as setting a book aside. */
+  options: readonly { value: Value; label: string; icon: IconName; aside?: boolean }[];
+  onChange: (value: Value) => void;
+  hint?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Stages along a path, such as not started, reading and finished. The path fills up to the chosen stage, so the
+ * choice can be seen at a glance. They are radio buttons underneath.
+ */
+export function StagePicker<Value extends string>(props: StagesProps<Value>) {
+  const id = useId();
+  const path = props.options.filter((option) => !option.aside);
+  const reached = path.findIndex((option) => option.value === props.value);
+  const option = (stage: (typeof props.options)[number], index: number) => (
+    <label
+      key={stage.value}
+      className="stage"
+      data-aside={stage.aside || undefined}
+      data-reached={(!stage.aside && reached >= 0 && index <= reached) || undefined}
+    >
+      <input
+        className="drawn-input"
+        type="radio"
+        name={`${props.name}-${id}`}
+        value={stage.value}
+        checked={stage.value === props.value}
+        onChange={() => props.onChange(stage.value)}
+      />
+      <span className="stage-mark">
+        <Icon name={stage.icon} />
+      </span>
+      <span className="stage-name small">{stage.label}</span>
+    </label>
+  );
+  return (
+    <fieldset
+      className="field drawn-choice"
+      disabled={props.disabled}
+      aria-describedby={props.hint ? `${id}-hint` : undefined}
+    >
+      <legend>{props.legend}</legend>
+      <div className="stages" style={{ "--stages": path.length, "--reached": reached } as CSSProperties}>
+        <div className="stage-path">{path.map(option)}</div>
+        {props.options.filter((stage) => stage.aside).map(option)}
+      </div>
+      {props.hint && (
+        <p id={`${id}-hint`} className="small quiet">
+          {props.hint}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 type Tone = "good" | "warn" | "bad" | "info";
 const TONE_ICON: Record<Tone, IconName> = { good: "check", warn: "warn", bad: "warn", info: "info" };
 
@@ -174,7 +278,8 @@ export function Dialog({ title, open, onClose, wide, dismissible, children }: Di
         <div className="stack">
           <div className="row row-between">
             <h2 id={id}>{title}</h2>
-            <Button kind="quiet" icon="close" iconOnly="Close" onClick={onClose} />
+            {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
+            <Button kind="quiet" icon="close" iconOnly="Close" onClick={() => ref.current?.close()} />
           </div>
           {children}
         </div>
@@ -241,10 +346,15 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
   useEffect(() => {
     const tabs = list.current;
     const tab = tabs?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (tabs && tab && tabs.scrollWidth > tabs.clientWidth) {
-      tab.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+    if (!tabs || !tab || tabs.scrollWidth <= tabs.clientWidth) return;
+    // Only the row moves. Scrolling the tab into view would also move whatever holds the row.
+    const [row, chosen] = [tabs.getBoundingClientRect(), tab.getBoundingClientRect()];
+    const room = 32;
+    if (chosen.left < row.left) tabs.scrollLeft -= row.left - chosen.left + room;
+    else if (chosen.right > row.right) tabs.scrollLeft += chosen.right - row.right + room;
   }, [value]);
+  // A mouse can drag the row sideways. A drag is not a click, so no tab is chosen by it.
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
   const move = (step: number) => {
     const index = options.findIndex((option) => option.value === value);
     const next = options[(index + step + options.length) % options.length]!;
@@ -257,6 +367,37 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
       role="tablist"
       aria-label={label}
       ref={list}
+      onPointerDown={(event) => {
+        const tabs = list.current;
+        if (
+          event.pointerType !== "mouse" ||
+          event.button !== 0 ||
+          !tabs ||
+          tabs.scrollWidth <= tabs.clientWidth
+        )
+          return;
+        drag.current = { x: event.clientX, left: tabs.scrollLeft, moved: false };
+      }}
+      onPointerMove={(event) => {
+        const tabs = list.current;
+        const start = drag.current;
+        if (!tabs || !start || !(event.buttons & 1)) return;
+        const distance = event.clientX - start.x;
+        if (!start.moved && Math.abs(distance) < 5) return;
+        if (!start.moved) tabs.setPointerCapture(event.pointerId);
+        start.moved = true;
+        tabs.scrollLeft = start.left - distance;
+      }}
+      onPointerUp={() => {
+        // The click that follows a drag still needs to see it, so forget it afterwards.
+        setTimeout(() => (drag.current = null));
+      }}
+      onPointerCancel={() => (drag.current = null)}
+      onClickCapture={(event) => {
+        if (!drag.current?.moved) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
       onKeyDown={(event) => {
         if (event.key === "ArrowRight") move(1);
         else if (event.key === "ArrowLeft") move(-1);

@@ -5,7 +5,7 @@ export const MEDIA = ["book", "film", "show", "game", "article"] as const;
 export type Medium = (typeof MEDIA)[number];
 export const medium = z.enum(MEDIA);
 
-type StatusWords = Record<"unread" | "reading" | "finished" | "stopped", string>;
+export type StatusWords = Record<"unread" | "reading" | "finished" | "stopped", string>;
 interface PlaceWords {
   label: string;
   hint?: string;

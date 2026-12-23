@@ -12,6 +12,7 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { motifOf } from "../shared/motifs";
+import { naturalHistoryOf } from "../shared/natural-history";
 import { TIER_LABEL } from "../shared/random";
 import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
@@ -35,10 +36,7 @@ function Entry({ id }: { id: string }) {
   return (
     <Loaded resource={resource} what="this discovery">
       {(specimen) => (
-        <>
-          <Spread specimen={specimen} />
-          <Observation specimen={specimen} onSaved={resource.set} onReload={resource.reload} />
-        </>
+        <SpecimenDetails specimen={specimen} onSaved={resource.set} onReload={resource.reload} />
       )}
     </Loaded>
   );
@@ -78,18 +76,33 @@ function originsOf({ roots = [] }: SpecimenRecipe): Record<string, string> {
   return { ...(essay && { "From the essay": essay }), ...(book && { "From its sources": book }) };
 }
 
-function Spread({ specimen }: { specimen: SpecimenPage }) {
+interface DetailsProps extends ObservationProps {
+  /** Smaller pictures, and no heading of its own, for a modal that already names it. */
+  compact?: boolean;
+}
+
+/** Everything about one discovery, with the reader's own observations below. */
+export function SpecimenDetails({ compact, ...props }: DetailsProps) {
+  return (
+    <>
+      <Spread specimen={props.specimen} compact={compact} />
+      <Observation {...props} />
+    </>
+  );
+}
+
+function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boolean }) {
   const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
   return (
-    <article className="panel stack">
-      <div className="journal-spread">
+    <article className={compact ? "stack" : "panel stack"}>
+      <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
-          <Portrait specimen={specimen} size="large" moving label={recipe?.shape} />
+          <Portrait specimen={specimen} size={compact ? "medium" : "large"} moving label={recipe?.shape} />
         </div>
         <div className="stack">
           <div className="stack-tight">
-            <h1>{shownName(specimen)}</h1>
+            {!compact && <h1>{shownName(specimen)}</h1>}
             {specimen.nickname && <p className="quiet">{name}</p>}
             <p>
               <span className="badge">
@@ -102,14 +115,7 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
               <p>{recipe.shape}</p>
               <p>{recipe.quirk}</p>
               {recipe.power && <p>{recipe.power}</p>}
-              <dl className="traits">
-                {Object.entries({ ...traitsOf(recipe), ...originsOf(recipe) }).map(([trait, value]) => (
-                  <div key={trait}>
-                    <dt>{trait}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
+              <Traits traits={{ ...traitsOf(recipe), ...originsOf(recipe) }} />
             </>
           ) : (
             <Message tone="warn">Its picture and traits cannot be shown. Your observations are safe.</Message>
@@ -136,7 +142,14 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
         </div>
       </div>
       {recipe && (
+        <section className="stack-tight" aria-labelledby={`${specimen.id}-history`}>
+          <h2 id={`${specimen.id}-history`}>Natural history</h2>
+          <Traits traits={naturalHistoryOf(recipe)} />
+        </section>
+      )}
+      {recipe && (
         <Scene
+          small={compact}
           home={home}
           residents={first ? [specimen, first.partner] : [specimen]}
           label={[`${name} where it lives.`, recipe.power, first && `${first.partner.name} is nearby.`]
@@ -158,6 +171,19 @@ function Spread({ specimen }: { specimen: SpecimenPage }) {
         </section>
       )}
     </article>
+  );
+}
+
+function Traits({ traits }: { traits: Record<string, string> }) {
+  return (
+    <dl className="traits">
+      {Object.entries(traits).map(([trait, value]) => (
+        <div key={trait}>
+          <dt>{trait}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

@@ -10,13 +10,16 @@
     }
   }
   /* A prompt beside the book it is about. */
+  /* The works come first, as a row of small cards, and the prompt below them. */
   .prompt-offer {
     display: grid;
     gap: var(--gap-4);
     align-items: start;
-    @media (width >= 60rem) {
-      grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr);
-    }
+  }
+  .prompt-book-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
   }
   .prompt-card {
     min-block-size: 14rem;
@@ -25,8 +28,29 @@
   .prompt-tools {
     gap: 0;
   }
-  .prompt-book .book-art {
-    justify-content: space-evenly;
+  .prompt-book {
+    flex: 0 1 24rem;
+    display: flex;
+    align-items: center;
+    gap: var(--gap-3);
+    padding: var(--gap-2) var(--gap-3);
+    & .book-art {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-1);
+      padding: 0;
+    }
+    & .stack-tight {
+      min-inline-size: 0;
+    }
+    & .button {
+      min-block-size: 2rem;
+      padding-block: 2px;
+      font-size: var(--text-small);
+    }
+  }
+  .prompt-book-title {
+    font-size: var(--text-large);
   }
 
   /* A cover keeps the shape of a book whether or not its picture has arrived. */
@@ -134,10 +158,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
   /* Four short choices fit one row, or two by two in a narrow window. */
-  .media-choice .grid {
-    gap: var(--gap-2);
-    grid-template-columns: repeat(auto-fit, minmax(max(6.5rem, 20%), 1fr));
-  }
   .cover-choices {
     gap: var(--gap-2);
   }
@@ -479,6 +499,46 @@
           block-size: auto;
         }
       }
+    }
+  }
+}
+
+@layer features {
+  /* The main things to do with a work, two to a row and only as wide as their names. */
+  .book-actions-row {
+    display: flex;
+    align-items: start;
+    gap: var(--gap-2);
+  }
+  .book-actions {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: var(--gap-1);
+    & > .button {
+      justify-content: start;
+      min-block-size: 2.25rem;
+      padding-block: var(--gap-1);
+      font-size: var(--text-small);
+    }
+    @media (max-width: 26rem) {
+      grid-template-columns: max-content;
+    }
+  }
+
+  /* A world's residents as small entries, as in the Field Journal. */
+  .resident-entries {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--gap-2);
+  }
+  .resident-entry {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap-3);
+    padding: var(--gap-2);
+    & .journal-name {
+      font-size: var(--text-body);
     }
   }
 }

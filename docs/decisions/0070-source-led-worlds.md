@@ -12,11 +12,14 @@ The source chose a world's landmark, but most of what surrounded it was drawn at
 2. **Each theme has its own life.** For each of the 18 themes there are plants, blooms, colors, crests, tails, markings, habits and diets. A planet's features, weather, land and changes have the same kind of preference.
 3. **Common worlds have no landmark.** They show a natural rim that fits the theme, such as pines, dunes or reeds. About 35 in a hundred Rare worlds and 60 in a hundred Mythical worlds have a landmark. A world drawn again with a landmark picked by the reader keeps it.
 4. **More can be made.** There are four new climates, eight new planet features, five new plant shapes and six new animal bodies, two of them strange.
-5. **Pages keep their header in view.** The title, back link, actions, tabs and search, filter and sort controls stay at the top while a page scrolls. On a short or narrow screen they scroll with the page.
+5. **Each discovery has a natural history.** Flora and Fauna list measurements and habits, such as height or wingspan, weight, lifespan and when they are active. Each size class has its own range. They are worked out from the saved recipe each time, so nothing new is stored and they never change. On a work's page, a planet, Flora or Fauna opens in a modal instead of a page of its own.
+6. **Pages keep their header in view.** The title, back link, actions, tabs and search, filter and sort controls stay at the top while a page scrolls. On a short or narrow screen they scroll with the page.
 
 ## Trade-offs
 
 Saved recipes still decide what a creature or plant is, but a planet is drawn from its recipe each time it is shown. Common worlds that already exist lose their landmark, because the drawing changed. That is accepted, because the maintainer asked that Common worlds never have one. A recipe saved before this change has no landmark flag, so a Rare or Mythical one keeps its landmark. Flora and Fauna already found look the same as before.
+
+The measurements are invented, like the creatures. A change to how they are worked out would change what readers already saw, so it needs the same care as a change to drawing.
 
 A stronger source makes two essays on one theme more alike. The control lets a reader trade that back for variety.
 
@@ -25,6 +28,7 @@ A stronger source makes two essays on one theme more alike. The control lets a r
 | Threat | Control | Check |
 | --- | --- | --- |
 | Tampering. A crafted setting saves a value the app cannot use. | The setting is checked against the same schema as the other controls | `worlds-art.test.ts` |
+| Tampering. A changed recipe gives a creature new measurements. | Measurements come only from the saved recipe, which is checked against its schema | BW-31 in `natural-history.test.ts` |
 | Disclosure. A sticky header covers content or focus. | The header is sticky only when the window is tall and wide enough, and scroll padding keeps a focused item below it | Browser check on 2026-12-22 |
 
 ## Limits

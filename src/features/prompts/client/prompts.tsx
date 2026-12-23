@@ -152,6 +152,39 @@ export function NewPrompt() {
       )}
       {offer && (
         <section className="prompt-offer" aria-label="Your prompt">
+          <div className="stack-tight prompt-books">
+            {offer.cards.length > 0 && (
+              <div className="prompt-book-row">
+                {offer.cards.map((book) => (
+                  <BookCard key={book.id} book={book} />
+                ))}
+              </div>
+            )}
+            {!offer.cards.length && choice.scope !== "none" && (
+              <p className="small quiet">
+                Nothing here yet. Works you have begun come up by themselves, and you can choose any other.
+              </p>
+            )}
+            <div className="row">
+              {about && (offer.books > 1 || choice.scope === "books") && (
+                <Button
+                  icon="random"
+                  busy={busy}
+                  onClick={() => {
+                    const keep = { prompt: prompt.key, not: about.id };
+                    // One chosen book leaves nothing to draw from, so any book may come next.
+                    if (offer.books > 1) again(keep);
+                    else choose(ANYTHING, keep);
+                  }}
+                >
+                  Random work
+                </Button>
+              )}
+              <Button icon="library" onClick={() => setPicking(true)}>
+                {about ? "Change work" : "Choose a work"}
+              </Button>
+            </div>
+          </div>
           <div className="panel stack prompt-card">
             {/* Pressing a button for another prompt keeps the focus on it, so the new words are announced. */}
             <div className="stack" aria-live="polite" aria-busy={busy}>
@@ -247,35 +280,6 @@ export function NewPrompt() {
               </div>
             )}
           </div>
-          <div className="stack-tight">
-            {offer.cards.map((book) => (
-              <BookCard key={book.id} book={book} />
-            ))}
-            {!offer.cards.length && choice.scope !== "none" && (
-              <p className="small quiet">
-                Nothing here yet. Works you have begun come up by themselves, and you can choose any other.
-              </p>
-            )}
-            <div className="row">
-              {about && (offer.books > 1 || choice.scope === "books") && (
-                <Button
-                  icon="random"
-                  busy={busy}
-                  onClick={() => {
-                    const keep = { prompt: prompt.key, not: about.id };
-                    // One chosen book leaves nothing to draw from, so any book may come next.
-                    if (offer.books > 1) again(keep);
-                    else choose(ANYTHING, keep);
-                  }}
-                >
-                  Random work
-                </Button>
-              )}
-              <Button icon="library" onClick={() => setPicking(true)}>
-                {about ? "Change work" : "Choose a work"}
-              </Button>
-            </div>
-          </div>
         </section>
       )}
     </>
@@ -288,15 +292,21 @@ function BookCard({ book }: { book: WorldBook }) {
   return (
     <article className="card prompt-book" aria-label={title}>
       <span className="sky book-art">
-        <BookCover id={id} cover={cover} size="small" medium={medium} />
+        <BookCover id={id} cover={cover} size="tiny" medium={medium} />
         {world?.recipe ? (
-          <Globe recipe={world.recipe} stage={world.stage} moons={world.moons} influence={world.influence} />
+          <Globe
+            recipe={world.recipe}
+            stage={world.stage}
+            moons={world.moons}
+            influence={world.influence}
+            size="small"
+          />
         ) : (
-          <LateGlobe bookId={id} />
+          <LateGlobe bookId={id} size="small" />
         )}
       </span>
       <div className="stack-tight">
-        <h2 className="serif">{title}</h2>
+        <h2 className="serif prompt-book-title">{title}</h2>
         <p className="small quiet">{author || `${wordsFor(medium).creator} not recorded`}</p>
         <p className="row small">
           <span className="badge">{statusLabel(status, medium)}</span>

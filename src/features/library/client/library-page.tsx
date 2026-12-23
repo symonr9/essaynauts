@@ -11,7 +11,7 @@ import {
   type WorldKind,
   type WorldView,
 } from "@/features/worlds/shared/worlds";
-import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { Button, Dialog, Field, Message, StagePicker } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -19,11 +19,12 @@ import { Paged } from "@/ui/paged";
 import { type Direction, IconSwitch, type SortOption, SortSwitch } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
-import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
+import { type DiscoveryPage, type Sort, type Status } from "../shared/library";
 import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { AddBook } from "./add-book";
 import { LibraryList } from "./library-list";
 import { TagManager, TagSelect } from "./tags";
+import { statusStages } from "./reading-fields";
 
 const START = {
   q: "",
@@ -138,24 +139,16 @@ export function LibraryPage() {
                 </select>
               )}
             </Field>
-            <Field label="Status">
-              {(control) => (
-                <select
-                  {...control}
-                  value={filters.status}
-                  onChange={(event) => change({ status: event.target.value as Status | "" })}
-                >
-                  <option value="">Any status</option>
-                  {STATUSES.map((status) => (
-                    <option key={status.value} value={status.value}>
-                      {filters.medium
-                        ? wordsFor(filters.medium).status[status.value]
-                        : ANY_STATUS[status.value]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+            <StagePicker<Status | "">
+              legend="Status"
+              name="status-filter"
+              value={filters.status}
+              options={[
+                ...statusStages(filters.medium ? wordsFor(filters.medium).status : ANY_STATUS),
+                { value: "", label: "Any status", icon: "status-any", aside: true },
+              ]}
+              onChange={(status) => change({ status })}
+            />
             <Field label="Kind of world">
               {(control) => (
                 <select

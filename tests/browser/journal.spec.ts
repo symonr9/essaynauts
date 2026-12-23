@@ -213,7 +213,8 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
         };
       });
     expect(colors.paper).not.toBe(colors.ink);
-    expect(colors.sky).toBe("rgb(17, 16, 26)");
+    // A picture sits on the page itself, so it reads the same as the words beside it.
+    expect(colors.sky).toBe("rgba(0, 0, 0, 0)");
   }
 });
 

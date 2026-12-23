@@ -9,6 +9,7 @@ import { drawScene, nowhere } from "../shared/scene";
 import { drawSpecimen } from "../shared/specimens";
 import { drawWonder, type WonderRecipe } from "../shared/wonders";
 import { shownName, type Specimen, type World } from "../shared/worlds";
+import { useOpensDiscovery, useOpensWorld } from "./discovery-open";
 
 interface PixelsProps {
   raster: Raster;
@@ -107,9 +108,11 @@ interface SceneProps {
   home: { recipe: PlanetRecipe; influence: MotifKey | null; stage: Stage } | null;
   residents: Specimen[];
   label: string;
+  /** Drawn at half the usual size, such as in a modal. */
+  small?: boolean;
 }
 
-export function Scene({ home, residents, label }: SceneProps) {
+export function Scene({ home, residents, label, small }: SceneProps) {
   const painting = useMemo(() => {
     const recipes = residents.flatMap(({ recipe }) => recipe ?? []);
     const first = recipes[0];
@@ -118,7 +121,7 @@ export function Scene({ home, residents, label }: SceneProps) {
   }, [home, residents]);
   if (!painting) return null;
   return (
-    <div className="scene">
+    <div className={small ? "scene scene-small" : "scene"}>
       <Pixels {...painting} className="" label={label} />
     </div>
   );
@@ -126,8 +129,9 @@ export function Scene({ home, residents, label }: SceneProps) {
 
 /** A small picture and name that lead to the Field Journal. */
 export function SpecimenLink({ specimen }: { specimen: Specimen }) {
+  const opens = useOpensDiscovery(specimen.id);
   return (
-    <Link className="art-link" href={`/journal/${specimen.id}`}>
+    <Link className="art-link" href={`/journal/${specimen.id}`} onClick={opens}>
       <span className="sky">
         <Portrait specimen={specimen} />
       </span>
@@ -142,8 +146,9 @@ export const worldPath = (bookId: string) => `/library/${bookId}?tab=world`;
 /** A small world that leads to its place in the book. */
 export function WorldLink({ world, label }: { world: World; label: string }) {
   const { recipe, stage, influence, moons, bookId } = world;
+  const opens = useOpensWorld(bookId);
   return (
-    <Link className="art-link" href={worldPath(bookId)} aria-label={label} title={label}>
+    <Link className="art-link" href={worldPath(bookId)} aria-label={label} title={label} onClick={opens}>
       <span className="sky">
         <Globe recipe={recipe} stage={stage} influence={influence} moons={moons} />
       </span>

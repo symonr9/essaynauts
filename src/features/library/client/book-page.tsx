@@ -8,6 +8,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteList } from "@/features/notes/client/note-list";
 import { BookWorldView } from "@/features/worlds/client/book-world";
 import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
+import { DiscoveryModals } from "@/features/worlds/client/discovery-modal";
 import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
@@ -15,6 +16,7 @@ import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
+import { ActionMenu } from "@/ui/menu";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
 import { Stars } from "@/ui/rating";
@@ -24,7 +26,6 @@ import { useResource } from "@/ui/use-resource";
 import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
 import { MAX_ADDRESS } from "../shared/address";
 import { factsFrom, factsText, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
-import { BookMenu } from "./book-menu";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
@@ -82,7 +83,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
     }
   };
   return (
-    <>
+    <DiscoveryModals>
       <PageTop back={<BackLink home="/library" />} />
       <header className="panel stack">
         <div className="row row-between">
@@ -109,26 +110,35 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               {book.finishedOn && <span>{`${words.status.finished} ${book.finishedOn}`}</span>}
             </p>
           </div>
-          <div className="row">
-            {book.url && isWebAddress(book.url) && (
-              <a className="button" href={book.url} target="_blank" rel="noopener noreferrer">
-                <Icon name="external" />
-                Open article
-                <span className="visually-hidden"> (opens in a new window)</span>
-              </a>
-            )}
-            <Link className="button" data-kind="primary" href={`/notes/new?kind=quote&book=${book.id}`}>
-              <Icon name="quote" />
-              Save a Quote
-            </Link>
-            <BookMenu
-              id={book.id}
-              title={book.title}
-              more={[
+          <div className="book-actions-row">
+            <nav className="book-actions" aria-label={`Things to do with ${book.title}`}>
+              <Link className="button" data-kind="primary" href={`/notes/new?kind=quote&book=${book.id}`}>
+                <Icon name="quote" />
+                Save a Quote
+              </Link>
+              <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
+                <Icon name="plus" />
+                Add a Note
+              </Link>
+              <Link className="button" href={`/essays/new?book=${book.id}`}>
+                <Icon name="essay" />
+                Start an essay
+              </Link>
+              {book.url && isWebAddress(book.url) && (
+                <a className="button" href={book.url} target="_blank" rel="noopener noreferrer">
+                  <Icon name="external" />
+                  Open article
+                  <span className="visually-hidden"> (opens in a new window)</span>
+                </a>
+              )}
+            </nav>
+            <ActionMenu
+              className="card-menu"
+              label={`Actions for ${book.title}`}
+              items={[
                 {
                   label: book.hidden ? "Return to my library" : "Hide from my library",
                   icon: book.hidden ? "preview" : "never",
-                  divided: true,
                   onSelect: () => void setHidden(!book.hidden),
                 },
               ]}
@@ -187,7 +197,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           </>
         )}
       </Tabs>
-    </>
+    </DiscoveryModals>
   );
 }
 

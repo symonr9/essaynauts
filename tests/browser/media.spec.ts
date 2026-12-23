@@ -115,7 +115,10 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await expect(dialog.getByText("Cover added. It is saved when you add the movie.")).toBeAttached();
-  await dialog.getByLabel("Status", { exact: true }).selectOption({ label: "Watched" });
+  await dialog
+    .getByRole("group", { name: "Status", exact: true })
+    .getByRole("radio", { name: "Watched", exact: true })
+    .check();
   await dialog.getByLabel("Finished on").fill("2026-01-02");
   await dialog.getByRole("button", { name: "Add movie", exact: true }).click();
 

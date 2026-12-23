@@ -107,6 +107,8 @@
   html {
     font-size: 100%;
     scrollbar-gutter: stable;
+    /* A sideways swipe or scroll never goes back or forward a page. The back link does that. */
+    overscroll-behavior-x: none;
   }
   body {
     min-block-size: 100dvh;
@@ -168,6 +170,24 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  /*
+   * A radio button drawn by its label. The real one lies invisible over the whole label, so a press anywhere on it
+   * lands on the radio, and the label shows its focus instead.
+   */
+  .drawn-input {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  /* A fieldset is never narrower than its contents unless told, so a row of choices could widen the page. */
+  .drawn-choice {
+    min-inline-size: 0;
   }
   .skip {
     position: fixed;
@@ -524,6 +544,8 @@
     scrollbar-width: none;
     scroll-padding-inline: 2rem;
     overscroll-behavior-x: contain;
+    /* A mouse can drag the row, so dragging selects no words. */
+    user-select: none;
     border-block-end: 1px solid var(--line);
     @supports (animation-timeline: scroll()) {
       mask-image: linear-gradient(
@@ -870,13 +892,12 @@
 }
 
 @layer features {
-  /* Art keeps its own night sky, so its colors read the same in both themes. */
+  /* A row of art sits on whatever card holds it, in both themes. */
   .sky {
     display: grid;
     place-items: center;
     padding: var(--gap-2);
     border-radius: var(--round-card);
-    background: #11101a;
     color: var(--ink);
   }
   .sky.row {
@@ -966,6 +987,15 @@
         inline-size: 704px;
       }
     }
+  }
+  /* Half the size, for a modal or a page meant to be taken in at a glance. */
+  .scene-small {
+    /* A container sized by its contents would collapse, so it gets a width of its own. */
+    inline-size: min(100%, 22rem);
+    margin-inline: auto;
+  }
+  .journal-spread[data-compact] {
+    gap: var(--gap-4);
   }
   .art-link {
     display: inline-flex;
@@ -1104,7 +1134,9 @@
       border-inline-start-color: var(--accent);
     }
   }
+  /* A system keeps its night sky in both themes, like the library map, because its star and labels need it. */
   .system {
+    background: #11101a;
     grid-template-columns: auto minmax(0, 1fr);
     justify-items: start;
     gap: var(--gap-5);
