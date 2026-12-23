@@ -1,32 +1,150 @@
 # Essaynauts
 
-Essaynauts is an open-source writing application for readers who want to turn their notes and saved passages into essays. Its goal is to help readers think critically, test their arguments against what they’ve read and develop their own judgment over time.
+![Pixel art planets around the name Essaynauts and the line Make something of what you read](docs/images/banner.webp)
 
-**In development.** [Phase 1](docs/phase-1/README.md) is an offline desktop product starting on Windows. [Next.js runs locally with SQLite and Drizzle](docs/decisions/0037-local-nextjs-sqlite.md). The first editor milestone is a private editor that saves drafts on the device, reopens them offline, and exports Markdown. The main reader journey runs from a checkout and from a test installation on a development computer. The [stage status](docs/phase-1/README.md#stage-handoff) lists what people still need to check before a release. Follow the [development guide](docs/development.md#start-the-application) to try it.
+Essaynauts is an open-source app that helps you turn what you read, watch and play into essays. Keep your library, quotes and notes beside your draft, test your arguments against them, and watch each work grow into a small pixel art world.
 
-In v1, connect [Notes and Essays](docs/decisions/0032-notes-and-essays.md) around a subject, follow backlinks and compare dated reflections. In [Book Worlds](docs/decisions/0033-flora-and-fauna.md), reading adds Flora and each essay starts with a silhouette. [Unlock its Fauna](docs/decisions/0042-personal-worlds.md) at your writing minimum, even before marking the essay complete.
+[Get started](#get-started) · [What you can do](#what-you-can-do) · [Roadmap](#roadmap) · [Documentation](docs/README.md)
 
-## From reading to writing
+![The library as a star map, with a different planet for each book and movie](docs/images/library-map.webp)
 
-Suppose you’re comparing loyalty in two novels. You remember a character breaking a promise to protect a friend, but you can’t recall the exact words. The writing sidebar finds the passage by any words you remember or through the subjects you linked to it. You can then check the wording, confirm the edition and page, and cite it in your draft.
+> **In development.** The app works from start to finish, but nothing has been released yet. You build it from source, and saved formats may still change. The [current handoff](docs/phase-1/stage-1h.md) lists what is left to check.
 
-1. **Build a library.** Add books individually or import a Goodreads CSV. Save quotations, [highlight a sentence in a scanned paragraph](docs/ai/README.md), and keep your own observations alongside the source.
-2. **Find a starting point.** Start with a blank page or try an [offline question or writing exercise](docs/decisions/0043-writing-invitations.md). Inspect the selected titles or saved passages behind the invitation.
-3. **Write with your sources in view.** Search your notes, compare passages, and add citations as you draft. These writing tools work with models turned off.
-4. **[Challenge my thinking](docs/decisions/0027-challenge-my-thinking.md).** Does breaking a promise always show disloyalty? Revisit the scene, consider whose trust the character protected and decide whether your argument still holds. This is a core v1 feature, usable offline without AI.
-5. **Keep a copy.** Continue writing offline and export a readable Markdown file. Later, optional sync will let you move between devices and recover conflicting edits.
+## Who it is for
 
-## Book Worlds and the Field Journal
+- **Readers who want to do more than rate a book.** Work out what you think and keep the passages that led you there.
+- **Essayists, reviewers and bloggers.** Draft with your sources beside you, then take the essay with you as Markdown, a Word document or a web page.
+- **Students and book clubs.** Collect quotes with their chapter and page, compare works and find a question worth answering.
+- **People who write about more than books.** Movies, TV shows, games and articles sit in the same library.
+- **Anyone who finds a blank page hard.** Start from a prompt or an outline, and unlock a creature at 500 words or a minimum you choose.
 
-Book Worlds lets you explore your library as a map, a grid, cards or a list. On the map, each book appears as a planet. Books in a series orbit the same star in volume order.
+It is made for one person writing on one computer. It has no shared editing, sync or mobile app, and it does not write essays for you.
 
-Each reader discovers a different planet shaped by the book. Its [landscape changes as you read](docs/decisions/0044-living-worlds.md). A flower you discovered earlier might become a shelter for a creature you meet while writing. The Field Journal gives you a private place to record observations. A collapsible header above each draft shows the planets for the books you’re writing about.
+## What you can do
 
-## Project documentation
+### Write with your sources beside you
 
-The [roadmap](docs/roadmap.md) outlines six milestones leading to a private pilot. The [decision records](docs/decisions/README.md) explain choices such as how to preserve conflicting edits. The [documentation guide](docs/README.md) connects those choices to the test plans and the checks you can run today.
+Write visually or in Markdown. The sidebar finds your quotes and notes, adds a quote with its source, looks up words and shows the works an essay is about. Drafts save as you type.
 
-Read the [project wiki](docs/wiki/README.md) for research and worked examples behind these decisions.
+![An essay about Frankenstein and The Secret Garden, with a new creature and a star shower in the sidebar](docs/images/essay-editor.webp)
+
+### Challenge your own thinking
+
+Select a claim and Essaynauts asks a question about it. Here it notices the word “always”. Answer it, look at what you saved on the subject, or keep a dated reflection to compare with later. These questions use no AI.
+
+![A selected claim in an essay, and a question about the word always](docs/images/challenge.webp)
+
+### Find a place to start
+
+Get a question or a short exercise about something in your library. Search looks through your quotes, notes and essays together, and can explain each match.
+
+| A prompt about one book | A search across everything |
+| --- | --- |
+| ![A prompt asking for a book in exactly fifty words](docs/images/prompts.webp) | ![Search results for the word care from notes, quotes and essays](docs/images/search.webp) |
+
+### Build a library
+
+Add works by hand, search for their details, or import files from Goodreads, Letterboxd and IMDb. Add an article from its link. Browse everything as a map, a grid, cards or a list.
+
+![Library cards with a planet, rating and residents for each work](docs/images/library-cards.webp)
+
+### Explore the worlds you make
+
+Each work becomes a planet shaped by its details. An article gets one when you start or finish it. Starting and finishing a work grows Flora, and a long enough essay unlocks its Fauna. Your first reflection on a quote from a work turns up an artifact, and completing an essay about two or more works brings a celestial event.
+
+![Twelve discoveries, including a snail, a lizard, a star shower, a lantern and several plants](docs/images/discoveries.webp)
+
+| A world | The Field Journal | A closer look |
+| --- | --- | --- |
+| ![The world of The Secret Garden, covered in flowers](docs/images/world.webp) | ![Fauna and Flora on facing journal pages](docs/images/field-journal.webp) | ![The natural history of a Ticket Snail](docs/images/specimen.webp) |
+
+### Choose night or day
+
+| Night | Day |
+| --- | --- |
+| ![Home in the night theme](docs/images/home-night.webp) | ![Home in the day theme](docs/images/home-day.webp) |
+
+### Optional extras
+
+- **Search by meaning.** Download a 34 MB model in Settings to find a passage when you only remember the idea.
+- **Summarize what you saved.** Connect Claude, Ollama Cloud or Ollama to sum up the passages a search finds, with their sources, or to get a question based on your notes. This has been tested only with stand-ins for those services.
+- **Back up.** Save the whole library to one file, restore it, or turn on daily backups.
+
+Only Claude and Ollama Cloud need an account. Looking up a work, reading an article’s details and finding covers need a connection. Writing, your library, word search and backups work offline.
+
+## Get started
+
+| System | How it runs | Status |
+| --- | --- | --- |
+| Windows, 64-bit | An installed app with its own window, or from source | Built and tested automatically. Not yet tried on a clean computer. |
+| Linux | From source, in your browser | Tested automatically on Ubuntu |
+| macOS | From source, in your browser | Expected to work, but not tested |
+
+First install [Git](https://git-scm.com/downloads) and [Node.js 24.22.3](https://nodejs.org/en/download/archive/v24), which includes npm. You need no database or Docker.
+
+### Windows
+
+To install the app, run these commands in Command Prompt. The installer builds only with the exact Node.js version above, from nodejs.org.
+
+```bat
+git clone https://github.com/symonr9/essaynauts.git
+cd essaynauts
+npm ci
+npm run package:windows
+```
+
+Then open the installer from the `dist` folder. It is not signed, so Windows may show a warning. Essaynauts uses WebView2, which Windows 11 includes. Without it, the app opens in your browser.
+
+To try it without installing, replace the last command with `npm run dev`.
+
+### macOS
+
+Run these commands in Terminal:
+
+```sh
+git clone https://github.com/symonr9/essaynauts.git
+cd essaynauts
+npm ci
+npm run dev
+```
+
+### Linux
+
+Run these commands in a terminal:
+
+```sh
+git clone https://github.com/symonr9/essaynauts.git
+cd essaynauts
+npm ci
+npm run dev
+```
+
+### Open it in your browser
+
+`npm run dev` prints a link. Open it within a minute. It works once. Press Enter in the terminal for a new link and Ctrl+C to stop.
+
+Your library stays between runs. To look around with sample data first, use `npm run dev:demo`. A library made from source is separate from the one in the installed Windows app. Make a backup in Settings before you update.
+
+The [development guide](docs/development.md) covers tests, other profiles and building the installer.
+
+## Roadmap
+
+| Stage | What it brings | State |
+| --- | --- | --- |
+| Write | Editor, citations, outlines, and export to Markdown, Word and web pages | Built |
+| Library | Books, movies, TV shows, games and articles, with imports, notes and subjects | Built |
+| Think | Prompts, Challenge my thinking, search and optional summaries | Built |
+| Explore | Planets, Flora, Fauna, artifacts, celestial events and the Field Journal | Built |
+| First release | Checks on a clean Windows computer and with a screen reader, a signed installer and settled file formats | Next |
+| Sync and private pilot | Continue on another device and keep both versions when edits overlap | Planned |
+| Ideas | More discoveries, public sharing, mobile capture and self-hosting | Under consideration |
+| Further off | Podcasts and reading articles in the app | No plan yet |
+
+The [full roadmap](docs/roadmap.md) links each milestone to its test plan.
+
+## How it is built
+
+Essaynauts is a [Next.js](https://nextjs.org) and React app in TypeScript. It runs on your computer and keeps your library in SQLite through Drizzle. The editor uses Tiptap. Jest and Playwright test it. See the [architecture](docs/architecture.md), the [decision records](docs/decisions/README.md) and the [project wiki](docs/wiki/README.md).
 
 ## Feedback
 
