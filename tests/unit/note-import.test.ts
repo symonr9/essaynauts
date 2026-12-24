@@ -621,6 +621,25 @@ describe("NF-15 the import folder", () => {
     ]);
   });
 
+  it("tells a file with too many passages from a folder with too many", async () => {
+    const { app, run, browse } = await setup();
+    await run.start(["z.txt", "Nothing much."]);
+    await run.settings({ headings: true, quotes: true, blanks: true, copied: true, titled: false });
+    await run.apply();
+    await browse("POST", "/note-imports/folder/open", {});
+    const put = (name: string, passages: number) =>
+      fs.writeFileSync(path.join(importFolder(app), name), `Words of ${name}.\n\n`.repeat(passages));
+    for (const name of ["1.txt", "2.txt", "3.txt", "4.txt", "5.txt"]) put(name, 9_950);
+    put("6.txt", 10_001);
+    put("7.txt", 500);
+    const { files } = (await browse("GET", "/note-imports/folder")).body;
+    expect(files.slice(4)).toMatchObject([
+      { state: "new", notes: 9_950 },
+      { state: "new", notes: 1 },
+      { state: "unreadable", reason: expect.stringContaining("too many Notes here") },
+    ]);
+  });
+
   it("starts one fixed program with the fixed folder", async () => {
     const { app, browse } = await setup();
     const calls: string[][] = [];
@@ -1095,6 +1114,24 @@ describe("NF-16 notes with blank lines between passages", () => {
       counts: { out: 1, ready: 2 },
       newer: 0,
     });
+  });
+
+  it.each([
+    [
+      "starts with empty lines",
+      `\n\n\n---\ntitle: T\n---\n${long(1)}\n\n${long(2)}`,
+      `\n\n# X\n${long(3)}`,
+      2,
+      1,
+    ],
+    ["grew at its end", `${long(1)}\n\n${long(2)}`, `\n\n${long(3)}`, 3, 0],
+  ])("holds back the parts of a file that %s", async (_name, text, more, out, ready) => {
+    const { run } = await setup();
+    await run.start(["a.md", text]);
+    await run.apply();
+    await run.start(["a.md", text + more]);
+    expect(await run.settings({ ...PASSAGES, titled: false })).toMatchObject({ counts: { out, ready } });
+    await run.end();
   });
 
   it("reads a file the usual way when the last way makes too many Notes", async () => {

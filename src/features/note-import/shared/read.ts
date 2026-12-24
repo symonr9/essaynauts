@@ -194,6 +194,8 @@ export function readFile(
   const path: { level: number; words: string }[] = [];
   /** Headings that some Note has as its place, so nothing about them is lost. */
   const named = new Set<string>();
+  /** Chapters from fields that are too long to stand with a heading. */
+  const unfit = new Set<string>();
 
   const addBlock = (block: Block) => {
     section.blocks.push(block);
@@ -238,7 +240,7 @@ export function readFile(
     }
     if (makesNote) {
       const whole = { ...section, heading };
-      const parts = settings.blanks ? inPlace(section, path, named) : null;
+      const parts = settings.blanks ? inPlace(section, path, named, unfit) : null;
       const made = parts
         ? // A heading is their place now. A title from the fields still belongs in the first one.
           notesOf({ ...whole, heading: section.heading ? "" : heading, blocks: parts }, pending, lines).map(
@@ -273,6 +275,7 @@ export function readFile(
   let at = 0;
   while (isBlank(lines[at])) at++;
   if (at >= lines.length) throw new FileProblem("empty");
+  section.line = at;
   const refuseEssay = (entries: Entry[]) => {
     if (isEssay(entries)) throw new FileProblem("essay");
   };
@@ -425,6 +428,11 @@ export function readFile(
   for (const said of lonely) {
     reading.problems.push(`${said} is not used, because no work is named.`);
   }
+  for (const chapter of unfit) {
+    reading.problems.push(
+      `chapter: ${chapter} is not used, because it is too long together with the heading.`,
+    );
+  }
   if (named.size) reading.emptyHeadings = reading.emptyHeadings.filter((one) => !named.has(one));
   for (const list of [reading.unknown, reading.emptyHeadings, reading.problems]) {
     if (list.length > MOST_REMARKS) list.length = MOST_REMARKS;
@@ -470,6 +478,7 @@ function inPlace(
   { heading, blocks }: Section,
   path: { words: string }[],
   named: Set<string>,
+  unfit: Set<string>,
 ): Block[] | null {
   const words = path.slice(path.findLastIndex((one) => !one.words) + 1).map((one) => one.words);
   if (!words.length || !blocks.length) return null;
@@ -477,12 +486,13 @@ function inPlace(
   const used = new Set<string>();
   for (const block of blocks) {
     const { chapter, isHeadingChapter } = block.context;
-    const own = chapter && !isHeadingChapter ? [chapter] : [];
+    const own = chapter && !isHeadingChapter && !words.includes(chapter) ? [chapter] : [];
     // Add up first, because joining a heading of many pages for each Note takes long.
     const parts = [[...own, ...words], heading ? [heading] : []].find(
       (some) => some.reduce((total, one) => total + one.length + 2, -2) <= MAX_NAME,
     );
     if (!parts) return null;
+    if (own.length && parts.length === 1) unfit.add(chapter);
     for (const one of parts) used.add(one);
     placed.push(
       parts.length ? { ...block, context: { ...block.context, chapter: parts.join(", ") } } : block,

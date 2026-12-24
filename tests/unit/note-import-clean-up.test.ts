@@ -35,6 +35,7 @@ describe("NF-17 mending scanned text", () => {
     ["A move-\nment and a self-\naware one.", "A movement and a self-aware one."],
     ["He went\nto sea,\n“Come back.”", "He went to sea, “Come back.”"],
     ["Loved the sea.”24 Then,”3 and sea.42", "Loved the sea.” Then,” and sea."],
+    ["“Come home, John.”24 It left.3", "“Come home, John.” It left."],
     ["He said “go.” 38\nNext “stay.” 51 Later", "He said “go.”\nNext “stay.” Later"],
     ["The demons.® left.ª", "The demons. left."],
     ["I's true, and I'1l say it 1s so. Id love to.", "It's true, and I'll say it is so. I'd love to."],

@@ -193,9 +193,14 @@ function lookAt(
     const file = openFile({ name, origin: "folder", bytes: readAllOf(opened) });
     const most = Math.min(room, LIMITS.notes);
     let { problem, reading } = readStored(file, settings, most);
+    if (problem === "many" && most < LIMITS.notes) {
+      // Is it the folder that is full, or is this file too much by itself?
+      ({ problem } = readStored(file, settings));
+      if (problem !== "many") return CROWDED;
+    }
     // An import reads it the usual way then.
     if (problem === "many") ({ problem, reading } = readStored(file, DEFAULT_SETTINGS, most));
-    if (problem === "many" && room < LIMITS.notes) return CROWDED;
+    if (problem === "many" && most < LIMITS.notes) return CROWDED;
     const next: Seen = {
       digest: file.digest,
       size: opened.size,

@@ -200,7 +200,8 @@ function readOtherwise(file: StoredFile, prints: Prints[], marks: Marks, { diges
       const { reading } = readStored(file, way);
       if (!reading) continue;
       printsOf(file, reading.notes).forEach((print, at) => {
-        if (marks.has(print)) for (const line of linesOf(reading.notes[at]!)) lines.add(line);
+        if (marks.find(print, reading.notes[at]!.text))
+          for (const line of linesOf(reading.notes[at]!)) lines.add(line);
       });
     }
   }

@@ -38,7 +38,7 @@ const COUNTED =
   "acts|mark|luke|john|op|para?|sect|app|cor|gal|eph|phil|col|thess|tim|tit|heb|jas|pet|rev";
 /** A number right after a word and its closing mark. With a space between, only after a quotation mark. */
 const MARKS = new RegExp(
-  `(?<=\\p{L})(?<!(?<!\\p{L})(?:${COUNTED}))([.!?,;…]{0,4}["”]|[.!?,;…]{1,4})(\\d{1,3}[a-z®ªº°]?|[®ªº°«]\\d?)(?=\\s|$)`,
+  `(?<=\\p{L})([.!?,;…]{0,4}["”]|(?<!(?<!\\p{L})(?:${COUNTED}))[.!?,;…]{1,4})(\\d{1,3}[a-z®ªº°]?|[®ªº°«]\\d?)(?=\\s|$)`,
   "giu",
 );
 

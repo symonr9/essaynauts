@@ -636,6 +636,17 @@ The last one.
     expect(notes.map(({ chapter }) => chapter)).toEqual(["5", "5, Storms"]);
   });
 
+  it("says a repeated chapter once, and names one that does not fit", () => {
+    const blanks = { ...DEFAULT_SETTINGS, blanks: true };
+    expect(readFile("# Chapter 3\nchapter: 3\n\nA passage.", blanks).notes).toMatchObject([{ chapter: "3" }]);
+    const [field, heading] = ["f".repeat(150), "h".repeat(60)];
+    const { notes, problems } = readFile(`# ${heading}\nchapter: ${field}\n\nOne.\n\nTwo.`, blanks);
+    expect(notes).toMatchObject([{ chapter: heading }, { chapter: heading }]);
+    expect(problems).toEqual([
+      `chapter: ${field} is not used, because it is too long together with the heading.`,
+    ]);
+  });
+
   it("starts a new place below a work", () => {
     const { notes } = readFile("# Storms\nA.\n## Book: Emma\nB.", { ...DEFAULT_SETTINGS, blanks: true });
     expect(notes).toMatchObject([{ chapter: "Storms" }, { chapter: "", work: { name: "Emma" } }]);
