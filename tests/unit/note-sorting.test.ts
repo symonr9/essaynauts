@@ -86,7 +86,7 @@ describe("SORT-02 replies that must be refused", () => {
     ["a comment on a Thought", "diary", (r) => (r.notes[0]!.comment = [3]), "it has no comment"],
     ["a real line called a divider", "stray-line", (r) => (r.leftOut[0]!.reason = "divider"), "no divider"],
     ["a line that repeats nothing", "stray-line", (r) => (r.leftOut[0]!.reason = "repeated"), "not repeated"],
-    ["three topics", "diary", (r) => (r.notes[0]!.topics = ["a", "b", "c"]), "more than 2 topics"],
+    ["six topics", "diary", (r) => (r.notes[0]!.topics = [..."abcdef"]), "more than 5 topics"],
     ["the same topic twice", "diary", (r) => (r.notes[0]!.topics = ["Sea", "sea "]), "same one twice"],
     [
       "a topic that is a heading tag",

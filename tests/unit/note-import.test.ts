@@ -748,6 +748,72 @@ describe("NF-05 fine-tuning in Settings", () => {
     expect(made.map((one) => one.chapter)).toEqual(["B", "C", "A", "A, D"]);
   });
 
+  it("makes each bullet a Note with the ones below it", async () => {
+    const text = [
+      "# Tides",
+      "A tide is a slow breath.",
+      "- The moon pulls.",
+      "  - The sun helps.",
+      "    - A little.",
+      "  - The wind does not.",
+      "- “Salt keeps.”",
+      "Mine again.",
+      "",
+      "There are kinds, including:",
+      "1. Low",
+      "2. High",
+      "",
+      "Boats wait.",
+      "- Ada Example",
+    ].join("\n");
+    const words = async () => (await sort(text)).notes.map((one) => one.text);
+    const others = ["There are kinds, including:\n1. Low\n2. High", "Boats wait.\n- Ada Example"];
+    expect(await words()).toEqual([
+      "A tide is a slow breath.",
+      "The moon pulls.\n- The sun helps.\n  - A little.\n- The wind does not.",
+      "“Salt keeps.”",
+      "Mine again.",
+      ...others,
+    ]);
+    await ok("PATCH", "/answers", { sorting: { bullets: "together" } });
+    expect(await words()).toEqual([
+      "A tide is a slow breath.\n- The moon pulls.\n  - The sun helps.\n    - A little.\n  - The wind does not.\n- “Salt keeps.”\nMine again.",
+      ...others,
+    ]);
+  });
+
+  it.each([
+    ["a date", "5. May 1945 was quiet.", ["5. May 1945 was quiet."]],
+    ["a bullet of two lines", "Intro.\n- one\n  more\n- two", ["Intro.", "one\nmore", "two"]],
+    ["a numbered list", "1. Low\n2. High", ["1. Low", "2. High"]],
+    ["a list that starts inside another", "  - b\n  - c\n- a", ["b", "c", "a"]],
+    [
+      "wrapped bullets",
+      "- The moon pulls\nall water.\n- Salt.\nand more.\nMine.",
+      ["The moon pulls\nall water.", "Salt.\nand more.", "Mine."],
+    ],
+    [
+      "credits",
+      "Oil burns.\n- Ada Example\nSnow falls.\n- Bo Example",
+      ["Oil burns.\n- Ada Example\nSnow falls.\n- Bo Example"],
+    ],
+  ])("keeps %s as it was written", async (_name, text, expected) => {
+    expect((await sort(text)).notes.map((one) => one.text)).toEqual(expected);
+  });
+
+  it("tells the model how many tags may fit and whose words unclear ones are", async () => {
+    await withModel();
+    await ok("PATCH", "/answers", { sorting: { topics: 10, unclear: "quote" } });
+    replies = ["", ""];
+    await browse("POST", "/note-import/sort", { text: "Oil burns." });
+    expect(JSON.parse(asked[0]!.input).rules).toMatchObject({
+      topics: 10,
+      unclear: "quote",
+      bullets: "each",
+    });
+    expect(DEFAULT_IMPORT).toMatchObject({ topics: 5, unclear: "sound" });
+  });
+
   it("divides a long Quote into its paragraphs", async () => {
     const text = "> First.\n>\n> Second.\n\nMine,\nnot divided.";
     expect((await sort(text)).notes).toHaveLength(2);
@@ -769,7 +835,8 @@ describe("NF-05 fine-tuning in Settings", () => {
   it("refuses a choice that does not exist", async () => {
     const bad = (change: object) =>
       browse("PATCH", "/answers", { sorting: { ...DEFAULT_IMPORT, ...change } });
-    expect((await bad({ topics: 99 })).status).toBe(400);
+    expect((await bad({ topics: 11 })).status).toBe(400);
+    expect((await bad({ unclear: "maybe" })).status).toBe(400);
     expect((await bad({ wishes: "x".repeat(501) })).status).toBe(400);
   });
 });

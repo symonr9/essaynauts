@@ -107,6 +107,70 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await expect(page.getByText("I like this one.")).toBeVisible();
 });
 
+test("NF-10 a formatted copy keeps its bullets and headings", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  const paste = (html: string, plain: string) =>
+    box(page).evaluate(
+      (element, [rich, text]) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/html", rich!);
+        clipboardData.setData("text/plain", text!);
+        const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+        element.focus();
+        // A made-up event pastes nothing by itself. It only shows whether the page took over.
+        return element.dispatchEvent(event) ? "left" : "taken";
+      },
+      [html, plain],
+    );
+  // The shape that Google Docs copies: a <b> that is not bold, lists in lists, and <br> for an empty line.
+  const span = (text: string, weight = 400) => `<span style="font-weight:${weight}">${text}</span>`;
+  const docs = `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1">
+    <p>${span("Tides", 700)}</p>
+    <ul><li aria-level="1"><p>${span("The moon &lt;pulls&gt;.")}</p></li>
+      <ul><li aria-level="2"><p>${span("The sun")} ${span("helps", 700)}.</p></li></ul>
+      <li aria-level="1"><p>${span("Salt keeps.")}</p></li></ul>
+    <br><p>${span("One line.")}</p><p>${span("The next line.")}</p>
+    <ol start="3"><li>Low</li><li>High</li></ol></b><script>window.broken = true</script>`;
+  const plain =
+    "Tides\nThe moon <pulls>.\nThe sun helps.\nSalt keeps.\n\nOne line.\nThe next line.\nLow\nHigh";
+  const marked =
+    "# Tides\n- The moon <pulls>.\n  - The sun helps.\n- Salt keeps.\n\nOne line.\nThe next line.\n3. Low\n4. High";
+  expect(await paste(docs, plain)).toBe("taken");
+  await expect(box(page)).toHaveValue(marked);
+  await box(page).press("ControlOrMeta+z");
+  await expect(box(page)).toHaveValue("");
+  // A list inside a list item, real headings, a quotation and paragraphs with space around them.
+  const web =
+    "<h2>Boats</h2><p>One.</p><p>Two.</p><blockquote><p>Wait.</p></blockquote><ul><li>a<ul><li>b</li></ul></li></ul>";
+  expect(await paste(web, "Boats\n\nOne.\n\nTwo.\n\nWait.\n\na\nb")).toBe("taken");
+  await expect(box(page)).toHaveValue("## Boats\n\nOne.\n\nTwo.\n\n> Wait.\n\n- a\n  - b");
+  for (const [html, text, expected] of [
+    ["<pre>- a\n  - b\n\nc</pre>", "- a\n  - b\n\nc", "- a\n  - b\n\nc"],
+    ["<ul><li><ul><li>b</li><li>c</li></ul></li><li>a</li></ul>", "b\nc\na", "  - b\n  - c\n- a"],
+    ["<p>Kinds:</p><ul><li>Low</li></ul><p>End.</p>", "Kinds:\nLow\nEnd.", "Kinds:\n- Low\n\nEnd."],
+    ["<blockquote><ul><li>Oil burns</li></ul></blockquote>", "Oil burns", "> - Oil burns"],
+    ["<ul><li>Mine<blockquote>Oil burns</blockquote></li></ul>", "Mine\nOil burns", "- Mine\n  Oil burns"],
+    ['<ol start="0"><li>a</li><li value="5">b</li><li>c</li></ol>', "a\nb\nc", "0. a\n5. b\n6. c"],
+  ] as const) {
+    await box(page).fill("");
+    expect(await paste(html, text)).toBe("taken");
+    await expect(box(page)).toHaveValue(expected);
+  }
+  // Where everything is bold, nothing is a heading.
+  const bold = "<p><b>Remember the lamp</b></p><p><b>Salt keeps</b></p>";
+  expect(await paste(bold, "Remember the lamp\n\nSalt keeps")).toBe("left");
+  // Nothing to keep, or other words than the plain copy: the browser pastes the plain one.
+  expect(await paste("<p>One.</p><p>Two.</p>", "One.\n\nTwo.")).toBe("left");
+  expect(await paste("<ul><li>Something else</li></ul>", "One.")).toBe("left");
+  expect(await page.evaluate(() => "broken" in window)).toBe(false);
+
+  await box(page).fill("");
+  await paste(docs, plain);
+  await sort(page);
+  await expect(cards(page).filter({ hasText: "The moon <pulls>." })).toContainText("- The sun helps.");
+  await expect(cards(page).filter({ hasText: "Salt keeps." })).toHaveCount(1);
+});
+
 test("NF-06 a lost reply is asked again, and nothing changes or doubles meanwhile", async ({
   server,
   page,

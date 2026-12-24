@@ -160,7 +160,7 @@
             }
           },
           "topics": {
-            "maxItems": 5,
+            "maxItems": 10,
             "type": "array",
             "items": {
               "type": "string",

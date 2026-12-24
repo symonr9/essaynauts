@@ -15,7 +15,9 @@
     "rules": {
       "lowerHeading": "tag",
       "label": "comment",
-      "topics": 2,
+      "bullets": "each",
+      "unclear": "sound",
+      "topics": 5,
       "knownTagsOnly": false,
       "repairs": true,
       "leaveOut": true,

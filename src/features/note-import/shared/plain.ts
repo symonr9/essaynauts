@@ -1,3 +1,4 @@
+import { bulletOf } from "./bullets";
 import { headingWords, isDivider, type Sorting, type SortRules } from "./sorting";
 
 const HEADING = /^\s*(#{1,6})\s*\S/;
@@ -8,9 +9,9 @@ const isQuoted = (text: string) => /^\s*["“„«].+["”“»][.,]?\s*$/.test(
 
 /**
  * Sort without a model, for a reader who chose none. An empty line starts a new Note, "#" is a heading, and lines with
- * ">" or quotation marks around them are Quotes. Everything else is a Thought, and the reader decides the rest.
+ * ">" or quotation marks around them are Quotes. Each bullet is a Note with the ones below it. Everything else is a Thought, and the reader decides the rest.
  */
-export function sortPlainly(lines: string[], rules: Pick<SortRules, "lowerHeading">): Sorting {
+export function sortPlainly(lines: string[], rules: Pick<SortRules, "lowerHeading" | "bullets">): Sorting {
   const reply: Sorting = {
     version: 1,
     works: [],
@@ -27,9 +28,40 @@ export function sortPlainly(lines: string[], rules: Pick<SortRules, "lowerHeadin
   let tag: number | null = null;
   let open: { note: Sorting["notes"][number]; isMarked: boolean } | null = null;
   const used = new Set<number>();
+  /** Whether the bullets here are Notes of their own. */
+  let isEach = false;
+  /** The indent of the bullet that the open Note began with. */
+  let started: number | null = null;
+  /** A list belongs to the line above it when that ends in a colon. One dash can also be a credit or an aside. */
+  const isList = (from: number) => {
+    if (rules.bullets === "together") return false;
+    let above = "";
+    let hasBullet = false;
+    for (let index = from; index < lines.length && lines[index]!.trim(); index++) {
+      const text = lines[index]!;
+      if (levelOf(text)) break;
+      if (bulletOf(text)) {
+        if (!above || hasBullet) return !above.trim().endsWith(":");
+        hasBullet = true;
+      } else if (!hasBullet || /^\S/.test(text)) {
+        // An indented line goes on with the bullet above it.
+        above = text;
+        hasBullet = false;
+      }
+    }
+    return false;
+  };
   lines.forEach((text, index) => {
     const line = index + 1;
     const level = levelOf(text);
+    const before = lines[index - 1] ?? "";
+    if (text.trim() && (!before.trim() || levelOf(before))) isEach = isList(index);
+    const bullet = bulletOf(text);
+    // A line at the edge after a list is no part of it, unless it goes on in the middle of a sentence.
+    const isOver = bullet
+      ? started === null || bullet.indent <= started
+      : started !== null && /^(?!\p{Ll})\S/u.test(text);
+    if (isEach && isOver) open = null;
     if (!text.trim()) open = null;
     else if (level && !isDivider(text)) {
       open = null;
@@ -52,7 +84,7 @@ export function sortPlainly(lines: string[], rules: Pick<SortRules, "lowerHeadin
         return;
       }
       const note: Sorting["notes"][number] = {
-        kind: isMarked || isQuoted(text) ? "quote" : "thought",
+        kind: isMarked || isQuoted(bullet?.words ?? text) ? "quote" : "thought",
         start: line,
         end: line,
         work: null,
@@ -67,6 +99,7 @@ export function sortPlainly(lines: string[], rules: Pick<SortRules, "lowerHeadin
       for (const heading of [...note.chapters, ...note.headingTags]) used.add(heading);
       reply.notes.push(note);
       open = { note, isMarked };
+      started = bullet?.indent ?? null;
     }
   });
   // A heading that nothing stands below is only a heading.

@@ -17,15 +17,26 @@ interface Setting {
 /** These need a model. Without one, nothing here suggests anything. */
 const SUGGESTED: Setting[] = [
   {
+    name: "unclear",
+    label: "Words that could be the book’s or yours",
+    hint: "The review marks these for you to check.",
+    options: [
+      ["sound", "Go by how they sound"],
+      ["quote", "Make them a Quote"],
+      ["thought", "Make them a Thought"],
+    ],
+  },
+  {
     name: "topics",
     label: "Suggested tags",
-    hint: "For what a passage is about. A passage that needs none gets none.",
+    hint: "For what a Note is about. A short remark gets fewer than a long passage.",
     options: [
       [0, "None"],
       [1, "Up to 1 for each Note"],
       [2, "Up to 2 for each Note"],
       [3, "Up to 3 for each Note"],
       [5, "Up to 5 for each Note"],
+      [10, "Up to 10 for each Note"],
     ],
   },
   {
@@ -68,6 +79,14 @@ const ALWAYS: Setting[] = [
     options: [
       ["tag", "Is a tag"],
       ["chapter", "Is part of the chapter"],
+    ],
+  },
+  {
+    name: "bullets",
+    label: "A bulleted list",
+    options: [
+      ["each", "Each bullet is a Note"],
+      ["together", "The list is one Note"],
     ],
   },
   {

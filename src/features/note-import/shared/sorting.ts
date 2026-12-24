@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { cleanTag, MAX_TAG, tagKey } from "@/features/library/shared/library";
 import { MEDIA } from "@/features/library/shared/media";
+import { bulletOf } from "./bullets";
 import { isSmall } from "./repairs";
+
+/** The most tags a model may suggest for one Note. */
+export const MOST_TOPICS = 10;
 
 /** How the reader writes, and how much a model may suggest. */
 export const sortRules = z.strictObject({
@@ -9,8 +13,12 @@ export const sortRules = z.strictObject({
   lowerHeading: z.enum(["tag", "chapter"]).default("tag"),
   /** What a short line above a passage is, such as “To her”. */
   label: z.enum(["comment", "thought"]).default("comment"),
+  /** What a list is: a Note for each bullet with the ones below it, or one Note. */
+  bullets: z.enum(["each", "together"]).default("each"),
+  /** What a passage is when nothing marks whose words it holds. */
+  unclear: z.enum(["sound", "quote", "thought"]).default("sound"),
   /** Tags the model may suggest for one Note, from what the Note says. */
-  topics: z.number().int().min(0).max(5).default(2),
+  topics: z.number().int().min(0).max(MOST_TOPICS).default(5),
   /** Suggest only tags that the library has already. */
   knownTagsOnly: z.boolean().default(false),
   /** Suggest corrections of scanning mistakes. */
@@ -55,7 +63,7 @@ export const sorting = z.strictObject({
         /** Headings that are tags. */
         headingTags: z.array(line).max(5),
         /** Tags that no line names. */
-        topics: z.array(words(MAX_TAG)).max(5),
+        topics: z.array(words(MAX_TAG)).max(MOST_TOPICS),
         /** Lines that say something about a Quote and are not in it. */
         comment: z.array(line).max(5),
         /** Whoever said it, unless that is the author. */
@@ -409,6 +417,18 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
         return before + to + (!to && before.endsWith(" ") ? after.trimStart() : after);
       }, at(number));
   return reply.notes.map((note) => {
+    // The mark of a bullet goes when the Note is that bullet. The ones below it keep theirs.
+    const own = bulletOf(at(note.start));
+    const below: number[] = [];
+    for (let number = note.start + 1; number <= note.end; number++) {
+      const bullet = dropped.has(number) ? null : bulletOf(at(number));
+      if (bullet) below.push(bullet.indent);
+    }
+    const isBullet = own !== null && below.every((indent) => indent > own.indent);
+    const edge = below.reduce(
+      (least, indent) => Math.min(least, indent),
+      own && !isBullet ? own.indent : Infinity,
+    );
     const write = (read: (number: number) => string) => {
       let text = "";
       let before = 0;
@@ -418,11 +438,16 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
           isJoined ||= joins.has(before);
           continue;
         }
-        const words = note.kind === "quote" ? read(number).replace(/^ {0,3}> ?/, "") : read(number);
+        const line = note.kind === "quote" ? read(number).replace(/^ {0,3}> ?/, "") : read(number);
+        const bullet = bulletOf(line);
+        const words =
+          bullet && isBullet && number === note.start
+            ? bullet.words.trim()
+            : " ".repeat(bullet && edge < bullet.indent ? bullet.indent - edge : 0) + line.trim();
         // A word that was parted at the end of a line goes on without a space.
         const isParted = before > 0 && /\p{L}-\s*$/u.test(at(before));
         const isOne = isJoined || joins.has(before);
-        text += (before === 0 ? "" : !isOne ? "\n" : isParted ? "" : " ") + words.trim();
+        text += (before === 0 ? "" : !isOne ? "\n" : isParted ? "" : " ") + (isOne ? words.trim() : words);
         before = number;
         isJoined = false;
       }

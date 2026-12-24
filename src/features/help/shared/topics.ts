@@ -121,12 +121,12 @@ export const HELP_TOPICS = {
         body: [
           "Paste notes from another app and turn them into Quotes and Thoughts. First choose the book they are from or add a new one, if there is one. Then paste a note or a whole page and choose Sort my notes.",
           "Check what your notes became. You can edit, divide or leave out any of them, or change many at once. Then add them. You can undo the import right after.",
-          "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it.",
+          "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Bullets and headings are kept.",
         ],
       },
       {
         body: [
-          "You do not need a model. Without one, leave an empty line between notes. Start a line with > for a Quote and with # for a chapter. Most other text becomes a Thought.",
+          "You do not need a model. Without one, leave an empty line between notes. Start a line with > for a Quote and with # for a chapter. Each bullet is a Note and keeps the bullets below it. Most other text becomes a Thought.",
         ],
         example: "> A lamp is a small promise.",
       },

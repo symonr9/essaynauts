@@ -14,6 +14,7 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type AddInput, type Proposal } from "../shared/import";
+import { markedText } from "./pasted";
 import { ReviewNotes } from "./review-notes";
 
 interface Work {
@@ -171,7 +172,7 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
       >
         <Field
           label="Your notes"
-          hint="Copy a note from iCloud.com or a page from Google Docs and paste it here."
+          hint="Copy a note from iCloud.com or a page from Google Docs and paste it here. Bullets and headings are kept."
           error={error}
         >
           {(control) => (
@@ -180,6 +181,17 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
               rows={14}
               readOnly={running !== null}
               value={text}
+              onPaste={(event) => {
+                const { clipboardData: copy, currentTarget: box } = event;
+                if (running) return;
+                const marked = markedText(copy.getData("text/html"), copy.getData("text/plain"));
+                if (marked === null) return;
+                event.preventDefault();
+                // The old command is the only one that leaves Undo working.
+                if (document.execCommand("insertText", false, marked)) return;
+                box.setRangeText(marked, box.selectionStart, box.selectionEnd, "end");
+                onText(box.value);
+              }}
               onChange={(event) => {
                 onText(event.target.value);
                 setError(null);
