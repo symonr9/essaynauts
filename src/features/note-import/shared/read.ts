@@ -14,7 +14,7 @@ import {
   MAX_NOTE_TAGS,
   type WorkRef,
 } from "./fields";
-import { isName, personIn } from "./people";
+import { hasCapitals, isName, personIn } from "./people";
 
 export const FILE_KINDS = [".md", ".markdown", ".txt"] as const;
 export const isReadable = (name: string) =>
@@ -191,8 +191,8 @@ interface Section {
 interface Place {
   level: number;
   words: string;
-  /** It stands below another one, so it can be a tag. */
-  isTopic?: boolean;
+  /** It stands below another one, so it is this tag and no part of the place. */
+  tag?: string | null;
 }
 
 /** `-Ada Example` below words that end with a quotation mark. */
@@ -390,7 +390,9 @@ export function readFile(
       const field = readHeadingField(words);
       section = { heading: field ? "" : words, line: at, blocks: [], isNote: false };
       while (path.length && path.at(-1)!.level >= level) path.pop();
-      if (!field && words) path.push({ level, words, isTopic: settings.topics && path.length > 0 });
+      if (!field && words) {
+        path.push({ level, words, tag: settings.topics && path.length > 0 ? topicOf(words) : null });
+      }
       if (field?.id === "chapter") {
         path.push({ level, words: field.values.join(", ") });
       } else if (field?.id === "work") path.push({ level, words: "" });
@@ -502,6 +504,13 @@ function readTitle(
   return name && next < lines.length ? { name, author, next } : null;
 }
 
+/** The tag that a heading below another one makes. A person named there says whose words follow, which is no topic. */
+function topicOf(heading: string): string | null {
+  if (heading.length > MAX_NAME || personIn(heading)) return null;
+  const tag = cleanTag(heading);
+  return tag && tag.length <= MAX_TAG ? tag : null;
+}
+
 /** Put short lines such as “To her” into the comment of the passage below them. */
 function withLabels(blocks: Block[]): Block[] {
   const kept: Block[] = [];
@@ -544,9 +553,18 @@ function guessSettings(lines: string[]): ReadSettings {
   while (isBlank(lines[at])) at++;
   // Somebody who writes fields or marks Quotes has said how to read the file.
   if (at >= lines.length || readFenced(lines, at, false) || readOpen(lines, at)) return DEFAULT_SETTINGS;
+  const hasFields = (from: number) => {
+    if (readOpen(lines, from)) return true;
+    let next = from;
+    while (isBlank(lines[next])) next++;
+    return readFenced(lines, next, true) !== null;
+  };
+  if (hasFields(at + 1)) return DEFAULT_SETTINGS;
   const title = readTitle(lines, at, PASSAGES);
   const isTitled =
     title !== null && title.author !== "" && isName(title.author) && !/[.,;]$/.test(title.name);
+  /** Without capitals it can be a topic as well, so something else has to look like a copied text. */
+  let isSure = isTitled && hasCapitals(title.author);
   let passages = 0;
   let credits = 0;
   let size = 0;
@@ -554,7 +572,10 @@ function guessSettings(lines: string[]): ReadSettings {
   for (let index = isTitled ? title.next : at; index < lines.length; index++) {
     const line = lines[index]!;
     if (QUOTE.test(line) || codeMark(line)) return DEFAULT_SETTINGS;
-    if (isBlank(line) || headingOf(line, PASSAGES)) {
+    const isHeading = headingOf(line, PASSAGES) !== null;
+    if (isHeading && hasFields(index + 1)) return DEFAULT_SETTINGS;
+    if (isBlank(line) || isHeading) {
+      isSure ||= isHeading;
       size = 0;
       continue;
     }
@@ -563,7 +584,8 @@ function guessSettings(lines: string[]): ReadSettings {
     if (size < LONG_PASSAGE && size + line.length >= LONG_PASSAGE) passages++;
     size += line.length;
   }
-  if (!(isTitled && passages >= 2) && credits < 2) return DEFAULT_SETTINGS;
+  isSure ||= credits > 0;
+  if (!(isTitled && isSure && passages >= 2) && credits < 2) return DEFAULT_SETTINGS;
   return { ...PASSAGES, titled: isTitled };
 }
 
@@ -606,10 +628,10 @@ function inPlace(
 ): Block[] | null {
   const all = path.slice(path.findLastIndex((one) => !one.words) + 1);
   if (!all.length || !blocks.length) return null;
-  const isTag = ({ isTopic, words }: Place, index: number) =>
-    index > 0 && isTopic === true && cleanTag(words).length <= MAX_TAG && !personIn(words);
-  const topics = all.filter(isTag).map((one) => cleanTag(one.words));
-  const words = all.filter((one, index) => !isTag(one, index)).map((one) => one.words);
+  // The first one is the place, also when a work above it made everything start anew.
+  const tagged = all.filter((one, index) => index > 0 && one.tag);
+  const topics = tagged.map((one) => one.tag!);
+  const words = all.filter((one) => !tagged.includes(one)).map((one) => one.words);
   const placed: Block[] = [];
   const used = new Set<string>();
   for (const block of blocks) {
@@ -623,9 +645,7 @@ function inPlace(
     if (own.length && parts.length === 1) {
       problems.add(`chapter: ${chapter} is not used, because it is too long together with the heading.`);
     }
-    for (const one of [...parts, ...(topics.length ? all.filter(isTag).map((some) => some.words) : [])]) {
-      used.add(one);
-    }
+    for (const one of parts) used.add(one);
     const tags = [...block.context.tags];
     for (const topic of topics) {
       if (tags.some((tag) => same(tag, topic))) continue;
@@ -638,6 +658,7 @@ function inPlace(
     });
   }
   for (const one of used) named.add(one);
+  for (const one of tagged) named.add(one.words);
   return placed;
 }
 

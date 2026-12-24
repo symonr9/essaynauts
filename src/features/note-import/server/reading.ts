@@ -125,6 +125,12 @@ function isAlike(a: string, b: string): boolean {
   return all > 0 && shared / all >= 0.5;
 }
 
+/** Whether an earlier text is most likely a part of this one, as a paragraph of a Quote that was divided. */
+function isWithin(part: string, whole: string): boolean {
+  const [some, all] = [part, whole].map((text) => new Set(plain(text).match(/[\p{L}\p{N}]+/gu) ?? []));
+  return some!.size >= 8 && [...some!].filter((word) => all!.has(word)).length / some!.size >= 0.8;
+}
+
 /** What earlier imports brought. Read once for a whole import. */
 export class Marks {
   private readonly exact = new Map<string, string | null>();
@@ -163,7 +169,9 @@ export class Marks {
       .where(and(eq(note.id, there), eq(note.ownerId, this.ownerId)))
       .get();
     // A Thought may have become the comment of a Quote.
-    const isLater = earlier && (isAlike(earlier.text, text) || isAlike(earlier.commentary, text));
+    const isLater =
+      earlier &&
+      (isAlike(earlier.text, text) || isAlike(earlier.commentary, text) || isWithin(earlier.text, text));
     return isLater ? { known: "changed", earlierId: there } : null;
   }
 

@@ -123,7 +123,7 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 
 The maintainer scans book pages with a phone, pastes the text into a note and leaves a blank line between passages. The app recognizes such a note, and settings on the review page change how it is read.
 
-**Decide from what each file looks like** is on for the first import. It tells only two shapes apart. A file is read as passages when it starts with a title and a name and has two or more passages, or when two or more quoted paragraphs have a name below them. Every other file is read the usual way. So is a file with fields, `>` Quotes or code, because its writer has said how to read it. A passage here has at least 80 characters. A name has up to four words, apart from words such as “von”, and no date or part of a sentence. The settings show what was found. Changing one turns the automatic choice off, and the next import starts with the same choices.
+**Decide from what each file looks like** is on for the first import. It tells only two shapes apart. A file is read as passages when it starts with a title and a name and has two or more passages, or when two or more quoted paragraphs have a name below them. Every other file is read the usual way. So is a file with fields, `>` Quotes or code, because its writer has said how to read it. A passage here has at least 80 characters. A name has up to four words, apart from words such as “von”, and no date or part of a sentence. Without capitals, it counts only when the file has a heading or a credit too. Two lines such as “Team Meeting” and “Project Planning” still pass for a title and a name, which is why the page shows what was found. The settings show what was found. Changing one turns the automatic choice off, and the next import starts with the same choices.
 
 | Setting | Effect |
 | --- | --- |
@@ -140,7 +140,7 @@ Headings that are longer than 200 characters together do not fit a chapter, so o
 Some things the text does not tell. The review page names an answer for each, and the reader can change it.
 
 - **Whose words are these?** Quotes below a heading such as “from Ada Example” may be that person’s words. They count as the author’s until the reader says otherwise.
-- **Long Quotes with several paragraphs** stay one Quote. The reader can make a Quote of each paragraph instead, for one Quote here or for many through the bulk actions. The page asks about Quotes of 1,000 characters or more. The first Quote keeps the comment, and all of them keep the work, place, speaker and tags. An import still adds at most 10,000 Notes, and each write adds about 50. [Search](../decisions/0065-library-search.md) reads a long Quote in parts either way.
+- **Long Quotes with several paragraphs** stay one Quote. The reader can make a Quote of each paragraph instead, for one Quote here or for many through the bulk actions. The page asks about Quotes of 1,000 characters or more. The first Quote keeps the comment, and all of them keep the work, place, speaker and tags. An import still adds at most 10,000 Notes, and each write adds about 50 besides the last Quote it divides. [Search](../decisions/0065-library-search.md) reads a long Quote in parts either way.
 
 ### Order of the rules
 

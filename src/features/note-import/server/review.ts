@@ -598,6 +598,18 @@ function finishChange(
     generation: batch.generation + 1,
     expiresAt: expiry(app),
   };
+  // Dividing Quotes, bringing them back or adding to them can each go past what one import holds.
+  const extraNotes = countExtra(tx, batch.id, ["ready", "choice"]);
+  if (extraNotes > 0) {
+    const { ready, choice } = countRows(tx, batch.id);
+    if (ready + choice + extraNotes > LIMITS.notes) {
+      throw new AppError(
+        "too_many_notes",
+        409,
+        `One import can add ${LIMITS.notes.toLocaleString("en")} Notes. Divide fewer Quotes.`,
+      );
+    }
+  }
   tx.update(noteImport).set(next).where(own(app, batch.id)).run();
   return summarize(tx, next);
 }
@@ -736,16 +748,6 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
       );
     }
     save(tx, changed, works);
-    if (change.set === "split" && change.to) {
-      const { ready, choice } = countRows(tx, batch.id);
-      if (ready + choice + countExtra(tx, batch.id, ["ready", "choice"]) > LIMITS.notes) {
-        throw new AppError(
-          "too_many_notes",
-          409,
-          `One import can add ${LIMITS.notes.toLocaleString("en")} Notes. Divide fewer Quotes.`,
-        );
-      }
-    }
     // Choosing a work again can settle it for other Notes too.
     if (target) refreshStatuses(tx, batch);
     return finishChange(app, tx, batch, `${LABEL[change.set]} ${countNotes(count)}`);
@@ -1285,7 +1287,7 @@ export function listLooks(app: App, id: string): Looks {
   const batch = find(app, app.db, id);
   const works = worksOf(app.db, id);
   const index = new WorkIndex(app, app.db);
-  const looks: Looks = { paragraphs: [], more: 0, speakers: [] };
+  const looks: Looks = { generation: batch.generation, paragraphs: [], more: 0, speakers: [] };
   const speakers = new Map<string, Looks["speakers"][number]>();
   for (const row of app.db
     .select()

@@ -61,6 +61,10 @@ describe("NF-18 deciding how to read a file from what it looks like", () => {
     ["marked Quotes", `Dune\nFrank Herbert\n\n> ${long("A")}\n\n${long("B")}\n\n${long("C")}`],
     ["the reader's own paragraphs", `${long("A")}\n\n${long("B")}\n\n${long("C")}`],
     ["a title alone", `Thoughts\n\n${long("A")}\n\n${long("B")}`],
+    ["fields below a title", `My notes\nbook: Dune\n\n"One."\n-Al Tester\n\nMine.\n\n"Two."\n-Bo Sample`],
+    ["fields below a heading", `T\nAda Example\n\n# One\npage: 3\n\n${long("A")}\n\n${long("B")}`],
+    ["a topic on the second line", `Team meeting\nProject planning\n\n${long("A")}\n\n${long("B")}`],
+    ["a month on the second line", `Dream journal\nLast March\n\n${long("A")}\n\n${long("B")}`],
     ["a date on the second line", `Dream journal\nMarch 2024\n\n${long("A")}\n\n${long("B")}`],
     ["a sentence without a period", `# Trip to Rome\nWe arrived late\n\n${long("A")}\n\n${long("B")}`],
     ["a list", "Groceries\nmilk\n\n- bread\n\n- salt"],
@@ -69,13 +73,25 @@ describe("NF-18 deciding how to read a file from what it looks like", () => {
     expect(readFile(text, START_SETTINGS)).toEqual(readFile(text, DEFAULT_SETTINGS));
   });
 
-  it.each(["John mark comer", "ada example", "Mara von der Example", "C. S. Sample", "by Ada Example"])(
+  it.each(["Ada Example", "Mara von der Example", "C. S. Sample", "by Ada Example"])(
     "takes %j for a name",
     (name) => {
       const text = `Harbor\n${name}\n\n${long("A")}\n\n${long("B")}`;
       expect(readFile(text, START_SETTINGS).settings).toEqual(PASSAGES);
     },
   );
+
+  it("takes a name without capitals when the file has headings or credits too", () => {
+    const text = `Harbor\nada mark example\n\n# One\n\n${long("A")}\n\n${long("B")}`;
+    expect(readFile(text, START_SETTINGS).settings).toEqual(PASSAGES);
+  });
+
+  it("reads a huge heading once and not for each Note", () => {
+    const text = `T\nAda Example\n\n# A\n\n## ${"wide word ".repeat(300_000)}\n\n### t\n\n${long("A")}\n\n${long("B")}\n\n${"Short one.\n\n".repeat(9_000)}`;
+    const start = performance.now();
+    expect(readFile(text, START_SETTINGS).notes[0]).toMatchObject({ tags: ["t"] });
+    expect(performance.now() - start).toBeLessThan(4_000);
+  }, 20_000);
 
   it("keeps a heading that names a person in the place, also below another one", () => {
     const { notes } = readFile(`T\nA B\n\n# Letters\n\n## From Mara Example\n\n${long("X")}`, PASSAGES);

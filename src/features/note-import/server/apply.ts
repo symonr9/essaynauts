@@ -392,7 +392,7 @@ export async function undoImport(app: App, id: string): Promise<Review> {
       .where(
         and(
           eq(noteImportMark.batchId, id),
-          sql`${noteImportMark.noteId} in ${inTrash}`,
+          sql`${noteImportMark.exact} in (select ${noteImportRow.exact} from ${noteImportRow} where ${noteImportRow.id} in ${inTrash})`,
           sql`${noteImportMark.exact} not in (select value from json_each(${JSON.stringify(staying)}))`,
         ),
       )

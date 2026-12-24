@@ -249,6 +249,8 @@ export interface RowView {
 
 /** What the app cannot tell from the text. Each has an answer already, which the reader can change. */
 export interface Looks {
+  /** The version of the review that this is from. */
+  generation: number;
   /** Long Quotes of several paragraphs. */
   paragraphs: { position: number; starts: string[]; count: number; split: boolean }[];
   /** How many more there are than the list shows. */

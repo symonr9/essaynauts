@@ -21,7 +21,9 @@ export function Looks({ actions }: { actions: Actions }) {
     void send("change", { rows, change: next }, done).catch(actions.fail);
   return (
     <Loaded resource={resource} what="what to look at">
-      {({ paragraphs, speakers, more }) => {
+      {({ generation, paragraphs, speakers, more }) => {
+        // The places can mean other Quotes since a change.
+        const unavailable = generation === review.generation ? undefined : "This list is being read again.";
         if (!paragraphs.length && !speakers.length) return null;
         return (
           <section className="panel stack" aria-labelledby="import-looks">
@@ -45,12 +47,14 @@ export function Looks({ actions }: { actions: Actions }) {
                             {
                               label: maker,
                               checked: said === "",
+                              unavailable,
                               onSelect: () =>
                                 change(rows, { set: "speaker", to: "" }, `The words are ${maker}’s.`),
                             },
                             {
                               label: name,
                               checked: said === name,
+                              unavailable,
                               onSelect: () =>
                                 change(rows, { set: "speaker", to: name }, `The words are ${name}’s.`),
                             },
@@ -89,12 +93,14 @@ export function Looks({ actions }: { actions: Actions }) {
                           {
                             label: "One Quote",
                             checked: !split,
+                            unavailable,
                             onSelect: () =>
                               change([position], { set: "split", to: false }, "It stays one Quote."),
                           },
                           {
                             label: `${count} Quotes, one for each paragraph`,
                             checked: split,
+                            unavailable,
                             onSelect: () =>
                               change([position], { set: "split", to: true }, `It becomes ${count} Quotes.`),
                           },

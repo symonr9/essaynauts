@@ -1297,6 +1297,11 @@ describe("NF-18 NF-19 reading by the look of a file, and what is left to the rea
     const all = Array.from({ length: 60 }, (_, row) => row);
     expect((await run.tryChange(all, { set: "split", to: true })).body.error.code).toBe("too_many_notes");
     expect((await run.rows()).rows[0]).toMatchObject({ makes: 1 });
+    // Divided while they are left out, they count once they come back.
+    await run.change(all, { set: "out", to: true });
+    await run.change(all, { set: "split", to: true });
+    expect((await run.tryChange(all, { set: "out", to: false })).body.error.code).toBe("too_many_notes");
+    await run.change(all.slice(0, 50), { set: "out", to: false });
     await run.end();
   });
 
@@ -1310,6 +1315,33 @@ describe("NF-18 NF-19 reading by the look of a file, and what is left to the rea
     await browse("PATCH", `/notes/${later.id}`, { baseRevision: 1, text: "Mine now." });
     expect((await run.trash()).outcome).toMatchObject({ trashed: 4, kept: 1 });
     expect(await run.start(["a.txt", BOOK])).toMatchObject({ counts: { ready: 2, already: 1 } });
+  });
+
+  it("knows a divided Quote whose last paragraph was mended", async () => {
+    const { run } = await setup(EMMA);
+    const words = [
+      "harbor boats quiet evening lantern sailors",
+      "winter orchard apples ladder basket frost",
+    ].map((some) => `The ${some} were all that anybody here ever spoke about.`);
+    const file = (last: string) =>
+      `Emma\nJane Austen\n\n# One\n\n${words.join("\n")}\nLetters arrive ${last}, and nobody opens them before supper is over.\n\n# Two\n\n${long(1)}`;
+    await run.start(["a.txt", file("wekly")]);
+    await run.change([0], { set: "split", to: true });
+    await run.apply();
+    await run.start(["a.txt", file("weekly")]);
+    expect(run.review.counts).toMatchObject({ ready: 0, out: 1, already: 1 });
+  });
+
+  it("offers a divided Quote again when none of it stays", async () => {
+    const { run, browse } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    await run.change([2], { set: "split", to: true });
+    await run.apply();
+    const added = (await browse("GET", `/note-imports/${run.review.id}/added`)).body.notes;
+    const first = added.find(({ title }: { title: string }) => title.includes("number 3"));
+    await browse("POST", `/notes/${first.id}/trash`);
+    await run.trash();
+    expect(await run.start(["a.txt", BOOK])).toMatchObject({ counts: { ready: 3 } });
   });
 
   it("joins onto a divided Quote as one, and offers a new line between old Quotes", async () => {
