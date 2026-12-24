@@ -139,6 +139,41 @@
     }
   }
 
+  .import-option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--gap-2);
+    padding-block: var(--gap-1);
+    & input {
+      flex: none;
+      inline-size: 1.15rem;
+      block-size: 1.15rem;
+      margin-block: 0.15rem;
+      accent-color: var(--accent);
+    }
+  }
+  .import-hint {
+    display: block;
+  }
+  .import-repairs {
+    & ul {
+      max-block-size: min(18rem, 40vh);
+      overflow-y: auto;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    & :is(del, ins) {
+      overflow-wrap: anywhere;
+    }
+    & del {
+      color: var(--quiet);
+    }
+    & ins {
+      text-decoration: none;
+      font-weight: 600;
+    }
+  }
   .import-bulk {
     display: flex;
     flex-wrap: wrap;

@@ -14,6 +14,7 @@ import { rescueFocus } from "@/ui/rescue-focus";
 import { SearchBox } from "@/ui/search-box";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
+import { type ReadSettings, settingsKey, settingsOf } from "../shared/read";
 import {
   countNotes,
   type FileView,
@@ -41,10 +42,17 @@ export function ReviewPage({ review, onChange }: ReviewPageProps) {
   const [editing, setEditing] = useState<number | null>(null);
   const { counts } = review;
   const [view, setView] = useKept<View>(`note-import:${review.id}`, {
-    filter: FILTERS.find(({ value }) => counts[value] > 0)?.value ?? "ready",
+    filter: firstFilled(counts),
     q: "",
     group: "file",
   });
+  // Read another way, every Note can need an answer. An empty list would look as if they were gone.
+  const readAs = settingsKey(review);
+  const [shownAs, setShownAs] = useState(readAs);
+  if (shownAs !== readAs) {
+    setShownAs(readAs);
+    if (!counts[view.filter]) setView({ ...view, filter: firstFilled(counts), q: "" });
+  }
   const heading = useRef<HTMLHeadingElement>(null);
   const triedRef = useRef(false);
   /** The Note to focus once the list shows it again. */
@@ -69,7 +77,7 @@ export function ReviewPage({ review, onChange }: ReviewPageProps) {
         <Applying actions={actions} />
       ) : editing !== null ? (
         <NoteEditor
-          key={`${editing} ${review.headings} ${review.quotes}`}
+          key={`${editing} ${settingsKey(review)}`}
           actions={actions}
           position={editing}
           query={queryOf(view)}
@@ -109,6 +117,9 @@ interface PreviewProps {
   /** Import was pressed, and what came of it was not shown yet. */
   triedRef: RefObject<boolean>;
 }
+
+const firstFilled = (counts: Review["counts"]) =>
+  FILTERS.find(({ value }) => counts[value] > 0)?.value ?? "ready";
 
 function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: PreviewProps) {
   const { review, busy, error, done, say, send, fail } = actions;
@@ -452,36 +463,57 @@ function Applying({ actions }: { actions: Actions }) {
 }
 
 /** How the files were read, with what could not be used. */
+const SETTINGS: { value: keyof ReadSettings; label: string; hint?: string }[] = [
+  {
+    value: "titled",
+    label: "The first line is a title",
+    hint: "A line right below it names who made it.",
+  },
+  {
+    value: "blanks",
+    label: "Each blank line starts a Note",
+    hint: "Headings then become the chapter of the Notes below them.",
+  },
+  {
+    value: "copied",
+    label: "The text is copied from the source",
+    hint: "Each Note is a Quote. A line such as “-Jane Austen” below quoted words names the speaker.",
+  },
+  { value: "headings", label: "Each heading starts a Note" },
+  { value: "quotes", label: "Lines that start with > are Quotes" },
+];
+
 function HowRead({ actions }: { actions: Actions }) {
   const { review, send } = actions;
   const resource = useResource<{ files: FileView[] }>(`/note-imports/${review.id}/files`);
   const [asking, setAsking] = useState<{ message: string; again: () => void } | null>(null);
   const { reload } = resource;
-  const first = useRef(`${review.headings}${review.quotes}`);
+  const now = settingsKey(review);
+  const first = useRef(now);
   useEffect(() => {
-    const now = `${review.headings}${review.quotes}`;
     if (now !== first.current) void reload();
     first.current = now;
-  }, [review.headings, review.quotes, reload]);
+  }, [now, reload]);
+  // Stays open after the first choice, because the others often go with it.
+  const [opens] = useState(review.passages);
   const files = resource.data?.files ?? [];
   const unreadable = files.filter(({ problem }) => problem);
   const unsaved = unsavedIn(review).length;
-  const change = async (next: { headings?: boolean; quotes?: boolean }, agreed = false, reset = false) => {
-    const { headings, quotes } = review;
+  const change = async (next: Partial<ReadSettings>, agreed = false, reset = false) => {
     if (unsaved && !agreed) {
       const message = `What you typed in ${countNotes(unsaved)} is not saved and would be lost.`;
       return setAsking({ message, again: () => void change(next, true) });
     }
     // Edits that were saved are another question, with their own count.
     try {
-      await send("settings", { headings, quotes, ...next, reset }, "The files were read again.");
+      await send("settings", { ...settingsOf(review), ...next, reset }, "The files were read again.");
     } catch (reason) {
       setAsking({ message: (reason as ApiError).message, again: () => void change(next, true, true) });
     }
   };
   return (
     <>
-      <details className="import-read" open={review.unreadable > 0 || undefined}>
+      <details className="import-read" open={review.unreadable > 0 || opens || undefined}>
         <summary>
           How this was read
           {unreadable.length > 0 && (
@@ -491,24 +523,28 @@ function HowRead({ actions }: { actions: Actions }) {
           )}
         </summary>
         <div className="stack">
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={review.headings}
-              onChange={(event) => void change({ headings: event.target.checked })}
-            />
-            Each heading starts a Note
-          </label>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={review.quotes}
-              onChange={(event) => void change({ quotes: event.target.checked })}
-            />
-            <span>
-              Lines that start with <code>&gt;</code> are Quotes
-            </span>
-          </label>
+          {review.passages && (
+            <Message>
+              Some of these Notes are long and hold blank lines. If each blank line starts a new passage,
+              choose that here.
+            </Message>
+          )}
+          <fieldset className="stack-tight">
+            <legend>Read it this way</legend>
+            {SETTINGS.map(({ value, label, hint }) => (
+              <label key={value} className="import-option">
+                <input
+                  type="checkbox"
+                  checked={review[value]}
+                  onChange={(event) => void change({ [value]: event.target.checked })}
+                />
+                <span>
+                  {label}
+                  {hint && <span className="small quiet import-hint">{hint}</span>}
+                </span>
+              </label>
+            ))}
+          </fieldset>
           {files.length > 0 && (
             <ul className="stack-tight">
               {files.slice(0, 50).map((file) => (

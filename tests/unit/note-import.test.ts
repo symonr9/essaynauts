@@ -987,3 +987,91 @@ describe("findings of the second reviews", () => {
     expect((await run.tryChange([1], { set: "comment" })).body.error.code).toBe("cannot_change");
   });
 });
+
+describe("NF-16 notes with blank lines between passages", () => {
+  const PASSAGES = { headings: true, quotes: true, blanks: true, copied: true, titled: true };
+  const BOOK = `Emma\njane austen\n\n${long(1)}\n\n${long(2)}\n\n# Later\n\n${long(3)}\n`;
+
+  it("offers the split, reads the file that way and does so again next time", async () => {
+    const { run, ids } = await setup(EMMA);
+    expect(await run.start(["a.txt", `${BOOK}\n${"More words. ".repeat(200)}`])).toMatchObject({
+      passages: true,
+      blanks: false,
+      counts: { ready: 2 },
+    });
+    expect(await run.settings(PASSAGES)).toMatchObject({
+      ...PASSAGES,
+      passages: false,
+      counts: { ready: 4 },
+    });
+    expect((await run.rows()).rows).toMatchObject([
+      { kind: "quote", text: long(1), place: "" },
+      { text: long(2) },
+      { text: long(3), place: "Later" },
+      { place: "Later" },
+    ]);
+    expect(await run.works()).toMatchObject([{ match: "exact", book: { id: ids[0] }, notes: 4 }]);
+    await run.apply();
+    expect(await run.start(["b.txt", `${BOOK}\n\nOne that is new.`])).toMatchObject({
+      ...PASSAGES,
+      counts: { ready: 1, already: 3 },
+    });
+  });
+
+  it("joins neighbors in the order of the file, and undoes it", async () => {
+    const { run, notes } = await setup();
+    await run.start(["a.md", "# A\nOne\n# B\nand two\n# C\nThree\n# D\nFour"], ["b.md", "Five"]);
+    await run.change([1], { set: "tags", add: ["t"], remove: [] });
+    await run.change([0, 1, 2], { set: "join" });
+    expect(run.review.counts.ready).toBe(3);
+    expect((await run.rows()).rows[0]).toMatchObject({
+      text: "A\n\nOne\n\nB\n\nand two\n\nC\n\nThree",
+      tags: ["t"],
+    });
+    await run.undo();
+    expect(run.review.counts.ready).toBe(5);
+    await run.change([0, 1], { set: "join" });
+    await run.change([0], { set: "reset" });
+    expect(run.review.counts.ready).toBe(5);
+    expect((await run.tryChange([0, 2], { set: "join" })).body.error.message).toContain("not selected");
+    expect((await run.tryChange([3, 4], { set: "join" })).status).toBe(409);
+    await run.change([0, 1], { set: "join" });
+    await run.change([0, 2], { set: "join" });
+    await run.apply();
+    expect((await notes()).map(({ text }: { text: string }) => text)).toHaveLength(3);
+  });
+
+  it("goes on with a sentence that a blank line cut", async () => {
+    const { run } = await setup();
+    await run.start(["a.txt", "We tuck the phones,\n\nby hand, away."]);
+    await run.settings({ ...PASSAGES, titled: false });
+    await run.change([0, 1], { set: "join" });
+    expect((await run.rows()).rows).toMatchObject([{ text: "We tuck the phones, by hand, away." }]);
+  });
+
+  it("shows a clean-up first, then makes only what was accepted", async () => {
+    const { run, browse } = await setup();
+    await run.start(["a.md", "# A\nSo “be it.”24 I's late.\n# B\nNothing here."]);
+    const rules = ["marks", "letters"];
+    const { id, generation } = run.review;
+    const preview = await browse("POST", `/note-imports/${id}/clean-up`, { generation, rows: [0, 1], rules });
+    expect(preview.body).toEqual({
+      repairs: [
+        { rule: "marks", from: "it.”24", to: "it.”", count: 1 },
+        { rule: "letters", from: "I's", to: "It's", count: 1 },
+      ],
+      more: 0,
+    });
+    expect((await run.rows()).rows[0].text).toContain("24");
+    await run.change([0, 1], { set: "clean", rules, skip: ["I's→It's"] });
+    expect((await run.rows()).rows).toMatchObject([
+      { text: "A\n\nSo “be it.” I's late.", edited: true },
+      { edited: false },
+    ]);
+    expect((await run.tryChange([1], { set: "clean", rules, skip: [] })).body.error.code).toBe(
+      "nothing_to_clean",
+    );
+    await run.undo();
+    expect((await run.rows()).rows[0].text).toContain("24");
+  });
+});

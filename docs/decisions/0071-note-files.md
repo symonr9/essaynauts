@@ -1,6 +1,6 @@
 # 0071. Import notes from files
 
-**Status** Accepted for stage 1, proposed for the rest. On 2026-12-23 the maintainer said they have many notes in iPhone Notes and Google Docs and want to bring them in easily. They asked for frontmatter and headings that map to books and other fields. They turned down an approach that needs Tailscale. The same day they approved pictures of both pages, asked that imported notes be skipped and asked for stage 1. Stage 1 is built. Word files, ZIPs and essays are not.
+**Status** Accepted for stage 1, proposed for the rest. On 2026-12-23 the maintainer said they have many notes in iPhone Notes and Google Docs and want to bring them in easily. They asked for frontmatter and headings that map to books and other fields. They turned down an approach that needs Tailscale. The same day they approved pictures of both pages, asked that imported notes be skipped and asked for stage 1. Stage 1 is built. On 2026-12-24 they said that blank lines separate their passages, that `#` marks a category, and that they want an optional clean-up for scanned text. That is built too. Word files, ZIPs and essays are not.
 
 ## Context
 
@@ -17,6 +17,8 @@ The notes sit in apps that share no format, and most were written before the rea
 5. **Ask when unsure.** Attach a Note only on an exact match. Offer near matches as choices.
 6. **Preview everything.** Nothing is added until the reader approves, as in [Decision 0005](0005-library-imports.md). The maintainer asked for a [review page](../note-import/review-page.md) with bulk changes, and for [instructions](../note-import/instructions.md) for each way to import. They also asked for an [import folder](../note-import/review-page.md#import-folder) that the app can open.
 7. **Only add.** An import never edits or removes a Note or changes a work. Repeating it skips what came before.
+8. **The reader says how a file is read.** [Passages](../note-import/README.md#passages) between blank lines, a title on the first line and copied text are settings, off at first and then remembered. Guessing them from the text would sometimes be wrong without a sign.
+9. **Mend scanned text only on request.** [Clean-up](../note-import/README.md#clean-up) uses fixed rules and the word list on the device, and shows each repair first. A model could mend more, but it can change an author’s words without anyone noticing.
 
 ## Alternatives
 
@@ -41,7 +43,7 @@ New boundary: files written by other apps, or by other people, reach the local s
 | ID | Type | Threat | Score | Control | Check |
 | --- | --- | --- | ---: | --- | --- |
 | NF-T1 | Denial of service | A small ZIP or Word file unpacks to a huge size, or nests deeply, and freezes the app | 33 | Count bytes while unpacking and trust no declared size. Limit files, Notes and nesting. Refuse a ZIP in a ZIP. | NF-11 |
-| NF-T13 | Denial of service | A crafted text file makes the reader’s patterns slow, or holds millions of tiny Notes or works | 28 | Patterns that take time in step with the length, limits on lines, Notes and works checked while reading, and a limit on all Notes in the folder | NF-01 |
+| NF-T13 | Denial of service | A crafted text file makes the reader’s patterns slow, or holds millions of tiny Notes or works | 28 | Patterns that take time in step with the length, limits on lines, Notes and works checked while reading, and a limit on all Notes in the folder. Clean-up looks at 5 million characters and 2,000 different words at most | NF-01, NF-17 |
 | NF-T2 | Tampering | A note lands on the wrong work without anyone noticing | 30 | Exact matches only, a mark on title-only matches, a preview and undo | NF-03, NF-05 |
 | NF-T3 | Elevation of privilege | A name in a ZIP such as `../library.db` writes outside the app | 27 | Read entries in memory. Never use their names as paths. | NF-11 |
 | NF-T4 | Tampering | A note carries markup or a script address | 25 | Store plain text or Markdown, accept only web addresses and keep the content security policy | NF-02, NF-10 |
@@ -65,7 +67,7 @@ The existing session and origin checks cover who can call the new routes. Word f
 
 ## Verification
 
-[NF-01 to NF-15](../test-suites/02-library-and-imports.md#note-files) cover this. The stage 1 cases run in `tests/unit/note-import-reader.test.ts`, `tests/unit/note-import.test.ts` and `tests/browser/note-import.spec.ts`. NF-08 to NF-12 are planned.
+[NF-01 to NF-17](../test-suites/02-library-and-imports.md#note-files) cover this. The stage 1 cases run in `tests/unit/note-import-reader.test.ts`, `tests/unit/note-import.test.ts` and `tests/browser/note-import.spec.ts`. NF-08 to NF-12 are planned.
 
 Two checks need a person. Try notes copied from the iCloud website, and press **Open folder** in the installed Windows app. Neither has been done. Before stage 3 ends, a real download from Google Drive. Keep those files out of the repository.
 

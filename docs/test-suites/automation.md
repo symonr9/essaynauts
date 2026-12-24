@@ -133,6 +133,8 @@ Planned. No check exists yet.
 | NF-13 | Jest with 10,000 rows. Playwright with two pages of rows. | Compare every row before and after each change and after undo. Assert one request for each bulk change. |
 | NF-14 | Playwright. Keep a dated record of each route followed by hand. | Compare the steps in both places and the Notes made from the example. |
 | NF-15 | Jest with a temporary folder and a recorded launch. | Compare the exact program and folder started, the listed files and every file's bytes before and after. |
+| NF-16 | Table-driven Jest on the reader, then the real routes. Playwright for the settings and joining. | Compare each Note’s kind, words, chapter and speaker. Import twice and compare the counts. |
+| NF-17 | Jest with the real word list, and with text made to be slow. Playwright for the dialog. | Compare the words before, after and after undo. Assert that ordinary text gets no repairs. |
 
 ## Writing sidebar and word tools
 

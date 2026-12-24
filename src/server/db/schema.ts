@@ -802,6 +802,12 @@ export const noteImport = sqliteTable(
     headings: integer("headings", { mode: "boolean" }).notNull(),
     /** Each block of lines that start with ">" is a Quote. */
     quotes: integer("quotes", { mode: "boolean" }).notNull(),
+    /** Every empty line starts a Note. */
+    blanks: integer("blanks", { mode: "boolean" }).notNull().default(false),
+    /** Words without a mark are Quotes too. */
+    copied: integer("copied", { mode: "boolean" }).notNull().default(false),
+    /** The first two lines are a title and who made it. */
+    titled: integer("titled", { mode: "boolean" }).notNull().default(false),
     /** What "Undo last change" would reverse. */
     undo: text("undo"),
     /** The library changed under some matches while the import ran, so they need the reader again. */

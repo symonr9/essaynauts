@@ -50,6 +50,32 @@ function findLine(file: number, size: number, word: string): string | null {
   return null;
 }
 
+/** Tell English words from others, for many words in one go. Past the limit nothing counts as a word. */
+export function wordList(most = 2_000): { isWord: (word: string) => boolean; close: () => void } {
+  let file: number;
+  try {
+    file = fs.openSync(wordFile(), "r");
+  } catch {
+    throw new AppError("no_words", 503, "The word list is missing. Install Essaynauts again to restore it.");
+  }
+  const { size } = fs.fstatSync(file);
+  const known = new Map<string, boolean>();
+  return {
+    isWord: (asked) => {
+      let is = known.get(asked);
+      if (is === undefined) {
+        const word = known.size < most ? cleanWord(asked) : "";
+        // “ter” is no form of “te”. Of a short word only an “s” is taken away.
+        const forms = word.length > 3 ? wordForms(word) : [word, word.replace(/(?<=..)s$/, "")];
+        is = Boolean(word) && forms.some((form) => findLine(file, size, form) !== null);
+        if (known.size < most) known.set(asked, is);
+      }
+      return is;
+    },
+    close: () => fs.closeSync(file),
+  };
+}
+
 /** Look one word up on this device. The word goes nowhere else and is not recorded. */
 export function lookUp(asked: string): WordEntry {
   const word = cleanWord(asked);

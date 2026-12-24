@@ -2,6 +2,7 @@ import { z } from "zod";
 import { calendarDate, cleanTag, MAX_TAG } from "@/features/library/shared/library";
 import { medium } from "@/features/library/shared/media";
 import { type BookLabel, isWebAddress, KINDS, type NoteKind } from "@/features/notes/shared/notes";
+import { CLEAN_RULES, type CleanRule, type Repair } from "./clean-up";
 import { MAX_ALSO, MAX_NOTE_TAGS, type WorkRef } from "./fields";
 
 export const LIMITS = { bytes: 50 * 1024 * 1024, files: 2_000, notes: 10_000, works: 2_000 } as const;
@@ -60,6 +61,23 @@ const target = z.union([
   z.strictObject({ work: id }),
 ]);
 
+const rules = z
+  .array(z.enum(CLEAN_RULES.map(({ value }) => value) as [CleanRule, ...CleanRule[]]))
+  .min(1)
+  .max(CLEAN_RULES.length);
+/** Kinds of repair that a preview shows. */
+export const MAX_REPAIRS = 300;
+export const cleanInput = z.strictObject({
+  generation,
+  rows: z.array(z.int().nonnegative()).min(1).max(LIMITS.notes),
+  rules,
+});
+export interface CleanPreview {
+  repairs: (Repair & { count: number })[];
+  /** Kinds of repair that did not fit in the list. */
+  more: number;
+}
+
 export const changeInput = z.strictObject({
   generation,
   /** The Notes to change, by their place in the import. */
@@ -78,6 +96,8 @@ export const changeInput = z.strictObject({
     z.strictObject({ set: z.literal("place"), chapter: short.optional(), page: short.optional() }),
     z.strictObject({ set: z.literal("out"), to: z.boolean() }),
     z.strictObject({ set: z.literal("comment") }),
+    z.strictObject({ set: z.literal("join") }),
+    z.strictObject({ set: z.literal("clean"), rules, skip: z.array(z.string().max(200)).max(MAX_REPAIRS) }),
     z.strictObject({ set: z.literal("reset") }),
   ]),
 });
@@ -109,6 +129,9 @@ export const settingsInput = z.strictObject({
   generation,
   headings: z.boolean(),
   quotes: z.boolean(),
+  blanks: z.boolean().default(false),
+  copied: z.boolean().default(false),
+  titled: z.boolean().default(false),
   /** The reader agreed to lose their changes to Notes that would be split or joined. */
   reset: z.boolean().default(false),
 });
@@ -148,6 +171,11 @@ export interface Review {
   generation: number;
   headings: boolean;
   quotes: boolean;
+  blanks: boolean;
+  copied: boolean;
+  titled: boolean;
+  /** Some Notes are long and hold empty lines, so the reader may want to split there. */
+  passages: boolean;
   /** Names the change that can be undone. */
   undo: string | null;
   counts: Record<Filter, number>;

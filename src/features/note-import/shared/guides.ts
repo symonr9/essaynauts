@@ -20,6 +20,18 @@ export const GUIDES: Guide[] = [
     after: "Check that lists and line breaks arrived as you expect. You see every Note before it is added.",
   },
   {
+    id: "passages",
+    title: "Passages from a book",
+    aside: "copied or scanned with a phone",
+    steps: [
+      "Put the title on the first line and the author on the second.",
+      "Leave a blank line between passages. Start a chapter or topic with # and its name.",
+      "Paste the note here. Under How this was read, choose the title, the blank lines and the copied text.",
+      "If a scan left mistakes, select the Notes and choose More, then Clean up scanned text.",
+    ],
+    after: "Essaynauts reads the next import the same way until you change it.",
+  },
+  {
     id: "text",
     title: "Text files",
     aside: "for many notes",

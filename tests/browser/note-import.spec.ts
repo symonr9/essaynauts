@@ -348,3 +348,53 @@ test("NF-13: a late Select all does not select in another list", async ({ server
   await expect(page.locator("[data-row] input").first()).not.toBeChecked();
   await expect(page.getByText("None selected")).toBeVisible();
 });
+
+test("NF-16 NF-17: passages with blank lines, joined and cleaned up", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  const passage = "A line that a camera read from the page of a book, again and again. ".repeat(8).trim();
+  await paste(
+    page,
+    `The Quiet Harbor\nAda Example\n\n${passage}\n\n${passage} Twice.\n\n${passage} Thrice.\n\n# Storms\n\nA com-munity of “gulls.”24 I's loud,\n\nand it goes on.`,
+  );
+  await expect(page.getByText("Some of these Notes are long and hold blank lines.")).toBeVisible();
+  for (const [label, count] of [
+    [/^The first line is a title/, 2],
+    [/^Each blank line starts a Note/, 5],
+    [/^The text is copied/, 5],
+  ] as const) {
+    await page.getByRole("checkbox", { name: label }).click();
+    await expect(page.getByRole("checkbox", { name: label })).toBeChecked();
+    await expect(page.locator("[data-row]")).toHaveCount(count);
+  }
+  await expect(page.getByText("“The Quiet Harbor, Ada Example”")).toBeVisible();
+  await expect(page.locator("[data-row]").last()).toContainText("Storms");
+
+  const rows = page.getByRole("checkbox", { name: /^Select: / });
+  await rows.nth(3).check();
+  await rows.nth(4).check();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Join/ }).click();
+  await expect(page.locator("[data-row]")).toHaveCount(4);
+
+  await rows.nth(3).check();
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Clean up/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: /^Mend words/ }).check();
+  await expect(dialog.getByRole("status")).toHaveText("1 repair");
+  await dialog.getByRole("checkbox", { name: /^Remove footnote/ }).check();
+  await dialog.getByRole("checkbox", { name: /^Fix letters/ }).check();
+  await expect(dialog.getByRole("status")).toHaveText("3 repairs");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/clean.png` });
+  await dialog.getByRole("checkbox", { name: /^com-munity becomes community$/ }).uncheck();
+  await dialog.getByRole("button", { name: "Clean up 1 Note" }).click();
+  await expect(page.locator("[data-row]").last()).toContainText(
+    "A com-munity of “gulls.” It's loud, and it goes on.",
+  );
+  await page.getByRole("button", { name: "Undo last change" }).click();
+  await expect(page.locator("[data-row]").last()).toContainText("24 I's loud");
+  if (process.env.SHOTS) {
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.screenshot({ path: `${process.env.SHOTS}/passages.png`, fullPage: true });
+  }
+});

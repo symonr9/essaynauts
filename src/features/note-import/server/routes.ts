@@ -4,6 +4,7 @@ import { readLimited, route } from "@/server/http/api";
 import {
   answerInput,
   changeInput,
+  cleanInput,
   editInput,
   generationInput,
   GROUPS,
@@ -27,6 +28,7 @@ import {
   listRows,
   listWorks,
   nameBook,
+  previewClean,
   type RowQuery,
   startImport,
   undoChange,
@@ -83,6 +85,9 @@ export const noteImportRoutes = [
   ),
   route("POST /note-imports/:id/change", { input: changeInput, maxBytes }, ({ app, params, input }) =>
     changeRows(app, params.id!, input),
+  ),
+  route("POST /note-imports/:id/clean-up", { input: cleanInput, maxBytes }, ({ app, params, input }) =>
+    previewClean(app, params.id!, input),
   ),
   route("POST /note-imports/:id/settings", { input: settingsInput }, ({ app, params, input }) =>
     changeSettings(app, params.id!, input),

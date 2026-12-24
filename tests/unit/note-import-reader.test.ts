@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SETTINGS,
   FileProblem,
   decodeText,
   type ReadNote,
@@ -326,7 +327,7 @@ describe("NF-07 headings and Quotes", () => {
   it("can leave headings or Quotes in the text", () => {
     const source = "# One\n\nA\n\n> Q\n\n# Two\n\nB";
     const kinds = (headings: boolean, quotes: boolean) =>
-      readFile(source, { headings, quotes }).notes.map(({ kind, text }) => [kind, text]);
+      readFile(source, { ...DEFAULT_SETTINGS, headings, quotes }).notes.map(({ kind, text }) => [kind, text]);
     expect(kinds(false, false)).toEqual([["thought", source]]);
     expect(kinds(true, false)).toEqual([
       ["thought", "One\n\nA\n\n> Q"],
@@ -521,5 +522,95 @@ describe("NF-07 a heading between two dash lines", () => {
   });
   it("leaves comments in a real header alone", () => {
     expect(readFile("---\n# mine\nbook: Dune\n---\nOne.").notes).toMatchObject([{ work: { name: "Dune" } }]);
+  });
+});
+
+describe("NF-16 notes written as passages with blank lines between them", () => {
+  const all = { ...DEFAULT_SETTINGS, blanks: true, copied: true, titled: true };
+  const SCANNED = `The Quiet Harbor
+ada example
+
+"The tide keeps
+no promises."
+-Mother Example
+
+"Salt is patient."
+-"Small Songs" by Bo Sample
+"So is the shore."
+-Cy Tester
+
+First passage.
+Its second line.
+
+# storms
+
+A passage about storms.
+
+## Boats
+Right below the heading.
+
+#1 Mend your nets
+A numbered part.
+
+____
+
+__
+
+The last one.
+`;
+  it("makes each passage a Quote with its work, place and speaker", () => {
+    const { notes, emptyHeadings, problems } = readFile(SCANNED, all);
+    expect(notes.map(({ text, chapter, speaker }) => [text, chapter, speaker])).toEqual([
+      ['"The tide keeps\nno promises."', "", "Mother Example"],
+      ['"Salt is patient."', "", '"Small Songs" by Bo Sample'],
+      ['"So is the shore."', "", "Cy Tester"],
+      ["First passage.\nIts second line.", "", ""],
+      ["A passage about storms.", "storms", ""],
+      ["Right below the heading.", "storms, Boats", ""],
+      ["A numbered part.", "1 Mend your nets", ""],
+      ["The last one.", "1 Mend your nets", ""],
+    ]);
+    expect(notes.every(({ kind }) => kind === "quote")).toBe(true);
+    expect(
+      notes.every(({ work }) => work?.name === "The Quiet Harbor" && work.author === "ada example"),
+    ).toBe(true);
+    expect({ emptyHeadings, problems }).toEqual({ emptyHeadings: [], problems: [] });
+  });
+
+  it("splits only when asked, and leaves everything else as it was", () => {
+    expect(readFile("One.\n\nTwo.").notes).toHaveLength(1);
+    const { notes } = readFile("One.\n\nTwo.\n\n```\na\n\nb\n```", { ...DEFAULT_SETTINGS, blanks: true });
+    expect(notes.map(({ kind, text }) => [kind, text])).toEqual([
+      ["thought", "One."],
+      ["thought", "Two."],
+      ["thought", "```\na\n\nb\n```"],
+    ]);
+  });
+
+  it("keeps fields stronger than what the shape says", () => {
+    const { notes } = readFile("book: Emma\ntype: thought\n\nOne.\n\nchapter: 3 is good.\n\n> Three.", all);
+    expect(notes.map(({ kind, work }) => [kind, work?.name])).toEqual([
+      ["thought", "Emma"],
+      ["thought", "Emma"],
+      ["quote", "Emma"],
+    ]);
+  });
+
+  it("does not take a long line, a lone line or a list for a title or a speaker", () => {
+    const long = "word ".repeat(60).trim();
+    expect(readFile(`${long}\n\nTwo.`, all).notes).toMatchObject([
+      { text: long, work: null },
+      { work: null },
+    ]);
+    expect(readFile("Only words.", all).notes).toMatchObject([{ text: "Only words.", work: null }]);
+    expect(readFile("Title\nWriter\n\nBuy:\n-Milk\n-Bread", all).notes).toMatchObject([
+      { text: "Buy:\n-Milk\n-Bread", speaker: "" },
+    ]);
+  });
+
+  it("keeps a heading that is too long for a place", () => {
+    const heading = "long ".repeat(50).trim();
+    const { notes } = readFile(`# ${heading}\nOne.\n\nTwo.`, { ...DEFAULT_SETTINGS, blanks: true });
+    expect(notes).toMatchObject([{ text: `${heading}\n\nOne.`, chapter: "" }, { text: "Two." }]);
   });
 });

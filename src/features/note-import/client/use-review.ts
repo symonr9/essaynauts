@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
+import { settingsKey } from "../shared/read";
 import type { Review } from "../shared/review";
 
 export interface Refusal {
@@ -15,8 +16,8 @@ export interface Refusal {
  * Where the text typed for one Note is kept. The settings are part of it, because reading the files another way gives
  * Notes other places.
  */
-export const draftKey = ({ id, headings, quotes }: Review, position: number | "") =>
-  `note-import:${id}:${Number(headings)}${Number(quotes)}:${position}`;
+export const draftKey = (review: Review, position: number | "") =>
+  `note-import:${review.id}:${settingsKey(review)}:${position}`;
 /** Places of the Notes with text that is not saved. */
 export const unsavedIn = (review: Review) =>
   draftsUnder(draftKey(review, ""))

@@ -50,7 +50,7 @@ Review your import                              42 Notes, 18 files
 
 A checkbox only selects a Note for a change. It never decides whether the Note is imported. **Leave out** does that, and moves the Note to its own filter, where **Put back** returns it. The main button always states how many Notes it adds.
 
-**How this was read** holds the settings for headings and Quotes, and lists what could not be used. Changing a setting reads the files again.
+**How this was read** holds the settings for titles, blank lines, copied text, headings and Quotes, and lists what could not be used. Changing a setting reads the files again.
 
 ## Change one Note
 
@@ -58,7 +58,7 @@ Open a row to see the whole Note beside the text it came from, with the file’s
 
 - edit the text and the comment
 - change its kind, work, other works, chapter, page, speaker, date and tags
-- in stage 2, **Split here** at the cursor, or **Join with the Note above** from the same file
+- in stage 2, **Split here** at the cursor
 - **Leave out**, or **Start over** to return to what the file said
 - move to the next or previous Note
 
@@ -73,7 +73,8 @@ The original file never changes.
 | **Tags** | Add some or remove some. Other tags stay. |
 | **Place** | Set or clear the chapter and page |
 | **Leave out** or **Put back** | Choose what is imported |
-| **Join** (stage 2) | Make one Note from neighbors in the same file, in file order |
+| **Join** | Make one Note from selected neighbors in the same file, in file order. They must share a kind, a work and a speaker. The first one’s chapter and page stay. **Start over** separates them. |
+| **Clean up scanned text** | Show what [clean-up](README.md#clean-up) would mend, then mend it |
 | **Make it the comment of the Quote above** | Move each Thought into the comment of the Quote before it in the file, with its address, tags and works |
 | **Start over** | Return to what the files said |
 

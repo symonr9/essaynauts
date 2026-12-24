@@ -6,7 +6,7 @@ import { suggestedFolder } from "@/features/backup/server/daily";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { isInside } from "@/server/platform/profile";
-import { FILE_KINDS, isReadable, type ReadSettings } from "../shared/read";
+import { FILE_KINDS, isReadable, type ReadSettings, settingsKey } from "../shared/read";
 import { type FolderFile, type FolderView, LIMITS } from "../shared/review";
 import { Marks, openFile, type Prints, printsOf, readStored, type SourceFile } from "./reading";
 import { describeProblem, importedDigests, lastSettings } from "./review";
@@ -184,7 +184,7 @@ function lookAt(
   { budget, room }: { budget: number; room: number },
 ): { seen: Seen; read: number } | string {
   return openInside(folder, target, (opened) => {
-    const key = JSON.stringify([opened.stamp, name, settings.headings, settings.quotes]);
+    const key = JSON.stringify([opened.stamp, name, settingsKey(settings)]);
     const known = seen.get(key);
     if (known) return known.notes > room ? CROWDED : { seen: known, read: 0 };
     if (room <= 0) return CROWDED;

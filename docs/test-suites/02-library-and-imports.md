@@ -93,7 +93,7 @@ These cases belong to [Decision 0069](../decisions/0069-articles.md). The checks
 
 ## Note files
 
-For [Import notes](../note-import/README.md). NF-08 to NF-12, and splitting and joining in NF-13, are planned. The iCloud route in NF-14 and the real folder button in NF-15 still need a person.
+For [Import notes](../note-import/README.md). NF-08 to NF-12, and splitting in NF-13, are planned. The iCloud route in NF-14 and the real folder button in NF-15 still need a person.
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
@@ -112,6 +112,8 @@ For [Import notes](../note-import/README.md). NF-08 to NF-12, and splitting and 
 | NF-13 | Select by checkbox, by range, by group and every match in a list longer than one page. Set each bulk field, include a Note that cannot take the change, then undo. Split and join Notes, and change a reading setting after an edit. | Exactly the selected Notes change, or none do. Undo restores them all. Edits by hand are not replaced without asking. | Jest for each change on 10,000 rows. Playwright for selection. |
 | NF-14 | Open the instructions on the import page and in Help. Import the example file they offer. Follow each route with real notes. | Both places show the same steps. The example imports as described. Each route has a recorded check. | Playwright for the page and example. A person follows the routes. |
 | NF-15 | Open the import folder when it is missing, present, blocked or replaced by a link. Add, change and rename files, then return to the page. Send a path with the request. Add a link to a file elsewhere and an unsupported file. | Only the fixed folder opens. New, changed and imported files are marked. Nothing imports by itself, no file changes and the link is skipped with a reason. | Jest with a stand-in for File Explorer. Try the real button in the Windows app by hand. |
+| NF-16 | Read a note with a title, an author and passages between blank lines. Include nested headings, `#1 Rest`, credits such as `-Ada Example`, a list and a code block. Join two passages, then start over. Import the note again. | Each passage is a Quote with its work, chapter and speaker. Lists and code stay whole. Joining keeps every word. The next import reads the same way and skips repeats. | Jest and Playwright. Try real scanned notes by hand. |
+| NF-17 | Clean up scanned text with each rule. Include verse, lists, `self-awareness`, years, versions and page numbers. Refuse one repair, then undo. | Only shown and accepted repairs are made. Ordinary text stays as it is. Undo restores the words. | Table-driven Jest cases with the real word list. Playwright for the dialog. |
 
 ## Highlights and browsing
 

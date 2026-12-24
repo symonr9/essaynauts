@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { wordList } from "@/features/words/server/thesaurus";
 import type { BookLabel } from "@/features/notes/shared/notes";
 import { describePlace } from "@/features/notes/shared/notes";
 import { splitBy } from "../shared/read";
@@ -11,12 +12,15 @@ import { note, noteImport, noteImportFile, noteImportRow, noteImportWork } from 
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import type { WorkRef } from "../shared/fields";
-import { DEFAULT_SETTINGS, type ReadSettings } from "../shared/read";
+import { cleanUp, type Repair, repairKey } from "../shared/clean-up";
+import { DEFAULT_SETTINGS, type ReadSettings, settingsOf } from "../shared/read";
 import {
   type AddedNote,
   type answerInput,
   type Change,
   type changeInput,
+  type cleanInput,
+  type CleanPreview,
   countNotes,
   type Draft,
   type editInput,
@@ -25,6 +29,7 @@ import {
   FILTERS,
   type Group,
   LIMITS,
+  MAX_REPAIRS,
   MAX_WORDS,
   type Outcome,
   type Review,
@@ -184,6 +189,22 @@ const countNewer = (db: Db, batchId: string) =>
     )
     .get()!.total;
 
+/** Whether some Note is long and holds empty lines, so it is likely to be many. */
+const hasPassages = (db: Db, batchId: string) =>
+  db
+    .select({ id: noteImportRow.id })
+    .from(noteImportRow)
+    .where(
+      and(
+        eq(noteImportRow.batchId, batchId),
+        inArray(noteImportRow.status, ["ready", "choice"]),
+        sql`length(json_extract(${noteImportRow.draft}, '$.text')) > 1500`,
+        sql`instr(json_extract(${noteImportRow.draft}, '$.text'), ${"\n\n"}) > 0`,
+      ),
+    )
+    .limit(1)
+    .get() !== undefined;
+
 export function summarize(db: Db, batch: Batch): Review {
   const { ready, choice, out, already, added } = countRows(db, batch.id);
   const files = db
@@ -206,8 +227,8 @@ export function summarize(db: Db, batch: Batch): Review {
     id: batch.id,
     state: batch.state,
     generation: batch.generation,
-    headings: batch.headings,
-    quotes: batch.quotes,
+    ...settingsOf(batch),
+    passages: !batch.blanks && batch.state === "preview" && hasPassages(db, batch.id),
     undo: batch.undo,
     counts: { ready, choice, out, already },
     newer: countNewer(db, batch.id),
@@ -392,6 +413,9 @@ const appliedFiles = (app: App, db: Db) =>
       state: noteImport.state,
       headings: noteImport.headings,
       quotes: noteImport.quotes,
+      blanks: noteImport.blanks,
+      copied: noteImport.copied,
+      titled: noteImport.titled,
     })
     .from(noteImportFile)
     .innerJoin(noteImport, eq(noteImport.id, noteImportFile.batchId))
@@ -414,8 +438,7 @@ export const importedDigests = (app: App, db: Db) =>
 export function lastSettings(app: App, db: Db, digests: string[]): ReadSettings {
   const wanted = new Set(digests);
   const files = appliedFiles(app, db).all();
-  const { headings, quotes } = files.find(({ digest }) => wanted.has(digest)) ?? files[0] ?? DEFAULT_SETTINGS;
-  return { headings, quotes };
+  return settingsOf(files.find(({ digest }) => wanted.has(digest)) ?? files[0] ?? DEFAULT_SETTINGS);
 }
 
 /** Read files and keep them for review. Nothing becomes a Note yet. */
@@ -550,30 +573,38 @@ const LABEL: Record<Change["set"], string> = {
   place: "the place of",
   out: "what is left out for",
   comment: "comments made from",
+  join: "joining",
+  clean: "the clean-up of",
   reset: "starting over with",
 };
+
+/** The Notes at these places, in the order of the files. */
+function rowsAt(db: Db, batch: Batch, asked: number[]): Row[] {
+  const positions = [...new Set(asked)];
+  const rows = db
+    .select()
+    .from(noteImportRow)
+    .where(
+      and(
+        inBatch(batch),
+        inArray(noteImportRow.status, ["ready", "choice", "out", "already"]),
+        sql`${noteImportRow.position} in (select value from json_each(${JSON.stringify(positions)}))`,
+      ),
+    )
+    .orderBy(asc(noteImportRow.position))
+    .all();
+  if (rows.length !== positions.length) {
+    throw new AppError("stale_import", 409, "Some of these Notes are no longer here. Choose them again.");
+  }
+  return rows;
+}
 
 /** Change many Notes at once. All of them change or none do, unless the reader agreed to skip some. */
 export async function changeRows(app: App, id: string, input: z.output<typeof changeInput>): Promise<Review> {
   return app.write((tx) => {
     const batch = findOpen(app, tx, id, input.generation, ["preview"]);
     const { change } = input;
-    const positions = [...new Set(input.rows)];
-    const rows = tx
-      .select()
-      .from(noteImportRow)
-      .where(
-        and(
-          inBatch(batch),
-          inArray(noteImportRow.status, ["ready", "choice", "out", "already"]),
-          sql`${noteImportRow.position} in (select value from json_each(${JSON.stringify(positions)}))`,
-        ),
-      )
-      .orderBy(asc(noteImportRow.position))
-      .all();
-    if (rows.length !== positions.length) {
-      throw new AppError("stale_import", 409, "Some of these Notes are no longer here. Choose them again.");
-    }
+    const rows = rowsAt(tx, batch, input.rows);
     beginChange(tx, batch);
     const works = worksOf(tx, batch.id);
     let target: string | null = null;
@@ -588,6 +619,12 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
       void changed.push({ row, draft, out, edited, before: beforeOf(row) });
     if (change.set === "comment") {
       joinComments(tx, batch, rows, add, refused);
+    } else if (change.set === "join") {
+      joinNotes(tx, batch, rows, add, refused);
+    } else if (change.set === "clean") {
+      const skip = new Set(change.skip);
+      cleanRows(rows, change.rules, (repair) => !skip.has(repairKey(repair)), add);
+      if (!changed.length) throw new AppError("nothing_to_clean", 409, "There is nothing to clean up.");
     } else {
       const partsOf = change.set === "reset" ? joinedTo(tx, batch, rows) : [];
       for (const row of rows) {
@@ -605,7 +642,9 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
     }
     // A Quote that takes comments was not one of the chosen Notes.
     const count =
-      change.set === "comment" ? changed.filter(({ draft }) => draft.joined).length : changed.length;
+      change.set === "comment" || change.set === "join"
+        ? changed.filter(({ draft }) => draft.joined).length
+        : changed.length;
     if (refused.length && (!input.skip || !changed.length)) {
       const reasons = [...new Set(refused.map(({ reason }) => reason))];
       throw new AppError(
@@ -630,7 +669,7 @@ const titleOf = (row: Row) => {
 function changeOne(
   row: Row,
   draft: Stored,
-  change: Exclude<Change, { set: "comment" }>,
+  change: Exclude<Change, { set: "comment" | "join" | "clean" }>,
   target: string | null,
 ): { draft: Stored; extra?: Extra } | Refusal {
   switch (change.set) {
@@ -679,6 +718,128 @@ function joinedTo(tx: Db, batch: Batch, rows: Row[]): Row[] {
     .where(and(inBatch(batch), eq(noteImportRow.status, "joined")))
     .all()
     .filter((row) => quotes.has(draftOf(row).joined!.to));
+}
+
+/** Text that is looked through at once. Many times what a book of notes holds. */
+const MAX_CLEAN = 5_000_000;
+
+/** Mend the words of some Notes. Those without anything to mend stay as they are. */
+function cleanRows(
+  rows: Row[],
+  rules: z.output<typeof cleanInput>["rules"],
+  accept: (repair: Repair) => boolean,
+  add: Add,
+) {
+  const drafts = rows.map(draftOf);
+  if (drafts.reduce((total, { text }) => total + text.length, 0) > MAX_CLEAN) {
+    throw new AppError("too_much_text", 413, "That is too much text at once. Choose fewer Notes.");
+  }
+  // Only these two need to know what a word is.
+  const words = rules.includes("lines") || rules.includes("hyphens") ? wordList() : null;
+  try {
+    const chosen = new Set(rules);
+    drafts.forEach((draft, index) => {
+      const text = cleanUp(draft.text, chosen, words?.isWord ?? (() => false), accept);
+      if (text !== draft.text) add(rows[index]!, { ...draft, text });
+    });
+  } finally {
+    words?.close();
+  }
+}
+
+/** What a clean-up would do, without doing it. */
+export function previewClean(app: App, id: string, input: z.output<typeof cleanInput>): CleanPreview {
+  const batch = findOpen(app, app.db, id, input.generation, ["preview"]);
+  const found = new Map<string, Repair & { count: number }>();
+  cleanRows(
+    rowsAt(app.db, batch, input.rows),
+    input.rules,
+    (repair) => {
+      const key = repairKey(repair);
+      const known = found.get(key);
+      if (known) known.count++;
+      else found.set(key, { ...repair, count: 1 });
+      return true;
+    },
+    () => {},
+  );
+  const repairs = [...found.values()];
+  return { repairs: repairs.slice(0, MAX_REPAIRS), more: Math.max(0, repairs.length - MAX_REPAIRS) };
+}
+
+/** Make one Note from each run of neighbors, in the order of the file. */
+function joinNotes(
+  tx: Db,
+  batch: Batch,
+  rows: Row[],
+  add: Add,
+  refused: { position: number; title: string; reason: string }[],
+) {
+  const joined = tx
+    .select()
+    .from(noteImportRow)
+    .where(and(inBatch(batch), eq(noteImportRow.status, "joined")))
+    .all();
+  const gone = new Set(joined.map(({ position }) => position));
+  const holding = new Set(joined.map((row) => draftOf(row).joined!.to));
+  const runs: Row[][] = [];
+  for (const row of rows) {
+    const run = runs.at(-1);
+    let above = row.position - 1;
+    while (gone.has(above)) above--;
+    const last = run?.at(-1);
+    if (last?.position === above && last.file === row.file) run!.push(row);
+    else runs.push([row]);
+  }
+  for (const [first, ...others] of runs) {
+    if (!others.length) {
+      refused.push(refusal(first!, "The Note next to it is not selected."));
+      continue;
+    }
+    const draft = draftOf(first!);
+    const size = [first!, ...others].reduce(
+      (total, row) => total + composeWords(draftOf(row)).text.length,
+      0,
+    );
+    const parts = others.map((row) => ({ row, mine: draftOf(row) }));
+    const problem = parts.some(({ mine }) => mine.kind !== draft.kind || mine.url || draft.url)
+      ? "Only Notes of one kind without an address can be joined."
+      : parts.some(({ mine }) => mine.work !== draft.work)
+        ? "The Notes next to it are from another work."
+        : new Set([draft, ...parts.map(({ mine }) => mine)].map(({ speaker }) => speaker).filter(Boolean))
+              .size > 1
+          ? "The Notes next to it are the words of someone else."
+          : parts.some(({ row }) => holding.has(row.position))
+            ? "Other text was joined to it. Start over with it first."
+            : size + parts.length * 2 > MAX_WORDS
+              ? "The text would be too long for one Note."
+              : null;
+    const names = new Map(
+      [draft, ...parts.map(({ mine }) => mine)].flatMap(({ tags }) =>
+        tags.map((name) => [name.toLowerCase(), name] as const),
+      ),
+    );
+    const also = [...new Set([draft, ...parts.map(({ mine }) => mine)].flatMap((one) => one.also))];
+    const isFull = names.size > MAX_NOTE_TAGS || also.length > MAX_ALSO;
+    if (problem || isFull) {
+      refused.push(refusal(first!, problem ?? "The Note would have too many tags or related works."));
+      continue;
+    }
+    let { text } = draft;
+    for (const { row, mine } of parts) {
+      // A passage that goes on in small letters was one sentence.
+      text += (/^\s*\p{Ll}/u.test(mine.text) ? " " : "\n\n") + mine.text.trim();
+      add(row, { ...mine, joined: { to: first!.position, out: row.out } }, { out: false });
+    }
+    add(first!, {
+      ...draft,
+      text,
+      commentary: join(draft.commentary, ...parts.map(({ mine }) => mine.commentary)),
+      speaker: draft.speaker || (parts.find(({ mine }) => mine.speaker)?.mine.speaker ?? ""),
+      tags: [...names.values()],
+      also,
+    });
+  }
 }
 
 /** Make each Thought the comment of the Quote directly above it in the same file. */
@@ -918,7 +1079,7 @@ export async function undoChange(app: App, id: string, generation: number): Prom
 export async function changeSettings(
   app: App,
   id: string,
-  { generation, reset, headings, quotes }: z.output<typeof settingsInput>,
+  { generation, reset, ...settings }: z.output<typeof settingsInput>,
 ): Promise<Review> {
   return app.write((tx) => {
     const batch = findOpen(app, tx, id, generation, ["preview"]);
@@ -939,7 +1100,7 @@ export async function changeSettings(
     const list = new WorkList(app, tx, id, worksOf(tx, id).values());
     const { rows, results } = readAll(
       files.map((file): StoredFile => file),
-      { headings, quotes },
+      settings,
       new Marks(app, tx),
       list.idOf,
     );
@@ -983,7 +1144,7 @@ export async function changeSettings(
         .where(and(eq(noteImportFile.batchId, id), eq(noteImportFile.position, position)))
         .run();
     });
-    return finishChange(app, tx, batch, null, { headings, quotes });
+    return finishChange(app, tx, batch, null, settings);
   });
 }
 

@@ -9,6 +9,7 @@ import { Button, Confirm, Dialog, Field } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { type Change, countNotes, type Filter } from "../shared/review";
+import { CleanForm } from "./clean-dialog";
 import type { Actions, Refusal } from "./use-review";
 
 const KIND_ICON: Record<NoteKind, IconName> = {
@@ -48,16 +49,16 @@ export function BulkBar({
   isSearched,
 }: BulkBarProps) {
   const { send, busy } = actions;
-  const [open, setOpen] = useState<"work" | "also" | "tags" | "place" | null>(null);
+  const [open, setOpen] = useState<"work" | "also" | "tags" | "place" | "clean" | null>(null);
   const [refused, setRefused] = useState<Refusal | null>(null);
   const count = selected.size;
   const isOut = filter === "out" || filter === "already";
   const change = async (next: Change, done: (count: string) => string, others?: number) => {
     const rows = [...selected];
     onChange(
-      (filter === "choice" && next.set !== "tags") ||
-        ["out", "comment", "reset"].includes(next.set) ||
-        (isSearched && next.set === "tags"),
+      (filter === "choice" && next.set !== "tags" && next.set !== "clean") ||
+        ["out", "comment", "join", "reset"].includes(next.set) ||
+        (isSearched && (next.set === "tags" || next.set === "clean")),
     );
     try {
       const names = countNotes(others ?? rows.length);
@@ -95,6 +96,12 @@ export function BulkBar({
   ];
   const more: MenuItem[] = [
     { label: "Also about another work…", icon: "plus", onSelect: () => setOpen("also") },
+    {
+      label: "Join with the selected Notes next to it",
+      icon: "plus",
+      onSelect: () => void change({ set: "join" }, (notes) => `${notes} joined.`),
+    },
+    { label: "Clean up scanned text…", icon: "adjust", onSelect: () => setOpen("clean") },
     {
       label: "Make it the comment of the Quote above",
       icon: "quote",
@@ -205,6 +212,18 @@ export function BulkBar({
             void change({ set: "place", ...next }, (notes) => `The place of ${notes} changed.`)
           }
         />
+      </Dialog>
+      <Dialog title="Clean up scanned text" open={open === "clean"} onClose={() => setOpen(null)}>
+        {open === "clean" && (
+          <CleanForm
+            review={actions.review}
+            rows={[...selected]}
+            onClose={() => setOpen(null)}
+            onClean={(rules, skip) =>
+              void change({ set: "clean", rules, skip }, (notes) => `The text of ${notes} was cleaned up.`)
+            }
+          />
+        )}
       </Dialog>
       <Confirm
         title="Some Notes cannot take this change"
