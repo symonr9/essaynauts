@@ -25,7 +25,15 @@ import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
 import { MAX_ADDRESS } from "../shared/address";
-import { factsFrom, factsText, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import {
+  factsFrom,
+  factsText,
+  hasPage,
+  kindName,
+  type Medium,
+  MEDIUM_OPTIONS,
+  wordsFor,
+} from "../shared/media";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
@@ -96,7 +104,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             <h1>{book.title}</h1>
             <p className="quiet">
               {[
-                book.medium !== "book" && words.label,
+                book.medium !== "book" && kindName(book.medium, book.form),
                 book.author || `${words.creator} not recorded`,
                 book.medium !== "book" && book.firstYear,
                 preferred && describeEdition(preferred, book.medium),
@@ -127,7 +135,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               {book.url && isWebAddress(book.url) && (
                 <a className="button" href={book.url} target="_blank" rel="noopener noreferrer">
                   <Icon name="external" />
-                  Open article
+                  Open {words.noun}
                   <span className="visually-hidden"> (opens in a new window)</span>
                 </a>
               )}
@@ -424,10 +432,12 @@ function About(props: FormProps) {
       seriesPlace,
       firstYear,
       // Sent only when changed, so details this version cannot read stay as they are.
-      ...(isSameFacts(facts, factsText(medium, book.facts)) ? {} : { facts: factsFrom(medium, facts) }),
+      ...((medium !== book.medium || !isSameFacts(facts, factsText(medium, book.facts))) && {
+        facts: factsFrom(medium, facts),
+      }),
       ...(medium !== book.medium && { medium }),
-      // Only an article has one. The server lets go of it when the medium changes.
-      ...(medium === "article" && { url }),
+      // The server lets go of it when a work turns out to have no page.
+      ...(hasPage(medium) && { url }),
     };
     if (await save(sent)) draft.clear(value);
   };
@@ -525,7 +535,7 @@ function About(props: FormProps) {
             />
           )}
         </Field>
-        {value.medium === "article" && (
+        {hasPage(value.medium) && (
           <Field label="Web address">
             {(control) => (
               <input

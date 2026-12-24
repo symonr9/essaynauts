@@ -31,7 +31,7 @@ import {
   typedOver,
 } from "../shared/fill";
 import { type Book, cleanTag } from "../shared/library";
-import { factsFrom, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import { factsFrom, hasPage, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { cleanAddress } from "../shared/address";
 import { ArticleLink } from "./article-link";
 import type { PickedBook } from "./book-picker";
@@ -65,7 +65,7 @@ const NEW_BOOK = {
   coverId: null as number | null,
   /** Every cover the source has for the result. */
   covers: [] as number[],
-  /** The address of an article. */
+  /** The address of an article or a talk. */
   url: "",
   /** The address of the page that filled in some of this. */
   page: null as string | null,
@@ -130,7 +130,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   const [said, setSaid] = useState("");
   /** The reader's own picture. The browser cannot keep it with the typed words, so leaving the form lets it go. */
   const [ownCover, setOwnCover] = useState<File | null>(null);
-  /** The article's page is being read. */
+  /** The page of an article or a talk is being read. */
   const [isReading, setIsReading] = useState(false);
   /** The picture that page names, for as long as the reader has not chosen another. */
   const pagePicture = useRef<Promise<File | null> | null>(null);
@@ -247,12 +247,12 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     const isOwn = cover.current.ownCover !== null && !cover.current.isFromPage;
     draft.set((now) => ({
       ...fillArticle(now, found),
-      ...fillSpecial({ ...now, ...clearSpecial(now) }, "article", found.details),
+      ...fillSpecial({ ...now, ...clearSpecial(now) }, now.medium, found.details),
       url: found.url,
       page: found.url,
       picture: isOwn ? null : found.picture,
     }));
-    setSaid(`Filled in ${found.title}. Check the details, then choose Add article.`);
+    setSaid(`Filled in ${found.title}. Check the details, then choose Add ${words.noun}.`);
     // Whoever went on typing in the form stays where they are.
     if (!form.current?.contains(document.activeElement))
       requestAnimationFrame(() => titleField.current?.focus());
@@ -350,12 +350,12 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         tags: last ? [...tags, last] : tags,
         edition: editionValues(edition),
         lookupKey,
-        ...(medium === "article" && { url }),
+        ...(hasPage(medium) && { url }),
       });
       // The book is kept either way. Its page says when the cover could not come with it.
       const missed = () => noteCoverMissed(book.id);
       const late = await pending;
-      // With another address, that picture is no longer the one of this article's page.
+      // With another address, that picture is no longer the one of this page.
       const isSamePage = page !== null && cleanAddress(url) === cleanAddress(page);
       if (ownCover) await saveCover(book.id, ownCover, isFromPage && isSamePage).catch(missed);
       else if (late) await saveCover(book.id, late, isSamePage).catch(missed);
@@ -400,7 +400,10 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         />
       </div>
       {!isSearched(medium) ? (
+        // Another medium stops a page that is still being read.
         <ArticleLink
+          key={medium}
+          medium={medium}
           value={url}
           canAsk={search}
           disabled={busy}
@@ -476,6 +479,12 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
             )}
           </Field>
           {line("author", words.creator, { maxLength: 300 })}
+          <FactFields
+            only="main"
+            medium={medium}
+            value={special}
+            onChange={(change) => set((now) => ({ special: { ...now.special, ...change } }))}
+          />
         </div>
         <Field
           label="What it is about"
@@ -522,7 +531,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
             className="cover"
             data-size="small"
             data-cover={preview ? "shown" : "missing"}
-            data-wide={medium === "article" || undefined}
+            data-wide={hasPage(medium) || undefined}
           >
             {preview ? (
               // The reader's own file, not saved yet. next/image has nothing to fetch.
@@ -622,6 +631,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
                 title: "Use a year, such as 1969.",
               })}
               <FactFields
+                only="more"
                 medium={medium}
                 value={special}
                 onChange={(change) => set((now) => ({ special: { ...now.special, ...change } }))}

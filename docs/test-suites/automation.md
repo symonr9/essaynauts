@@ -111,6 +111,9 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | ART-06 | Jest. | Compare the cleaned address and the set of equal ones. |
 | ART-07 | Playwright with a stand-in page. | Assert the popup's address and a null `window.opener`. |
 | ART-08 | Playwright. | Assert the filled address, the new article and the remaining Note. |
+| TALK-01 | Jest. Post each kind through the real routes. | Assert the stored facts, address, cover, one planet and the count of times heard. |
+| TALK-02 | Jest. Pass synthetic pages to the page reader. | Compare exact facts, with none for a length that makes no sense. |
+| TALK-03 | Playwright with a 127.0.0.1 server. | Assert the filled fields, the stored cover, the kind in the library and no sideways scrolling. |
 
 ### Importing notes
 

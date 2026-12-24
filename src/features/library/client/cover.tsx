@@ -6,7 +6,7 @@ import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Confirm } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import type { CoverSubject } from "../shared/cover-search";
-import type { Medium } from "../shared/media";
+import { hasPage, type Medium } from "../shared/media";
 import { WorkCovers } from "./cover-choices";
 import { CoverTools, pictureIn } from "./cover-tools";
 
@@ -123,7 +123,7 @@ function Picture({ name, path, size, medium = "book", whole }: PictureProps) {
       className="cover"
       data-size={size}
       data-cover={url ? "shown" : "missing"}
-      data-wide={(whole && medium === "article") || undefined}
+      data-wide={(whole && hasPage(medium)) || undefined}
     >
       {url ? (
         // A blob from the local server. next/image would fetch the picture again and skip the session check.

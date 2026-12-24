@@ -4,6 +4,7 @@ import { cleanAddress, MAX_ADDRESS } from "./address";
 import {
   checkFacts,
   factsInput,
+  hasPage,
   isCalendarDate,
   medium,
   type Medium,
@@ -74,7 +75,7 @@ const firstYear = z.int().min(0).max(9999).nullable();
 const seriesPlace = z.number().min(0).max(999).nullable();
 /** Half stars count, so 3.5 is a rating. No rating is null, never 0. */
 const rating = z.number().min(0.5).max(5).multipleOf(0.5).nullable();
-/** The page of an article. An empty one is no address. */
+/** The page of an article or a talk. An empty one is no address. */
 const url = z
   .string()
   .max(MAX_ADDRESS)
@@ -119,7 +120,7 @@ const bookFields = z.strictObject({
   tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
   /** The search result the reader picked, kept so the work can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
-  /** Where an article is on the web. */
+  /** Where an article or a talk is on the web. */
   url: url.default(null),
 });
 export const bookInput = bookFields
@@ -131,9 +132,9 @@ export const bookInput = bookFields
     path: ["lookupKey"],
     message: "That search result is something else.",
   })
-  .refine(({ medium: kind, url: address }) => address === null || kind === "article", {
+  .refine(({ medium: kind, url: address }) => address === null || hasPage(kind), {
     path: ["url"],
-    message: "Only an article has a web address.",
+    message: "Only an article or a talk has a web address.",
   });
 
 export const bookChange = z.strictObject({
@@ -177,6 +178,8 @@ export interface Tag {
 export interface BookSummary {
   id: string;
   medium: Medium;
+  /** The kind of talk, such as "podcast". Null for everything else. */
+  form: string | null;
   title: string;
   author: string;
   status: Status;
@@ -207,7 +210,7 @@ export interface Book extends BookSummary {
   reflection: string | null;
   preferredEditionId: string | null;
   lookupKey: string | null;
-  /** Where an article is on the web. */
+  /** Where an article or a talk is on the web. */
   url: string | null;
   hidden: boolean;
   editions: (Edition & { goodreadsId: string | null })[];

@@ -80,6 +80,10 @@ Yes, if one offers something the other needs, such as shelter or light. The tier
 
 Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays and discoveries as books, with one entry for each TV show. Add one by hand, search TVmaze for shows or Wikidata for movies and games, or import a Letterboxd or IMDb file. No key or account is needed. Covers come from a web search in your own browser, because most posters have no free source. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) give the reasons. [MED-01 to MED-16](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is still open.
 
+### Can I add podcasts and sermons?
+
+Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-03](../test-suites/02-library-and-imports.md#talks) hold the checks.
+
 ### Can I add an article from its link?
 
 Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article gets its planet when you start or finish it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.

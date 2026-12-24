@@ -29,7 +29,7 @@ import type {
   newEditionInput,
   Sort,
 } from "../shared/library";
-import { checkFacts, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
+import { checkFacts, formOf, hasPage, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -209,6 +209,7 @@ export function getBook(app: App, id: string): Book {
   return {
     id: row.id,
     medium: row.medium,
+    form: formOf(row.medium, readFacts(row.medium, row.facts)),
     facts: readFacts(row.medium, row.facts),
     mediumFixed: isMediumFixed(app, app.db, row),
     revision: row.revision,
@@ -268,6 +269,7 @@ export interface BookQuery {
 const summaryColumns = {
   id: book.id,
   medium: book.medium,
+  facts: book.facts,
   title: book.title,
   author: book.author,
   status: book.status,
@@ -276,6 +278,12 @@ const summaryColumns = {
   cover: book.coverFile,
 };
 
+/** A list names the kind of a talk and leaves its other details out. */
+const summaryOf = <T extends Pick<Row, "medium" | "facts">>({ facts, ...row }: T) => ({
+  ...row,
+  form: formOf(row.medium, readFacts(row.medium, facts)),
+});
+
 /** What a list shows of these books, in the order given. */
 export function summariesOf(app: App, ids: string[]): BookSummary[] {
   if (!ids.length) return [];
@@ -283,7 +291,8 @@ export function summariesOf(app: App, ids: string[]): BookSummary[] {
     .select(summaryColumns)
     .from(book)
     .where(and(eq(book.ownerId, app.ownerId), inArray(book.id, ids)))
-    .all();
+    .all()
+    .map(summaryOf);
   return ids.flatMap((id) => rows.find((row) => row.id === id) ?? []);
 }
 
@@ -320,7 +329,7 @@ export function listBooks(app: App, query: BookQuery): BookPage {
     .from(book)
     .where(matching)
     .get()!;
-  return { books: items, next, total };
+  return { books: items.map(summaryOf), next, total };
 }
 
 const stale = () =>
@@ -350,8 +359,8 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
     }
     const checked = facts && checkFacts(kind, facts);
     if (checked === null) throw new AppError("invalid_input", 400, "One of these details does not fit.");
-    if (changes.url && kind !== "article") {
-      throw new AppError("invalid_input", 400, "Only an article has a web address.");
+    if (changes.url && !hasPage(kind)) {
+      throw new AppError("invalid_input", 400, "Only an article or a talk has a web address.");
     }
     if (isOther && kind !== "book") {
       // Only a book has these. The one edition is all there is, or the medium could not change.
@@ -360,11 +369,13 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
         .where(eq(edition.bookId, id))
         .run();
     }
+    const isOngoing =
+      kind === "show" || formOf(kind, checked ?? readFacts(current.medium, current.facts)) === "podcast";
     const finishing =
       changes.status === "finished" &&
       current.status !== "finished" &&
-      // A show returns to Watching for each new season. Catching up again is not another viewing.
-      (kind !== "show" || current.readCount === 0);
+      // A show returns to Watching for each new season, and so does a podcast. Catching up is not another time.
+      (!isOngoing || current.readCount === 0);
     const renamed =
       (changes.title ?? current.title) !== current.title ||
       (changes.author ?? current.author) !== current.author;
@@ -376,7 +387,7 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
         ...changes,
         // Research names what is in one book. Another title or author may be another book.
         ...(renamed || redated || isOther ? { research: null } : {}),
-        ...(kind !== "article" ? { url: null } : {}),
+        ...(hasPage(kind) ? {} : { url: null }),
         ...(checked ? { facts: writeFacts(checked) } : isOther ? { facts: null } : {}),
         readCount: changes.readCount ?? current.readCount + (finishing ? 1 : 0),
         revision: current.revision + 1,

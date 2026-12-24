@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MAX_ADDRESS } from "@/features/library/shared/address";
-import type { Medium, WorkFacts } from "@/features/library/shared/media";
+import { hasPage, type Medium, type Paged, type WorkFacts } from "@/features/library/shared/media";
 
 /** One search result, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
 export interface Found {
@@ -54,7 +54,7 @@ export interface FoundDetails {
   partial: boolean;
 }
 
-/** What the page of an article says about itself. */
+/** What the page of an article or a talk says about itself. */
 export interface FoundArticle {
   title: string;
   /** The address to keep. The page may name a better one than the link the reader pasted. */
@@ -71,6 +71,8 @@ export interface ArticleReply {
 }
 export const articleInput = z.strictObject({
   url: z.string().max(MAX_ADDRESS),
+  /** What the reader is adding, because the page of a talk is read differently. */
+  medium: z.enum(["article", "talk"]).default("article"),
   /** Read the page even though the library has it. */
   again: z.boolean().default(false),
 });
@@ -114,9 +116,9 @@ const SOURCES: readonly Source[] = [
     link: (id) => `https://www.wikidata.org/wiki/${id}`,
   },
 ];
-/** An article has no source to search. Its own page says what it is. */
-export type Searched = Exclude<Medium, "article">;
-export const isSearched = (kind: Medium): kind is Searched => kind !== "article";
+/** An article or a talk has no source to search. Its own page says what it is. */
+export type Searched = Exclude<Medium, Paged>;
+export const isSearched = (kind: Medium): kind is Searched => !hasPage(kind);
 export const sourceFor = (kind: Searched): Source => SOURCES.find(({ media }) => media.includes(kind))!;
 const sourceWith = (key: string) => SOURCES.find((source) => source.key.test(key));
 /** Whether a result belongs to this medium. */

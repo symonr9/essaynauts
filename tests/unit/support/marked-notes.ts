@@ -18,7 +18,7 @@ import {
 export interface MarkedNote {
   id: string;
   text: string;
-  medium?: "book" | "film" | "show" | "game" | "article";
+  medium?: "book" | "film" | "show" | "game" | "article" | "talk";
   /** Who says a Quote, when it is not the author. "?" means that nobody can tell and it should be flagged. */
   speakers?: Record<number, string>;
   /** Tags that fit, for the Notes where that is checked. None means that the Note needs no tag. */

@@ -51,9 +51,10 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Your library holds the books you read, the movies and TV shows you watch, the games you play and the articles you save. Add one by hand, where only the title is needed, or import a file from another service.",
+          "Your library holds the books you read, the movies and TV shows you watch, the games you play, the articles you save and the talks you hear. Add one by hand, where only the title is needed, or import a file from another service.",
           "Choose Add to library, then what you are adding, and search for it. Choose a result to fill in its details, then change anything before you add it. You can turn search off in Settings.",
-          "To add an article, paste its link and choose Get details. The title, writer and picture come from its page. Some sites do not share them, and then you can type them. Open article on its page takes you back to it.",
+          "To add an article or a talk, paste its link and choose Get details. The title, name and picture come from its page. Some sites do not share them, and then you can type them. A button on its page takes you back to it.",
+          "A talk is a podcast, sermon, lecture, interview or video. Add a podcast once, and name the episode in each Note.",
           "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page.",
           "Set how far you are as you go, and rate it in half stars. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
         ],
@@ -62,7 +63,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Each book, movie, show, game or article is a world, and its landmark comes from what it is about. An article gets its world when you start or finish it. Starting and finishing each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
+          "Each book, movie, show, game, article or talk is a world, and its landmark comes from what it is about. An article gets its world when you start or finish it. Starting and finishing each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
           "Choose World on its page to look around. You can add one thing that stayed with you, and it appears in the distance.",
           "To try other looks, choose Change this world. Randomize draws from what it is about again, and Surprise me does not. Nothing changes until you keep one.",
         ],
@@ -243,7 +244,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "To find an artifact, save a reflection on a book, movie, show, game or article that uses a Quote from it. Each has one.",
+          "To find an artifact, save a reflection on a book, movie, show, game, article or talk that uses a Quote from it. Each has one.",
           "To see a celestial event, complete an essay about two or more works. Each essay finds at most one, and each pair of works gives one. Artifacts and events stay when you delete the writing they came from.",
         ],
       },

@@ -7,7 +7,7 @@ import { climateLabel, describePlanet } from "@/features/worlds/shared/planet";
 import type { World, WorldBook, WorldView } from "@/features/worlds/shared/worlds";
 import { Stars } from "@/ui/rating";
 import { statusLabel } from "../shared/library";
-import { wordsFor } from "../shared/media";
+import { kindName, wordsFor } from "../shared/media";
 import { BookMenu } from "./book-menu";
 import { BookCover } from "./cover";
 
@@ -60,7 +60,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
       aria-label="Your library"
     >
       {books.map((book) => {
-        const { id, medium, title, author, status, rating, cover, world } = book;
+        const { id, medium, form, title, author, status, rating, cover, world } = book;
         const words = wordsFor(medium);
         const system = world && systemText(world);
         const residents = world?.residents ?? 0;
@@ -85,7 +85,7 @@ export function LibraryList({ books, view, reload }: LibraryListProps) {
             {!isMap && <BookMenu id={id} title={title} />}
             {!isMap && (
               <p className="small quiet">
-                {[medium !== "book" && words.label, author || `${words.creator} not recorded`]
+                {[medium !== "book" && kindName(medium, form), author || `${words.creator} not recorded`]
                   .filter(Boolean)
                   .join(" · ")}
               </p>

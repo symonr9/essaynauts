@@ -1,9 +1,13 @@
 import { z } from "zod";
 
 /** What a work is. Everything a reader sees that depends on it comes from this file. */
-export const MEDIA = ["book", "film", "show", "game", "article"] as const;
+export const MEDIA = ["book", "film", "show", "game", "article", "talk"] as const;
 export type Medium = (typeof MEDIA)[number];
 export const medium = z.enum(MEDIA);
+
+/** A work that one page on the web is about. It keeps that address, and the page can fill in its details. */
+export type Paged = "article" | "talk";
+export const hasPage = (kind: Medium): kind is Paged => kind === "article" || kind === "talk";
 
 export type StatusWords = Record<"unread" | "reading" | "finished" | "stopped", string>;
 interface PlaceWords {
@@ -113,6 +117,22 @@ const WORDS: Record<Medium, Words> = {
     page: { label: "Paragraph" },
     coverSearch: "article",
   },
+  talk: {
+    label: "Talk",
+    noun: "talk",
+    plural: "talks",
+    creator: "Speaker or host",
+    firstYear: "First shared",
+    status: { unread: NOT_STARTED, reading: "In progress", finished: "Finished", stopped: SET_ASIDE },
+    times: "Times heard",
+    timesHint: "Finishing it counts by itself. A new episode of a podcast does not add one.",
+    own: "Your listening",
+    version: "version",
+    versions: "Versions",
+    chapter: { label: "Episode or part" },
+    page: { label: "Time", hint: "For example 12:40." },
+    coverSearch: "cover",
+  },
 };
 
 export const wordsFor = (kind: Medium): Words => WORDS[kind];
@@ -137,6 +157,8 @@ interface FactField {
   options?: readonly { value: string; label: string }[];
   /** A calendar day, such as 2026-02-18. */
   isDate?: boolean;
+  /** Asked for beside the title, because it says what the work is. */
+  isMain?: boolean;
 }
 
 /** Details that only one medium has. Their names are stored, so a name is never reused or renamed. */
@@ -185,8 +207,33 @@ const FACTS: Record<Medium, readonly FactField[]> = {
     { name: "published", label: "Date published", isDate: true },
     { name: "minutes", label: "Minutes to read", most: 10_000 },
   ],
+  talk: [
+    {
+      // Its own name, because a game has a form with other choices.
+      name: "kind",
+      label: "Kind of talk",
+      isMain: true,
+      options: [
+        { value: "podcast", label: "Podcast" },
+        { value: "sermon", label: "Sermon" },
+        { value: "lecture", label: "Lecture" },
+        { value: "interview", label: "Interview" },
+        { value: "video", label: "Video" },
+      ],
+    },
+    { name: "site", label: "Website, church or event" },
+    { name: "published", label: "Date", isDate: true },
+    { name: "runtime", label: "Minutes", most: 10_000 },
+  ],
 };
 export const factFields = (kind: Medium): readonly FactField[] => FACTS[kind];
+/** What to call a work beside its title: "Podcast" for a talk whose kind is known, and "Movie" for a movie. */
+export const kindName = (kind: Medium, form: string | null): string =>
+  (kind === "talk" && FACTS.talk[0]!.options!.find((option) => option.value === form)?.label) ||
+  WORDS[kind].label;
+/** The kind of a talk, as its facts hold it. */
+export const formOf = (kind: Medium, facts: WorkFacts): string | null =>
+  kind === "talk" && typeof facts.kind === "string" ? facts.kind : null;
 
 /** A real day as the reader wrote it, with no time zone. */
 export function isCalendarDate(value: string): boolean {

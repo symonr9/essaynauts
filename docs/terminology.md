@@ -6,8 +6,9 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 
 | Term | Meaning |
 | --- | --- |
-| Work | Anything in the reader’s library. Its medium is a book, movie, TV show, game or article. Code and storage call every work a `book`. See [Decision 0067](decisions/0067-other-media.md). |
+| Work | Anything in the reader’s library. Its medium is a book, movie, TV show, game, article or talk. Code and storage call every work a `book`. See [Decision 0067](decisions/0067-other-media.md). |
 | Article | A work of the article medium, kept with the address of its page. A Link Note is only a reference and has no rating or world. See [Decision 0069](decisions/0069-articles.md). |
+| Talk | A work that is heard: a podcast, sermon, lecture, interview or video. A podcast is one work, and an episode is a place in it. See [Decision 0072](decisions/0072-talks.md). |
 | Book | A work of the book medium. A book can have several editions. |
 | Edition | A particular publication of a book. Page numbers and ISBNs belong to the edition. Other media say Version, such as a director’s cut. |
 | Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |

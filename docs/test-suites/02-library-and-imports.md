@@ -91,6 +91,16 @@ These cases belong to [Decision 0069](../decisions/0069-articles.md). The checks
 | ART-07 | Open an article from its page. | It opens in a new window with no way back into the app, and the app stays where it was. | Playwright, then by hand in the Windows app. |
 | ART-08 | Choose **Add as an article** on a Link Note. | The form opens with the link. The article is added and the Note stays. | Playwright. |
 
+## Talks
+
+These cases belong to [Decision 0072](../decisions/0072-talks.md). The checks are in `tests/unit/talks.test.ts` and `tests/browser/articles.spec.ts`. A person should still paste links from a few real podcast, church and video sites.
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| TALK-01 | Add a talk of each kind with a link and a cover. Try an unknown kind. Change an article to a talk and a talk to a book. Finish a podcast and a lecture twice. | The link and details stay, and a book lets go of them. The library names the kind. Only the lecture counts twice. | Jest. |
+| TALK-02 | Read pages that describe a podcast, a video and a sound recording with a senseless length. | The kind, day and length are filled in when the page gives them. Nothing is guessed from the words on the page. | Jest. |
+| TALK-03 | Fill in a talk from its link, then change its kind. Repeat at 320 pixels. | The form shows the speaker, the kind and the cover. The page and the library show the new kind. | Playwright. |
+
 ## Importing notes
 
 For [Import notes](../note-import.md). The checks are in `tests/unit/note-import.test.ts`, `tests/unit/note-sorting.test.ts` and `tests/browser/note-import.spec.ts`. All replies come from a stand-in. No real model has been scored.
