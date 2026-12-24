@@ -70,7 +70,7 @@ When a limit or policy is open, use explicit test configuration where the produc
 | LIB-04 | API and database integration. Run the owner's read, mutation, and tag or citation attachment first. Repeat with B's session, signed out, and with a cross-owner link. | The owner succeeds. Other-account access follows the generic missing-resource contract where applicable. Rejected actions change zero records or links, and list and search responses omit A's records for B. |
 | LIB-05 | Playwright. Use four Note kinds, an external Quote and two books. | Compare source references, saved Link text and associations after unlinking and offline reload. |
 | LIB-06 | Jest. Toggle sidebar and external consent independently and revoke during processing. | Inspect provider calls, stored summaries, public output and results for another reader. Verify local and permitted sidebar hits. |
-| LIB-07 | Playwright. Use the journey fixture on each list page. Apply the same filters through the Filters panel that the old form took. | Assert the same records in the same order, the reverse order on a second press, the Filters count and that Clear filters resets every field. |
+| LIB-07 | Playwright. Use the journey fixture on each list page. Apply the same filters through the Filters panel that the old form took. | Assert the same records in the same order, the reverse order on a second press, the Filters count and that Clear filters resets every field. Measure the open panel at 1280 pixels and the page at 320. |
 | LIB-08 | Jest and Playwright. Send ratings at and between half steps. Click ten positions, drag back and forth and press the arrow keys. | Assert the stored rating, refusal of other fractions, the spoken value and every field on the new book's page. |
 | I-05 | Integration and browser. Stub a match, a genuine empty reply, a timeout, a rate limit, and a stale cached entry. Preview a large fixture with a fixed lookup budget. | Match results and safe failure states match the fixture. A transient failure does not create the same negative cache entry as an empty reply. The saved edition remains readable, manual add succeeds, and actual provider calls stay within the configured budget. |
 | I-06 | Integration. Assign a fixed expiry to synthetic provider-owned metadata and thumbnails alongside a user label and quote. Advance the clock past expiry and run cleanup. | Fields subject to removal and their derived caches disappear, and required attribution is present before expiry. The user label, quote, citation, and draft remain. Clean self-host setup works without the provider credential. Use the selected provider rules for exact allowed fields. |
@@ -114,6 +114,7 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | TALK-01 | Jest. Post each kind through the real routes. | Assert the stored facts, address, cover, one planet and the count of times heard. |
 | TALK-02 | Jest. Pass synthetic pages to the page reader. | Compare exact facts, with none for a length that makes no sense. |
 | TALK-03 | Playwright with a 127.0.0.1 server. | Assert the filled fields, the stored cover, the kind in the library and no sideways scrolling. |
+| TALK-04 | Jest through the real route, and Playwright on the **Show** list. | Compare exact titles and the total for each filter. |
 
 ### Importing notes
 

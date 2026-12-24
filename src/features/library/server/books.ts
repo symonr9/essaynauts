@@ -263,6 +263,8 @@ export interface BookQuery {
   /** Systems are books in a series and anthologies. Every other book is a planet of its own. */
   kind?: WorldKind;
   medium?: Medium | null;
+  /** One kind of talk. */
+  form?: string | null;
   after: string | null;
 }
 
@@ -306,6 +308,9 @@ export function listBooks(app: App, query: BookQuery): BookPage {
     query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),
     query.status ? eq(book.status, query.status) : undefined,
     query.medium ? eq(book.medium, query.medium) : undefined,
+    query.medium === "talk" && query.form
+      ? sql`case when json_valid(${book.facts}) then json_extract(${book.facts}, '$.kind') end = ${query.form}`
+      : undefined,
     query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
     query.search
       ? or(

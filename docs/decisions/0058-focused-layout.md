@@ -19,6 +19,8 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 
 **Revised on 2026-12-21.** The essay text fills its panel at every window width, with a small margin, and the sidebar is narrower. The options menu can archive or delete the essay, and both ask first. **Delete** moves it to Trash. Home puts **Continue writing** beside four counts, with recent worlds and the Field Journal underneath. Fields for short values such as a number, an email address or a folder keep a short width. The maintainer asked for this and for the pages in [0063](0063-fewer-pages.md).
 
+**Revised on 2026-12-24.** The Filters panel is one row of small controls on every list page, and it wraps on a narrow screen. Reading status is a plain list there. The large status picker stays in the form where a reader records their progress. The maintainer found the old panel too big.
+
 The full-width text makes long lines on a wide screen. The maintainer prefers the room. Revisit if readers find long lines tiring.
 
 ## Alternatives

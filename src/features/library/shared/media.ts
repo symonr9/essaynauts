@@ -226,11 +226,11 @@ const FACTS: Record<Medium, readonly FactField[]> = {
     { name: "runtime", label: "Minutes", most: 10_000 },
   ],
 };
+export const TALK_KINDS = FACTS.talk[0]!.options!;
 export const factFields = (kind: Medium): readonly FactField[] => FACTS[kind];
 /** What to call a work beside its title: "Podcast" for a talk whose kind is known, and "Movie" for a movie. */
 export const kindName = (kind: Medium, form: string | null): string =>
-  (kind === "talk" && FACTS.talk[0]!.options!.find((option) => option.value === form)?.label) ||
-  WORDS[kind].label;
+  (kind === "talk" && TALK_KINDS.find((option) => option.value === form)?.label) || WORDS[kind].label;
 /** The kind of a talk, as its facts hold it. */
 export const formOf = (kind: Medium, facts: WorkFacts): string | null =>
   kind === "talk" && typeof facts.kind === "string" ? facts.kind : null;

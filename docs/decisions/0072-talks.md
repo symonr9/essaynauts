@@ -13,6 +13,7 @@ Many notes come from something heard, not read. Filing them under a book or an a
 3. **A podcast is one entry.** An episode is a place in a Note, as it is for a TV show. Catching up on a new episode does not count as hearing the show again.
 4. **Links work as they do for an article.** The `url` column, **Get details** and the rules for reaching only the public web come from [Decision 0069](0069-articles.md). A page can give the title, speaker, date, length, kind and picture.
 5. **Covers work as they do for everything else.** Upload, paste, drop or search the web, or take the picture from the page.
+6. **The library filters by kind.** **Show** lists all talks and then each kind, such as **Sermons**. A talk without a kind appears only under **All talks**. The maintainer asked for this on 2026-12-24.
 
 ## Alternatives
 
@@ -24,12 +25,12 @@ Many notes come from something heard, not read. Filing them under a book or an a
 
 ## Consequences
 
-The kind has one list of values. A video of a sermon can be either, so the reader chooses. The library filter lists talks together and cannot narrow them to one kind yet. The new boundary is the one of Decision 0069 with the same limits, so its threat model covers it.
+The kind has one list of values. A video of a sermon can be either, so the reader chooses. The new boundary is the one of Decision 0069 with the same limits, so its threat model covers it.
 
 ## Verification
 
-TALK-01 to TALK-03 in [the library suite](../test-suites/02-library-and-imports.md#talks). No real podcast page has been tried.
+TALK-01 to TALK-04 in [the library suite](../test-suites/02-library-and-imports.md#talks). No real podcast page has been tried.
 
 ## Revisit
 
-Revisit when a real source fits no kind, or if readers want to filter by kind.
+Revisit when a real source fits no kind. The kind sits inside the details, so its filter reads every talk. Give it a column if that becomes slow.

@@ -258,10 +258,7 @@ test("LIB-07 and UI-03: the library searches in view, filters behind Filters and
   const filters = page.getByRole("button", { name: /^Filters/ });
   await expect(page.getByLabel("Status", { exact: true })).toBeHidden();
   await filters.click();
-  await page
-    .getByRole("group", { name: "Status", exact: true })
-    .getByRole("radio", { name: "Finished", exact: true })
-    .check();
+  await page.getByLabel("Status", { exact: true }).selectOption("Finished");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(titles).toHaveText(["The Night Ferry (Harbors, #3)"]);
   await expect(filters).toContainText("1");

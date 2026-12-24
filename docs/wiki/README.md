@@ -86,7 +86,7 @@ Yes. Paste up to 500,000 characters in Import notes. When most parts begin with 
 
 ### Can I add podcasts and sermons?
 
-Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-03](../test-suites/02-library-and-imports.md#talks) hold the checks.
+Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
 
 ### Can I add an article from its link?
 

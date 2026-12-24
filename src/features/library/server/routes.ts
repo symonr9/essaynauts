@@ -16,7 +16,7 @@ import {
   TAGGED,
   type Tagged,
 } from "../shared/library";
-import { MEDIUM_OPTIONS } from "../shared/media";
+import { MEDIUM_OPTIONS, TALK_KINDS } from "../shared/media";
 import {
   addEdition,
   changeBook,
@@ -56,6 +56,7 @@ export const libraryRoutes = [
       hidden: query.get("hidden") === "1",
       kind: oneOf<WorldKind>(WORLD_KINDS, query.get("kind")) ?? "all",
       medium: oneOf(MEDIUM_OPTIONS, query.get("medium")),
+      form: oneOf(TALK_KINDS, query.get("form")),
       after: query.get("after"),
     });
     // Lists that only name books leave the art out.

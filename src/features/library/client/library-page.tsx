@@ -11,7 +11,7 @@ import {
   type WorldKind,
   type WorldView,
 } from "@/features/worlds/shared/worlds";
-import { Button, Dialog, Field, Message, StagePicker } from "@/ui/controls";
+import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -19,16 +19,17 @@ import { Paged } from "@/ui/paged";
 import { type Direction, IconSwitch, type SortOption, SortSwitch } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
-import { type DiscoveryPage, type Sort, type Status } from "../shared/library";
-import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
+import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, TALK_KINDS, wordsFor } from "../shared/media";
 import { AddBook } from "./add-book";
 import { LibraryList } from "./library-list";
 import { TagManager, TagSelect } from "./tags";
-import { statusStages } from "./reading-fields";
 
 const START = {
   q: "",
   medium: "" as Medium | "",
+  /** One kind of talk, such as a sermon. */
+  form: "",
   status: "" as Status | "",
   tag: "",
   kind: "all" as WorldKind,
@@ -61,6 +62,7 @@ export function LibraryPage() {
   const query = new URLSearchParams({
     q: shown.q,
     medium: shown.medium,
+    form: shown.form,
     status: shown.status,
     tag: shown.tag,
     kind: shown.kind,
@@ -127,28 +129,45 @@ export function LibraryPage() {
               {(control) => (
                 <select
                   {...control}
-                  value={filters.medium}
-                  onChange={(event) => change({ medium: event.target.value as Medium | "" })}
+                  value={[filters.medium, filters.form].filter(Boolean).join(":")}
+                  onChange={(event) => {
+                    const [medium = "", form = ""] = event.target.value.split(":");
+                    change({ medium: medium as Medium | "", form });
+                  }}
                 >
                   <option value="">Everything</option>
-                  {MEDIUM_OPTIONS.map(({ value }) => (
+                  {MEDIUM_OPTIONS.filter(({ value }) => value !== "talk").map(({ value }) => (
                     <option key={value} value={value}>
                       {wordsFor(value).plural.replace(/^./, (first) => first.toUpperCase())}
+                    </option>
+                  ))}
+                  <optgroup label="Talks">
+                    <option value="talk">All talks</option>
+                    {TALK_KINDS.map(({ value, label }) => (
+                      <option key={value} value={`talk:${value}`}>
+                        {label}s
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              )}
+            </Field>
+            <Field label="Status">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.status}
+                  onChange={(event) => change({ status: event.target.value as Status | "" })}
+                >
+                  <option value="">Any status</option>
+                  {STATUSES.map(({ value }) => (
+                    <option key={value} value={value}>
+                      {(filters.medium ? wordsFor(filters.medium).status : ANY_STATUS)[value]}
                     </option>
                   ))}
                 </select>
               )}
             </Field>
-            <StagePicker<Status | "">
-              legend="Status"
-              name="status-filter"
-              value={filters.status}
-              options={[
-                ...statusStages(filters.medium ? wordsFor(filters.medium).status : ANY_STATUS),
-                { value: "", label: "Any status", icon: "status-any", aside: true },
-              ]}
-              onChange={(status) => change({ status })}
-            />
             <Field label="Kind of world">
               {(control) => (
                 <select

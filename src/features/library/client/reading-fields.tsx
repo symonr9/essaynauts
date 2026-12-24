@@ -7,7 +7,7 @@ import { type Book, type Status, STATUSES } from "../shared/library";
 import { type Medium, type StatusWords, wordsFor } from "../shared/media";
 
 /** Each status in the order a reading goes, with setting it aside off the path. */
-export const statusStages = (words: StatusWords) =>
+const statusStages = (words: StatusWords) =>
   STATUSES.map(({ value }) => ({
     value,
     label: words[value],

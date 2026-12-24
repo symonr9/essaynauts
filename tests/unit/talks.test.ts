@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Book, BookPage } from "@/features/library/shared/library";
 import { factsFrom, kindName } from "@/features/library/shared/media";
 import { readPage } from "@/features/lookup/server/article-page";
-import { planet } from "@/server/db/schema";
+import { book, planet } from "@/server/db/schema";
 import { png } from "./support/images";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
 
@@ -68,6 +68,24 @@ describe("TALK-01 talks in the library", () => {
     await add({ title: "Unsaid" });
     const { books } = (await ok("GET", "/books?medium=talk&sort=title")) as BookPage;
     expect(books.map(({ medium, form }) => kindName(medium, form))).toEqual(["Sermon", "Talk"]);
+  });
+
+  it("TALK-04: lists one kind of talk, and passes over details that cannot be read", async () => {
+    await add({ facts: { kind: "sermon" } });
+    await add({ title: "Unsaid" });
+    const broken = await add({ title: "Broken" });
+    app.db.update(book).set({ facts: "{" }).where(eq(book.id, broken.id)).run();
+    await add({ title: "A game", medium: "game", facts: { form: "expansion" } });
+    const titles = async (query: string) => {
+      const { books, total } = (await ok("GET", `/books?${query}`)) as BookPage;
+      expect(total).toBe(books.length);
+      return books.map(({ title }) => title);
+    };
+    expect(await titles("medium=talk&form=sermon")).toEqual(["The Harbor Hour"]);
+    expect(await titles("medium=talk&form=podcast")).toEqual([]);
+    expect(await titles("medium=talk&form=")).toHaveLength(3);
+    // Only a talk has a kind.
+    expect(await titles("medium=game&form=sermon")).toEqual(["A game"]);
   });
 
   it("counts a new episode as no other listening, and a lecture heard again as one", async () => {
