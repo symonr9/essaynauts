@@ -1,3 +1,4 @@
+import { cleanTag, MAX_TAG } from "@/features/library/shared/library";
 import type { NoteKind } from "@/features/notes/shared/notes";
 import {
   applyFields,
@@ -10,6 +11,7 @@ import {
   readHeadingField,
   readOpen,
   unusedAddress,
+  MAX_NOTE_TAGS,
   type WorkRef,
 } from "./fields";
 
@@ -18,6 +20,8 @@ export const isReadable = (name: string) =>
   FILE_KINDS.some((extension) => name.toLowerCase().endsWith(extension));
 
 export interface ReadSettings {
+  /** Decide for each file from what it looks like. The others then only say what was found. */
+  auto: boolean;
   /** Every heading starts a Note. */
   headings: boolean;
   /** Each block of lines that start with `>` is a Quote. */
@@ -28,24 +32,46 @@ export interface ReadSettings {
   copied: boolean;
   /** The first line is the title of the work, and a line right below it names who made it. */
   titled: boolean;
+  /** A short line alone above a passage is a comment on it, when both are copied and split at empty lines. */
+  labels: boolean;
+  /** A heading below another one is a tag and not a part of the place, when empty lines start Notes. */
+  topics: boolean;
 }
+/** The usual way: headings start Notes, and only marked words are Quotes. */
 export const DEFAULT_SETTINGS: ReadSettings = {
+  auto: false,
   headings: true,
   quotes: true,
   blanks: false,
   copied: false,
   titled: false,
+  labels: false,
+  topics: false,
 };
-export const settingsOf = ({ headings, quotes, blanks, copied, titled }: ReadSettings): ReadSettings => ({
-  headings,
-  quotes,
-  blanks,
-  copied,
-  titled,
+/** Passages copied out of a work. */
+export const PASSAGES: ReadSettings = {
+  ...DEFAULT_SETTINGS,
+  blanks: true,
+  copied: true,
+  titled: true,
+  labels: true,
+  topics: true,
+};
+/** What the first import starts with. */
+export const START_SETTINGS: ReadSettings = { ...DEFAULT_SETTINGS, auto: true };
+export const settingsOf = (all: ReadSettings): ReadSettings => ({
+  auto: all.auto,
+  headings: all.headings,
+  quotes: all.quotes,
+  blanks: all.blanks,
+  copied: all.copied,
+  titled: all.titled,
+  labels: all.labels,
+  topics: all.topics,
 });
 /** A short name for a way of reading, to tell two of them apart. */
 export const settingsKey = (settings: ReadSettings) =>
-  Object.values(settingsOf(settings)).map(Number).join("");
+  settings.auto ? "auto" : Object.values(settingsOf(settings)).map(Number).join("");
 
 /** One Note as the file describes it. */
 export interface ReadNote {
@@ -69,6 +95,8 @@ export interface ReadNote {
 }
 
 export interface FileReading {
+  /** How it was read in the end. */
+  settings: ReadSettings;
   notes: ReadNote[];
   unknown: { name: string; value: string }[];
   emptyHeadings: string[];
@@ -156,6 +184,14 @@ interface Section {
   isNote: boolean;
 }
 
+/** A heading that a part stands under. One without words names a work, where places start anew. */
+interface Place {
+  level: number;
+  words: string;
+  /** It stands below another one, so it can be a tag. */
+  isTopic?: boolean;
+}
+
 /** `-Ada Example` below words that end with a quotation mark. */
 const CREDIT = /^\s*[-–—]\s*(["“']?\p{Lu}.*)$/u;
 const MAX_NAME = 200;
@@ -172,7 +208,7 @@ const MAX_LINES = 1_000_000;
  */
 export function readFile(
   source: string,
-  settings: ReadSettings = DEFAULT_SETTINGS,
+  asked: ReadSettings = DEFAULT_SETTINGS,
   most = Infinity,
 ): FileReading {
   // Notes apps use the last two for a line break inside a paragraph.
@@ -182,7 +218,8 @@ export function readFile(
     if (++count > MAX_LINES) throw new FileProblem("many");
   }
   const lines = text.split("\n");
-  const reading: FileReading = { notes: [], unknown: [], emptyHeadings: [], problems: [] };
+  const settings = asked.auto ? guessSettings(lines) : asked;
+  const reading: FileReading = { settings, notes: [], unknown: [], emptyHeadings: [], problems: [] };
   let context = EMPTY_CONTEXT;
   let pending = NOTHING;
   /** Fields under a heading end with that heading's part of the file. This is what to go back to. */
@@ -191,7 +228,7 @@ export function readFile(
   const lonely = new Set<string>();
   let section: Section = { heading: "", line: 0, blocks: [], isNote: false };
   /** The headings that this part stands under, outermost first. One without words names a work, where places start anew. */
-  const path: { level: number; words: string }[] = [];
+  const path: Place[] = [];
   /** Headings that some Note has as its place, so nothing about them is lost. */
   const named = new Set<string>();
   /** Chapters from fields that are too long to stand with a heading. */
@@ -229,6 +266,9 @@ export function readFile(
   };
   /** The part ends above the line that is read now. */
   const endSection = (isLast = false) => {
+    if (settings.labels && settings.blanks && settings.copied) {
+      section = { ...section, blocks: withLabels(section.blocks) };
+    }
     const { blocks, isNote } = section;
     let { heading } = section;
     const makesNote = blocks.length > 0 || isNote || (isLast && Boolean(pending.note || pending.url));
@@ -347,7 +387,7 @@ export function readFile(
       const field = readHeadingField(words);
       section = { heading: field ? "" : words, line: at, blocks: [], isNote: false };
       while (path.length && path.at(-1)!.level >= level) path.pop();
-      if (!field && words) path.push({ level, words });
+      if (!field && words) path.push({ level, words, isTopic: settings.topics && path.length > 0 });
       if (field?.id === "chapter") {
         path.push({ level, words: field.values.join(", ") });
       } else if (field?.id === "work") path.push({ level, words: "" });
@@ -463,6 +503,96 @@ function readTitle(
   return name && next < lines.length ? { name, author, next } : null;
 }
 
+/** Put short lines such as “To her” into the comment of the passage below them. */
+function withLabels(blocks: Block[]): Block[] {
+  const kept: Block[] = [];
+  /** Short lines that wait for a passage. More than two are a list. */
+  let labels: Block[] = [];
+  for (const block of blocks) {
+    if (isLabel(block)) {
+      labels.push(block);
+      continue;
+    }
+    if (labels.length && labels.length < 3 && block.isQuote && block.text.length >= LONG_PASSAGE) {
+      const note = join(...labels.map((label) => label.text), block.own.note);
+      kept.push({ ...block, from: labels[0]!.from, own: { ...block.own, note } });
+    } else {
+      for (const label of labels) kept.push(label);
+      kept.push(block);
+    }
+    labels = [];
+  }
+  for (const label of labels) kept.push(label);
+  return kept;
+}
+const LONG_PASSAGE = 80;
+/** A few words without the marks of a sentence, a list or speech. */
+const isLabel = ({ isQuote, text, context, own }: Block) =>
+  isQuote &&
+  !context.speaker &&
+  !own.note &&
+  !own.url &&
+  text.length <= 40 &&
+  /^\s*[\p{L}\p{N}][^\n"“”]*[\p{L}\p{N}):]$/u.test(text);
+
+/** A line that can be somebody's name: a few words, and nothing that ends a sentence. */
+const isName = (line: string) => {
+  const name = line.trim().replace(/^by\s+/i, "");
+  return name.length <= 80 && /^\p{L}[^:;!?]*[\p{L}\p{N}).]$/u.test(name) && !/\p{L}{3}\.$/u.test(name);
+};
+
+/**
+ * What a file most likely is. Only two shapes are told apart, because a wrong guess costs the reader more than a
+ * question: passages copied from a work, and everything else.
+ */
+function guessSettings(lines: string[]): ReadSettings {
+  let at = 0;
+  while (isBlank(lines[at])) at++;
+  // Somebody who writes fields or marks Quotes has said how to read the file.
+  if (at >= lines.length || readFenced(lines, at, false) || readOpen(lines, at)) return DEFAULT_SETTINGS;
+  const title = readTitle(lines, at, PASSAGES);
+  const isTitled =
+    title !== null && title.author !== "" && isName(title.author) && !/[.,;]$/.test(title.name);
+  let passages = 0;
+  let credits = 0;
+  let size = 0;
+  let isSaid = false;
+  for (let index = isTitled ? title.next : at; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (QUOTE.test(line) || codeMark(line)) return DEFAULT_SETTINGS;
+    if (isBlank(line) || headingOf(line, PASSAGES)) {
+      size = 0;
+      continue;
+    }
+    if (size === 0) isSaid = /^\s*["“]/.test(line);
+    else if (isSaid && readCredit(line, lines[index - 1]!)) credits++;
+    if (size < LONG_PASSAGE && size + line.length >= LONG_PASSAGE) passages++;
+    size += line.length;
+  }
+  if (!(isTitled && passages >= 2) && credits < 2) return DEFAULT_SETTINGS;
+  return { ...PASSAGES, titled: isTitled };
+}
+
+/**
+ * The paragraphs of a text. A line that a scan broke goes on in the next one, so a new paragraph needs an empty line, or
+ * the end of a sentence and a beginning after it.
+ */
+export function paragraphsOf(text: string): string[] {
+  const found: string[][] = [];
+  let above = "";
+  for (const line of text.split("\n")) {
+    if (line.trim()) {
+      const isNew =
+        !above.trim() ||
+        (/[.!?…]["”’')]*\s*$/.test(above.slice(-24)) && /^\s*["“‘'(…\p{Lu}\p{N}.]/u.test(line));
+      if (isNew) found.push([line]);
+      else found.at(-1)!.push(line);
+    }
+    above = line;
+  }
+  return found.map((lines) => lines.join("\n").trim());
+}
+
 /** Who said the words above, when those end with a quotation mark. “—Then stay, he said.” is talk and no name. */
 function readCredit(line: string, above: string): string | null {
   const name = CREDIT.exec(line)?.[1]?.trim();
@@ -476,27 +606,38 @@ function readCredit(line: string, above: string): string | null {
  */
 function inPlace(
   { heading, blocks }: Section,
-  path: { words: string }[],
+  path: Place[],
   named: Set<string>,
   unfit: Set<string>,
 ): Block[] | null {
-  const words = path.slice(path.findLastIndex((one) => !one.words) + 1).map((one) => one.words);
-  if (!words.length || !blocks.length) return null;
+  const all = path.slice(path.findLastIndex((one) => !one.words) + 1);
+  if (!all.length || !blocks.length) return null;
+  const isTag = ({ isTopic, words }: Place, index: number) =>
+    index > 0 && isTopic === true && cleanTag(words).length <= MAX_TAG;
+  const topics = all.filter(isTag).map((one) => cleanTag(one.words));
+  const words = all.filter((one, index) => !isTag(one, index)).map((one) => one.words);
   const placed: Block[] = [];
   const used = new Set<string>();
   for (const block of blocks) {
     const { chapter, isHeadingChapter } = block.context;
     const own = chapter && !isHeadingChapter && !words.includes(chapter) ? [chapter] : [];
     // Add up first, because joining a heading of many pages for each Note takes long.
-    const parts = [[...own, ...words], heading ? [heading] : []].find(
+    const parts = [[...own, ...words], heading ? [words.at(-1)!] : []].find(
       (some) => some.reduce((total, one) => total + one.length + 2, -2) <= MAX_NAME,
     );
     if (!parts) return null;
     if (own.length && parts.length === 1) unfit.add(chapter);
-    for (const one of parts) used.add(one);
-    placed.push(
-      parts.length ? { ...block, context: { ...block.context, chapter: parts.join(", ") } } : block,
-    );
+    for (const one of [...parts, ...(topics.length ? all.filter(isTag).map((some) => some.words) : [])]) {
+      used.add(one);
+    }
+    const tags = [...block.context.tags];
+    for (const topic of topics) {
+      if (tags.length < MAX_NOTE_TAGS && !tags.some((tag) => same(tag, topic))) tags.push(topic);
+    }
+    placed.push({
+      ...block,
+      context: { ...block.context, tags, ...(parts.length && { chapter: parts.join(", ") }) },
+    });
   }
   for (const one of used) named.add(one);
   return placed;

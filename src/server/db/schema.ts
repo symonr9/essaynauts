@@ -808,6 +808,12 @@ export const noteImport = sqliteTable(
     copied: integer("copied", { mode: "boolean" }).notNull().default(false),
     /** The first two lines are a title and who made it. */
     titled: integer("titled", { mode: "boolean" }).notNull().default(false),
+    /** A short line above a passage is a comment on it. */
+    labels: integer("labels", { mode: "boolean" }).notNull().default(false),
+    /** A heading below another one is a tag. */
+    topics: integer("topics", { mode: "boolean" }).notNull().default(false),
+    /** Each file is read by what it looks like. The settings above then say what was found. */
+    auto: integer("auto", { mode: "boolean" }).notNull().default(false),
     /** What "Undo last change" would reverse. */
     undo: text("undo"),
     /** The library changed under some matches while the import ran, so they need the reader again. */

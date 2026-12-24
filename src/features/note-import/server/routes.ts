@@ -24,6 +24,7 @@ import {
   isFilter,
   listAdded,
   listFiles,
+  listLooks,
   listPositions,
   listRows,
   listWorks,
@@ -73,6 +74,7 @@ export const noteImportRoutes = [
     editRow(app, params.id!, Number(params.position), input),
   ),
   route("GET /note-imports/:id/works", {}, ({ app, params }) => listWorks(app, params.id!)),
+  route("GET /note-imports/:id/looks", {}, ({ app, params }) => listLooks(app, params.id!)),
   route("POST /note-imports/:id/books/:book", { input: z.strictObject({}) }, ({ app, params }) =>
     nameBook(app, params.id!, params.book!),
   ),

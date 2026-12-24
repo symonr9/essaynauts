@@ -1,6 +1,6 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { and, asc, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { createHash, randomUUID } from "node:crypto";
+import { and, asc, eq, inArray, isNull, max, notExists, or, sql } from "drizzle-orm";
 import { insertBook } from "@/features/library/server/books";
 import { editionInput } from "@/features/library/shared/library";
 import { insertNote } from "@/features/notes/server/notes";
@@ -34,6 +34,7 @@ import {
   expiry,
   find,
   findOpen,
+  piecesOf,
   refOf,
   refreshStatuses,
   type Row,
@@ -194,15 +195,25 @@ const tagsOn = (tx: Db, noteId: string) =>
     )
     .digest("hex");
 
+/** What the file said is not kept once a Note is added. */
+const FORGOTTEN = { read: null, draft: null, original: null, before: null };
+const lastPosition = (tx: Db, batch: Batch) =>
+  tx
+    .select({ last: max(noteImportRow.position) })
+    .from(noteImportRow)
+    .where(eq(noteImportRow.batchId, batch.id))
+    .get()!.last ?? 0;
+
 function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, groups: Groups, parts: Row[]) {
   const draft = draftOf(row);
   const { kind, tags, chapter, page, speaker, url, date } = draft;
   const bookId = draft.work && bookFor(app, tx, works, groups, draft.work);
   const books = draft.also.map((id) => bookFor(app, tx, works, groups, id)).filter((id) => id !== null);
+  const [first, ...others] = piecesOf(draft);
   const input = noteInput.parse({
     id: row.id,
     kind,
-    ...composeWords(draft),
+    ...composeWords({ ...draft, text: first! }),
     bookId,
     chapter,
     page,
@@ -213,6 +224,15 @@ function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, groups:
     tags,
   });
   insertNote(app, tx, { ...input, id: row.id });
+  // Each other paragraph gets a row of its own, so the end of the import and its undo see all of them.
+  let position = others.length ? lastPosition(tx, batch) : 0;
+  for (const text of others) {
+    const id = randomUUID();
+    insertNote(app, tx, { ...input, id, text, commentary: "" });
+    tx.insert(noteImportRow)
+      .values({ ...row, id, position: ++position, status: "added", tags: tagsOn(tx, id), ...FORGOTTEN })
+      .run();
+  }
   // The Thoughts in this Quote's comment came in with it.
   for (const { exact, words, place } of [row, ...parts]) {
     const mark = { words, place, batchId: batch.id, noteId: row.id, createdAt: app.timestamp() };
@@ -227,7 +247,7 @@ function addNote(app: App, tx: Db, batch: Batch, row: Row, works: Works, groups:
       .run();
   }
   tx.update(noteImportRow)
-    .set({ status: "added", tags: tagsOn(tx, row.id), read: null, draft: null, original: null, before: null })
+    .set({ status: "added", tags: tagsOn(tx, row.id), ...FORGOTTEN })
     .where(eq(noteImportRow.id, row.id))
     .run();
 }

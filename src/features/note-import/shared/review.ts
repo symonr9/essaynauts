@@ -94,6 +94,9 @@ export const changeInput = z.strictObject({
       remove: z.array(tag).max(MAX_NOTE_TAGS).default([]),
     }),
     z.strictObject({ set: z.literal("place"), chapter: short.optional(), page: short.optional() }),
+    z.strictObject({ set: z.literal("speaker"), to: short }),
+    /** Make a Quote of each paragraph, or keep them as one. */
+    z.strictObject({ set: z.literal("split"), to: z.boolean() }),
     z.strictObject({ set: z.literal("out"), to: z.boolean() }),
     z.strictObject({ set: z.literal("comment") }),
     z.strictObject({ set: z.literal("join") }),
@@ -136,6 +139,9 @@ export const settingsInput = z.strictObject({
   blanks: z.boolean().default(false),
   copied: z.boolean().default(false),
   titled: z.boolean().default(false),
+  labels: z.boolean().default(false),
+  topics: z.boolean().default(false),
+  auto: z.boolean().default(false),
   /** The reader agreed to lose their changes to Notes that would be split or joined. */
   reset: z.boolean().default(false),
 });
@@ -178,11 +184,17 @@ export interface Review {
   blanks: boolean;
   copied: boolean;
   titled: boolean;
+  labels: boolean;
+  topics: boolean;
+  /** Each file was read by what it looks like, and the settings say what was found. */
+  auto: boolean;
   /** Some Notes are long and hold empty lines, so the reader may want to split there. */
   passages: boolean;
   /** Names the change that can be undone. */
   undo: string | null;
   counts: Record<Filter, number>;
+  /** How many Notes more than "ready" says, because some are divided into their paragraphs. */
+  extra: number;
   /** Notes left out because they look like newer versions of ones that are here. */
   newer: number;
   added: number;
@@ -222,6 +234,8 @@ export interface RowView {
   work: { id: string; label: string; state: "matched" | "title" | "new" | "ask" } | null;
   place: string;
   speaker: string;
+  /** How many Notes it becomes. More than one when each paragraph is a Quote. */
+  makes: number;
   tags: string[];
   edited: boolean;
   /** Why it needs a choice, or why it starts left out. */
@@ -232,6 +246,20 @@ export interface RowView {
   earlier: { id: string; title: string } | null;
   group: string;
 }
+
+/** What the app cannot tell from the text. Each has an answer already, which the reader can change. */
+export interface Looks {
+  /** Long Quotes of several paragraphs. */
+  paragraphs: { position: number; starts: string[]; count: number; split: boolean }[];
+  /** How many more there are than the list shows. */
+  more: number;
+  /** Quotes below a heading that names a person. `said` is null when they differ. */
+  speakers: { chapter: string; name: string; author: string; rows: number[]; said: string | null }[];
+}
+/** The person that a heading such as “from Ada Example” names. */
+export const personIn = (chapter: string): string | null => PERSON.exec(chapter)?.[1] ?? null;
+const PERSON =
+  /(?:^|[\s,])(?:from|by)\s+(\p{Lu}[\p{L}.'’-]*(?:\s+(?:von|van|der|den|de|del|della|di|da|la|le|bin|ibn|of|the|\p{Lu}[\p{L}.'’-]*)){0,5}\s+\p{Lu}[\p{L}.'’-]*)$/u;
 
 export interface RowPage {
   total: number;

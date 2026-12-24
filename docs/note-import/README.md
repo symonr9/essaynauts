@@ -2,7 +2,7 @@
 
 A reader with years of notes in iPhone Notes, Google Docs or a folder of text files should be able to bring them in together, with each one attached to the right book. The maintainer asked for this on 2026-12-23, including frontmatter and headings that map to books and other fields. [Stage 1](#build-stages) is built. So are [passages](#passages) and [clean-up](#clean-up), which came from two scanned notes the maintainer shared on 2026-12-24. Word files, ZIPs, essays, matching unknown fields and splitting a Note by hand are still proposed.
 
-[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-17](../test-suites/02-library-and-imports.md#note-files) are the cases.
+[Decision 0071](../decisions/0071-note-files.md) gives the reasons and the threat model. [NF-01 to NF-19](../test-suites/02-library-and-imports.md#note-files) are the cases.
 
 ## An example
 
@@ -121,15 +121,26 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 
 ### Passages
 
-The maintainer scans book pages with a phone, pastes the text into a note and leaves a blank line between passages. Three settings on the review page read such a note. All are off until the reader chooses them, and the next import starts with the same choices. If they would make too many Notes, the files are read the usual way.
+The maintainer scans book pages with a phone, pastes the text into a note and leaves a blank line between passages. The app recognizes such a note, and settings on the review page change how it is read.
+
+**Decide from what each file looks like** is on for the first import. It tells only two shapes apart. A file is read as passages when it starts with a title and a name and has two or more passages, or when two or more quoted paragraphs have a name below them. Every other file is read the usual way. So is a file with fields, `>` Quotes or code, because its writer has said how to read it. A passage here has at least 80 characters. The settings show what was found. Changing one turns the automatic choice off, and the next import starts with the same choices.
 
 | Setting | Effect |
 | --- | --- |
 | **The first line is a title** | The first line names the work, and a line right below it names who made it. The title can be a heading, but not a part such as “Chapter 1”. This holds only when nothing else stands in that paragraph and the file has no fields. |
 | **Each blank line starts a Note** | Each paragraph is a Note. A heading becomes the chapter of every Note below it, with the headings above it, as in “storms, Boats”. `#1 Rest` counts as a heading too. |
 | **The text is copied from the source** | Each Note is a Quote unless a `type` field says otherwise. A line such as `-Ada Example` below words in quotation marks names the speaker of that paragraph. The list shows who is named. |
+| **A short line above a passage is a comment on it** | “To her” alone above a long Quote becomes its comment. A short line has up to 40 characters and no mark that ends a sentence. Three or more in a row are a list, and stay. |
+| **A heading below another one is a tag** | `# Letters` stays the chapter and `## regret` below it becomes a tag. “Chapter 3” stays a place. Without this, both are the chapter. |
 
 Headings that are longer than 200 characters together do not fit a chapter, so only the nearest one is used. If that alone is too long, it stays in its first Note. If some Notes are longer than 1,500 characters and hold blank lines, the review page points to these settings.
+
+### Worth a look
+
+Some things the text does not tell. The review page names an answer for each, and the reader can change it.
+
+- **Whose words are these?** Quotes below a heading such as “from Ada Example” may be that person’s words. They count as the author’s until the reader says otherwise.
+- **Long Quotes with several paragraphs** stay one Quote. The reader can make a Quote of each paragraph instead, for one Quote here or for many through the bulk actions. The page asks about Quotes of 1,000 characters or more. The first Quote keeps the comment, and all of them keep the work, place, speaker and tags. [Search](../decisions/0065-library-search.md) reads a long Quote in parts either way.
 
 ### Order of the rules
 
@@ -213,7 +224,7 @@ Each stage is one pull request. Write its failing cases first.
 | --- | --- | --- |
 | 1. Files with fields | Markdown and text files, frontmatter, the import folder, Notes split by heading, `>` Quotes, pasted text, matching to works, import, repeat protection and undo. The review page with single and bulk changes, except splitting and joining. Instructions for pasted text and Markdown. | NF-01 to NF-07, NF-13 to NF-15 |
 | 2. Your own patterns | Plain headings as works or chapters, unknown fields and remembered choices. Splitting on the review page. | NF-08, NF-09, NF-13 |
-| Passages, built after stage 1 | Notes split at blank lines, a title and author on the first lines, copied text as Quotes, joining and clean-up | NF-13, NF-16, NF-17 |
+| Passages, built after stage 1 | Notes split at blank lines, a title and author on the first lines, copied text as Quotes, joining and clean-up | NF-13, NF-16 to NF-19 |
 | 3. Word and ZIP | Google Docs in bulk, with its instructions | NF-10, NF-11, NF-14 |
 | 4. Essays | `type: essay`, and choosing **Essay** on the review page. Essays arrive as drafts. | NF-12 |
 

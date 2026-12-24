@@ -54,6 +54,7 @@ const SHIPPED: Record<string, string> = {
   "0016_articles.sql": "e2162edab7d04830",
   "0017_note_import.sql": "b6b8135f121f9c4d",
   "0018_note_passages.sql": "90bf0a067bdfcf33",
+  "0019_note_reading.sql": "25a2ba6ba35314ea",
 };
 
 describe("LOCAL-02 migrations", () => {

@@ -135,6 +135,8 @@ Planned. No check exists yet.
 | NF-15 | Jest with a temporary folder and a recorded launch. | Compare the exact program and folder started, the listed files and every file's bytes before and after. |
 | NF-16 | Table-driven Jest on the reader, then the real routes. Playwright for the settings and joining. | Compare each Note’s kind, words, chapter and speaker. Import twice and compare the counts. |
 | NF-17 | Jest with the real word list, and with text made to be slow. Playwright for the dialog. | Compare the words before, after and after undo. Assert that ordinary text gets no repairs. |
+| NF-18 | Table-driven Jest on the reader, with files of both shapes. Playwright for the settings. | Compare the settings that were found and the Notes. Assert that other files read exactly as before. |
+| NF-19 | Jest on the real routes. Playwright for the questions. | Compare the text of each Quote, the counts, and the Notes after an undo and a second import. |
 
 ## Writing sidebar and word tools
 

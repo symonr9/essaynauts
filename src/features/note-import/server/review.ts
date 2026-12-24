@@ -13,7 +13,15 @@ import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import type { WorkRef } from "../shared/fields";
 import { cleanUp, type Repair, repairKey } from "../shared/clean-up";
-import { DEFAULT_SETTINGS, type ReadSettings, settingsKey, settingsOf } from "../shared/read";
+import {
+  DEFAULT_SETTINGS,
+  paragraphsOf,
+  PASSAGES,
+  type ReadSettings,
+  settingsKey,
+  settingsOf,
+  START_SETTINGS,
+} from "../shared/read";
 import {
   type AddedNote,
   type answerInput,
@@ -29,9 +37,11 @@ import {
   FILTERS,
   type Group,
   LIMITS,
+  type Looks,
   MAX_REPAIRS,
   MAX_WORDS,
   type Outcome,
+  personIn,
   type Review,
   type RowDetail,
   type RowPage,
@@ -47,6 +57,7 @@ import {
   Marks,
   type NewRow,
   openFile,
+  shownSettings,
   readAll,
   shorten,
   type SourceFile,
@@ -59,7 +70,11 @@ export type Batch = typeof noteImport.$inferSelect;
 export type Row = typeof noteImportRow.$inferSelect;
 type Work = typeof noteImportWork.$inferSelect;
 /** A Thought that became the comment of a Quote remembers which one, to go back when the Quote starts over. */
-type Stored = Draft & { joined?: { to: number; out: boolean } };
+type Stored = Draft & {
+  joined?: { to: number; out: boolean };
+  /** Make a Quote of each paragraph. */
+  split?: true;
+};
 
 const KEEP_MS = 7 * 24 * 60 * 60_000;
 const PAGE_SIZE = 50;
@@ -191,6 +206,34 @@ const countNewer = (db: Db, batchId: string) =>
     )
     .get()!.total;
 
+/** A draft that stays one Note. */
+function wholeOf(draft: Stored): Stored {
+  const whole = { ...draft };
+  delete whole.split;
+  return whole;
+}
+/** The texts of the Notes that one row becomes. */
+export const piecesOf = ({ split, kind, text }: Stored): string[] => {
+  const pieces = split && kind === "quote" ? paragraphsOf(text) : [];
+  return pieces.length > 1 && pieces.length <= MAX_PIECES ? pieces : [text];
+};
+/** They are all added together, so more would hold up other saves. */
+const MAX_PIECES = 200;
+
+const countExtra = (db: Db, batchId: string) =>
+  db
+    .select()
+    .from(noteImportRow)
+    .where(
+      and(
+        eq(noteImportRow.batchId, batchId),
+        eq(noteImportRow.status, "ready"),
+        sql`json_extract(${noteImportRow.draft}, '$.split') = 1`,
+      ),
+    )
+    .all()
+    .reduce((total, row) => total + piecesOf(draftOf(row)).length - 1, 0);
+
 /** Whether some Note is long and holds empty lines, so it is likely to be many. */
 const hasPassages = (db: Db, batchId: string) =>
   db
@@ -233,6 +276,7 @@ export function summarize(db: Db, batch: Batch): Review {
     passages: !batch.blanks && batch.state === "preview" && hasPassages(db, batch.id),
     undo: batch.undo,
     counts: { ready, choice, out, already },
+    extra: countExtra(db, batch.id),
     newer: countNewer(db, batch.id),
     added,
     files: files.total,
@@ -418,6 +462,9 @@ const appliedFiles = (app: App, db: Db) =>
       blanks: noteImport.blanks,
       copied: noteImport.copied,
       titled: noteImport.titled,
+      labels: noteImport.labels,
+      topics: noteImport.topics,
+      auto: noteImport.auto,
     })
     .from(noteImportFile)
     .innerJoin(noteImport, eq(noteImport.id, noteImportFile.batchId))
@@ -440,7 +487,7 @@ export const importedDigests = (app: App, db: Db) =>
 export function lastSettings(app: App, db: Db, digests: string[]): ReadSettings {
   const wanted = new Set(digests);
   const files = appliedFiles(app, db).all();
-  return settingsOf(files.find(({ digest }) => wanted.has(digest)) ?? files[0] ?? DEFAULT_SETTINGS);
+  return settingsOf(files.find(({ digest }) => wanted.has(digest)) ?? files[0] ?? START_SETTINGS);
 }
 
 /** What tells that a file was imported before and is read another way now. */
@@ -449,8 +496,11 @@ function earlierOf(app: App, db: Db, settings: ReadSettings): Earlier {
   const digests = new Set<string>();
   for (const file of appliedFiles(app, db).all()) {
     const way = settingsOf(file);
+    // A file can look like something else since it grew, so both shapes count.
+    for (const one of way.auto ? [DEFAULT_SETTINGS, PASSAGES] : [way]) {
+      if (ways.size < MAX_WAYS && settingsKey(one) !== settingsKey(settings)) ways.set(settingsKey(one), one);
+    }
     if (settingsKey(way) === settingsKey(settings)) continue;
-    if (ways.size < MAX_WAYS) ways.set(settingsKey(way), way);
     if (file.state === "applied" && !file.unfinished) digests.add(file.digest);
   }
   return { digests, ways: [...ways.values()] };
@@ -502,7 +552,7 @@ export async function startImport(app: App, sources: SourceFile[], replace: bool
       ownerId: app.ownerId,
       state: "preview",
       generation: 1,
-      ...settings,
+      ...shownSettings(settings, results),
       undo: null,
       recheck: false,
       outcome: null,
@@ -604,6 +654,8 @@ const LABEL: Record<Change["set"], string> = {
   kind: "the kind of",
   tags: "the tags of",
   place: "the place of",
+  speaker: "the speaker of",
+  split: "the paragraphs of",
   out: "what is left out for",
   comment: "comments made from",
   join: "joining",
@@ -732,6 +784,18 @@ function changeOne(
       return {
         draft: { ...draft, chapter: change.chapter ?? draft.chapter, page: change.page ?? draft.page },
       };
+    case "speaker":
+      if (draft.kind !== "quote" && draft.kind !== "link")
+        return { refuse: "Only a Quote or a Link has a speaker." };
+      return { draft: { ...draft, speaker: change.to } };
+    case "split": {
+      if (!change.to) return { draft: wholeOf(draft) };
+      if (draft.kind !== "quote") return { refuse: "Only a Quote can be divided into its paragraphs." };
+      const { length } = paragraphsOf(draft.text);
+      if (length < 2) return { refuse: "It has only one paragraph." };
+      if (length > MAX_PIECES) return { refuse: `It has more than ${MAX_PIECES} paragraphs.` };
+      return { draft: { ...draft, split: true } };
+    }
     case "out":
       return { draft, extra: { out: change.to, edited: row.edited } };
     case "reset":
@@ -983,7 +1047,9 @@ export async function editRow(
     const problem = problemOf(input.draft);
     if (problem) throw new AppError("invalid_input", 400, problem);
     beginChange(tx, batch);
-    save(tx, [{ row, draft: input.draft, out: row.out, edited: true, before: beforeOf(row) }], works);
+    const { split } = draftOf(row);
+    const draft: Stored = { ...input.draft, ...(split && { split }) };
+    save(tx, [{ row, draft, out: row.out, edited: true, before: beforeOf(row) }], works);
     return finishChange(app, tx, batch, `your changes to “${titleOf(row)}”`);
   });
 }
@@ -1180,7 +1246,7 @@ export async function changeSettings(
         .where(and(eq(noteImportFile.batchId, id), eq(noteImportFile.position, position)))
         .run();
     });
-    return finishChange(app, tx, batch, null, settings);
+    return finishChange(app, tx, batch, null, shownSettings(settings, results));
   });
 }
 
@@ -1202,6 +1268,63 @@ function present(work: Work, index: WorkIndex, notes: number): WorkView {
       .filter((one) => one !== null),
     notes,
   };
+}
+
+const MOST_LOOKS = 100;
+/** Shorter ones are seldom worth a question. The reader can still divide them. */
+const LONG_QUOTE = 1000;
+
+/** Quotes of several paragraphs, and Quotes that may be the words of a person their heading names. */
+export function listLooks(app: App, id: string): Looks {
+  const batch = find(app, app.db, id);
+  const works = worksOf(app.db, id);
+  const index = new WorkIndex(app, app.db);
+  const looks: Looks = { paragraphs: [], more: 0, speakers: [] };
+  const speakers = new Map<string, Looks["speakers"][number]>();
+  for (const row of app.db
+    .select()
+    .from(noteImportRow)
+    .where(
+      and(
+        inBatch(batch),
+        eq(noteImportRow.kind, "quote"),
+        inArray(noteImportRow.status, ["ready", "choice"]),
+      ),
+    )
+    .orderBy(asc(noteImportRow.position))
+    .all()) {
+    const draft = draftOf(row);
+    const parts = draft.text.length < LONG_QUOTE ? [] : paragraphsOf(draft.text);
+    if (parts.length > 1 && parts.length <= MAX_PIECES) {
+      if (looks.paragraphs.length === MOST_LOOKS) looks.more++;
+      else {
+        const starts = parts.slice(0, 20).map((part) => shorten(part));
+        looks.paragraphs.push({
+          position: row.position,
+          starts,
+          count: parts.length,
+          split: draft.split === true,
+        });
+      }
+    }
+    const name = personIn(draft.chapter);
+    // Somebody else that the file names is no question.
+    if (!name || (draft.speaker && draft.speaker !== name)) continue;
+    const work = draft.work ? works.get(draft.work) : undefined;
+    const author =
+      (work?.bookId && index.books.get(work.bookId)?.author) || (work ? titleFor(refOf(work)).author : "");
+    if (author.toLowerCase() === name.toLowerCase()) continue;
+    const key = JSON.stringify([draft.chapter, author]);
+    const known = speakers.get(key);
+    if (!known) {
+      if (speakers.size === MOST_LOOKS) continue;
+      speakers.set(key, { chapter: draft.chapter, name, author, rows: [row.position], said: draft.speaker });
+    } else {
+      known.rows.push(row.position);
+      if (known.said !== draft.speaker) known.said = null;
+    }
+  }
+  return { ...looks, speakers: [...speakers.values()] };
 }
 
 const MOST_WORKS = 300;
@@ -1350,6 +1473,7 @@ function viewRow(row: Row, file: string, group: string, names: Names, titles: Ma
     also: draft.also.flatMap((id) => names.view(id)?.label ?? []),
     place: describePlace(draft.chapter, draft.page, work?.medium ?? "book"),
     speaker: draft.speaker,
+    makes: piecesOf(draft).length,
     tags: draft.tags,
     edited: row.edited,
     unused: unusedIn(draft),
@@ -1432,7 +1556,7 @@ export function getRow(app: App, id: string, position: number, query: RowQuery):
   const names = new Names(app, id);
   const { rows, files } = lightRows(app, batch, query, names);
   const at = rows.findIndex((one) => one.position === position);
-  const draft = draftOf(row);
+  const draft = wholeOf(draftOf(row));
   return {
     ...viewRow(row, files.get(row.file)!, "", names, titlesOf(app, row.earlierId ? [row.earlierId] : [])),
     draft,

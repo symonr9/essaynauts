@@ -28,6 +28,7 @@ import {
 } from "../shared/review";
 import { BulkBar, kindIcon } from "./bulk-bar";
 import { NoteEditor } from "./note-editor";
+import { Looks } from "./looks";
 import { Questions } from "./questions";
 import { type Actions, unsavedIn, useReview } from "./use-review";
 
@@ -219,6 +220,7 @@ function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: Preview
         </Message>
       )}
       <Questions actions={actions} />
+      <Looks actions={actions} />
       <HowRead actions={actions} />
       <Tabs
         label="Notes in this import"
@@ -334,7 +336,7 @@ function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: Preview
                 else start();
               }}
             >
-              Import {countNotes(counts.ready)}
+              Import {countNotes(counts.ready + review.extra)}
             </Button>
           </span>
         </div>
@@ -342,7 +344,7 @@ function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: Preview
       <Confirm
         title={`${countNotes(counts.choice)} still ${counts.choice === 1 ? "needs" : "need"} a choice`}
         open={asking === "import"}
-        action={`Import ${countNotes(counts.ready)}`}
+        action={`Import ${countNotes(counts.ready + review.extra)}`}
         tone="primary"
         cancel="Go back"
         onClose={() => setAsking(null)}
@@ -429,7 +431,7 @@ function Applying({ actions }: { actions: Actions }) {
       isGone = true;
     };
   }, [paused, state, id, generation]);
-  const total = review.added + review.counts.ready;
+  const total = review.added + review.counts.ready + review.extra;
   const [asking, setAsking] = useState(false);
   const tenths = Math.floor((review.added / Math.max(total, 1)) * 10);
   return (
@@ -469,7 +471,7 @@ function Applying({ actions }: { actions: Actions }) {
 }
 
 /** How the files were read, with what could not be used. */
-const SETTINGS: { value: keyof ReadSettings; label: string; hint?: string }[] = [
+const SETTINGS: { value: Exclude<keyof ReadSettings, "auto">; label: string; hint?: string }[] = [
   {
     value: "titled",
     label: "The first line is a title",
@@ -484,6 +486,16 @@ const SETTINGS: { value: keyof ReadSettings; label: string; hint?: string }[] = 
     value: "copied",
     label: "The text is copied from the source",
     hint: "Each Note is a Quote. A line such as “-Jane Austen” below quoted words names the speaker.",
+  },
+  {
+    value: "labels",
+    label: "A short line above a passage is a comment on it",
+    hint: "This needs both choices above.",
+  },
+  {
+    value: "topics",
+    label: "A heading below another one is a tag",
+    hint: "Without it, both are the chapter. This needs Notes that start at blank lines.",
   },
   { value: "headings", label: "Each heading starts a Note" },
   { value: "quotes", label: "Lines that start with > are Quotes" },
@@ -501,7 +513,7 @@ function HowRead({ actions }: { actions: Actions }) {
     first.current = now;
   }, [now, reload]);
   // Stays open after the first choice, because the others often go with it.
-  const [opens] = useState(review.passages);
+  const [opens] = useState(review.passages || (review.auto && review.blanks));
   const files = resource.data?.files ?? [];
   const unreadable = files.filter(({ problem }) => problem);
   const unsaved = unsavedIn(review).length;
@@ -521,7 +533,9 @@ function HowRead({ actions }: { actions: Actions }) {
     <>
       <details className="import-read" open={review.unreadable > 0 || opens || undefined}>
         <summary>
-          How this was read
+          {review.auto && review.blanks
+            ? "Read as passages copied from a work. Change how"
+            : "How this was read"}
           {unreadable.length > 0 && (
             <span className="badge">
               {unreadable.length} {unreadable.length === 1 ? "file" : "files"} not read
@@ -537,12 +551,25 @@ function HowRead({ actions }: { actions: Actions }) {
           )}
           <fieldset className="stack-tight">
             <legend>Read it this way</legend>
+            <label className="import-option">
+              <input
+                type="checkbox"
+                checked={review.auto}
+                onChange={(event) => void change({ auto: event.target.checked })}
+              />
+              <span>
+                Decide from what each file looks like
+                <span className="small quiet import-hint">
+                  The choices below show what was found. Change one to decide yourself.
+                </span>
+              </span>
+            </label>
             {SETTINGS.map(({ value, label, hint }) => (
               <label key={value} className="import-option">
                 <input
                   type="checkbox"
                   checked={review[value]}
-                  onChange={(event) => void change({ [value]: event.target.checked })}
+                  onChange={(event) => void change({ auto: false, [value]: event.target.checked })}
                 />
                 <span>
                   {label}
@@ -721,8 +748,22 @@ interface RowProps {
 }
 
 function Row({ row, isOn, onToggle, onOpen }: RowProps) {
-  const { position, kind, text, url, work, place, speaker, tags, also, commentary, reason, earlier, unused } =
-    row;
+  const {
+    position,
+    kind,
+    text,
+    url,
+    work,
+    place,
+    speaker,
+    makes,
+    tags,
+    also,
+    commentary,
+    reason,
+    earlier,
+    unused,
+  } = row;
   const words = text || url || "No words";
   const name = words.slice(0, 80);
   return (
@@ -758,6 +799,7 @@ function Row({ row, isOn, onToggle, onOpen }: RowProps) {
             {earlier && <Link href={`/notes/${earlier.id}`}>Open the earlier one: {earlier.title}</Link>}
           </p>
         )}
+        {makes > 1 && <p className="small quiet">Becomes {makes} Quotes, one for each paragraph.</p>}
         {unused.length > 0 && (
           <p className="small quiet">{unused.join(" and ")} will not be kept with this kind of Note.</p>
         )}

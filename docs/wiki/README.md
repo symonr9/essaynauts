@@ -20,7 +20,7 @@ They are skipped, even if you have since edited or deleted the Notes. [Import no
 
 ## Can I import passages I scanned with my phone?
 
-Yes. Put the title and author on the first two lines and a blank line between passages. On the review page, choose how to read the text, and mend scanning mistakes if you like. [Clean-up](../note-import/README.md#clean-up) uses fixed rules, shows each repair first and makes only the ones you keep. It leaves many mistakes to you, because guessing could change an author’s words. NF-16 and NF-17 cover this.
+Yes. Put the title and author on the first two lines and a blank line between passages. The review page shows how the text was read. You can change that, say who is speaking, divide long Quotes and mend scanning mistakes. [Clean-up](../note-import/README.md#clean-up) uses fixed rules, shows each repair first and makes only the ones you keep. It leaves many mistakes to you, because guessing could change an author’s words. NF-16 to NF-19 cover this.
 
 ## Does looking up a word send my draft anywhere?
 

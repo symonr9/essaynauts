@@ -1013,7 +1013,8 @@ describe("NF-16 notes with blank lines between passages", () => {
 
   it("offers the split, reads the file that way and does so again next time", async () => {
     const { run, ids } = await setup(EMMA);
-    expect(await run.start(["a.txt", `${BOOK}\n${"More words. ".repeat(200)}`])).toMatchObject({
+    await run.start(["a.txt", `${BOOK}\n${"More words. ".repeat(200)}`]);
+    expect(await run.settings({ headings: true, quotes: true })).toMatchObject({
       passages: true,
       blanks: false,
       counts: { ready: 2 },
@@ -1181,5 +1182,98 @@ describe("NF-16 notes with blank lines between passages", () => {
     ).toBe("nothing_to_clean");
     await run.undo();
     expect((await run.rows()).rows[0].text).toContain("24");
+  });
+});
+
+describe("NF-18 NF-19 reading by the look of a file, and what is left to the reader", () => {
+  const wide = (index: number) => `${long(index)} `.repeat(5).trim();
+  const MORE = [3, 4, 5].map(wide).join("\n");
+  const BOOK = `Emma\njane austen\n\n${long(1)}\n\n# from Mara Example\n\n${long(2)}\n\n${MORE}\n`;
+  const PLAIN = { auto: false, headings: true, quotes: true };
+
+  it("decides for each file, shows what it chose and lets the reader choose instead", async () => {
+    const { run } = await setup(EMMA);
+    await run.start(["a.txt", BOOK], ["b.txt", `${long(6)}\n\n${long(7)}`]);
+    expect(run.review).toMatchObject({
+      auto: true,
+      blanks: true,
+      copied: true,
+      titled: true,
+      counts: { ready: 4 },
+    });
+    expect((await run.rows()).rows.map(({ kind }: { kind: string }) => kind)).toEqual([
+      "quote",
+      "quote",
+      "quote",
+      "thought",
+    ]);
+    expect(await run.settings(PLAIN)).toMatchObject({ auto: false, blanks: false });
+    expect(await run.settings({ ...PLAIN, auto: true })).toMatchObject({ auto: true, blanks: true });
+  });
+
+  it("does not offer a file again after it grew into another shape", async () => {
+    const { run } = await setup();
+    await run.start(["a.txt", `${long(1)}\n\n${long(2)}`]);
+    await run.apply();
+    await run.start(["a.txt", `Emma\nJane Austen\n\n${long(1)}\n\n${long(2)}\n\n${long(3)}`]);
+    expect(run.review.counts).toMatchObject({ ready: 0, choice: 0 });
+  });
+
+  it("makes one Quote of each paragraph only where the reader asks", async () => {
+    const { run, browse, notes } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    const looks = async () => (await browse("GET", `/note-imports/${run.review.id}/looks`)).body;
+    expect((await looks()).paragraphs).toEqual([
+      {
+        position: 2,
+        starts: [3, 4, 5].map((n) => expect.stringContaining(`number ${n}`)),
+        count: 3,
+        split: false,
+      },
+    ]);
+    expect((await run.tryChange([0], { set: "split", to: true })).body.error.message).toContain(
+      "one paragraph",
+    );
+    await run.change([2], { set: "split", to: true });
+    expect(run.review).toMatchObject({ extra: 2, counts: { ready: 3 } });
+    expect((await run.rows()).rows[2]).toMatchObject({ makes: 3 });
+    const { draft } = await run.row(2);
+    await run.edit(2, { ...draft, commentary: "Mine", tags: ["t"] });
+    expect((await looks()).paragraphs[0].split).toBe(true);
+    const done = await run.apply();
+    expect(done.outcome).toMatchObject({ added: 5 });
+    const added = (await browse("GET", `/note-imports/${run.review.id}/added`)).body;
+    expect(added.total).toBe(5);
+    const all = await notes();
+    expect(all.map(({ text }: { text: string }) => text).sort()).toEqual([
+      long(1),
+      long(2),
+      ...[3, 4, 5].map(wide),
+    ]);
+    await run.start(["a.txt", BOOK]);
+    expect(run.review.counts).toMatchObject({ ready: 0, already: 3 });
+    await run.end();
+  });
+
+  it("moves every Quote of a divided one to Trash when the import is undone", async () => {
+    const { run, notes } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    await run.change([2], { set: "split", to: true });
+    await run.apply();
+    expect((await run.trash()).outcome).toMatchObject({ trashed: 5, kept: 0 });
+    expect(await notes()).toHaveLength(0);
+    expect(await run.start(["a.txt", BOOK])).toMatchObject({ counts: { ready: 3 } });
+  });
+
+  it("asks whose words stand below a person's name", async () => {
+    const { run, browse } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    const looks = async () => (await browse("GET", `/note-imports/${run.review.id}/looks`)).body.speakers;
+    const one = { chapter: "from Mara Example", name: "Mara Example", author: "Jane Austen", rows: [1, 2] };
+    expect(await looks()).toEqual([{ ...one, said: "" }]);
+    await run.change([1, 2], { set: "speaker", to: "Mara Example" });
+    expect(await looks()).toEqual([{ ...one, said: "Mara Example" }]);
+    await run.change([1], { set: "speaker", to: "" });
+    expect(await looks()).toEqual([{ ...one, said: null }]);
   });
 });

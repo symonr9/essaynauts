@@ -9,11 +9,13 @@ import type { App } from "@/server/platform/app";
 import type { WorkRef } from "../shared/fields";
 import {
   decodeText,
+  DEFAULT_SETTINGS,
   FileProblem,
   type FileReading,
   readFile,
   type ReadNote,
   type ReadSettings,
+  settingsKey,
   type Unreadable,
 } from "../shared/read";
 import { type Draft, LIMITS } from "../shared/review";
@@ -181,6 +183,8 @@ export interface NewRow extends Prints {
 export interface FileResult {
   problem: Unreadable | null;
   remarks: Pick<FileReading, "unknown" | "emptyHeadings" | "problems"> | null;
+  /** How it was read, when it could be. */
+  settings: ReadSettings | null;
 }
 
 export interface Earlier {
@@ -191,12 +195,19 @@ export interface Earlier {
  * Which Notes of a file came in before, when it was read another way. They are split differently now, so they do not look
  * like the ones that are here.
  */
-function readOtherwise(file: StoredFile, prints: Prints[], marks: Marks, { digests, ways }: Earlier) {
+function readOtherwise(
+  file: StoredFile,
+  settings: ReadSettings,
+  prints: Prints[],
+  marks: Marks,
+  { digests, ways }: Earlier,
+) {
   if (digests.has(file.digest)) return () => true;
   /** The lines of Notes that are here already. */
   const lines = new Set<number>();
   if (!prints.every(marks.has)) {
     for (const way of ways) {
+      if (settingsKey(way) === settingsKey(settings)) continue;
       const { reading } = readStored(file, way);
       if (!reading) continue;
       printsOf(file, reading.notes).forEach((print, at) => {
@@ -208,6 +219,17 @@ function readOtherwise(file: StoredFile, prints: Prints[], marks: Marks, { diges
   return (read: ReadNote) => lines.size > 0 && linesOf(read).some((line) => lines.has(line));
 }
 const linesOf = ({ line, original }: ReadNote) => original.split("\n").map((_, index) => line + index);
+
+/** What a review shows as its settings. When each file was read by its look, that is what was found in some of them. */
+export function shownSettings(settings: ReadSettings, results: FileResult[]): ReadSettings {
+  if (!settings.auto) return settings;
+  const shown = { ...DEFAULT_SETTINGS, auto: true };
+  for (const { settings: found } of results) {
+    if (!found) continue;
+    for (const key of ["blanks", "copied", "titled", "labels", "topics"] as const) shown[key] ||= found[key];
+  }
+  return shown;
+}
 
 /** Read every file into rows. `workId` names a work in this import, and makes one when it is new. */
 export function readAll(
@@ -228,9 +250,9 @@ export function readAll(
         `These files hold more than ${LIMITS.notes.toLocaleString("en")} Notes. Import fewer files at a time.`,
       );
     }
-    if (!reading) return { problem, remarks: null };
+    if (!reading) return { problem, remarks: null, settings: null };
     const prints = printsOf(file, reading.notes);
-    const isOther = readOtherwise(file, prints, marks, earlier);
+    const isOther = readOtherwise(file, reading.settings, prints, marks, earlier);
     reading.notes.forEach((read, at) => {
       const print = prints[at]!;
       const found = marks.find(print, read.text);
@@ -262,7 +284,7 @@ export function readAll(
       });
     });
     const { unknown, emptyHeadings, problems } = reading;
-    return { problem: null, remarks: { unknown, emptyHeadings, problems } };
+    return { problem: null, remarks: { unknown, emptyHeadings, problems }, settings: reading.settings };
   });
   return { rows, results };
 }

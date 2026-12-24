@@ -356,16 +356,14 @@ test("NF-16 NF-17: passages with blank lines, joined and cleaned up", async ({ s
     page,
     `The Quiet Harbor\nAda Example\n\n${passage}\n\n${passage} Twice.\n\n${passage} Thrice.\n\n# Storms\n\nA com-munity of “gulls.”24 I's loud,\n\nand it goes on.`,
   );
-  await expect(page.getByText("Some of these Notes are long and hold blank lines.")).toBeVisible();
-  for (const [label, count] of [
-    [/^The first line is a title/, 2],
-    [/^Each blank line starts a Note/, 5],
-    [/^The text is copied/, 5],
-  ] as const) {
-    await page.getByRole("checkbox", { name: label }).click();
-    await expect(page.getByRole("checkbox", { name: label })).toBeChecked();
-    await expect(page.locator("[data-row]")).toHaveCount(count);
-  }
+  // Nothing has to be chosen for a note that looks like this.
+  await expect(page.locator("[data-row]")).toHaveCount(5);
+  await expect(page.getByRole("checkbox", { name: /^Decide from/ })).toBeChecked();
+  await page.getByRole("checkbox", { name: /^Each blank line starts a Note/ }).click();
+  await expect(page.getByRole("checkbox", { name: /^Decide from/ })).not.toBeChecked();
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  await page.getByRole("checkbox", { name: /^Decide from/ }).click();
+  await expect(page.locator("[data-row]")).toHaveCount(5);
   await expect(page.getByText("“The Quiet Harbor, Ada Example”")).toBeVisible();
   await expect(page.locator("[data-row]").last()).toContainText("Storms");
 
@@ -397,4 +395,52 @@ test("NF-16 NF-17: passages with blank lines, joined and cleaned up", async ({ s
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `${process.env.SHOTS}/passages.png`, fullPage: true });
   }
+});
+
+test("NF-19: whose words they are and how long Quotes are divided", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  const long = (word: string) =>
+    `${word} keeps the harbor quiet while the boats come home at night. `.repeat(8).trim();
+  await paste(
+    page,
+    `The Quiet Harbor\nAda Example\n\n# After ten winters\n\n${long("Patience")}\n${long("Work")}\n${long("Rest")}\n\n## regret\n\n${long("Regret")}\n\n# from Mara von Example\n\nTo her\n\n${long("Hope")}\n\n${long("Rope")}`,
+  );
+  await page
+    .getByRole("button", { name: /^Add/ })
+    .or(page.getByRole("button", { name: /^Work for/ }))
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: /^Add to your library/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Import 4 Notes" })).toBeVisible();
+  await page
+    .getByRole("tab", { name: /^Ready/ })
+    .or(page.getByRole("radio", { name: /^Ready/ }))
+    .first()
+    .click();
+  const looks = page.getByRole("region", { name: "Worth a look" });
+  const whose = looks.getByRole("button", { name: /^Whose words/ });
+  await expect(whose).toContainText("Ada Example");
+  await whose.click();
+  await page.getByRole("menuitemradio", { name: "Mara von Example" }).click();
+  await expect(whose).toContainText("Mara von Example");
+  await expect(page.locator("[data-row]").last()).toContainText("Said by Mara von Example");
+  const how = looks.getByRole("button", { name: /^How to import/ });
+  await expect(how).toContainText("One Quote");
+  await how.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(how).toContainText("3 Quotes");
+  await expect(how).toBeFocused();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/looks.png`, fullPage: true });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  if (process.env.SHOTS) {
+    await looks.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOTS}/looks-narrow.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole("button", { name: "Import 6 Notes" }).click();
+  await expect(page.getByRole("heading", { name: /6 Notes/ })).toBeVisible();
 });

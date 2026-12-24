@@ -49,7 +49,7 @@ export function BulkBar({
   isSearched,
 }: BulkBarProps) {
   const { send, busy } = actions;
-  const [open, setOpen] = useState<"work" | "also" | "tags" | "place" | "clean" | null>(null);
+  const [open, setOpen] = useState<"work" | "also" | "tags" | "place" | "clean" | "speaker" | null>(null);
   const [refused, setRefused] = useState<Refusal | null>(null);
   const count = selected.size;
   const isOut = filter === "out" || filter === "already";
@@ -101,6 +101,18 @@ export function BulkBar({
       icon: "plus",
       onSelect: () => void change({ set: "join" }, (notes) => `${notes} joined.`),
     },
+    {
+      label: "Make each paragraph a Quote",
+      icon: "quote",
+      onSelect: () =>
+        void change({ set: "split", to: true }, (notes) => `${notes}: each paragraph becomes a Quote.`),
+    },
+    {
+      label: "Keep the paragraphs together",
+      icon: "quote",
+      onSelect: () => void change({ set: "split", to: false }, (notes) => `${notes} kept as one Quote each.`),
+    },
+    { label: "Said by…", icon: "prompt", onSelect: () => setOpen("speaker") },
     { label: "Clean up scanned text…", icon: "adjust", onSelect: () => setOpen("clean") },
     {
       label: "Make it the comment of the Quote above",
@@ -213,6 +225,20 @@ export function BulkBar({
           }
         />
       </Dialog>
+      <Dialog
+        title={`Who said ${countNotes(count)}?`}
+        open={open === "speaker"}
+        onClose={() => setOpen(null)}
+      >
+        <SpeakerForm
+          onClose={() => setOpen(null)}
+          onSave={(to) =>
+            void change({ set: "speaker", to }, (notes) =>
+              to ? `${notes}: said by ${to}.` : `${notes}: the words are the author’s.`,
+            )
+          }
+        />
+      </Dialog>
       <Dialog title="Clean up scanned text" open={open === "clean"} onClose={() => setOpen(null)}>
         {open === "clean" && (
           <CleanForm
@@ -292,6 +318,38 @@ function TagForm({
       <div className="row">
         <Button type="submit" kind="primary">
           Change tags
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+function SpeakerForm({ onSave, onClose }: { onSave: (to: string) => void; onClose: () => void }) {
+  const [name, setName] = useState("");
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(name.trim());
+        onClose();
+      }}
+    >
+      <Field label="Name" hint="Leave it empty when the words are the author’s.">
+        {(control) => (
+          <input
+            {...control}
+            maxLength={200}
+            autoComplete="off"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        )}
+      </Field>
+      <div className="row">
+        <Button type="submit" kind="primary">
+          Change speaker
         </Button>
         <Button onClick={onClose}>Cancel</Button>
       </div>
