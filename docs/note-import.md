@@ -1,11 +1,11 @@
 # Import notes
 
-Paste notes from another app, check what they became and add them. **Import notes** is on Home and on the Notes page. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons.
+Paste notes from another app, check what they became and add them. **Import notes** is on Home and on the Notes page. A guide on the page explains the steps and what a model adds. It stays folded once the reader folds it. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons.
 
 ## What happens
 
 1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game or article works the same way.
-2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself.
+2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it.
 3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note, change many at once and choose the work. The review stays in the open tab and is lost when the tab closes, after a warning.
 4. **Add.** All approved Notes and the works they need are saved together or not at all. **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
 
@@ -74,6 +74,7 @@ Pasted notes are the only new thing that reaches a provider. They use the existi
 | --- | --- | --- | --- |
 | Spoofing | Another page sorts or adds notes | The routes need the open tab’s session, like every other route | `tests/unit/request-boundary.test.ts` |
 | Tampering | A reply or an order inside the notes changes a quotation | Replies hold line numbers. The app copies the words and refuses anything else | SORT-02, SORT-03 |
+| Tampering | The reader’s own text in Settings, such as one copied from elsewhere, tells the model to break a rule | It is one value of up to 500 characters in the data, apart from the app’s instructions. The checks do not read it, so an invented word or name, a missing line or a tag against the settings is refused. A line taken out of the middle of a Note is named in the review. It can still make the model sort badly, such as a wrong kind or tag, which the review shows before anything is saved | NF-05 |
 | Repudiation | Nobody can tell that notes were sent or added | Audit rows record each request, how it ended and how many Notes came in | NF-02, NF-03 |
 | Information disclosure | More than the pasted text is sent, or text reaches a log | Only fitting works and the names of tags go along. Audit rows hold counts | NF-02 |
 | Denial of service | A huge paste or a slow reply holds the app | Limits on size, time and tries. **Stop** ends a request | NF-01, NF-02, NF-07 |

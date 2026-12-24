@@ -10,6 +10,7 @@ import { BookPicker, type PickedBook } from "@/features/library/client/book-pick
 import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
+import { Fold } from "@/ui/fold";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
@@ -110,6 +111,8 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
   const { data: settings } = useResource<AnswerSettings>("/answers");
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<AbortController | null>(null);
+  /** A split without a model is done at once and needs no sign that it goes on. */
+  const [isAsking, setIsAsking] = useState(false);
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   // Leaving the page stops the model, so it does not write for nobody.
@@ -122,6 +125,7 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
     const control = new AbortController();
     request.current = control;
     setRunning(control);
+    setIsAsking(!isPlain);
     setError(null);
     try {
       const proposal = await api<Proposal>(
@@ -139,10 +143,12 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
       }
     } finally {
       setRunning(null);
+      setIsAsking(false);
     }
   };
   return (
     <div className="stack import-paste">
+      {settings && <Guide hasModel={hasModel} />}
       <Source
         book={book}
         busy={running !== null}
@@ -181,7 +187,7 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
           <p className="small quiet">
             {hasModel
               ? `${providerLabel(settings.provider)} reads your notes and suggests Quotes, Thoughts, works and tags. `
-              : "Empty lines separate your notes. Lines that start with > become Quotes, and # makes a chapter. A model can also find works, speakers and tags. "}
+              : "Your notes will be split at empty lines. A model is optional and finds more. "}
             <Link href={hasModel ? "/settings#note-import" : "/settings#answers"}>
               {hasModel ? "Change how it sorts" : "Choose a model"}
             </Link>
@@ -212,11 +218,88 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
             </Button>
           )}
         </div>
-        <p role="status" className="small quiet">
-          {running && hasModel ? "A long note can take a minute or two." : ""}
+        <p role="status" className="visually-hidden">
+          {isAsking &&
+            "The model is reading your notes. A long note can take a few minutes. Keep this page open."}
         </p>
+        {isAsking && (
+          <Waiting
+            reader={providerLabel(settings!.provider)}
+            lines={text.split("\n").filter((line) => line.trim()).length}
+          />
+        )}
       </form>
     </div>
+  );
+}
+
+const WAIT_MS = 1000;
+const LONG_S = 60;
+
+/** Shows that the model still works. It reports no progress, so this shows the time and claims no more. */
+function Waiting({ reader, lines }: { reader: string; lines: number }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), WAIT_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    // The status line above says this once. A clock that is read out every second would only disturb.
+    <div className="panel import-waiting" aria-hidden="true">
+      <span className="working" />
+      <div>
+        <p>
+          <strong>
+            {reader} is reading {lines.toLocaleString("en")} {lines === 1 ? "line" : "lines"}…
+          </strong>{" "}
+          <span className="import-clock">
+            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+          </span>
+        </p>
+        <p className="small quiet">
+          {seconds < LONG_S
+            ? "A long note can take a few minutes. Keep this page open."
+            : "Still working. Keep this page open, or stop and paste a shorter part."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** How an import goes. It starts open, and stays folded once the reader folds it. */
+function Guide({ hasModel }: { hasModel: boolean }) {
+  return (
+    <Fold panel id="import-guide" title="How to import notes">
+      <ol className="import-steps">
+        <li>Choose or add the book, if your notes are from one.</li>
+        <li>
+          Paste a note or a whole page and choose <strong>Sort my notes</strong>.
+        </li>
+        <li>Check the Quotes and Thoughts it becomes, then add them. You can undo it right after.</li>
+      </ol>
+      <div className="grid small">
+        <div>
+          <h3>Without a model</h3>
+          <p>
+            Leave an empty line between notes. Start a line with <code>&gt;</code> for a Quote and with{" "}
+            <code>#</code> for a chapter. Most other text becomes a Thought.
+          </p>
+        </div>
+        <div>
+          <h3>With a model (optional)</h3>
+          <p>
+            Usually sorts better, and needs no marks. It also finds works and speakers, and suggests tags and
+            repairs of scanning mistakes.{" "}
+            {hasModel ? (
+              <Link href="/settings#note-import">Tell yours how you write</Link>
+            ) : (
+              <Link href="/settings#answers">Connect a model in Settings</Link>
+            )}
+          </p>
+        </div>
+      </div>
+    </Fold>
   );
 }
 

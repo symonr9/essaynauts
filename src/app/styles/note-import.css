@@ -6,6 +6,20 @@
       max-block-size: 60dvh;
     }
   }
+  .import-waiting {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-3);
+  }
+  .import-clock {
+    font-variant-numeric: tabular-nums;
+  }
+  .import-steps {
+    display: grid;
+    gap: var(--gap-1);
+    padding-inline-start: 1.5rem;
+    list-style: decimal;
+  }
   .import-wishes {
     max-inline-size: 34rem;
   }

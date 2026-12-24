@@ -224,6 +224,13 @@ function present(
     // What is too long for its own field goes into the comment as well.
     const long = [chapter, one.speaker].filter((words) => words.length > MOST_SHORT);
     const comment = [...long, one.comment].filter(Boolean).join("\n");
+    // A word that is missing could turn a Quote around, so the reader is told what it was.
+    const missing = reply.leftOut.flatMap((gone) =>
+      lines
+        .slice(Math.max(gone.start, start) - 1, Math.max(0, Math.min(gone.end, end)))
+        .filter((line) => line.trim())
+        .map((line) => `“${line.trim().replace(/^> ?/, "").slice(0, MOST_SHORT)}”`),
+    );
     let isFirst = true;
     parts.forEach((text, part) => {
       if (!text.trim() && isDivided) return;
@@ -233,6 +240,7 @@ function present(
         .map((flag) => CHECKS[flag]);
       if ([...unsure].some((line) => line >= start && line <= end))
         checks.push("One of the repairs is a guess.");
+      if (missing.length) checks.push(`Left out of the middle: ${missing.join(", ")}.`);
       const note: ImportNote = {
         ...blank,
         id: randomUUID(),
