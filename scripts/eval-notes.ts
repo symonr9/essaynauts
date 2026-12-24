@@ -44,15 +44,16 @@ async function main() {
     const key = keyOf(note);
     let reply: Sorting | null = null;
     try {
-      const sorted = await sortWith(
-        (task) => askModel(app, settings, task, AbortSignal.timeout(600_000)),
-        key.input,
-      );
+      const sorted = await sortWith(async (task) => {
+        const answer = await askModel(app, settings, task, AbortSignal.timeout(600_000));
+        // Counted here, because a reply that is refused costs as much.
+        asked++;
+        usage.input += answer.usage?.input ?? 0;
+        usage.output += answer.usage?.output ?? 0;
+        return answer;
+      }, key.input);
       reply = sorted.sorting;
       by = sorted.by;
-      asked += sorted.tries;
-      usage.input += sorted.usage.input;
-      usage.output += sorted.usage.output;
     } catch (error) {
       if (!(error instanceof AppError) || ENDS.test(error.code)) throw error;
       console.log(`${note.id}: ${error.message}`);
@@ -70,32 +71,34 @@ async function main() {
       const reply = await sortOnce(note);
       shapes.add(
         reply
-          ? JSON.stringify(reply.notes.map(({ kind, start, end, speaker }) => [kind, start, end, speaker]))
+          ? JSON.stringify(
+              reply.notes.map(({ kind, start, end, speaker }) => [kind, start, end, speaker?.text]),
+            )
           : "nothing",
       );
     }
     if (shapes.size === 1 && !shapes.has("nothing")) same++;
   }
 
+  const met = (isMet: boolean | null) => (isMet === null ? "not measured" : isMet ? "yes" : "NO");
   const percent = (hit: number, of: number) => (of ? `${Math.floor((100 * hit) / of)}%` : "–");
   console.log(`\n${by}, instructions ${INSTRUCTIONS}, ${notes.length} notes, ${runs} runs\n`);
   console.log("| Measure | Result | Bar | Met |\n| --- | --- | --- | --- |");
   let isGood = true;
+  const isSteady = runs > 1 ? same / notes.length >= 0.9 : null;
   for (const one of Object.keys(MEASURES) as Measure[]) {
     const { hit, of } = total[one];
     const { label, bar } = MEASURES[one];
-    const isMet = of === 0 || hit / of >= bar;
-    isGood &&= isMet;
-    console.log(
-      `| ${label} | ${percent(hit, of)} (${hit} of ${of}) | ${percent(bar, 1)} | ${isMet ? "yes" : "NO"} |`,
-    );
+    const isMet = of === 0 ? null : hit / of >= bar;
+    isGood &&= isMet !== false;
+    console.log(`| ${label} | ${percent(hit, of)} (${hit} of ${of}) | ${percent(bar, 1)} | ${met(isMet)} |`);
   }
   console.log(
-    `| The same Notes in every run | ${percent(same, notes.length)} | 90% | ${same / notes.length >= 0.9 ? "yes" : "NO"} |`,
+    `| The same Notes in every run | ${percent(same, runs > 1 ? notes.length : 0)} | 90% | ${met(isSteady)} |`,
   );
-  isGood &&= same / notes.length >= 0.9;
+  isGood &&= isSteady !== false;
   const seconds = Math.round((performance.now() - began) / 1000);
-  console.log(`\n${asked} usable tries, ${usage.input} tokens in, ${usage.output} out, ${seconds} seconds.`);
+  console.log(`\n${asked} replies, ${usage.input} tokens in, ${usage.output} out, ${seconds} seconds.`);
   if (!isGood) process.exitCode = 1;
 }
 

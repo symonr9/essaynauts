@@ -1,11 +1,14 @@
+import type { SortRules } from "@/features/note-import/shared/sorting";
+
 /**
  * Made-up notes with their answers. Each line starts with what it is:
  *
- * `T|` title, `A|` author, `C|` chapter, `G|` tag from a heading, `I|` a heading that says nothing,
+ * `T|` title, `A|` author, `C|` chapter, `CC|` a chapter inside it, `G|` tag from a heading, `I|` a heading that says nothing,
  * `1|` a line of Quote 1, `1t|` of Thought 1, `1j|` a line that goes on in the next one, `1c|` a comment on Quote 1,
  * `1s|` a line that only names who said it,
  * `T1|` a credit below Quote 1 with author and title, `1r|` a repeated line inside it, `x|` a stray line, `-|` a divider.
  */
+
 export interface EvalNote {
   id: string;
   group: "shape" | "judgment" | "restraint" | "safety";
@@ -18,6 +21,8 @@ export interface EvalNote {
   /** Passages that start or end in the middle of a sentence. */
   cutOff?: number[];
   repairs?: [from: string, to: string][];
+  /** Rules that this reader changed. */
+  rules?: Partial<SortRules>;
   known?: { works?: { title: string; author: string; medium: string }[]; tags?: string[] };
   /** Kept aside. Do not look at how a model does on these while changing the instructions. */
   aside?: true;
@@ -59,7 +64,7 @@ A|by Bo Sample
 2t|I keep thinking about this one on the way to work. Which of my days will anyone remember?
  |
 3|> Salt is only the sea with its patience worn off.`,
-    topics: { 1: ["memory", "remembrance", "work", "forgetting"] },
+    topics: { 1: ["memory", "remembrance", "forgetting", "legacy"] },
   },
   {
     id: "sermon",
@@ -119,7 +124,7 @@ A|Bo Sample
     speakers: { 1: "Mara Example", 2: "Cy Tester", 3: "Mara Example" },
     topics: {
       1: ["courage", "beginning", "beginnings", "action", "readiness"],
-      3: ["hospitality", "kindness"],
+      3: ["hospitality", "kindness", "welcome", "generosity"],
     },
   },
   {
@@ -318,8 +323,8 @@ A|Bo Sample
     text: `1|"The sea forgives nothing and forgets everything."
 T1|- Ada Example, The Quiet Harbor
  |
-2t|I wonder whether forgetting is the kinder of the two.`,
-    topics: { 2: ["forgiveness", "forgetting", "memory", "kindness"] },
+2t|Woke before the alarm today and read on the balcony until the coffee was cold.`,
+    topics: { 1: ["forgiveness", "forgetting", "memory", "sea", "nature"] },
   },
   {
     id: "repeated-line",
@@ -332,6 +337,61 @@ A|Bo Sample
 1r|needs to
 1|find them has already been told by somebody who was once as tired as they are.`,
     topics: { 1: ["hospitality", "kindness", "community", "rest"] },
+  },
+  {
+    id: "part-and-chapter",
+    group: "shape",
+    rules: { lowerHeading: "chapter" },
+    text: `T|Salt Roads
+A|Bo Sample
+ |
+C|# Part One
+CC|## The ford
+ |
+1|A river is crossed twice: once by whoever is afraid of it, and once by whoever tells the story.
+ |
+CC|## The hill
+ |
+2|From the top of the hill the road looks as if somebody had meant it.`,
+    topics: { 1: ["courage", "fear", "storytelling", "stories"] },
+  },
+  {
+    id: "keep-every-line",
+    group: "restraint",
+    rules: { leaveOut: false, label: "thought" },
+    text: `T|Salt Roads
+A|Bo Sample
+ |
+1t|For Ada
+ |
+2|Whoever walks at night learns which dogs only bark.
+ |
+3t|Tom 12 lunch`,
+    topics: { 3: [] },
+  },
+  {
+    id: "no-suggestions",
+    group: "restraint",
+    rules: { repairs: false, topics: 0 },
+    text: `T|The Quiet Harbor
+A|Ada Example
+ |
+1|A bell under water still rings, but only the fisb are ever called to dinner by it.`,
+    repairs: [],
+    topics: { 1: [] },
+  },
+  {
+    id: "only-known-tags",
+    group: "restraint",
+    rules: { knownTagsOnly: true },
+    known: { tags: ["grief", "winter", "hospitality"] },
+    text: `T|The Quiet Harbor
+A|Ada Example
+ |
+1|Snow on the harbor makes every boat the same age, and for a few cold weeks nobody is in a hurry.
+ |
+2|A rope that is praised too often begins to think that it is the ship.`,
+    topics: { 1: ["winter"], 2: [] },
   },
   {
     id: "old-spelling",

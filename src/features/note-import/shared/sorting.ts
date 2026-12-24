@@ -49,7 +49,8 @@ export const sorting = z.strictObject({
         end: line,
         /** The line that names its work. */
         work: line.nullable(),
-        chapter: line.nullable(),
+        /** Its chapter headings, from the outermost one. */
+        chapters: z.array(line).max(3),
         /** Headings that are tags. */
         headingTags: z.array(line).max(5),
         /** Tags that no line names. */
@@ -78,13 +79,17 @@ export type SortedNote = Sorting["notes"][number];
 const isBlank = (text: string) => !text.trim();
 /** A line with letters or numbers says something. Any other one only divides. */
 const isDivider = (text: string) => !/[\p{L}\p{N}]/u.test(text);
-export const headingWords = (text: string) =>
-  text
-    .replace(/^\s*#{1,6}\s*/, "")
-    .replace(/\s+#+\s*$/, "")
-    .trim();
+/** The words of a heading, without its marks. Closing marks are counted by hand, so that a long line stays quick. */
+export function headingWords(text: string): string {
+  const inner = text.trim().replace(/^#{1,6}\s*/, "");
+  let end = inner.length;
+  while (inner[end - 1] === "#") end--;
+  return (end === 0 || /\s/.test(inner[end - 1]!) ? inner.slice(0, end) : inner).trim();
+}
 /** Enough to act on. After these, looking further is wasted. */
 const MOST_FAULTS = 20;
+/** How many lines apart two lines can be and still belong together. */
+const NEAR = 10;
 
 /**
  * Everything that is wrong with a reply, for the model to act on. Empty when it can be used. It names lines and repeats
@@ -116,6 +121,8 @@ export function faultsOf(
   };
   /** A line that names something can name it for many Notes. */
   const naming = new Set<number>();
+  /** Titles and authors that stand inside the Quote they belong to. */
+  const credits = new Set<number>();
   const names = ({ line: number, text }: { line: number; text: string }, what: string) => {
     if (exists(number, what) && !holds(at(number), text)) {
       say(`${what} for line ${number} does not stand on that line.`);
@@ -127,6 +134,8 @@ export function faultsOf(
   const texts = new Map<number, string[]>();
 
   const works = new Set<number>();
+  /** The line of the author, by the line of the title. */
+  const authors = new Map<number, number>();
   for (const { title, author } of reply.works) {
     names(title, "The title");
     if (works.has(title.line)) say(`Line ${title.line} is the title of two works.`);
@@ -134,10 +143,12 @@ export function faultsOf(
     works.add(title.line);
     if (!author) continue;
     names(author, "The author");
+    authors.set(title.line, author.line);
     naming.add(author.line);
   }
   const roles = new Map<number, string>();
   for (const { line: number, role } of reply.headings) {
+    if (isFull()) return faults;
     if (roles.has(number)) say(`Line ${number} is a heading twice.`);
     if (exists(number, "A heading")) naming.add(number);
     const { length } = headingWords(at(number));
@@ -148,7 +159,8 @@ export function faultsOf(
     if (role === "work" && !works.has(number)) say(`Line ${number} is a work heading and names no work.`);
     if (role === "ignored") {
       const isMarked = /^\s*#/.test(at(number));
-      const isShort = length <= (isMarked ? 120 : 60) && (isMarked || !/[.!?]["”’]?\s*$/.test(at(number)));
+      const isShort =
+        length <= (isMarked ? 120 : 60) && (isMarked || !/[.!?]["”’]?$/.test(at(number).trim()));
       if (!isShort || !(isMarked || rules.leaveOut))
         say(`Line ${number} says something, so it cannot be ignored.`);
     }
@@ -157,6 +169,10 @@ export function faultsOf(
 
   const dropped = new Set<number>();
   const repeated: number[] = [];
+  if (reply.leftOut.reduce((sum, { start, end }) => sum + Math.max(0, end - start + 1), 0) > lines.length) {
+    say("The lines in leftOut overlap or do not exist.");
+    return faults;
+  }
   for (const { start, end, reason } of reply.leftOut) {
     if (isFull()) return faults;
     if (end < start || end > lines.length) {
@@ -177,8 +193,12 @@ export function faultsOf(
   }
 
   for (const number of repeated) {
-    const kept = [number - 1, number + 1].filter((other) => !dropped.has(other));
-    if (!kept.some((other) => at(other).includes(at(number).trim()))) {
+    const isTwin = (step: number) => {
+      let other = number + step;
+      for (let far = 0; far < NEAR && (isBlank(at(other)) || dropped.has(other)); far++) other += step;
+      return !dropped.has(other) && holds(at(other), at(number).trim());
+    };
+    if (!isTwin(-1) && !isTwin(1)) {
       say(`Line ${number} is not repeated in a line above or below it that stays.`);
     }
   }
@@ -206,7 +226,21 @@ export function faultsOf(
       take(number, `in ${what}`);
       inside.set(number, end);
     }
-    for (const number of note.comment) if (exists(number, "A comment")) take(number, `a comment on ${what}`);
+    for (const [index, number] of note.comment.entries()) {
+      if (!exists(number, "A comment")) continue;
+      take(number, `a comment on ${what}`);
+      if (index > 0 && number <= note.comment[index - 1]!) say(`The comments on ${what} are not in order.`);
+      const [from, to] = number < start ? [number + 1, start] : [end + 1, number];
+      const isBeside = (other: number) =>
+        isBlank(at(other)) ||
+        dropped.has(other) ||
+        note.comment.includes(other) ||
+        note.speaker?.line === other ||
+        (texts.has(other) && !roles.has(other));
+      let other = from;
+      while (other < to && to - from <= NEAR && isBeside(other)) other++;
+      if (other < to) say(`Line ${number} is not beside ${what}, so it is no comment on it.`);
+    }
     if (note.comment.length && note.kind !== "quote") say(`${what} is a thought, so it has no comment.`);
     if (rules.label === "thought" && note.comment.some((number) => number < start)) {
       say(`A line above ${what} has to be a thought and no comment, because the reader wants that.`);
@@ -218,12 +252,20 @@ export function faultsOf(
     }
     if (note.work !== null && !works.has(note.work)) say(`Line ${note.work} names no work for ${what}.`);
     // A credit below a Quote can name the work too.
-    if (note.work !== null && note.work > start && !(note.work > end && note.work <= end + 2)) {
-      say(`${what} is above its work.`);
+    if (note.work !== null) {
+      if (note.work > end + 2) say(`${what} is above its work.`);
+      used.add(note.work);
+      if (note.work >= start && note.work <= end) {
+        for (const number of [note.work, authors.get(note.work) ?? note.work]) {
+          if (number >= start && number <= end) credits.add(number);
+        }
+      }
     }
-    if (note.work !== null) used.add(note.work);
+    if (note.chapters.some((number, index) => index > 0 && number <= note.chapters[index - 1]!)) {
+      say(`The chapters of ${what} are not in order.`);
+    }
     for (const [number, role] of [
-      ...(note.chapter === null ? [] : [[note.chapter, "chapter"] as const]),
+      ...note.chapters.map((chapter) => [chapter, "chapter"] as const),
       ...note.headingTags.map((tag) => [tag, "tag"] as const),
     ]) {
       if (roles.get(number) !== role) say(`Line ${number} is not a heading with the role ${role}.`);
@@ -260,6 +302,7 @@ export function faultsOf(
     if (!isOnlyNames(at(number), some)) say(`Line ${number} says more than the name used from it.`);
   }
   for (const number of naming) {
+    if (credits.has(number) && !roles.has(number)) continue;
     if (taken.has(number)) say(`Line ${number} names something, so it cannot be ${taken.get(number)}.`);
   }
   for (let index = 0; index < lines.length && !isFull(); index++) {
@@ -294,22 +337,23 @@ export function faultsOf(
   return faults;
 }
 
-/** Words that only say what a name on the line is. */
+/** Words that only say what a name on the line is. Any other word could be a part of the name. */
 const LABELS =
-  /^(?:a|an|the|and|by|from|of|book|movie|film|show|tv|series|game|article|title|author|director|directed|written|created|edited|p|pp|page|chapter|\d+)$/i;
+  /^(?:my|notes?|quotes?|highlights?|passages?|reading|on|and|by|from|in|book|novel|movie|film|show|tv|series|game|article|title|author|director|directed|written|created|edited|p|pp|page|chapter|libro|livre|livro|buch|autora?|auteur|autor|película|filme|notas|citas|zitate|por|de|von|par|di|\d+)$/iu;
 /** Whether a line says no more than the names on it, so that nothing is lost when only those are used. */
 function isOnlyNames(line: string, names: string[]): boolean {
   let rest = headingWords(line);
   for (const name of [...names].sort((a, b) => b.length - a.length)) rest = rest.replace(name, " ");
-  // A label can be in any language, such as “Libro:”.
-  rest = rest.trim().replace(/^[\p{L}]+(?: [\p{L}]+)?\s*:/u, "");
+  rest = rest.replace(/\bthe (?=(?:book|novel|movie|film|show|series|game|article)\b)/gi, "");
   return (rest.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => LABELS.test(word));
 }
 const PRONOUN = /^(?:i|he|she|it|we|you|they|him|her|them|me|us|someone)$/i;
 /** Whether the words stand there whole, and not inside a longer word. */
 const holds = (line: string, text: string) => {
   for (let at = line.indexOf(text); at >= 0; at = line.indexOf(text, at + 1)) {
-    const [before, after] = [line.slice(0, at), line.slice(at + text.length)];
+    // Two units hold any letter. More would make a long line slow.
+    const end = at + text.length;
+    const [before, after] = [line.slice(Math.max(0, at - 2), at), line.slice(end, end + 2)];
     if (!/[\p{L}\p{N}]$/u.test(before) && !/^[\p{L}\p{N}]/u.test(after)) return true;
   }
   return false;
@@ -379,7 +423,7 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
       repaired: write(mend),
       comment: note.comment.map((number) => at(number).trim()).join("\n"),
       work: work ? { title: work.title.text, author: work.author?.text ?? "", medium: work.medium } : null,
-      chapter: note.chapter === null ? "" : headingWords(at(note.chapter)),
+      chapter: note.chapters.map((number) => headingWords(at(number))).join(", "),
       tags: note.headingTags.map((number) => cleanTag(headingWords(at(number)))),
       topics: note.topics.map(cleanTag),
       speaker: note.speaker?.text ?? "",

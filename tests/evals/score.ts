@@ -37,7 +37,7 @@ export function keyOf(note: EvalNote): Key {
       // The real name would give the answer away.
       file: "Notes.txt",
       known: { works: note.known?.works ?? [], tags: note.known?.tags ?? [] },
-      rules: DEFAULT_RULES,
+      rules: { ...DEFAULT_RULES, ...note.rules },
       lines: rows.map(({ text }) => text),
     },
     best,
@@ -45,7 +45,7 @@ export function keyOf(note: EvalNote): Key {
     topics: new Map(),
   };
   let work: number | null = null;
-  let chapter: number | null = null;
+  let chapters: number[] = [];
   let tag: number | null = null;
   const made = new Map<number, Sorting["notes"][number]>();
   /** Comments and speakers can stand above or below their Quote. */
@@ -75,7 +75,7 @@ export function keyOf(note: EvalNote): Key {
           start: line,
           end: line,
           work,
-          chapter,
+          chapters,
           headingTags: tag === null ? [] : [tag],
           topics: [],
           comment: [],
@@ -96,14 +96,18 @@ export function keyOf(note: EvalNote): Key {
           medium: note.medium ?? "book",
         });
         if (/^#/.test(text)) best.headings.push({ line, role: "work" });
-        [work, chapter, tag] = [line, null, null];
+        [work, chapters, tag] = [line, [], null];
         break;
       case "A":
         best.works.at(-1)!.author = { line, text: text.replace(/^(?:directed )?by /, "") };
         break;
       case "C":
         best.headings.push({ line, role: "chapter" });
-        [chapter, tag] = [line, null];
+        [chapters, tag] = [[line], null];
+        break;
+      case "CC":
+        best.headings.push({ line, role: "chapter" });
+        [chapters, tag] = [[...chapters.slice(0, 1), line], null];
         break;
       case "G":
         best.headings.push({ line, role: "tag" });
@@ -155,7 +159,7 @@ export const MEASURES = {
   works: { label: "Right work, author and medium", bar: 0.95 },
   places: { label: "Right chapter and heading tags", bar: 0.95 },
   comments: { label: "Right comment", bar: 0.9 },
-  speakers: { label: "Right speaker, or flagged", bar: 0.95 },
+  speakers: { label: "Right speaker, and flagged only when unclear", bar: 0.95 },
   topics: { label: "Suggested tags that fit", bar: 0.9 },
   tagged: { label: "Passages with a clear subject that got a tag", bar: 0.8 },
   bare: { label: "No tag where none fits", bar: 0.8 },
@@ -180,7 +184,7 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
   };
   count("kept", reply !== null);
   const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
-  const at = (line: number | null) => (line === null ? "" : headingWords(input.lines[line - 1]!));
+  const at = (line: number) => headingWords(input.lines[line - 1]!);
   const workOf = (from: Sorting, line: number | null) => {
     const work = from.works.find(({ title }) => title.line === line);
     return work && [work.title.text, work.author?.text ?? "", work.medium];
@@ -202,20 +206,20 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
     count(
       "places",
       found !== undefined &&
-        at(found.chapter) === at(right.chapter) &&
+        same(found.chapters.map(at), right.chapters.map(at)) &&
         same(found.headingTags.map(at).sort(), right.headingTags.map(at).sort()),
     );
     if (right.comment.length || found?.comment.length) count("comments", same(found?.comment, right.comment));
     if (right.kind === "quote") {
       const isFlagged = found?.flags.includes("check_speaker") ?? false;
-      const author = best.works.find(({ title }) => title.line === right.work)?.author?.text;
+      const work = best.works.find(({ title }) => title.line === right.work);
+      const author = work?.author?.text;
       // Naming the author as the speaker says nothing new, and nothing wrong.
       const said = found?.speaker?.text === author ? "" : (found?.speaker?.text ?? "");
       const isRight = found !== undefined && said === (right.speaker?.text ?? "");
-      count(
-        "speakers",
-        unclear.has(right.start) ? isFlagged : isRight || (isFlagged && found?.speaker === null),
-      );
+      // Who made a film does not say its lines, so a flag is fair there.
+      const mayFlag = right.speaker === null && work !== undefined && work.medium !== "book";
+      count("speakers", unclear.has(right.start) ? isFlagged : isRight && (mayFlag || !isFlagged));
     }
     if (right.flags.includes("cut_off") || found?.flags.includes("cut_off")) {
       count("cutOff", right.flags.includes("cut_off") === found?.flags.includes("cut_off"));
@@ -240,10 +244,10 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
     Array.from({ length: end - start + 1 }, (_, i) => start + i).filter((line) => !wanted.has(line)),
   );
   const placed = new Set(
-    reply?.notes.flatMap(({ start, end, comment, chapter, headingTags }) => [
+    reply?.notes.flatMap(({ start, end, comment, chapters, headingTags }) => [
       ...Array.from({ length: end - start + 1 }, (_, i) => start + i).filter((line) => !mine.has(line)),
       ...comment,
-      ...(chapter === null ? [] : [chapter]),
+      ...chapters,
       ...headingTags,
     ]),
   );

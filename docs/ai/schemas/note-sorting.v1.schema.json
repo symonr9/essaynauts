@@ -141,17 +141,14 @@
               }
             ]
           },
-          "chapter": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 1000000
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "chapters": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            }
           },
           "headingTags": {
             "maxItems": 5,
@@ -230,7 +227,7 @@
           "start",
           "end",
           "work",
-          "chapter",
+          "chapters",
           "headingTags",
           "topics",
           "comment",

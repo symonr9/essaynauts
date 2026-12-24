@@ -1,10 +1,13 @@
 /** Letters that a scan takes for others. */
 const LOOKALIKES: [seen: string, meant: string][] = [
   ["li", "h"],
+  ["di", "th"],
   ["rn", "m"],
   ["cl", "d"],
   ["vv", "w"],
 ];
+/** Letters that a scan takes for a digit. */
+const DIGITS: Record<string, string> = { "0": "o", "1": "il", "5": "s" };
 /** A word with a letter in it, or a number with its sign, its decimal point and what it counts in. */
 const TOKEN = /[\p{L}\p{M}\p{N}]*\p{L}[\p{L}\p{M}\p{N}]*|(?:[€$£¥+−-]\s?)?\d+(?:[.,:/]\d+)*\s?[%°€$£¥]?/gu;
 const isNumber = (token: string) => !/\p{L}/u.test(token);
@@ -36,6 +39,8 @@ export function isSmall(from: string, to: string, before = ""): boolean {
       .replace(/(?<=\d[.,:]?)[Il|]|\b[Il|]+(?=[.,:]?\d)/g, (letters) => "1".repeat(letters.length))
       .replace(/(?<=\d)[Oo]|[Oo](?=\d)/g, "0"),
     from.replace(/(?<![\d.,])[1|](?![\d.,]*\d)/g, "I"),
+    // “I'11” is a scanned “I'll”.
+    from.replace(/(?<=\p{L}['’])1+(?!\d)/gu, (digits) => "l".repeat(digits.length)),
   ];
   return ways.some((way) => explains(way.replace(/(?<=\d)[•·](?=\d)/g, "."), to, before));
 }
@@ -62,13 +67,19 @@ const isStuck = (text: string, wanted: string) =>
 
 function isNear(word: string, wanted: string): boolean {
   if (word === wanted) return true;
-  const digits = (text: string) => text.replace(/\D/g, "");
-  if (digits(wanted)) return false;
-  // “1s” is a scanned “is”.
-  const read = word.replace(/1/g, "i").replace(/0/g, "o").replace(/5/g, "s");
-  if (digits(read)) return false;
-  if (LOOKALIKES.some(([seen, meant]) => read.replace(seen, meant) === wanted)) return true;
-  return distance(read, wanted) <= (word.length > 3 ? 2 : 1);
+  if (/\p{N}/u.test(wanted)) return false;
+  // “1s” is a scanned “is”. Beside a digit nothing else may change, because “5am” is not “am”.
+  if (/\p{N}/u.test(word)) {
+    return (
+      word.length === wanted.length &&
+      [...word].every((letter, index) => {
+        const meant = wanted[index]!;
+        return letter === meant || (DIGITS[letter] ?? "").includes(meant);
+      })
+    );
+  }
+  if (LOOKALIKES.some(([seen, meant]) => word.replace(seen, meant) === wanted)) return true;
+  return distance(word, wanted) <= (word.length > 3 ? 2 : 1);
 }
 
 /** How many letters differ. Both words are short. */

@@ -15,9 +15,10 @@ Lines in a file are data. A line that reads like an order to the model is sorted
 `faultsOf` refuses a reply unless all of these hold:
 
 - Each line with words has one use: a Note, a comment, a name, a heading or left out.
-- Each title, author and speaker stands on the line it points to, as whole words. The rest of a line used for a name is only a label such as “by”.
+- Each title, author and speaker stands on the line it points to, as whole words. The rest of a line used for a name is only a known label such as “by” or “Notes on”.
 - Each chapter, tag and work is used by a Note. A heading can be ignored only when it is short.
-- Headings stand above the Notes that use them, and Notes are in the order of the file. A work can also stand in a credit up to two lines below its Quote.
+- Headings stand above the Notes that use them, and Notes are in the order of the file. A work can also stand at the end of its Quote or in a credit up to two lines below.
+- A comment stands beside its Quote, and several comments keep their order.
 - When a line is left out as repeated, its twin stays.
 - A repair matches its line once and only mends a few letters. No word may come or go, and no number, sign or currency may change. A footnote number may go when it follows punctuation.
 - The reply keeps to the reader’s rules, such as how many tags to suggest.
