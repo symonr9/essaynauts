@@ -79,6 +79,8 @@ export interface Entry {
   isList: boolean;
   /** Nothing followed the colon, so a list may come on the next lines. */
   isOpen: boolean;
+  /** It is a heading such as “Chapter 3”, and not a line with a field. */
+  isHeading?: boolean;
 }
 
 /** `**Book:** Dune` and `**Book**: Dune` are fields too, because notes apps like bold labels. */
@@ -240,13 +242,13 @@ export function readHeadingField(heading: string): Entry | null {
   if (numbered) {
     const { id } = findName(numbered[1]!)!;
     const values = [numbered[2]!.trim()];
-    return { id, medium: null, label: numbered[1]!, values, isList: false, isOpen: false };
+    return { id, medium: null, label: numbered[1]!, values, isList: false, isOpen: false, isHeading: true };
   }
   const entry = readLine(heading, true);
   // “Note: buy milk”, “Title: ideas” and “By: the river” read like the name of a Note.
   if (!entry || entry.id === "note" || entry.id === "title" || /^by$/i.test(entry.label)) return null;
   // So does “Date: at the lake”, because it holds no date.
-  return isUsable(entry) ? entry : null;
+  return isUsable(entry) ? { ...entry, isHeading: true } : null;
 }
 
 /** What the fields say at one place in a file. */
@@ -256,6 +258,8 @@ export interface Context {
   kind: NoteKind | null;
   tags: string[];
   chapter: string;
+  /** Whether a heading gave the chapter. */
+  isHeadingChapter: boolean;
   page: string;
   speaker: string;
   date: string | null;
@@ -272,6 +276,7 @@ export const EMPTY_CONTEXT: Context = {
   kind: null,
   tags: [],
   chapter: "",
+  isHeadingChapter: false,
   page: "",
   speaker: "",
   date: null,
@@ -352,6 +357,7 @@ export function applyFields(before: Context, entries: Entry[], problems: string[
     const value = short(entry);
     if (value === null) continue;
     next.chapter = value;
+    next.isHeadingChapter = entry.isHeading === true;
     next.page = "";
   }
   for (const entry of rest) {

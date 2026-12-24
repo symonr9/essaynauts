@@ -18,6 +18,10 @@ Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatte
 
 They are skipped, even if you have since edited or deleted the Notes. [Import notes](../note-import/README.md#importing-again) remembers a fingerprint of each one. If you changed a note in the file, the new version starts in **Left out** beside a link to the earlier one, so you decide. A file with Notes you never decided about is offered again. NF-05 and NF-15 in `tests/unit/note-import.test.ts` and `tests/browser/note-import.spec.ts` check this.
 
+## Can I import passages I scanned with my phone?
+
+Yes. Put the title and author on the first two lines and a blank line between passages. On the review page, choose how to read the text, and mend scanning mistakes if you like. [Clean-up](../note-import/README.md#clean-up) uses fixed rules, shows each repair first and makes only the ones you keep. It leaves many mistakes to you, because guessing could change an author’s words. NF-16 and NF-17 cover this.
+
 ## Does looking up a word send my draft anywhere?
 
 No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.

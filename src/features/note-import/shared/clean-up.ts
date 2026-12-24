@@ -35,7 +35,7 @@ const MISREAD: [RegExp, string][] = [
 const COUNTED =
   "\\p{L}|pp|vv|figs?|nos?|vols?|chs?|chap|secs?|art|eds?|pts?|bk|eq|ver|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|" +
   "gen|exo?d?|lev|num|deut|josh|judg|sam|kgs|chr|neh|ps|prov|eccl|isa|jer|ezek|dan|hos|mic|zech|mal|matt?|mk|lk|jn|rom|" +
-  "cor|gal|eph|phil|col|thess|tim|tit|heb|jas|pet|rev";
+  "acts|mark|luke|john|op|para?|sect|app|cor|gal|eph|phil|col|thess|tim|tit|heb|jas|pet|rev";
 /** A number right after a word and its closing mark. With a space between, only after a quotation mark. */
 const MARKS = new RegExp(
   `(?<=\\p{L})(?<!(?<!\\p{L})(?:${COUNTED}))([.!?,;…]{0,4}["”]|[.!?,;…]{1,4})(\\d{1,3}[a-z®ªº°]?|[®ªº°«]\\d?)(?=\\s|$)`,

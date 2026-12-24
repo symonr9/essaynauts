@@ -6,7 +6,7 @@ import { suggestedFolder } from "@/features/backup/server/daily";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { isInside } from "@/server/platform/profile";
-import { FILE_KINDS, isReadable, type ReadSettings, settingsKey } from "../shared/read";
+import { DEFAULT_SETTINGS, FILE_KINDS, isReadable, type ReadSettings, settingsKey } from "../shared/read";
 import { type FolderFile, type FolderView, LIMITS } from "../shared/review";
 import { Marks, openFile, type Prints, printsOf, readStored, type SourceFile } from "./reading";
 import { describeProblem, importedDigests, lastSettings } from "./review";
@@ -191,7 +191,10 @@ function lookAt(
     if (opened.size > LIMITS.bytes) return "It is larger than 50 MB.";
     if (opened.size > budget) return "There is a lot to read here. Choose Check again to go on.";
     const file = openFile({ name, origin: "folder", bytes: readAllOf(opened) });
-    const { problem, reading } = readStored(file, settings, Math.min(room, LIMITS.notes));
+    const most = Math.min(room, LIMITS.notes);
+    let { problem, reading } = readStored(file, settings, most);
+    // An import reads it the usual way then.
+    if (problem === "many") ({ problem, reading } = readStored(file, DEFAULT_SETTINGS, most));
     if (problem === "many" && room < LIMITS.notes) return CROWDED;
     const next: Seen = {
       digest: file.digest,

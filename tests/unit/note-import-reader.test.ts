@@ -624,6 +624,18 @@ The last one.
     expect(reading.emptyHeadings).toEqual(emptyHeadings);
   });
 
+  it("keeps a title from the fields, and a chapter field that says the same as an earlier heading", () => {
+    const blanks = { ...DEFAULT_SETTINGS, blanks: true };
+    for (const text of [
+      "---\ntitle: The gale\nbook: Dune\n---\n# Chapter 3\n\nA passage.",
+      "# Chapter 3\ntitle: The gale\n\nA passage.",
+    ]) {
+      expect(readFile(text, blanks).notes).toMatchObject([{ text: "The gale\n\nA passage.", chapter: "3" }]);
+    }
+    const { notes } = readFile("# Chapter 5\nA.\n\n# Storms\nchapter: 5\nB.", blanks);
+    expect(notes.map(({ chapter }) => chapter)).toEqual(["5", "5, Storms"]);
+  });
+
   it("starts a new place below a work", () => {
     const { notes } = readFile("# Storms\nA.\n## Book: Emma\nB.", { ...DEFAULT_SETTINGS, blanks: true });
     expect(notes).toMatchObject([{ chapter: "Storms" }, { chapter: "", work: { name: "Emma" } }]);

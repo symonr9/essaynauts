@@ -54,7 +54,11 @@ describe("NF-17 mending scanned text", () => {
   });
 
   it("leaves abbreviations and the first letters of words alone", () => {
-    for (const text of ["See p.12, pp.3 and fig.3 here.", "Rom.8 and vol.2, no.7, Jan.5 and A.1 too."]) {
+    for (const text of [
+      "See p.12, pp.3 and fig.3 here.",
+      "Rom.8 and vol.2, no.7, Jan.5 and A.1 too.",
+      "Op.27, Acts.2, Luke.4 and para.4 too.",
+    ]) {
       expect(clean(text)).toEqual({ result: text, repairs: [] });
     }
   });

@@ -188,18 +188,25 @@ export interface Earlier {
   ways: ReadSettings[];
 }
 /**
- * Whether a file came in before and was read another way then. Its Notes are split differently now, so they do not look
+ * Which Notes of a file came in before, when it was read another way. They are split differently now, so they do not look
  * like the ones that are here.
  */
-function wasReadOtherwise(file: StoredFile, prints: Prints[], marks: Marks, { digests, ways }: Earlier) {
-  if (digests.has(file.digest)) return true;
-  const known = prints.filter(marks.has).length;
-  if (known === prints.length) return false;
-  return ways.some((way) => {
-    const { reading } = readStored(file, way);
-    return reading !== null && printsOf(file, reading.notes).filter(marks.has).length > known;
-  });
+function readOtherwise(file: StoredFile, prints: Prints[], marks: Marks, { digests, ways }: Earlier) {
+  if (digests.has(file.digest)) return () => true;
+  /** The lines of Notes that are here already. */
+  const lines = new Set<number>();
+  if (!prints.every(marks.has)) {
+    for (const way of ways) {
+      const { reading } = readStored(file, way);
+      if (!reading) continue;
+      printsOf(file, reading.notes).forEach((print, at) => {
+        if (marks.has(print)) for (const line of linesOf(reading.notes[at]!)) lines.add(line);
+      });
+    }
+  }
+  return (read: ReadNote) => lines.size > 0 && linesOf(read).some((line) => lines.has(line));
 }
+const linesOf = ({ line, original }: ReadNote) => original.split("\n").map((_, index) => line + index);
 
 /** Read every file into rows. `workId` names a work in this import, and makes one when it is new. */
 export function readAll(
@@ -222,7 +229,7 @@ export function readAll(
     }
     if (!reading) return { problem, remarks: null };
     const prints = printsOf(file, reading.notes);
-    const isOther = wasReadOtherwise(file, prints, marks, earlier);
+    const isOther = readOtherwise(file, prints, marks, earlier);
     reading.notes.forEach((read, at) => {
       const print = prints[at]!;
       const found = marks.find(print, read.text);
@@ -236,7 +243,7 @@ export function readAll(
         file: index,
         line: read.line,
         original: read.original,
-        known: found?.known ?? (isTwin ? "twin" : isOther ? "changed" : null),
+        known: found?.known ?? (isTwin ? "twin" : isOther(read) ? "changed" : null),
         earlierId: found?.earlierId ?? null,
         read: {
           kind,

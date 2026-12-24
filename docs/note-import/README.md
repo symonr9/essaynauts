@@ -121,7 +121,7 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 
 ### Passages
 
-The maintainer scans book pages with a phone, pastes the text into a note and leaves a blank line between passages. Three settings on the review page read such a note. All are off until the reader chooses them, and the next import starts with the same choices.
+The maintainer scans book pages with a phone, pastes the text into a note and leaves a blank line between passages. Three settings on the review page read such a note. All are off until the reader chooses them, and the next import starts with the same choices. If they would make too many Notes, the files are read the usual way.
 
 | Setting | Effect |
 | --- | --- |
@@ -185,7 +185,7 @@ The app remembers a fingerprint of each imported Note, and how each file was rea
 | Same as before | **Already imported**, skipped, even if the reader has since edited or deleted the Note |
 | Changed | Starts in **Left out** and names the earlier Note |
 | New | Offered |
-| In a file that came in before and is read another way now | Starts in **Left out**, because the same words may be here already in other pieces |
+| Split differently, because its file was read another way before | Starts in **Left out**, because the same words may be here already in other pieces |
 
 An import never edits or removes a Note.
 

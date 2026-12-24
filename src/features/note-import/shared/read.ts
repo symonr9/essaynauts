@@ -192,8 +192,6 @@ export function readFile(
   let section: Section = { heading: "", line: 0, blocks: [], isNote: false };
   /** The headings that this part stands under, outermost first. One without words names a work, where places start anew. */
   const path: { level: number; words: string }[] = [];
-  /** Chapters that a heading such as “Chapter 3” gave. They hold for what stands under that heading. */
-  const chapters = new Set<string>();
   /** Headings that some Note has as its place, so nothing about them is lost. */
   const named = new Set<string>();
 
@@ -240,12 +238,15 @@ export function readFile(
     }
     if (makesNote) {
       const whole = { ...section, heading };
-      const parts = settings.blanks ? inPlace(section, path, chapters, named) : null;
+      const parts = settings.blanks ? inPlace(section, path, named) : null;
       const made = parts
-        ? notesOf({ ...whole, heading: "", blocks: parts }, pending, lines).map((note) => ({
-            ...note,
-            heading,
-          }))
+        ? // A heading is their place now. A title from the fields still belongs in the first one.
+          notesOf({ ...whole, heading: section.heading ? "" : heading, blocks: parts }, pending, lines).map(
+            (note) => ({
+              ...note,
+              heading,
+            }),
+          )
         : blocks.length
           ? notesOf(whole, pending, lines)
           : [leftover(whole, pending, context, lines, at)];
@@ -346,7 +347,6 @@ export function readFile(
       if (!field && words) path.push({ level, words });
       if (field?.id === "chapter") {
         path.push({ level, words: field.values.join(", ") });
-        chapters.add(field.values.join(", "));
       } else if (field?.id === "work") path.push({ level, words: "" });
       if (field) {
         section.isNote = takeForSection([field]);
@@ -469,7 +469,6 @@ function readCredit(line: string, above: string): string | null {
 function inPlace(
   { heading, blocks }: Section,
   path: { words: string }[],
-  chapters: ReadonlySet<string>,
   named: Set<string>,
 ): Block[] | null {
   const words = path.slice(path.findLastIndex((one) => !one.words) + 1).map((one) => one.words);
@@ -477,8 +476,8 @@ function inPlace(
   const placed: Block[] = [];
   const used = new Set<string>();
   for (const block of blocks) {
-    const { chapter } = block.context;
-    const own = chapter && !chapters.has(chapter) ? [chapter] : [];
+    const { chapter, isHeadingChapter } = block.context;
+    const own = chapter && !isHeadingChapter ? [chapter] : [];
     // Add up first, because joining a heading of many pages for each Note takes long.
     const parts = [[...own, ...words], heading ? [heading] : []].find(
       (some) => some.reduce((total, one) => total + one.length + 2, -2) <= MAX_NAME,

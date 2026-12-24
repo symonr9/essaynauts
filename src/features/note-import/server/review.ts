@@ -186,6 +186,7 @@ const countNewer = (db: Db, batchId: string) =>
         eq(noteImportRow.batchId, batchId),
         eq(noteImportRow.status, "out"),
         eq(noteImportRow.known, "changed"),
+        isNotNull(noteImportRow.earlierId),
       ),
     )
     .get()!.total;
@@ -473,19 +474,29 @@ export async function startImport(app: App, sources: SourceFile[], replace: bool
     for (const batch of open) {
       close(app, tx, batch, countRows(tx, batch.id).added ? "applied" : "cancelled");
     }
-    const works = new WorkList(app, tx, id);
-    const settings = lastSettings(
+    const last = lastSettings(
       app,
       tx,
       files.map(({ digest }) => digest),
     );
-    const { rows, results } = readAll(
-      files,
-      settings,
-      new Marks(app, tx),
-      works.idOf,
-      earlierOf(app, tx, settings),
-    );
+    const marks = new Marks(app, tx);
+    const read = (settings: ReadSettings) => {
+      const works = new WorkList(app, tx, id);
+      return {
+        settings,
+        works,
+        ...readAll(files, settings, marks, works.idOf, earlierOf(app, tx, settings)),
+      };
+    };
+    let first: ReturnType<typeof read>;
+    try {
+      first = read(last);
+    } catch (error) {
+      // Settings can only be changed in a review, so a file they split too often must still get one.
+      if (!(error instanceof AppError) || error.code !== "too_many_notes") throw error;
+      first = read(DEFAULT_SETTINGS);
+    }
+    const { settings, works, rows, results } = first;
     const batch: Batch = {
       id,
       ownerId: app.ownerId,

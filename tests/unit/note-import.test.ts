@@ -1072,12 +1072,40 @@ describe("NF-16 notes with blank lines between passages", () => {
         ["c.txt", `${long(6)}\n\n${long(7)}`],
       );
       await run.settings({ ...PASSAGES, titled: false });
-      expect(run.review.counts).toMatchObject({ ready: 2 });
+      expect(run.review.counts).toMatchObject({ ready: more ? 3 : 2 });
       expect((await run.rows("out")).rows[0]).toMatchObject({
         reason: "It may be part of something you imported before.",
       });
       await run.end();
     }
+  });
+
+  it("holds back only the Notes that came in before", async () => {
+    const { run } = await setup();
+    await run.start(["z.txt", "Nothing much."]);
+    await run.settings({ ...PASSAGES, titled: false });
+    await run.apply();
+    await run.start(["a.txt", long(1)]);
+    await run.apply();
+    await run.start(["y.txt", "Nothing more."]);
+    await run.settings({ ...PASSAGES, blanks: false, titled: false });
+    await run.apply();
+    await run.start(["b.md", `${long(1)}\n\n${long(2)}\n\n# X\n${long(3)}\n\n# Y\n${long(4)}`]);
+    expect(await run.settings({ ...PASSAGES, blanks: false, titled: false })).toMatchObject({
+      counts: { out: 1, ready: 2 },
+      newer: 0,
+    });
+  });
+
+  it("reads a file the usual way when the last way makes too many Notes", async () => {
+    const { run } = await setup();
+    await run.start(["a.txt", "Nothing much."]);
+    await run.settings({ ...PASSAGES, titled: false });
+    await run.apply();
+    expect(await run.start(["b.txt", "One more.\n\n".repeat(10_001)])).toMatchObject({
+      blanks: false,
+      counts: { ready: 1 },
+    });
   });
 
   it("goes on with a sentence that a blank line cut", async () => {
