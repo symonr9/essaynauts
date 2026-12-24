@@ -5,7 +5,7 @@ import { AppError } from "@/server/errors";
 import { faultsOf, type SortInput, type Sorting, sorting } from "../shared/sorting";
 
 /** Raise it when the words below change, so that scores of two versions are not mixed. */
-export const INSTRUCTIONS = 3;
+export const INSTRUCTIONS = 4;
 
 /** A long file needs to be sent in parts, which is not built. */
 export const MOST_SENT = 60_000;
@@ -23,7 +23,7 @@ Reply with places and never with text. The app copies the words from the lines y
 - "speaker": who said a quote, if it is not the author. Copy the name from a line of the file. A line that says more than the name has to be used too, as a comment or a heading. Judge from the words: a passage that calls the author "he" is not the author's own. If the file gives no clear answer, leave it null and add check_speaker. Do not add that flag when the author is speaking.
 - "topics": at most rules.topics tags for what a passage is about, in one or two lowercase words. When rules.knownTagsOnly is true, use only tags from known.tags, and none if none of them fits. Otherwise prefer those. Use the same word for the same thing in the whole file. A passage that is only a scene or a remark needs none. Never repeat a heading tag, the title or the author. No topics is better than a vague one.
 - "leftOut": a divider, a line that repeats the one beside it, or a stray line that belongs to nothing, such as a shopping reminder. If in doubt, keep it as a thought. When rules.leaveOut is false, a stray line is always a thought, and only dividers and repeated lines go here.
-- "repairs": an empty list when rules.repairs is false. Otherwise only for lines inside a note, and only what a scan got wrong, such as a hyphen from the end of a line, a wrong letter, a missing space or a footnote number. "from" is a few words that stand once on the line. Keep old spelling, dialect and the author's own style. Never improve a sentence, change a number or drop a word. Set "sure" to false when another reading is possible.
+- "repairs": an empty list when rules.repairs is false. Otherwise only for lines inside a note, and only what a scan got wrong, such as a hyphen from the end of a line, a wrong letter, a missing space or a footnote number. "from" is one or a few whole words that stand once on the line. Keep old spelling, dialect and the author's own style. Never improve a sentence, change a number or drop a word. Set "sure" to false when another reading is possible.
 - "flags": cut_off when a passage starts or ends in the middle of a sentence.
 - "why": one short sentence when a choice is not obvious, else an empty string.`;
 

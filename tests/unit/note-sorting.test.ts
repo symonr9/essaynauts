@@ -197,6 +197,8 @@ describe("SORT-02 replies that must be refused", () => {
     ["Mara Example: The Quiet Harbor", "The Quiet Harbor", "Mara Example", true],
     ["Salt Roads: Winter", "Winter", null, false],
     ["The Quiet Harbor", "Quiet Harbor", null, false],
+    ["Catch 22", "Catch", null, false],
+    ["Salt Roads (1931), p. 12", "Salt Roads", null, true],
     ["Libro: Salt Roads", "Salt Roads", null, true],
     ["Notes on the book Salt Roads", "Salt Roads", null, true],
     ["Quotes from Salt Roads, por Ada Example", "Salt Roads", "Ada Example", true],
@@ -242,6 +244,32 @@ describe("SORT-02 replies that must be refused", () => {
     expect(faults(["No", "Nothing changed."], 2, 1)).toContain("not repeated");
     expect(faults(["Same words.", "", "Same words."], 1, 3)).toBe("");
     expect(faults(["Same words.", "Same words.", "Same words."], 1, 2, 3)).toBe("");
+  });
+
+  it("takes a footnote number out whole, and no part of a number", () => {
+    const { input, best } = keyFor("diary");
+    const lines = ["It cost 5,300 crowns. 14 Nobody paid."];
+    const reply = (from: string, to: string): Sorting => ({
+      ...best,
+      notes: [{ ...best.notes[0]!, start: 1, end: 1 }],
+      repairs: [{ line: 1, from, to, sure: true }],
+    });
+    expect(faultsOf(lines, reply("300", ""), input).join(" ")).toContain("a part of a number");
+    expect(faultsOf(lines, reply("300 crowns", "crowns"), input).join(" ")).toContain("a part of a number");
+    expect(faultsOf(lines, reply("14", ""), input)).toEqual([]);
+    expect(makeNotes(lines, reply("14", ""))[0]!.repaired).toBe("It cost 5,300 crowns. Nobody paid.");
+  });
+
+  it("gives full marks for the same repair written in another way", () => {
+    const key = keyFor("scan-mistakes");
+    const reply = structuredClone(key.best);
+    for (const repair of reply.repairs) {
+      if (repair.from === "I's only") Object.assign(repair, { from: "I's", to: "It's" });
+      if (repair.from.includes("14")) Object.assign(repair, { from: "14", to: "" });
+    }
+    expect(faultsOf(key.input.lines, reply, key.input)).toEqual([]);
+    const { mended, repairs } = score(key, reply);
+    expect([mended.hit, repairs.hit]).toEqual([mended.of, repairs.of]);
   });
 
   it("keeps one of two equal lines", () => {
@@ -357,7 +385,7 @@ describe("SORT-03 Notes made from a reply", () => {
       work: { title: "The Quiet Harbor", author: "Ada Example", medium: "book" },
     });
     expect(first!.repaired).toContain("has outlasted his boredom");
-    expect(first!.repaired).toContain("It's only from the water that it looks like courage. Nobody claps");
+    expect(first!.repaired).toContain("it's only from the water that it looks like courage. Nobody claps");
     expect(second!.text).toBe(`${input.lines[5]} ${input.lines[6]}`);
     expect(second!.repaired).toContain("the edge of the sea. It would be a pity to forget that.");
   });

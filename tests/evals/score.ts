@@ -15,6 +15,8 @@ export interface Key {
   unclear: Set<number>;
   /** Tags that fit, by the first line of a Note. */
   topics: Map<number, Set<string>>;
+  /** Thoughts that may stand without a work. */
+  loose: Set<number>;
 }
 
 /** Turn a marked note into what a model sees and what it should reply. */
@@ -43,6 +45,7 @@ export function keyOf(note: EvalNote): Key {
     best,
     unclear: new Set(),
     topics: new Map(),
+    loose: new Set(),
   };
   let work: number | null = null;
   let chapters: number[] = [];
@@ -139,6 +142,7 @@ export function keyOf(note: EvalNote): Key {
     const own = beside.find((one) => one.note === Number(number) && one.code === "s")?.line;
     quote.speaker = { line: own ?? rows.findIndex(({ text }) => text.includes(name)) + 1, text: name };
   }
+  for (const number of note.loose ?? []) key.loose.add(made.get(number)!.start);
   for (const number of note.cutOff ?? []) made.get(number)!.flags.push("cut_off");
   for (const [number, names] of Object.entries(note.topics ?? {})) {
     const { start } = made.get(Number(number))!;
@@ -160,7 +164,7 @@ export const MEASURES = {
   places: { label: "Right chapter and heading tags", bar: 0.95 },
   comments: { label: "Right comment", bar: 0.9 },
   speakers: { label: "Right speaker, and flagged only when unclear", bar: 0.95 },
-  topics: { label: "Suggested tags that fit", bar: 0.9 },
+  topics: { label: "Tagged passages with a tag that fits", bar: 0.9 },
   tagged: { label: "Passages with a clear subject that got a tag", bar: 0.8 },
   bare: { label: "No tag where none fits", bar: 0.8 },
   stray: { label: "Stray lines left out", bar: 0.9 },
@@ -176,7 +180,7 @@ export const emptyScore = () =>
   Object.fromEntries(Object.keys(MEASURES).map((name) => [name, { hit: 0, of: 0 }])) as Score;
 
 /** Compare a reply that passed the checks with the answers. Null means that no usable reply came. */
-export function score({ input, best, unclear, topics }: Key, reply: Sorting | null): Score {
+export function score({ input, best, unclear, topics, loose }: Key, reply: Sorting | null): Score {
   const result = emptyScore();
   const count = (name: Measure, isRight: boolean) => {
     result[name].of++;
@@ -202,7 +206,11 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
           around.every((note) => note.kind === "thought"),
         );
     } else count("kinds", around.length > 0 && around.every((note) => note.kind === "quote"));
-    count("works", found !== undefined && same(workOf(reply!, found.work), workOf(best, right.work)));
+    const isLoose = found?.work === null && loose.has(right.start);
+    count(
+      "works",
+      isLoose || (found !== undefined && same(workOf(reply!, found.work), workOf(best, right.work))),
+    );
     count(
       "places",
       found !== undefined &&
@@ -229,7 +237,12 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
     const given = found?.topics.map(tagKey) ?? [];
     if (fitting.size) {
       count("tagged", given.length > 0);
-      for (const topic of given) count("topics", fitting.has(topic));
+      // No list can hold every good tag, so one that is on it is enough.
+      if (given.length)
+        count(
+          "topics",
+          given.some((topic) => fitting.has(topic)),
+        );
     } else count("bare", found !== undefined && given.length === 0);
   }
   const leftOut = (from: Sorting | null) =>
@@ -257,22 +270,20 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
   const mended = (from: Sorting, line: number) =>
     from.repairs
       .filter((repair) => repair.line === line)
-      .reduce((text, { from: old, to }) => text.replace(old, () => to), input.lines[line - 1]!);
+      .reduce((text, { from: old, to }) => text.replace(old, () => to), input.lines[line - 1]!)
+      // A number that is taken out leaves two spaces, and a capital can be seen either way.
+      .replace(/ {2,}/g, " ")
+      .toLowerCase();
   for (const repair of best.repairs) {
     const text = reply ? mended(reply, repair.line) : "";
-    count("mended", text.includes(repair.to) && !text.includes(repair.from));
+    count("mended", text.includes(repair.to.toLowerCase()) && !text.includes(repair.from.toLowerCase()));
   }
   for (const { line, from, to } of reply?.repairs ?? []) {
     const old = input.lines[line - 1]!;
     const right = mended(best, line);
     // Right when it brings the line nearer to the right one.
-    count(
-      "repairs",
-      differing(
-        old.replace(from, () => to),
-        right,
-      ) < differing(old, right),
-    );
+    const alone = old.replace(from, () => to).toLowerCase();
+    count("repairs", differing(alone, right) < differing(old.toLowerCase(), right));
   }
   return result;
 }
@@ -296,4 +307,12 @@ function differing(one: string, other: string): number {
     row = next;
   }
   return row[b.length]!;
+}
+
+/** Suggested tags that no list has, for a person to judge. */
+export function otherTags({ topics }: Key, reply: Sorting): string[] {
+  return reply.notes.flatMap(({ start, topics: given }) => {
+    const fitting = topics.get(start);
+    return fitting ? given.filter((topic) => !fitting.has(tagKey(topic))) : [];
+  });
 }

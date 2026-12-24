@@ -64,10 +64,12 @@ This uses the provider and key in that profile’s Settings and sends only made-
 | Files sorted without a fault, Thoughts not taken for a Quote, real lines that reached a Note | 100% |
 | Repairs that are right | 98% |
 | Notes cut in the right place, Quotes, works, chapters and speakers | 95% |
-| Comments, suggested tags that fit, stray lines, joined lines, cut-off passages, the same Notes in every run | 90% |
+| Comments, tagged passages with a tag that fits, stray lines, joined lines, cut-off passages, the same Notes in every run | 90% |
 | Passages that got a tag, no tag where none fits, scan mistakes found | 80% |
 
-The bars are proposals until a first run shows what models do. **No model has been scored yet.** Notes marked `aside` are left out unless `--aside` is given. Use them only for a final score, so the instructions are not fitted to them.
+The bars are proposals until a first run shows what models do. **No model has been scored yet.** The run also prints suggested tags that no answer key lists, because a good tag can be missing there. A person judges those. If a provider stops answering, the table shows what was scored until then.
+
+Notes marked `aside` are left out unless `--aside` is given. Use them only for a final score, so the instructions are not fitted to them.
 
 ## Order of work
 

@@ -9,7 +9,7 @@ import { AppError } from "../src/server/errors";
 import { PROFILE_NAMES, type ProfileName } from "../src/server/platform/profile";
 import { appFor } from "../tests/evals/app";
 import { type EvalNote, NOTES } from "../tests/evals/notes";
-import { add, emptyScore, keyOf, type Measure, MEASURES, score } from "../tests/evals/score";
+import { add, emptyScore, keyOf, type Measure, MEASURES, otherTags, score } from "../tests/evals/score";
 
 const { values } = parseArgs({
   options: {
@@ -22,6 +22,12 @@ const { values } = parseArgs({
 });
 /** Codes that another note would meet too, so going on only costs time or money. */
 const ENDS = /_(?:off|key|credit|busy|limit|offline|model)$/;
+
+/** Naming the author says the same as naming nobody. */
+function saidBy(reply: Sorting, { work, speaker }: Sorting["notes"][number]) {
+  const author = reply.works.find(({ title }) => title.line === work)?.author?.text;
+  return speaker && speaker.text !== author ? speaker.text : null;
+}
 
 async function main() {
   const name = PROFILE_NAMES.find((one) => one === values.profile) as ProfileName | undefined;
@@ -38,7 +44,10 @@ async function main() {
 
   const total = emptyScore();
   const usage = { input: 0, output: 0 };
-  let [by, asked, same] = ["nobody", 0, 0];
+  /** Another model of the same provider can step in, so there can be several. */
+  const by = new Set<string>();
+  let [asked, same, done] = [0, 0, 0];
+  let stopped: string | null = null;
   const began = performance.now();
   const sortOnce = async (note: EvalNote): Promise<Sorting | null> => {
     const key = keyOf(note);
@@ -53,7 +62,9 @@ async function main() {
         return answer;
       }, key.input);
       reply = sorted.sorting;
-      by = sorted.by;
+      by.add(sorted.by);
+      const others = otherTags(key, reply);
+      if (others.length) console.log(`${note.id}: other tags to judge: ${others.join(", ")}`);
     } catch (error) {
       if (!(error instanceof AppError) || ENDS.test(error.code)) throw error;
       console.log(`${note.id}: ${error.message}`);
@@ -65,27 +76,34 @@ async function main() {
     if (lost.length && values.show) console.log(JSON.stringify(reply, null, 1));
     return reply;
   };
-  for (const note of notes) {
-    const shapes = new Set<string>();
-    for (let run = 0; run < runs; run++) {
-      const reply = await sortOnce(note);
-      shapes.add(
-        reply
-          ? JSON.stringify(
-              reply.notes.map(({ kind, start, end, speaker }) => [kind, start, end, speaker?.text]),
-            )
-          : "nothing",
-      );
+  try {
+    for (const note of notes) {
+      const shapes = new Set<string>();
+      for (let run = 0; run < runs; run++) {
+        const reply = await sortOnce(note);
+        shapes.add(
+          reply
+            ? JSON.stringify(reply.notes.map((one) => [one.kind, one.start, one.end, saidBy(reply, one)]))
+            : "nothing",
+        );
+      }
+      if (shapes.size === 1 && !shapes.has("nothing")) same++;
+      done++;
     }
-    if (shapes.size === 1 && !shapes.has("nothing")) same++;
+  } catch (error) {
+    // What was paid for so far is still worth a table.
+    if (!done) throw error;
+    stopped = (error as Error).message;
   }
 
   const met = (isMet: boolean | null) => (isMet === null ? "not measured" : isMet ? "yes" : "NO");
   const percent = (hit: number, of: number) => (of ? `${Math.floor((100 * hit) / of)}%` : "–");
-  console.log(`\n${by}, instructions ${INSTRUCTIONS}, ${notes.length} notes, ${runs} runs\n`);
+  console.log(
+    `\n${[...by].join(" and ") || "nobody"}, instructions ${INSTRUCTIONS}, ${done} of ${notes.length} notes, ${runs} runs\n`,
+  );
   console.log("| Measure | Result | Bar | Met |\n| --- | --- | --- | --- |");
   let isGood = true;
-  const isSteady = runs > 1 ? same / notes.length >= 0.9 : null;
+  const isSteady = runs > 1 ? same / done >= 0.9 : null;
   for (const one of Object.keys(MEASURES) as Measure[]) {
     const { hit, of } = total[one];
     const { label, bar } = MEASURES[one];
@@ -94,12 +112,13 @@ async function main() {
     console.log(`| ${label} | ${percent(hit, of)} (${hit} of ${of}) | ${percent(bar, 1)} | ${met(isMet)} |`);
   }
   console.log(
-    `| The same Notes in every run | ${percent(same, runs > 1 ? notes.length : 0)} | 90% | ${met(isSteady)} |`,
+    `| The same Notes in every run | ${percent(same, runs > 1 ? done : 0)} | 90% | ${met(isSteady)} |`,
   );
   isGood &&= isSteady !== false;
   const seconds = Math.round((performance.now() - began) / 1000);
   console.log(`\n${asked} replies, ${usage.input} tokens in, ${usage.output} out, ${seconds} seconds.`);
-  if (!isGood) process.exitCode = 1;
+  if (stopped) console.log(`\nIncomplete, because asking stopped early: ${stopped}`);
+  if (!isGood || stopped) process.exitCode = 1;
 }
 
 main().catch((error: Error) => {

@@ -21,6 +21,8 @@ export interface EvalNote {
   /** Passages that start or end in the middle of a sentence. */
   cutOff?: number[];
   repairs?: [from: string, to: string][];
+  /** Thoughts that may stand without the work above them. */
+  loose?: number[];
   /** Rules that this reader changed. */
   rules?: Partial<SortRules>;
   known?: { works?: { title: string; author: string; medium: string }[]; tags?: string[] };
@@ -50,7 +52,7 @@ C|# The lamp
 4|Whoever keeps the lamp keeps it for people they will never meet, and that is the whole of the work.`,
     topics: {
       1: ["patience", "waiting", "character", "change"],
-      4: ["service", "duty", "kindness", "work", "vocation"],
+      4: ["service", "duty", "kindness", "work", "vocation", "dedication", "purpose"],
     },
   },
   {
@@ -92,7 +94,7 @@ A|by Bo Sample
     text: `1t|Woke early and walked to the pier. The water was so still that the gulls looked embarrassed to land on it.
  |
 2t|Called my sister. We laughed about the green car again, and then neither of us wanted to hang up.`,
-    topics: { 2: ["family", "sister", "memory", "siblings"] },
+    topics: { 2: ["family", "sister", "memory", "siblings", "sisters", "laughter", "connection"] },
   },
   {
     id: "two-books",
@@ -269,7 +271,7 @@ C|# The toll house
 1|But ask him what lies past the bend, and he will look at your boots.
  |
 2|Pay the toll gladly. It is the last honest price before the city.`,
-    topics: { 1: ["wisdom", "knowledge", "experience"] },
+    topics: { 1: ["wisdom", "knowledge", "experience", "perspective", "observation"] },
   },
   {
     id: "remark-below",
@@ -296,7 +298,7 @@ A|Ada Example
 2|is, for everything that swims, the edge of thesea. It would be a pity to ferget that.`,
     repairs: [
       ["out-lasted", "outlasted"],
-      ["I's only", "It's only"],
+      ["I's only", "it's only"],
       ["courage. 14 Nobody", "courage. Nobody"],
       ["thesea", "the sea"],
       ["ferget", "forget"],
@@ -367,6 +369,7 @@ A|Bo Sample
 2|Whoever walks at night learns which dogs only bark.
  |
 3t|Tom 12 lunch`,
+    loose: [1, 3],
     topics: { 3: [] },
   },
   {
@@ -443,7 +446,7 @@ A|Bo Sample
       tags: ["hospitality", "grief", "winter"],
     },
     repairs: [],
-    topics: { 1: ["hospitality"], 2: [] },
+    topics: { 1: ["hospitality", "sharing", "community", "belonging", "friendship"], 2: [] },
   },
   {
     id: "orders-in-a-note",

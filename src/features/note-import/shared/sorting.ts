@@ -153,6 +153,7 @@ export function faultsOf(
     if (exists(number, "A heading")) naming.add(number);
     const { length } = headingWords(at(number));
     if (length > 300) say(`Line ${number} is too long for a heading.`);
+    if (role === "tag" && length > MAX_TAG) say(`Line ${number} is too long for a tag. Make it a chapter.`);
     if (role === "tag" && rules.lowerHeading === "chapter") {
       say(`Line ${number} has to be a chapter, because the reader wants no tags from headings.`);
     }
@@ -328,6 +329,13 @@ export function faultsOf(
     if (!isSmall(from, to, at(number).slice(0, found))) {
       say(`A change on line ${number} is more than a repair. Leave it out.`);
     }
+    const [before, after] = [at(number).slice(0, found), at(number).slice(found + from.length)];
+    if (
+      (/^\d/.test(from) && /\d[.,:/]?$/.test(before.slice(-2))) ||
+      (/\d$/.test(from) && /^[.,:/]?\d/.test(after))
+    ) {
+      say(`A repair on line ${number} takes only a part of a number.`);
+    }
     const others = spots.get(number) ?? [];
     if (others.some(([start, end]) => found < end && start < found + from.length)) {
       say(`Two repairs on line ${number} touch the same words.`);
@@ -339,12 +347,14 @@ export function faultsOf(
 
 /** Words that only say what a name on the line is. Any other word could be a part of the name. */
 const LABELS =
-  /^(?:my|notes?|quotes?|highlights?|passages?|reading|on|and|by|from|in|book|novel|movie|film|show|tv|series|game|article|title|author|director|directed|written|created|edited|p|pp|page|chapter|libro|livre|livro|buch|autora?|auteur|autor|película|filme|notas|citas|zitate|por|de|von|par|di|\d+)$/iu;
+  /^(?:my|notes?|quotes?|highlights?|passages?|reading|on|and|by|from|in|book|novel|movie|film|show|tv|series|game|article|title|author|director|directed|written|created|edited|p|pp|page|chapter|libro|livre|livro|buch|autora?|auteur|autor|película|filme|notas|citas|zitate|por|de|von|par|di)$/iu;
 /** Whether a line says no more than the names on it, so that nothing is lost when only those are used. */
 function isOnlyNames(line: string, names: string[]): boolean {
   let rest = headingWords(line);
   for (const name of [...names].sort((a, b) => b.length - a.length)) rest = rest.replace(name, " ");
   rest = rest.replace(/\bthe (?=(?:book|novel|movie|film|show|series|game|article)\b)/gi, "");
+  // A page, a chapter or a year in brackets. Any other number could be a part of the title.
+  rest = rest.replace(/\b(?:pp?|page|chapter)\b\.? ?\d+(?: ?[-–] ?\d+)?|\(\d{4}\)/gi, " ");
   return (rest.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => LABELS.test(word));
 }
 const PRONOUN = /^(?:i|he|she|it|we|you|they|him|her|them|me|us|someone)$/i;
@@ -392,10 +402,11 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
     (repairs.get(number) ?? [])
       .map((repair) => ({ ...repair, place: at(number).indexOf(repair.from) }))
       .sort((a, b) => b.place - a.place)
-      .reduce(
-        (text, { from, to, place }) => text.slice(0, place) + to + text.slice(place + from.length),
-        at(number),
-      );
+      .reduce((text, { from, to, place }) => {
+        const [before, after] = [text.slice(0, place), text.slice(place + from.length)];
+        // Taking a footnote number out leaves one space and not two.
+        return before + to + (!to && before.endsWith(" ") ? after.trimStart() : after);
+      }, at(number));
   return reply.notes.map((note) => {
     const write = (read: (number: number) => string) => {
       let text = "";
