@@ -109,9 +109,31 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "To bring in notes from another app, choose Import notes and paste them. You can choose the book first or add a new one there. Check the Quotes and Thoughts they become, change what is not right, then add them. The original stays where it is.",
-          "Without a model, an empty line starts a new Note, a line that starts with > is a Quote, and a line that starts with # is a chapter. If you chose a model in Settings, it also finds works, speakers and tags. Your words stay exactly as you pasted them, and you decide about every repair it suggests.",
-          "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Under Importing notes in Settings, choose how headings, long Quotes and tags are handled.",
+          "To bring in notes from another app, choose Import notes and paste them. The question mark on that page explains each step.",
+        ],
+      },
+    ],
+  },
+  noteImport: {
+    title: "Import notes",
+    pages: [
+      {
+        body: [
+          "Paste notes from another app and turn them into Quotes and Thoughts. First choose the book they are from or add a new one, if there is one. Then paste a note or a whole page and choose Sort my notes.",
+          "Check what your notes became. You can edit, divide or leave out any of them, or change many at once. Then add them. You can undo the import right after.",
+          "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it.",
+        ],
+      },
+      {
+        body: [
+          "You do not need a model. Without one, leave an empty line between notes. Start a line with > for a Quote and with # for a chapter. Most other text becomes a Thought.",
+        ],
+        example: "> A lamp is a small promise.",
+      },
+      {
+        body: [
+          "A model is optional and usually sorts better. You do not need the marks then. It also finds works and speakers, and suggests tags and repairs of scanning mistakes. Your words stay as you pasted them unless you accept a repair.",
+          "Choose a model under Search and summaries in Settings. Then use Importing notes in Settings to say how you write and what it may suggest.",
         ],
       },
     ],

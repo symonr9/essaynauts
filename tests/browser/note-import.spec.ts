@@ -59,19 +59,16 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await openReady(server, page);
   await page.getByRole("main").getByRole("link", { name: "Import notes" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Import notes");
-  const guide = page.getByRole("region", { name: "How to import notes" });
-  await expect(guide.getByRole("heading", { name: "With a model (optional)" })).toBeVisible();
-  await expect(guide.getByRole("link", { name: "Connect a model in Settings" })).toHaveAttribute(
-    "href",
-    "/settings#answers",
-  );
-  // Folded once, it stays out of the way.
-  await guide.getByRole("heading", { name: "How to import notes" }).click();
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("essaynauts-folded:import-guide")))
-    .toBe("yes");
-  await page.reload();
-  await expect(guide.getByRole("listitem").first()).toBeHidden();
+  // The question mark explains the page, and that a model is a choice.
+  await page.getByRole("button", { name: "About Import notes" }).click();
+  const help = page.getByRole("dialog", { name: "Import notes" });
+  await expect(help).toContainText("choose Sort my notes");
+  await help.getByRole("button", { name: "Next" }).click();
+  await expect(help).toContainText("You do not need a model.");
+  await help.getByRole("button", { name: "Next" }).click();
+  await expect(help).toContainText("A model is optional and usually sorts better.");
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
   await sort(page);
   await expect(problem(page)).toHaveText("Paste some notes first.");
   // A paste that is too long is refused whole. Nothing may be cut off unseen.
@@ -148,8 +145,6 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
   ).toBeVisible();
   await page.goto(`${server.url}/notes/import`);
   await expect(page.getByText(/Ollama.* reads your notes/)).toBeVisible();
-
-  await expect(page.getByRole("link", { name: "Tell yours how you write" })).toBeVisible();
 
   const scan = keyOf(NOTES.find(({ id }) => id === "scan-mistakes")!);
   await box(page).fill(scan.input.lines.join("\n"));

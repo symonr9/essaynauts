@@ -10,7 +10,6 @@ import { BookPicker, type PickedBook } from "@/features/library/client/book-pick
 import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
-import { Fold } from "@/ui/fold";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
@@ -66,7 +65,13 @@ export function NoteImportPage() {
   };
   return (
     <>
-      <PageHeader title={title} icon={iconFor("/notes")} help="notes" back="/notes" headingRef={heading} />
+      <PageHeader
+        title={title}
+        icon={iconFor("/notes")}
+        help="noteImport"
+        back="/notes"
+        headingRef={heading}
+      />
       {added ? (
         <Done
           ids={added}
@@ -148,7 +153,6 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
   };
   return (
     <div className="stack import-paste">
-      {settings && <Guide hasModel={hasModel} />}
       <Source
         book={book}
         busy={running !== null}
@@ -264,42 +268,6 @@ function Waiting({ reader, lines }: { reader: string; lines: number }) {
         </p>
       </div>
     </div>
-  );
-}
-
-/** How an import goes. It starts open, and stays folded once the reader folds it. */
-function Guide({ hasModel }: { hasModel: boolean }) {
-  return (
-    <Fold panel id="import-guide" title="How to import notes">
-      <ol className="import-steps">
-        <li>Choose or add the book, if your notes are from one.</li>
-        <li>
-          Paste a note or a whole page and choose <strong>Sort my notes</strong>.
-        </li>
-        <li>Check the Quotes and Thoughts it becomes, then add them. You can undo it right after.</li>
-      </ol>
-      <div className="grid small">
-        <div>
-          <h3>Without a model</h3>
-          <p>
-            Leave an empty line between notes. Start a line with <code>&gt;</code> for a Quote and with{" "}
-            <code>#</code> for a chapter. Most other text becomes a Thought.
-          </p>
-        </div>
-        <div>
-          <h3>With a model (optional)</h3>
-          <p>
-            Usually sorts better, and needs no marks. It also finds works and speakers, and suggests tags and
-            repairs of scanning mistakes.{" "}
-            {hasModel ? (
-              <Link href="/settings#note-import">Tell yours how you write</Link>
-            ) : (
-              <Link href="/settings#answers">Connect a model in Settings</Link>
-            )}
-          </p>
-        </div>
-      </div>
-    </Fold>
   );
 }
 
