@@ -17,12 +17,13 @@ export const sortRules = z.strictObject({
   repairs: z.boolean().default(true),
   /** Suggest leaving out lines that belong to nothing else. */
   leaveOut: z.boolean().default(true),
+  /** What else the reader says about how they write, in their own words. */
+  wishes: z.string().trim().max(500).default(""),
 });
 export type SortRules = z.infer<typeof sortRules>;
 export const DEFAULT_RULES: SortRules = sortRules.parse({});
 
 export interface SortInput {
-  file: string;
   known: { works: { title: string; author: string; medium: string }[]; tags: string[] };
   rules: SortRules;
   lines: string[];
@@ -78,7 +79,7 @@ export type SortedNote = Sorting["notes"][number];
 
 const isBlank = (text: string) => !text.trim();
 /** A line with letters or numbers says something. Any other one only divides. */
-const isDivider = (text: string) => !/[\p{L}\p{N}]/u.test(text);
+export const isDivider = (text: string) => !/[\p{L}\p{N}]/u.test(text);
 /** The words of a heading, without its marks. Closing marks are counted by hand, so that a long line stays quick. */
 export function headingWords(text: string): string {
   const inner = text.trim().replace(/^#{1,6}\s*/, "");

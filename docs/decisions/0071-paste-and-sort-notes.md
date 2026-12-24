@@ -1,0 +1,38 @@
+# 0071. Paste notes and sort them with a model
+
+**Status** Accepted as a direction, proposed for the details. On 2026-12-24 the maintainer asked for a model to sort notes inside the app, with a review, JSON output, suggested tags and settings. Later that day they chose pasting as the only way in, asked for a lean feature that is easy to find on Home and the Notes page, and moved the evals to the roadmap.
+
+## Context
+
+Years of notes sit in phone and document apps. They have few marks to go by. Two larger designs were built on branches first and not merged. Fixed rules grew with each new kind of note and still put text in the wrong place. An import folder with stored reviews, file fields and an undo history was several times the size of this one.
+
+## Decision
+
+1. **Pasting is the only way in.** It works on any device that can copy text, and needs no file formats, folder or instructions for each app.
+2. **The model decides and the app copies.** A reply holds line numbers, names that stand in the text, suggested tags and small repairs. It never holds the text of a Note.
+3. **Check before use.** [Every line has one use](../note-import.md#checks), and every name is on the line it points to. The app returns the faults once. This differs from [Decision 0066](0066-grounded-answers.md), where a malformed reply is not asked for again. A long text with one missed line is worth a second try.
+4. **Review everything.** Nothing is saved before the reader adds it. Repairs start turned off and suggested tags are marked.
+5. **Keep the review in the page.** The library gets no new table, and an import is one transaction.
+6. **Work without a model.** A small split at empty lines keeps importing possible with models off, as [Decision 0025](0025-rag.md) requires.
+
+## Alternatives
+
+| Option | Why not |
+| --- | --- |
+| An import folder or file upload | It adds formats, a watched folder, file limits and a memory of what came in |
+| More fixed rules | They cannot tell who is speaking or that a line is a stray reminder |
+| Let the model write the Notes | It could change a quotation without a sign |
+| A skill for a coding assistant | It needs a second program, and the app could not check or repeat it |
+| Add Notes without a review | A wrong speaker or work is hard to notice later |
+
+## Consequences
+
+A model takes time and can cost money, and two runs can differ. A review is lost when its tab closes. Many separate notes have to be pasted one after another or as one long text. The same notes pasted again start left out only when their words match a saved Note.
+
+## Verification
+
+[NF-01 to NF-08 and SORT-01 to SORT-04](../test-suites/02-library-and-imports.md#importing-notes). No real model has been scored.
+
+## Revisit when
+
+Readers paste so many notes that a file would be easier, reviews are lost often, or [the evals](../roadmap.md#bringing-in-existing-notes) show that no model sorts well.

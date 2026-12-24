@@ -112,32 +112,22 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | ART-07 | Playwright with a stand-in page. | Assert the popup's address and a null `window.opener`. |
 | ART-08 | Playwright. | Assert the filled address, the new article and the remaining Note. |
 
-### Note files
-
-Planned. No check exists yet.
+### Importing notes
 
 | Case | How to automate it | What to compare |
 | --- | --- | --- |
-| NF-01 | Jest. Send synthetic files through the reader and the routes. | Assert exact text, one Thought for each file and a reason for each refusal. |
-| NF-02 | Jest table of headers and expected fields. | Compare the parsed fields, the remaining text and the list of unknown names. |
-| NF-03 | Jest with works that share titles. | Assert the attached work or the list of candidates for every spelling. |
-| NF-04 | Playwright with keyboard only and at 320 px. | Assert the row counts, saved changes after a restart, no Notes before approval and no sideways scrolling. |
-| NF-05 | Jest and Playwright. Import the same files twice. | Count Notes after each import and after undo. |
-| NF-06 | Jest. Fail between two batches and resume. | Assert one Note for each approved row, and search records for the fixture's words. |
-| NF-07 | Jest with both examples from the plan. | Compare all fields of every Note and the exact Quote text. |
-| NF-08 | Jest for each heading setting. Playwright for the controls. | Compare the work and chapter of each Note, and assert the default. |
-| NF-09 | Playwright. Import, remember, import again and clear. | Assert the choices shown at each step. |
-| NF-10 | Jest with Word files built in the test and a request counter. | Compare the Markdown and assert no requests. |
-| NF-11 | Jest with hostile ZIPs built in the test. | Assert the refusal, bounded memory and no new files. |
-| NF-12 | Jest and Playwright. | Assert a draft with its type and works, and no Fauna. |
-| NF-13 | Jest with 10,000 rows. Playwright with two pages of rows. | Compare every row before and after each change and after undo. Assert one request for each bulk change. |
-| NF-14 | Playwright. Keep a dated record of each route followed by hand. | Compare the steps in both places and the Notes made from the example. |
-| NF-15 | Jest with a temporary folder and a recorded launch. | Compare the exact program and folder started, the listed files and every file's bytes before and after. |
+| NF-01 | Jest with the made-up notes in `tests/unit/support/marked-notes.ts`. | Compare kind, words, chapter and tags. Assert that every word of the paste is on the page. |
+| NF-02 | Jest with scripted replies from a stand-in. | Compare the request with the library, count requests and read the audit rows for private words. |
+| NF-03 | Jest. Send the same request twice, then broken ones. | Count Notes and works after each request. |
+| NF-04 | Jest. Import, repeat, edit, highlight, cite and undo. | Assert the reason on each Note and what is in Trash. |
+| NF-05 | Jest on the settings route. | Compare the saved rules with the rules the stand-in received. |
+| NF-06 | Playwright with models off and one dropped reply. | Assert counts, focus, kept changes and the saved Notes. |
+| NF-07 | Playwright with a held, a useless and a good reply. | Assert messages, marked repairs and the kinds after each change. |
+| NF-08 | Playwright at 320 px with the Tab key. | Measure sideways scroll and each focused control against the bar. |
 | SORT-01 | Jest. Compare the schema file with the contract in code. | Assert the exact schema, a usable example and that the order is only in the data. |
 | SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
-| SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines of the file. |
+| SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines that were pasted. |
 | SORT-04 | Jest with a stand-in model. | Compare the requests, the number of tries and the tokens counted. |
-| SORT-05 | Jest on the eval notes and scores. | Assert full marks for each key and fewer for each worse reply. |
 
 ## Writing sidebar and word tools
 

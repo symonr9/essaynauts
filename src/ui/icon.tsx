@@ -39,10 +39,7 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
-  FileText,
   Filter,
-  Folder,
-  FolderOpen,
   Focus,
   GripVertical,
   House,
@@ -72,7 +69,6 @@ import {
   PenLine,
   Plus,
   Quote,
-  RefreshCw,
   Rows3,
   Search,
   Settings,
@@ -181,10 +177,6 @@ const ICONS = {
   markdown: Hash,
   upload: Upload,
   paste: ClipboardPaste,
-  file: FileText,
-  folder: Folder,
-  "folder-open": FolderOpen,
-  refresh: RefreshCw,
 } satisfies Record<string, LucideIcon>;
 
 /** The brand mark is the application's own drawing. */

@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { Task } from "@/features/answers/server/providers";
-import { readAnswers } from "@/features/answers/server/settings";
 import { readReply, sortTask, sortWith } from "@/features/note-import/server/sort";
 import { isSmall } from "@/features/note-import/shared/repairs";
 import {
@@ -13,10 +12,7 @@ import {
   sorting,
   type SortRules,
 } from "@/features/note-import/shared/sorting";
-import { appFor } from "../evals/app";
-import { NOTES } from "../evals/notes";
-import { add, emptyScore, keyOf, type Measure, score } from "../evals/score";
-import { removeTemporaryRoots, temporaryRoot } from "./support/library";
+import { keyOf, NOTES } from "./support/marked-notes";
 
 const keys = NOTES.map((note) => ({ id: note.id, key: keyOf(note) }));
 const keyFor = (id: string) => structuredClone(keys.find((one) => one.id === id)!.key);
@@ -45,6 +41,10 @@ describe("SORT-01 the contract", () => {
 });
 
 describe("SORT-02 replies that must be refused", () => {
+  it.each(keys)("takes the right answer to $id", ({ key: { input, best } }) => {
+    expect(faultsOf(input.lines, best, input)).toEqual([]);
+  });
+
   const change = (id: string, edit: (reply: Sorting) => void, rules: Partial<SortRules> = {}) => {
     const { input, best } = keyFor(id);
     edit(best);
@@ -260,18 +260,6 @@ describe("SORT-02 replies that must be refused", () => {
     expect(makeNotes(lines, reply("14", ""))[0]!.repaired).toBe("It cost 5,300 crowns. Nobody paid.");
   });
 
-  it("gives full marks for the same repair written in another way", () => {
-    const key = keyFor("scan-mistakes");
-    const reply = structuredClone(key.best);
-    for (const repair of reply.repairs) {
-      if (repair.from === "I's only") Object.assign(repair, { from: "I's", to: "It's" });
-      if (repair.from.includes("14")) Object.assign(repair, { from: "14", to: "" });
-    }
-    expect(faultsOf(key.input.lines, reply, key.input)).toEqual([]);
-    const { mended, repairs } = score(key, reply);
-    expect([mended.hit, repairs.hit]).toEqual([mended.of, repairs.of]);
-  });
-
   it("keeps one of two equal lines", () => {
     const { input, best } = keyFor("diary");
     const lines = ["Same words.", "Same words.", "Other."];
@@ -456,7 +444,7 @@ describe("SORT-04 asking a model", () => {
     ["another version", JSON.stringify({ ...best, version: 2 })],
   ])("gives up after %s twice", async (_name, reply) => {
     const { ask, asked } = model(reply, reply, good);
-    await expect(sortWith(ask, input)).rejects.toMatchObject({ code: "sort_unusable" });
+    expect(await sortWith(ask, input)).toBeNull();
     expect(asked).toHaveLength(2);
     expect(readReply(input, reply).sorted).toBeNull();
   });
@@ -464,92 +452,5 @@ describe("SORT-04 asking a model", () => {
   it("explains every rule that a reply is held to", () => {
     const { system } = sortTask(input);
     for (const rule of Object.keys(DEFAULT_RULES)) expect(system).toContain(`rules.${rule}`);
-  });
-
-  it("sends nothing when the file is too long", async () => {
-    const { ask, asked } = model(good);
-    const lines = Array.from({ length: 3000 }, () => "Many words on every one of these lines.");
-    await expect(sortWith(ask, { ...input, lines })).rejects.toMatchObject({ code: "sort_too_long" });
-    expect(asked).toHaveLength(0);
-  });
-});
-
-describe("SORT-05 the evals themselves", () => {
-  it.each(keys)("$id has an answer that passes every check and gets full marks", ({ key }) => {
-    expect(sorting.parse(key.best)).toEqual(key.best);
-    expect(faultsOf(key.input.lines, key.best, key.input)).toEqual([]);
-    for (const [name, { hit, of }] of Object.entries(score(key, key.best)))
-      expect([name, hit]).toEqual([name, of]);
-  });
-
-  it("covers every measure and keeps some notes aside", () => {
-    const total = emptyScore();
-    for (const { key } of keys) add(total, score(key, key.best));
-    for (const [name, { of }] of Object.entries(total)) expect([name, of > 0]).toEqual([name, true]);
-    expect(NOTES.length).toBeGreaterThanOrEqual(25);
-    expect(new Set(NOTES.map(({ id }) => id)).size).toBe(NOTES.length);
-    expect(NOTES.filter(({ aside }) => aside).length).toBeGreaterThanOrEqual(4);
-  });
-
-  it.each([
-    ["cuts", "long-quote", (r) => (r.notes[0]!.end = 6)],
-    ["own", "marked-quotes", (r) => (r.notes[1]!.kind = "quote")],
-    ["kinds", "marked-quotes", (r) => (r.notes[0]!.kind = "thought")],
-    ["works", "two-books", (r) => (r.notes[1]!.work = 1)],
-    ["places", "missing-mark", (r) => (r.notes[1]!.chapters = [4])],
-    ["comments", "two-voices", (r) => (r.notes[0]!.comment = [])],
-    ["speakers", "two-voices", (r) => (r.notes[1]!.speaker = null)],
-    ["speakers", "scanned-book", (r) => r.notes[0]!.flags.push("check_speaker")],
-    ["places", "part-and-chapter", (r) => (r.notes[0]!.chapters = [5])],
-    ["speakers", "unclear-voice", (r) => (r.notes[1]!.flags = [])],
-    ["topics", "scanned-book", (r) => (r.notes[0]!.topics = ["fishing"])],
-    ["tagged", "scanned-book", (r) => (r.notes[0]!.topics = [])],
-    ["bare", "known-tags", (r) => (r.notes[1]!.topics = ["mules"])],
-    ["stray", "stray-line", (r) => (r.leftOut = [])],
-    ["whole", "stray-line", (r) => r.leftOut.push({ start: 4, end: 4, reason: "unrelated" })],
-    ["mended", "scan-mistakes", (r) => r.repairs.pop()],
-    ["mended", "parted-word", (r) => r.repairs.pop()],
-    ["joins", "scan-mistakes", (r) => (r.joins = [])],
-    ["cutOff", "cut-off", (r) => (r.notes[1]!.flags = [])],
-    ["works", "movie", (r) => (r.works[0]!.medium = "book")],
-    ["whole", "stray-line", (r) => (r.notes.shift(), r.headings.push({ line: 4, role: "ignored" }))],
-    [
-      "repairs",
-      "scan-mistakes",
-      (r) => r.repairs.push({ line: 4, from: "that it looks", to: "that is looks", sure: true }),
-    ],
-    ["repairs", "old-spelling", (r) => r.repairs.push({ line: 4, from: "yeeres", to: "yeares", sure: true })],
-  ] as [Measure, string, (reply: Sorting) => unknown][])("takes points for %s in %s", (measure, id, edit) => {
-    const key = keyFor(id);
-    const reply = structuredClone(key.best);
-    edit(reply);
-    const { hit, of } = score(key, reply)[measure];
-    expect(hit).toBeLessThan(of);
-  });
-
-  it("takes a heading for another reading and not for a false quotation, and gives no answer away", () => {
-    const key = keyFor("sermon");
-    const reply = structuredClone(key.best);
-    reply.notes.shift();
-    reply.headings.push({ line: 1, role: "chapter" });
-    for (const note of reply.notes) note.chapters = [1];
-    const { own, whole } = score(key, reply);
-    expect([own.hit, whole.hit]).toEqual([own.of, whole.of]);
-    for (const { id, key: one } of keys) expect(JSON.parse(sortTask(one.input).input).file).not.toContain(id);
-  });
-
-  it("finds who writes in the settings of a profile", () => {
-    const root = temporaryRoot();
-    const app = appFor("test", { ESSAYNAUTS_TEST_ROOT: root });
-    expect(readAnswers(app).provider).toBe("off");
-    fs.mkdirSync(path.join(root, "search"), { recursive: true });
-    fs.writeFileSync(path.join(root, "search", "answers.json"), JSON.stringify({ provider: "claude" }));
-    expect(readAnswers(app).provider).toBe("claude");
-    removeTemporaryRoots();
-  });
-
-  it("gives no points when no usable reply came", () => {
-    const result = score(keyFor("scanned-book"), null);
-    expect(Object.values(result).every(({ hit }) => hit === 0)).toBe(true);
   });
 });

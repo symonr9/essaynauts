@@ -1,327 +1,56 @@
-/* Importing notes: the start, the review list and one Note. */
+/* Importing notes: the paste box and the review. */
 @layer features {
-  .import-start,
-  .import-editor {
-    display: grid;
-    gap: var(--gap-5) var(--gap-6);
-    align-items: start;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  }
-  .import-editor legend {
-    padding: 0;
-  }
-  .import-path {
-    flex-wrap: nowrap;
-    & code {
-      min-inline-size: 0;
-      overflow-wrap: anywhere;
-      font-family: var(--font-code);
-      font-size: var(--text-small);
+  .import-paste {
+    max-inline-size: 46rem;
+    & textarea {
+      max-block-size: 60dvh;
     }
   }
-  .import-files > li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-1) var(--gap-3);
-    padding-block: var(--gap-2);
-    border-block-end: 1px solid var(--line);
-    overflow-wrap: anywhere;
-    & .grow {
-      flex-basis: 9rem;
-    }
-    &[data-state="imported"],
-    &[data-state="unreadable"] {
-      color: var(--quiet);
+  .import-wishes {
+    max-inline-size: 34rem;
+  }
+  .import-notes {
+    max-inline-size: 52rem;
+    /* The bar at the end covers part of the window. */
+    & :is(button, input) {
+      scroll-margin-block-end: 9rem;
     }
   }
-  .import-why {
-    display: block;
-  }
-  .import-state {
-    min-inline-size: 4.5rem;
-    text-align: end;
-    font-weight: 600;
-    :is([data-state="new"], [data-state="changed"]) > & {
-      color: var(--good);
-    }
-  }
-  .import-or {
-    display: flex;
-    align-items: center;
-    gap: var(--gap-3);
-    &::before,
-    &::after {
-      content: "";
-      flex: 1;
-      border-block-start: 1px solid var(--line);
-    }
-  }
-  .import-drop {
-    border-radius: var(--round-card);
-    &[data-over] {
-      outline: 2px dashed var(--accent);
-      outline-offset: var(--gap-2);
-    }
-  }
-  .field .import-paste {
-    min-block-size: 12rem;
-  }
-  .import-guide {
-    border-block-end: 1px solid var(--line);
-    & summary {
-      padding-block: var(--gap-3);
-      cursor: pointer;
-    }
-    & > div {
-      padding: 0 0 var(--gap-3) var(--gap-4);
-    }
-    & ol {
-      display: grid;
-      gap: var(--gap-2);
-      padding-inline-start: 1.25rem;
-      list-style: decimal;
-    }
-  }
-  .import-example {
-    overflow: auto;
-    max-block-size: 70dvh;
-    margin: 0;
-    padding: var(--gap-4);
-    border: 1px solid var(--line);
-    border-radius: var(--round-card);
-    background: var(--surface);
-    font: var(--text-small) / 1.6 var(--font-code);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  .import-works > li {
-    display: grid;
-    grid-template-columns: minmax(8rem, 16rem) 5.5rem minmax(0, 20rem) minmax(0, 1fr);
-    align-items: center;
-    gap: var(--gap-1) var(--gap-3);
-    padding-block: var(--gap-2);
-    overflow-wrap: anywhere;
-  }
-  .import-choice.button {
-    justify-content: space-between;
-    min-inline-size: 0;
-    border-color: var(--edge);
-    background: var(--surface);
-    color: var(--ink);
-    text-align: start;
-    & .menu-current {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-  :is(.import-settled, .import-read) summary {
-    min-block-size: 1.5rem;
-    cursor: pointer;
-    & .badge {
-      margin-inline-start: var(--gap-2);
-    }
-  }
-  .import-read {
-    & > div {
-      padding: var(--gap-3) 0 0 var(--gap-4);
-    }
-    & input {
-      inline-size: 1.15rem;
-      block-size: 1.15rem;
-      accent-color: var(--accent);
-    }
-    & li {
-      overflow-wrap: anywhere;
-    }
-  }
-
-  .import-bulk {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-1) var(--gap-3);
-    padding: var(--gap-1) var(--gap-3);
-    border-radius: var(--round-card);
-    background: var(--surface);
-    &[data-on] {
-      background: var(--selected);
-    }
-  }
-  .import-bulk-wide {
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .import-bulk-narrow {
-    display: none;
-  }
-  .import-bulk-end {
-    margin-inline-start: auto;
-  }
-  .import-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-1) var(--gap-3);
-    padding: var(--gap-3) var(--gap-3) var(--gap-1);
-    & h2 {
-      display: flex;
-      align-items: center;
-      gap: var(--gap-2);
-      min-inline-size: 0;
-      font-size: 1rem;
-      overflow-wrap: anywhere;
-    }
-    & .button {
-      margin-inline-start: auto;
-    }
-  }
-  .import-rows > li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 3fr) 7rem minmax(0, 1.4fr) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--gap-1) var(--gap-3);
-    padding: var(--gap-1) var(--gap-3);
-    border-block-start: 1px solid var(--line);
-    overflow-wrap: anywhere;
-    /* Fifty rows at a time, and the browser draws only those near the screen. */
+  .import-note {
+    /* A long import has hundreds of these. The browser may skip the ones out of view. */
     content-visibility: auto;
-    contain-intrinsic-block-size: auto 3rem;
-    &[data-on] {
-      background: color-mix(in oklab, var(--selected) 45%, transparent);
-    }
-    & > span {
-      padding-block: var(--gap-2);
-    }
-  }
-  .import-check {
-    display: grid;
-    place-items: center;
-    inline-size: 2.25rem;
-    block-size: 2.5rem;
-    margin-inline-start: calc(-1 * var(--gap-2));
-    cursor: pointer;
-    & input {
-      inline-size: 1.25rem;
-      block-size: 1.25rem;
-      accent-color: var(--accent);
+    contain-intrinsic-size: auto 12rem;
+    &[data-out] {
+      background: none;
+      & .import-words {
+        color: var(--quiet);
+      }
     }
   }
   .import-words {
-    min-inline-size: 0;
-    padding-block-end: var(--gap-2);
-  }
-  .import-open {
-    display: -webkit-box;
-    inline-size: 100%;
-    min-block-size: 2.5rem;
-    padding: var(--gap-2) 0 0;
-    overflow: hidden;
-    border: 0;
-    background: none;
-    text-align: start;
     white-space: pre-line;
-    cursor: pointer;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
-    &:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+    & del {
+      color: var(--bad);
     }
-    &:focus-visible {
-      outline-offset: -2px;
+    & ins {
+      color: var(--good);
+      font-weight: 600;
     }
   }
-  .import-comment {
-    display: -webkit-box;
-    overflow: hidden;
+  .import-suggested {
+    border: 1px dashed var(--edge);
+  }
+  .import-check {
     padding-inline-start: var(--gap-3);
-    border-inline-start: 2px solid var(--line);
-    white-space: pre-line;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    border-inline-start: 3px solid var(--warn);
   }
-  .import-reason,
-  .import-from[data-state="ask"] {
-    color: var(--warn);
-  }
-  .import-kind {
-    display: flex;
-    gap: var(--gap-2);
-  }
-  .import-place {
-    display: block;
-  }
-  .import-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--gap-1);
-  }
-  .import-foot {
-    display: grid;
-    gap: var(--gap-3);
+  .import-bar {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
     padding-block: var(--gap-3);
     border-block-start: 1px solid var(--line);
     background: var(--page);
-  }
-  .import-foot-end {
-    margin-inline-start: auto;
-  }
-  /* Import stays in reach below a long list, where the window has room for it. */
-  @media (min-height: 40rem) and (min-width: 48rem) {
-    .import-foot {
-      position: sticky;
-      inset-block-end: 0;
-      z-index: 10;
-    }
-    /* What can be done stays in reach of the Notes it is done to. */
-    .import-bulk[data-on] {
-      position: sticky;
-      inset-block-start: var(--page-top-size, 0px);
-      z-index: 10;
-    }
-    html:has(.import-foot) {
-      scroll-padding-block: calc(var(--page-top-size, 12rem) + 5rem) 6rem;
-    }
-  }
-  @media (max-width: 62rem) {
-    .import-rows > li {
-      grid-template-columns: auto minmax(0, 1fr);
-      & > span {
-        grid-column: 2;
-        padding-block: 0;
-      }
-      & > :last-child {
-        padding-block-end: var(--gap-2);
-      }
-    }
-    .import-works > li {
-      grid-template-columns: minmax(0, 1fr) auto;
-      padding-block: var(--gap-3);
-      & > :nth-child(n + 3) {
-        grid-column: 1 / -1;
-        justify-self: start;
-        max-inline-size: 100%;
-      }
-    }
-  }
-  @media (max-width: 40rem) {
-    .import-bulk-wide {
-      display: none;
-    }
-    .import-bulk-narrow {
-      display: block;
-    }
-  }
-  @media (forced-colors: active) {
-    .import-rows > li[data-on] {
-      outline: 2px solid Highlight;
-      outline-offset: -2px;
-    }
   }
 }

@@ -77,28 +77,36 @@ interface Consent {
   settings: SavedAnswers;
   turn: number;
 }
-function consentOf(app: App): Consent {
+export function consentOf(app: App): Consent {
   const settings = readAnswers(app);
   if (settings.provider === "off") throw answersOff();
   return { settings, turn: turnOf(app) };
 }
 
-interface Errand<T, R> {
+interface Purpose {
+  /** How the activity log names it. */
   purpose: string;
-  task: Task;
-  schema: z.ZodType<T>;
   /** The passages it rests on. */
   hits: Hit[];
+}
+interface Errand<T, R> extends Purpose {
+  task: Task;
+  schema: z.ZodType<T>;
   /** Turn the reply into what the reader sees, or null when it does not rest on the passages. */
   accept: (value: T, reply: Reply) => R | null;
 }
 
-/** Send one task and read its reply as the given shape. Nothing else is accepted. Every ending is recorded. */
-async function run<T, R>(
+/**
+ * Let one piece of work ask the reader's model, once or a few times. It returns null when no reply was usable. Every
+ * ending is recorded.
+ */
+export async function withModel<R>(
   app: App,
   { settings, turn }: Consent,
-  { purpose, task, schema, hits, accept }: Errand<T, R>,
+  { purpose, hits }: Purpose,
   request: Request,
+  work: (ask: (task: Task) => Promise<Reply>) => Promise<R | null>,
+  refused: () => AppError = unusable,
 ): Promise<R> {
   if (running.has(app)) {
     throw new AppError("answer_busy", 409, "Another answer is still being written. Wait for it or stop it.");
@@ -115,25 +123,39 @@ async function run<T, R>(
         ? new AppError("answer_stopped", 409, "Your answer settings changed, so this answer was dropped.")
         : new AppError("answer_stale", 409, "A passage it used has changed since. Ask again.");
     };
-    await note("sent");
-    await check();
-    const reply = await askModel(app, settings, task, request.signal).catch(async (error: unknown) => {
-      const isStop = error instanceof AppError && error.code === "answer_stopped";
-      await note(isStop ? "stopped" : "failed").catch(() => {});
-      throw error;
+    const result = await work(async (task) => {
+      await note("sent");
+      await check();
+      const reply = await askModel(app, settings, task, request.signal).catch(async (error: unknown) => {
+        const isStop = error instanceof AppError && error.code === "answer_stopped";
+        await note(isStop ? "stopped" : "failed").catch(() => {});
+        throw error;
+      });
+      await check();
+      return reply;
     });
-    await check();
-    const value = parse(reply.text, schema);
-    const accepted = value && accept(value, reply);
-    if (!accepted) {
+    if (result === null) {
       await note("rejected");
-      throw unusable();
+      throw refused();
     }
-    return accepted;
+    return result;
   } finally {
     running.delete(app);
   }
 }
+
+/** Send one task and read its reply as the given shape. Nothing else is accepted. */
+const run = <T, R>(
+  app: App,
+  consent: Consent,
+  { purpose, task, schema, hits, accept }: Errand<T, R>,
+  request: Request,
+): Promise<R> =>
+  withModel(app, consent, { purpose, hits }, request, async (ask) => {
+    const reply = await ask(task);
+    const value = parse(reply.text, schema);
+    return value && accept(value, reply);
+  });
 
 /** The whole reply must be one JSON value of the expected shape. */
 function parse<T>(reply: string, schema: z.ZodType<T>): T | null {

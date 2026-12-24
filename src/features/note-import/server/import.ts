@@ -1,0 +1,366 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { and, eq, inArray, isNull, notExists, or } from "drizzle-orm";
+import type { z } from "zod";
+import { consentOf, withModel } from "@/features/answers/server/ask";
+import { readAnswers } from "@/features/answers/server/settings";
+import { insertBook } from "@/features/library/server/books";
+import { editionInput, MAX_TAG } from "@/features/library/shared/library";
+import { insertNote } from "@/features/notes/server/notes";
+import { noteInput } from "@/features/notes/shared/notes";
+import { fold } from "@/server/db/query";
+import {
+  book,
+  connection,
+  essayCitation,
+  essayNote,
+  essayPrompt,
+  highlight,
+  note,
+  tag,
+} from "@/server/db/schema";
+import { AppError } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import {
+  type addInput,
+  type ImportNote,
+  type ImportRules,
+  type ImportWork,
+  MOST_NOTES,
+  type Proposal,
+  savedText,
+  type sortInput,
+  type undoInput,
+} from "../shared/import";
+import { sortPlainly } from "../shared/plain";
+import { headingWords, isDivider, makeNotes, sortRules, type Sorting } from "../shared/sorting";
+import { sortWith } from "./sort";
+
+/** A model on this computer reads far less at once than a hosted one. */
+const MOST_FOR_OLLAMA = 10_000;
+/** Enough of the library to name things the same way again. */
+const MOST_KNOWN = { works: 20, tags: 200 };
+
+const plain = (words: string) => fold(words).replace(/\s+/g, " ").trim();
+/** Only words, with a space around each, so that a short title is not found inside a longer word. */
+const wordsOf = (words: string) =>
+  ` ${
+    fold(words)
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.join(" ") ?? ""
+  } `;
+type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt">;
+
+const booksOf = (app: App): Book[] =>
+  app.db
+    .select({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      medium: book.medium,
+      hiddenAt: book.hiddenAt,
+    })
+    .from(book)
+    .where(eq(book.ownerId, app.ownerId))
+    .all();
+
+/** Send the text to whoever the reader chose. Without a model, split it by empty lines. */
+export async function propose(
+  app: App,
+  { text, isPlain }: z.output<typeof sortInput>,
+  request: Request,
+): Promise<Proposal> {
+  const lines = text.split(/\r\n?|\n/);
+  const { provider, sorting } = readAnswers(app);
+  const books = booksOf(app);
+  if (isPlain || provider === "off") {
+    return present(app, lines, sortPlainly(lines, sorting), sorting, books, "");
+  }
+  if (provider === "ollama" && text.length > MOST_FOR_OLLAMA) {
+    throw new AppError(
+      "sort_too_long",
+      413,
+      `A model on this computer reads up to ${MOST_FOR_OLLAMA.toLocaleString("en")} letters at once. Paste your notes in parts.`,
+    );
+  }
+  const rules = sortRules.strip().parse(sorting);
+  const pasted = wordsOf(text);
+  const known = {
+    works: books
+      .filter(({ title, hiddenAt }) => !hiddenAt && wordsOf(title).trim() && pasted.includes(wordsOf(title)))
+      .sort((one, other) => other.title.length - one.title.length)
+      .slice(0, MOST_KNOWN.works)
+      .map(({ title, author, medium }) => ({ title, author, medium })),
+    tags: app.db
+      .select({ name: tag.name })
+      .from(tag)
+      .where(eq(tag.ownerId, app.ownerId))
+      .limit(MOST_KNOWN.tags)
+      .all()
+      .map(({ name }) => name),
+  };
+  const sorted = await withModel(
+    app,
+    consentOf(app),
+    { purpose: "sort_notes", hits: [] },
+    request,
+    (ask) => sortWith(ask, { known, rules, lines }),
+    () => new AppError("sort_unusable", 502, "The model did not sort these notes in a usable way."),
+  );
+  return present(app, lines, sorted.sorting, sorting, books, sorted.by);
+}
+
+const CHECKS = {
+  cut_off: "It may start or end in the middle of a sentence.",
+  check_speaker: "Check who said this.",
+  check_kind: "Check whether this is a Quote or your own thought.",
+  several_paragraphs: "It has several paragraphs. You can divide it.",
+};
+
+const MOST_SHORT = 200;
+/** A line with a name can also say where the words stand, such as "The Quiet Harbor, p. 42". */
+function placeIn(line: string, names: (string | undefined)[]) {
+  // A number in the title is part of the title.
+  const rest = names.reduce<string>((words, name) => (name ? words.replaceAll(name, " ") : words), line);
+  const all = (numbers: RegExp) => [...rest.matchAll(numbers)].map((found) => found[1]).join(", ");
+  return {
+    page: all(/\b(?:pp?|page)\b\.? ?(\d+(?: ?[-–] ?\d+)?)/gi),
+    chapter: all(/\bchapter\b\.? ?(\d+(?: ?[-–] ?\d+)?)/gi),
+  };
+}
+
+/** Turn what was sorted into what the reader reviews. Every line that says something is on the page. */
+function present(
+  app: App,
+  lines: string[],
+  reply: Sorting,
+  rules: ImportRules,
+  books: Book[],
+  by: string,
+): Proposal {
+  // A credit below each of two Quotes names the same work twice.
+  const works: ImportWork[] = [];
+  const places = new Map<number, number>();
+  for (const { title, author, medium } of reply.works) {
+    const work = matched(books, { title: title.text, author: author?.text ?? "", medium });
+    const known = works.findIndex((one) =>
+      work.book
+        ? one.book?.id === work.book.id
+        : !one.book &&
+          one.medium === medium &&
+          plain(one.title) === plain(work.title) &&
+          plain(one.author) === plain(work.author),
+    );
+    places.set(title.line, known < 0 ? works.push(work) - 1 : known);
+  }
+  const saved = new Set(
+    app.db
+      .select({ text: note.text })
+      .from(note)
+      .where(and(eq(note.ownerId, app.ownerId), isNull(note.trashedAt)))
+      .all()
+      .map(({ text }) => plain(text)),
+  );
+  const blank: Omit<ImportNote, "id" | "text"> = {
+    kind: "thought",
+    repaired: null,
+    isRepaired: false,
+    comment: "",
+    speaker: "",
+    work: null,
+    chapter: "",
+    page: "",
+    tags: [],
+    suggested: [],
+    checks: [],
+    out: "",
+  };
+  const unsure = new Set(reply.repairs.filter(({ sure }) => !sure).map(({ line }) => line));
+  const notes: { line: number; note: ImportNote }[] = [];
+  const made = makeNotes(lines, reply);
+  for (const [index, one] of made.entries()) {
+    const isDivided = rules.longQuotes === "paragraphs" && one.kind === "quote";
+    const parts = isDivided ? one.text.split("\n") : [one.text];
+    const repaired = isDivided ? one.repaired.split("\n") : [one.repaired];
+    const [start, end] = one.lines;
+    const { work, speaker } = reply.notes[index]!;
+    const source = reply.works.find(({ title }) => title.line === work);
+    const named = new Set([work, source?.author?.line, speaker?.line].filter((line) => line != null));
+    const place = placeIn([...named].map((line) => lines[line - 1]!).join(" "), [
+      source?.title.text,
+      source?.author?.text,
+      speaker?.text,
+    ]);
+    const chapter = [one.chapter, one.chapter && place.chapter ? `chapter ${place.chapter}` : place.chapter]
+      .filter(Boolean)
+      .join(", ");
+    // What is too long for its own field goes into the comment as well.
+    const long = [chapter, one.speaker].filter((words) => words.length > MOST_SHORT);
+    const comment = [...long, one.comment].filter(Boolean).join("\n");
+    let isFirst = true;
+    parts.forEach((text, part) => {
+      if (!text.trim() && isDivided) return;
+      const mended = repaired[part] ?? text;
+      const checks = one.flags
+        .filter((flag) => flag !== "several_paragraphs" || !isDivided)
+        .map((flag) => CHECKS[flag]);
+      if ([...unsure].some((line) => line >= start && line <= end))
+        checks.push("One of the repairs is a guess.");
+      const note: ImportNote = {
+        ...blank,
+        id: randomUUID(),
+        kind: one.kind,
+        text,
+        repaired: mended === text ? null : mended,
+        comment: isFirst ? comment : "",
+        speaker: one.speaker.slice(0, MOST_SHORT),
+        work: places.get(work ?? 0) ?? null,
+        chapter: chapter.slice(0, MOST_SHORT),
+        page: place.page,
+        tags: one.tags.map((name) => name.slice(0, MAX_TAG)).filter(Boolean),
+        suggested: one.topics,
+        checks,
+      };
+      const kinds = ["quote", "thought"] as const;
+      const isSaved = [text, mended].some((words) =>
+        kinds.some((kind) => saved.has(plain(savedText({ ...note, kind }, words)))),
+      );
+      notes.push({ line: start, note: { ...note, out: isSaved ? "saved" : "" } });
+      isFirst = false;
+    });
+  }
+  const leaveOut = (line: number, text: string, out: ImportNote["out"]) =>
+    notes.push({ line, note: { ...blank, id: randomUUID(), text, out } });
+  for (const { start, end, reason } of reply.leftOut) {
+    for (let line = start; line <= end; line++) {
+      const text = lines[line - 1]!.trim();
+      if (reason !== "divider" && text && !isDivider(text)) leaveOut(line, text, reason);
+    }
+  }
+  for (const { line, role } of reply.headings) {
+    if (role === "ignored") leaveOut(line, headingWords(lines[line - 1]!), "heading");
+  }
+  if (notes.length > MOST_NOTES) {
+    throw new AppError(
+      "sort_too_many",
+      413,
+      `This makes ${notes.length.toLocaleString("en")} Notes. Paste a part with up to ${MOST_NOTES.toLocaleString("en")}.`,
+    );
+  }
+  return {
+    works,
+    // Sorting is stable, so the parts of one Quote stay in order.
+    notes: notes.sort((one, other) => one.line - other.line).map(({ note: one }) => one),
+    by,
+  };
+}
+
+/** Find the work in the library. A missing author fits any, and a missing medium was only guessed. */
+function matched(books: Book[], work: Omit<ImportWork, "book">): ImportWork {
+  const [title, author] = [plain(work.title), plain(work.author)];
+  const same = books.filter(
+    (one) =>
+      plain(one.title) === title &&
+      (one.medium === work.medium || (author !== "" && plain(one.author) === author)) &&
+      (!author || !one.author || plain(one.author) === author),
+  );
+  const book = [...same].sort(
+    (one, other) =>
+      Number(one.hiddenAt !== null) - Number(other.hiddenAt !== null) ||
+      Number(other.medium === work.medium) - Number(one.medium === work.medium),
+  )[0];
+  return {
+    ...work,
+    book: book ? { id: book.id, title: book.title, author: book.author, medium: book.medium } : null,
+  };
+}
+
+/** Add the Notes the reader approved, and the works they need, all at once or not at all. */
+export async function addNotes(
+  app: App,
+  { works, notes }: z.output<typeof addInput>,
+): Promise<{ added: number }> {
+  if (notes.some(({ work }) => work !== null && work >= works.length)) {
+    throw new AppError("invalid_input", 400, "One of these works is missing. Choose it again.");
+  }
+  const added = await app.write((tx) => {
+    let total = 0;
+    const ids = works.map(({ bookId }) => bookId);
+    const known = new Set(
+      tx
+        .select({ id: note.id })
+        .from(note)
+        .where(
+          and(
+            eq(note.ownerId, app.ownerId),
+            inArray(
+              note.id,
+              notes.map(({ id }) => id),
+            ),
+          ),
+        )
+        .all()
+        .map(({ id }) => id),
+    );
+    for (const one of notes) {
+      const { id, kind, text, comment, speaker, work, chapter, page, tags } = one;
+      // A repeated request adds nothing, and so no work either.
+      if (known.has(id)) continue;
+      if (work !== null) {
+        const { title, author, medium } = works[work]!;
+        ids[work] ??= insertBook(app, tx, { title, author, medium }, editionInput.parse({}), "import").bookId;
+      }
+      const bookId = work === null ? null : ids[work]!;
+      const isQuote = kind === "quote";
+      const input = noteInput.parse({
+        kind,
+        text: text.trim() && savedText(one, text),
+        commentary: isQuote ? comment : "",
+        bookId: isQuote ? bookId : null,
+        books: !isQuote && bookId ? [bookId] : [],
+        chapter: isQuote ? chapter : "",
+        page: isQuote ? page : "",
+        attribution: isQuote ? speaker : "",
+        tags,
+      });
+      if (insertNote(app, tx, { ...input, id })) total++;
+    }
+    app.audit(tx, "note_import.add", null, `Notes ${total}`);
+    return total;
+  });
+  return { added };
+}
+
+/** Move Notes that were just added to Trash. One that was changed, highlighted, linked or used in an essay since stays. */
+export async function undoNotes(app: App, { ids }: z.output<typeof undoInput>): Promise<{ moved: number }> {
+  const moved = await app.write((tx) => {
+    const { changes } = tx
+      .update(note)
+      .set({ trashedAt: app.timestamp() })
+      .where(
+        and(
+          eq(note.ownerId, app.ownerId),
+          inArray(note.id, ids),
+          eq(note.revision, 1),
+          isNull(note.trashedAt),
+          ...[
+            tx.select({ one: highlight.id }).from(highlight).where(eq(highlight.noteId, note.id)),
+            tx.select({ one: essayNote.noteId }).from(essayNote).where(eq(essayNote.noteId, note.id)),
+            tx
+              .select({ one: essayCitation.noteId })
+              .from(essayCitation)
+              .where(eq(essayCitation.noteId, note.id)),
+            tx.select({ one: essayPrompt.noteId }).from(essayPrompt).where(eq(essayPrompt.noteId, note.id)),
+            tx
+              .select({ one: connection.id })
+              .from(connection)
+              .where(or(eq(connection.noteId, note.id), eq(connection.otherNoteId, note.id))),
+          ].map((use) => notExists(use)),
+        ),
+      )
+      .run();
+    app.audit(tx, "note_import.undo", null, `Notes ${changes}`);
+    return changes;
+  });
+  return { moved };
+}

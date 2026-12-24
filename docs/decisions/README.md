@@ -74,8 +74,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0068. Media sources and covers](0068-media-sources.md) | Proposed | Where can a paid product get details and covers for free? |
 | [0069. Articles](0069-articles.md) | Proposed | How can a link become part of the library without letting it reach a private network? |
 | [0070. Make worlds take after their source](0070-source-led-worlds.md) | Proposed | How closely should a world follow its work and essay, and which worlds have a landmark? |
-| [0071. Note files](0071-note-files.md) | Accepted for stage 1 | How can years of notes from other apps come in and reach the right books? |
-| [0072. Sort with a model](0072-sort-with-a-model.md) | Accepted as a direction, details proposed | How can a model sort messy notes without changing a word of them? |
+| [0071. Paste and sort notes](0071-paste-and-sort-notes.md) | Accepted as a direction, details proposed | How can years of notes from other apps come in without changing a word of them? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

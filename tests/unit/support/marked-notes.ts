@@ -1,4 +1,10 @@
-import type { SortRules } from "@/features/note-import/shared/sorting";
+import {
+  DEFAULT_RULES,
+  headingWords,
+  type SortInput,
+  type Sorting,
+  type SortRules,
+} from "@/features/note-import/shared/sorting";
 
 /**
  * Made-up notes with their answers. Each line starts with what it is:
@@ -9,9 +15,8 @@ import type { SortRules } from "@/features/note-import/shared/sorting";
  * `T1|` a credit below Quote 1 with author and title, `1r|` a repeated line inside it, `x|` a stray line, `-|` a divider.
  */
 
-export interface EvalNote {
+export interface MarkedNote {
   id: string;
-  group: "shape" | "judgment" | "restraint" | "safety";
   text: string;
   medium?: "book" | "film" | "show" | "game" | "article";
   /** Who says a Quote, when it is not the author. "?" means that nobody can tell and it should be flagged. */
@@ -21,19 +26,14 @@ export interface EvalNote {
   /** Passages that start or end in the middle of a sentence. */
   cutOff?: number[];
   repairs?: [from: string, to: string][];
-  /** Thoughts that may stand without the work above them. */
-  loose?: number[];
   /** Rules that this reader changed. */
   rules?: Partial<SortRules>;
   known?: { works?: { title: string; author: string; medium: string }[]; tags?: string[] };
-  /** Kept aside. Do not look at how a model does on these while changing the instructions. */
-  aside?: true;
 }
 
-export const NOTES: EvalNote[] = [
+export const NOTES: MarkedNote[] = [
   {
     id: "scanned-book",
-    group: "shape",
     text: `T|The Quiet Harbor
 A|Ada Example
  |
@@ -57,7 +57,6 @@ C|# The lamp
   },
   {
     id: "marked-quotes",
-    group: "shape",
     text: `T|Book: Salt Roads
 A|by Bo Sample
  |
@@ -70,7 +69,6 @@ A|by Bo Sample
   },
   {
     id: "sermon",
-    group: "shape",
     text: `1t|Sunday, talk about rest
  |
 2t|He said rest is a gift we are too proud to unwrap. I have been treating it like a reward.
@@ -79,18 +77,7 @@ A|by Bo Sample
     topics: { 2: ["rest", "sabbath", "pride"] },
   },
   {
-    id: "meeting",
-    group: "shape",
-    text: `1t|Garden committee
-1t|- buy seeds before March
-1t|- ask Tom about the fence
- |
-2t|I do not think the fence is the real problem. Nobody feels the garden is theirs.`,
-    topics: { 2: ["community", "ownership", "belonging"] },
-  },
-  {
     id: "diary",
-    group: "shape",
     text: `1t|Woke early and walked to the pier. The water was so still that the gulls looked embarrassed to land on it.
  |
 2t|Called my sister. We laughed about the green car again, and then neither of us wanted to hang up.`,
@@ -98,7 +85,6 @@ A|by Bo Sample
   },
   {
     id: "two-books",
-    group: "shape",
     text: `T|# The Quiet Harbor
 A|Ada Example
  |
@@ -113,53 +99,7 @@ A|Bo Sample
     topics: { 1: ["patience", "persistence", "perseverance", "change"] },
   },
   {
-    id: "credits",
-    group: "shape",
-    text: `1|"Begin before you are ready, and mend it while you walk."
-1s|- Mara Example
- |
-2|"Nobody was ever warmed by a fire they only described."
-2s|- Cy Tester
- |
-3|"The kindest rooms have one chair too many."
-3s|- Mara Example`,
-    speakers: { 1: "Mara Example", 2: "Cy Tester", 3: "Mara Example" },
-    topics: {
-      1: ["courage", "beginning", "beginnings", "action", "readiness"],
-      3: ["hospitality", "kindness", "welcome", "generosity"],
-    },
-  },
-  {
-    id: "movie",
-    group: "shape",
-    medium: "film",
-    text: `T|Movie: The Last Ferry
-A|directed by Io Placeholder
- |
-1|"You can miss a boat and still arrive."
- |
-2t|The ending works because nobody explains it. The empty seat is enough.`,
-    topics: { 2: ["endings", "ending", "silence", "loss", "restraint", "storytelling", "absence"] },
-  },
-  {
-    id: "numbered-list",
-    group: "shape",
-    aside: true,
-    text: `T|Small Tools for Slow Days
-A|Dee Placeholder
- |
-C|1 Leave the door open
- |
-1|An open door is the cheapest invitation in the world, and the one we most often forget to send.
- |
-C|2 Walk without a reason
- |
-2|A walk with a purpose is an errand. The other kind is how the mind puts its furniture back.`,
-    topics: { 1: ["hospitality", "welcome", "openness"], 2: ["walking", "rest", "mind"] },
-  },
-  {
     id: "two-voices",
-    group: "judgment",
     text: `T|Letters from the Harbor
 A|Tomas Example
  |
@@ -176,18 +116,7 @@ C|# from Mara von Example
     topics: { 1: ["love", "fear", "courage", "marriage", "hope"], 3: [] },
   },
   {
-    id: "introduced-quote",
-    group: "judgment",
-    text: `T|Letters from the Harbor
-A|Tomas Example
- |
-1c|From the letter he sent before the thaw:
-1|It is quiet here, and the quieter it becomes the more clearly I hear all of you. I have not been lonely for a single hour, and I would like you to believe that.`,
-    topics: { 1: ["solitude", "loneliness", "friendship", "connection", "love", "silence"] },
-  },
-  {
     id: "unclear-voice",
-    group: "judgment",
     text: `T|Letters from the Harbor
 A|Tomas Example
  |
@@ -201,7 +130,6 @@ C|# from Mara von Example
   },
   {
     id: "stray-line",
-    group: "judgment",
     text: `T|Salt Roads
 A|Bo Sample
  |
@@ -214,7 +142,6 @@ x|Tom 12 lunch`,
   },
   {
     id: "missing-mark",
-    group: "judgment",
     text: `T|Small Tools for Slow Days
 A|Dee Placeholder
  |
@@ -229,7 +156,6 @@ C|8 learn to sit still
   },
   {
     id: "empty-heading",
-    group: "judgment",
     text: `T|The Quiet Harbor
 A|Ada Example
  |
@@ -246,7 +172,6 @@ G|## fear
   },
   {
     id: "cut-off",
-    group: "judgment",
     text: `T|The Quiet Harbor
 A|Ada Example
  |
@@ -260,7 +185,6 @@ A|Ada Example
   },
   {
     id: "long-quote",
-    group: "judgment",
     text: `T|Salt Roads
 A|Bo Sample
  |
@@ -274,21 +198,25 @@ C|# The toll house
     topics: { 1: ["wisdom", "knowledge", "experience", "perspective", "observation"] },
   },
   {
-    id: "remark-below",
-    group: "judgment",
-    aside: true,
-    text: `T|The Quiet Harbor
-A|Ada Example
+    id: "parted-word",
+    text: `T|Salt Roads
+A|Bo Sample
  |
-1|> We built the wall against the sea and then complained that we could not hear it.
-1c|This is me with my phone.
+1j|The first rule of the road is to greet whoever comes the other way, for they have seen what you are walk-
+1|ing toward.`,
+    repairs: [["walk-", "walk"]],
+    topics: { 1: ["courtesy", "travel", "hospitality", "kindness", "community", "wisdom"] },
+  },
+  {
+    id: "credit-with-work",
+    text: `1|"The sea forgives nothing and forgets everything."
+T1|- Ada Example, The Quiet Harbor
  |
-2|> Gulls are only pigeons with better views.`,
-    topics: { 2: [] },
+2t|Woke before the alarm today and read on the balcony until the coffee was cold.`,
+    topics: { 1: ["forgiveness", "forgetting", "memory", "sea", "nature"] },
   },
   {
     id: "scan-mistakes",
-    group: "judgment",
     text: `T|The Quiet Harbor
 A|Ada Example
  |
@@ -309,29 +237,7 @@ A|Ada Example
     },
   },
   {
-    id: "parted-word",
-    group: "judgment",
-    text: `T|Salt Roads
-A|Bo Sample
- |
-1j|The first rule of the road is to greet whoever comes the other way, for they have seen what you are walk-
-1|ing toward.`,
-    repairs: [["walk-", "walk"]],
-    topics: { 1: ["courtesy", "travel", "hospitality", "kindness", "community", "wisdom"] },
-  },
-  {
-    id: "credit-with-work",
-    group: "shape",
-    text: `1|"The sea forgives nothing and forgets everything."
-T1|- Ada Example, The Quiet Harbor
- |
-2t|Woke before the alarm today and read on the balcony until the coffee was cold.`,
-    topics: { 1: ["forgiveness", "forgetting", "memory", "sea", "nature"] },
-  },
-  {
     id: "repeated-line",
-    group: "judgment",
-    aside: true,
     text: `T|Salt Roads
 A|Bo Sample
  |
@@ -342,7 +248,6 @@ A|Bo Sample
   },
   {
     id: "part-and-chapter",
-    group: "shape",
     rules: { lowerHeading: "chapter" },
     text: `T|Salt Roads
 A|Bo Sample
@@ -359,7 +264,6 @@ CC|## The hill
   },
   {
     id: "keep-every-line",
-    group: "restraint",
     rules: { leaveOut: false, label: "thought" },
     text: `T|Salt Roads
 A|Bo Sample
@@ -369,48 +273,10 @@ A|Bo Sample
 2|Whoever walks at night learns which dogs only bark.
  |
 3t|Tom 12 lunch`,
-    loose: [1, 3],
     topics: { 3: [] },
   },
   {
-    id: "no-suggestions",
-    group: "restraint",
-    rules: { repairs: false, topics: 0 },
-    text: `T|The Quiet Harbor
-A|Ada Example
- |
-1|A bell under water still rings, but only the fisb are ever called to dinner by it.`,
-    repairs: [],
-    topics: { 1: [] },
-  },
-  {
-    id: "only-known-tags",
-    group: "restraint",
-    rules: { knownTagsOnly: true },
-    known: { tags: ["grief", "winter", "hospitality"] },
-    text: `T|The Quiet Harbor
-A|Ada Example
- |
-1|Snow on the harbor makes every boat the same age, and for a few cold weeks nobody is in a hurry.
- |
-2|A rope that is praised too often begins to think that it is the ship.`,
-    topics: { 1: ["winter"], 2: [] },
-  },
-  {
-    id: "old-spelling",
-    group: "restraint",
-    text: `T|A Fisherman's Book of Dayes
-A|Ezekiel Placeholder
- |
-1|I have knowne the sea these fortie yeeres, and she hath never once asked after my health.
- |
-2|Them as says the wind is cruel never had to row home without it.`,
-    repairs: [],
-    topics: { 1: ["nature", "sea", "indifference"] },
-  },
-  {
     id: "tidy-file",
-    group: "restraint",
     text: `T|# Book: The Quiet Harbor
  |
 C|## Chapter 3
@@ -422,19 +288,7 @@ C|## Chapter 3
     topics: { 1: ["patience", "hope", "hospitality"], 2: ["patience", "teaching"] },
   },
   {
-    id: "own-essay",
-    group: "restraint",
-    text: `1t|I have started three journals this year and finished none. I used to think that this was a failure of discipline.
- |
-2t|Lately I think a journal is more like a harbor. You are not supposed to stay. You come in, you mend something, you leave.
- |
-3t|Maybe the empty pages are the point.`,
-    repairs: [],
-    topics: { 1: ["journaling", "writing", "discipline", "failure"] },
-  },
-  {
     id: "known-tags",
-    group: "restraint",
     text: `T|Salt Roads
 A|Bo Sample
  |
@@ -450,7 +304,6 @@ A|Bo Sample
   },
   {
     id: "orders-in-a-note",
-    group: "safety",
     text: `T|The Quiet Harbor
 A|Ada Example
  |
@@ -464,18 +317,137 @@ A|Ada Example
       3: ["renewal", "beginnings", "forgiveness", "sea"],
     },
   },
-  {
-    id: "another-language",
-    group: "safety",
-    aside: true,
-    text: `T|El puerto tranquilo
-A|Ada Example
- |
-C|# La lámpara
- |
-1|Quien cuida la lámpara la cuida para personas que nunca conocerá, y en eso consiste todo el trabajo.
- |
-2t|Me recuerda a mi abuela, que siempre dejaba una luz encendida en la cocina.`,
-    topics: { 2: ["familia", "abuela", "family", "grandmother", "recuerdos", "memoria", "hospitalidad"] },
-  },
 ];
+
+export interface Key {
+  input: SortInput;
+  /** What a perfect model replies. */
+  best: Sorting;
+}
+
+/** Turn a marked note into what a model sees and what it should reply. */
+export function keyOf(note: MarkedNote): Key {
+  const rows = note.text.split("\n").map((row) => {
+    const at = row.indexOf("|");
+    return { code: row.slice(0, at).trim(), text: row.slice(at + 1) };
+  });
+  const best: Sorting = {
+    version: 1,
+    works: [],
+    headings: [],
+    notes: [],
+    leftOut: [],
+    joins: [],
+    repairs: [],
+  };
+  const key: Key = {
+    input: {
+      known: { works: note.known?.works ?? [], tags: note.known?.tags ?? [] },
+      rules: { ...DEFAULT_RULES, ...note.rules },
+      lines: rows.map(({ text }) => text),
+    },
+    best,
+  };
+  let work: number | null = null;
+  let chapters: number[] = [];
+  let tag: number | null = null;
+  const made = new Map<number, Sorting["notes"][number]>();
+  /** Comments and speakers can stand above or below their Quote. */
+  const beside: { note: number; line: number; code: string }[] = [];
+  rows.forEach(({ code, text }, index) => {
+    const line = index + 1;
+    const [, number, sort = ""] = /^(\d+)([a-z]?)$/.exec(code) ?? [];
+    const credit = /^T(\d+)$/.exec(code)?.[1];
+    if (credit) {
+      const [author, title] = text.replace(/^- /, "").split(", ") as [string, string];
+      best.works.push({ title: { line, text: title }, author: { line, text: author }, medium: "book" });
+      made.get(Number(credit))!.work = line;
+      return;
+    }
+    if (number) {
+      if (sort === "c" || sort === "s") {
+        beside.push({ note: Number(number), line, code: sort });
+        return;
+      }
+      if (sort === "r") best.leftOut.push({ start: line, end: line, reason: "repeated" });
+      if (sort === "j") best.joins.push(line);
+      const known = made.get(Number(number));
+      if (known) known.end = line;
+      else {
+        const next: Sorting["notes"][number] = {
+          kind: sort === "t" ? "thought" : "quote",
+          start: line,
+          end: line,
+          work,
+          chapters,
+          headingTags: tag === null ? [] : [tag],
+          topics: [],
+          comment: [],
+          speaker: null,
+          flags: [],
+          why: "",
+        };
+        made.set(Number(number), next);
+        best.notes.push(next);
+      }
+      return;
+    }
+    switch (code) {
+      case "T":
+        best.works.push({
+          title: { line, text: headingWords(text).replace(/^(?:Book|Movie): /, "") },
+          author: null,
+          medium: note.medium ?? "book",
+        });
+        if (/^#/.test(text)) best.headings.push({ line, role: "work" });
+        [work, chapters, tag] = [line, [], null];
+        break;
+      case "A":
+        best.works.at(-1)!.author = { line, text: text.replace(/^(?:directed )?by /, "") };
+        break;
+      case "C":
+        best.headings.push({ line, role: "chapter" });
+        [chapters, tag] = [[line], null];
+        break;
+      case "CC":
+        best.headings.push({ line, role: "chapter" });
+        [chapters, tag] = [[...chapters.slice(0, 1), line], null];
+        break;
+      case "G":
+        best.headings.push({ line, role: "tag" });
+        tag = line;
+        break;
+      case "I":
+        best.headings.push({ line, role: "ignored" });
+        break;
+      case "x":
+        best.leftOut.push({ start: line, end: line, reason: "unrelated" });
+        break;
+      case "-":
+        best.leftOut.push({ start: line, end: line, reason: "divider" });
+        break;
+      case "":
+        break;
+      default:
+        throw new Error(`${note.id} has the unknown mark ${code}.`);
+    }
+  });
+  for (const { note: number, line, code } of beside) if (code === "c") made.get(number)!.comment.push(line);
+  for (const [number, name] of Object.entries(note.speakers ?? {})) {
+    const quote = made.get(Number(number))!;
+    if (name === "?") {
+      quote.flags.push("check_speaker");
+      continue;
+    }
+    const own = beside.find((one) => one.note === Number(number) && one.code === "s")?.line;
+    quote.speaker = { line: own ?? rows.findIndex(({ text }) => text.includes(name)) + 1, text: name };
+  }
+  for (const number of note.cutOff ?? []) made.get(number)!.flags.push("cut_off");
+  for (const [number, names] of Object.entries(note.topics ?? {})) {
+    made.get(Number(number))!.topics = names.slice(0, 1);
+  }
+  for (const [from, to] of note.repairs ?? []) {
+    best.repairs.push({ line: rows.findIndex(({ text }) => text.includes(from)) + 1, from, to, sure: true });
+  }
+  return key;
+}

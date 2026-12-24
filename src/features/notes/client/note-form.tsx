@@ -58,15 +58,15 @@ export const noteValues = (note: Note): NoteValues => ({
 });
 
 /** Send only what the chosen kind uses, so hidden fields cannot add anything. */
-function requestOf(value: NoteValues, hasSource: boolean) {
+function requestOf(value: NoteValues) {
   const { kind } = value;
   return {
     text: value.text,
     commentary: kind === "quote" || kind === "link" ? value.commentary : "",
-    bookId: hasSource ? (value.source?.id ?? null) : null,
-    editionId: hasSource && value.source ? value.editionId || null : null,
-    chapter: hasSource ? value.chapter : "",
-    page: hasSource ? value.page : "",
+    bookId: kind === "quote" ? (value.source?.id ?? null) : null,
+    editionId: kind === "quote" && value.source ? value.editionId || null : null,
+    chapter: kind === "quote" ? value.chapter : "",
+    page: kind === "quote" ? value.page : "",
     attribution: kind === "quote" || kind === "link" ? value.attribution : "",
     url: kind === "link" ? value.url.trim() || null : null,
     happenedOn: kind === "anecdote" ? value.happenedOn || null : null,
@@ -107,11 +107,9 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
   // Nothing typed during a save can be lost, because the form takes no changes until it ends.
   const set: typeof draft.set = (change) => !busy && draft.set(change);
   const own = value.kind === "thought" || value.kind === "anecdote";
-  /** An imported Thought, Anecdote or Link can say where in a work it belongs. Editing keeps that. */
-  const hasSource = value.kind === "quote" || Boolean(note && (note.source || note.chapter || note.page));
   const leavesOut =
     (own && value.commentary.trim() && "Your thoughts about it") ||
-    (!hasSource && (value.source || value.chapter || value.page) && "Where the Quote is from");
+    (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the Quote is from");
   const discard = () => {
     draft.clear();
     onCancel?.();
@@ -120,7 +118,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
     setBusy(true);
     setError(null);
     try {
-      const body = requestOf(value, hasSource);
+      const body = requestOf(value);
       const saved = note
         ? await api<Note>("PATCH", `/notes/${note.id}`, { ...body, baseRevision: note.revision })
         : await create<Note>("/notes", {
@@ -202,7 +200,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
             />
           )}
         </Field>
-        {hasSource && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
+        {value.kind === "quote" && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
         {value.kind === "anecdote" && (
           <Field label="When it happened" hint="Leave this empty if you are not sure.">
             {(control) => (
@@ -309,13 +307,7 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         </p>
       </Confirm>
       <BookPicker
-        title={
-          picking === "source"
-            ? value.kind === "quote"
-              ? "Where is this Quote from?"
-              : "Where is this Note from?"
-            : "What is this about?"
-        }
+        title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}
         open={picking !== null}
         single={picking === "source"}
         picked={picking === "source" ? (value.source ? [value.source] : []) : value.books}
@@ -337,7 +329,6 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
   const book = useResource<Book>(value.source ? `/books/${value.source.id}` : null);
   const words = wordsFor(value.source?.medium ?? "book");
   const editions = value.source && book.data?.id === value.source.id ? book.data.editions : [];
-  const isQuote = value.kind === "quote";
   const text = (name: "chapter" | "page" | "attribution", label: string, hint?: string) => (
     <Field label={label} hint={hint}>
       {(control) => (
@@ -378,8 +369,7 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
         )}
       </div>
       <div className="grid">
-        {isQuote &&
-          !value.source &&
+        {!value.source &&
           text("attribution", "Who said it", "For words that are not from anything in your library.")}
         {editions.length > 1 && (
           <Field label={words.version.replace(/^./, (first) => first.toUpperCase())}>

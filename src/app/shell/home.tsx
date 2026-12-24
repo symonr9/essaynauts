@@ -72,6 +72,10 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
               <Icon name="prompt" />
               New prompt
             </Link>
+            <Link className="button" href="/notes/import">
+              <Icon name="paste" />
+              Import notes
+            </Link>
             <ActionMenu
               label="New: essay, library entry or Note"
               kind="primary"
@@ -122,7 +126,10 @@ function Summary({ summary, onAddBook }: { summary: HomeSummary; onAddBook: () =
             {counts.notes ? (
               <Count total={counts.notes} noun={counts.notes === 1 ? "Note" : "Notes"} />
             ) : (
-              <Link href="/notes/new">Save your first Note</Link>
+              <span>
+                <Link href="/notes/new">Save your first Note</Link> or{" "}
+                <Link href="/notes/import">import some</Link>
+              </span>
             )}
           </li>
           <li>

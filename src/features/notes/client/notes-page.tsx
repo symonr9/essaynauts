@@ -13,11 +13,12 @@ import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
+import { Icon } from "@/ui/icon";
 import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { leaveFor, useKept } from "@/ui/use-kept";
 import { useTab } from "@/ui/use-tab";
-import { type Resource, useResource } from "@/ui/use-resource";
+import type { Resource } from "@/ui/use-resource";
 import {
   KINDS,
   type NoteKind,
@@ -38,16 +39,6 @@ const VIEWS = [
   { value: "trash", label: "Trash" },
 ] as const;
 
-/** An import that is still open waits here until it is finished or cancelled. */
-function ImportLink() {
-  const { data } = useResource<{ current: { state: string } | null }>("/note-imports/current");
-  return (
-    <Link className="button" href="/notes/import">
-      {data?.current ? "Continue import" : "Import notes"}
-    </Link>
-  );
-}
-
 export function NotesPage() {
   const [view, setView] = useTab<(typeof VIEWS)[number]["value"]>("notes:view", VIEWS);
   return (
@@ -58,7 +49,10 @@ export function NotesPage() {
         help="notes"
         actions={
           <>
-            <ImportLink />
+            <Link className="button" href="/notes/import">
+              <Icon name="paste" />
+              Import notes
+            </Link>
             <Link className="button" data-kind="primary" href="/notes/new">
               New Note
             </Link>

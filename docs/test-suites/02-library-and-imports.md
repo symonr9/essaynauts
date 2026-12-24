@@ -91,39 +91,24 @@ These cases belong to [Decision 0069](../decisions/0069-articles.md). The checks
 | ART-07 | Open an article from its page. | It opens in a new window with no way back into the app, and the app stays where it was. | Playwright, then by hand in the Windows app. |
 | ART-08 | Choose **Add as an article** on a Link Note. | The form opens with the link. The article is added and the Note stays. | Playwright. |
 
-## Note files
+## Importing notes
 
-For [Import notes](../note-import/README.md). NF-08 to NF-12, and splitting and joining in NF-13, are planned. The iCloud route in NF-14 and the real folder button in NF-15 still need a person.
-
-| ID | What to try | Expected outcome | How to implement |
-| --- | --- | --- | --- |
-| NF-01 | Import plain text and Markdown files without fields. Include Windows line endings, a file that is not UTF-8 and an empty file. | Each readable file becomes one Thought with its words unchanged. The others are named with a reason and the rest still import. Files made to be slow or to hold too much are refused or read within two seconds. | Jest on the reader and the real routes. |
-| NF-02 | Write fields between `---` lines, without them, after a title and after a long dash. Try other spellings, lists, `012`, an unknown field, a script address, an `owner` field and text such as “Remember: milk”. | Known fields are read as text. Ordinary text stays text. Unknown fields are listed. Nothing sets an owner or an ID. | Table-driven Jest cases on the reader. |
-| NF-03 | Name works by ISBN, by title and author, by title alone, with “by”, with a typing mistake and with a title two works share. Include *Stand by Me* and a hidden work. | Only exact matches attach. Title-only matches are marked. The rest ask once for each work. | Jest with a small mixed library. |
-| NF-04 | Review an import, answer the questions, change one Note, leave some out, close the app and return. Use only the keyboard, then a 320 px width. | The changes are still there. Selecting a Note never changes what is imported, and the button states the right number. Nothing is stored as a Note before approval. | Playwright. |
-| NF-05 | Import, edit one Note, delete another and import the same files again. Then change a file. Undo the import. | Repeats are skipped, short Notes and other settings included. A changed Note starts in **Left out**. Undo moves only untouched Notes to Trash. | Jest and Playwright. |
-| NF-06 | Stop the app partway through applying, then continue. Change a matched work while the preview is open. Read the audit rows and diagnostics. | Every approved Note arrives once. A changed match asks again. Records hold counts and no text or file names. | Jest with a fault between batches. |
-| NF-07 | Read both examples in the plan. Try headings at several levels, a heading with only a Quote below, one with nothing below, a Quote of two paragraphs and a `#` inside a code block. Turn each split setting off. | The Notes match the plan. Each heading starts a Note and each `>` block is a Quote with only the source words. No heading is lost. The closest value wins, tags add up and a new work clears the author, chapter and page. | Jest. Keep the examples as fixtures. |
-| NF-08 | Use plain headings with each heading level setting, in a file whose level 1 headings match works. | Headings begin Notes by default. The preview suggests the other setting and never turns it on by itself. | Jest and Playwright. |
-| NF-09 | Match an unknown field, remember the choices and import another file. Clear them in Settings. | The next preview uses them, and clearing restores the defaults. | Playwright. |
-| NF-10 | Import Word files with headings, lists, tables, comments, deleted text, a remote picture and a macro. | Text and basic formatting arrive as Markdown. Comments and deleted text do not. No request is made and nothing runs. | Jest with synthetic files. Try one real Google Docs download by hand. |
-| NF-11 | Import a ZIP with folders, then ones with a false size, too many files, a ZIP inside, a damaged entry and a name such as `../x`. | Good files import. Limits stop the rest with a clear reason, and no file is written outside the library. | Jest. Measure memory and time at the limits. |
-| NF-12 | Import a file as an essay, by field and by choice, with a footnote and a table. | One draft arrives with its title, type and works. It is not complete and unlocks no Fauna. | Jest and Playwright. |
-| NF-13 | Select by checkbox, by range, by group and every match in a list longer than one page. Set each bulk field, include a Note that cannot take the change, then undo. Split and join Notes, and change a reading setting after an edit. | Exactly the selected Notes change, or none do. Undo restores them all. Edits by hand are not replaced without asking. | Jest for each change on 10,000 rows. Playwright for selection. |
-| NF-14 | Open the instructions on the import page and in Help. Import the example file they offer. Follow each route with real notes. | Both places show the same steps. The example imports as described. Each route has a recorded check. | Playwright for the page and example. A person follows the routes. |
-| NF-15 | Open the import folder when it is missing, present, blocked or replaced by a link. Add, change and rename files, then return to the page. Send a path with the request. Add a link to a file elsewhere and an unsupported file. | Only the fixed folder opens. New, changed and imported files are marked. Nothing imports by itself, no file changes and the link is skipped with a reason. | Jest with a stand-in for File Explorer. Try the real button in the Windows app by hand. |
-
-## Sorting with a model
-
-For [Sort notes with a model](../note-import/sorting.md). A person runs the scores of real models, and none has been run.
+For [Import notes](../note-import.md). The checks are in `tests/unit/note-import.test.ts`, `tests/unit/note-sorting.test.ts` and `tests/browser/note-import.spec.ts`. All replies come from a stand-in. No real model has been scored.
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
+| NF-01 | Sort without a model. Use empty lines, `>`, quotation marks, headings at two levels, a divider and Windows line endings. Try nothing and too much. | Each paragraph is a Note, marked words are Quotes and headings become chapters and tags. No word is lost. | Jest with every made-up note. |
+| NF-02 | Sort with a model. Reply with talk once, then twice. Change the settings during a request. Send too much for a local model and get a long reply from Claude. | Words come from the paste. One more try is made, then the reader can split at empty lines. Only fitting works and tag names go along. A dropped or cut-off reply saves nothing. | Jest with a stand-in. |
+| NF-03 | Add the approved Notes, then send the same request again. Send one with an empty Quote, a missing work and a work nobody uses. | Notes and the works they need arrive once and together, or not at all. An unused work is not added. | Jest on the real routes. |
+| NF-04 | Paste the same notes again with other case and spacing. Undo an import after editing one Note, highlighting another and citing a third. | Saved Notes start left out. Undo moves none of the three to Trash. | Jest. |
+| NF-05 | Change each setting under Importing notes. | It is kept, reaches the model and changes how a long Quote is divided. Unknown values are refused. | Jest. |
+| NF-06 | Import from Home without a model. Divide a Quote, leave one out, edit one, visit another page, return, add and undo. Paste too much. Lose the reply to an add and try again. | The changes are still there. The button states the right number and focus moves to each new heading. Too much text is refused whole. After a lost reply the review cannot change until the same request gets its answer, and nothing is added twice. | Playwright. |
+| NF-07 | Set up a model and a rule in Settings. Sort, stop, fail and sort again. Change all Notes, then one selected Note, and rename the work. | Each step does what it says. Repairs apply only when accepted. | Playwright. |
+| NF-08 | Review at 320 px with a very long word and move by keyboard. | Nothing scrolls sideways, and the bar at the end hides no focused control. | Playwright. |
 | SORT-01 | Compare the documented contract with the one in use. Send a note that holds an order to the model. | They match. The note goes along as numbered data. | Jest |
 | SORT-02 | Break a good reply: forget a line, use one twice, invent a speaker or author, rewrite a phrase, or go past the reader’s rules. | Each reply is refused, and the fault names the line. | Table-driven Jest |
-| SORT-03 | Make Notes with joined lines, repeated lines, comments, speakers and repairs. | Every word is from the file. The mended text stands apart. | Jest |
-| SORT-04 | Reply with talk, half a reply or another version, then with a good one. Send a file that is too long. | One more try with the faults, then nothing is used. The long file is not sent. | Jest with a stand-in model |
-| SORT-05 | Give each answer key to its own checks and scores, then make it worse in each way that is measured. | Each key gets full marks, and each change loses points. | Jest |
+| SORT-03 | Make Notes with joined lines, repeated lines, comments, speakers and repairs. | Every word is from the text. The mended text stands apart. | Jest |
+| SORT-04 | Reply with talk, half a reply or another version, then with a good one. | One more try with the faults, then nothing is used. | Jest with a stand-in model |
 
 ## Highlights and browsing
 

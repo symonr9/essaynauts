@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_IMPORT, importChange, importRules } from "@/features/note-import/shared/import";
 import { type Found, MAX_ASKED, searchInput } from "@/features/search/shared/search";
 
 export const PROVIDERS = ["off", "claude", "ollama-cloud", "ollama"] as const;
@@ -44,6 +45,8 @@ export const answersChange = z.strictObject({
   ollamaCloudModel: ollamaModel.optional(),
   /** Whether Anecdotes may be used. They are left out until the reader says so. */
   anecdotes: z.boolean().optional(),
+  /** How pasted notes are sorted. */
+  sorting: importChange.optional(),
 });
 export type AnswersChange = z.infer<typeof answersChange>;
 
@@ -55,6 +58,7 @@ export const savedAnswers = z.object({
   ollamaModel: ollamaModel.catch(""),
   ollamaCloudModel: ollamaModel.catch(""),
   anecdotes: z.boolean().catch(false),
+  sorting: importRules.catch(DEFAULT_IMPORT),
   /** For Claude. */
   key: savedKey,
   ollamaKey: savedKey,

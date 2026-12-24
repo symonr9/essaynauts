@@ -14,13 +14,9 @@ Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts 
 
 Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the end of the toolbar, at any time after a save, without a question. Every formatting button works in both, a preview shows in place, and going back without a change to the text returns it exactly while the essay stays open. All or part of a saved Quote can be inserted in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
 
-## What happens if I import the same notes twice?
-
-They are skipped, even if you have since edited or deleted the Notes. [Import notes](../note-import/README.md#importing-again) remembers a fingerprint of each one. If you changed a note in the file, the new version starts in **Left out** beside a link to the earlier one, so you decide. A file with Notes you never decided about is offered again. NF-05 and NF-15 in `tests/unit/note-import.test.ts` and `tests/browser/note-import.spec.ts` check this.
-
 ## How can a model sort notes without changing a quotation?
 
-It never sends the words back. The model names line numbers, and the app copies those lines from the file. Each line must have one use, and each name must stand on the line it points to, or the reply is refused. Small repairs of scanning mistakes are listed apart for the reader to accept. The checks cannot tell a good reading from a bad one, so [evals and a review](../note-import/sorting.md) come on top. No page uses this yet, and no model has been scored. SORT-02 and SORT-03 in `tests/unit/note-sorting.test.ts` check the refusals and the copying.
+It never sends the words back. The model names line numbers, and the app copies those lines from what the reader pasted. Each line must have one use, and each name must stand on the line it points to, or the reply is refused. Small repairs of scanning mistakes are listed apart for the reader to accept. The checks cannot tell a good reading from a bad one, so [a review](../note-import.md) comes before anything is saved. No real model has been scored. SORT-02 and SORT-03 in `tests/unit/note-sorting.test.ts` check the refusals and the copying.
 
 ## Does looking up a word send my draft anywhere?
 

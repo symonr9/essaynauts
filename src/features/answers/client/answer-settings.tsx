@@ -108,19 +108,19 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
     label: "Claude API key",
     where: "https://platform.claude.com/settings/keys",
     link: "Create a key in the Claude Console",
-    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Your Claude account is billed for what it reads and writes.",
+    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags and the works they mention. Your Claude account is billed for what it reads and writes.",
   },
   "ollama-cloud": {
     label: "Ollama API key",
     where: "https://ollama.com/settings/keys",
     link: "Create a key at Ollama",
-    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. It counts toward the usage of your Ollama account.",
+    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags and the works they mention. It counts toward the usage of your Ollama account.",
   },
 };
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
 
 /** Choose who writes about the library, if anyone. */
-export function AnswerSetup() {
+export function AnswerSetup({ onSaved }: { onSaved?: () => void }) {
   const { data: settings, error, set } = useResource<AnswerSettings>("/answers");
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -132,6 +132,7 @@ export function AnswerSetup() {
     try {
       set(await work());
       setNotice(done);
+      onSaved?.();
       return true;
     } catch (reason) {
       setProblem(messageOf(reason));
@@ -154,7 +155,11 @@ export function AnswerSetup() {
           }
         }}
         options={[
-          { value: "off", label: "Off", hint: "Search groups your passages and nothing is written for you." },
+          {
+            value: "off",
+            label: "Off",
+            hint: "Search groups your passages, imported notes are split at empty lines, and nothing is written for you.",
+          },
           { value: "claude", label: "Claude", hint: "Uses your own Claude API key. Needs a connection." },
           {
             value: "ollama-cloud",

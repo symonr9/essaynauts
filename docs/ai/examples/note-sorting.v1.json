@@ -1,6 +1,5 @@
 {
   "request": {
-    "file": "two-voices.txt",
     "known": {
       "works": [
         {
@@ -19,7 +18,8 @@
       "topics": 2,
       "knownTagsOnly": false,
       "repairs": true,
-      "leaveOut": true
+      "leaveOut": true,
+      "wishes": ""
     },
     "lines": [
       "Letters from the Harbor",
@@ -63,7 +63,9 @@
         "start": 8,
         "end": 8,
         "work": 1,
-        "chapters": [4],
+        "chapters": [
+          4
+        ],
         "headingTags": [],
         "topics": [
           "love"
@@ -80,7 +82,9 @@
         "start": 10,
         "end": 10,
         "work": 1,
-        "chapters": [4],
+        "chapters": [
+          4
+        ],
         "headingTags": [],
         "topics": [],
         "comment": [],
@@ -96,7 +100,9 @@
         "start": 12,
         "end": 12,
         "work": 1,
-        "chapters": [4],
+        "chapters": [
+          4
+        ],
         "headingTags": [],
         "topics": [],
         "comment": [],

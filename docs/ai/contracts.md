@@ -1,6 +1,6 @@
 # JSON contracts
 
-Use one JSON document per response or example file. They use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). GroundedAnswer, GroundedQuestion and BookResearch come from a generative model and are in use. So is Search reply, which the application writes. NoteSorting is built, and no page uses it yet. Passage, Search preferences, Source results and Match explanation are drafts for a hosted edition.
+Use one JSON document per response or example file. They use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). GroundedAnswer, GroundedQuestion, BookResearch and NoteSorting come from a generative model and are in use. So is Search reply, which the application writes. Passage, Search preferences, Source results and Match explanation are drafts for a hosted edition.
 
 | Document | Shape | Example data |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ Select a known schema before parsing. Reject oversized responses, duplicate keys
 
 - **GroundedAnswer** — Each point names one to four passages. Refuse the reply when a name is unknown or when a quotation of three words or more is not in those passages. No points and a sentence in `missing` means the passages do not answer.
 - **BookResearch** — Keep nothing when `known` is false. The names only choose pictures for a planet and are never shown as facts from the work. The request names the medium, and the year for anything but a book, so a film is not mistaken for its novel.
-- **NoteSorting** — The reply names lines and holds no text of a Note. [The checks](../note-import/sorting.md#checks) come after the shape. Its example file holds a request and a reply. The app sends a refused reply’s faults back once.
+- **NoteSorting** — The reply names lines and holds no text of a Note. [The checks](../note-import.md#checks) come after the shape. Its example file holds a request and a reply. The app sends a refused reply’s faults back once.
 - **Search reply** — Results are already in order. `score` orders them and says nothing about truth. `byMeaning` is false when only words were compared.
 
 A malformed model reply is dropped. Only NoteSorting is asked for again, once. `tests/unit/answers.test.ts` checks that the three model contracts match the code.

@@ -1,5 +1,3 @@
-import { EXAMPLE, GUIDES } from "@/features/note-import/shared/guides";
-
 /**
  * Short help for each part of the application, opened from its question mark button.
  * The first page says what a part is for. Later pages are guides, one task each.
@@ -111,14 +109,11 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Import notes brings in what you already wrote elsewhere. Put files in your import folder, choose them, or paste text. You check every Note, change several at once and choose its work before anything is added.",
-          "Lines at the top such as book:, author:, chapter:, page: and tags: fill in those parts. A heading starts a new Note, and lines that start with > become a Quote. Notes you imported before are skipped.",
+          "To bring in notes from another app, choose Import notes and paste them. Check the Quotes and Thoughts they become, change what is not right, then add them. The original stays where it is.",
+          "Without a model, an empty line starts a new Note, a line that starts with > is a Quote, and a line that starts with # is a chapter. If you chose a model in Settings, it also finds works, speakers and tags. Your words stay exactly as you pasted them, and you decide about every repair it suggests.",
+          "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Under Importing notes in Settings, choose how headings, long Quotes and tags are handled.",
         ],
-        example: EXAMPLE,
       },
-      ...GUIDES.map(({ title, aside, steps, after }) => ({
-        body: [`Import notes: ${title}, ${aside}.`, ...steps, ...(after ? [after] : [])],
-      })),
     ],
   },
   essays: {
