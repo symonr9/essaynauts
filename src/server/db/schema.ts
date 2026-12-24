@@ -577,6 +577,31 @@ export const importRow = sqliteTable(
   (table) => [uniqueIndex("import_row_line").on(table.batchId, table.line)],
 );
 
+/** One source of a long paste of notes. The text and what a model made of it are removed once its Notes are added. */
+export const importSource = sqliteTable(
+  "import_source",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    place: integer("place").notNull(),
+    title: text("title").notNull(),
+    person: text("person").notNull(),
+    show: text("show").notNull(),
+    medium: text("medium", { enum: ["book", "film", "show", "game", "article", "talk"] }),
+    kind: text("kind"),
+    /** The pasted words. Private. */
+    text: text("text").notNull(),
+    lines: integer("lines").notNull(),
+    state: text("state", { enum: ["waiting", "sorted", "failed", "added"] }).notNull(),
+    problem: text("problem", { enum: ["unusable", "long", "many"] }),
+    /** What the reader will review, as JSON. */
+    proposal: text("proposal"),
+    notes: integer("notes").notNull().default(0),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("import_source_place").on(table.ownerId, table.place)],
+);
+
 /** What was last taken from a source for one edition. Tells a local edit from an untouched value. */
 export const importLink = sqliteTable(
   "import_link",

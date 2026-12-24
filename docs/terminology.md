@@ -34,6 +34,7 @@ Changing the preferred edition of a book leaves existing citations tied to the e
 | Essay | A piece of writing, optionally a Review, Character study, Literary analysis, Exploratory essay or Personal essay. |
 | Mini-essay | An essay with a removable 500-word target. Writing can continue past the target. |
 | Outline | A set of headings an essay can begin from. Hints stay beside the text. |
+| Source | In [Import notes](note-import.md), one part of a long paste and the work or talk it is from. |
 | Draft | The initial progress state of an essay. A completed essay also stays editable. See [essay completion](decisions/0035-essay-completion.md). |
 | Trash | Private holding area for removed writing that the reader can restore or permanently delete. |
 | Revision | A recorded state of a draft that can be identified later. |

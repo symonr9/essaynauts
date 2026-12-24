@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { type AnswerSettings, canAnswer, providerLabel } from "@/features/answers/shared/answers";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -12,38 +12,76 @@ import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
-import { useResource } from "@/ui/use-resource";
+import { Loaded } from "@/ui/loaded";
+import { type Resource, useResource } from "@/ui/use-resource";
 import { type AddInput, type Proposal } from "../shared/import";
+import {
+  divide,
+  headOf,
+  isFromMany,
+  MOST_LETTERS,
+  MOST_SOURCES,
+  nameFrom,
+  type PastedSource,
+  type SavedSources,
+  type SourceName,
+} from "../shared/sources";
+import { EditSources, lineCount } from "./edit-sources";
 import { markedText } from "./pasted";
 import { ReviewNotes } from "./review-notes";
+import { SourceRun } from "./source-run";
 
 interface Work {
   text: string;
   /** What the notes are from, when the reader says so before they are sorted. */
   book: PickedBook | null;
   proposal: Proposal | null;
+  /** What the paste was divided into, when it is from several sources. */
+  sources: PastedSource[] | null;
+  /** Whether the reader changed that list. */
+  isEdited: boolean;
+  /** The saved source that the proposal is for. */
+  open: string | null;
   /** What was sent to be added, until the server says what became of it. */
   sent: AddInput | null;
 }
-const EMPTY: Work = { text: "", book: null, proposal: null, sent: null };
+const EMPTY: Work = {
+  text: "",
+  book: null,
+  proposal: null,
+  sources: null,
+  isEdited: false,
+  open: null,
+  sent: null,
+};
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 
 /** Paste notes, check what they became, and add them. The review stays in this tab until it is added or dropped. */
 export function NoteImportPage() {
   const draft = useDraft<Work>("note-import", EMPTY);
-  const { text, book, proposal, sent } = draft.value;
+  const { text, book, proposal, sources, open, sent } = draft.value;
+  const { data: settings } = useResource<AnswerSettings>("/answers");
+  const saved = useResource<SavedSources>("/note-import/sources");
+  const run = useRun(saved);
+  const [namesProblem, setNamesProblem] = useState<string | null>(null);
+  const [opening, setOpening] = useState<string | null>(null);
+  const kept = saved.data?.sources ?? [];
   const [added, setAdded] = useState<string[] | null>(null);
   const last = useRef<PickedBook | null>(null);
+  /** The reader said that the text is from one work. */
+  const isOne = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const stage = added ? "done" : proposal ? "review" : "paste";
+  const stage = added ? "done" : proposal ? "review" : kept.length ? "sources" : sources ? "names" : "paste";
   const before = useRef(stage);
   useEffect(() => {
     // The button that led here is gone.
-    if (before.current !== stage) heading.current?.focus();
+    if (before.current !== stage && saved.data) heading.current?.focus();
     before.current = stage;
-  }, [stage]);
+  }, [stage, saved.data]);
   const title = {
     paste: "Import notes",
+    names: "Check your sources",
+    sources: "Your sources",
     review: "Review your notes",
     done: `${count(added?.length ?? 0)} added`,
   }[stage];
@@ -63,7 +101,21 @@ export function NoteImportPage() {
     setAdded(input.notes.map(({ id }) => id));
     last.current = book;
     draft.clear();
+    if (open) void saved.reload();
   };
+  const review = async (id: string) => {
+    setOpening(id);
+    run.setError(null);
+    try {
+      draft.set({ proposal: await api<Proposal>("GET", `/note-import/sources/${id}`), open: id });
+    } catch (reason) {
+      run.setError(messageOf(reason));
+      void saved.reload();
+    } finally {
+      setOpening(null);
+    }
+  };
+  const nextSource = kept.find(({ state, id }) => state === "sorted" && id !== open);
   return (
     <>
       <PageHeader
@@ -76,28 +128,88 @@ export function NoteImportPage() {
       {added ? (
         <Done
           ids={added}
+          again={
+            kept.length ? (nextSource ? "Review the next source" : "Back to your sources") : "Import more"
+          }
           onAgain={() => {
             setAdded(null);
+            if (kept.length) return nextSource && void review(nextSource.id);
             // Long notes come in parts, and the next part is usually from the same book.
             draft.set({ book: last.current });
           }}
         />
       ) : proposal ? (
         <ReviewNotes
+          key={open}
           proposal={proposal}
+          isSource={open !== null}
           isSent={sent !== null}
           onChange={(change) =>
             draft.set((now) => ({ proposal: { ...now.proposal!, ...change(now.proposal!) } }))
           }
-          onBack={() => draft.set({ proposal: null })}
-          onAdd={add}
+          onBack={() => draft.set({ proposal: null, open: null })}
+          onAdd={(input) => add({ ...input, sourceId: open })}
+        />
+      ) : kept.length ? (
+        <SourceRun
+          sources={kept}
+          hasModel={settings !== undefined && canAnswer(settings)}
+          isRunning={run.isRunning}
+          opening={opening}
+          error={run.error ?? saved.error}
+          onSort={(isPlain) => void run.sort(isPlain)}
+          onStop={run.stop}
+          onOpen={(id) => void review(id)}
+          onDrop={(id) => void run.drop(`/note-import/sources/${id}`)}
+          onFinish={() => void run.drop("/note-import/sources")}
+        />
+      ) : saved.data === undefined ? (
+        <Loaded resource={saved} what="your notes">
+          {() => null}
+        </Loaded>
+      ) : sources ? (
+        <EditSources
+          sources={sources}
+          problem={namesProblem}
+          isEdited={draft.value.isEdited}
+          onChange={(change) => draft.set((now) => ({ sources: change(now.sources!), isEdited: true }))}
+          onBack={() => draft.set({ sources: null })}
+          onOne={() => {
+            isOne.current = true;
+            draft.set({ sources: null });
+          }}
+          onSave={async (coming) => {
+            saved.set(
+              await api<SavedSources>("POST", "/note-import/sources", {
+                sources: coming.map(({ text: words, title: name, person, show, medium, kind }) => ({
+                  text: words,
+                  title: name,
+                  person,
+                  show,
+                  medium,
+                  kind,
+                })),
+              }),
+            );
+            draft.clear();
+            void run.sort(false);
+          }}
         />
       ) : (
         <Paste
           text={text}
           book={book}
           onBook={(next) => draft.set({ book: next })}
-          onText={(next) => draft.set({ text: next })}
+          onText={(next) => {
+            isOne.current = false;
+            draft.set({ text: next });
+          }}
+          settings={settings}
+          isOne={isOne}
+          onSources={(next, problem) => {
+            setNamesProblem(problem);
+            draft.set({ sources: next, isEdited: false });
+          }}
           onSorted={(next) => draft.set({ proposal: next })}
         />
       )}
@@ -105,7 +217,59 @@ export function NoteImportPage() {
   );
 }
 
+const LOOK_MS = 2000;
+
+/** Sorts what is saved, and shows each source as it is done. Leaving the page stops it. */
+function useRun({ set, reload }: Resource<SavedSources>) {
+  const [isRunning, setIsRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+      request.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    if (!isRunning) return;
+    const timer = setInterval(() => void reload(), LOOK_MS);
+    return () => clearInterval(timer);
+  }, [isRunning, reload]);
+  const sort = async (isPlain: boolean) => {
+    // The reader may have left while the sources were saved.
+    if (request.current || !isHere.current) return;
+    const control = new AbortController();
+    request.current = control;
+    setIsRunning(true);
+    setError(null);
+    try {
+      set(await api<SavedSources>("POST", "/note-import/sources/sort", { isPlain }, control.signal));
+    } catch (reason) {
+      if (!control.signal.aborted) setError(messageOf(reason));
+      await reload();
+    } finally {
+      request.current = null;
+      setIsRunning(false);
+    }
+  };
+  const drop = async (path: string) => {
+    setError(null);
+    try {
+      set(await api<SavedSources>("DELETE", path));
+    } catch (reason) {
+      setError(messageOf(reason));
+      await reload();
+    }
+  };
+  return { isRunning, error, setError, sort, drop, stop: () => request.current?.abort() };
+}
+
 interface PasteProps {
+  settings: AnswerSettings | undefined;
+  isOne: RefObject<boolean>;
+  onSources: (sources: PastedSource[], problem: string | null) => void;
   text: string;
   book: PickedBook | null;
   onBook: (book: PickedBook | null) => void;
@@ -113,17 +277,60 @@ interface PasteProps {
   onSorted: (proposal: Proposal) => void;
 }
 
-function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
-  const { data: settings } = useResource<AnswerSettings>("/answers");
+function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorted }: PasteProps) {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<AbortController | null>(null);
   /** A split without a model is done at once and needs no sign that it goes on. */
-  const [isAsking, setIsAsking] = useState(false);
+  const [isAsking, setIsAsking] = useState<"notes" | "names" | null>(null);
   const request = useRef<AbortController | null>(null);
   const form = useRef<HTMLFormElement>(null);
   // Leaving the page stops the model, so it does not write for nobody.
   useEffect(() => () => request.current?.abort(), []);
+  const hasParts = useMemo(() => divide(text).length > 1, [text]);
   const hasModel = settings !== undefined && canAnswer(settings);
+  /** Divide the text and read what each part is from. Without a model, only its first line says that. */
+  const findSources = async () => {
+    if (running) return;
+    const parts = divide(text);
+    if (text.length > MOST_LETTERS || parts.length > MOST_SOURCES) {
+      return setError(
+        `Paste up to ${MOST_LETTERS.toLocaleString("en")} letters and ${MOST_SOURCES} sources at once.`,
+      );
+    }
+    const control = new AbortController();
+    request.current = control;
+    setRunning(control);
+    setError(null);
+    let names = parts.map(nameFrom);
+    let problem: string | null = null;
+    if (hasModel) {
+      setIsAsking("names");
+      try {
+        const heads = parts.map(headOf);
+        const read = await api<{ sources: SourceName[] }>(
+          "POST",
+          "/note-import/sources/names",
+          { heads },
+          control.signal,
+        );
+        // Where the model found no name, the first line is still a better start than nothing.
+        names = read.sources.map((one, index) =>
+          one.title || one.show
+            ? one
+            : { ...one, title: names[index]!.title, person: one.person || names[index]!.person },
+        );
+      } catch (reason) {
+        problem = messageOf(reason);
+      }
+    }
+    setRunning(null);
+    setIsAsking(null);
+    if (control.signal.aborted) return;
+    onSources(
+      parts.map((words, index) => ({ ...names[index]!, id: crypto.randomUUID(), text: words, isOut: false })),
+      problem,
+    );
+  };
   const submit = () => form.current?.querySelector<HTMLElement>("[type=submit]");
   const sort = async (isPlain: boolean) => {
     if (running) return;
@@ -131,7 +338,7 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
     const control = new AbortController();
     request.current = control;
     setRunning(control);
-    setIsAsking(!isPlain);
+    setIsAsking(isPlain ? null : "notes");
     setError(null);
     try {
       const proposal = await api<Proposal>(
@@ -149,7 +356,7 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
       }
     } finally {
       setRunning(null);
-      setIsAsking(false);
+      setIsAsking(null);
     }
   };
   return (
@@ -167,7 +374,8 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
         className="stack"
         onSubmit={(event) => {
           event.preventDefault();
-          void sort(!hasModel);
+          if (!book && !isOne.current && isFromMany(text)) void findSources();
+          else void sort(!hasModel);
         }}
       >
         <Field
@@ -223,6 +431,16 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
               Stop
             </Button>
           )}
+          {!running && !book && hasParts && (
+            <Button
+              onClick={() => {
+                void findSources();
+                rescueFocus(submit);
+              }}
+            >
+              Divide it by source
+            </Button>
+          )}
           {error && hasModel && text.trim() && !running && (
             <Button
               onClick={() => {
@@ -236,12 +454,18 @@ function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
         </div>
         <p role="status" className="visually-hidden">
           {isAsking &&
-            "The model is reading your notes. A long note can take a few minutes. Keep this page open."}
+            (isAsking === "names"
+              ? "The model is reading what your notes are from."
+              : "The model is reading your notes. A long note can take a few minutes. Keep this page open.")}
         </p>
         {isAsking && (
           <Waiting
             reader={providerLabel(settings!.provider)}
-            lines={text.split("\n").filter((line) => line.trim()).length}
+            what={
+              isAsking === "names"
+                ? "what your notes are from"
+                : lineCount(text.split("\n").filter((line) => line.trim()).length)
+            }
           />
         )}
       </form>
@@ -253,7 +477,7 @@ const WAIT_MS = 1000;
 const LONG_S = 60;
 
 /** Shows that the model still works. It reports no progress, so this shows the time and claims no more. */
-function Waiting({ reader, lines }: { reader: string; lines: number }) {
+function Waiting({ reader, what }: { reader: string; what: string }) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const start = Date.now();
@@ -267,7 +491,7 @@ function Waiting({ reader, lines }: { reader: string; lines: number }) {
       <div>
         <p>
           <strong>
-            {reader} is reading {lines.toLocaleString("en")} {lines === 1 ? "line" : "lines"}…
+            {reader} is reading {what}…
           </strong>{" "}
           <span className="import-clock">
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
@@ -344,7 +568,7 @@ function Source({
   );
 }
 
-function Done({ ids, onAgain }: { ids: string[]; onAgain: () => void }) {
+function Done({ ids, again, onAgain }: { ids: string[]; again: string; onAgain: () => void }) {
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   const [isUndone, setIsUndone] = useState(false);
   const more = useRef<HTMLAnchorElement>(null);
@@ -372,7 +596,7 @@ function Done({ ids, onAgain }: { ids: string[]; onAgain: () => void }) {
         <Link ref={more} className="button" data-kind="primary" href="/notes">
           See your Notes
         </Link>
-        <Button onClick={onAgain}>Import more</Button>
+        <Button onClick={onAgain}>{again}</Button>
         {!isUndone && <Button onClick={() => void undo()}>Undo this import</Button>}
       </div>
     </div>

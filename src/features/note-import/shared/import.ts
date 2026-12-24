@@ -62,6 +62,8 @@ export interface ImportWork {
   title: string;
   author: string;
   medium: Medium;
+  /** The kind of a talk, when it is known. */
+  kind?: string | null;
   /** The same work in the library. Without one, it is added. Its title can differ from what the notes say. */
   book: BookLabel | null;
 }
@@ -91,12 +93,15 @@ export function savedText(
 
 const short = z.string().trim().max(200);
 export const addInput = z.strictObject({
+  /** The source of a long paste that these are from. It is done once they are added. */
+  sourceId: z.uuid().nullable().default(null),
   works: z
     .array(
       z.strictObject({
         title: z.string().trim().min(1, "Give every work a title.").max(500),
         author: z.string().trim().max(500),
         medium: z.enum(MEDIA),
+        kind: z.string().max(40).nullable().default(null),
         bookId: z.string().min(1).max(64).nullable(),
       }),
     )

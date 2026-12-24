@@ -35,6 +35,8 @@ export interface SortInput {
   known: { works: { title: string; author: string; medium: string }[]; tags: string[] };
   rules: SortRules;
   lines: string[];
+  /** Where each source begins, when the lines are from several. The app knows their names already. */
+  sources?: { from: number; title: string; person: string; show: string }[];
 }
 
 /** Lines count from 1, as in the request. */
@@ -108,7 +110,7 @@ const NEAR = 10;
 export function faultsOf(
   lines: string[],
   reply: Sorting,
-  { rules, known }: Pick<SortInput, "rules" | "known">,
+  { rules, known, sources = [] }: Pick<SortInput, "rules" | "known" | "sources">,
 ) {
   const faults: string[] = [];
   const say = (fault: string) => {
@@ -120,6 +122,12 @@ export function faultsOf(
     if (!isBlank(at(number))) return true;
     say(`${what} is line ${number}, which is empty or does not exist.`);
     return false;
+  };
+  /** Whether all of these lines are from one source. */
+  const isOne = (...numbers: (number | null | undefined)[]) => {
+    const real = numbers.filter((number) => number != null);
+    const [first, last] = [Math.min(...real), Math.max(...real)];
+    return !sources.some(({ from }) => from > first && from <= last);
   };
   /** A line that is in a Note, a comment or nothing. It has one use. */
   const taken = new Map<number, string>();
@@ -154,6 +162,7 @@ export function faultsOf(
     names(author, "The author");
     authors.set(title.line, author.line);
     naming.add(author.line);
+    if (!isOne(title.line, author.line)) say(`Lines ${title.line} and ${author.line} are from two sources.`);
   }
   const roles = new Map<number, string>();
   for (const { line: number, role } of reply.headings) {
@@ -206,7 +215,7 @@ export function faultsOf(
     const isTwin = (step: number) => {
       let other = number + step;
       for (let far = 0; far < NEAR && (isBlank(at(other)) || dropped.has(other)); far++) other += step;
-      return !dropped.has(other) && holds(at(other), at(number).trim());
+      return isOne(number, other) && !dropped.has(other) && holds(at(other), at(number).trim());
     };
     if (!isTwin(-1) && !isTwin(1)) {
       say(`Line ${number} is not repeated in a line above or below it that stays.`);
@@ -251,6 +260,8 @@ export function faultsOf(
       while (other < to && to - from <= NEAR && isBeside(other)) other++;
       if (other < to) say(`Line ${number} is not beside ${what}, so it is no comment on it.`);
     }
+    const uses = [note.work, ...note.chapters, ...note.headingTags, ...note.comment, note.speaker?.line];
+    if (!isOne(start, end, ...uses)) say(`${what} uses lines of more than one source.`);
     if (note.comment.length && note.kind !== "quote") say(`${what} is a thought, so it has no comment.`);
     if (rules.label === "thought" && note.comment.some((number) => number < start)) {
       say(`A line above ${what} has to be a thought and no comment, because the reader wants that.`);
@@ -356,9 +367,9 @@ export function faultsOf(
 
 /** Words that only say what a name on the line is. Any other word could be a part of the name. */
 const LABELS =
-  /^(?:my|notes?|quotes?|highlights?|passages?|reading|on|and|by|from|in|book|novel|movie|film|show|tv|series|game|article|title|author|director|directed|written|created|edited|p|pp|page|chapter|libro|livre|livro|buch|autora?|auteur|autor|película|filme|notas|citas|zitate|por|de|von|par|di)$/iu;
+  /^(?:my|notes?|quotes?|highlights?|passages?|reading|on|and|by|from|in|book|novel|movie|film|show|tv|series|game|article|podcast|sermon|lecture|interview|episode|title|author|director|directed|written|created|edited|p|pp|page|chapter|libro|livre|livro|buch|autora?|auteur|autor|película|filme|notas|citas|zitate|por|de|von|par|di)$/iu;
 /** Whether a line says no more than the names on it, so that nothing is lost when only those are used. */
-function isOnlyNames(line: string, names: string[]): boolean {
+export function isOnlyNames(line: string, names: string[]): boolean {
   let rest = headingWords(line);
   for (const name of [...names].sort((a, b) => b.length - a.length)) rest = rest.replace(name, " ");
   rest = rest.replace(/\bthe (?=(?:book|novel|movie|film|show|series|game|article)\b)/gi, "");
@@ -377,6 +388,42 @@ const holds = (line: string, text: string) => {
   }
   return false;
 };
+
+/**
+ * The part of a reply that is about some of the lines, counted from the first of them. A reply without faults has no
+ * Note that reaches out of them.
+ */
+export function cut(reply: Sorting, from: number, to: number): Sorting {
+  const isIn = (number: number) => number >= from && number <= to;
+  const at = (number: number) => number - from + 1;
+  const place = <T extends { line: number }>(one: T): T => ({ ...one, line: at(one.line) });
+  return {
+    version: 1,
+    works: reply.works
+      .filter(({ title }) => isIn(title.line))
+      .map((work) => ({ ...work, title: place(work.title), author: work.author && place(work.author) })),
+    headings: reply.headings.filter(({ line }) => isIn(line)).map(place),
+    notes: reply.notes
+      .filter(({ start }) => isIn(start))
+      .map((note) => ({
+        ...note,
+        start: at(note.start),
+        end: at(note.end),
+        work: note.work === null ? null : at(note.work),
+        chapters: note.chapters.map(at),
+        headingTags: note.headingTags.map(at),
+        comment: note.comment.map(at),
+        speaker: note.speaker && place(note.speaker),
+      })),
+    // What is left out can go on from one source into the next.
+    leftOut: reply.leftOut
+      .map((gone) => ({ ...gone, start: Math.max(gone.start, from), end: Math.min(gone.end, to) }))
+      .filter(({ start, end }) => start <= end)
+      .map((gone) => ({ ...gone, start: at(gone.start), end: at(gone.end) })),
+    joins: reply.joins.filter(isIn).map(at),
+    repairs: reply.repairs.filter(({ line }) => isIn(line)).map(place),
+  };
+}
 
 export interface Made {
   kind: "quote" | "thought";

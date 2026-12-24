@@ -133,6 +133,13 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
 | SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines that were pasted. |
 | SORT-04 | Jest with a stand-in model. | Compare the requests, the number of tries and the tokens counted. |
+| SRC-01 | Jest on the divider with the made-up notes. Playwright for the way back. | Compare every line before and after, and bound the time of a long line. |
+| SRC-02 | Jest with scripted replies. | Compare the names, the request and the documented contract. |
+| SRC-03 | Jest with a stand-in that fails on a chosen request. | Compare the parts of each request, the state of each source and the rows after an add. |
+| SRC-04 | Jest through the real routes. | Count rows, compare status codes and read the audit rows for private words. |
+| SRC-05 | Playwright with a stand-in that answers what it is sent. | Assert the names, the progress, the saved Notes and one podcast in the library. |
+| SRC-06 | Playwright with a held and a useless reply. | Assert the progress after **Stop** and after going on. |
+| SRC-07 | Playwright at 320 px. | Assert names, focus and sideways scroll. |
 
 ## Writing sidebar and word tools
 

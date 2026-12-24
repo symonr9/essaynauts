@@ -103,7 +103,7 @@ These cases belong to [Decision 0072](../decisions/0072-talks.md). The checks ar
 
 ## Importing notes
 
-For [Import notes](../note-import.md). The checks are in `tests/unit/note-import.test.ts`, `tests/unit/note-sorting.test.ts` and `tests/browser/note-import.spec.ts`. All replies come from a stand-in. No real model has been scored.
+For [Import notes](../note-import.md). The checks are in `tests/unit/note-import.test.ts`, `tests/unit/note-sorting.test.ts`, `tests/unit/note-sources.test.ts` and `tests/browser/note-import.spec.ts`. All replies come from a stand-in. No real model has been scored.
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
@@ -121,6 +121,13 @@ For [Import notes](../note-import.md). The checks are in `tests/unit/note-import
 | SORT-02 | Break a good reply: forget a line, use one twice, invent a speaker or author, rewrite a phrase, or go past the reader’s rules. | Each reply is refused, and the fault names the line. | Table-driven Jest |
 | SORT-03 | Make Notes with joined lines, repeated lines, comments, speakers and repairs. | Every word is from the text. The mended text stands apart. | Jest |
 | SORT-04 | Reply with talk, half a reply or another version, then with a good one. | One more try with the faults, then nothing is used. | Jest with a stand-in model |
+| SRC-01 | Paste notes from several sources, from one work, with headings and with one very long line. Say that a divided paste is from one work. | Each name begins a source and no line is lost. Notes from one work stay whole. | Jest and Playwright |
+| SRC-02 | Let a model name the sources. Reply with a made-up title, then with talk. | Only names from the first lines are kept, and only those lines are sent. A useless reply leaves the names to the reader. | Jest with a stand-in model |
+| SRC-03 | Sort several sources with a good reply, a useless one, a lost connection and a source that is too long. Add two episodes of one podcast. Repeat an add, also from a tab that is behind. End the import during a request. | What is done stays. A failed source goes alone the next time. Notes have the right work, episode and speaker. One podcast is added, once, and the text is gone after. Nothing more is sent for an import that ended. | Jest with a stand-in model |
+| SRC-04 | Drop one source, then all. Start a second import. Look for another owner’s source. | The rows go. A second import waits. Nothing of another owner is shown, and no words stay in the audit log, the library file or its write-ahead log. | Jest |
+| SRC-05 | Name, sort, review and add three sources. Reload in between. | The list outlives the tab, and each step leads to the next. | Playwright |
+| SRC-06 | Stop halfway, go on, let one fail and split it. | Sorted ones stay and the rest can go on. | Playwright |
+| SRC-07 | Correct the list without a model at 320 px: join, divide, change two at once, clear a title. | Each change shows. Focus goes to the source without a title. Nothing scrolls sideways. | Playwright |
 
 ## Highlights and browsing
 

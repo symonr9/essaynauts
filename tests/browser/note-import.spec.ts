@@ -4,9 +4,15 @@ import type { Page } from "@playwright/test";
 import { keyOf, NOTES } from "../unit/support/marked-notes";
 import { test as base, expect, openReady, serve } from "./support/app";
 
+interface Sent {
+  heads?: { number: number; lines: string[] }[];
+  lines?: [number, string][];
+}
 /** Stands in for a model on this computer. */
 class Model {
   reply: unknown = "";
+  /** Replies to what was sent, when one reply for all does not do. */
+  answer: ((sent: Sent) => unknown) | null = null;
   held = false;
   private waiting: (() => void)[] = [];
   /** Answer what was held back. */
@@ -15,13 +21,16 @@ class Model {
     for (const answer of this.waiting.splice(0)) answer();
   }
   private readonly server = http.createServer((request, response) => {
-    request.resume().on("end", () => {
+    let body = "";
+    request.on("data", (part: Buffer) => (body += part.toString()));
+    request.on("end", () => {
       response.setHeader("content-type", "application/json");
       if (request.url === "/api/tags") {
         return void response.end(JSON.stringify({ models: [{ name: "small:latest" }] }));
       }
       const answer = () => {
-        const content = typeof this.reply === "string" ? this.reply : JSON.stringify(this.reply);
+        const said = this.answer ? this.answer(JSON.parse(JSON.parse(body).messages[1].content)) : this.reply;
+        const content = typeof said === "string" ? said : JSON.stringify(said);
         response.end(JSON.stringify({ message: { content } }));
       };
       if (this.held) this.waiting.push(answer);
@@ -278,4 +287,205 @@ test("NF-08 the review fits a narrow window", async ({ server, page }) => {
     });
     expect(isHidden).toBe(false);
   }
+});
+
+/** Three sources of made-up notes. The second is an episode of a podcast. */
+const MANY = [
+  "The Slow Tide - A. Vale\nThe sea keeps its own hours.\nHarbors are a kind of patience.",
+  `Why do lamps go out?\nThe Harbor Hour, R. Moss\nMoss: Oil runs out first.\n${"A lamp needs a keeper. ".repeat(300)}`,
+  `Where oil comes from\nThe Harbor Hour\nFrom olives.\n${"Presses turn slowly. ".repeat(300)}`,
+].join("\n\n");
+const blank = { person: null, show: null, medium: null, kind: null };
+const answerMany = ({ heads, lines = [] }: Sent) =>
+  heads
+    ? {
+        version: 1,
+        sources: heads.map(({ number, lines: [title, second] }) =>
+          number === 1
+            ? { ...blank, number, title: "The Slow Tide", person: "A. Vale", medium: "book" }
+            : {
+                number,
+                title,
+                show: "The Harbor Hour",
+                person: second!.includes("Moss") ? "R. Moss" : null,
+                medium: "talk",
+                kind: "podcast",
+              },
+        ),
+      }
+    : {
+        version: 1,
+        works: [],
+        headings: [],
+        notes: lines.map(([line]) => ({
+          kind: "thought",
+          start: line,
+          end: line,
+          work: null,
+          chapters: [],
+          headingTags: [],
+          topics: [],
+          comment: [],
+          speaker: null,
+          flags: [],
+          why: "",
+        })),
+        leftOut: [],
+        joins: [],
+        repairs: [],
+      };
+const chooseModel = async (page: Page, url: string) => {
+  await page.goto(`${url}/settings`);
+  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
+  await page.getByLabel("Suggested tags").waitFor();
+  await page.goto(`${url}/notes/import`);
+};
+const sources = (page: Page) => page.getByRole("list", { name: "Your sources" }).locator("> li");
+
+test("SRC-05 a long paste is named, sorted in parts, stopped, gone on with and added", async ({
+  server,
+  model,
+  page,
+}) => {
+  await openReady(server, page);
+  await chooseModel(page, server.url);
+  model.answer = answerMany;
+  await box(page).fill(MANY);
+  await sort(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your sources");
+  await expect(sources(page)).toHaveCount(3);
+  await expect(sources(page).nth(0)).toContainText("The Slow Tide · A. Vale · Book · 3 lines");
+  await expect(sources(page).nth(1)).toContainText(
+    "Why do lamps go out? · The Harbor Hour · R. Moss · Podcast",
+  );
+  model.held = true;
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your sources");
+  const status = page.getByRole("status").filter({ hasText: "sources sorted" });
+  await expect(status).toHaveText("0 of 3 sources sorted");
+  model.release();
+  await expect(status).toHaveText("3 of 3 sources sorted");
+
+  await page.getByRole("button", { name: "Review Why do lamps go out?" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
+  await expect(page.getByRole("heading", { name: "Works" }).locator("..")).toContainText(
+    "The Harbor Hour · Podcast",
+  );
+  await expect(cards(page).first()).toContainText("Why do lamps go out?");
+  await expect(cards(page).first()).toContainText("Moss: Oil runs out first.");
+  await page.getByRole("button", { name: /^Add \d+ Notes$/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 Notes added");
+  await page.getByRole("button", { name: "Review the next source" }).click();
+  await expect(cards(page)).toHaveCount(2);
+  await page.getByRole("button", { name: "Back to your sources" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Go back" }).click();
+  await expect(status).toHaveText("3 of 3 sources sorted, 1 added");
+
+  // The list outlives the tab.
+  await page.reload();
+  await expect(sources(page).nth(1)).toContainText("2 Notes added");
+  await page.getByRole("button", { name: "Review Where oil comes from" }).click();
+  await expect(page.getByText("In your library")).toBeVisible();
+  await page.getByRole("button", { name: "Add 2 Notes" }).click();
+  await page.getByRole("button", { name: "Review the next source" }).click();
+  await page.getByRole("button", { name: "Add 2 Notes" }).click();
+  await page.getByRole("button", { name: "Back to your sources" }).click();
+  await page.getByRole("button", { name: "Finish" }).click();
+  await expect(box(page)).toBeVisible();
+  await page.goto(`${server.url}/library`);
+  await expect(page.getByRole("heading", { name: "The Harbor Hour" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "The Slow Tide" })).toHaveCount(1);
+});
+
+test("SRC-06 Stop keeps what is sorted, and one that failed can be split", async ({
+  server,
+  model,
+  page,
+}) => {
+  await openReady(server, page);
+  await chooseModel(page, server.url);
+  let asked = 0;
+  model.answer = (sent) => {
+    if (sent.heads) return answerMany(sent);
+    // The first part is sorted. The next one waits until the reader stops it.
+    if (++asked === 1) model.held = true;
+    return answerMany(sent);
+  };
+  await box(page).fill(MANY);
+  await sort(page);
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  const status = page.getByRole("status").filter({ hasText: "sources sorted" });
+  await expect(status).toHaveText("2 of 3 sources sorted");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByRole("button", { name: "Sort the other 1" })).toBeFocused();
+  model.release();
+  model.answer = () => "no";
+  await page.getByRole("button", { name: "Sort the other 1" }).click();
+  await expect(sources(page).nth(2)).toContainText("Not sorted");
+  await page.getByRole("button", { name: "Split the one that failed without the model" }).click();
+  await expect(status).toHaveText("3 of 3 sources sorted");
+  await page.getByRole("button", { name: "End this import" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "End it" }).click();
+  await expect(box(page)).toBeVisible();
+});
+
+test("SRC-07 sources are corrected by hand without a model, at the width of a phone", async ({
+  server,
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openReady(server, page, "/notes/import");
+  await box(page).fill(MANY);
+  await sort(page);
+  await expect(sources(page)).toHaveCount(3);
+  const act = async (name: string, item: string) => {
+    await page.getByRole("button", { name: `Actions for ${name}` }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  await act("Where oil comes from", "Join to the one above");
+  await expect(sources(page)).toHaveCount(2);
+  await act("Why do lamps go out?", "Divide");
+  await page.getByRole("dialog").getByRole("button", { name: "Where oil comes from" }).click();
+  await expect(sources(page)).toHaveCount(3);
+  await page.getByRole("checkbox", { name: /lamps/ }).check();
+  await page.getByRole("checkbox", { name: /Where oil/ }).check();
+  await page.getByRole("button", { name: "Change 2 selected" }).click();
+  await page.getByRole("menuitem", { name: "Podcast", exact: true }).click();
+  await page.getByRole("button", { name: "Change 2 selected" }).click();
+  await page.getByRole("menuitem", { name: "Set the podcast or series" }).click();
+  await page.getByRole("textbox", { name: "Podcast or series" }).fill("The Harbor Hour");
+  await page.keyboard.press("Enter");
+  await expect(sources(page).nth(2)).toContainText("Where oil comes from · The Harbor Hour · Podcast");
+  await page.getByRole("button", { name: "Edit The Slow Tide" }).click();
+  await page.getByLabel("Title").fill("");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await expect(problem(page)).toContainText("Give every source a title");
+  await expect(page.getByRole("button", { name: "Edit Untitled" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("textbox", { name: "Title" }).fill("The Slow Tide");
+  await page.keyboard.press("Enter");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Back to the text" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(sources(page)).toHaveCount(3);
+  await act("The Slow Tide", "Leave out");
+  await page.getByRole("button", { name: "Sort 2 sources" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "2 of 2 sources sorted" })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});
+
+test("SRC-01 notes from one work can stay whole", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await box(page).fill(MANY);
+  await sort(page);
+  await page.getByRole("button", { name: "They are all from one work" }).click();
+  await sort(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
+  await expect(cards(page)).toHaveCount(3);
 });

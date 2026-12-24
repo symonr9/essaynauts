@@ -4,7 +4,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { TagChips } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
-import { MEDIA, type Medium, wordsFor } from "@/features/library/shared/media";
+import { kindName, MEDIA, type Medium, wordsFor } from "@/features/library/shared/media";
 import { messageOf } from "@/ui/api";
 import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
@@ -39,12 +39,14 @@ interface ReviewProps {
   /** The Notes were sent and no answer came. Until one does, they stay as they were sent. */
   isSent: boolean;
   onChange: (change: (now: Proposal) => Partial<Proposal>) => void;
+  /** Whether this is one of several sources, which are kept in a list. */
+  isSource: boolean;
   onBack: () => void;
   onAdd: (input: AddInput) => Promise<void>;
 }
 
 /** Everything the paste became, in its order. Nothing is saved until the reader adds it. */
-export function ReviewNotes({ proposal, isSent, onChange, onBack, onAdd }: ReviewProps) {
+export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAdd }: ReviewProps) {
   const { works, notes, by } = proposal;
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
@@ -140,10 +142,11 @@ export function ReviewNotes({ proposal, isSent, onChange, onBack, onAdd }: Revie
     setError(null);
     try {
       await onAdd({
-        works: works.map(({ title, author, medium, book }) => ({
+        works: works.map(({ title, author, medium, kind, book }) => ({
           title,
           author,
           medium,
+          kind: kind ?? null,
           bookId: book?.id ?? null,
         })),
         notes: coming.map((note) => ({
@@ -168,12 +171,18 @@ export function ReviewNotes({ proposal, isSent, onChange, onBack, onAdd }: Revie
     <div className="stack">
       <div className="stack" inert={isSent}>
         <p>
-          {by ? `${by} sorted your notes. ` : "Your notes were split at empty lines. "}
+          {by
+            ? `${by} sorted your notes. `
+            : isSource
+              ? "Your notes were split without a model. "
+              : "Your notes were split at empty lines. "}
           {coming.length < notes.length && `${count(notes.length - coming.length)} left out. `}
           Change what is not right, then add them.
         </p>
         <div>
-          <Button onClick={() => setIsLeaving(true)}>Back to the text</Button>
+          <Button onClick={() => setIsLeaving(true)}>
+            {isSource ? "Back to your sources" : "Back to the text"}
+          </Button>
         </div>
         {works.some((_, index) => isUsed(index)) && (
           <section className="stack-tight" aria-labelledby="import-works">
@@ -271,7 +280,7 @@ export function ReviewNotes({ proposal, isSent, onChange, onBack, onAdd }: Revie
         }}
       />
       <Confirm
-        title="Go back to the text?"
+        title={isSource ? "Go back to your sources?" : "Go back to the text?"}
         open={isLeaving}
         action="Go back"
         tone="primary"
@@ -279,7 +288,10 @@ export function ReviewNotes({ proposal, isSent, onChange, onBack, onAdd }: Revie
         onClose={() => setIsLeaving(false)}
         onConfirm={onBack}
       >
-        <p>Your changes to these Notes are dropped. The text you pasted stays.</p>
+        <p>
+          Your changes to these Notes are dropped.{" "}
+          {isSource ? "You can review them again as they were sorted." : "The text you pasted stays."}
+        </p>
       </Confirm>
     </div>
   );
@@ -304,7 +316,7 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
         <strong>{bookLabel(work.book ?? work)}</strong>
         <span className="small quiet">
           {" · "}
-          {wordsFor((work.book ?? work).medium).label}
+          {work.book ? wordsFor(work.book.medium).label : kindName(work.medium, work.kind ?? null)}
           {" · "}
           {work.book ? "In your library" : "Will be added to your library"}
           {work.book && isNamedOtherwise(work, work.book) && ` · Your notes say ${bookLabel(work)}`}

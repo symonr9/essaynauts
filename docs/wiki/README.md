@@ -80,6 +80,10 @@ Yes, if one offers something the other needs, such as shelter or light. The tier
 
 Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays and discoveries as books, with one entry for each TV show. Add one by hand, search TVmaze for shows or Wikidata for movies and games, or import a Letterboxd or IMDb file. No key or account is needed. Covers come from a web search in your own browser, because most posters have no free source. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) give the reasons. [MED-01 to MED-16](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is still open.
 
+### Can I import a whole notebook at once?
+
+Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) the reasons. No real model has sorted a long paste yet.
+
 ### Can I add podcasts and sermons?
 
 Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-03](../test-suites/02-library-and-imports.md#talks) hold the checks.

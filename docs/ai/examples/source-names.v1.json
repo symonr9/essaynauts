@@ -1,0 +1,22 @@
+{
+  "request": {
+    "heads": [
+      { "number": 1, "lines": ["The Slow Tide - A. Vale", "The sea keeps its own hours."] },
+      { "number": 2, "lines": ["Why do lamps go out?", "The Harbor Hour, R. Moss", "Oil runs out first."] }
+    ]
+  },
+  "reply": {
+    "version": 1,
+    "sources": [
+      { "number": 1, "title": "The Slow Tide", "person": "A. Vale", "show": null, "medium": "book", "kind": null },
+      {
+        "number": 2,
+        "title": "Why do lamps go out?",
+        "person": "R. Moss",
+        "show": "The Harbor Hour",
+        "medium": "talk",
+        "kind": "podcast"
+      }
+    ]
+  }
+}

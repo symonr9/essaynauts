@@ -64,6 +64,13 @@ export function useResource<T>(path: string | null, { keep = false } = {}): Reso
     void load();
     return () => request.current?.abort();
   }, [load]);
-  const set = useCallback((data: T) => setState({ path, data, error: null, loading: false }), [path]);
+  const set = useCallback(
+    (data: T) => {
+      // An answer that is under way is older than this.
+      request.current?.abort();
+      setState({ path, data, error: null, loading: false });
+    },
+    [path],
+  );
   return { data: state.data, error: state.error, loading: state.loading, reload: load, set };
 }

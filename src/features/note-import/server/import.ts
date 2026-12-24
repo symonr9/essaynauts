@@ -1,11 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, notExists, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notExists, or } from "drizzle-orm";
 import type { z } from "zod";
 import { consentOf, withModel } from "@/features/answers/server/ask";
 import { readAnswers } from "@/features/answers/server/settings";
 import { insertBook } from "@/features/library/server/books";
 import { editionInput, MAX_TAG } from "@/features/library/shared/library";
+import { checkFacts, writeFacts } from "@/features/library/shared/media";
 import { insertNote } from "@/features/notes/server/notes";
 import { noteInput } from "@/features/notes/shared/notes";
 import {
@@ -15,6 +16,7 @@ import {
   essayNote,
   essayPrompt,
   highlight,
+  importSource,
   note,
   tag,
 } from "@/server/db/schema";
@@ -36,7 +38,7 @@ import { headingWords, isDivider, makeNotes, sortRules, type Sorting } from "../
 import { sortWith } from "./sort";
 
 /** A model on this computer reads far less at once than a hosted one. */
-const MOST_FOR_OLLAMA = 10_000;
+export const MOST_FOR_OLLAMA = 10_000;
 /** Enough of the library to name things the same way again. */
 const MOST_KNOWN = { works: 20, tags: 200 };
 
@@ -49,15 +51,15 @@ const fold = (words: string) =>
     .toLowerCase();
 const plain = (words: string) => fold(words).replace(/\s+/g, " ").trim();
 /** Only words, with a space around each, so that a short title is not found inside a longer word. */
-const wordsOf = (words: string) =>
+export const wordsOf = (words: string) =>
   ` ${
     fold(words)
       .match(/[\p{L}\p{N}\p{M}]+/gu)
       ?.join(" ") ?? ""
   } `;
-type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt">;
+export type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt">;
 
-const booksOf = (app: App): Book[] =>
+export const booksOf = (app: App): Book[] =>
   app.db
     .select({
       id: book.id,
@@ -69,6 +71,26 @@ const booksOf = (app: App): Book[] =>
     .from(book)
     .where(eq(book.ownerId, app.ownerId))
     .all();
+
+/** What the library already calls things that the text names. Tags suggested earlier in this import come first. */
+export function knownFor(app: App, books: Book[], text: string, before: string[] = []) {
+  const pasted = wordsOf(text);
+  const tags = app.db
+    .select({ name: tag.name })
+    .from(tag)
+    .where(eq(tag.ownerId, app.ownerId))
+    .limit(MOST_KNOWN.tags)
+    .all()
+    .map(({ name }) => name);
+  return {
+    works: books
+      .filter(({ title, hiddenAt }) => !hiddenAt && wordsOf(title).trim() && pasted.includes(wordsOf(title)))
+      .sort((one, other) => other.title.length - one.title.length)
+      .slice(0, MOST_KNOWN.works)
+      .map(({ title, author, medium }) => ({ title, author, medium })),
+    tags: [...new Set([...before.slice(0, MOST_KNOWN.tags / 2), ...tags])].slice(0, MOST_KNOWN.tags),
+  };
+}
 
 /** Send the text to whoever the reader chose. Without a model, split it by empty lines. */
 export async function propose(
@@ -94,21 +116,7 @@ export async function propose(
     );
   }
   const rules = sortRules.strip().parse(sorting);
-  const pasted = wordsOf(text);
-  const known = {
-    works: books
-      .filter(({ title, hiddenAt }) => !hiddenAt && wordsOf(title).trim() && pasted.includes(wordsOf(title)))
-      .sort((one, other) => other.title.length - one.title.length)
-      .slice(0, MOST_KNOWN.works)
-      .map(({ title, author, medium }) => ({ title, author, medium })),
-    tags: app.db
-      .select({ name: tag.name })
-      .from(tag)
-      .where(eq(tag.ownerId, app.ownerId))
-      .limit(MOST_KNOWN.tags)
-      .all()
-      .map(({ name }) => name),
-  };
+  const known = knownFor(app, books, text);
   const sorted = await withModel(
     app,
     consentOf(app),
@@ -139,8 +147,33 @@ function placeIn(line: string, names: (string | undefined)[]) {
   };
 }
 
+/** What all of these notes are from, when the reader named it in a list of sources. */
+export interface Origin {
+  work: ImportWork;
+  episode: string;
+  /** Who speaks in it, when that is not the author of the work. */
+  speaker: string;
+}
+
+/** The words of every Note in the library, to tell which ones came in before. */
+export const savedTexts = (app: App) =>
+  new Set(
+    app.db
+      .select({ text: note.text })
+      .from(note)
+      .where(and(eq(note.ownerId, app.ownerId), isNull(note.trashedAt)))
+      .all()
+      .map(({ text }) => plain(text)),
+  );
+
+/** Whether a Note is in the library already, as a Quote or a Thought and with or without its repairs. */
+export const isSaved = (saved: Set<string>, note: ImportNote) =>
+  [note.text, note.repaired ?? note.text].some((words) =>
+    (["quote", "thought"] as const).some((kind) => saved.has(plain(savedText({ ...note, kind }, words)))),
+  );
+
 /** Turn what was sorted into what the reader reviews. Every line that says something is on the page. */
-function present(
+export function present(
   app: App,
   lines: string[],
   reply: Sorting,
@@ -148,9 +181,11 @@ function present(
   books: Book[],
   chosen: Book | null,
   by: string,
+  origin: Origin | null = null,
+  saved = savedTexts(app),
 ): Proposal {
   // A credit below each of two Quotes names the same work twice.
-  const works: ImportWork[] = chosen ? [inLibrary(chosen, chosen)] : [];
+  const works: ImportWork[] = chosen ? [inLibrary(chosen, chosen)] : origin ? [origin.work] : [];
   /** What the notes call the chosen work, when that is not its title in the library. */
   let called: Omit<ImportWork, "book"> | null = null;
   const isOnly =
@@ -180,21 +215,13 @@ function present(
     );
     places.set(title.line, known < 0 ? works.push(work) - 1 : known);
   }
-  const saved = new Set(
-    app.db
-      .select({ text: note.text })
-      .from(note)
-      .where(and(eq(note.ownerId, app.ownerId), isNull(note.trashedAt)))
-      .all()
-      .map(({ text }) => plain(text)),
-  );
   const blank: Omit<ImportNote, "id" | "text"> = {
     kind: "thought",
     repaired: null,
     isRepaired: false,
     comment: "",
     speaker: "",
-    work: chosen ? 0 : null,
+    work: works.length ? 0 : null,
     chapter: "",
     page: "",
     tags: [],
@@ -218,7 +245,11 @@ function present(
       source?.author?.text,
       speaker?.text,
     ]);
-    const chapter = [one.chapter, one.chapter && place.chapter ? `chapter ${place.chapter}` : place.chapter]
+    const chapter = [
+      origin?.episode,
+      one.chapter,
+      one.chapter && place.chapter ? `chapter ${place.chapter}` : place.chapter,
+    ]
       .filter(Boolean)
       .join(", ");
     // What is too long for its own field goes into the comment as well.
@@ -248,7 +279,7 @@ function present(
         text,
         repaired: mended === text ? null : mended,
         comment: isFirst ? comment : "",
-        speaker: one.speaker.slice(0, MOST_SHORT),
+        speaker: (one.speaker || origin?.speaker || "").slice(0, MOST_SHORT),
         work: places.get(work ?? 0) ?? blank.work,
         chapter: chapter.slice(0, MOST_SHORT),
         page: place.page,
@@ -256,11 +287,7 @@ function present(
         suggested: one.topics,
         checks,
       };
-      const kinds = ["quote", "thought"] as const;
-      const isSaved = [text, mended].some((words) =>
-        kinds.some((kind) => saved.has(plain(savedText({ ...note, kind }, words)))),
-      );
-      const out = isSaved ? "saved" : chosen && isNameOf(chosen, text) ? "named" : "";
+      const out = isSaved(saved, note) ? "saved" : chosen && isNameOf(chosen, text) ? "named" : "";
       notes.push({ line: start, note: { ...note, out } });
       isFirst = false;
     });
@@ -292,7 +319,7 @@ function present(
 }
 
 /** Find the work in the library. A missing author fits any, and a missing medium was only guessed. */
-function matched(books: Book[], work: Omit<ImportWork, "book">): ImportWork {
+export function matched(books: Book[], work: Omit<ImportWork, "book">): ImportWork {
   const [title, author] = [plain(work.title), plain(work.author)];
   const same = books.filter(
     (one) =>
@@ -375,7 +402,7 @@ function isNameOf({ title, author }: Book, text: string): boolean {
 /** Add the Notes the reader approved, and the works they need, all at once or not at all. */
 export async function addNotes(
   app: App,
-  { works, notes }: z.output<typeof addInput>,
+  { works, notes, sourceId }: z.output<typeof addInput>,
 ): Promise<{ added: number }> {
   if (notes.some(({ work }) => work !== null && work >= works.length)) {
     throw new AppError("invalid_input", 400, "One of these works is missing. Choose it again.");
@@ -399,13 +426,29 @@ export async function addNotes(
         .all()
         .map(({ id }) => id),
     );
+    if (sourceId !== null && notes.some(({ id }) => !known.has(id))) {
+      const isOpen = and(
+        eq(importSource.id, sourceId),
+        eq(importSource.ownerId, app.ownerId),
+        ne(importSource.state, "added"),
+      );
+      if (!tx.select({ id: importSource.id }).from(importSource).where(isOpen).get()) {
+        throw new AppError(
+          "import_gone",
+          409,
+          "This source was added or dropped in another tab. Reload the page to see what is left.",
+        );
+      }
+    }
     for (const one of notes) {
       const { id, kind, text, comment, speaker, work, chapter, page, tags } = one;
       // A repeated request adds nothing, and so no work either.
       if (known.has(id)) continue;
       if (work !== null) {
-        const { title, author, medium } = works[work]!;
-        ids[work] ??= insertBook(app, tx, { title, author, medium }, editionInput.parse({}), "import").bookId;
+        const { title, author, medium, kind } = works[work]!;
+        const facts = kind && writeFacts(checkFacts(medium, { kind }) ?? {});
+        const values = { title, author, medium, ...(facts && { facts }) };
+        ids[work] ??= insertBook(app, tx, values, editionInput.parse({}), "import").bookId;
       }
       const bookId = work === null ? null : ids[work]!;
       const isQuote = kind === "quote";
@@ -422,9 +465,23 @@ export async function addNotes(
       });
       if (insertNote(app, tx, { ...input, id })) total++;
     }
+    if (sourceId !== null) {
+      // Only what is still to be reviewed holds the pasted words.
+      tx.update(importSource)
+        .set({ state: "added", notes: notes.length, text: "", proposal: null })
+        .where(
+          and(
+            eq(importSource.id, sourceId),
+            eq(importSource.ownerId, app.ownerId),
+            ne(importSource.state, "added"),
+          ),
+        )
+        .run();
+    }
     app.audit(tx, "note_import.add", null, `Notes ${total}`);
     return total;
   });
+  if (sourceId !== null) app.library.forget();
   return { added };
 }
 

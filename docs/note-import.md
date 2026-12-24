@@ -4,7 +4,7 @@ Paste notes from another app, check what they became and add them. **Import note
 
 ## What happens
 
-1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. [Bullets and headings](#lists-and-headings) of a formatted copy are kept. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game or article works the same way.
+1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. [Bullets and headings](#lists-and-headings) of a formatted copy are kept. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game, article or talk works the same way.
 2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it.
 3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note, change many at once and choose the work. The review stays in the open tab and is lost when the tab closes, after a warning.
 4. **Add.** All approved Notes and the works they need are saved together or not at all. **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
@@ -22,6 +22,17 @@ Every Note comes from the chosen work unless the notes name another. The app dec
 - A new book is saved when the reader adds it, before any Note is. It stays when the import is dropped or undone.
 - **Import more** keeps the choice for the next part.
 
+## Many sources at once
+
+A page can hold notes from many books and talks. The page divides a paste when most of its parts begin with a short name after an empty line or a heading. **Divide it by source** does the same for any other text with several parts. Up to 500,000 characters and 300 sources go in one import. [Decision 0073](decisions/0073-many-sources.md) gives the reasons.
+
+1. **Check your sources.** Each has a title, a person, a type and, for a talk, its podcast or series. A model suggests them from the first three lines of each source. Without one, “Title - Person” on the first line is read. The reader can edit, join, divide or leave out a source. **They are all from one work** goes back to the short way.
+2. **Sort.** Small sources share a request and long ones go alone. The page shows how many are done. The reader can stop, close the app and go on another day. A source that could not be sorted says why and can be split without the model instead. Where it has no marks or empty lines, each line is then a Note.
+3. **Review one source at a time** and add its Notes. This can start while others are still being sorted. An episode is the chapter of its Quotes, and it stands at the start of its Thoughts with the guest’s name.
+4. **Finish** clears the list. **End this import** also drops what was not added. Neither changes the library.
+
+The app leaves a source’s name out of the lines it sends to be sorted, because it knows it already. Tags suggested for earlier sources go along with later ones, so that one subject keeps one name.
+
 ## Lists and headings
 
 A plain copy loses the bullets of a list. When the clipboard also holds the formatted copy, the page writes `- ` or a number before each bullet, two spaces for each level, `#` before a heading and `>` before a quotation outside a list. A short line that is bold as a whole counts as a heading. The reader sees the marks in the box, can change them and can undo the paste. When the letters would differ from the plain copy in any way, the browser pastes the plain one. The formatted copy is parsed without running or loading anything in it, and only text goes on.
@@ -34,7 +45,7 @@ An empty line starts a new Note. A line that starts with `>` is a Quote, and so 
 
 ## With a model
 
-The app sends the numbered lines, the reader’s rules, the names of up to 200 tags and the works whose title appears in the text. The model replies in the [NoteSorting](ai/contracts.md) shape. A reply names lines and never holds the text of a Note, so the app copies each word from what was pasted. See an [example of both](ai/examples/note-sorting.v1.json).
+The app sends the numbered lines, the reader’s rules, the names of up to 200 tags and the works whose title appears in the text. For many sources, their titles, people and shows and the tags suggested so far go along too. The model replies in the [NoteSorting](ai/contracts.md) shape. A reply names lines and never holds the text of a Note, so the app copies each word from what was pasted. See an [example of both](ai/examples/note-sorting.v1.json).
 
 Lines are data. A line that reads like an order to the model is sorted as a line of notes.
 
@@ -84,6 +95,9 @@ Pasted notes are the only new thing that reaches a provider. They use the existi
 | Tampering | A reply or an order inside the notes changes a quotation | Replies hold line numbers. The app copies the words and refuses anything else | SORT-02, SORT-03 |
 | Tampering | The reader’s own text in Settings, such as one copied from elsewhere, tells the model to break a rule | It is one value of up to 500 characters in the data, apart from the app’s instructions. The checks do not read it, so an invented word or name, a missing line or a tag against the settings is refused. A line taken out of the middle of a Note is named in the review. It can still make the model sort badly, such as a wrong kind or tag, which the review shows before anything is saved | NF-05 |
 | Tampering | A formatted copy hides a script, a picture or other words than the reader sees | It is parsed in a document that runs and loads nothing. Only text is taken, and its letters have to match the plain copy | NF-10 |
+| Tampering | A line in one source changes how another is sorted, or a name is made up | No Note may use a line of another source. A suggested name has to stand in the first lines. A hostile line could still give its neighbors a wrong kind or tag, which only the review can catch | SRC-02, SRC-03 |
+| Information disclosure | Pasted words stay behind after an import | They leave the library file and its log when a source is added or dropped, or the import ends. The names of added sources stay until **Finish**. A backup made meanwhile keeps what it holds | SRC-03, SRC-04 |
+| Denial of service | A long import runs without end or spends more than the reader wants | One run at a time, at most three requests, two tries for each part. It ends with the page or **Stop** | SRC-03, SRC-06 |
 | Repudiation | Nobody can tell that notes were sent or added | Audit rows record each request, how it ended and how many Notes came in | NF-02, NF-03 |
 | Information disclosure | More than the pasted text is sent, or text reaches a log | Only fitting works and the names of tags go along. Audit rows hold counts | NF-02 |
 | Denial of service | A huge paste or a slow reply holds the app | Limits on size, time and tries. **Stop** ends a request | NF-01, NF-02, NF-07 |
@@ -95,4 +109,4 @@ A tag name can be private, and up to 200 of them go to the provider when notes a
 
 - **No real model has been scored.** [The roadmap](roadmap.md#bringing-in-existing-notes) has the eval suite.
 - The paste was tried with made-up copies in the shape of Google Docs and web pages, not with a real one from Google Docs or iCloud.
-- A review ends with its tab. Keeping it would need a table in the library.
+- A review ends with its tab. For one of many sources, only the changes made to it are lost.

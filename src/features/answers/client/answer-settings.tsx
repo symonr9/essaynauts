@@ -108,13 +108,13 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
     label: "Claude API key",
     where: "https://platform.claude.com/settings/keys",
     link: "Create a key in the Claude Console",
-    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags and the works they mention. Your Claude account is billed for what it reads and writes.",
+    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags, the works they mention and the sources you named. Your Claude account is billed for what it reads and writes.",
   },
   "ollama-cloud": {
     label: "Ollama API key",
     where: "https://ollama.com/settings/keys",
     link: "Create a key at Ollama",
-    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags and the works they mention. It counts toward the usage of your Ollama account.",
+    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags, the works they mention and the sources you named. It counts toward the usage of your Ollama account.",
   },
 };
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
