@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Confirm, Message } from "@/ui/controls";
+import { Button, Confirm } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import type { SavedSource } from "../shared/sources";
 import { about, lineCount, nameOf } from "./edit-sources";
@@ -19,7 +19,6 @@ interface RunProps {
   isRunning: boolean;
   /** The one that is being opened. */
   opening: string | null;
-  error: string | null;
   onSort: (isPlain: boolean) => void;
   onStop: () => void;
   onOpen: (id: string) => void;
@@ -29,7 +28,7 @@ interface RunProps {
 
 /** A long import, a few sources at a time. What is done is saved, so it can go on another day. */
 export function SourceRun(props: RunProps) {
-  const { sources, hasModel, isRunning, opening, error, onSort, onStop, onOpen, onDrop, onFinish } = props;
+  const { sources, hasModel, isRunning, opening, onSort, onStop, onOpen, onDrop, onFinish } = props;
   const [dropping, setDropping] = useState<SavedSource | null>(null);
   const [isEnding, setIsEnding] = useState(false);
   const before = useRef({ isRunning, count: sources.length });
@@ -70,7 +69,6 @@ export function SourceRun(props: RunProps) {
                 : "Review each source, then add its Notes."}
         </p>
       </div>
-      {error && <Message tone="bad">{error}</Message>}
       <div className="row import-run">
         {isRunning ? (
           <>

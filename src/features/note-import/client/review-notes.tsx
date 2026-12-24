@@ -1,13 +1,13 @@
 "use client";
 
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { TagChips } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
-import { kindName, MEDIA, type Medium, wordsFor } from "@/features/library/shared/media";
+import { kindName, wordsFor } from "@/features/library/shared/media";
 import { messageOf } from "@/ui/api";
 import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
-import { ActionMenu, type MenuItem } from "@/ui/menu";
+import { type MenuItem } from "@/ui/menu";
 import { rescueFocus } from "@/ui/rescue-focus";
 import {
   type AddInput,
@@ -18,6 +18,8 @@ import {
   type Proposal,
   savedText,
 } from "../shared/import";
+import { fromType, TYPES, typeOf } from "../shared/sources";
+import { ChangeMenu, Pick, useSelection } from "./selection";
 
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 const OUT: Record<Exclude<OutReason, "">, string> = {
@@ -39,16 +41,22 @@ interface ReviewProps {
   /** The Notes were sent and no answer came. Until one does, they stay as they were sent. */
   isSent: boolean;
   onChange: (change: (now: Proposal) => Partial<Proposal>) => void;
-  /** Whether this is one of several sources, which are kept in a list. */
-  isSource: boolean;
+  /** Which one of several sources this is, such as "Source 2 of 9". Null for a paste of its own. */
+  place: string | null;
+  /** Another source is ready to be reviewed after this one. */
+  hasNext: boolean;
   onBack: () => void;
   onAdd: (input: AddInput) => Promise<void>;
 }
 
 /** Everything the paste became, in its order. Nothing is saved until the reader adds it. */
-export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAdd }: ReviewProps) {
+export function ReviewNotes(props: ReviewProps) {
+  const { proposal, isSent, place, hasNext, onChange, onBack, onAdd } = props;
+  const isSource = place !== null;
   const { works, notes, by } = proposal;
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const { chosen, ids, toggle, clear } = useSelection(
+    notes.map(({ id, out }) => ({ id, isOut: out !== "" })),
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<ReadonlySet<string> | null>(null);
   const [isLeaving, setIsLeaving] = useState(false);
@@ -85,18 +93,12 @@ export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAd
     }));
     focusNote(id);
   };
-  const toggle = useCallback(
-    (id: string) =>
-      setChosen((now) => {
-        const next = new Set(now);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
-    [],
-  );
-  // Without a choice, a change is for everything that is coming in.
-  const ids: ReadonlySet<string> = chosen.size ? chosen : new Set(coming.map(({ id }) => id));
   const affected = notes.filter(({ id }) => ids.has(id));
+  /** Without a choice, a Note that came in left out, such as one the library has, stays out while others return. */
+  const putBack = () => {
+    const isOwn = !chosen.size && affected.some(({ out }) => out === "reader");
+    edit(ids, ({ out }) => (isOwn && out !== "reader" ? {} : { out: "" }));
+  };
   const isUsed = (index: number) => coming.some(({ work }) => work === index);
   const all: MenuItem[] = [
     { label: "Make Quotes", icon: "quote", onSelect: () => edit(ids, () => ({ kind: "quote" })) },
@@ -127,9 +129,7 @@ export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAd
           },
         ]
       : []),
-    ...(affected.some(({ out }) => out)
-      ? [{ label: "Put back", divided: true, onSelect: () => edit(ids, () => ({ out: "" as const })) }]
-      : []),
+    ...(affected.some(({ out }) => out) ? [{ label: "Put back", divided: true, onSelect: putBack }] : []),
     {
       label: "Leave out",
       divided: true,
@@ -142,11 +142,12 @@ export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAd
     setError(null);
     try {
       await onAdd({
-        works: works.map(({ title, author, medium, kind, book }) => ({
+        works: works.map(({ title, author, medium, kind, book, isFinished }) => ({
           title,
           author,
           medium,
           kind: kind ?? null,
+          status: isFinished ? ("finished" as const) : ("unread" as const),
           bookId: book?.id ?? null,
         })),
         notes: coming.map((note) => ({
@@ -171,6 +172,7 @@ export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAd
     <div className="stack">
       <div className="stack" inert={isSent}>
         <p>
+          {place && `${place}. `}
           {by
             ? `${by} sorted your notes. `
             : isSource
@@ -193,9 +195,9 @@ export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAd
                   <WorkRow
                     key={index}
                     work={work}
-                    onChange={(next) =>
-                      onChange((now) => ({ works: now.works.map((one, at) => (at === index ? next : one)) }))
-                    }
+                    onChange={(next) => {
+                      onChange((now) => ({ works: now.works.map((one, at) => (at === index ? next : one)) }));
+                    }}
                   />
                 ) : null,
               )}
@@ -220,25 +222,13 @@ export function ReviewNotes({ proposal, isSent, isSource, onChange, onBack, onAd
       </div>
       <div className="import-bar row" role="group" aria-label="Import">
         <Button kind="primary" busy={busy} onClick={() => void add()}>
-          {busy ? "Adding…" : isSent ? "Try again" : `Add ${count(coming.length)}`}
+          {busy
+            ? "Adding…"
+            : isSent
+              ? "Try again"
+              : `Add ${count(coming.length)}${hasNext ? " and go on" : ""}`}
         </Button>
-        {!isSent && (
-          <ActionMenu
-            label={chosen.size ? `Change ${chosen.size} selected` : "Change all"}
-            text={chosen.size ? `Change ${chosen.size} selected` : "Change all"}
-            items={all}
-          />
-        )}
-        {!isSent && chosen.size > 0 && (
-          <Button
-            onClick={() => {
-              setChosen(new Set());
-              rescueFocus(() => document.querySelector<HTMLElement>(".import-bar button"));
-            }}
-          >
-            Clear selection
-          </Button>
-        )}
+        {!isSent && <ChangeMenu total={chosen.size} items={all} onClear={clear} />}
         {error && <Message tone="bad">{error}</Message>}
         {isSent && !busy && (
           <p className="small">
@@ -336,6 +326,17 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
           Edit
         </Button>
       )}
+      {!work.book && (
+        <label className="row">
+          <input
+            type="checkbox"
+            aria-label={`${wordsFor(work.medium).status.finished}: ${work.title}`}
+            checked={work.isFinished ?? false}
+            onChange={(event) => onChange({ ...work, isFinished: event.target.checked })}
+          />
+          <span>{wordsFor(work.medium).status.finished}</span>
+        </label>
+      )}
       <BookPicker
         title="Which work is this?"
         open={open === "pick"}
@@ -378,12 +379,15 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
             {(control) => (
               <select
                 {...control}
-                value={draft.medium}
-                onChange={(event) => setDraft({ ...draft, medium: event.target.value as Medium })}
+                value={typeOf({ medium: draft.medium, kind: draft.kind ?? null })}
+                onChange={(event) => {
+                  const { medium, kind } = fromType(event.target.value);
+                  setDraft({ ...draft, medium: medium!, kind });
+                }}
               >
-                {MEDIA.map((medium) => (
-                  <option key={medium} value={medium}>
-                    {wordsFor(medium).label}
+                {TYPES.filter(({ value }) => value).map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
                   </option>
                 ))}
               </select>
@@ -405,7 +409,7 @@ interface CardProps {
   number: number;
   work: ImportWork | null;
   isChosen: boolean;
-  onToggle: (id: string) => void;
+  onToggle: (id: string, isRange: boolean) => void;
   onEdit: (id: string) => void;
   onChange: (id: string, change: Edit) => void;
   onDivide: (id: string) => void;
@@ -441,7 +445,7 @@ function NoteCard({ note, number, work, isChosen, onToggle, onEdit, onChange, on
     <li className="panel stack-tight import-note" data-out={out ? "" : undefined} data-note={id}>
       <div className="row row-between">
         <label className="row">
-          <input type="checkbox" checked={isChosen} onChange={() => onToggle(id)} />
+          <Pick isChosen={isChosen} onToggle={(isRange) => onToggle(id, isRange)} />
           <span>
             <span className="visually-hidden">Select Note {number}: </span>
             <strong>{isQuote ? "Quote" : "Thought"}</strong>

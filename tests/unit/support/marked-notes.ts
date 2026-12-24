@@ -385,7 +385,6 @@ export function keyOf(note: MarkedNote): Key {
           comment: [],
           speaker: null,
           flags: [],
-          why: "",
         };
         made.set(Number(number), next);
         best.notes.push(next);

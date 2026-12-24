@@ -217,10 +217,6 @@
                 "check_kind"
               ]
             }
-          },
-          "why": {
-            "type": "string",
-            "maxLength": 300
           }
         },
         "required": [
@@ -233,8 +229,7 @@
           "topics",
           "comment",
           "speaker",
-          "flags",
-          "why"
+          "flags"
         ],
         "additionalProperties": false
       }

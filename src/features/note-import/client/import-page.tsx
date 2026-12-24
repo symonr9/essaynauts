@@ -9,12 +9,12 @@ import { AddBook } from "@/features/library/client/add-book";
 import { BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, Field, Message } from "@/ui/controls";
+import { Button, Field, Message, Notice } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
-import { useDraft } from "@/ui/use-draft";
+import { forgetDraft, useDraft } from "@/ui/use-draft";
 import { Loaded } from "@/ui/loaded";
 import { type Resource, useResource } from "@/ui/use-resource";
-import { type AddInput, type Proposal } from "../shared/import";
+import { type AddInput, MOST_PASTED, type Proposal } from "../shared/import";
 import {
   divide,
   headOf,
@@ -24,9 +24,10 @@ import {
   nameFrom,
   type PastedSource,
   type SavedSources,
+  type SortedRound,
   type SourceName,
 } from "../shared/sources";
-import { EditSources, lineCount } from "./edit-sources";
+import { EditSources, lineCount, nameOf } from "./edit-sources";
 import { markedText } from "./pasted";
 import { ReviewNotes } from "./review-notes";
 import { SourceRun } from "./source-run";
@@ -54,6 +55,11 @@ const EMPTY: Work = {
   open: null,
   sent: null,
 };
+interface Added {
+  ids: string[];
+  /** The name of the source, or null for a paste of its own. */
+  from: string | null;
+}
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 
 /** Paste notes, check what they became, and add them. The review stays in this tab until it is added or dropped. */
@@ -65,29 +71,49 @@ export function NoteImportPage() {
   const run = useRun(saved);
   const [namesProblem, setNamesProblem] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
+  const [openProblem, setOpenProblem] = useState<string | null>(null);
   const kept = saved.data?.sources ?? [];
-  const [added, setAdded] = useState<string[] | null>(null);
+  const [added, setAdded] = useState<Added | null>(null);
   const last = useRef<PickedBook | null>(null);
   /** The reader said that the text is from one work. */
   const isOne = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const stage = added ? "done" : proposal ? "review" : kept.length ? "sources" : sources ? "names" : "paste";
-  const before = useRef(stage);
+  const at = kept.findIndex(({ id }) => id === open);
+  const source = kept[at];
+  /** The next one down the list. After the last, the first that was passed over. */
+  const next = [...kept.slice(at + 1), ...kept.slice(0, Math.max(at, 0))].find(
+    ({ state }) => state === "sorted",
+  );
+  const stage =
+    added && !added.from
+      ? "done"
+      : proposal
+        ? "review"
+        : kept.length
+          ? "sources"
+          : sources
+            ? "names"
+            : "paste";
+  const shown = `${stage} ${open}`;
+  const before = useRef(shown);
   useEffect(() => {
-    // The button that led here is gone.
-    if (before.current !== stage && saved.data) heading.current?.focus();
-    before.current = stage;
-  }, [stage, saved.data]);
+    // The button that led here is gone. The heading is always in view, so focus alone would not scroll up.
+    if (before.current !== shown && saved.data) {
+      heading.current?.focus();
+      window.scrollTo(0, 0);
+    }
+    before.current = shown;
+  }, [shown, saved.data]);
   const title = {
     paste: "Import notes",
     names: "Check your sources",
     sources: "Your sources",
-    review: "Review your notes",
-    done: `${count(added?.length ?? 0)} added`,
+    review: source ? nameOf(source) : "Review your notes",
+    done: `${count(added?.ids.length ?? 0)} added`,
   }[stage];
-  const add = async (next: AddInput) => {
+  const add = async (approved: AddInput) => {
     // After a lost reply the same request goes again. Changes made since could miss what is already saved.
-    const input = sent ?? next;
+    const input = sent ?? approved;
     draft.set({ sent: input });
     try {
       await api("POST", "/note-import", input);
@@ -98,24 +124,31 @@ export function NoteImportPage() {
         draft.set({ sent: null });
       throw reason;
     }
-    setAdded(input.notes.map(({ id }) => id));
     last.current = book;
-    draft.clear();
+    // Whatever happens next, also when the reader has left meanwhile, this review is over.
+    forgetDraft("note-import");
+    if (!open || !next || !(await review(next.id))) draft.clear();
+    setAdded({
+      ids: input.notes.map(({ id }) => id),
+      from: open && (source ? nameOf(source) : "this source"),
+    });
     if (open) void saved.reload();
   };
   const review = async (id: string) => {
     setOpening(id);
-    run.setError(null);
+    setOpenProblem(null);
     try {
-      draft.set({ proposal: await api<Proposal>("GET", `/note-import/sources/${id}`), open: id });
+      draft.set({ sent: null, proposal: await api<Proposal>("GET", `/note-import/sources/${id}`), open: id });
+      return true;
     } catch (reason) {
-      run.setError(messageOf(reason));
+      setOpenProblem(messageOf(reason));
       void saved.reload();
+      return false;
     } finally {
       setOpening(null);
     }
   };
-  const nextSource = kept.find(({ state, id }) => state === "sorted" && id !== open);
+  const runProblem = openProblem ?? run.error ?? saved.error;
   return (
     <>
       <PageHeader
@@ -125,15 +158,25 @@ export function NoteImportPage() {
         back="/notes"
         headingRef={heading}
       />
-      {added ? (
+      {kept.length > 0 && (
+        <div className="stack-tight">
+          <AddedNotes added={added} focus={() => heading.current} />
+          {/* A run goes on during a review, so its news shows in both places. */}
+          {runProblem && <Message tone="bad">{runProblem}</Message>}
+          <div role="status">
+            {run.isLimited && (
+              <p className="message" data-tone="warn">
+                Your account reached a limit. Sorting goes on by itself in a minute.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {added && !added.from ? (
         <Done
-          ids={added}
-          again={
-            kept.length ? (nextSource ? "Review the next source" : "Back to your sources") : "Import more"
-          }
+          added={added}
           onAgain={() => {
             setAdded(null);
-            if (kept.length) return nextSource && void review(nextSource.id);
             // Long notes come in parts, and the next part is usually from the same book.
             draft.set({ book: last.current });
           }}
@@ -142,7 +185,8 @@ export function NoteImportPage() {
         <ReviewNotes
           key={open}
           proposal={proposal}
-          isSource={open !== null}
+          place={source ? `Source ${at + 1} of ${kept.length}` : open && "One of your sources"}
+          hasNext={open !== null && next !== undefined}
           isSent={sent !== null}
           onChange={(change) =>
             draft.set((now) => ({ proposal: { ...now.proposal!, ...change(now.proposal!) } }))
@@ -156,12 +200,21 @@ export function NoteImportPage() {
           hasModel={settings !== undefined && canAnswer(settings)}
           isRunning={run.isRunning}
           opening={opening}
-          error={run.error ?? saved.error}
-          onSort={(isPlain) => void run.sort(isPlain)}
+          onSort={(isPlain) => {
+            setOpenProblem(null);
+            void run.sort(isPlain);
+          }}
           onStop={run.stop}
           onOpen={(id) => void review(id)}
-          onDrop={(id) => void run.drop(`/note-import/sources/${id}`)}
-          onFinish={() => void run.drop("/note-import/sources")}
+          onDrop={(id) => {
+            setOpenProblem(null);
+            void run.drop(`/note-import/sources/${id}`);
+          }}
+          onFinish={() => {
+            setAdded(null);
+            setOpenProblem(null);
+            void run.drop("/note-import/sources");
+          }}
         />
       ) : saved.data === undefined ? (
         <Loaded resource={saved} what="your notes">
@@ -218,10 +271,21 @@ export function NoteImportPage() {
 }
 
 const LOOK_MS = 2000;
+/** The limits of a provider are counted by the minute. */
+const LIMIT_MS = 60_000;
+const pause = (time: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, time);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 
 /** Sorts what is saved, and shows each source as it is done. Leaving the page stops it. */
 function useRun({ set, reload }: Resource<SavedSources>) {
   const [isRunning, setIsRunning] = useState(false);
+  const [isLimited, setIsLimited] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const isHere = useRef(false);
@@ -245,7 +309,29 @@ function useRun({ set, reload }: Resource<SavedSources>) {
     setIsRunning(true);
     setError(null);
     try {
-      set(await api<SavedSources>("POST", "/note-import/sources/sort", { isPlain }, control.signal));
+      let only: string[] | null = null;
+      let isStuck = false;
+      do {
+        const round: SortedRound = await api<SortedRound>(
+          "POST",
+          "/note-import/sources/sort",
+          { isPlain, only },
+          control.signal,
+        );
+        set(round);
+        if (round.limit) {
+          // It waits once. When that changed nothing, the reader decides.
+          if (isStuck && only?.length === round.left.length) {
+            setError(round.limit);
+            break;
+          }
+          setIsLimited(true);
+          await pause(LIMIT_MS, control.signal);
+          setIsLimited(false);
+        }
+        isStuck = round.limit !== null;
+        only = round.left;
+      } while (only.length && !control.signal.aborted);
     } catch (reason) {
       if (!control.signal.aborted) setError(messageOf(reason));
       await reload();
@@ -263,7 +349,7 @@ function useRun({ set, reload }: Resource<SavedSources>) {
       await reload();
     }
   };
-  return { isRunning, error, setError, sort, drop, stop: () => request.current?.abort() };
+  return { isRunning, isLimited, error, sort, drop, stop: () => request.current?.abort() };
 }
 
 interface PasteProps {
@@ -303,22 +389,27 @@ function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorte
     setError(null);
     let names = parts.map(nameFrom);
     let problem: string | null = null;
+    const missed = new Set<number>();
     if (hasModel) {
       setIsAsking("names");
       try {
         const heads = parts.map(headOf);
-        const read = await api<{ sources: SourceName[] }>(
+        const read = await api<{ sources: (SourceName | null)[] }>(
           "POST",
           "/note-import/sources/names",
           { heads },
           control.signal,
         );
         // Where the model found no name, the first line is still a better start than nothing.
-        names = read.sources.map((one, index) =>
-          one.title || one.show
+        names = read.sources.map((one, index) => {
+          const guess = names[index]!;
+          if (!one) return guess;
+          return one.title || one.show
             ? one
-            : { ...one, title: names[index]!.title, person: one.person || names[index]!.person },
-        );
+            : { ...one, title: guess.title, person: one.person || guess.person };
+        });
+        read.sources.forEach((one, index) => one ?? missed.add(index));
+        if (missed.size) problem = "The model named only some of these sources. The others say so.";
       } catch (reason) {
         problem = messageOf(reason);
       }
@@ -327,7 +418,13 @@ function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorte
     setIsAsking(null);
     if (control.signal.aborted) return;
     onSources(
-      parts.map((words, index) => ({ ...names[index]!, id: crypto.randomUUID(), text: words, isOut: false })),
+      parts.map((words, index) => ({
+        ...names[index]!,
+        id: crypto.randomUUID(),
+        text: words,
+        isOut: false,
+        isGuess: missed.has(index),
+      })),
       problem,
     );
   };
@@ -374,7 +471,8 @@ function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorte
         className="stack"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!book && !isOne.current && isFromMany(text)) void findSources();
+          const isMany = isFromMany(text) || (text.length > MOST_PASTED && hasParts);
+          if (!book && !isOne.current && isMany) void findSources();
           else void sort(!hasModel);
         }}
       >
@@ -568,37 +666,52 @@ function Source({
   );
 }
 
-function Done({ ids, again, onAgain }: { ids: string[]; again: string; onAgain: () => void }) {
-  const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const [isUndone, setIsUndone] = useState(false);
-  const more = useRef<HTMLAnchorElement>(null);
-  const undo = async () => {
+/** What was just added, with the way back. It is there from the start, so that screen readers announce each text. */
+function AddedNotes({ added, focus }: { added: Added | null; focus: () => HTMLElement | null }) {
+  const [result, setResult] = useState<{ of: Added; text: string; isUndone: boolean } | null>(null);
+  const now = result?.of === added ? result : null;
+  const undo = async (of: Added) => {
     try {
-      const { moved } = await api<{ moved: number }>("POST", "/note-import/undo", { ids });
-      setIsUndone(true);
-      rescueFocus(() => more.current);
-      const kept = ids.length - moved;
+      const { moved } = await api<{ moved: number }>("POST", "/note-import/undo", { ids: of.ids });
+      rescueFocus(focus);
+      const kept = of.ids.length - moved;
       const rest = kept
         ? ` ${count(kept)} stayed, because you changed or moved ${kept === 1 ? "it" : "them"}.`
         : "";
-      setMessage({
-        tone: "good",
-        text: `${count(moved)} moved to Trash.${rest} New works stay in your library.`,
-      });
+      const text = `${count(moved)} moved to Trash, where you can restore them.${rest} New works stay in your library.`;
+      setResult({ of, text, isUndone: true });
     } catch (reason) {
-      setMessage({ tone: "bad", text: messageOf(reason) });
+      setResult({ of, text: messageOf(reason), isUndone: false });
     }
   };
+  const said = now?.isUndone ? now.text : added?.from && `${added.from}: ${count(added.ids.length)} added.`;
+  return (
+    <div className="row">
+      <Notice>{said}</Notice>
+      {added && !now?.isUndone && (
+        <Button
+          aria-label={added.from ? `Undo adding ${added.from}` : undefined}
+          onClick={() => void undo(added)}
+        >
+          {added.from ? "Undo" : "Undo this import"}
+        </Button>
+      )}
+      {now && !now.isUndone && <Message tone="bad">{now.text}</Message>}
+    </div>
+  );
+}
+
+function Done({ added, onAgain }: { added: Added; onAgain: () => void }) {
+  const more = useRef<HTMLAnchorElement>(null);
   return (
     <div className="stack">
-      {message && <Message tone={message.tone}>{message.text}</Message>}
       <div className="row">
         <Link ref={more} className="button" data-kind="primary" href="/notes">
           See your Notes
         </Link>
-        <Button onClick={onAgain}>{again}</Button>
-        {!isUndone && <Button onClick={() => void undo()}>Undo this import</Button>}
+        <Button onClick={onAgain}>Import more</Button>
       </div>
+      <AddedNotes added={added} focus={() => more.current} />
     </div>
   );
 }

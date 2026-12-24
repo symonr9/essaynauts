@@ -94,7 +94,6 @@ export function sortPlainly(lines: string[], rules: Pick<SortRules, "lowerHeadin
         comment: [],
         speaker: null,
         flags: [],
-        why: "",
       };
       for (const heading of [...note.chapters, ...note.headingTags]) used.add(heading);
       reply.notes.push(note);

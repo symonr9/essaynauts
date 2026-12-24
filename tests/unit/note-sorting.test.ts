@@ -226,7 +226,7 @@ describe("SORT-02 replies that must be refused", () => {
     best.works[0]!.title.line = best.works[0]!.author!.line = 1;
     const reply = { ...best, notes: [{ ...best.notes[0]!, work: 1 }] };
     expect(faultsOf(lines, reply, input)).toEqual([]);
-    expect(makeNotes(lines, reply)[0]).toMatchObject({ text: lines[0], work: { author: "Ada Example" } });
+    expect(makeNotes(lines, reply)[0]).toMatchObject({ text: lines[0] });
   });
 
   it("knows a repeated line by its whole words, also past an empty line", () => {
@@ -370,7 +370,6 @@ describe("SORT-03 Notes made from a reply", () => {
     expect(first).toMatchObject({
       kind: "quote",
       text: input.lines[3],
-      work: { title: "The Quiet Harbor", author: "Ada Example", medium: "book" },
     });
     expect(first!.repaired).toContain("has outlasted his boredom");
     expect(first!.repaired).toContain("it's only from the water that it looks like courage. Nobody claps");
@@ -378,13 +377,11 @@ describe("SORT-03 Notes made from a reply", () => {
     expect(second!.repaired).toContain("the edge of the sea. It would be a pity to forget that.");
   });
 
-  it("closes a word that was parted at the end of a line, and takes a work from a credit", () => {
+  it("closes a word that was parted at the end of a line", () => {
     const { input, best } = keyFor("parted-word");
     const [note] = makeNotes(input.lines, best);
     expect(note!.repaired).toContain("what you are walking toward.");
     expect(note!.text).toContain("walk-ing toward.");
-    const credit = keyFor("credit-with-work");
-    expect(makeNotes(credit.input.lines, credit.best)[0]!.work).toMatchObject({ title: "The Quiet Harbor" });
   });
 
   it("leaves a repeated line out of the middle, and keeps places, comments and speakers", () => {
@@ -421,13 +418,13 @@ describe("SORT-04 asking a model", () => {
 
   it("uses a good reply, also inside a code fence", async () => {
     const { ask, asked } = model("```json\n" + good + "\n```");
-    expect(await sortWith(ask, input)).toMatchObject({ sorting: best, tries: 1, by: "Stand-in" });
+    expect(await sortWith(ask, input)).toEqual({ sorting: best, by: "Stand-in" });
     expect(asked).toHaveLength(1);
   });
 
-  it("asks once more with what was wrong, and counts both", async () => {
+  it("asks once more with what was wrong", async () => {
     const { ask, asked } = model(JSON.stringify({ ...best, leftOut: [] }), good);
-    expect(await sortWith(ask, input)).toMatchObject({ tries: 2, usage: { input: 20, output: 10 } });
+    expect(await sortWith(ask, input)).toMatchObject({ sorting: best });
     expect(asked[1]!.system).toBe(asked[0]!.system);
     const { faults, ...rest } = JSON.parse(asked[1]!.input);
     expect(faults).toEqual([expect.stringContaining("Line 8 is in no Note")]);

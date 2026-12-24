@@ -38,9 +38,9 @@ Artifacts and celestial events are built. [Decision 0062](decisions/0062-more-di
 
 ## Bringing in existing notes
 
-[Import notes](note-import.md) is built on a branch. A reader pastes notes, a model sorts them, and the reader reviews them before they are added. A page with many sources is [divided and sorted in parts](decisions/0073-many-sources.md).
+[Import notes](note-import.md) is built. A reader pastes notes, a model sorts them, and the reader reviews them before they are added. A page with many sources is [divided and sorted in parts](decisions/0073-many-sources.md).
 
-To do: an eval suite that scores how well each model sorts. Use made-up notes with answer keys, one score for each kind of mistake, a bar to pass and a runner that uses the reader's own key. A first version is in commit `0ed4f92` of the branch. Run it before recommending a model and whenever the instructions change.
+To do: an eval suite that scores how well each model sorts. Use made-up notes with answer keys, one score for each kind of mistake, a bar to pass and a runner that uses the reader's own key. A first version is in commit `0ed4f92`, in the history of the pull request that added importing. Run it before recommending a model and whenever the instructions change.
 
 ## Writing about other media
 

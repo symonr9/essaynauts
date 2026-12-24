@@ -17,6 +17,8 @@ Years of notes sit in phone and document apps. They have few marks to go by. Two
 7. **Show the marks of a formatted copy.** The maintainer’s lists from Google Docs came in as bare lines. They also asked for up to five suggested tags, ten as a choice, and a setting for passages that could be the book’s words or their own. Bullets and headings become text marks in the box, so the reader can change them and the sorter needs no second format.
 8. **Work without a model.** A small split at empty lines keeps importing possible with models off, as [Decision 0025](0025-rag.md) requires.
 
+9. **Ask whether a new work is finished.** Finishing a work unlocks discoveries, so the review never assumes it. A new work comes in as not started unless the reader ticks it.
+
 ## Alternatives
 
 | Option | Why not |
@@ -33,7 +35,7 @@ A model takes time and can cost money, and two runs can differ. A review is lost
 
 ## Verification
 
-[NF-01 to NF-10 and SORT-01 to SORT-04](../test-suites/02-library-and-imports.md#importing-notes). No real model has been scored.
+[NF-01 to NF-11 and SORT-01 to SORT-04](../test-suites/02-library-and-imports.md#importing-notes). No real model has been scored.
 
 ## Revisit when
 

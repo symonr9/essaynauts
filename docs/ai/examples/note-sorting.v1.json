@@ -76,8 +76,7 @@
           6
         ],
         "speaker": null,
-        "flags": [],
-        "why": ""
+        "flags": []
       },
       {
         "kind": "quote",
@@ -94,8 +93,7 @@
           "line": 4,
           "text": "Mara von Example"
         },
-        "flags": [],
-        "why": "It calls Tomas “he”."
+        "flags": []
       },
       {
         "kind": "quote",
@@ -112,8 +110,7 @@
           "line": 4,
           "text": "Mara von Example"
         },
-        "flags": [],
-        "why": ""
+        "flags": []
       }
     ],
     "leftOut": [],

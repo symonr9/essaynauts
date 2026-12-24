@@ -106,7 +106,7 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await page.getByRole("button", { name: "Add 3 Notes" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 Notes added");
   await page.getByRole("button", { name: "Undo this import" }).click();
-  await expect(page.getByText("3 Notes moved to Trash.")).toBeVisible();
+  await expect(page.getByText("3 Notes moved to Trash, where you can restore them.")).toBeVisible();
   await page.getByRole("button", { name: "Import more" }).click();
   await expect(box(page)).toHaveValue("");
   await box(page).fill(PASTED);
@@ -328,7 +328,6 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
           comment: [],
           speaker: null,
           flags: [],
-          why: "",
         })),
         leftOut: [],
         joins: [],
@@ -368,16 +367,26 @@ test("SRC-05 a long paste is named, sorted in parts, stopped, gone on with and a
   await expect(status).toHaveText("3 of 3 sources sorted");
 
   await page.getByRole("button", { name: "Review Why do lamps go out?" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Why do lamps go out?");
+  await expect(page.getByText("Source 2 of 3.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Works" }).locator("..")).toContainText(
     "The Harbor Hour · Podcast",
   );
   await expect(cards(page).first()).toContainText("Why do lamps go out?");
   await expect(cards(page).first()).toContainText("Moss: Oil runs out first.");
-  await page.getByRole("button", { name: /^Add \d+ Notes$/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 Notes added");
-  await page.getByRole("button", { name: "Review the next source" }).click();
-  await expect(cards(page)).toHaveCount(2);
+  await page.getByRole("checkbox", { name: "Finished: The Harbor Hour" }).check();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.getByRole("button", { name: "Add 2 Notes and go on" }).click();
+  // The next one down the list opens at its top, and what was added can still be undone.
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Where oil comes from");
+  await expect(heading).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByText("Why do lamps go out?: 2 Notes added.")).toBeVisible();
+  await expect(page.getByText("In your library")).toBeVisible();
+  await page.getByRole("button", { name: "Undo adding Why do lamps go out?" }).click();
+  await expect(page.getByText("2 Notes moved to Trash, where you can restore them.")).toBeVisible();
+  await expect(heading).toBeFocused();
   await page.getByRole("button", { name: "Back to your sources" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Go back" }).click();
   await expect(status).toHaveText("3 of 3 sources sorted, 1 added");
@@ -386,13 +395,15 @@ test("SRC-05 a long paste is named, sorted in parts, stopped, gone on with and a
   await page.reload();
   await expect(sources(page).nth(1)).toContainText("2 Notes added");
   await page.getByRole("button", { name: "Review Where oil comes from" }).click();
-  await expect(page.getByText("In your library")).toBeVisible();
-  await page.getByRole("button", { name: "Add 2 Notes" }).click();
-  await page.getByRole("button", { name: "Review the next source" }).click();
-  await page.getByRole("button", { name: "Add 2 Notes" }).click();
-  await page.getByRole("button", { name: "Back to your sources" }).click();
+  // After the last one comes the first that was passed over.
+  await page.getByRole("button", { name: "Add 2 Notes and go on" }).click();
+  await expect(heading).toHaveText("The Slow Tide");
+  await page.getByRole("button", { name: "Add 2 Notes", exact: true }).click();
+  await expect(heading).toHaveText("Your sources");
+  await expect(page.getByText("The Slow Tide: 2 Notes added.")).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(box(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
   await page.goto(`${server.url}/library`);
   await expect(page.getByRole("heading", { name: "The Harbor Hour" })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "The Slow Tide" })).toHaveCount(1);
@@ -488,4 +499,139 @@ test("SRC-01 notes from one work can stay whole", async ({ server, page }) => {
   await sort(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
   await expect(cards(page)).toHaveCount(3);
+});
+
+test("SRC-08 a range is picked with Shift, and what was left out can all come back", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/notes/import");
+  const names = ["The Slow Tide", "Salt", "Lamps", "Oil"];
+  await box(page).fill(names.map((name) => `${name} - A. Vale\n\n- The sea.\n- The sand.`).join("\n\n"));
+  await sort(page);
+  await expect(sources(page)).toHaveCount(4);
+  const pick = (index: number) => sources(page).nth(index).getByRole("checkbox");
+  await pick(1).click();
+  await pick(3).click({ modifiers: ["Shift"] });
+  await expect(page.getByRole("button", { name: "Change 3 selected" })).toBeVisible();
+  await expect(pick(0)).not.toBeChecked();
+  await expect(pick(2)).toBeChecked();
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  // The whole menu stays in a low window, where it fits neither above nor below its button.
+  await page.setViewportSize({ width: 900, height: 420 });
+  const all = async (item: string) => {
+    await page.getByRole("button", { name: "Change all" }).click();
+    const menu = (await page.getByRole("menu").boundingBox())!;
+    expect(menu.y).toBeGreaterThanOrEqual(0);
+    expect(menu.y + menu.height).toBeLessThanOrEqual(420);
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  await all("Leave out");
+  await expect(page.getByRole("button", { name: "Sort 0 sources" })).toBeVisible();
+  await all("Put back");
+  await page.getByRole("button", { name: "Sort 4 sources" }).click();
+  await page.getByRole("button", { name: "Review The Slow Tide" }).click();
+  await expect(cards(page)).toHaveCount(2);
+  await all("Leave out");
+  await all("Put back");
+  // A talk gets its kind in the review too.
+  await page.getByRole("button", { name: "Edit The Slow Tide" }).click();
+  await page.getByLabel("What it is").selectOption("Sermon");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Sermon · Will be added to your library")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add 2 Notes and go on" })).toBeVisible();
+});
+
+test("SRC-05 leaving while a source is added leaves nothing behind, and an old error makes way", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/notes/import");
+  await box(page).fill(MANY);
+  await sort(page);
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await page.getByRole("button", { name: "Review The Slow Tide" }).click();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/api\/note-import$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: /and go on$/ }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Library");
+  const done = page.waitForResponse(/api\/note-import$/);
+  release();
+  await done;
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await page.getByRole("link", { name: "Import notes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your sources");
+  await expect(sources(page).nth(0)).toContainText("2 Notes added");
+
+  await page.route(/note-import\/sources\/[-\da-f]{36}$/, (route) => route.abort());
+  await page.getByRole("button", { name: "Review Where oil comes from" }).click();
+  await expect(problem(page)).toBeVisible();
+  await page.unroute(/note-import\/sources\/[-\da-f]{36}$/);
+  await page
+    .getByRole("button", { name: "Finish" })
+    .or(page.getByRole("button", { name: "End this import" }))
+    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "End it" }).click();
+  await expect(box(page)).toBeVisible();
+  await box(page).fill(MANY);
+  await sort(page);
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await expect(page.getByText("3 of 3 sources sorted")).toBeVisible();
+  await expect(problem(page)).toHaveCount(0);
+});
+
+test("NF-11 finishing one new work says nothing about another", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await box(page).fill("One.\n\nTwo.");
+  const works = ["The Slow Tide", "Salt"].map((title) => ({ title, author: "", medium: "book", book: null }));
+  await page.route("**/api/note-import/sort", async (route) => {
+    const answer = await route.fetch();
+    const made = (await answer.json()) as { notes: object[] };
+    const notes = made.notes.map((note, index) => ({ ...note, work: index }));
+    await route.fulfill({ json: { ...made, works, notes } });
+  });
+  await sort(page);
+  const isDone = (title: string) => page.getByRole("checkbox", { name: `Finished: ${title}` });
+  await isDone("The Slow Tide").check();
+  await expect(isDone("Salt")).not.toBeChecked();
+  const sent = page.waitForRequest(
+    (request) => request.method() === "POST" && /note-import$/.test(request.url()),
+  );
+  await page.getByRole("button", { name: "Add 2 Notes" }).click();
+  const { works: saved } = (await sent).postDataJSON() as { works: { status: string }[] };
+  expect(saved.map(({ status }) => status)).toEqual(["finished", "unread"]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 Notes added");
+});
+
+test("SRC-06 a run waits when the account reached a limit, goes on, and then asks the reader", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/notes/import");
+  await page.clock.install();
+  await box(page).fill(MANY);
+  await sort(page);
+  let rounds = 0;
+  await page.route("**/api/note-import/sources/sort", async (route) => {
+    rounds++;
+    const list = await page.request.fetch(`${server.url}/api/note-import/sources`, {
+      headers: route.request().headers(),
+    });
+    const { sources: all } = (await list.json()) as { sources: { id: string }[] };
+    await route.fulfill({
+      json: { sources: all, left: all.map(({ id }) => id), limit: "Your account reached a limit." },
+    });
+  });
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await expect(page.getByText("Sorting goes on by itself in a minute.")).toBeVisible();
+  expect(rounds).toBe(1);
+  await page.clock.fastForward(61_000);
+  await expect(problem(page)).toContainText("Your account reached a limit.");
+  expect(rounds).toBe(2);
+  await expect(page.getByRole("button", { name: "Sort 3", exact: true })).toBeVisible();
 });

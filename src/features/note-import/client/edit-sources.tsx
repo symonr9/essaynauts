@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { messageOf } from "@/ui/api";
 import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
@@ -14,6 +14,7 @@ import {
   typeOf,
   TYPES,
 } from "../shared/sources";
+import { ChangeMenu, Pick, useSelection } from "./selection";
 
 const count = (total: number) => `${total} ${total === 1 ? "source" : "sources"}`;
 const linesOf = (text: string) => text.split("\n").filter((line) => line.trim());
@@ -40,7 +41,7 @@ interface EditProps {
 
 /** Everything the paste was divided into. Nothing is sorted before the reader has seen this. */
 export function EditSources({ sources, problem, isEdited, onChange, onBack, onOne, onSave }: EditProps) {
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const { chosen, ids, toggle, clear } = useSelection(sources);
   const [open, setOpen] = useState<{ id: string; what: "edit" | "divide" } | null>(null);
   const [showFor, setShowFor] = useState<ReadonlySet<string> | null>(null);
   const [show, setShow] = useState("");
@@ -50,16 +51,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
   const [error, setError] = useState<string | null>(null);
   const coming = sources.filter(({ isOut }) => !isOut);
   const edit = (ids: ReadonlySet<string>, change: Partial<PastedSource>) =>
-    onChange((now) => now.map((one) => (ids.has(one.id) ? { ...one, ...change } : one)));
-  const toggle = useCallback(
-    (id: string) =>
-      setChosen((now) => {
-        const next = new Set(now);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
-    [],
-  );
+    onChange((now) => now.map((one) => (ids.has(one.id) ? { ...one, ...change, isGuess: false } : one)));
   const leave = (go: () => void) => (isEdited ? setLeaving({ go }) : go());
   const join = (id: string) => {
     const before = sources[sources.findIndex((one) => one.id === id) - 1]!;
@@ -89,7 +81,6 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
     );
     setOpen(null);
   };
-  const ids: ReadonlySet<string> = chosen.size ? chosen : new Set(coming.map((one) => one.id));
   const all: MenuItem[] = [
     ...TYPES.map(({ value, label }) => ({ label, onSelect: () => edit(ids, fromType(value)) })),
     {
@@ -129,8 +120,8 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         {sources.length === 1
           ? "Your notes are one source. "
           : `Your notes look like ${count(sources.length)}. `}
-        Check their names before they are sorted. A podcast is one entry in your library, and the title is the
-        episode.
+        Check each name and type before you sort. Once a book has a Quote, it cannot become a talk. A podcast
+        is one entry in your library, and the title is the episode.
       </p>
       <div className="row">
         <Button onClick={() => leave(onBack)}>Back to the text</Button>
@@ -148,13 +139,18 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
               data-source={source.id}
             >
               <label className="row">
-                <input type="checkbox" checked={chosen.has(source.id)} onChange={() => toggle(source.id)} />
+                <Pick isChosen={chosen.has(source.id)} onToggle={(isRange) => toggle(source.id, isRange)} />
                 <span>
                   <span className="visually-hidden">Select </span>
                   <strong>{name}</strong>
                   <span className="small quiet">
                     {" · "}
-                    {[about(source), lineCount(total), source.isOut && "Left out"]
+                    {[
+                      about(source),
+                      lineCount(total),
+                      source.isGuess && "Not named by the model",
+                      source.isOut && "Left out",
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -188,21 +184,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         <Button kind="primary" busy={busy} onClick={() => void save()}>
           Sort {count(coming.length)}
         </Button>
-        <ActionMenu
-          label={chosen.size ? `Change ${chosen.size} selected` : "Change all"}
-          text={chosen.size ? `Change ${chosen.size} selected` : "Change all"}
-          items={all}
-        />
-        {chosen.size > 0 && (
-          <Button
-            onClick={() => {
-              setChosen(new Set());
-              rescueFocus(() => document.querySelector<HTMLElement>(".import-bar button"));
-            }}
-          >
-            Clear selection
-          </Button>
-        )}
+        <ChangeMenu total={chosen.size} items={all} onClear={clear} />
         {error && <Message tone="bad">{error}</Message>}
       </div>
       <Confirm

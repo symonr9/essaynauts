@@ -21,7 +21,7 @@
     max-inline-size: 52rem;
     /* The bar at the end covers part of the window. */
     & :is(button, input) {
-      scroll-margin-block-end: 9rem;
+      scroll-margin-block-end: 11rem;
     }
   }
   .import-note {
@@ -56,8 +56,12 @@
   .import-sources {
     max-inline-size: 52rem;
     & :is(button, input) {
-      scroll-margin-block-end: 9rem;
+      scroll-margin-block-end: 11rem;
     }
+  }
+  /* Shift picks a range of rows, and would select their text as well. */
+  :is(.import-note, .import-source) label {
+    user-select: none;
   }
   .import-source {
     content-visibility: auto;
@@ -104,5 +108,9 @@
     padding-block: var(--gap-3);
     border-block-start: 1px solid var(--line);
     background: var(--page);
+    /* It would cover most of a low window, such as one at a high zoom. */
+    @media (height < 30rem) {
+      position: static;
+    }
   }
 }

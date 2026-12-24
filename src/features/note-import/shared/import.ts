@@ -64,6 +64,8 @@ export interface ImportWork {
   medium: Medium;
   /** The kind of a talk, when it is known. */
   kind?: string | null;
+  /** Whether a new work is finished, once the reader has said so. */
+  isFinished?: boolean;
   /** The same work in the library. Without one, it is added. Its title can differ from what the notes say. */
   book: BookLabel | null;
 }
@@ -102,6 +104,8 @@ export const addInput = z.strictObject({
         author: z.string().trim().max(500),
         medium: z.enum(MEDIA),
         kind: z.string().max(40).nullable().default(null),
+        /** For a work that is added now. One in the library keeps its own. */
+        status: z.enum(["unread", "finished"]).default("unread"),
         bookId: z.string().min(1).max(64).nullable(),
       }),
     )

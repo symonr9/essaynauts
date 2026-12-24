@@ -53,6 +53,30 @@ describe("SRC-01 dividing a paste into its sources", () => {
     expect(isFromMany(chapters.join("\n"))).toBe(false);
   });
 
+  it("takes no chapter or page for a name", () => {
+    const parts = ["Chapter 1", "# Part II", "p. 12", "Chapter three: Salt", "Chapter Eleven", "Ch. 4"];
+    expect(isFromMany(parts.map((name) => `${name}\nThe sea.\nThe sand.`).join("\n\n"))).toBe(false);
+    const one = `${TIDES}\n\nChapter 2\nThe sand.\nThe salt.`;
+    expect(divide(`${one}\n\n${LAMPS}`)).toEqual([one, LAMPS]);
+  });
+
+  it("sees sources whose name stands alone above their notes, and no quotations with a credit", () => {
+    const names = ["The Slow Tide - A. Vale", "Salt - Ada Example", "Lamps – R. Moss"];
+    const spaced = names.map((name) => `${name}\n\n- The sea.\n- The sand.`).join("\n\n");
+    expect(divide(spaced)).toHaveLength(3);
+    expect(isFromMany(spaced)).toBe(true);
+    expect(isFromMany(names.map((name) => `The sea is slow - ${name}`).join("\n\n"))).toBe(false);
+    const loose = names.map((name) => `${name} \n\n- The sea.\n- The sand.`).join("\n\n");
+    expect(isFromMany(loose)).toBe(true);
+    const remarks = names.map((name) => `The sea is slow. - ${name.split(" - ").at(-1)}\nI like this.`);
+    expect(isFromMany(remarks.join("\n\n"))).toBe(false);
+    const quotes = Array.from(
+      { length: 8 },
+      (_, at) => `${"The sea is slow ".repeat(at % 2 ? 9 : 1)}- A. Vale`,
+    );
+    expect(isFromMany(quotes.join("\n\n"))).toBe(false);
+  });
+
   it("reads a title and a person from the first line", () => {
     expect(nameFrom(TIDES)).toMatchObject({ title: "The Slow Tide", person: "A. Vale" });
     expect(nameFrom("# Salt - and tide - A. Vale\nx")).toMatchObject({
@@ -114,7 +138,6 @@ const NOTE: Sorting["notes"][number] = {
   comment: [],
   speaker: null,
   flags: [],
-  why: "",
 };
 /** Every line is a Thought. */
 const keep = ({ lines = [] }: (typeof asked)[number]): Sorting => ({
@@ -147,9 +170,10 @@ const SOURCES = [
 ];
 const save = (sources: object[] = SOURCES) => ok("POST", "/note-import/sources", { sources });
 const list = async () => ((await ok("GET", "/note-import/sources")) as SavedSources).sources;
-const sort = (isPlain = false) => browse("POST", "/note-import/sources/sort", { isPlain });
+const sort = (isPlain = false, only: string[] | null = null) =>
+  browse("POST", "/note-import/sources/sort", { isPlain, only });
 const open = (id: string): Promise<Proposal> => ok("GET", `/note-import/sources/${id}`);
-const add = ({ works, notes }: Proposal, sourceId: string) =>
+const add = ({ works, notes }: Proposal, sourceId: string, status = "unread") =>
   ok("POST", "/note-import", {
     sourceId,
     works: works.map(({ title, author, medium, kind, book }) => ({
@@ -157,6 +181,7 @@ const add = ({ works, notes }: Proposal, sourceId: string) =>
       author,
       medium,
       kind,
+      status,
       bookId: book?.id ?? null,
     })),
     notes: notes
@@ -217,6 +242,36 @@ describe("SRC-02 naming the sources", () => {
     // Only the first lines go out.
     expect(JSON.stringify(asked)).not.toContain("small promise.”\\n");
     expect(JSON.stringify(asked)).not.toContain("needs a keeper");
+  });
+
+  it("keeps the names it could read when one part of the reply cannot be used", async () => {
+    await withModel();
+    const heads = Array.from({ length: 40 }, (_, at) => [`Tide ${at}`, "a".repeat(160), "b".repeat(160)]);
+    reply = ({ heads: part = [] }) => {
+      if (asked.length === 2) return "no";
+      const named = part as { number: number; lines: string[] }[];
+      return {
+        version: 1,
+        sources: named.map(({ number, lines }) => ({
+          number,
+          title: lines[0],
+          person: null,
+          show: null,
+          medium: "article",
+          kind: null,
+        })),
+      };
+    };
+    const { sources } = await ok("POST", "/note-import/sources/names", { heads });
+    const missed = (asked[1]!.heads as { number: number }[]).map(({ number }) => number);
+    expect(asked.length).toBeGreaterThan(1);
+    expect(sources).toHaveLength(40);
+    expect(sources.flatMap((one: object | null, at: number) => (one ? [] : [at + 1]))).toEqual(missed);
+    expect(sources[0]).toMatchObject({ title: "Tide 0", medium: "article" });
+    const log = app.db.select().from(auditEvent).all();
+    expect(
+      log.filter(({ action, outcome }) => action === "answers.name_sources" && outcome === "rejected"),
+    ).toHaveLength(1);
   });
 
   it("says so when the reply cannot be used, and asks nobody without a model", async () => {
@@ -355,6 +410,60 @@ describe("SRC-03 sorting them a few at a time", () => {
     await sort();
     expect(asked).toHaveLength(1);
     expect((await list()).map(({ state }) => state)).toEqual(["sorted", "sorted", "sorted"]);
+  });
+
+  it("ends a round after a while and says what is left, so that no request stays silent for long", async () => {
+    await withModel();
+    await save([1, 2, 3].map(long));
+    const now = Date.now();
+    const clock = jest.spyOn(Date, "now");
+    reply = (sent) => {
+      clock.mockReturnValue(now + 90_000);
+      return keep(sent);
+    };
+    const { body } = await sort();
+    clock.mockRestore();
+    const [, , third] = await list();
+    expect(asked).toHaveLength(1);
+    expect(body.left).toEqual([third!.id]);
+    expect((await sort(false, body.left)).body).toMatchObject({ left: [], limit: null });
+    expect((await list()).every(({ state }) => state === "sorted")).toBe(true);
+  });
+
+  it("does not split the rest when the model is turned off between two rounds", async () => {
+    await save();
+    const [one] = await list();
+    expect((await sort(false, [one!.id])).body.error.code).toBe("answers_off");
+    expect((await list())[0]!.state).toBe("waiting");
+  });
+
+  it("puts a part back when the account reached a limit, and says so", async () => {
+    const { fetch } = app.network;
+    app.network = { ...app.network, ollamaCloud: "https://ollama.com", fetch: async () => json({}) };
+    await ok("PUT", "/answers/keys/ollama-cloud", { key: "made-up-for-this-test" });
+    await ok("PATCH", "/answers", { ollamaCloudModel: "large" });
+    await save([1, 2, 3].map(long));
+    let isLimited = true;
+    app.network.fetch = async (...sent) =>
+      isLimited && String(sent[0]).endsWith("/api/chat") ? new Response("", { status: 429 }) : fetch(...sent);
+    const { status, body } = await sort();
+    expect(status).toBe(200);
+    expect(body.limit).toContain("reached a limit");
+    expect(body.left).toHaveLength(3);
+    expect((await list()).every(({ state }) => state === "waiting")).toBe(true);
+    isLimited = false;
+    expect((await sort(false, body.left)).body).toMatchObject({ left: [], limit: null });
+    expect((await list()).every(({ state }) => state === "sorted")).toBe(true);
+  });
+
+  it("adds a work as finished when the reader says so", async () => {
+    await save([SOURCES[0]!]);
+    await sort();
+    const [one] = await list();
+    await add(await open(one!.id), one!.id, "finished");
+    const { books } = await ok("GET", "/books");
+    expect(books[0]).toMatchObject({ title: "The Slow Tide", status: "finished" });
+    expect(await ok("GET", `/books/${books[0].id}`)).toMatchObject({ readCount: 1 });
   });
 
   it("sends nothing more once the reader ended the import in another tab", async () => {

@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { factFields, MEDIA, type Medium, wordsFor } from "@/features/library/shared/media";
-import type { Proposal } from "./import";
+import { MEDIA, type Medium, TALK_KINDS, wordsFor } from "@/features/library/shared/media";
 
 /** The most letters in one paste of many sources. They are sorted a few at a time. */
 export const MOST_LETTERS = 500_000;
@@ -9,9 +8,7 @@ export const MOST_SOURCES = 300;
 const HEAD_LINES = 3;
 const HEAD_LETTERS = 160;
 
-export const KINDS = factFields("talk")
-  .find(({ name }) => name === "kind")!
-  .options!.map(({ value }) => value) as [string, ...string[]];
+export const KINDS = TALK_KINDS.map(({ value }) => value) as [string, ...string[]];
 
 /** What some notes are from. */
 export interface SourceName {
@@ -29,6 +26,8 @@ export interface PastedSource extends SourceName {
   id: string;
   text: string;
   isOut: boolean;
+  /** A model named the others and gave no name for this one. */
+  isGuess?: boolean;
 }
 
 const name = z.string().trim().max(300);
@@ -59,7 +58,11 @@ export const headsInput = z.strictObject({
     .min(1)
     .max(MOST_SOURCES),
 });
-export const sortSourcesInput = z.strictObject({ isPlain: z.boolean().default(false) });
+export const sortSourcesInput = z.strictObject({
+  isPlain: z.boolean().default(false),
+  /** What the round before left. Without it, a run begins with everything that is not sorted. */
+  only: z.array(z.uuid()).max(MOST_SOURCES).nullable().default(null),
+});
 
 /** One of them as the list shows it. Its text and Notes stay on the server until it is opened. */
 export interface SavedSource extends SourceName {
@@ -74,7 +77,13 @@ export interface SavedSource extends SourceName {
 export interface SavedSources {
   sources: SavedSource[];
 }
-export type SourceProposal = Proposal;
+/** A browser gives up on a request that stays silent for minutes, so a long run comes in rounds. */
+export interface SortedRound extends SavedSources {
+  /** What the next round has to sort. */
+  left: string[];
+  /** What the provider said when the reader's account reached a limit. */
+  limit: string | null;
+}
 
 /** The names that a model reads from the first lines. Each has to stand there. */
 const found = z.string().min(1).max(300).nullable();
@@ -93,13 +102,16 @@ export const sourceNames = z.strictObject({
     )
     .max(MOST_SOURCES),
 });
-export type SourceNames = z.infer<typeof sourceNames>;
 
 const isHeading = (line: string) => /^\s*#{1,6}\s*\S/.test(line);
+/** A chapter or a page is a part of what stands above it. */
+const IS_PLACE =
+  /^(?:#{1,6}\s*)?(?:(?:chapter|chap\.|ch\.|part|section|page)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\p{L}{3,7}teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\p{L}+)?)|pp?\.\s*\d+)(?![\p{L}\p{N}])/iu;
 /** A short line that is no sentence, bullet or quotation can name what stands below it. A title can ask a question. */
 const isName = (line: string) => {
   const words = line.trim();
   return (
+    !IS_PLACE.test(words) &&
     /[\p{L}\p{N}]/u.test(words) &&
     words.length <= 120 &&
     !/[.!,;][)"”’]?$/.test(words) &&
@@ -134,12 +146,30 @@ export function divide(text: string): string[] {
   return sources.map((lines) => lines.join("\n"));
 }
 
+/** "Title - Person", as a line of its own. */
+const IS_CREDITED = /\s[-–—]\s\p{Lu}[\p{L}.'’-]*(?:\s\p{L}[\p{L}.'’-]*){0,3}$/u;
+const IS_SENTENCE = /[.!”"]\s+[-–—]\s/;
+/** Whether names stand alone above their notes. A quotation with a credit has nothing below it. */
+function isNamedAlone(text: string): boolean {
+  const all = divide(text).map((source) => source.split("\n").flatMap((line) => line.trim() || []));
+  const named = all.filter(
+    ([first, ...rest]) =>
+      rest.length > 0 &&
+      isName(first!) &&
+      IS_CREDITED.test(first!) &&
+      !IS_SENTENCE.test(first!) &&
+      !rest.some((line) => IS_CREDITED.test(line)),
+  );
+  return named.length >= 3 && named.length >= all.length * SHARE;
+}
+
 /** Most parts begin with a name and go on for a while. Notes from one book have many short parts and few names. */
 const SHARE = 0.6;
 export function isFromMany(text: string): boolean {
   const parts = partsOf(text);
   const named = parts.filter((lines) => lines.length >= HEAD_LINES && isName(lines[0]!));
-  if (parts.length < 3 || named.length < parts.length * SHARE) return false;
+  if (parts.length < 3) return false;
+  if (named.length < parts.length * SHARE) return isNamedAlone(text);
   // Headings can also be the chapters of one book. Those seldom name a person.
   const headed = named.filter(([line]) => isHeading(line!));
   const credited = headed.filter(([line]) => /\s[-–—]\s|,\s| by |:\s/.test(line!));
@@ -172,9 +202,7 @@ export const TYPES: { value: string; label: string }[] = [
     value: medium as string,
     label: wordsFor(medium).label,
   })),
-  ...factFields("talk")
-    .find(({ name }) => name === "kind")!
-    .options!.map(({ value, label }) => ({ value: `talk:${value}`, label })),
+  ...TALK_KINDS.map(({ value, label }) => ({ value: `talk:${value}`, label })),
   { value: "talk", label: "Another talk" },
   { value: "", label: "No source" },
 ];

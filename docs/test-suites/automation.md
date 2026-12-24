@@ -130,6 +130,7 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | NF-08 | Playwright at 320 px with the Tab key. | Measure sideways scroll and each focused control against the bar. |
 | NF-09 | Jest with scripted replies. Playwright with a stand-in for Open Library. | Compare each Note’s work and count books. Assert focus after each window and the kept text. |
 | NF-10 | Jest on sorting. Playwright in `note-import.spec.ts` with a made-up paste event. | Compare the text in the box and of each Note. Assert that nothing in the copy runs. |
+| NF-11 | Playwright with two works in the proposal. | Assert both boxes and the request. |
 | SORT-01 | Jest. Compare the schema file with the contract in code. | Assert the exact schema, a usable example and that the order is only in the data. |
 | SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
 | SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines that were pasted. |
@@ -139,8 +140,9 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | SRC-03 | Jest with a stand-in that fails on a chosen request. | Compare the parts of each request, the state of each source and the rows after an add. |
 | SRC-04 | Jest through the real routes. | Count rows, compare status codes and read the audit rows for private words. |
 | SRC-05 | Playwright with a stand-in that answers what it is sent. | Assert the names, the progress, the saved Notes and one podcast in the library. |
-| SRC-06 | Playwright with a held and a useless reply. | Assert the progress after **Stop** and after going on. |
+| SRC-06 | Playwright with a held and a useless reply. | Assert the progress after **Stop** and after going on. Hold the clock and count the requests at a limit. |
 | SRC-07 | Playwright at 320 px. | Assert names, focus and sideways scroll. |
+| SRC-08 | Playwright, also in a window 420 pixels high. | Assert the boxes that are ticked, the menu items and the edges of the menu. |
 
 ## Writing sidebar and word tools
 

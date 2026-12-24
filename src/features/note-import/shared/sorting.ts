@@ -71,7 +71,6 @@ export const sorting = z.strictObject({
         /** Whoever said it, unless that is the author. */
         speaker: named.nullable(),
         flags: z.array(z.enum(["several_paragraphs", "cut_off", "check_speaker", "check_kind"])).max(4),
-        why: z.string().max(300),
       }),
     )
     .max(2000),
@@ -432,7 +431,6 @@ export interface Made {
   /** With every suggested repair. */
   repaired: string;
   comment: string;
-  work: { title: string; author: string; medium: string } | null;
   chapter: string;
   /** From headings. */
   tags: string[];
@@ -440,14 +438,12 @@ export interface Made {
   topics: string[];
   speaker: string;
   flags: SortedNote["flags"];
-  why: string;
   lines: [number, number];
 }
 
 /** Make the Notes that a reply without faults describes. Every word of them is copied from the file. */
 export function makeNotes(lines: string[], reply: Sorting): Made[] {
   const at = (number: number) => lines[number - 1]!;
-  const works = new Map(reply.works.map((work) => [work.title.line, work]));
   const joins = new Set(reply.joins);
   const dropped = new Set<number>();
   for (const { start, end } of reply.leftOut)
@@ -500,19 +496,16 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
       }
       return text;
     };
-    const work = note.work === null ? undefined : works.get(note.work);
     return {
       kind: note.kind,
       text: write(at),
       repaired: write(mend),
       comment: note.comment.map((number) => at(number).trim()).join("\n"),
-      work: work ? { title: work.title.text, author: work.author?.text ?? "", medium: work.medium } : null,
       chapter: note.chapters.map((number) => headingWords(at(number))).join(", "),
       tags: note.headingTags.map((number) => cleanTag(headingWords(at(number)))),
       topics: note.topics.map(cleanTag),
       speaker: note.speaker?.text ?? "",
       flags: note.flags,
-      why: note.why,
       lines: [note.start, note.end],
     };
   });

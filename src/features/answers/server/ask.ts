@@ -153,19 +153,18 @@ const run = <T, R>(
 ): Promise<R> =>
   withModel(app, consent, { purpose, hits }, request, async (ask) => {
     const reply = await ask(task);
-    const value = parse(reply.text, schema);
-    return value && accept(value, reply);
+    const { data } = schema.safeParse(readJson(reply.text));
+    return data === undefined ? null : accept(data, reply);
   });
 
-/** The whole reply must be one JSON value of the expected shape. */
-function parse<T>(reply: string, schema: z.ZodType<T>): T | null {
+/** The whole reply must be one JSON value. Undefined when it is not. */
+export function readJson(reply: string): unknown {
   // Some models put the whole value in a code fence. Words outside it are still refused.
   const value = /^\s*```(?:json)?\s*\n([^]*?)\n\s*```\s*$/.exec(reply)?.[1] ?? reply;
   try {
-    const result = schema.safeParse(JSON.parse(value));
-    return result.success ? result.data : null;
+    return JSON.parse(value);
   } catch {
-    return null;
+    return undefined;
   }
 }
 

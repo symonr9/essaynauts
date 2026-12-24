@@ -445,9 +445,9 @@ export async function addNotes(
       // A repeated request adds nothing, and so no work either.
       if (known.has(id)) continue;
       if (work !== null) {
-        const { title, author, medium, kind } = works[work]!;
+        const { title, author, medium, kind, status } = works[work]!;
         const facts = kind && writeFacts(checkFacts(medium, { kind }) ?? {});
-        const values = { title, author, medium, ...(facts && { facts }) };
+        const values = { title, author, medium, status, ...(facts && { facts }) };
         ids[work] ??= insertBook(app, tx, values, editionInput.parse({}), "import").bookId;
       }
       const bookId = work === null ? null : ids[work]!;

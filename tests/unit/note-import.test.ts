@@ -253,7 +253,6 @@ describe("NF-02 sorting with a model", () => {
       comment: [],
       speaker: null,
       flags: [],
-      why: "",
     });
     const work = (line: number) => ({
       title: { line, text: "The Page 9 Harbor" },
@@ -486,7 +485,6 @@ describe("NF-09 a book chosen before sorting", () => {
     comment: [],
     speaker: null,
     flags: [],
-    why: "",
   });
   const named = (line: number, title: string, author: string | null) => ({
     title: { line, text: title },
@@ -690,7 +688,6 @@ describe("NF-05 fine-tuning in Settings", () => {
       comment: [],
       speaker: null,
       flags: [],
-      why: "",
       ...more,
     });
     const good = {

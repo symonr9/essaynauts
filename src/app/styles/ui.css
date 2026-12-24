@@ -38,6 +38,9 @@
     min-inline-size: 12rem;
     inline-size: max-content;
     max-inline-size: min(20rem, calc(100vw - 1rem));
+    max-block-size: calc(100dvh - 0.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--gap-1);
     border: 1px solid var(--edge);
     border-radius: var(--round-card);
