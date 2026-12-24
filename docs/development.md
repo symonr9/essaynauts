@@ -21,6 +21,7 @@ To run the production build from the checkout, use `npm run build` and then `npm
 | `npm test` | Runs unit and integration tests against temporary SQLite files. |
 | `npm run test:browser` | Drives the production build in Chromium. Run `npm run build` first. Set `ALL_BROWSERS=1` after installing Firefox and WebKit for Playwright. |
 | `npm run verify` | Runs formatting, lint, types, tests, the build and the browser checks. It stops at the first failure. |
+| `npm run eval:notes` | Scores how well the model chosen in a profile’s Settings [sorts made-up notes](note-import/sorting.md#evals). It can cost money. |
 | `npm run test:scale` | Fills a disposable library with 500 books and 10,000 essays and [measures it](test-suites/10-scalability.md#measure-a-large-library). Run `npm run build` first. |
 | `npm run format` | Formats application code. |
 

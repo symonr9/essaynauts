@@ -113,6 +113,18 @@ For [Import notes](../note-import/README.md). NF-08 to NF-12, and splitting and 
 | NF-14 | Open the instructions on the import page and in Help. Import the example file they offer. Follow each route with real notes. | Both places show the same steps. The example imports as described. Each route has a recorded check. | Playwright for the page and example. A person follows the routes. |
 | NF-15 | Open the import folder when it is missing, present, blocked or replaced by a link. Add, change and rename files, then return to the page. Send a path with the request. Add a link to a file elsewhere and an unsupported file. | Only the fixed folder opens. New, changed and imported files are marked. Nothing imports by itself, no file changes and the link is skipped with a reason. | Jest with a stand-in for File Explorer. Try the real button in the Windows app by hand. |
 
+## Sorting with a model
+
+For [Sort notes with a model](../note-import/sorting.md). A person runs the scores of real models, and none has been run.
+
+| ID | What to try | Expected outcome | How to implement |
+| --- | --- | --- | --- |
+| SORT-01 | Compare the documented contract with the one in use. Send a note that holds an order to the model. | They match. The note goes along as numbered data. | Jest |
+| SORT-02 | Break a good reply: forget a line, use one twice, invent a speaker or author, rewrite a phrase, or go past the reader’s rules. | Each reply is refused, and the fault names the line. | Table-driven Jest |
+| SORT-03 | Make Notes with joined lines, repeated lines, comments, speakers and repairs. | Every word is from the file. The mended text stands apart. | Jest |
+| SORT-04 | Reply with talk, half a reply or another version, then with a good one. Send a file that is too long. | One more try with the faults, then nothing is used. The long file is not sent. | Jest with a stand-in model |
+| SORT-05 | Give each answer key to its own checks and scores, then make it worse in each way that is measured. | Each key gets full marks, and each change loses points. | Jest |
+
 ## Highlights and browsing
 
 | ID | What to try | Expected outcome | How to implement |

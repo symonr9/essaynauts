@@ -1,0 +1,276 @@
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import type { Task } from "@/features/answers/server/providers";
+import { readReply, sortTask, sortWith } from "@/features/note-import/server/sort";
+import {
+  DEFAULT_RULES,
+  faultsOf,
+  isSmall,
+  makeNotes,
+  type Sorting,
+  sorting,
+  type SortRules,
+} from "@/features/note-import/shared/sorting";
+import { NOTES } from "../evals/notes";
+import { add, emptyScore, keyOf, type Measure, score } from "../evals/score";
+
+const keys = NOTES.map((note) => ({ id: note.id, key: keyOf(note) }));
+const keyFor = (id: string) => structuredClone(keys.find((one) => one.id === id)!.key);
+
+describe("SORT-01 the contract", () => {
+  const read = (file: string) => JSON.parse(fs.readFileSync(path.resolve("docs/ai", file), "utf8"));
+
+  it("is the one in the documentation, and its example can be used", () => {
+    expect(read("schemas/note-sorting.v1.schema.json")).toEqual(z.toJSONSchema(sorting));
+    const { request, reply } = read("examples/note-sorting.v1.json");
+    expect(sorting.parse(reply)).toEqual(reply);
+    expect(faultsOf(request.lines, reply, request)).toEqual([]);
+    for (const key of Object.keys(reply)) {
+      expect(sorting.safeParse({ ...reply, [key]: undefined }).success).toBe(false);
+    }
+    expect(sorting.safeParse({ ...reply, extra: 1 }).success).toBe(false);
+  });
+
+  it("sends the file as data, in numbered lines, and never asks for its words", () => {
+    const { input } = keyFor("orders-in-a-note");
+    const task = sortTask(input);
+    expect(task.system).not.toContain("winner");
+    expect(JSON.parse(task.input).lines).toContainEqual([6, input.lines[5]]);
+    expect(JSON.stringify(task.schema)).not.toMatch(/maxItems|maxLength|minimum/);
+  });
+});
+
+describe("SORT-02 replies that must be refused", () => {
+  const change = (id: string, edit: (reply: Sorting) => void, rules: Partial<SortRules> = {}) => {
+    const { input, best } = keyFor(id);
+    edit(best);
+    return faultsOf(input.lines, best, { ...input, rules: { ...DEFAULT_RULES, ...rules } }).join(" ");
+  };
+
+  it.each([
+    ["a line that is not mentioned", "stray-line", (r) => r.leftOut.pop(), "Line 8 is in no Note"],
+    ["a passage in two Notes", "stray-line", (r) => (r.notes[1]!.start = 4), "Line 4 is in"],
+    [
+      "a place past the end",
+      "stray-line",
+      (r) => (r.notes[1]!.end = 900),
+      "There is no Note on lines 6 to 900",
+    ],
+    ["a Note that runs backwards", "stray-line", (r) => (r.notes[1]!.end = 4), "There is no Note"],
+    ["a Note over a heading", "empty-heading", (r) => (r.notes[0]!.start = 6), "names something"],
+    ["Notes in another order", "stray-line", (r) => r.notes.reverse(), "order of the file"],
+    [
+      "a speaker the file never names",
+      "two-voices",
+      (r) => (r.notes[0]!.speaker = { line: 4, text: "Ada Example" }),
+      "“Ada Example” is not on line 4",
+    ],
+    [
+      "an author the file never names",
+      "tidy-file",
+      (r) => (r.works[0]!.author = { line: 1, text: "Ada Example" }),
+      "“Ada Example” is not on line 1",
+    ],
+    ["a chapter from further down", "scanned-book", (r) => (r.notes[0]!.chapter = 14), "above its heading"],
+    ["a tag that is a chapter", "scanned-book", (r) => (r.notes[0]!.headingTags = [4]), "role tag"],
+    ["a work that is no title", "stray-line", (r) => (r.notes[0]!.work = 4), "names no work"],
+    ["a comment on a Thought", "diary", (r) => (r.notes[0]!.comment = [3]), "it has no comment"],
+    ["a real line called a divider", "stray-line", (r) => (r.leftOut[0]!.reason = "divider"), "no divider"],
+    ["a line that repeats nothing", "stray-line", (r) => (r.leftOut[0]!.reason = "repeated"), "not repeated"],
+    ["three topics", "diary", (r) => (r.notes[0]!.topics = ["a", "b", "c"]), "more than 2 topics"],
+    ["the same topic twice", "diary", (r) => (r.notes[0]!.topics = ["Sea", "sea "]), "same one twice"],
+    ["a topic that is a heading tag", "empty-heading", (r) => (r.notes[1]!.topics = ["Fear"]), "heading tag"],
+    ["a join across Notes", "stray-line", (r) => r.joins.push(4), "cannot be joined"],
+    [
+      "a repair of words that are not there",
+      "diary",
+      (r) => r.repairs.push({ line: 1, from: "Wok early", to: "Woke early", sure: true }),
+      "exactly once",
+    ],
+    [
+      "a rewritten phrase",
+      "diary",
+      (r) => r.repairs.push({ line: 1, from: "so still", to: "very calm", sure: true }),
+      "more than a repair",
+    ],
+    [
+      "two repairs of the same words",
+      "scan-mistakes",
+      (r) => r.repairs.push({ line: 4, from: "has out-lasted", to: "has outlasted", sure: true }),
+      "touch the same words",
+    ],
+  ] as [string, string, (reply: Sorting) => unknown, string][])("%s", (_name, id, edit, fault) => {
+    expect(change(id, () => {})).toBe("");
+    expect(change(id, edit)).toContain(fault);
+  });
+
+  it("holds a reply to the reader's rules", () => {
+    expect(change("stray-line", () => {}, { leaveOut: false })).toContain("does not want lines left out");
+    expect(change("scan-mistakes", () => {}, { repairs: false })).toContain("does not want repairs");
+    expect(change("diary", () => {}, { topics: 0 })).toContain("more than 0 topics");
+    expect(change("diary", () => {}, { knownTagsOnly: true })).toContain("not one of the known tags");
+    expect(change("known-tags", () => {}, { knownTagsOnly: true })).toBe("");
+  });
+
+  it.each([
+    ["out-lasted", "outlasted", true],
+    ["thesea", "the sea", true],
+    ["Hoating", "floating", true],
+    ["quiet hat-bor", "quiet harbor", true],
+    ["well-known", "well-loved", false],
+    ["witb", "with", true],
+    ["I2.4; II.7", "12.4; 11.7", true],
+    ["5.2137 says", "5.21 says", true],
+    ["Ada, 14 who", "Ada, who", true],
+    ["is not", "is", false],
+    ["there is no god", "there is god", false],
+    ["in 1943", "in 1945", false],
+    ["to live", "to live well", false],
+    ["generation", "people", false],
+    ["same", "same", false],
+  ])("sees whether “%s” to “%s” is a small repair", (from, to, isIt) => {
+    expect(isSmall(from, to)).toBe(isIt);
+  });
+
+  it("stays quick when a reply is made to be slow", () => {
+    const lines = Array.from({ length: 20_000 }, (_, index) => `Line ${index} says something.`);
+    const reply = {
+      ...keyFor("diary").best,
+      notes: [],
+      leftOut: [{ start: 1, end: 20_000, reason: "unrelated" }],
+    };
+    const wide = { ...reply, leftOut: Array(500).fill(reply.leftOut[0]) } as Sorting;
+    const began = performance.now();
+    expect(faultsOf(lines, wide, keyFor("diary").input)).toHaveLength(20);
+    expect(performance.now() - began).toBeLessThan(3000);
+  });
+});
+
+describe("SORT-03 Notes made from a reply", () => {
+  it("copies every word from the file and mends only on the side", () => {
+    const { input, best } = keyFor("scan-mistakes");
+    const [first, second] = makeNotes(input.lines, best);
+    expect(first).toMatchObject({
+      kind: "quote",
+      text: input.lines[3],
+      work: { title: "The Quiet Harbor", author: "Ada Example", medium: "book" },
+    });
+    expect(first!.repaired).toContain("has outlasted his boredom");
+    expect(first!.repaired).toContain("It's only from the water that it looks like courage. Nobody claps");
+    expect(second!.text).toBe(`${input.lines[5]} ${input.lines[6]}`);
+    expect(second!.repaired).toContain("the edge of the sea. It would be a pity to forget that.");
+  });
+
+  it("leaves a repeated line out of the middle, and keeps places, comments and speakers", () => {
+    const repeated = keyFor("repeated-line");
+    expect(makeNotes(repeated.input.lines, repeated.best)[0]!.text).toContain(
+      "everyone who needs to find them",
+    );
+    const voices = keyFor("two-voices");
+    expect(makeNotes(voices.input.lines, voices.best)).toMatchObject([
+      { comment: "To her", speaker: "", chapter: "from Mara von Example" },
+      { comment: "", speaker: "Mara von Example" },
+      { speaker: "Mara von Example", topics: [] },
+    ]);
+    const marked = keyFor("marked-quotes");
+    expect(makeNotes(marked.input.lines, marked.best)[0]!.text).toMatch(/^The road/);
+    const tagged = keyFor("scanned-book");
+    expect(makeNotes(tagged.input.lines, tagged.best)[2]).toMatchObject({ tags: ["regret"], topics: [] });
+  });
+});
+
+describe("SORT-04 asking a model", () => {
+  const { input, best } = keyFor("stray-line");
+  const model = (...replies: string[]) => {
+    const asked: Task[] = [];
+    const ask = async (task: Task) => {
+      asked.push(task);
+      return { text: replies[asked.length - 1]!, by: "Stand-in", usage: { input: 10, output: 5 } };
+    };
+    return { asked, ask };
+  };
+  const good = JSON.stringify(best);
+
+  it("uses a good reply, also inside a code fence", async () => {
+    const { ask, asked } = model("```json\n" + good + "\n```");
+    expect(await sortWith(ask, input)).toMatchObject({ sorting: best, tries: 1, by: "Stand-in" });
+    expect(asked).toHaveLength(1);
+  });
+
+  it("asks once more with what was wrong, and counts both", async () => {
+    const { ask, asked } = model(JSON.stringify({ ...best, leftOut: [] }), good);
+    expect(await sortWith(ask, input)).toMatchObject({ tries: 2, usage: { input: 20, output: 10 } });
+    expect(asked[1]!.system).toContain("Line 8 is in no Note");
+    expect(asked[1]!.input).toBe(asked[0]!.input);
+  });
+
+  it.each([
+    ["talk", "Here are your notes!"],
+    ["half a reply", good.slice(0, 80)],
+    [
+      "another shape",
+      JSON.stringify({ ...best, notes: best.notes.map((note) => ({ ...note, text: "Made up." })) }),
+    ],
+    ["another version", JSON.stringify({ ...best, version: 2 })],
+  ])("gives up after %s twice", async (_name, reply) => {
+    const { ask, asked } = model(reply, reply, good);
+    await expect(sortWith(ask, input)).rejects.toMatchObject({ code: "sort_unusable" });
+    expect(asked).toHaveLength(2);
+    expect(readReply(input, reply).sorted).toBeNull();
+  });
+
+  it("sends nothing when the file is too long", async () => {
+    const { ask, asked } = model(good);
+    const lines = Array.from({ length: 3000 }, () => "Many words on every one of these lines.");
+    await expect(sortWith(ask, { ...input, lines })).rejects.toMatchObject({ code: "sort_too_long" });
+    expect(asked).toHaveLength(0);
+  });
+});
+
+describe("SORT-05 the evals themselves", () => {
+  it.each(keys)("$id has an answer that passes every check and gets full marks", ({ key }) => {
+    expect(sorting.parse(key.best)).toEqual(key.best);
+    expect(faultsOf(key.input.lines, key.best, key.input)).toEqual([]);
+    for (const [name, { hit, of }] of Object.entries(score(key, key.best)))
+      expect([name, hit]).toEqual([name, of]);
+  });
+
+  it("covers every measure and keeps some notes aside", () => {
+    const total = emptyScore();
+    for (const { key } of keys) add(total, score(key, key.best));
+    for (const [name, { of }] of Object.entries(total)) expect([name, of > 0]).toEqual([name, true]);
+    expect(NOTES.length).toBeGreaterThanOrEqual(25);
+    expect(new Set(NOTES.map(({ id }) => id)).size).toBe(NOTES.length);
+    expect(NOTES.filter(({ aside }) => aside).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it.each([
+    ["cuts", "long-quote", (r) => (r.notes[0]!.end = 6)],
+    ["own", "marked-quotes", (r) => (r.notes[1]!.kind = "quote")],
+    ["kinds", "marked-quotes", (r) => (r.notes[0]!.kind = "thought")],
+    ["works", "two-books", (r) => (r.notes[1]!.work = 1)],
+    ["places", "missing-mark", (r) => (r.notes[1]!.chapter = 4)],
+    ["comments", "two-voices", (r) => (r.notes[0]!.comment = [])],
+    ["speakers", "two-voices", (r) => (r.notes[1]!.speaker = null)],
+    ["speakers", "unclear-voice", (r) => (r.notes[1]!.flags = [])],
+    ["topics", "scanned-book", (r) => (r.notes[0]!.topics = ["fishing"])],
+    ["tagged", "scanned-book", (r) => (r.notes[0]!.topics = [])],
+    ["bare", "known-tags", (r) => (r.notes[1]!.topics = ["mules"])],
+    ["stray", "stray-line", (r) => (r.leftOut = [])],
+    ["whole", "stray-line", (r) => r.leftOut.push({ start: 4, end: 4, reason: "unrelated" })],
+    ["mended", "scan-mistakes", (r) => r.repairs.pop()],
+    ["repairs", "old-spelling", (r) => r.repairs.push({ line: 4, from: "yeeres", to: "yeares", sure: true })],
+  ] as [Measure, string, (reply: Sorting) => unknown][])("takes points for %s in %s", (measure, id, edit) => {
+    const key = keyFor(id);
+    const reply = structuredClone(key.best);
+    edit(reply);
+    const { hit, of } = score(key, reply)[measure];
+    expect(hit).toBeLessThan(of);
+  });
+
+  it("gives no points when no usable reply came", () => {
+    const result = score(keyFor("scanned-book"), null);
+    expect(Object.values(result).every(({ hit }) => hit === 0)).toBe(true);
+  });
+});

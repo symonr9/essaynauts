@@ -28,7 +28,7 @@ The notes sit in apps that share no format, and most were written before the rea
 | Read the iPhone Notes database | Apple does not document it, and it is out of reach on Windows |
 | A full YAML library | It adds a dependency and turns values such as `no` or `012` into other types. It also rejects fields without `---`. |
 | Require one strict format | Existing notes would need editing first |
-| Let a model sort the notes | Fixed rules can be explained and repeated, and work with models off |
+| Let a model sort the notes | Fixed rules can be explained and repeated, and work with models off. [Decision 0072](0072-sort-with-a-model.md) adds a model beside them for messy notes. |
 
 ## Consequences
 

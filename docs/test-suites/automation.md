@@ -133,6 +133,11 @@ Planned. No check exists yet.
 | NF-13 | Jest with 10,000 rows. Playwright with two pages of rows. | Compare every row before and after each change and after undo. Assert one request for each bulk change. |
 | NF-14 | Playwright. Keep a dated record of each route followed by hand. | Compare the steps in both places and the Notes made from the example. |
 | NF-15 | Jest with a temporary folder and a recorded launch. | Compare the exact program and folder started, the listed files and every file's bytes before and after. |
+| SORT-01 | Jest. Compare the schema file with the contract in code. | Assert the exact schema, a usable example and that the order is only in the data. |
+| SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
+| SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines of the file. |
+| SORT-04 | Jest with a stand-in model. | Compare the requests, the number of tries and the tokens counted. |
+| SORT-05 | Jest on the eval notes and scores. | Assert full marks for each key and fewer for each worse reply. |
 
 ## Writing sidebar and word tools
 
