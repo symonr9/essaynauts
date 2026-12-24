@@ -28,10 +28,12 @@ export const sortInput = z.strictObject({
     .refine((text) => /[\p{L}\p{N}]/u.test(text), "Paste some notes first."),
   /** Split it by empty lines, even when a model is on. */
   isPlain: z.boolean().default(false),
+  /** The work in the library that these notes are from, when the reader chose one. */
+  bookId: z.string().min(1).max(64).nullable().default(null),
 });
 
 /** Why a Note starts out of the import. The reader can put it back. */
-export type OutReason = "" | "saved" | "repeated" | "unrelated" | "heading" | "reader";
+export type OutReason = "" | "saved" | "repeated" | "unrelated" | "heading" | "named" | "reader";
 
 /** One Note on the review page. */
 export interface ImportNote {
@@ -60,7 +62,7 @@ export interface ImportWork {
   title: string;
   author: string;
   medium: Medium;
-  /** The same work in the library. Without one, it is added. */
+  /** The same work in the library. Without one, it is added. Its title can differ from what the notes say. */
   book: BookLabel | null;
 }
 

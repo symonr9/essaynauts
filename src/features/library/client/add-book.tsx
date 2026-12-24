@@ -34,6 +34,7 @@ import { type Book, cleanTag } from "../shared/library";
 import { factsFrom, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { cleanAddress } from "../shared/address";
 import { ArticleLink } from "./article-link";
+import type { PickedBook } from "./book-picker";
 import { BookSearch } from "./book-search";
 import { CoverChoices } from "./cover-choices";
 import { COVER_TYPE_ERROR, COVER_TYPES, FoundCover, isCoverType, noteCoverMissed, saveCover } from "./cover";
@@ -81,13 +82,15 @@ interface AddBookProps {
   onClose: () => void;
   /** A link to add as an article. Its form keeps its words apart from the ordinary one. */
   link?: string;
+  /** Go on where the reader is with the new work. Without this, its page opens. */
+  onAdded?: (book: PickedBook) => void;
 }
 
-export function AddBook({ open, onClose, link }: AddBookProps) {
+export function AddBook({ open, onClose, link, onAdded }: AddBookProps) {
   const { settings } = useSettings();
   return (
     <Dialog title="Add to library" open={open} onClose={onClose} wide={settings.bookSearch}>
-      <AddBookForm onClose={onClose} search={settings.bookSearch} link={link} />
+      <AddBookForm onClose={onClose} search={settings.bookSearch} link={link} onAdded={onAdded} />
     </Dialog>
   );
 }
@@ -96,9 +99,10 @@ interface AddBookFormProps {
   onClose: () => void;
   search: boolean;
   link?: string;
+  onAdded?: AddBookProps["onAdded"];
 }
 
-function AddBookForm({ onClose, search, link }: AddBookFormProps) {
+function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   const draftKey = link ? `book:new:${link}` : "book:new";
   const create = useCreate(draftKey);
   const router = useRouter();
@@ -360,7 +364,10 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
         await api("POST", `/books/${book.id}/cover/lookup`, { coverId: chosenCover }).catch(missed);
       }
       draft.clear();
-      router.push(`/library/${book.id}`);
+      if (onAdded) {
+        onAdded({ id: book.id, title: book.title, author: book.author, medium: book.medium });
+        onClose();
+      } else router.push(`/library/${book.id}`);
     } catch (reason) {
       setError(messageOf(reason));
       setBusy(false);

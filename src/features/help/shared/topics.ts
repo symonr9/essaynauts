@@ -109,7 +109,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "To bring in notes from another app, choose Import notes and paste them. Check the Quotes and Thoughts they become, change what is not right, then add them. The original stays where it is.",
+          "To bring in notes from another app, choose Import notes and paste them. You can choose the book first or add a new one there. Check the Quotes and Thoughts they become, change what is not right, then add them. The original stays where it is.",
           "Without a model, an empty line starts a new Note, a line that starts with > is a Quote, and a line that starts with # is a chapter. If you chose a model in Settings, it also finds works, speakers and tags. Your words stay exactly as you pasted them, and you decide about every repair it suggests.",
           "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Under Importing notes in Settings, choose how headings, long Quotes and tags are handled.",
         ],

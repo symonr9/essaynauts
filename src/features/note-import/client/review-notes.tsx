@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState } from "react";
-import { bookLabel, BookPicker } from "@/features/library/client/book-picker";
+import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { TagChips } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
 import { MEDIA, type Medium, wordsFor } from "@/features/library/shared/media";
@@ -25,6 +25,7 @@ const OUT: Record<Exclude<OutReason, "">, string> = {
   repeated: "Left out. The line beside it says the same.",
   unrelated: "Left out. It does not seem to belong to these notes.",
   heading: "Left out. No Note uses this heading.",
+  named: "Left out. It only names the work you chose.",
   reader: "Left out.",
 };
 
@@ -289,6 +290,11 @@ const tagsOf = ({ tags, suggested }: ImportNote) => [
   ...new Map([...tags, ...suggested].map((name) => [tagKey(name), name])).values(),
 ];
 
+/** The library's title or author is not the one in the notes. The reader should see both. */
+const isNamedOtherwise = (work: ImportWork, book: PickedBook) =>
+  tagKey(work.title) !== tagKey(book.title) ||
+  (work.author !== "" && tagKey(work.author) !== tagKey(book.author));
+
 function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: ImportWork) => void }) {
   const [open, setOpen] = useState<"pick" | "edit" | null>(null);
   const [draft, setDraft] = useState(work);
@@ -301,7 +307,7 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
           {wordsFor((work.book ?? work).medium).label}
           {" · "}
           {work.book ? "In your library" : "Will be added to your library"}
-          {work.book && !work.book.author && work.author && ` · Your notes say ${work.author}`}
+          {work.book && isNamedOtherwise(work, work.book) && ` · Your notes say ${bookLabel(work)}`}
         </span>
       </span>
       <Button aria-label={`Choose from your library: ${work.title}`} onClick={() => setOpen("pick")}>

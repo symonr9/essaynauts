@@ -8,7 +8,6 @@ import { insertBook } from "@/features/library/server/books";
 import { editionInput, MAX_TAG } from "@/features/library/shared/library";
 import { insertNote } from "@/features/notes/server/notes";
 import { noteInput } from "@/features/notes/shared/notes";
-import { fold } from "@/server/db/query";
 import {
   book,
   connection,
@@ -41,12 +40,19 @@ const MOST_FOR_OLLAMA = 10_000;
 /** Enough of the library to name things the same way again. */
 const MOST_KNOWN = { works: 20, tags: 200 };
 
+/** Accents on Latin letters do not count. In other scripts such marks make another word. */
+const fold = (words: string) =>
+  words
+    .normalize("NFKD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFKC")
+    .toLowerCase();
 const plain = (words: string) => fold(words).replace(/\s+/g, " ").trim();
 /** Only words, with a space around each, so that a short title is not found inside a longer word. */
 const wordsOf = (words: string) =>
   ` ${
     fold(words)
-      .match(/[\p{L}\p{N}]+/gu)
+      .match(/[\p{L}\p{N}\p{M}]+/gu)
       ?.join(" ") ?? ""
   } `;
 type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt">;
@@ -67,14 +73,18 @@ const booksOf = (app: App): Book[] =>
 /** Send the text to whoever the reader chose. Without a model, split it by empty lines. */
 export async function propose(
   app: App,
-  { text, isPlain }: z.output<typeof sortInput>,
+  { text, isPlain, bookId }: z.output<typeof sortInput>,
   request: Request,
 ): Promise<Proposal> {
   const lines = text.split(/\r\n?|\n/);
   const { provider, sorting } = readAnswers(app);
   const books = booksOf(app);
+  const chosen = bookId === null ? null : books.find(({ id }) => id === bookId);
+  if (chosen === undefined) {
+    throw new AppError("not_found", 404, "The work you chose is no longer in your library. Choose another.");
+  }
   if (isPlain || provider === "off") {
-    return present(app, lines, sortPlainly(lines, sorting), sorting, books, "");
+    return present(app, lines, sortPlainly(lines, sorting), sorting, books, chosen, "");
   }
   if (provider === "ollama" && text.length > MOST_FOR_OLLAMA) {
     throw new AppError(
@@ -107,7 +117,7 @@ export async function propose(
     (ask) => sortWith(ask, { known, rules, lines }),
     () => new AppError("sort_unusable", 502, "The model did not sort these notes in a usable way."),
   );
-  return present(app, lines, sorted.sorting, sorting, books, sorted.by);
+  return present(app, lines, sorted.sorting, sorting, books, chosen, sorted.by);
 }
 
 const CHECKS = {
@@ -136,13 +146,30 @@ function present(
   reply: Sorting,
   rules: ImportRules,
   books: Book[],
+  chosen: Book | null,
   by: string,
 ): Proposal {
   // A credit below each of two Quotes names the same work twice.
-  const works: ImportWork[] = [];
+  const works: ImportWork[] = chosen ? [inLibrary(chosen, chosen)] : [];
+  /** What the notes call the chosen work, when that is not its title in the library. */
+  let called: Omit<ImportWork, "book"> | null = null;
+  const isOnly =
+    chosen !== null &&
+    new Set(reply.works.map(({ title }) => plain(title.text))).size === 1 &&
+    reply.works.some(({ author }) => author && isSameAuthor(chosen.author, author.text));
   const places = new Map<number, number>();
   for (const { title, author, medium } of reply.works) {
-    const work = matched(books, { title: title.text, author: author?.text ?? "", medium });
+    const found = { title: title.text, author: author?.text ?? "", medium };
+    const work = matched(books, found);
+    if (chosen && isChosen(chosen, called, { ...work, ...found }, isOnly)) {
+      // The page shows what the notes call it, so a wrong choice is easy to see.
+      if (plain(found.title) !== plain(chosen.title) && found.title.length > (called?.title.length ?? 0)) {
+        called = found;
+      }
+      works[0] = inLibrary(called ?? found, chosen);
+      places.set(title.line, 0);
+      continue;
+    }
     const known = works.findIndex((one) =>
       work.book
         ? one.book?.id === work.book.id
@@ -167,7 +194,7 @@ function present(
     isRepaired: false,
     comment: "",
     speaker: "",
-    work: null,
+    work: chosen ? 0 : null,
     chapter: "",
     page: "",
     tags: [],
@@ -214,7 +241,7 @@ function present(
         repaired: mended === text ? null : mended,
         comment: isFirst ? comment : "",
         speaker: one.speaker.slice(0, MOST_SHORT),
-        work: places.get(work ?? 0) ?? null,
+        work: places.get(work ?? 0) ?? blank.work,
         chapter: chapter.slice(0, MOST_SHORT),
         page: place.page,
         tags: one.tags.map((name) => name.slice(0, MAX_TAG)).filter(Boolean),
@@ -225,7 +252,8 @@ function present(
       const isSaved = [text, mended].some((words) =>
         kinds.some((kind) => saved.has(plain(savedText({ ...note, kind }, words)))),
       );
-      notes.push({ line: start, note: { ...note, out: isSaved ? "saved" : "" } });
+      const out = isSaved ? "saved" : chosen && isNameOf(chosen, text) ? "named" : "";
+      notes.push({ line: start, note: { ...note, out } });
       isFirst = false;
     });
   }
@@ -269,10 +297,71 @@ function matched(books: Book[], work: Omit<ImportWork, "book">): ImportWork {
       Number(one.hiddenAt !== null) - Number(other.hiddenAt !== null) ||
       Number(other.medium === work.medium) - Number(one.medium === work.medium),
   )[0];
-  return {
-    ...work,
-    book: book ? { id: book.id, title: book.title, author: book.author, medium: book.medium } : null,
-  };
+  return book ? inLibrary(work, book) : { ...work, book: null };
+}
+
+const inLibrary = (
+  { title, author, medium }: Omit<ImportWork, "book">,
+  { id, ...book }: Book,
+): ImportWork => ({
+  title,
+  author,
+  medium,
+  book: { id, title: book.title, author: book.author, medium: book.medium },
+});
+
+/** A title without what follows it, such as ": A Novel". Notes seldom repeat that part. */
+const mainTitle = (title: string) => wordsOf(title.normalize("NFKC").split(/\s*[:(]|\s[-–—]\s/)[0] || title);
+/** The same title, or one without the part that follows. Two different parts are two works. */
+function isSameTitle(one: string, other: string): boolean {
+  const [main, words] = [mainTitle(one), wordsOf(one)];
+  const [otherMain, otherWords] = [mainTitle(other), wordsOf(other)];
+  return words === otherWords || (main === otherMain && (main === words || otherMain === otherWords));
+}
+/** The same last name, and the same first letter where both have more than that. */
+function isSameAuthor(one: string, other: string): boolean {
+  const last = (words: string) => words.trim().split(" ").at(-1);
+  /** As written, and with "Example, Ada" turned around. */
+  const orders = (name: string) => [name, name.replace(/^([^,]+),([^,]+)$/, "$2 $1")].map(wordsOf);
+  return orders(one).some((a) =>
+    orders(other).some(
+      (b) =>
+        a.trim() !== "" &&
+        b.trim() !== "" &&
+        (a.includes(b) || b.includes(a) || (last(a) === last(b) && a[1] === b[1])),
+    ),
+  );
+}
+
+/** Whether the notes name the work that the reader chose. The only work they name, by its author, may have another title. */
+function isChosen(
+  chosen: Book,
+  called: Omit<ImportWork, "book"> | null,
+  { title, author, book: known }: ImportWork,
+  isOnly: boolean,
+): boolean {
+  if (chosen.author.trim() && author.trim() && !isSameAuthor(chosen.author, author)) return false;
+  const isTitle = plain(title) === plain(chosen.title);
+  // The library can hold this very work beside the choice. With one title on both, the author decides.
+  const isExact = !author.trim() || plain(author) === plain(chosen.author);
+  if (known && known.id !== chosen.id && !(isTitle && (isExact || plain(known.author) !== plain(author)))) {
+    return false;
+  }
+  if (isTitle) return true;
+  if (isSameTitle(title, chosen.title)) return !called || isSameTitle(title, called.title);
+  return isOnly;
+}
+
+/** Whether a Note holds only the title or the author of the work that the reader chose. */
+function isNameOf({ title, author }: Book, text: string): boolean {
+  const words = wordsOf(text).trim();
+  const by = wordsOf(author).trim();
+  return [title, mainTitle(title)]
+    .map((name) => wordsOf(name).trim())
+    .some(
+      (name) =>
+        name && [name, ...(by ? [by, `by ${by}`, `${name} ${by}`, `${name} by ${by}`] : [])].includes(words),
+    );
 }
 
 /** Add the Notes the reader approved, and the works they need, all at once or not at all. */

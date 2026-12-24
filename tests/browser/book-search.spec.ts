@@ -614,3 +614,46 @@ test("Keeps the book when its chosen cover cannot be added", async ({ server, pa
   ).toBeVisible();
   await expect(page.locator("header img")).toHaveCount(0);
 });
+
+test("NF-09: a book found while importing notes is added and gets every Note", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  const source = page.getByRole("group", { name: "Book (optional)" });
+  const box = page.getByLabel("Your notes");
+  await box.fill("> Light is a question.\n\nI like this.");
+  await source.getByRole("button", { name: "Add a new book" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await dialog.getByLabel("Search Open Library").fill("left hand of darkness");
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await dialog
+    .getByRole("list", { name: "Search results" })
+    .getByRole("button", { name: /^Choose Ursula K\. Le Guin's the left hand of darkness by Harold Bloom/ })
+    .click();
+  await expect(dialog.getByLabel("What it is about")).toHaveValue(/^An envoy crosses the ice/);
+  await dialog.getByRole("button", { name: "Add book", exact: true }).click();
+
+  // The reader stays here with the new book chosen and the text in place.
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/notes\/import$/);
+  await expect(source.getByRole("button", { name: "Add a new book" })).toBeFocused();
+  await expect(source.getByRole("status")).toContainText("the left hand of darkness · Harold Bloom");
+  await expect(box).toHaveValue(/Light is a question/);
+
+  // Taking it back and choosing it from the library comes to the same.
+  await source.getByRole("button", { name: "Remove" }).click();
+  await expect(source.getByRole("button", { name: "Choose from your library" })).toBeFocused();
+  await source.getByRole("button", { name: "Choose from your library" }).click();
+  await page
+    .getByRole("dialog", { name: "What are these notes from?" })
+    .getByRole("button", { name: /the left hand of darkness, Harold Bloom/ })
+    .click();
+  await expect(source.getByRole("button", { name: "Choose another" })).toBeFocused();
+
+  await page.getByRole("button", { name: "Sort my notes" }).click();
+  await expect(page.getByRole("region", { name: "Works" })).toContainText("In your library");
+  await page.getByRole("button", { name: "Add 2 Notes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 Notes added");
+  // The next part is usually from the same book.
+  await page.getByRole("button", { name: "Import more" }).click();
+  await expect(source.getByRole("status")).toContainText("Harold Bloom");
+  await expect(box).toHaveValue("");
+});

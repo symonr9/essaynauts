@@ -4,12 +4,23 @@ Paste notes from another app, check what they became and add them. **Import note
 
 ## What happens
 
-1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder.
+1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game or article works the same way.
 2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself.
 3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note, change many at once and choose the work. The review stays in the open tab and is lost when the tab closes, after a warning.
 4. **Add.** All approved Notes and the works they need are saved together or not at all. **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
 
 A Note that is already in the library starts left out, with the reason. Notes in Trash do not count.
+
+## A book chosen first
+
+Every Note comes from the chosen work unless the notes name another. The app decides this itself, so the choice is not part of what the model receives.
+
+- A title in the notes is the chosen work when the two match and no other author is named. One of them may lack a subtitle, but two different subtitles are two works. An author may be written with fewer names or initials.
+- The only work in the notes also counts when its author matches, even under another title. A work that the library already has keeps its own Notes.
+- The review shows the title from the notes beside the one in the library.
+- A Note that holds only the title or author of the chosen work starts left out.
+- A new book is saved when the reader adds it, before any Note is. It stays when the import is dropped or undone.
+- **Import more** keeps the choice for the next part.
 
 ## Without a model
 

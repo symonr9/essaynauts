@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { type AnswerSettings, canAnswer, providerLabel } from "@/features/answers/shared/answers";
 import { PageHeader } from "@/features/help/client/page-header";
+import { AddBook } from "@/features/library/client/add-book";
+import { BookPicker, type PickedBook } from "@/features/library/client/book-picker";
+import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -15,18 +18,21 @@ import { ReviewNotes } from "./review-notes";
 
 interface Work {
   text: string;
+  /** What the notes are from, when the reader says so before they are sorted. */
+  book: PickedBook | null;
   proposal: Proposal | null;
   /** What was sent to be added, until the server says what became of it. */
   sent: AddInput | null;
 }
-const EMPTY: Work = { text: "", proposal: null, sent: null };
+const EMPTY: Work = { text: "", book: null, proposal: null, sent: null };
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 
 /** Paste notes, check what they became, and add them. The review stays in this tab until it is added or dropped. */
 export function NoteImportPage() {
   const draft = useDraft<Work>("note-import", EMPTY);
-  const { text, proposal, sent } = draft.value;
+  const { text, book, proposal, sent } = draft.value;
   const [added, setAdded] = useState<string[] | null>(null);
+  const last = useRef<PickedBook | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const stage = added ? "done" : proposal ? "review" : "paste";
   const before = useRef(stage);
@@ -54,13 +60,21 @@ export function NoteImportPage() {
       throw reason;
     }
     setAdded(input.notes.map(({ id }) => id));
+    last.current = book;
     draft.clear();
   };
   return (
     <>
       <PageHeader title={title} icon={iconFor("/notes")} help="notes" back="/notes" headingRef={heading} />
       {added ? (
-        <Done ids={added} onAgain={() => setAdded(null)} />
+        <Done
+          ids={added}
+          onAgain={() => {
+            setAdded(null);
+            // Long notes come in parts, and the next part is usually from the same book.
+            draft.set({ book: last.current });
+          }}
+        />
       ) : proposal ? (
         <ReviewNotes
           proposal={proposal}
@@ -74,6 +88,8 @@ export function NoteImportPage() {
       ) : (
         <Paste
           text={text}
+          book={book}
+          onBook={(next) => draft.set({ book: next })}
           onText={(next) => draft.set({ text: next })}
           onSorted={(next) => draft.set({ proposal: next })}
         />
@@ -84,11 +100,13 @@ export function NoteImportPage() {
 
 interface PasteProps {
   text: string;
+  book: PickedBook | null;
+  onBook: (book: PickedBook | null) => void;
   onText: (text: string) => void;
   onSorted: (proposal: Proposal) => void;
 }
 
-function Paste({ text, onText, onSorted }: PasteProps) {
+function Paste({ text, book, onBook, onText, onSorted }: PasteProps) {
   const { data: settings } = useResource<AnswerSettings>("/answers");
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<AbortController | null>(null);
@@ -106,7 +124,12 @@ function Paste({ text, onText, onSorted }: PasteProps) {
     setRunning(control);
     setError(null);
     try {
-      const proposal = await api<Proposal>("POST", "/note-import/sort", { text, isPlain }, control.signal);
+      const proposal = await api<Proposal>(
+        "POST",
+        "/note-import/sort",
+        { text, isPlain, bookId: book?.id ?? null },
+        control.signal,
+      );
       if (!control.signal.aborted) onSorted(proposal);
     } catch (reason) {
       if (!control.signal.aborted) {
@@ -119,71 +142,142 @@ function Paste({ text, onText, onSorted }: PasteProps) {
     }
   };
   return (
-    <form
-      ref={form}
-      className="stack import-paste"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void sort(!hasModel);
-      }}
-    >
-      <Field
-        label="Your notes"
-        hint="Copy a note from iCloud.com or a page from Google Docs and paste it here. Start with the title and author of the book if there is one."
-        error={error}
+    <div className="stack import-paste">
+      <Source
+        book={book}
+        busy={running !== null}
+        onChange={(next) => {
+          onBook(next);
+          setError(null);
+        }}
+      />
+      <form
+        ref={form}
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sort(!hasModel);
+        }}
       >
-        {(control) => (
-          <textarea
-            {...control}
-            rows={14}
-            readOnly={running !== null}
-            value={text}
-            onChange={(event) => {
-              onText(event.target.value);
-              setError(null);
-            }}
-          />
+        <Field
+          label="Your notes"
+          hint="Copy a note from iCloud.com or a page from Google Docs and paste it here."
+          error={error}
+        >
+          {(control) => (
+            <textarea
+              {...control}
+              rows={14}
+              readOnly={running !== null}
+              value={text}
+              onChange={(event) => {
+                onText(event.target.value);
+                setError(null);
+              }}
+            />
+          )}
+        </Field>
+        {settings && (
+          <p className="small quiet">
+            {hasModel
+              ? `${providerLabel(settings.provider)} reads your notes and suggests Quotes, Thoughts, works and tags. `
+              : "Empty lines separate your notes. Lines that start with > become Quotes, and # makes a chapter. A model can also find works, speakers and tags. "}
+            <Link href={hasModel ? "/settings#note-import" : "/settings#answers"}>
+              {hasModel ? "Change how it sorts" : "Choose a model"}
+            </Link>
+          </p>
         )}
-      </Field>
-      {settings && (
-        <p className="small quiet">
-          {hasModel
-            ? `${providerLabel(settings.provider)} reads your notes and suggests Quotes, Thoughts, works and tags. `
-            : "Empty lines separate your notes. Lines that start with > become Quotes, and # makes a chapter. A model can also find works, speakers and tags. "}
-          <Link href={hasModel ? "/settings#note-import" : "/settings#answers"}>
-            {hasModel ? "Change how it sorts" : "Choose a model"}
-          </Link>
-        </p>
-      )}
-      <div className="row">
-        <Button type="submit" kind="primary" busy={running !== null || !settings}>
-          {running ? "Sorting…" : "Sort my notes"}
-        </Button>
-        {running && (
-          <Button
-            onClick={() => {
-              running.abort();
-              rescueFocus(submit);
-            }}
-          >
-            Stop
+        <div className="row">
+          <Button type="submit" kind="primary" busy={running !== null || !settings}>
+            {running ? "Sorting…" : "Sort my notes"}
           </Button>
+          {running && (
+            <Button
+              onClick={() => {
+                running.abort();
+                rescueFocus(submit);
+              }}
+            >
+              Stop
+            </Button>
+          )}
+          {error && hasModel && text.trim() && !running && (
+            <Button
+              onClick={() => {
+                void sort(true);
+                rescueFocus(submit);
+              }}
+            >
+              Split at empty lines instead
+            </Button>
+          )}
+        </div>
+        <p role="status" className="small quiet">
+          {running && hasModel ? "A long note can take a minute or two." : ""}
+        </p>
+      </form>
+    </div>
+  );
+}
+
+/** Say what the notes are from before they are sorted. Its windows hold forms, so they stay outside the paste form. */
+function Source({
+  book,
+  busy,
+  onChange,
+}: {
+  book: PickedBook | null;
+  busy: boolean;
+  onChange: (book: PickedBook | null) => void;
+}) {
+  const [open, setOpen] = useState<"pick" | "add" | null>(null);
+  const group = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={group} role="group" aria-labelledby="import-source" className="stack-tight">
+      <strong id="import-source">Book (optional)</strong>
+      <p role="status" className={book ? undefined : "small quiet"}>
+        {book ? (
+          <>
+            {book.title}
+            <span className="small quiet">
+              {book.author && ` · ${book.author}`}
+              {book.medium !== "book" && ` · ${wordsFor(book.medium).label}`}
+            </span>
+          </>
+        ) : (
+          "Choose it here to give every Note its book."
         )}
-        {error && hasModel && text.trim() && !running && (
+      </p>
+      <div className="row">
+        <Button busy={busy} onClick={() => setOpen("pick")}>
+          {book ? "Choose another" : "Choose from your library"}
+        </Button>
+        <Button icon="plus" busy={busy} onClick={() => setOpen("add")}>
+          Add a new book
+        </Button>
+        {book && (
           <Button
+            kind="quiet"
+            busy={busy}
             onClick={() => {
-              void sort(true);
-              rescueFocus(submit);
+              onChange(null);
+              rescueFocus(() => group.current?.querySelector<HTMLElement>("button"));
             }}
           >
-            Split at empty lines instead
+            Remove
           </Button>
         )}
       </div>
-      <p role="status" className="small quiet">
-        {running && hasModel ? "A long note can take a minute or two." : ""}
-      </p>
-    </form>
+      <BookPicker
+        title="What are these notes from?"
+        open={open === "pick"}
+        single
+        picked={book ? [book] : []}
+        onClose={() => setOpen(null)}
+        onPick={([picked]) => onChange(picked!)}
+      />
+      <AddBook open={open === "add"} onClose={() => setOpen(null)} onAdded={onChange} />
+    </div>
   );
 }
 

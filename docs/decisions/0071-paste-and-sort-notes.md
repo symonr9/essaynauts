@@ -13,7 +13,8 @@ Years of notes sit in phone and document apps. They have few marks to go by. Two
 3. **Check before use.** [Every line has one use](../note-import.md#checks), and every name is on the line it points to. The app returns the faults once. This differs from [Decision 0066](0066-grounded-answers.md), where a malformed reply is not asked for again. A long text with one missed line is worth a second try.
 4. **Review everything.** Nothing is saved before the reader adds it. Repairs start turned off and suggested tags are marked.
 5. **Keep the review in the page.** The library gets no new table, and an import is one transaction.
-6. **Work without a model.** A small split at empty lines keeps importing possible with models off, as [Decision 0025](0025-rag.md) requires.
+6. **Let the reader name the book first.** Later on 2026-12-24 the maintainer asked for this, with a new book added on the spot. It reuses the library’s picker and add window, takes any medium and wins over a guess. The window saves the book at once, because it also fetches a cover and details.
+7. **Work without a model.** A small split at empty lines keeps importing possible with models off, as [Decision 0025](0025-rag.md) requires.
 
 ## Alternatives
 
@@ -31,7 +32,7 @@ A model takes time and can cost money, and two runs can differ. A review is lost
 
 ## Verification
 
-[NF-01 to NF-08 and SORT-01 to SORT-04](../test-suites/02-library-and-imports.md#importing-notes). No real model has been scored.
+[NF-01 to NF-09 and SORT-01 to SORT-04](../test-suites/02-library-and-imports.md#importing-notes). No real model has been scored.
 
 ## Revisit when
 

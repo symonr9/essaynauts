@@ -124,6 +124,7 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | NF-06 | Playwright with models off and one dropped reply. | Assert counts, focus, kept changes and the saved Notes. |
 | NF-07 | Playwright with a held, a useless and a good reply. | Assert messages, marked repairs and the kinds after each change. |
 | NF-08 | Playwright at 320 px with the Tab key. | Measure sideways scroll and each focused control against the bar. |
+| NF-09 | Jest with scripted replies. Playwright with a stand-in for Open Library. | Compare each Note’s work and count books. Assert focus after each window and the kept text. |
 | SORT-01 | Jest. Compare the schema file with the contract in code. | Assert the exact schema, a usable example and that the order is only in the data. |
 | SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
 | SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines that were pasted. |

@@ -42,8 +42,8 @@ const ok = async (method: string, url: string, body?: unknown) => {
   return answer.body;
 };
 const withModel = () => ok("PATCH", "/answers", { provider: "ollama", ollamaModel: "small:latest" });
-const sort = (text: string, isPlain = false): Promise<Proposal> =>
-  ok("POST", "/note-import/sort", { text, isPlain });
+const sort = (text: string, isPlain = false, bookId: string | null = null): Promise<Proposal> =>
+  ok("POST", "/note-import/sort", { text, isPlain, bookId });
 const noteOf = (id: string) => {
   const { input, best } = keyOf(NOTES.find((one) => one.id === id)!);
   return { text: input.lines.join("\n"), best };
@@ -470,6 +470,195 @@ describe("NF-04 the same notes again, and undo", () => {
     expect(await ok("POST", "/note-import/undo", { ids: [link] })).toEqual({ moved: 0 });
     // What is in Trash can come in again.
     expect((await sort("One.")).notes[0]!.out).toBe("");
+  });
+});
+
+describe("NF-09 a book chosen before sorting", () => {
+  const shelve = (title: string, author = "") => ok("POST", "/books", { title, author });
+  const quote = (line: number, work: number | null) => ({
+    kind: "quote",
+    start: line,
+    end: line,
+    work,
+    chapters: [],
+    headingTags: [],
+    topics: [],
+    comment: [],
+    speaker: null,
+    flags: [],
+    why: "",
+  });
+  const named = (line: number, title: string, author: string | null) => ({
+    title: { line, text: title },
+    author: author ? { line, text: author } : null,
+    medium: "book",
+  });
+  const reply = (works: object[], made: object[]) => ({
+    version: 1,
+    works,
+    headings: [],
+    notes: made,
+    leftOut: [],
+    joins: [],
+    repairs: [],
+  });
+
+  it("gives every Note that book without a model, and leaves out the lines that only name it", async () => {
+    const { id } = await shelve("The Quiet Harbor: A Novel", "Ada Example");
+    const made = await sort("The Quiet Harbor\nby Ada Example\n\n> Oil burns.\n\nMine.", false, id);
+    expect(made.works).toMatchObject([{ book: { id, title: "The Quiet Harbor: A Novel" } }]);
+    expect(made.notes.map(({ work, out }) => [work, out])).toEqual([
+      [0, "named"],
+      [0, ""],
+      [0, ""],
+    ]);
+    await add(made);
+    expect(await books()).toHaveLength(1);
+    const [oil, mine] = made.notes.slice(1).map((one) => one.id);
+    expect(await ok("GET", `/notes/${oil}`)).toMatchObject({ source: { id } });
+    expect(await ok("GET", `/notes/${mine}`)).toMatchObject({ books: [{ id }] });
+  });
+
+  it("is the work the notes name, even in other words, and another work stays its own", async () => {
+    await withModel();
+    const { id } = await shelve("Letters and Papers from the Harbor", "Tomas Example");
+    const lines = ["Oil burns.", "Letters from the Harbor, Tomas Example"];
+    replies = [reply([named(2, "Letters from the Harbor", "Tomas Example")], [quote(1, 2)])];
+    const same = await sort(lines.join("\n"), false, id);
+    // The reader still sees the title that the notes give.
+    expect(same.works).toMatchObject([{ title: "Letters from the Harbor", book: { id } }]);
+    expect(same.notes).toMatchObject([{ work: 0 }]);
+
+    replies = [reply([named(3, "Winter Light", "Bo Example")], [quote(1, null), quote(2, 3)])];
+    const both = await sort("Oil burns.\nSnow falls.\nWinter Light, Bo Example", false, id);
+    expect(both.works).toMatchObject([{ book: { id } }, { title: "Winter Light", book: null }]);
+    expect(both.notes.map(({ work }) => work)).toEqual([0, 1]);
+  });
+
+  it("keeps two works by its author apart when the notes name both", async () => {
+    await withModel();
+    const { id } = await shelve("Winter Light", "Bo Example");
+    replies = [
+      reply(
+        [named(2, "Winter Light", null), named(4, "Summer Dark", "Bo Example")],
+        [quote(1, 2), quote(3, 4)],
+      ),
+    ];
+    const made = await sort("Snow falls.\nWinter Light\nSun burns.\nSummer Dark, Bo Example", false, id);
+    expect(made.works).toMatchObject([{ book: { id } }, { title: "Summer Dark", book: null }]);
+    expect(made.notes.map(({ work }) => work)).toEqual([0, 1]);
+  });
+
+  /** Notes that name each of these works once, in this order. */
+  const naming = async (id: string, ...works: [title: string, author: string][]) => {
+    await withModel();
+    const lines = works.flatMap(([title, author], at) => [`Passage ${at}.`, `${title}, ${author}`]);
+    replies = [
+      reply(
+        works.map(([title, author], at) => named(at * 2 + 2, title, author)),
+        works.map((_, at) => quote(at * 2 + 1, at * 2 + 2)),
+      ),
+    ];
+    const { works: found, notes: made } = await sort(lines.join("\n"), false, id);
+    return made.map(({ work }) => found[work!]!);
+  };
+
+  it("does not take one part of a series for another", async () => {
+    const { id } = await shelve("Harbor: Part One", "Ada Example");
+    const two = await shelve("Harbor: Part Two", "Ada Example");
+    const [first] = await naming(id, ["Harbor: Part Two", "Ada Example"]);
+    expect(first!.book?.id).toBe(two.id);
+    const parts = await naming(
+      id,
+      ["Harbor: Part Three", "Ada Example"],
+      ["Harbor: Part One", "Ada Example"],
+    );
+    expect(parts.map(({ title, book }) => [title, book?.id])).toEqual([
+      ["Harbor: Part Three", undefined],
+      ["Harbor: Part One", id],
+    ]);
+  });
+
+  it("knows the author in another spelling", async () => {
+    const { id } = await shelve("The Left Lamp", "Ursula K. Le Example");
+    for (const author of ["Ursula Le Example", "U.K. Le Example", "Le Example"]) {
+      expect(await naming(id, ["The Left Lamp", author])).toMatchObject([{ author, book: { id } }]);
+    }
+    const [other] = await naming(id, ["The Left Lamp", "Bo Sample"]);
+    expect(other!.book).toBeNull();
+  });
+
+  it("lets another work of the library keep its Notes, though it is the only one named", async () => {
+    const { id } = await shelve("Winter Light", "Bo Example");
+    const summer = await shelve("Summer Dark", "Bo Example");
+    const [work] = await naming(id, ["Summer Dark", "Bo Example"]);
+    expect(work!.book?.id).toBe(summer.id);
+  });
+
+  it("tells works with one title apart by their authors", async () => {
+    const john = await shelve("Collected Poems", "John Sample");
+    const jane = await shelve("Collected Poems", "Jane Sample");
+    const bare = await shelve("Collected Poems");
+    for (const id of [john.id, bare.id]) {
+      const [work] = await naming(id, ["Collected Poems", "Jane Sample"]);
+      expect(work!.book?.id).toBe(jane.id);
+    }
+    const [short] = await naming(john.id, ["Collected Poems", "J. Sample"]);
+    expect(short!.book?.id).toBe(john.id);
+  });
+
+  it("reads a last name first, and other alphabets", async () => {
+    const { id } = await shelve("The Left Lamp", "Ada Example");
+    expect(await naming(id, ["The Left Lamp", "Example, Ada"])).toMatchObject([{ book: { id } }]);
+    // Marks inside these letters make another word.
+    const hindi = await shelve("माला");
+    const [fair, garland] = await naming(hindi.id, ["मेला", "Bo"], ["माला", "Bo"]);
+    expect([fair!.book, garland!.book?.id]).toEqual([null, hindi.id]);
+    const japanese = await shelve("静かな港：小説");
+    expect(await naming(japanese.id, ["静かな港", "Bo"])).toMatchObject([{ book: { id: japanese.id } }]);
+  });
+
+  it("knows its other title again when only one credit has the author", async () => {
+    await withModel();
+    const { id } = await shelve("Letters and Papers from the Harbor", "Tomas Example");
+    const title = "Letters from the Harbor";
+    for (const authors of [
+      ["Tomas Example", null],
+      [null, "Tomas Example"],
+    ]) {
+      replies = [
+        reply(
+          authors.map((author, at) => named(at * 2 + 2, title, author)),
+          [quote(1, 2), quote(3, 4)],
+        ),
+      ];
+      const credits = authors.map((author) => (author ? `${title}, ${author}` : title));
+      const made = await sort(`Oil burns.\n${credits[0]}\nSnow falls.\n${credits[1]}`, false, id);
+      expect(made.works).toMatchObject([{ title, book: { id } }]);
+    }
+  });
+
+  it("shows every title that the notes give", async () => {
+    const { id } = await shelve("The Quiet Harbor", "Ada Example");
+    const works = await naming(
+      id,
+      ["The Quiet Harbor: A Memoir", "Ada Example"],
+      ["The Quiet Harbor", "Ada Example"],
+      ["The Quiet Harbor: A Play", "Ada Example"],
+    );
+    expect(works.map(({ title, book }) => [title, book?.id])).toEqual([
+      ["The Quiet Harbor: A Memoir", id],
+      ["The Quiet Harbor: A Memoir", id],
+      ["The Quiet Harbor: A Play", undefined],
+    ]);
+  });
+
+  it("refuses a book that is gone, before anything is sent", async () => {
+    await withModel();
+    expect(
+      await browse("POST", "/note-import/sort", { text: "Oil burns.", bookId: "missing" }),
+    ).toMatchObject({ status: 404 });
+    expect(asked).toEqual([]);
   });
 });
 
