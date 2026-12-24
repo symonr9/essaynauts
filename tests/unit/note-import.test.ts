@@ -1255,6 +1255,76 @@ describe("NF-18 NF-19 reading by the look of a file, and what is left to the rea
     await run.end();
   });
 
+  it("gives each paragraph what the Quote has, in small steps, and keeps nothing of the file", async () => {
+    const { app, run, browse } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    const { draft } = await run.row(2);
+    await run.edit(2, { ...draft, commentary: "Mine", tags: ["t"], speaker: "Mara Example", page: "9" });
+    await run.change([2], { set: "split", to: true });
+    await run.apply();
+    const added = (await browse("GET", `/note-imports/${run.review.id}/added`)).body.notes;
+    const all = await Promise.all(
+      added.map(async ({ id }: { id: string }) => (await browse("GET", `/notes/${id}`)).body),
+    );
+    const three = all.filter(({ page }) => page === "9");
+    expect(three.map(({ commentary }) => commentary)).toEqual(["Mine", "", ""]);
+    for (const one of three) {
+      expect(one).toMatchObject({ kind: "quote", chapter: "from Mara Example", attribution: "Mara Example" });
+      expect(one.tags).toHaveLength(1);
+      expect(one.source).toMatchObject({ title: "Emma" });
+    }
+    const rows = app.library.sqlite
+      .prepare("SELECT read, draft, original, before FROM note_import_row")
+      .all();
+    expect(rows).toEqual(Array(5).fill({ read: null, draft: null, original: null, before: null }));
+  });
+
+  it("adds divided Quotes a few at a time, and no more than one import holds", async () => {
+    const { run } = await setup();
+    const many = (count: number, parts: number) =>
+      Array.from({ length: count }, (_, row) =>
+        Array.from({ length: parts }, (_, part) => `> Line ${row} ${part} is done.`).join("\n"),
+      ).join("\n\n");
+    await run.start(["a.md", many(10, 30)]);
+    await run.change(
+      Array.from({ length: 10 }, (_, row) => row),
+      { set: "split", to: true },
+    );
+    expect(run.review.extra).toBe(290);
+    expect(await run.applyOnce()).toMatchObject({ state: "applying", added: 60, extra: 232 });
+    expect((await run.apply()).outcome).toMatchObject({ added: 300 });
+    await run.start(["b.md", many(60, 180)]);
+    const all = Array.from({ length: 60 }, (_, row) => row);
+    expect((await run.tryChange(all, { set: "split", to: true })).body.error.code).toBe("too_many_notes");
+    expect((await run.rows()).rows[0]).toMatchObject({ makes: 1 });
+    await run.end();
+  });
+
+  it("keeps the fingerprint while a part of the Quote stays", async () => {
+    const { run, browse } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    await run.change([2], { set: "split", to: true });
+    await run.apply();
+    const added = (await browse("GET", `/note-imports/${run.review.id}/added`)).body.notes;
+    const later = added.find(({ title }: { title: string }) => title.includes("number 4"));
+    await browse("PATCH", `/notes/${later.id}`, { baseRevision: 1, text: "Mine now." });
+    expect((await run.trash()).outcome).toMatchObject({ trashed: 4, kept: 1 });
+    expect(await run.start(["a.txt", BOOK])).toMatchObject({ counts: { ready: 2, already: 1 } });
+  });
+
+  it("joins onto a divided Quote as one, and offers a new line between old Quotes", async () => {
+    const { run } = await setup(EMMA);
+    await run.start(["a.txt", BOOK]);
+    await run.change([2], { set: "split", to: true });
+    await run.change([1, 2], { set: "join" });
+    expect((await run.rows()).rows[1]).toMatchObject({ makes: 1 });
+    await run.end();
+    await run.start(["b.md", `> ${long(8)}\n\n> ${long(9)}`]);
+    await run.apply();
+    await run.start(["b.md", `> ${long(8)}\n\nLoved this\n\n> ${long(9)}`]);
+    expect(run.review.counts).toMatchObject({ ready: 1, already: 2 });
+  });
+
   it("moves every Quote of a divided one to Trash when the import is undone", async () => {
     const { run, notes } = await setup(EMMA);
     await run.start(["a.txt", BOOK]);

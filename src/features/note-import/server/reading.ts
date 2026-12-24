@@ -211,8 +211,11 @@ function readOtherwise(
       const { reading } = readStored(file, way);
       if (!reading) continue;
       printsOf(file, reading.notes).forEach((print, at) => {
-        if (marks.find(print, reading.notes[at]!.text))
-          for (const line of linesOf(reading.notes[at]!)) lines.add(line);
+        const read = reading.notes[at]!;
+        if (!marks.find(print, read.text)) return;
+        const all = linesOf(read);
+        // When only the words are known, a short line that this way of reading put above them can be new.
+        for (const line of marks.has(print) ? all : all.slice(-read.text.split("\n").length)) lines.add(line);
       });
     }
   }

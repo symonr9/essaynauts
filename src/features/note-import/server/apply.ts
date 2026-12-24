@@ -29,6 +29,7 @@ import { composeWords } from "./compose";
 import {
   type Batch,
   close,
+  countExtra,
   countRows,
   draftOf,
   expiry,
@@ -288,7 +289,7 @@ export async function applyNotes(
     if (isFirst) {
       const { ready } = countRows(tx, id);
       if (!ready) throw new AppError("nothing_to_import", 409, "No Note is ready to import.");
-      app.audit(tx, "note_import.approve", id, `Notes ${ready}`);
+      app.audit(tx, "note_import.approve", id, `Notes ${ready + countExtra(tx, id)}`);
       store({ state: "applying", recheck: false, undo: null, expiresAt: expiry(app) });
     } else if (changed) store({ recheck: true });
     const parts = partsOf(tx, batch);
@@ -296,8 +297,11 @@ export async function applyNotes(
     const groups = sameNew(works);
     const made = () => [...works.values()].filter(({ created }) => created).length;
     const before = made();
+    let notes = 0;
     for (const row of changed ? [] : waiting(limit)) {
-      if (made() - before >= APPLY_WORKS) break;
+      if (made() - before >= APPLY_WORKS || notes >= limit) break;
+      // A divided Quote is added whole, so this can go past the limit by one of them.
+      notes += piecesOf(draftOf(row)).length;
       addNote(app, tx, batch, row, works, groups, parts.get(row.position) ?? []);
     }
     if (!countRows(tx, id).ready) {
@@ -376,8 +380,22 @@ export async function undoImport(app: App, id: string): Promise<Review> {
       .where(sql`${note.id} in ${inTrash}`)
       .run();
     const trashed = chosen.length;
+    // The parts of a divided Quote share a fingerprint, which stays as long as one of them does.
+    const staying = tx
+      .selectDistinct({ exact: noteImportRow.exact })
+      .from(noteImportRow)
+      .innerJoin(note, eq(note.id, noteImportRow.id))
+      .where(and(eq(noteImportRow.batchId, id), isNull(note.trashedAt)))
+      .all()
+      .map(({ exact }) => exact);
     tx.delete(noteImportMark)
-      .where(and(eq(noteImportMark.batchId, id), sql`${noteImportMark.noteId} in ${inTrash}`))
+      .where(
+        and(
+          eq(noteImportMark.batchId, id),
+          sql`${noteImportMark.noteId} in ${inTrash}`,
+          sql`${noteImportMark.exact} not in (select value from json_each(${JSON.stringify(staying)}))`,
+        ),
+      )
       .run();
     const outcome = JSON.parse(batch.outcome!) as Outcome;
     const next = {

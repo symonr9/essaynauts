@@ -12,6 +12,7 @@ import { note, noteImport, noteImportFile, noteImportRow, noteImportWork } from 
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import type { WorkRef } from "../shared/fields";
+import { personIn } from "../shared/people";
 import { cleanUp, type Repair, repairKey } from "../shared/clean-up";
 import {
   DEFAULT_SETTINGS,
@@ -41,7 +42,6 @@ import {
   MAX_REPAIRS,
   MAX_WORDS,
   type Outcome,
-  personIn,
   type Review,
   type RowDetail,
   type RowPage,
@@ -72,8 +72,8 @@ type Work = typeof noteImportWork.$inferSelect;
 /** A Thought that became the comment of a Quote remembers which one, to go back when the Quote starts over. */
 type Stored = Draft & {
   joined?: { to: number; out: boolean };
-  /** Make a Quote of each paragraph. */
-  split?: true;
+  /** Make a Quote of each paragraph. It says how many there are, or 1 when it cannot be divided as it is now. */
+  split?: number;
 };
 
 const KEEP_MS = 7 * 24 * 60 * 60_000;
@@ -148,7 +148,7 @@ interface Saved {
 function save(tx: Db, rows: Saved[], works: Map<string, Work>) {
   const values = rows.map(({ row, draft, out, edited, before }) => [
     row.id,
-    JSON.stringify(draft),
+    JSON.stringify(draft.split ? { ...draft, split: piecesOf(draft).length } : draft),
     draft.kind,
     draft.work,
     statusOf({ ...row, out }, draft, works),
@@ -220,19 +220,15 @@ export const piecesOf = ({ split, kind, text }: Stored): string[] => {
 /** They are all added together, so more would hold up other saves. */
 const MAX_PIECES = 200;
 
-const countExtra = (db: Db, batchId: string) =>
+/** How many Notes more than rows there will be, because some are divided. */
+export const countExtra = (db: Db, batchId: string, statuses: Row["status"][] = ["ready"]) =>
   db
-    .select()
+    .select({
+      total: sql<number>`coalesce(sum(json_extract(${noteImportRow.draft}, '$.split') - 1), 0)`,
+    })
     .from(noteImportRow)
-    .where(
-      and(
-        eq(noteImportRow.batchId, batchId),
-        eq(noteImportRow.status, "ready"),
-        sql`json_extract(${noteImportRow.draft}, '$.split') = 1`,
-      ),
-    )
-    .all()
-    .reduce((total, row) => total + piecesOf(draftOf(row)).length - 1, 0);
+    .where(and(eq(noteImportRow.batchId, batchId), inArray(noteImportRow.status, statuses)))
+    .get()!.total;
 
 /** Whether some Note is long and holds empty lines, so it is likely to be many. */
 const hasPassages = (db: Db, batchId: string) =>
@@ -740,6 +736,16 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
       );
     }
     save(tx, changed, works);
+    if (change.set === "split" && change.to) {
+      const { ready, choice } = countRows(tx, batch.id);
+      if (ready + choice + countExtra(tx, batch.id, ["ready", "choice"]) > LIMITS.notes) {
+        throw new AppError(
+          "too_many_notes",
+          409,
+          `One import can add ${LIMITS.notes.toLocaleString("en")} Notes. Divide fewer Quotes.`,
+        );
+      }
+    }
     // Choosing a work again can settle it for other Notes too.
     if (target) refreshStatuses(tx, batch);
     return finishChange(app, tx, batch, `${LABEL[change.set]} ${countNotes(count)}`);
@@ -794,7 +800,7 @@ function changeOne(
       const { length } = paragraphsOf(draft.text);
       if (length < 2) return { refuse: "It has only one paragraph." };
       if (length > MAX_PIECES) return { refuse: `It has more than ${MAX_PIECES} paragraphs.` };
-      return { draft: { ...draft, split: true } };
+      return { draft: { ...draft, split: length } };
     }
     case "out":
       return { draft, extra: { out: change.to, edited: row.edited } };
@@ -931,7 +937,7 @@ function joinNotes(
       add(row, { ...mine, joined: { to: first!.position, out: row.out } }, { out: false });
     }
     add(first!, {
-      ...draft,
+      ...wholeOf(draft),
       text,
       commentary: join(draft.commentary, ...parts.map(({ mine }) => mine.commentary)),
       date: draft.date ?? parts.find(({ mine }) => mine.date)?.mine.date ?? null,
@@ -1303,7 +1309,7 @@ export function listLooks(app: App, id: string): Looks {
           position: row.position,
           starts,
           count: parts.length,
-          split: draft.split === true,
+          split: draft.split !== undefined,
         });
       }
     }
@@ -1532,6 +1538,7 @@ export function listRows(app: App, id: string, query: RowQuery, after: number): 
     else groups.set(key, { key, label, count: 1 });
   }
   return {
+    generation: batch.generation,
     total: rows.length,
     rows: shown.map(({ position, file, key }) =>
       viewRow(full.get(position)!, files.get(file)!, key, names, titles),

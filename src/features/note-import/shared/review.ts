@@ -256,12 +256,9 @@ export interface Looks {
   /** Quotes below a heading that names a person. `said` is null when they differ. */
   speakers: { chapter: string; name: string; author: string; rows: number[]; said: string | null }[];
 }
-/** The person that a heading such as “from Ada Example” names. */
-export const personIn = (chapter: string): string | null => PERSON.exec(chapter)?.[1] ?? null;
-const PERSON =
-  /(?:^|[\s,])(?:from|by)\s+(\p{Lu}[\p{L}.'’-]*(?:\s+(?:von|van|der|den|de|del|della|di|da|la|le|bin|ibn|of|the|\p{Lu}[\p{L}.'’-]*)){0,5}\s+\p{Lu}[\p{L}.'’-]*)$/u;
-
 export interface RowPage {
+  /** The version of the review that these rows are from. */
+  generation: number;
   total: number;
   rows: RowView[];
   groups: { key: string; label: string; count: number }[];

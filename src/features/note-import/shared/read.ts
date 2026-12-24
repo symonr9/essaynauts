@@ -14,6 +14,7 @@ import {
   MAX_NOTE_TAGS,
   type WorkRef,
 } from "./fields";
+import { isName, personIn } from "./people";
 
 export const FILE_KINDS = [".md", ".markdown", ".txt"] as const;
 export const isReadable = (name: string) =>
@@ -172,6 +173,8 @@ interface Block {
   from: number;
   to: number;
   context: Context;
+  /** It has a `>`. */
+  isMarked?: boolean;
   /** A comment and an address written for this block alone. */
   own: Pending;
 }
@@ -231,7 +234,7 @@ export function readFile(
   const path: Place[] = [];
   /** Headings that some Note has as its place, so nothing about them is lost. */
   const named = new Set<string>();
-  /** Chapters from fields that are too long to stand with a heading. */
+  /** What did not fit. Many Notes can share one reason. */
   const unfit = new Set<string>();
 
   const addBlock = (block: Block) => {
@@ -428,7 +431,7 @@ export function readFile(
       const mine = fields ? take(fields.entries, context) : { context, own: NOTHING };
       if (fields) at = fields.next;
       if (mine.own.title) reading.unknown.push({ name: "title", value: mine.own.title });
-      if (text) addBlock({ isQuote: true, text, from, to: at - 1, ...mine });
+      if (text) addBlock({ isQuote: true, isMarked: true, text, from, to: at - 1, ...mine });
       else if (fields) {
         reading.problems.push(
           `The Quote on line ${from + 1} has no words, so the fields below it are not used.`,
@@ -468,11 +471,7 @@ export function readFile(
   for (const said of lonely) {
     reading.problems.push(`${said} is not used, because no work is named.`);
   }
-  for (const chapter of unfit) {
-    reading.problems.push(
-      `chapter: ${chapter} is not used, because it is too long together with the heading.`,
-    );
-  }
+  for (const problem of unfit) reading.problems.push(problem);
   if (named.size) reading.emptyHeadings = reading.emptyHeadings.filter((one) => !named.has(one));
   for (const list of [reading.unknown, reading.emptyHeadings, reading.problems]) {
     if (list.length > MOST_REMARKS) list.length = MOST_REMARKS;
@@ -527,19 +526,14 @@ function withLabels(blocks: Block[]): Block[] {
 }
 const LONG_PASSAGE = 80;
 /** A few words without the marks of a sentence, a list or speech. */
-const isLabel = ({ isQuote, text, context, own }: Block) =>
+const isLabel = ({ isQuote, isMarked, text, context, own }: Block) =>
   isQuote &&
+  !isMarked &&
   !context.speaker &&
   !own.note &&
   !own.url &&
   text.length <= 40 &&
   /^\s*[\p{L}\p{N}][^\n"“”]*[\p{L}\p{N}):]$/u.test(text);
-
-/** A line that can be somebody's name: a few words, and nothing that ends a sentence. */
-const isName = (line: string) => {
-  const name = line.trim().replace(/^by\s+/i, "");
-  return name.length <= 80 && /^\p{L}[^:;!?]*[\p{L}\p{N}).]$/u.test(name) && !/\p{L}{3}\.$/u.test(name);
-};
 
 /**
  * What a file most likely is. Only two shapes are told apart, because a wrong guess costs the reader more than a
@@ -608,12 +602,12 @@ function inPlace(
   { heading, blocks }: Section,
   path: Place[],
   named: Set<string>,
-  unfit: Set<string>,
+  problems: Set<string>,
 ): Block[] | null {
   const all = path.slice(path.findLastIndex((one) => !one.words) + 1);
   if (!all.length || !blocks.length) return null;
   const isTag = ({ isTopic, words }: Place, index: number) =>
-    index > 0 && isTopic === true && cleanTag(words).length <= MAX_TAG;
+    index > 0 && isTopic === true && cleanTag(words).length <= MAX_TAG && !personIn(words);
   const topics = all.filter(isTag).map((one) => cleanTag(one.words));
   const words = all.filter((one, index) => !isTag(one, index)).map((one) => one.words);
   const placed: Block[] = [];
@@ -622,17 +616,21 @@ function inPlace(
     const { chapter, isHeadingChapter } = block.context;
     const own = chapter && !isHeadingChapter && !words.includes(chapter) ? [chapter] : [];
     // Add up first, because joining a heading of many pages for each Note takes long.
-    const parts = [[...own, ...words], heading ? [words.at(-1)!] : []].find(
+    const parts = [[...own, ...words], heading ? [words.at(-1)!] : [], ...(topics.length ? [[]] : [])].find(
       (some) => some.reduce((total, one) => total + one.length + 2, -2) <= MAX_NAME,
     );
     if (!parts) return null;
-    if (own.length && parts.length === 1) unfit.add(chapter);
+    if (own.length && parts.length === 1) {
+      problems.add(`chapter: ${chapter} is not used, because it is too long together with the heading.`);
+    }
     for (const one of [...parts, ...(topics.length ? all.filter(isTag).map((some) => some.words) : [])]) {
       used.add(one);
     }
     const tags = [...block.context.tags];
     for (const topic of topics) {
-      if (tags.length < MAX_NOTE_TAGS && !tags.some((tag) => same(tag, topic))) tags.push(topic);
+      if (tags.some((tag) => same(tag, topic))) continue;
+      if (tags.length < MAX_NOTE_TAGS) tags.push(topic);
+      else problems.add(`Only the first ${MAX_NOTE_TAGS} tags are used, so ${topic} is not one.`);
     }
     placed.push({
       ...block,

@@ -123,7 +123,7 @@ Each `>` block becomes a Quote, whether or not its work is known. The maintainer
 
 The maintainer scans book pages with a phone, pastes the text into a note and leaves a blank line between passages. The app recognizes such a note, and settings on the review page change how it is read.
 
-**Decide from what each file looks like** is on for the first import. It tells only two shapes apart. A file is read as passages when it starts with a title and a name and has two or more passages, or when two or more quoted paragraphs have a name below them. Every other file is read the usual way. So is a file with fields, `>` Quotes or code, because its writer has said how to read it. A passage here has at least 80 characters. The settings show what was found. Changing one turns the automatic choice off, and the next import starts with the same choices.
+**Decide from what each file looks like** is on for the first import. It tells only two shapes apart. A file is read as passages when it starts with a title and a name and has two or more passages, or when two or more quoted paragraphs have a name below them. Every other file is read the usual way. So is a file with fields, `>` Quotes or code, because its writer has said how to read it. A passage here has at least 80 characters. A name has up to four words, apart from words such as “von”, and no date or part of a sentence. The settings show what was found. Changing one turns the automatic choice off, and the next import starts with the same choices.
 
 | Setting | Effect |
 | --- | --- |
@@ -131,7 +131,7 @@ The maintainer scans book pages with a phone, pastes the text into a note and le
 | **Each blank line starts a Note** | Each paragraph is a Note. A heading becomes the chapter of every Note below it, with the headings above it, as in “storms, Boats”. `#1 Rest` counts as a heading too. |
 | **The text is copied from the source** | Each Note is a Quote unless a `type` field says otherwise. A line such as `-Ada Example` below words in quotation marks names the speaker of that paragraph. The list shows who is named. |
 | **A short line above a passage is a comment on it** | “To her” alone above a long Quote becomes its comment. A short line has up to 40 characters and no mark that ends a sentence. Three or more in a row are a list, and stay. |
-| **A heading below another one is a tag** | `# Letters` stays the chapter and `## regret` below it becomes a tag. “Chapter 3” stays a place. Without this, both are the chapter. |
+| **A heading below another one is a tag** | `# Letters` stays the chapter and `## regret` below it becomes a tag. “Chapter 3” and a heading that names a person, such as “from Ada Example”, stay a place. Without this, both are the chapter. |
 
 Headings that are longer than 200 characters together do not fit a chapter, so only the nearest one is used. If that alone is too long, it stays in its first Note. If some Notes are longer than 1,500 characters and hold blank lines, the review page points to these settings.
 
@@ -140,7 +140,7 @@ Headings that are longer than 200 characters together do not fit a chapter, so o
 Some things the text does not tell. The review page names an answer for each, and the reader can change it.
 
 - **Whose words are these?** Quotes below a heading such as “from Ada Example” may be that person’s words. They count as the author’s until the reader says otherwise.
-- **Long Quotes with several paragraphs** stay one Quote. The reader can make a Quote of each paragraph instead, for one Quote here or for many through the bulk actions. The page asks about Quotes of 1,000 characters or more. The first Quote keeps the comment, and all of them keep the work, place, speaker and tags. [Search](../decisions/0065-library-search.md) reads a long Quote in parts either way.
+- **Long Quotes with several paragraphs** stay one Quote. The reader can make a Quote of each paragraph instead, for one Quote here or for many through the bulk actions. The page asks about Quotes of 1,000 characters or more. The first Quote keeps the comment, and all of them keep the work, place, speaker and tags. An import still adds at most 10,000 Notes, and each write adds about 50. [Search](../decisions/0065-library-search.md) reads a long Quote in parts either way.
 
 ### Order of the rules
 

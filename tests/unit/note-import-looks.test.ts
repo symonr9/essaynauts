@@ -5,7 +5,7 @@ import {
   readFile,
   START_SETTINGS,
 } from "@/features/note-import/shared/read";
-import { personIn } from "@/features/note-import/shared/review";
+import { personIn } from "@/features/note-import/shared/people";
 
 const long = (word: string) =>
   `${word} keeps the harbor quiet while the boats come home, and nobody asks them why they were late.`;
@@ -61,10 +61,49 @@ describe("NF-18 deciding how to read a file from what it looks like", () => {
     ["marked Quotes", `Dune\nFrank Herbert\n\n> ${long("A")}\n\n${long("B")}\n\n${long("C")}`],
     ["the reader's own paragraphs", `${long("A")}\n\n${long("B")}\n\n${long("C")}`],
     ["a title alone", `Thoughts\n\n${long("A")}\n\n${long("B")}`],
+    ["a date on the second line", `Dream journal\nMarch 2024\n\n${long("A")}\n\n${long("B")}`],
+    ["a sentence without a period", `# Trip to Rome\nWe arrived late\n\n${long("A")}\n\n${long("B")}`],
     ["a list", "Groceries\nmilk\n\n- bread\n\n- salt"],
     ["a sentence on the second line", `Monday\nI went out.\n\n${long("A")}\n\n${long("B")}`],
   ])("reads %s the usual way", (_name, text) => {
     expect(readFile(text, START_SETTINGS)).toEqual(readFile(text, DEFAULT_SETTINGS));
+  });
+
+  it.each(["John mark comer", "ada example", "Mara von der Example", "C. S. Sample", "by Ada Example"])(
+    "takes %j for a name",
+    (name) => {
+      const text = `Harbor\n${name}\n\n${long("A")}\n\n${long("B")}`;
+      expect(readFile(text, START_SETTINGS).settings).toEqual(PASSAGES);
+    },
+  );
+
+  it("keeps a heading that names a person in the place, also below another one", () => {
+    const { notes } = readFile(`T\nA B\n\n# Letters\n\n## From Mara Example\n\n${long("X")}`, PASSAGES);
+    expect(notes[0]).toMatchObject({ chapter: "Letters, From Mara Example", tags: [] });
+  });
+
+  it("keeps the tag when the chapter above it is too long, and names the chapter", () => {
+    const part = "part ".repeat(50).trim();
+    const { notes, emptyHeadings } = readFile(
+      `T\nA B\n\n# ${part}\n\n## regret\n\n${long("X")}\n\n${long("Y")}`,
+      PASSAGES,
+    );
+    expect(notes).toMatchObject([
+      { chapter: "", tags: ["regret"], commentary: "" },
+      { chapter: "", tags: ["regret"] },
+    ]);
+    expect(emptyHeadings).toEqual([part]);
+  });
+
+  it("leaves marked Quotes alone, and names a topic that no longer fits", () => {
+    const { notes } = readFile(`> Fear kills the mind\npage: 12\n\n${long("X")}`, {
+      ...PASSAGES,
+      titled: false,
+    });
+    expect(notes).toMatchObject([{ text: "Fear kills the mind", page: "12" }, { commentary: "" }]);
+    const tags = Array.from({ length: 50 }, (_, index) => `t${index}`).join(", ");
+    const { problems } = readFile(`tags: ${tags}\n\n# A\n\n## regret\n\n${long("X")}`, PASSAGES);
+    expect(problems).toEqual(["Only the first 50 tags are used, so regret is not one."]);
   });
 
   it("keeps lists of short lines, last lines and verse apart from labels", () => {
@@ -103,6 +142,7 @@ describe("NF-19 what the reader may want to look at", () => {
 
   it.each([
     ["from Mara von Example", "Mara von Example"],
+    ["From Mara Example", "Mara Example"],
     ["Letters by Cy Tester", "Cy Tester"],
     ["12, from Mara Example", "Mara Example"],
     ["to Bo Sample", null],

@@ -463,7 +463,7 @@ function Applying({ actions }: { actions: Actions }) {
       >
         <p>
           {countNotes(review.added)} {review.added === 1 ? "stays" : "stay"} in Essaynauts. The other{" "}
-          {countNotes(review.counts.ready)} and your changes to them are lost.
+          {countNotes(review.counts.ready + review.extra)} and your changes to them are lost.
         </p>
       </Confirm>
     </section>
@@ -662,6 +662,7 @@ function Rows({ review, query, view, selected, onSelect, onGroup, onOpen, onTota
           <>
             <Follow
               generation={review.generation}
+              from={page.generation}
               total={page.total}
               reload={reload}
               onTotal={onTotal}
@@ -718,6 +719,8 @@ function Rows({ review, query, view, selected, onSelect, onGroup, onOpen, onTota
 
 interface FollowProps {
   generation: number;
+  /** The version that the rows on screen are from. */
+  from: number;
   total: number;
   reload: () => Promise<void>;
   onTotal: (total: number) => void;
@@ -725,8 +728,9 @@ interface FollowProps {
 }
 
 /** Changes reach rows on this page, so read them again after each one. */
-function Follow({ generation, total, reload, onTotal, onFresh }: FollowProps) {
-  const seen = useRef(generation);
+function Follow({ generation, from, total, reload, onTotal, onFresh }: FollowProps) {
+  // The first rows can be from before a change that was made while they loaded.
+  const seen = useRef(from);
   const latest = useRef(reload);
   useEffect(() => {
     latest.current = reload;

@@ -413,17 +413,28 @@ test("NF-19: whose words they are and how long Quotes are divided", async ({ ser
   await page.getByRole("menuitem", { name: /^Add to your library/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("button", { name: "Import 4 Notes" })).toBeVisible();
-  await page
-    .getByRole("tab", { name: /^Ready/ })
-    .or(page.getByRole("radio", { name: /^Ready/ }))
-    .first()
-    .click();
+  // The list was read before the change below and arrives after it.
+  let release = () => {};
+  const changed = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    /\/rows\?.*ready/,
+    async (route) => {
+      const response = await route.fetch();
+      await changed;
+      await route.fulfill({ response }).catch(() => {});
+    },
+    { times: 1 },
+  );
+  const held = page.waitForRequest(/\/rows\?.*ready/);
+  await page.getByRole("tab", { name: /^Ready/ }).click();
+  await held;
   const looks = page.getByRole("region", { name: "Worth a look" });
   const whose = looks.getByRole("button", { name: /^Whose words/ });
   await expect(whose).toContainText("Ada Example");
   await whose.click();
   await page.getByRole("menuitemradio", { name: "Mara von Example" }).click();
   await expect(whose).toContainText("Mara von Example");
+  release();
   await expect(page.locator("[data-row]").last()).toContainText("Said by Mara von Example");
   const how = looks.getByRole("button", { name: /^How to import/ });
   await expect(how).toContainText("One Quote");
