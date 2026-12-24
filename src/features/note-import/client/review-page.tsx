@@ -127,6 +127,12 @@ function Preview({ actions, view, setView, onOpen, focusRef, triedRef }: Preview
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [keeps, setKeeps] = useState(false);
   const [search, setSearch] = useState(view.q);
+  const readAs = settingsKey(review);
+  const [searchedAs, setSearchedAs] = useState(readAs);
+  if (searchedAs !== readAs) {
+    setSearchedAs(readAs);
+    setSearch(view.q);
+  }
   const [asking, setAsking] = useState<"import" | "cancel" | "unsaved" | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const show = (next: Partial<View>) => {
@@ -715,7 +721,8 @@ interface RowProps {
 }
 
 function Row({ row, isOn, onToggle, onOpen }: RowProps) {
-  const { position, kind, text, url, work, place, tags, also, commentary, reason, earlier, unused } = row;
+  const { position, kind, text, url, work, place, speaker, tags, also, commentary, reason, earlier, unused } =
+    row;
   const words = text || url || "No words";
   const name = words.slice(0, 80);
   return (
@@ -764,6 +771,7 @@ function Row({ row, isOn, onToggle, onOpen }: RowProps) {
         {work?.state === "new" && <span className="small quiet"> · new</span>}
         {also.length > 0 && <span className="small quiet"> · also {also.join(", ")}</span>}
         {place && <span className="small quiet import-place">{place}</span>}
+        {speaker && <span className="small quiet import-place">Said by {speaker}</span>}
       </span>
       <span className="import-tags">
         {tags.slice(0, 4).map((tag) => (

@@ -73,7 +73,7 @@ The original file never changes.
 | **Tags** | Add some or remove some. Other tags stay. |
 | **Place** | Set or clear the chapter and page |
 | **Leave out** or **Put back** | Choose what is imported |
-| **Join** | Make one Note from selected neighbors in the same file, in file order. They must share a kind, a work and a speaker. The first one’s chapter and page stay. **Start over** separates them. |
+| **Join** | Make one Note from selected neighbors in the same file, in file order. They must share a kind, a work and a speaker, and cannot have two dates. The first one’s chapter and page stay. **Start over** separates them. |
 | **Clean up scanned text** | Show what [clean-up](README.md#clean-up) would mend, then mend it |
 | **Make it the comment of the Quote above** | Move each Thought into the comment of the Quote before it in the file, with its address, tags and works |
 | **Start over** | Return to what the files said |

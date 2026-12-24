@@ -608,6 +608,72 @@ The last one.
     ]);
   });
 
+  it.each([
+    ["# Chapter 12\nA.\n\n# Epilogue\nB.", ["12", "Epilogue"], []],
+    ["## Chapter 3\n### Storms\n#### Boats\nText.", ["3, Storms, Boats"], []],
+    ["# Part One\n## Chapter 3\n### Storms\nText.", ["Part One, 3, Storms"], []],
+    ["# Chapter 3\nA.\n# Page 9\nB.", ["3", "3"], []],
+    [
+      `# ${"o".repeat(150)}\n## ${"i".repeat(60)}\nA.\n\nB.`,
+      ["i".repeat(60), "i".repeat(60)],
+      ["o".repeat(150)],
+    ],
+  ])("gives %j its place", (text, places, emptyHeadings) => {
+    const reading = readFile(text, { ...DEFAULT_SETTINGS, blanks: true });
+    expect(reading.notes.map(({ chapter }) => chapter)).toEqual(places);
+    expect(reading.emptyHeadings).toEqual(emptyHeadings);
+  });
+
+  it("starts a new place below a work", () => {
+    const { notes } = readFile("# Storms\nA.\n## Book: Emma\nB.", { ...DEFAULT_SETTINGS, blanks: true });
+    expect(notes).toMatchObject([{ chapter: "Storms" }, { chapter: "", work: { name: "Emma" } }]);
+  });
+
+  it("takes a title that is a heading, and no heading for an author", () => {
+    expect(readFile("# The Quiet Harbor\nAda Example\n\nPassage.", all).notes).toMatchObject([
+      { text: "Passage.", chapter: "", work: { name: "The Quiet Harbor", author: "Ada Example" } },
+    ]);
+    expect(readFile("Harbor\nAda\n#1 Rest\nPassage", all).notes).toMatchObject([
+      { text: "Passage", chapter: "1 Rest", work: { name: "Harbor", author: "Ada" } },
+    ]);
+    expect(readFile("Harbor\n#1 Rest\n\nText", all).notes).toMatchObject([
+      { text: "Text", chapter: "1 Rest", work: { name: "Harbor", author: "" } },
+    ]);
+    expect(readFile("# Chapter 1\nText\n\nMore", all).notes[0]).toMatchObject({ chapter: "1", work: null });
+  });
+
+  it("credits only the quoted paragraph above, and only to a name", () => {
+    const copied = { ...DEFAULT_SETTINGS, copied: true };
+    expect(
+      readFile('"One." she said.\n\nMy own.\n\n"Two."\n-Bob', copied).notes.map((one) => [
+        one.text,
+        one.speaker,
+      ]),
+    ).toEqual([
+      ['"One." she said.\n\nMy own.', ""],
+      ['"Two."', "Bob"],
+    ]);
+    const talk = '"I will not go."\n—Then stay, he said.';
+    expect(readFile(talk, copied).notes).toMatchObject([{ text: talk, speaker: "" }]);
+  });
+
+  it("keeps only its own lines as the source of a part without words", () => {
+    const { notes } = readFile("#1 a\nurl: https://a.example\n#2 b\nurl: https://b.example", {
+      ...DEFAULT_SETTINGS,
+      blanks: true,
+    });
+    expect(notes[0]!.original).toBe("#1 a\nurl: https://a.example");
+  });
+
+  it.each([
+    ["dashes far below", `# h\n${"\n".repeat(490_000)}${"-A\n".repeat(490_000)}`, false],
+    ["dashes below a line of spaces", `${" ".repeat(1_000_000)}a\n${"-A\n".repeat(300_000)}`, true],
+  ])("stays fast with %s", (_name, text, blanks) => {
+    const start = performance.now();
+    readFile(text, { ...all, blanks });
+    expect(performance.now() - start).toBeLessThan(2_000);
+  });
+
   it("keeps a heading that is too long for a place", () => {
     const heading = "long ".repeat(50).trim();
     const { notes } = readFile(`# ${heading}\nOne.\n\nTwo.`, { ...DEFAULT_SETTINGS, blanks: true });

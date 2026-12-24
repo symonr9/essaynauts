@@ -48,9 +48,20 @@ describe("NF-17 mending scanned text", () => {
     "Buy:\n- milk\n- bread\n1. one\n2. two",
     "Version 1.5 and 3.16, in 1990. The year 2020, page 12, John 3:16 and $4.50.",
     "He was 30. 40 people came. She left at 5.",
-    "I'd say his and hers. Id and ego. The 1s and 0s.".replace("The 1s and 0s.", ""),
+    "I'd say his and hers. Id and ego. The 1s and 0s.",
   ])("leaves %j alone", (text) => {
     expect(clean(text)).toEqual({ result: text, repairs: [] });
+  });
+
+  it("leaves abbreviations and the first letters of words alone", () => {
+    for (const text of ["See p.12, pp.3 and fig.3 here.", "Rom.8 and vol.2, no.7, Jan.5 and A.1 too."]) {
+      expect(clean(text)).toEqual({ result: text, repairs: [] });
+    }
+  });
+
+  it("leaves a word cut at the end of a line alone when its repair is refused", () => {
+    const text = "A com-\nmunity here.";
+    expect(clean(text, ["lines"], "com- ⏎ munity")).toMatchObject({ result: text, repairs: [{}] });
   });
 
   it("does only what was picked, and keeps what was refused", () => {
@@ -73,6 +84,7 @@ describe("NF-17 mending scanned text", () => {
       Array.from({ length: 20_000 }, (_, n) => `ab-${n.toString(26).replace(/\d/g, "x")}q`).join(" "),
     ],
     ["many short lines", "a\n".repeat(150_000)],
+    ["a first line of spaces", `${" ".repeat(250_000)}a\n${"a\n".repeat(100_000)}`],
     ["many marks", '."'.repeat(150_000)],
   ])("stays fast with %s", (_name, text) => {
     const start = performance.now();

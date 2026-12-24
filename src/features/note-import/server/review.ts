@@ -13,7 +13,7 @@ import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import type { WorkRef } from "../shared/fields";
 import { cleanUp, type Repair, repairKey } from "../shared/clean-up";
-import { DEFAULT_SETTINGS, type ReadSettings, settingsOf } from "../shared/read";
+import { DEFAULT_SETTINGS, type ReadSettings, settingsKey, settingsOf } from "../shared/read";
 import {
   type AddedNote,
   type answerInput,
@@ -43,6 +43,7 @@ import {
 import { MAX_ALSO, MAX_NOTE_TAGS } from "../shared/fields";
 import { composeWords, join, unusedIn } from "./compose";
 import {
+  type Earlier,
   Marks,
   type NewRow,
   openFile,
@@ -441,6 +442,21 @@ export function lastSettings(app: App, db: Db, digests: string[]): ReadSettings 
   return settingsOf(files.find(({ digest }) => wanted.has(digest)) ?? files[0] ?? DEFAULT_SETTINGS);
 }
 
+/** What tells that a file was imported before and is read another way now. */
+function earlierOf(app: App, db: Db, settings: ReadSettings): Earlier {
+  const ways = new Map<string, ReadSettings>();
+  const digests = new Set<string>();
+  for (const file of appliedFiles(app, db).all()) {
+    const way = settingsOf(file);
+    if (settingsKey(way) === settingsKey(settings)) continue;
+    if (ways.size < MAX_WAYS) ways.set(settingsKey(way), way);
+    if (file.state === "applied" && !file.unfinished) digests.add(file.digest);
+  }
+  return { digests, ways: [...ways.values()] };
+}
+/** Each one reads a file once more. Few readers use more than two. */
+const MAX_WAYS = 3;
+
 /** Read files and keep them for review. Nothing becomes a Note yet. */
 export async function startImport(app: App, sources: SourceFile[], replace: boolean): Promise<Review> {
   const files = sources.map(openFile);
@@ -463,7 +479,13 @@ export async function startImport(app: App, sources: SourceFile[], replace: bool
       tx,
       files.map(({ digest }) => digest),
     );
-    const { rows, results } = readAll(files, settings, new Marks(app, tx), works.idOf);
+    const { rows, results } = readAll(
+      files,
+      settings,
+      new Marks(app, tx),
+      works.idOf,
+      earlierOf(app, tx, settings),
+    );
     const batch: Batch = {
       id,
       ownerId: app.ownerId,
@@ -622,8 +644,8 @@ export async function changeRows(app: App, id: string, input: z.output<typeof ch
     } else if (change.set === "join") {
       joinNotes(tx, batch, rows, add, refused);
     } else if (change.set === "clean") {
-      const skip = new Set(change.skip);
-      cleanRows(rows, change.rules, (repair) => !skip.has(repairKey(repair)), add);
+      const only = new Set(change.only);
+      cleanRows(rows, change.rules, (repair) => only.has(repairKey(repair)), add);
       if (!changed.length) throw new AppError("nothing_to_clean", 409, "There is nothing to clean up.");
     } else {
       const partsOf = change.set === "reset" ? joinedTo(tx, batch, rows) : [];
@@ -806,14 +828,16 @@ function joinNotes(
       ? "Only Notes of one kind without an address can be joined."
       : parts.some(({ mine }) => mine.work !== draft.work)
         ? "The Notes next to it are from another work."
-        : new Set([draft, ...parts.map(({ mine }) => mine)].map(({ speaker }) => speaker).filter(Boolean))
-              .size > 1
-          ? "The Notes next to it are the words of someone else."
-          : parts.some(({ row }) => holding.has(row.position))
-            ? "Other text was joined to it. Start over with it first."
-            : size + parts.length * 2 > MAX_WORDS
-              ? "The text would be too long for one Note."
-              : null;
+        : parts.some(({ mine }) => mine.speaker !== draft.speaker)
+          ? "The Notes next to it do not name the same speaker."
+          : new Set([draft, ...parts.map(({ mine }) => mine)].map(({ date }) => date).filter(Boolean)).size >
+              1
+            ? "The Notes next to it have another date."
+            : parts.some(({ row }) => holding.has(row.position))
+              ? "Other text was joined to it. Start over with it first."
+              : size + parts.length * 2 > MAX_WORDS
+                ? "The text would be too long for one Note."
+                : null;
     const names = new Map(
       [draft, ...parts.map(({ mine }) => mine)].flatMap(({ tags }) =>
         tags.map((name) => [name.toLowerCase(), name] as const),
@@ -835,7 +859,7 @@ function joinNotes(
       ...draft,
       text,
       commentary: join(draft.commentary, ...parts.map(({ mine }) => mine.commentary)),
-      speaker: draft.speaker || (parts.find(({ mine }) => mine.speaker)?.mine.speaker ?? ""),
+      date: draft.date ?? parts.find(({ mine }) => mine.date)?.mine.date ?? null,
       tags: [...names.values()],
       also,
     });
@@ -1103,6 +1127,7 @@ export async function changeSettings(
       settings,
       new Marks(app, tx),
       list.idOf,
+      earlierOf(app, tx, settings),
     );
     for (const work of list.added) tx.insert(noteImportWork).values(work).run();
     const keyOf = (row: { file: number; line: number; exact: string }) =>
@@ -1228,6 +1253,7 @@ class Names {
 
 const REASONS = {
   changed: "It looks like a newer version of a Note you imported before.",
+  elsewhere: "It may be part of something you imported before.",
   twin: "Another Note in this import says the same.",
 } as const;
 
@@ -1312,6 +1338,7 @@ function viewRow(row: Row, file: string, group: string, names: Names, titles: Ma
     work: work && { id: work.id, label: work.label, state: work.state },
     also: draft.also.flatMap((id) => names.view(id)?.label ?? []),
     place: describePlace(draft.chapter, draft.page, work?.medium ?? "book"),
+    speaker: draft.speaker,
     tags: draft.tags,
     edited: row.edited,
     unused: unusedIn(draft),
@@ -1320,7 +1347,9 @@ function viewRow(row: Row, file: string, group: string, names: Names, titles: Ma
       (row.status === "choice"
         ? "Choose which work it means."
         : row.known && row.known !== "already"
-          ? REASONS[row.known]
+          ? row.known === "changed" && !row.earlierId
+            ? REASONS.elsewhere
+            : REASONS[row.known]
           : null),
     earlier:
       row.earlierId && titles.has(row.earlierId)

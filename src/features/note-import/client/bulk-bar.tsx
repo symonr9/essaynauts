@@ -219,8 +219,8 @@ export function BulkBar({
             review={actions.review}
             rows={[...selected]}
             onClose={() => setOpen(null)}
-            onClean={(rules, skip) =>
-              void change({ set: "clean", rules, skip }, (notes) => `The text of ${notes} was cleaned up.`)
+            onClean={(rules, only) =>
+              void change({ set: "clean", rules, only }, (notes) => `The text of ${notes} was cleaned up.`)
             }
           />
         )}

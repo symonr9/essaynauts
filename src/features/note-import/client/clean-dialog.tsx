@@ -9,7 +9,7 @@ import { type CleanPreview, countNotes, type Review } from "../shared/review";
 interface CleanFormProps {
   review: Review;
   rows: number[];
-  onClean: (rules: CleanRule[], skip: string[]) => void;
+  onClean: (rules: CleanRule[], only: string[]) => void;
   onClose: () => void;
 }
 
@@ -50,17 +50,13 @@ export function CleanForm({ review, rows, onClean, onClose }: CleanFormProps) {
   };
   const chosen = preview?.repairs.filter((repair) => !skip.has(repairKey(repair))) ?? [];
   const count = chosen.reduce((total, repair) => total + repair.count, 0);
-  const isAll = count > 0 && (preview?.more ?? 0) > 0;
   return (
     <form
       className="stack import-clean"
       onSubmit={(event) => {
         event.preventDefault();
         if (busy || !count) return;
-        onClean(
-          rules,
-          [...skip].filter((key) => preview!.repairs.some((one) => repairKey(one) === key)),
-        );
+        onClean(rules, chosen.map(repairKey));
         onClose();
       }}
     >
@@ -93,7 +89,7 @@ export function CleanForm({ review, rows, onClean, onClose }: CleanFormProps) {
           ? "Looking…"
           : preview &&
             (preview.repairs.length
-              ? `${count.toLocaleString("en")}${isAll ? "+" : ""} ${count === 1 && !isAll ? "repair" : "repairs"}`
+              ? `${count.toLocaleString("en")} ${count === 1 ? "repair" : "repairs"}`
               : "Nothing to mend.")}
       </p>
       {preview && preview.repairs.length > 0 && (
@@ -128,8 +124,8 @@ export function CleanForm({ review, rows, onClean, onClose }: CleanFormProps) {
           </ul>
           {preview.more > 0 && (
             <p className="small quiet">
-              {preview.more.toLocaleString("en")} more kinds of repair are made too. Choose fewer Notes to see
-              them all.
+              {preview.more.toLocaleString("en")} more kinds of repair are left for later. Clean up again to
+              see them.
             </p>
           )}
         </fieldset>

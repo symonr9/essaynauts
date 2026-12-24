@@ -97,7 +97,11 @@ export const changeInput = z.strictObject({
     z.strictObject({ set: z.literal("out"), to: z.boolean() }),
     z.strictObject({ set: z.literal("comment") }),
     z.strictObject({ set: z.literal("join") }),
-    z.strictObject({ set: z.literal("clean"), rules, skip: z.array(z.string().max(200)).max(MAX_REPAIRS) }),
+    z.strictObject({
+      set: z.literal("clean"),
+      rules /** The repairs that the reader saw and kept. No other is made. */,
+      only: z.array(z.string().max(200)).max(MAX_REPAIRS),
+    }),
     z.strictObject({ set: z.literal("reset") }),
   ]),
 });
@@ -217,6 +221,7 @@ export interface RowView {
   also: string[];
   work: { id: string; label: string; state: "matched" | "title" | "new" | "ask" } | null;
   place: string;
+  speaker: string;
   tags: string[];
   edited: boolean;
   /** Why it needs a choice, or why it starts left out. */

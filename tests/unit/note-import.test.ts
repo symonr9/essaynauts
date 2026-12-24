@@ -1041,6 +1041,45 @@ describe("NF-16 notes with blank lines between passages", () => {
     expect((await notes()).map(({ text }: { text: string }) => text)).toHaveLength(3);
   });
 
+  it("joins only what one person said on one day", async () => {
+    const { run } = await setup();
+    await run.start(
+      ["a.txt", 'First passage.\n\n"So is the shore."\n-Cy Tester'],
+      ["b.md", "# A\ntype: anecdote\ndate: 2020-01-01\nOne\n# B\ntype: anecdote\ndate: 2021-01-01\nTwo"],
+      ["c.md", "# A\ntype: anecdote\nOne\n# B\ntype: anecdote\ndate: 2021-01-01\nThree"],
+    );
+    await run.settings({ ...PASSAGES, titled: false });
+    const { rows } = await run.rows();
+    expect(rows[1]).toMatchObject({ speaker: "Cy Tester" });
+    expect((await run.tryChange([0, 1], { set: "join" })).body.error.message).toContain("speaker");
+    expect((await run.tryChange([2, 3], { set: "join" })).body.error.message).toContain("date");
+    await run.change([4, 5], { set: "join" });
+    expect((await run.rows()).rows).toHaveLength(5);
+  });
+
+  it("leaves out what is here already but was read another way", async () => {
+    const { run } = await setup();
+    const thought = `${long(1)}\n\n${long(2)}`;
+    await run.start(["a.md", `${thought}\n\n# Kept\n${long(5)}`]);
+    await run.apply();
+    await run.start(["b.txt", `${long(3)}\n\n${long(4)}`]);
+    await run.settings({ ...PASSAGES, titled: false });
+    await run.apply();
+    // The first file as it was, and changed, next to one that was read the new way.
+    for (const more of ["", "\n\n# New\nA new thought."]) {
+      await run.start(
+        ["a.md", `${thought}\n\n# Kept\n${long(5)}${more}`],
+        ["c.txt", `${long(6)}\n\n${long(7)}`],
+      );
+      await run.settings({ ...PASSAGES, titled: false });
+      expect(run.review.counts).toMatchObject({ ready: 2 });
+      expect((await run.rows("out")).rows[0]).toMatchObject({
+        reason: "It may be part of something you imported before.",
+      });
+      await run.end();
+    }
+  });
+
   it("goes on with a sentence that a blank line cut", async () => {
     const { run } = await setup();
     await run.start(["a.txt", "We tuck the phones,\n\nby hand, away."]);
@@ -1063,14 +1102,18 @@ describe("NF-16 notes with blank lines between passages", () => {
       more: 0,
     });
     expect((await run.rows()).rows[0].text).toContain("24");
-    await run.change([0, 1], { set: "clean", rules, skip: ["I's→It's"] });
+    await run.change([0, 1], {
+      set: "clean",
+      rules,
+      only: ["it.”24→it.”"],
+    });
     expect((await run.rows()).rows).toMatchObject([
       { text: "A\n\nSo “be it.” I's late.", edited: true },
       { edited: false },
     ]);
-    expect((await run.tryChange([1], { set: "clean", rules, skip: [] })).body.error.code).toBe(
-      "nothing_to_clean",
-    );
+    expect(
+      (await run.tryChange([1], { set: "clean", rules, only: ["never shown→at all"] })).body.error.code,
+    ).toBe("nothing_to_clean");
     await run.undo();
     expect((await run.rows()).rows[0].text).toContain("24");
   });

@@ -98,6 +98,9 @@ export function decodeText(bytes: Uint8Array): string {
 const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/;
 /** `#1 Rest` and `#2 Work` lack the space that Markdown wants. */
 const NUMBERED = /^ {0,3}(#{1,6})(\d{1,3}\b.*)$/;
+/** The marks and the words of a heading. */
+const headingOf = (line: string, { blanks }: ReadSettings) =>
+  HEADING.exec(line) ?? (blanks ? NUMBERED.exec(line) : null);
 const QUOTE = /^ {0,3}>/;
 const CODE = /^ {0,3}(`{3,}|~{3,})/;
 /** Three marks open a block. With more of them later in the line it is code inside a sentence. */
@@ -187,8 +190,10 @@ export function readFile(
   /** Authors of nothing. They say too little to find a work. */
   const lonely = new Set<string>();
   let section: Section = { heading: "", line: 0, blocks: [], isNote: false };
-  /** The headings without a field that this part stands under, outermost first. */
+  /** The headings that this part stands under, outermost first. One without words names a work, where places start anew. */
   const path: { level: number; words: string }[] = [];
+  /** Chapters that a heading such as “Chapter 3” gave. They hold for what stands under that heading. */
+  const chapters = new Set<string>();
   /** Headings that some Note has as its place, so nothing about them is lost. */
   const named = new Set<string>();
 
@@ -222,6 +227,7 @@ export function readFile(
     while (isBlank(lines[start])) start++;
     return readFenced(lines, start, true);
   };
+  /** The part ends above the line that is read now. */
   const endSection = (isLast = false) => {
     const { blocks, isNote } = section;
     let { heading } = section;
@@ -234,8 +240,7 @@ export function readFile(
     }
     if (makesNote) {
       const whole = { ...section, heading };
-      const parts = settings.blanks && section.heading ? inPlace(section, path) : null;
-      if (parts) for (const { words } of path) named.add(words);
+      const parts = settings.blanks ? inPlace(section, path, chapters, named) : null;
       const made = parts
         ? notesOf({ ...whole, heading: "", blocks: parts }, pending, lines).map((note) => ({
             ...note,
@@ -243,7 +248,7 @@ export function readFile(
           }))
         : blocks.length
           ? notesOf(whole, pending, lines)
-          : [leftover(whole, pending, context, lines)];
+          : [leftover(whole, pending, context, lines, at)];
       for (const note of made) reading.notes.push(note);
       if (reading.notes.length > most) throw new FileProblem("many");
       for (const { context: from, isQuote } of blocks) {
@@ -275,10 +280,16 @@ export function readFile(
     refuseEssay(top.entries);
     takeForSection(top.entries);
     at = top.next;
-  } else if (isTitle(lines[at]!) && !(HEADING.test(lines[at]!) && settings.headings)) {
+  } else if (settings.headings && headingOf(lines[at]!, settings)) {
+    const title = !settings.titled || readUnder(at + 1) ? null : readTitle(lines, at, settings);
+    if (title) {
+      context = { ...context, work: { ...context.work, name: title.name, author: title.author } };
+      at = title.next;
+    }
+  } else if (isTitle(lines[at]!)) {
     // iPhone Notes starts with the title, so fields may follow it.
     const under = readUnder(at + 1);
-    const title = !under && settings.titled ? readTitle(lines, at) : null;
+    const title = !under && settings.titled ? readTitle(lines, at, settings) : null;
     if (title) {
       context = { ...context, work: { ...context.work, name: title.name, author: title.author } };
       at = title.next;
@@ -293,6 +304,8 @@ export function readFile(
   }
 
   let start: number | null = null;
+  /** Where the paragraph being read starts, and whether it opens with a quotation mark. */
+  let paragraph: { from: number; isSaid: boolean } | null = null;
   const endText = (to: number) => {
     if (start === null) return;
     let from = start;
@@ -307,6 +320,7 @@ export function readFile(
       addBlock({ isQuote, text, from, to: last, context, own: NOTHING });
     }
     start = null;
+    paragraph = null;
   };
   let code: string | null = null;
   /** After the first heading or words, `type: essay` is about one part and not the whole file. */
@@ -319,10 +333,7 @@ export function readFile(
       // Only the same mark, at least as long and with nothing after it, closes the block.
       if (mark?.startsWith(code) && !line.trim().slice(mark.length)) code = null;
     } else if (mark) code = mark;
-    const heading =
-      isPlain && settings.headings
-        ? (HEADING.exec(line) ?? (settings.blanks ? NUMBERED.exec(line) : null))
-        : null;
+    const heading = isPlain && settings.headings ? headingOf(line, settings) : null;
     if (heading) {
       endText(at - 1);
       endSection();
@@ -333,6 +344,10 @@ export function readFile(
       section = { heading: field ? "" : words, line: at, blocks: [], isNote: false };
       while (path.length && path.at(-1)!.level >= level) path.pop();
       if (!field && words) path.push({ level, words });
+      if (field?.id === "chapter") {
+        path.push({ level, words: field.values.join(", ") });
+        chapters.add(field.values.join(", "));
+      } else if (field?.id === "work") path.push({ level, words: "" });
       if (field) {
         section.isNote = takeForSection([field]);
         lastInOuter([field]);
@@ -378,13 +393,16 @@ export function readFile(
       }
       continue;
     }
-    if (settings.copied && isPlain && start !== null) {
-      const speaker = readCredit(lines, start, at);
+    if (settings.copied && isPlain && start !== null && paragraph?.isSaid) {
+      const { from } = paragraph;
+      const speaker = readCredit(line, lines[at - 1]!);
       if (speaker) {
-        const text = lines.slice(start, at).join("\n").trim();
+        // Only the paragraph right above the name is theirs.
+        endText(from - 1);
+        const text = lines.slice(from, at).join("\n").trim();
         const said = { ...context, speaker };
-        addBlock({ isQuote: context.kind === null, text, from: start, to: at, context: said, own: NOTHING });
-        start = null;
+        addBlock({ isQuote: context.kind === null, text, from, to: at, context: said, own: NOTHING });
+        paragraph = null;
         at++;
         continue;
       }
@@ -394,8 +412,12 @@ export function readFile(
       at++;
       continue;
     }
-    if (!isBlank(line)) isStarted = true;
-    start ??= at;
+    if (isBlank(line)) paragraph = null;
+    else {
+      isStarted = true;
+      start ??= at;
+      paragraph ??= { from: at, isSaid: isPlain && /^\s*["“]/.test(line) };
+    }
     at++;
   }
   endText(lines.length - 1);
@@ -411,40 +433,64 @@ export function readFile(
 }
 
 /** A title on the first line, and a name right below it. Null when more than that stands together, or nothing follows. */
-function readTitle(lines: string[], at: number): { name: string; author: string; next: number } | null {
+function readTitle(
+  lines: string[],
+  at: number,
+  settings: ReadSettings,
+): { name: string; author: string; next: number } | null {
+  const isHeading = (line: string) => headingOf(line, settings) !== null;
   const name = cleanHeading(lines[at]!.replace(/^ {0,3}#+/, ""));
   let next = at + 1;
   let author = "";
-  if (!isBlank(lines[next] ?? "") && !HEADING.test(lines[next]!)) {
+  // “# Chapter 1” is a place and “#1 Rest” is a part.
+  if (name.length > MAX_TITLE || (settings.blanks && NUMBERED.test(lines[at]!))) return null;
+  if (HEADING.test(lines[at]!) && readHeadingField(name)) return null;
+  if (!isBlank(lines[next] ?? "") && !isHeading(lines[next]!)) {
     if (!isTitle(lines[next]!)) return null;
     author = lines[next]!.trim().replace(/^by\s+/i, "");
     next++;
   }
-  if (!isBlank(lines[next] ?? "") && !HEADING.test(lines[next]!)) return null;
+  if (!isBlank(lines[next] ?? "") && !isHeading(lines[next]!)) return null;
   while (isBlank(lines[next])) next++;
   return name && next < lines.length ? { name, author, next } : null;
 }
 
-/** Who said the words above, when they start and end like something quoted. */
-function readCredit(lines: string[], start: number, at: number): string | null {
-  const name = CREDIT.exec(lines[at]!)?.[1]?.trim();
-  if (!name || name.length > MAX_NAME) return null;
-  let first = start;
-  while (first < at && isBlank(lines[first])) first++;
-  const isSaid = /^\s*["“]/.test(lines[first]!) && /["”]\s?\d{0,3}\s*$/.test(lines[at - 1]!);
-  return first < at && isSaid ? name : null;
+/** Who said the words above, when those end with a quotation mark. “—Then stay, he said.” is talk and no name. */
+function readCredit(line: string, above: string): string | null {
+  const name = CREDIT.exec(line)?.[1]?.trim();
+  if (!name || name.length > MAX_NAME || /\p{L}{3}[.!?]["”]?$/u.test(name)) return null;
+  return /["”]\s?\d{0,3}\s*$/.test(above) ? name : null;
 }
 
-/** Give each Note of a part its headings as its place. Null when they do not fit there. */
-function inPlace({ heading, blocks }: Section, path: { words: string }[]): Block[] | null {
+/**
+ * Give each Note of a part the headings above it as its place, and note in `named` which were used. The nearest one
+ * alone has to do when they are too long together. Null when even that does not fit, or there is none.
+ */
+function inPlace(
+  { heading, blocks }: Section,
+  path: { words: string }[],
+  chapters: ReadonlySet<string>,
+  named: Set<string>,
+): Block[] | null {
+  const words = path.slice(path.findLastIndex((one) => !one.words) + 1).map((one) => one.words);
+  if (!words.length || !blocks.length) return null;
   const placed: Block[] = [];
+  const used = new Set<string>();
   for (const block of blocks) {
-    const words = block.context.chapter ? [block.context.chapter, heading] : path.map((one) => one.words);
+    const { chapter } = block.context;
+    const own = chapter && !chapters.has(chapter) ? [chapter] : [];
     // Add up first, because joining a heading of many pages for each Note takes long.
-    if (words.reduce((total, one) => total + one.length + 2, -2) > MAX_NAME) return null;
-    placed.push({ ...block, context: { ...block.context, chapter: words.join(", ") } });
+    const parts = [[...own, ...words], heading ? [heading] : []].find(
+      (some) => some.reduce((total, one) => total + one.length + 2, -2) <= MAX_NAME,
+    );
+    if (!parts) return null;
+    for (const one of parts) used.add(one);
+    placed.push(
+      parts.length ? { ...block, context: { ...block.context, chapter: parts.join(", ") } } : block,
+    );
   }
-  return placed.length ? placed : null;
+  for (const one of used) named.add(one);
+  return placed;
 }
 
 /** Markdown often needs an empty line below a Quote. Across one, only what can belong to nothing else counts. */
@@ -512,10 +558,14 @@ function notesOf({ heading, blocks, line }: Section, pending: Pending, lines: st
 }
 
 /** A part with nothing but fields can still hold a Note: an address, or a comment. */
-function leftover({ heading, line }: Section, pending: Pending, context: Context, lines: string[]): ReadNote {
+function leftover(
+  { heading, line }: Section,
+  pending: Pending,
+  context: Context,
+  lines: string[],
+  end: number,
+): ReadNote {
   const isLink = pending.url !== null;
-  let to = line + 1;
-  while (to < lines.length && !HEADING.test(lines[to]!)) to++;
   return {
     ...detailsOf(context),
     kind: isLink ? "link" : (context.kind ?? "thought"),
@@ -524,7 +574,7 @@ function leftover({ heading, line }: Section, pending: Pending, context: Context
     url: pending.url,
     heading,
     line: line + 1,
-    original: lines.slice(line, to).join("\n").trim(),
+    original: lines.slice(line, end).join("\n").trim(),
   };
 }
 

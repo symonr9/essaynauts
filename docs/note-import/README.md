@@ -125,11 +125,11 @@ The maintainer scans book pages with a phone, pastes the text into a note and le
 
 | Setting | Effect |
 | --- | --- |
-| **The first line is a title** | The first line names the work, and a line right below it names who made it. This holds only when nothing else stands in that paragraph and the file has no fields. |
+| **The first line is a title** | The first line names the work, and a line right below it names who made it. The title can be a heading, but not a part such as “Chapter 1”. This holds only when nothing else stands in that paragraph and the file has no fields. |
 | **Each blank line starts a Note** | Each paragraph is a Note. A heading becomes the chapter of every Note below it, with the headings above it, as in “storms, Boats”. `#1 Rest` counts as a heading too. |
-| **The text is copied from the source** | Each Note is a Quote unless a `type` field says otherwise. A line such as `-Ada Example` below words in quotation marks names the speaker, and ends that Quote. |
+| **The text is copied from the source** | Each Note is a Quote unless a `type` field says otherwise. A line such as `-Ada Example` below words in quotation marks names the speaker of that paragraph. The list shows who is named. |
 
-A heading longer than 200 characters does not fit a chapter, so it stays in its first Note. If some Notes are longer than 1,500 characters and hold blank lines, the review page points to these settings.
+Headings that are longer than 200 characters together do not fit a chapter, so only the nearest one is used. If that alone is too long, it stays in its first Note. If some Notes are longer than 1,500 characters and hold blank lines, the review page points to these settings.
 
 ### Order of the rules
 
@@ -165,13 +165,13 @@ In stage 2, **Remember these choices** keeps field names, heading levels and bot
 
 ## Clean-up
 
-**Clean up scanned text** mends the selected Notes. Every rule starts off. The reader sees each kind of repair, can clear the wrong ones and can undo the change.
+**Clean up scanned text** mends the selected Notes. Every rule starts off. The reader sees each kind of repair, can clear the wrong ones and can undo the change. Only what was shown and kept is made. One pass shows 300 kinds, and the rest wait for another.
 
 | Rule | Repairs |
 | --- | --- |
 | Join lines | A line that goes on in small letters, or leads up to a quotation |
 | Split words | `com-munity`, when the word list on the device knows the whole word but not its parts. `self-awareness` and `co-worker` stay. |
-| Footnote numbers | Digits and marks after a closing quotation mark or the end of a sentence |
+| Footnote numbers | Digits and marks after a closing quotation mark or the end of a sentence. `p.12`, `fig.3` and `Rom.8` stay. |
 | Misread letters | A short fixed list, such as `I's` for `It's` |
 
 No model is used and nothing leaves the device. Other mistakes, such as `trom` for `from`, are not guessed at. The browser’s spelling check marks many of them in the editor. The file never changes, and a cleaned Note is still recognized when the file is imported again.
@@ -185,6 +185,7 @@ The app remembers a fingerprint of each imported Note, and how each file was rea
 | Same as before | **Already imported**, skipped, even if the reader has since edited or deleted the Note |
 | Changed | Starts in **Left out** and names the earlier Note |
 | New | Offered |
+| In a file that came in before and is read another way now | Starts in **Left out**, because the same words may be here already in other pieces |
 
 An import never edits or removes a Note.
 
