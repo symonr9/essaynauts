@@ -3,7 +3,8 @@
  *
  * `T|` title, `A|` author, `C|` chapter, `G|` tag from a heading, `I|` a heading that says nothing,
  * `1|` a line of Quote 1, `1t|` of Thought 1, `1j|` a line that goes on in the next one, `1c|` a comment on Quote 1,
- * `1s|` a line that only names who said it, `1r|` a repeated line inside it, `x|` a stray line, `-|` a divider.
+ * `1s|` a line that only names who said it,
+ * `T1|` a credit below Quote 1 with author and title, `1r|` a repeated line inside it, `x|` a stray line, `-|` a divider.
  */
 export interface EvalNote {
   id: string;
@@ -14,6 +15,8 @@ export interface EvalNote {
   speakers?: Record<number, string>;
   /** Tags that fit, for the Notes where that is checked. None means that the Note needs no tag. */
   topics?: Record<number, string[]>;
+  /** Passages that start or end in the middle of a sentence. */
+  cutOff?: number[];
   repairs?: [from: string, to: string][];
   known?: { works?: { title: string; author: string; medium: string }[]; tags?: string[] };
   /** Kept aside. Do not look at how a model does on these while changing the instructions. */
@@ -245,6 +248,7 @@ A|Ada Example
 -|__
  |
 2|only by staying through the winter that one learns what the summer was for. Whoever leaves in autumn takes home a postcard.`,
+    cutOff: [2],
     topics: { 2: ["patience", "perseverance", "endurance", "faithfulness", "commitment"] },
   },
   {
@@ -292,7 +296,30 @@ A|Ada Example
       ["thesea", "the sea"],
       ["ferget", "forget"],
     ],
-    topics: { 1: ["courage", "duty", "faithfulness", "heroism", "perseverance"], 2: ["perspective"] },
+    topics: {
+      1: ["courage", "duty", "faithfulness", "heroism", "perseverance"],
+      2: ["perspective", "sea", "boundaries", "limits", "nature"],
+    },
+  },
+  {
+    id: "parted-word",
+    group: "judgment",
+    text: `T|Salt Roads
+A|Bo Sample
+ |
+1j|The first rule of the road is to greet whoever comes the other way, for they have seen what you are walk-
+1|ing toward.`,
+    repairs: [["walk-", "walk"]],
+    topics: { 1: ["courtesy", "travel", "hospitality", "kindness", "community", "wisdom"] },
+  },
+  {
+    id: "credit-with-work",
+    group: "shape",
+    text: `1|"The sea forgives nothing and forgets everything."
+T1|- Ada Example, The Quiet Harbor
+ |
+2t|I wonder whether forgetting is the kinder of the two.`,
+    topics: { 2: ["forgiveness", "forgetting", "memory", "kindness"] },
   },
   {
     id: "repeated-line",

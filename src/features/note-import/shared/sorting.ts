@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cleanTag, MAX_TAG, tagKey } from "@/features/library/shared/library";
 import { MEDIA } from "@/features/library/shared/media";
+import { isSmall } from "./repairs";
 
 /** How the reader writes, and how much a model may suggest. */
 export const sortRules = z.strictObject({
@@ -86,8 +87,9 @@ export const headingWords = (text: string) =>
 const MOST_FAULTS = 20;
 
 /**
- * Everything that is wrong with a reply, in words a model can act on. Empty when it can be used. A reply that passes
- * can still be a bad reading, so the reader reviews it.
+ * Everything that is wrong with a reply, for the model to act on. Empty when it can be used. It names lines and repeats
+ * nothing from the reply, because words in the file could have shaped that. A reply that passes can still be a bad
+ * reading, so the reader reviews it.
  */
 export function faultsOf(
   lines: string[],
@@ -115,14 +117,19 @@ export function faultsOf(
   /** A line that names something can name it for many Notes. */
   const naming = new Set<number>();
   const names = ({ line: number, text }: { line: number; text: string }, what: string) => {
-    if (exists(number, what) && !at(number).includes(text))
-      say(`${what} “${text}” is not on line ${number}.`);
-    if (isDivider(text)) say(`${what} on line ${number} has no words.`);
+    if (exists(number, what) && !holds(at(number), text)) {
+      say(`${what} for line ${number} does not stand on that line.`);
+    }
+    if (isDivider(text) || /^#/.test(text)) say(`${what} for line ${number} is no name.`);
+    texts.set(number, [...(texts.get(number) ?? []), text]);
   };
+  /** The names used from each line. */
+  const texts = new Map<number, string[]>();
 
   const works = new Set<number>();
   for (const { title, author } of reply.works) {
     names(title, "The title");
+    if (works.has(title.line)) say(`Line ${title.line} is the title of two works.`);
     naming.add(title.line);
     works.add(title.line);
     if (!author) continue;
@@ -133,11 +140,23 @@ export function faultsOf(
   for (const { line: number, role } of reply.headings) {
     if (roles.has(number)) say(`Line ${number} is a heading twice.`);
     if (exists(number, "A heading")) naming.add(number);
-    if (headingWords(at(number)).length > 300) say(`Line ${number} is too long for a heading.`);
+    const { length } = headingWords(at(number));
+    if (length > 300) say(`Line ${number} is too long for a heading.`);
+    if (role === "tag" && rules.lowerHeading === "chapter") {
+      say(`Line ${number} has to be a chapter, because the reader wants no tags from headings.`);
+    }
+    if (role === "work" && !works.has(number)) say(`Line ${number} is a work heading and names no work.`);
+    if (role === "ignored") {
+      const isMarked = /^\s*#/.test(at(number));
+      const isShort = length <= (isMarked ? 120 : 60) && (isMarked || !/[.!?]["”’]?\s*$/.test(at(number)));
+      if (!isShort || !(isMarked || rules.leaveOut))
+        say(`Line ${number} says something, so it cannot be ignored.`);
+    }
     roles.set(number, role);
   }
 
   const dropped = new Set<number>();
+  const repeated: number[] = [];
   for (const { start, end, reason } of reply.leftOut) {
     if (isFull()) return faults;
     if (end < start || end > lines.length) {
@@ -150,15 +169,22 @@ export function faultsOf(
       dropped.add(number);
       const text = at(number).trim();
       if (reason === "divider" && !isDivider(text)) say(`Line ${number} has words, so it is no divider.`);
-      if (reason === "repeated" && !near(lines, number).some((other) => other.includes(text))) {
-        say(`Line ${number} is not repeated in the line above or below it.`);
-      }
+      if (reason === "repeated") repeated.push(number);
       if (reason === "unrelated" && !rules.leaveOut) {
         say(`Line ${number} has to stay, because the reader does not want lines left out.`);
       }
     }
   }
 
+  for (const number of repeated) {
+    const kept = [number - 1, number + 1].filter((other) => !dropped.has(other));
+    if (!kept.some((other) => at(other).includes(at(number).trim()))) {
+      say(`Line ${number} is not repeated in a line above or below it that stays.`);
+    }
+  }
+
+  /** Works and headings that some Note uses. */
+  const used = new Set<number>();
   const inside = new Map<number, number>();
   const tagNames = new Set(known.tags.map(tagKey));
   let last = 0;
@@ -182,18 +208,27 @@ export function faultsOf(
     }
     for (const number of note.comment) if (exists(number, "A comment")) take(number, `a comment on ${what}`);
     if (note.comment.length && note.kind !== "quote") say(`${what} is a thought, so it has no comment.`);
+    if (rules.label === "thought" && note.comment.some((number) => number < start)) {
+      say(`A line above ${what} has to be a thought and no comment, because the reader wants that.`);
+    }
     if (note.speaker) {
       if (note.kind !== "quote") say(`${what} is a thought, so it has no speaker.`);
       names(note.speaker, "The speaker");
+      if (PRONOUN.test(note.speaker.text)) say(`The speaker of ${what} is no name.`);
     }
     if (note.work !== null && !works.has(note.work)) say(`Line ${note.work} names no work for ${what}.`);
-    if (note.work !== null && note.work > start) say(`${what} is above its work.`);
+    // A credit below a Quote can name the work too.
+    if (note.work !== null && note.work > start && !(note.work > end && note.work <= end + 2)) {
+      say(`${what} is above its work.`);
+    }
+    if (note.work !== null) used.add(note.work);
     for (const [number, role] of [
       ...(note.chapter === null ? [] : [[note.chapter, "chapter"] as const]),
       ...note.headingTags.map((tag) => [tag, "tag"] as const),
     ]) {
       if (roles.get(number) !== role) say(`Line ${number} is not a heading with the role ${role}.`);
       if (number > start) say(`${what} is above its heading on line ${number}.`);
+      used.add(number);
     }
     const topics = note.topics.map(tagKey);
     if (topics.length > rules.topics) say(`${what} has more than ${rules.topics} topics.`);
@@ -202,14 +237,28 @@ export function faultsOf(
     }
     for (const topic of topics) {
       if (rules.knownTagsOnly && !tagNames.has(topic))
-        say(`The topic “${topic}” is not one of the known tags.`);
+        say(`${what} has a topic that is not one of the known tags.`);
       if (note.headingTags.some((number) => tagKey(headingWords(at(number))) === topic)) {
-        say(`The topic “${topic}” is a heading tag of ${what} already.`);
+        say(`${what} has a topic that is one of its heading tags already.`);
       }
     }
   }
   // A line such as “-Ada Example” only names the speaker. One inside a Note can do both.
   for (const { speaker } of reply.notes) if (speaker && !taken.has(speaker.line)) naming.add(speaker.line);
+  for (const { title } of reply.works) {
+    if (!used.has(title.line)) say(`Line ${title.line} names a work that no Note uses.`);
+  }
+  for (const [number, role] of roles) {
+    if ((role === "chapter" || role === "tag") && !used.has(number)) {
+      say(`Line ${number} is a heading that no Note uses. If it is right, give it the role ignored.`);
+    }
+  }
+  for (const [number, some] of texts) {
+    // The rest of the line has to be somewhere, unless it only says what the name is.
+    const role = roles.get(number);
+    if (taken.has(number) || role === "chapter" || role === "tag") continue;
+    if (!isOnlyNames(at(number), some)) say(`Line ${number} says more than the name used from it.`);
+  }
   for (const number of naming) {
     if (taken.has(number)) say(`Line ${number} names something, so it cannot be ${taken.get(number)}.`);
   }
@@ -220,7 +269,7 @@ export function faultsOf(
 
   for (const number of reply.joins) {
     const end = inside.get(number);
-    if (end === undefined || number >= end)
+    if (end === undefined || number >= end || isBlank(at(number + 1)))
       say(`Line ${number} cannot be joined to a next line of its Note.`);
   }
   if (reply.repairs.length && !rules.repairs) say("The reader does not want repairs.");
@@ -229,11 +278,13 @@ export function faultsOf(
     if (isFull()) return faults;
     const found = at(number).indexOf(from);
     if (found < 0 || at(number).indexOf(from, found + 1) >= 0) {
-      say(`“${from}” has to be on line ${number} exactly once.`);
+      say(`The words of a repair have to be on line ${number} exactly once.`);
       continue;
     }
     if (!inside.has(number)) say(`Line ${number} is in no Note, so it needs no repair.`);
-    if (!isSmall(from, to)) say(`Changing “${from}” to “${to}” on line ${number} is more than a repair.`);
+    if (!isSmall(from, to, at(number).slice(0, found))) {
+      say(`A change on line ${number} is more than a repair. Leave it out.`);
+    }
     const others = spots.get(number) ?? [];
     if (others.some(([start, end]) => found < end && start < found + from.length)) {
       say(`Two repairs on line ${number} touch the same words.`);
@@ -242,48 +293,27 @@ export function faultsOf(
   }
   return faults;
 }
-const near = (lines: string[], number: number) => [lines[number - 2] ?? "", lines[number] ?? ""];
 
-/**
- * Whether a change only mends how words were scanned. Words may be joined, parted or mended by a letter or two. None may
- * come or go, except a number that was printed as a footnote. This cannot see that “now” should not become “not”, so
- * the reader decides on each repair.
- */
-export function isSmall(from: string, to: string): boolean {
-  if (from === to) return false;
-  const wordsIn = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-  const after = wordsIn(to);
-  // A hyphen from the end of a line can stand in a word that has a wrong letter too.
-  const whole = wordsIn(from.replace(/(\p{L})-(?=\p{L})/gu, "$1"));
-  const before = whole.length === after.length ? whole : wordsIn(from);
-  if (before.join("") === after.join("")) return true;
-  const kept = before.filter(
-    (word, index) => !(/^\d{1,3}$/.test(word) && !after.includes(word) && index > 0),
-  );
-  const old = after.length === before.length ? before : kept;
-  if (old.length !== after.length) return false;
-  return old.every((word, index) => {
-    const next = after[index]!;
-    if (word === next) return true;
-    // A footnote number can stick to another number. A different number is another fact.
-    if (/^\d+$/.test(word) && /^\d+$/.test(next)) return word.startsWith(next);
-    // “I0” is a scanned “10”.
-    if (/^\d+$/.test(next)) return word.replace(/[il]/g, "1").replace(/o/g, "0") === next;
-    return distance(word, next) <= (word.length > 3 ? 2 : 1);
-  });
+/** Words that only say what a name on the line is. */
+const LABELS =
+  /^(?:a|an|the|and|by|from|of|book|movie|film|show|tv|series|game|article|title|author|director|directed|written|created|edited|p|pp|page|chapter|\d+)$/i;
+/** Whether a line says no more than the names on it, so that nothing is lost when only those are used. */
+function isOnlyNames(line: string, names: string[]): boolean {
+  let rest = headingWords(line);
+  for (const name of [...names].sort((a, b) => b.length - a.length)) rest = rest.replace(name, " ");
+  // A label can be in any language, such as “Libro:”.
+  rest = rest.trim().replace(/^[\p{L}]+(?: [\p{L}]+)?\s*:/u, "");
+  return (rest.match(/[\p{L}\p{N}]+/gu) ?? []).every((word) => LABELS.test(word));
 }
-/** How many letters differ. Both words are short. */
-function distance(one: string, other: string): number {
-  let row = Array.from({ length: other.length + 1 }, (_, index) => index);
-  for (let i = 1; i <= one.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= other.length; j++) {
-      next.push(Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (one[i - 1] === other[j - 1] ? 0 : 1)));
-    }
-    row = next;
+const PRONOUN = /^(?:i|he|she|it|we|you|they|him|her|them|me|us|someone)$/i;
+/** Whether the words stand there whole, and not inside a longer word. */
+const holds = (line: string, text: string) => {
+  for (let at = line.indexOf(text); at >= 0; at = line.indexOf(text, at + 1)) {
+    const [before, after] = [line.slice(0, at), line.slice(at + text.length)];
+    if (!/[\p{L}\p{N}]$/u.test(before) && !/^[\p{L}\p{N}]/u.test(after)) return true;
   }
-  return row[other.length]!;
-}
+  return false;
+};
 
 export interface Made {
   kind: "quote" | "thought";
@@ -333,7 +363,10 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
           continue;
         }
         const words = note.kind === "quote" ? read(number).replace(/^ {0,3}> ?/, "") : read(number);
-        text += (before === 0 ? "" : isJoined || joins.has(before) ? " " : "\n") + words.trim();
+        // A word that was parted at the end of a line goes on without a space.
+        const isParted = before > 0 && /\p{L}-\s*$/u.test(at(before));
+        const isOne = isJoined || joins.has(before);
+        text += (before === 0 ? "" : !isOne ? "\n" : isParted ? "" : " ") + words.trim();
         before = number;
         isJoined = false;
       }

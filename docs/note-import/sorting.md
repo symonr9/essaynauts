@@ -15,12 +15,14 @@ Lines in a file are data. A line that reads like an order to the model is sorted
 `faultsOf` refuses a reply unless all of these hold:
 
 - Each line with words has one use: a Note, a comment, a name, a heading or left out.
-- Each title, author and speaker stands on the line it points to.
-- Headings stand above the Notes that use them, and Notes are in the order of the file.
-- A repair matches its line once and only mends a few letters. No word may come or go, except a footnote number.
+- Each title, author and speaker stands on the line it points to, as whole words. The rest of a line used for a name is only a label such as “by”.
+- Each chapter, tag and work is used by a Note. A heading can be ignored only when it is short.
+- Headings stand above the Notes that use them, and Notes are in the order of the file. A work can also stand in a credit up to two lines below its Quote.
+- When a line is left out as repeated, its twin stays.
+- A repair matches its line once and only mends a few letters. No word may come or go, and no number, sign or currency may change. A footnote number may go when it follows punctuation.
 - The reply keeps to the reader’s rules, such as how many tags to suggest.
 
-The app sends a refused reply’s faults back once. After a second refused reply, nothing is used. A reply that passes can still be a bad reading. The checks cannot see that “now” should not become “not”, which is why each repair is shown and starts turned off.
+The app sends a refused reply’s faults back once. They name lines and repeat nothing from the reply, because words in the file could have shaped it. After a second refused reply, nothing is used. A reply that passes can still be a bad reading. The checks cannot see that “now” should not become “not”, or that a “?” should stay, which is why each repair is shown and starts turned off.
 
 ## Tags
 
@@ -46,7 +48,7 @@ All but the one for long Quotes are in `SortRules` and hold for every reply. Div
 
 Two suites do different jobs.
 
-**The checks** run with every change and use no model. [SORT-01 to SORT-05](../test-suites/02-library-and-imports.md#sorting-with-a-model) break good replies in many ways and expect each one to be refused. They also prove that every answer key is right and that every score falls when a reply gets worse.
+**The checks** run with every change and use no model. [SORT-01 to SORT-05](../test-suites/02-library-and-imports.md#sorting-with-a-model) break good replies in many ways and expect each one to be refused. They also prove that every answer key passes the checks, and that each measure falls for a reply that is worse in that way.
 
 **The scores** need a real model, so a person runs them before a new model or new instructions are used:
 
@@ -54,14 +56,14 @@ Two suites do different jobs.
 npm run eval:notes -- --profile development --runs 3
 ```
 
-This uses the provider and key in that profile’s Settings and sends only made-up notes from `tests/evals/notes.ts`. It can cost money. It prints one table with 15 measures, whether the runs agree, the tokens and the time.
+This uses the provider and key in that profile’s Settings and sends only made-up notes from `tests/evals/notes.ts`. It can cost money. It prints one table with 17 measures, whether the runs agree, the tokens and the time.
 
 | Measure | Bar |
 | --- | --- |
-| Files sorted without a fault, Thoughts not taken for a Quote, real lines not left out | 100% |
+| Files sorted without a fault, Thoughts not taken for a Quote, real lines that reached a Note | 100% |
 | Repairs that are right | 98% |
 | Notes cut in the right place, Quotes, works, chapters and speakers | 95% |
-| Comments, suggested tags that fit, stray lines, the same Notes in every run | 90% |
+| Comments, suggested tags that fit, stray lines, joined lines, cut-off passages, the same Notes in every run | 90% |
 | Passages that got a tag, no tag where none fits, scan mistakes found | 80% |
 
 The bars are proposals until a first run shows what models do. **No model has been scored yet.** Notes marked `aside` are left out unless `--aside` is given. Use them only for a final score, so the instructions are not fitted to them.

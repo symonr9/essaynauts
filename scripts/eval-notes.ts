@@ -6,9 +6,8 @@ import { readAnswers } from "../src/features/answers/server/settings";
 import { INSTRUCTIONS, sortWith } from "../src/features/note-import/server/sort";
 import type { Sorting } from "../src/features/note-import/shared/sorting";
 import { AppError } from "../src/server/errors";
-import type { App } from "../src/server/platform/app";
-import { networkFor } from "../src/server/platform/network";
-import { PROFILE_NAMES, type ProfileName, profileRoot } from "../src/server/platform/profile";
+import { PROFILE_NAMES, type ProfileName } from "../src/server/platform/profile";
+import { appFor } from "../tests/evals/app";
 import { type EvalNote, NOTES } from "../tests/evals/notes";
 import { add, emptyScore, keyOf, type Measure, MEASURES, score } from "../tests/evals/score";
 
@@ -34,8 +33,7 @@ async function main() {
   const notes = NOTES.filter((note) => (only ? only.includes(note.id) : values.aside || !note.aside));
   if (!notes.length) throw new Error("No note has that name.");
   // Reading the settings needs no library, so the app can stay open.
-  const env = name === "personal" ? { ...process.env, ESSAYNAUTS_INSTALLED: "1" } : process.env;
-  const app = { profile: profileRoot(name, env), network: networkFor(name, {}) } as unknown as App;
+  const app = appFor(name);
   const settings = readAnswers(app);
 
   const total = emptyScore();
@@ -71,10 +69,12 @@ async function main() {
     for (let run = 0; run < runs; run++) {
       const reply = await sortOnce(note);
       shapes.add(
-        JSON.stringify(reply?.notes.map(({ kind, start, end, speaker }) => [kind, start, end, speaker])),
+        reply
+          ? JSON.stringify(reply.notes.map(({ kind, start, end, speaker }) => [kind, start, end, speaker]))
+          : "nothing",
       );
     }
-    if (shapes.size === 1) same++;
+    if (shapes.size === 1 && !shapes.has("nothing")) same++;
   }
 
   const percent = (hit: number, of: number) => (of ? `${Math.floor((100 * hit) / of)}%` : "–");

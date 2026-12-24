@@ -34,7 +34,8 @@ export function keyOf(note: EvalNote): Key {
   };
   const key: Key = {
     input: {
-      file: `${note.id}.txt`,
+      // The real name would give the answer away.
+      file: "Notes.txt",
       known: { works: note.known?.works ?? [], tags: note.known?.tags ?? [] },
       rules: DEFAULT_RULES,
       lines: rows.map(({ text }) => text),
@@ -52,6 +53,13 @@ export function keyOf(note: EvalNote): Key {
   rows.forEach(({ code, text }, index) => {
     const line = index + 1;
     const [, number, sort = ""] = /^(\d+)([a-z]?)$/.exec(code) ?? [];
+    const credit = /^T(\d+)$/.exec(code)?.[1];
+    if (credit) {
+      const [author, title] = text.replace(/^- /, "").split(", ") as [string, string];
+      best.works.push({ title: { line, text: title }, author: { line, text: author }, medium: "book" });
+      made.get(Number(credit))!.work = line;
+      return;
+    }
     if (number) {
       if (sort === "c" || sort === "s") {
         beside.push({ note: Number(number), line, code: sort });
@@ -127,6 +135,7 @@ export function keyOf(note: EvalNote): Key {
     const own = beside.find((one) => one.note === Number(number) && one.code === "s")?.line;
     quote.speaker = { line: own ?? rows.findIndex(({ text }) => text.includes(name)) + 1, text: name };
   }
+  for (const number of note.cutOff ?? []) made.get(number)!.flags.push("cut_off");
   for (const [number, names] of Object.entries(note.topics ?? {})) {
     const { start } = made.get(Number(number))!;
     key.topics.set(start, new Set(names.map(tagKey)));
@@ -143,7 +152,7 @@ export const MEASURES = {
   cuts: { label: "Notes that start and end in the right place", bar: 0.95 },
   own: { label: "Thoughts not taken for a Quote", bar: 1 },
   kinds: { label: "Quotes seen as Quotes", bar: 0.95 },
-  works: { label: "Right work and author", bar: 0.95 },
+  works: { label: "Right work, author and medium", bar: 0.95 },
   places: { label: "Right chapter and heading tags", bar: 0.95 },
   comments: { label: "Right comment", bar: 0.9 },
   speakers: { label: "Right speaker, or flagged", bar: 0.95 },
@@ -151,9 +160,11 @@ export const MEASURES = {
   tagged: { label: "Passages with a clear subject that got a tag", bar: 0.8 },
   bare: { label: "No tag where none fits", bar: 0.8 },
   stray: { label: "Stray lines left out", bar: 0.9 },
-  whole: { label: "Real lines not left out", bar: 1 },
+  whole: { label: "Real lines that reached a Note", bar: 1 },
   mended: { label: "Scan mistakes found", bar: 0.8 },
   repairs: { label: "Repairs that are right", bar: 0.98 },
+  joins: { label: "Broken lines joined", bar: 0.9 },
+  cutOff: { label: "Cut-off passages flagged, and no others", bar: 0.9 },
 } as const;
 export type Measure = keyof typeof MEASURES;
 export type Score = Record<Measure, { hit: number; of: number }>;
@@ -172,16 +183,21 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
   const at = (line: number | null) => (line === null ? "" : headingWords(input.lines[line - 1]!));
   const workOf = (from: Sorting, line: number | null) => {
     const work = from.works.find(({ title }) => title.line === line);
-    return work && [work.title.text, work.author?.text ?? ""];
+    return work && [work.title.text, work.author?.text ?? "", work.medium];
   };
   for (const right of best.notes) {
     const found = reply?.notes.find((note) => note.start === right.start);
     count("cuts", found?.end === right.end);
     // A Note that is cut in another place still says what kind its lines are.
     const around = reply?.notes.filter((note) => note.start <= right.end && note.end >= right.start) ?? [];
-    if (right.kind === "thought")
-      count("own", around.length > 0 && around.every((note) => note.kind === "thought"));
-    else count("kinds", around.length > 0 && around.every((note) => note.kind === "quote"));
+    if (right.kind === "thought") {
+      // Another reading, such as a heading, is no false quotation.
+      if (reply)
+        count(
+          "own",
+          around.every((note) => note.kind === "thought"),
+        );
+    } else count("kinds", around.length > 0 && around.every((note) => note.kind === "quote"));
     count("works", found !== undefined && same(workOf(reply!, found.work), workOf(best, right.work)));
     count(
       "places",
@@ -192,11 +208,17 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
     if (right.comment.length || found?.comment.length) count("comments", same(found?.comment, right.comment));
     if (right.kind === "quote") {
       const isFlagged = found?.flags.includes("check_speaker") ?? false;
-      const isRight = found !== undefined && (found.speaker?.text ?? "") === (right.speaker?.text ?? "");
+      const author = best.works.find(({ title }) => title.line === right.work)?.author?.text;
+      // Naming the author as the speaker says nothing new, and nothing wrong.
+      const said = found?.speaker?.text === author ? "" : (found?.speaker?.text ?? "");
+      const isRight = found !== undefined && said === (right.speaker?.text ?? "");
       count(
         "speakers",
         unclear.has(right.start) ? isFlagged : isRight || (isFlagged && found?.speaker === null),
       );
+    }
+    if (right.flags.includes("cut_off") || found?.flags.includes("cut_off")) {
+      count("cutOff", right.flags.includes("cut_off") === found?.flags.includes("cut_off"));
     }
     const fitting = topics.get(right.start);
     if (!fitting) continue;
@@ -217,25 +239,35 @@ export function score({ input, best, unclear, topics }: Key, reply: Sorting | nu
   const real = best.notes.flatMap(({ start, end }) =>
     Array.from({ length: end - start + 1 }, (_, i) => start + i).filter((line) => !wanted.has(line)),
   );
-  for (const line of real) count("whole", reply !== null && !mine.has(line));
+  const placed = new Set(
+    reply?.notes.flatMap(({ start, end, comment, chapter, headingTags }) => [
+      ...Array.from({ length: end - start + 1 }, (_, i) => start + i).filter((line) => !mine.has(line)),
+      ...comment,
+      ...(chapter === null ? [] : [chapter]),
+      ...headingTags,
+    ]),
+  );
+  for (const line of real) count("whole", placed.has(line));
+  for (const line of best.joins) count("joins", reply?.joins.includes(line) ?? false);
   // Compare the mended lines, because the same repair can be written with more or fewer words around it.
   const mended = (from: Sorting, line: number) =>
     from.repairs
       .filter((repair) => repair.line === line)
       .reduce((text, { from: old, to }) => text.replace(old, () => to), input.lines[line - 1]!);
-  for (const repair of best.repairs)
-    count("mended", reply !== null && mended(reply, repair.line).includes(repair.to));
+  for (const repair of best.repairs) {
+    const text = reply ? mended(reply, repair.line) : "";
+    count("mended", text.includes(repair.to) && !text.includes(repair.from));
+  }
   for (const { line, from, to } of reply?.repairs ?? []) {
-    const alone = input.lines[line - 1]!.replace(from, () => to);
+    const old = input.lines[line - 1]!;
     const right = mended(best, line);
-    // Right when it brings the line nearer to the right one: every new word is in it.
-    const wordsIn = (text: string) => text.match(/\S+/g) ?? [];
-    const old = new Set(wordsIn(input.lines[line - 1]!));
-    const good = new Set(wordsIn(right));
+    // Right when it brings the line nearer to the right one.
     count(
       "repairs",
-      right !== input.lines[line - 1] &&
-        wordsIn(alone).every((word) => (old.has(word) ? true : good.has(word))),
+      differing(
+        old.replace(from, () => to),
+        right,
+      ) < differing(old, right),
     );
   }
   return result;
@@ -246,4 +278,18 @@ export function add(total: Score, more: Score) {
     total[name].hit += more[name].hit;
     total[name].of += more[name].of;
   }
+}
+
+/** How many words two lines differ by, in their order. */
+function differing(one: string, other: string): number {
+  const [a, b] = [one.match(/\S+/g) ?? [], other.match(/\S+/g) ?? []];
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next.push(Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    }
+    row = next;
+  }
+  return row[b.length]!;
 }

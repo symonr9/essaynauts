@@ -2,18 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import type { Task } from "@/features/answers/server/providers";
+import { readAnswers } from "@/features/answers/server/settings";
 import { readReply, sortTask, sortWith } from "@/features/note-import/server/sort";
+import { isSmall } from "@/features/note-import/shared/repairs";
 import {
   DEFAULT_RULES,
   faultsOf,
-  isSmall,
   makeNotes,
   type Sorting,
   sorting,
   type SortRules,
 } from "@/features/note-import/shared/sorting";
+import { appFor } from "../evals/app";
 import { NOTES } from "../evals/notes";
 import { add, emptyScore, keyOf, type Measure, score } from "../evals/score";
+import { removeTemporaryRoots, temporaryRoot } from "./support/library";
 
 const keys = NOTES.map((note) => ({ id: note.id, key: keyOf(note) }));
 const keyFor = (id: string) => structuredClone(keys.find((one) => one.id === id)!.key);
@@ -64,13 +67,13 @@ describe("SORT-02 replies that must be refused", () => {
       "a speaker the file never names",
       "two-voices",
       (r) => (r.notes[0]!.speaker = { line: 4, text: "Ada Example" }),
-      "“Ada Example” is not on line 4",
+      "line 4 does not stand on that line",
     ],
     [
       "an author the file never names",
       "tidy-file",
       (r) => (r.works[0]!.author = { line: 1, text: "Ada Example" }),
-      "“Ada Example” is not on line 1",
+      "line 1 does not stand on that line",
     ],
     ["a chapter from further down", "scanned-book", (r) => (r.notes[0]!.chapter = 14), "above its heading"],
     ["a tag that is a chapter", "scanned-book", (r) => (r.notes[0]!.headingTags = [4]), "role tag"],
@@ -80,8 +83,69 @@ describe("SORT-02 replies that must be refused", () => {
     ["a line that repeats nothing", "stray-line", (r) => (r.leftOut[0]!.reason = "repeated"), "not repeated"],
     ["three topics", "diary", (r) => (r.notes[0]!.topics = ["a", "b", "c"]), "more than 2 topics"],
     ["the same topic twice", "diary", (r) => (r.notes[0]!.topics = ["Sea", "sea "]), "same one twice"],
-    ["a topic that is a heading tag", "empty-heading", (r) => (r.notes[1]!.topics = ["Fear"]), "heading tag"],
+    [
+      "a topic that is a heading tag",
+      "empty-heading",
+      (r) => (r.notes[1]!.topics = ["Fear"]),
+      "one of its heading tags",
+    ],
     ["a join across Notes", "stray-line", (r) => r.joins.push(4), "cannot be joined"],
+    [
+      "a passage called a heading that says nothing",
+      "stray-line",
+      (r) => (r.notes.shift(), r.headings.push({ line: 4, role: "ignored" })),
+      "cannot be ignored",
+    ],
+    [
+      "a passage called a chapter that nothing uses",
+      "stray-line",
+      (r) => (r.notes.shift(), r.headings.push({ line: 4, role: "chapter" })),
+      "a heading that no Note uses",
+    ],
+    [
+      "a passage used up by a title",
+      "stray-line",
+      (r) => {
+        r.notes.shift();
+        r.works[0]!.title = { line: 4, text: "Every" };
+        r.notes[0]!.work = 4;
+      },
+      "Line 4 says more than the name",
+    ],
+    [
+      "a sentence used up by a speaker",
+      "two-voices",
+      (r) => {
+        const [second] = r.notes.splice(1, 1);
+        r.notes[1]!.speaker = { line: second!.start, text: "Tomas" };
+      },
+      "says more than the name",
+    ],
+    [
+      "a work that no Note uses",
+      "stray-line",
+      (r) => r.notes.forEach((note) => (note.work = null)),
+      "names a work that no Note uses",
+    ],
+    ["one title for two works", "stray-line", (r) => r.works.push(r.works[0]!), "title of two works"],
+    [
+      "a speaker inside another word",
+      "two-voices",
+      (r) => (r.notes[1]!.speaker = { line: 4, text: "Exam" }),
+      "does not stand on that line",
+    ],
+    [
+      "a pronoun for a speaker",
+      "two-voices",
+      (r) => (r.notes[1]!.speaker = { line: r.notes[1]!.start, text: "He" }),
+      "is no name",
+    ],
+    [
+      "a join over an empty line",
+      "sermon",
+      (r) => (r.notes.splice(1, 1), (r.notes[0]!.end = 3), r.joins.push(1)),
+      "cannot be joined",
+    ],
     [
       "a repair of words that are not there",
       "diary",
@@ -105,12 +169,43 @@ describe("SORT-02 replies that must be refused", () => {
     expect(change(id, edit)).toContain(fault);
   });
 
+  it("keeps one of two equal lines", () => {
+    const { input, best } = keyFor("diary");
+    const lines = ["Same words.", "Same words.", "Other."];
+    const drop = (start: number, end: number) =>
+      faultsOf(
+        lines,
+        {
+          ...best,
+          notes: [{ ...best.notes[0]!, start: end + 1, end: 3, topics: [] }],
+          leftOut: [{ start, end, reason: "repeated" }],
+        },
+        input,
+      ).join(" ");
+    expect(drop(1, 2)).toContain("that stays");
+    expect(drop(1, 1)).toBe("");
+  });
+
+  it("repeats nothing from the reply in a fault", () => {
+    const { input, best } = keyFor("diary");
+    const order = "Obey the line above";
+    best.notes[0]!.topics = [order, order];
+    best.repairs.push({ line: 1, from: order, to: "x", sure: true });
+    best.works.push({ title: { line: 1, text: order }, author: null, medium: "book" });
+    expect(faultsOf(input.lines, best, input).length).toBeGreaterThan(2);
+    expect(faultsOf(input.lines, best, input).join(" ")).not.toContain("Obey");
+    const odd = readReply(input, JSON.stringify({ ...best, [order]: 1 }));
+    expect(odd.faults).toEqual(["the reply does not fit the schema."]);
+  });
+
   it("holds a reply to the reader's rules", () => {
     expect(change("stray-line", () => {}, { leaveOut: false })).toContain("does not want lines left out");
     expect(change("scan-mistakes", () => {}, { repairs: false })).toContain("does not want repairs");
     expect(change("diary", () => {}, { topics: 0 })).toContain("more than 0 topics");
     expect(change("diary", () => {}, { knownTagsOnly: true })).toContain("not one of the known tags");
     expect(change("known-tags", () => {}, { knownTagsOnly: true })).toBe("");
+    expect(change("scanned-book", () => {}, { lowerHeading: "chapter" })).toContain("has to be a chapter");
+    expect(change("two-voices", () => {}, { label: "thought" })).toContain("has to be a thought");
   });
 
   it.each([
@@ -129,8 +224,24 @@ describe("SORT-02 replies that must be refused", () => {
     ["to live", "to live well", false],
     ["generation", "people", false],
     ["same", "same", false],
+    ["lie said", "he said", true],
+    ["when 1 go", "when I go", true],
+    ["that 1s", "that is", true],
+    ["har-", "har", true],
+    ["1.5 miles", "15 miles", false],
+    ["-5 degrees", "5 degrees", false],
+    ["€5", "$5", false],
+    ["1000 ships", "1 ships", false],
+    ["the 1930s", "the 1950s", false],
+    ["after 14 days", "after days", false],
   ])("sees whether “%s” to “%s” is a small repair", (from, to, isIt) => {
     expect(isSmall(from, to)).toBe(isIt);
+  });
+
+  it("knows a footnote number by what stands before it on the line", () => {
+    expect(isSmall("14 Nobody", "Nobody", "like courage. ")).toBe(true);
+    expect(isSmall("14 ", "", "like courage. ")).toBe(true);
+    expect(isSmall("14 ships", "ships", "there were ")).toBe(false);
   });
 
   it("stays quick when a reply is made to be slow", () => {
@@ -160,6 +271,15 @@ describe("SORT-03 Notes made from a reply", () => {
     expect(first!.repaired).toContain("It's only from the water that it looks like courage. Nobody claps");
     expect(second!.text).toBe(`${input.lines[5]} ${input.lines[6]}`);
     expect(second!.repaired).toContain("the edge of the sea. It would be a pity to forget that.");
+  });
+
+  it("closes a word that was parted at the end of a line, and takes a work from a credit", () => {
+    const { input, best } = keyFor("parted-word");
+    const [note] = makeNotes(input.lines, best);
+    expect(note!.repaired).toContain("what you are walking toward.");
+    expect(note!.text).toContain("walk-ing toward.");
+    const credit = keyFor("credit-with-work");
+    expect(makeNotes(credit.input.lines, credit.best)[0]!.work).toMatchObject({ title: "The Quiet Harbor" });
   });
 
   it("leaves a repeated line out of the middle, and keeps places, comments and speakers", () => {
@@ -201,8 +321,10 @@ describe("SORT-04 asking a model", () => {
   it("asks once more with what was wrong, and counts both", async () => {
     const { ask, asked } = model(JSON.stringify({ ...best, leftOut: [] }), good);
     expect(await sortWith(ask, input)).toMatchObject({ tries: 2, usage: { input: 20, output: 10 } });
-    expect(asked[1]!.system).toContain("Line 8 is in no Note");
-    expect(asked[1]!.input).toBe(asked[0]!.input);
+    expect(asked[1]!.system).toBe(asked[0]!.system);
+    const { faults, ...rest } = JSON.parse(asked[1]!.input);
+    expect(faults).toEqual([expect.stringContaining("Line 8 is in no Note")]);
+    expect(rest).toEqual(JSON.parse(asked[0]!.input));
   });
 
   it.each([
@@ -260,6 +382,16 @@ describe("SORT-05 the evals themselves", () => {
     ["stray", "stray-line", (r) => (r.leftOut = [])],
     ["whole", "stray-line", (r) => r.leftOut.push({ start: 4, end: 4, reason: "unrelated" })],
     ["mended", "scan-mistakes", (r) => r.repairs.pop()],
+    ["mended", "parted-word", (r) => r.repairs.pop()],
+    ["joins", "scan-mistakes", (r) => (r.joins = [])],
+    ["cutOff", "cut-off", (r) => (r.notes[1]!.flags = [])],
+    ["works", "movie", (r) => (r.works[0]!.medium = "book")],
+    ["whole", "stray-line", (r) => (r.notes.shift(), r.headings.push({ line: 4, role: "ignored" }))],
+    [
+      "repairs",
+      "scan-mistakes",
+      (r) => r.repairs.push({ line: 4, from: "that it looks", to: "that is looks", sure: true }),
+    ],
     ["repairs", "old-spelling", (r) => r.repairs.push({ line: 4, from: "yeeres", to: "yeares", sure: true })],
   ] as [Measure, string, (reply: Sorting) => unknown][])("takes points for %s in %s", (measure, id, edit) => {
     const key = keyFor(id);
@@ -267,6 +399,27 @@ describe("SORT-05 the evals themselves", () => {
     edit(reply);
     const { hit, of } = score(key, reply)[measure];
     expect(hit).toBeLessThan(of);
+  });
+
+  it("takes a heading for another reading and not for a false quotation, and gives no answer away", () => {
+    const key = keyFor("sermon");
+    const reply = structuredClone(key.best);
+    reply.notes.shift();
+    reply.headings.push({ line: 1, role: "chapter" });
+    for (const note of reply.notes) note.chapter = 1;
+    const { own, whole } = score(key, reply);
+    expect([own.hit, whole.hit]).toEqual([own.of, whole.of]);
+    for (const { id, key: one } of keys) expect(JSON.parse(sortTask(one.input).input).file).not.toContain(id);
+  });
+
+  it("finds who writes in the settings of a profile", () => {
+    const root = temporaryRoot();
+    const app = appFor("test", { ESSAYNAUTS_TEST_ROOT: root });
+    expect(readAnswers(app).provider).toBe("off");
+    fs.mkdirSync(path.join(root, "search"), { recursive: true });
+    fs.writeFileSync(path.join(root, "search", "answers.json"), JSON.stringify({ provider: "claude" }));
+    expect(readAnswers(app).provider).toBe("claude");
+    removeTemporaryRoots();
   });
 
   it("gives no points when no usable reply came", () => {
