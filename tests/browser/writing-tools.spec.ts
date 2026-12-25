@@ -385,30 +385,28 @@ test("FILE-01: the Image window never asks the web for a picture, and takes a pa
   const description = dialog.getByLabel("Description");
   await expect(description).toHaveValue("A far gate");
   await expect(description).toBeFocused();
-  const paste = (type: string) =>
-    description.evaluate(async (node, wanted) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 9;
-      canvas.getContext("2d")!.fillRect(0, 0, 9, 9);
-      const blob = await new Promise<Blob>((done) => canvas.toBlob((made) => done(made!), "image/png"));
-      const data = new DataTransfer();
-      data.items.add(new File([blob], "copied", { type: wanted }));
-      node.dispatchEvent(
-        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-      );
-    }, type);
-  await paste("image/gif");
+  /** Whether the page took the paste over. */
+  const paste = (type: string, words = "") =>
+    description.evaluate(
+      async (node, [wanted, text]) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 9;
+        canvas.getContext("2d")!.fillRect(0, 0, 9, 9);
+        const blob = await new Promise<Blob>((done) => canvas.toBlob((made) => done(made!), "image/png"));
+        const data = new DataTransfer();
+        data.items.add(new File([blob], "copied", { type: wanted }));
+        if (text) data.setData("text/plain", text);
+        const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+        // Firefox ignores clipboard data given to the constructor.
+        Object.defineProperty(event, "clipboardData", { value: data });
+        return !node.dispatchEvent(event);
+      },
+      [type, words] as const,
+    );
+  expect(await paste("image/gif")).toBe(true);
   await expect(dialog.getByRole("alert")).toHaveText("Choose a PNG, JPEG or WebP picture.");
   // Words that come with a picture of them stay words.
-  const isWords = await description.evaluate((node) => {
-    const data = new DataTransfer();
-    data.items.add(new File(["x"], "cells.png", { type: "image/png" }));
-    data.setData("text/plain", "A gate");
-    return node.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-    );
-  });
-  expect(isWords).toBe(true);
+  expect(await paste("image/png", "A gate")).toBe(false);
   await expect(dialog.getByRole("img")).toHaveCount(0);
   await paste("image/png");
   const shown = dialog.getByRole("img", { name: "The image you chose" });
