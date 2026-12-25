@@ -1,15 +1,27 @@
 # Import notes
 
-Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons.
+Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons, and [Decision 0074](decisions/0074-saved-reviews.md) those for saved reviews.
 
 ## What happens
 
 1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. [Bullets and headings](#lists-and-headings) of a formatted copy are kept. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game, article or talk works the same way.
-2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it.
-3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note and choose the work. **Change all** acts on every Note that is coming in, or on the ones left out when nothing is. **Put back** then brings back what the reader left out, before anything the app did. Holding Shift selects a range. A new work starts as not started, and a box beside it marks it as finished, which also counts for its [discoveries](decisions/0067-other-media.md). The box never starts ticked. The review stays in the open tab and is lost when the tab closes, after a warning.
-4. **Add.** All approved Notes and the works they need are saved together or not at all. **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
+2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it. The page names the model below the box and links to the settings for importing.
+3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note and choose the work. **Change all** acts on every Note that is coming in, or on the ones left out when nothing is. **Put back** then brings back what the reader left out, before anything the app did. Holding Shift selects a range. A new work starts as not started, and a box beside it marks it as finished, which also counts for its [discoveries](decisions/0067-other-media.md). The box never starts ticked.
+4. **Add.** All approved Notes and the works they need are saved together or not at all. The reader can add [a part first](#review-in-parts). **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
 
 A Note that is already in the library starts left out, with the reason. Notes in Trash do not count.
+
+## Review in parts
+
+A review is saved as soon as it is sorted, and each change a moment after it is made. **Finish later** goes back to Import notes, where **Review in progress** lists every review that is not done. A long import is one row in that list. Up to 50 short pastes can wait.
+
+- **Put in** and **Leave out** record a decision about one Note. **Show** then lists all Notes or only those not reviewed, put in or left out.
+- **Add the 12 put in** adds those and keeps the others in the review. **Add all** also takes the ones not reviewed. Without any decision, **Add** takes everything that is not left out.
+- **Tag all** or **Tag selected** adds tags to many Notes and takes others off. **Change all** does the rest. Under a filter, both reach only what is shown.
+- Nothing can be changed from the press on **Add** until the answer. If the answer is lost, opening the review again shows what is really left.
+- When a review opens again, the app looks up its works and words once more. A Note that the library got meanwhile is left out, unless the reader had put it in.
+- **Back to the text** deletes the review and returns the paste to the box. It is there until a Note was added or while other text waits in the box.
+- Only the tab that opened a review last can change it. An older one says so and can open it again. Changes it could not save are dropped, and it says that too.
 
 ## A book chosen first
 
@@ -96,7 +108,9 @@ Pasted notes are the only new thing that reaches a provider. They use the existi
 | Tampering | The reader’s own text in Settings, such as one copied from elsewhere, tells the model to break a rule | It is one value of up to 500 characters in the data, apart from the app’s instructions. The checks do not read it, so an invented word or name, a missing line or a tag against the settings is refused. A line taken out of the middle of a Note is named in the review. It can still make the model sort badly, such as a wrong kind or tag, which the review shows before anything is saved | NF-05 |
 | Tampering | A formatted copy hides a script, a picture or other words than the reader sees | It is parsed in a document that runs and loads nothing. Only text is taken, and its letters have to match the plain copy | NF-10 |
 | Tampering | A line in one source changes how another is sorted, or a name is made up | No Note may use a line of another source. A suggested name has to stand in the first lines. A hostile line could still give its neighbors a wrong kind or tag, which only the review can catch | SRC-02, SRC-03 |
-| Information disclosure | Pasted words stay behind after an import | They leave the library file and its log when a source is added or dropped, or the import ends. The names of added sources stay until **Finish**. A backup made meanwhile keeps what it holds | SRC-03, SRC-04 |
+| Information disclosure | Pasted words stay behind after an import | They leave the library file and its log when a source or review is added in full or deleted, or the import ends. After a part is added, only the Notes that are left stay there. The names of added sources stay until **Finish**. A backup made meanwhile keeps what it holds | SRC-03, SRC-04 |
+| Tampering | Two tabs take back each other's changes, or an old tab adds what the other left out | A review belongs to the tab that opened it last. Saving and adding check that | NF-12 |
+| Denial of service | Reviews pile up or one grows without end | At most 50 short pastes, 2,000 Notes in a review and 4 MB in a save | NF-12 |
 | Denial of service | A long import runs without end or spends more than the reader wants | One run at a time, at most three requests, two tries for each part and one wait at a limit that does not lift. It ends with the page or **Stop** | SRC-03, SRC-06 |
 | Repudiation | Nobody can tell that notes were sent or added | Audit rows record each request, how it ended and how many Notes came in | NF-02, NF-03 |
 | Information disclosure | More than the pasted text is sent, or text reaches a log | Only fitting works and the names of tags go along. Audit rows hold counts | NF-02 |
@@ -110,4 +124,4 @@ A tag name can be private, and up to 200 of them go to the provider when notes a
 - **No real model has been scored.** [The roadmap](roadmap.md#bringing-in-existing-notes) has the eval suite.
 - The paste was tried with made-up copies in the shape of Google Docs and web pages, not with a real one from Google Docs or iCloud.
 - The rounds should keep a browser from giving up on a long run. Only Chromium was tried. One part can still take two replies of up to ten minutes each. Naming the sources is a single request, which can also take long with a model on this computer.
-- A review ends with its tab. For one of many sources, only the changes made to it are lost.
+- A change made less than a second before a tab closes can be lost, after a warning. Saving a review of many hundred Notes was not timed.

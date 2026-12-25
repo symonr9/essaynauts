@@ -73,19 +73,30 @@ export function MeaningSetup() {
         </div>
       )}
       {model.state === "ready" && (
-        <div className="row">
-          {waiting > 0 ? (
-            <label className="small progress-label">
-              Reading {read.toLocaleString()} of {passages.toLocaleString()} passages
-              <progress max={passages} value={read} />
-            </label>
-          ) : (
-            <p className="small">
-              On. {passages.toLocaleString()} {passages === 1 ? "passage" : "passages"} read.
-            </p>
-          )}
-          <Button onClick={() => setRemoving(true)}>Remove the model</Button>
-        </div>
+        <>
+          <div className="row">
+            {waiting > 0 ? (
+              <label className="small progress-label">
+                Getting your library ready: {read.toLocaleString()} of {passages.toLocaleString()} passages
+                done
+                <progress max={passages} value={read} aria-describedby="passages-meaning" />
+              </label>
+            ) : (
+              <p className="small">
+                {passages > 0
+                  ? `Ready. Search can find ${passages.toLocaleString()} ${passages === 1 ? "passage" : "passages"} by meaning.`
+                  : "Ready. What you add to your library is included by itself."}
+              </p>
+            )}
+            <Button onClick={() => setRemoving(true)}>Remove the model</Button>
+          </div>
+          <p id="passages-meaning" className="small quiet">
+            A passage is a short piece of your library, such as one Note or a few paragraphs of an essay. The
+            search model goes through each one once, so that Search can find it by meaning.
+            {waiting > 0 &&
+              " This happens by itself while Essaynauts is open. You can keep working, and Search still finds the others by their words."}
+          </p>
+        </>
       )}
       {failure && <Message tone="bad">{failure}</Message>}
       <Confirm

@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
-import { type AnswerSettings, canAnswer, providerLabel } from "@/features/answers/shared/answers";
+import { type AnswerSettings, canAnswer, modelLabel, providerLabel } from "@/features/answers/shared/answers";
 import { PageHeader } from "@/features/help/client/page-header";
 import { AddBook } from "@/features/library/client/add-book";
 import { BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { wordsFor } from "@/features/library/shared/media";
-import { api, ApiError, messageOf } from "@/ui/api";
+import { api, messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { forgetDraft, useDraft } from "@/ui/use-draft";
@@ -29,72 +30,101 @@ import {
 } from "../shared/sources";
 import { EditSources, lineCount, nameOf } from "./edit-sources";
 import { markedText } from "./pasted";
-import { ReviewNotes } from "./review-notes";
+import { InProgress } from "./in-progress";
+import { forgetReview, openReview, type Review, SavedReview } from "./saved-review";
 import { SourceRun } from "./source-run";
 
 interface Work {
   text: string;
   /** What the notes are from, when the reader says so before they are sorted. */
   book: PickedBook | null;
-  proposal: Proposal | null;
   /** What the paste was divided into, when it is from several sources. */
   sources: PastedSource[] | null;
   /** Whether the reader changed that list. */
   isEdited: boolean;
-  /** The saved source that the proposal is for. */
-  open: string | null;
-  /** What was sent to be added, until the server says what became of it. */
-  sent: AddInput | null;
 }
-const EMPTY: Work = {
-  text: "",
-  book: null,
-  proposal: null,
-  sources: null,
-  isEdited: false,
-  open: null,
-  sent: null,
-};
+const EMPTY: Work = { text: "", book: null, sources: null, isEdited: false };
 interface Added {
   ids: string[];
   /** The name of the source, or null for a paste of its own. */
   from: string | null;
+  /** A paste of its own is reviewed to its end. */
+  isDone: boolean;
+  /** The book that was chosen for the paste. */
+  book: PickedBook | null;
 }
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 
-/** Paste notes, check what they became, and add them. The review stays in this tab until it is added or dropped. */
+const HOME = "/notes/import";
+const SOURCES = `${HOME}?view=sources`;
+const reviewUrl = (id: string) => `${HOME}?review=${id}`;
+
+/** Paste notes, check what they became, and add them. A review is saved, so it can wait under Review in progress. */
 export function NoteImportPage() {
   const draft = useDraft<Work>("note-import", EMPTY);
-  const { text, book, proposal, sources, open, sent } = draft.value;
-  const { data: settings } = useResource<AnswerSettings>("/answers");
+  const { text, book, sources } = draft.value;
+  const answers = useResource<AnswerSettings>("/answers");
+  const settings = answers.data;
   const saved = useResource<SavedSources>("/note-import/sources");
   const run = useRun(saved);
+  // The address says what is open, so Back and a reload lead to the same place.
+  const search = useSearchParams().toString();
+  /** Where this page is going. The router says so a moment later, and what is on the page must fit until then. */
+  const [target, setTarget] = useState<string | null>(null);
+  if (target === search) setTarget(null);
+  const address = new URLSearchParams(target ?? search);
+  const wanted = address.get("review");
+  const isList = address.get("view") === "sources";
+  const [review, setReview] = useState<Review | null>(null);
+  // Reading it again on return shows what was saved or added since.
+  if (review && review.id !== wanted) setReview(null);
   const [namesProblem, setNamesProblem] = useState<string | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [openProblem, setOpenProblem] = useState<string | null>(null);
   const kept = saved.data?.sources ?? [];
   const [added, setAdded] = useState<Added | null>(null);
-  const last = useRef<PickedBook | null>(null);
+  /** The review of the last paste, and the book that was chosen for it. */
+  const last = useRef<{ id: string; book: PickedBook | null } | null>(null);
+  const bookFor = (id: string) => (last.current?.id === id ? last.current.book : null);
   /** The reader said that the text is from one work. */
   const isOne = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const at = kept.findIndex(({ id }) => id === open);
+  /** An answer can arrive after the reader went to another page, whose address is not this one's to change. */
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    // The reader chose another address, so this page no longer leads.
+    const moved = () => setTarget(null);
+    window.addEventListener("popstate", moved);
+    return () => {
+      isHere.current = false;
+      window.removeEventListener("popstate", moved);
+    };
+  }, []);
+  const go = (url: string, isReplaced = false) => {
+    if (!isHere.current) return;
+    setTarget(url.split("?")[1] ?? "");
+    window.history[isReplaced ? "replaceState" : "pushState"](null, "", url);
+  };
+  const opened = review?.id === wanted ? review : null;
+  const at = kept.findIndex(({ id }) => id === wanted);
   const source = kept[at];
   /** The next one down the list. After the last, the first that was passed over. */
   const next = [...kept.slice(at + 1), ...kept.slice(0, Math.max(at, 0))].find(
     ({ state }) => state === "sorted",
   );
-  const stage =
-    added && !added.from
+  const stage = wanted
+    ? opened
+      ? "review"
+      : "opening"
+    : added?.isDone
       ? "done"
-      : proposal
-        ? "review"
-        : kept.length
-          ? "sources"
-          : sources
-            ? "names"
-            : "paste";
-  const shown = `${stage} ${open}`;
+      : isList && (kept.length || !saved.data)
+        ? "sources"
+        : sources
+          ? "names"
+          : "paste";
+  const shown = `${stage} ${wanted} ${opened?.turn}`;
   const before = useRef(shown);
   useEffect(() => {
     // The button that led here is gone. The heading is always in view, so focus alone would not scroll up.
@@ -108,45 +138,72 @@ export function NoteImportPage() {
     paste: "Import notes",
     names: "Check your sources",
     sources: "Your sources",
+    opening: "Import notes",
     review: source ? nameOf(source) : "Review your notes",
     done: `${count(added?.ids.length ?? 0)} added`,
   }[stage];
-  const add = async (approved: AddInput) => {
-    // After a lost reply the same request goes again. Changes made since could miss what is already saved.
-    const input = sent ?? approved;
-    draft.set({ sent: input });
-    try {
-      await api("POST", "/note-import", input);
-    } catch (reason) {
-      const status = reason instanceof ApiError ? reason.status : 0;
-      // Without an answer from the server, nobody knows yet whether they were saved.
-      if (status !== 0 && !(sent && (status === 401 || status === 403 || status >= 500)))
-        draft.set({ sent: null });
-      throw reason;
-    }
-    last.current = book;
-    // Whatever happens next, also when the reader has left meanwhile, this review is over.
-    forgetDraft("note-import");
-    if (!open || !next || !(await review(next.id))) draft.clear();
-    setAdded({
-      ids: input.notes.map(({ id }) => id),
-      from: open && (source ? nameOf(source) : "this source"),
-    });
-    if (open) void saved.reload();
-  };
-  const review = async (id: string) => {
+  /** Read a review, and only then show it. */
+  const open = async (id: string, isReplaced = false) => {
     setOpening(id);
     setOpenProblem(null);
     try {
-      draft.set({ sent: null, proposal: await api<Proposal>("GET", `/note-import/sources/${id}`), open: id });
+      const read = await openReview(id);
+      setReview(read);
+      if (read.isLost) {
+        setOpenProblem(
+          "This review went on in another tab. The last changes you made here could not be saved and are gone.",
+        );
+      }
+      if (wanted !== id) go(reviewUrl(id), isReplaced);
       return true;
     } catch (reason) {
       setOpenProblem(messageOf(reason));
+      // Nothing can be shown at this address.
+      if (wanted === id) go(HOME, true);
       void saved.reload();
       return false;
     } finally {
       setOpening(null);
     }
+  };
+  // The reader came by the address itself, such as after a reload or with the browser's Back.
+  const byAddress = useRef(open);
+  useEffect(() => {
+    byAddress.current = open;
+  });
+  const isMissing = wanted !== null && !opened && opening === null;
+  useEffect(() => {
+    if (isMissing) void byAddress.current(wanted!);
+  }, [isMissing, wanted]);
+  const leave = () => {
+    go(source ? SOURCES : HOME);
+    void saved.reload();
+  };
+  const add = async (input: AddInput) => {
+    const id = wanted!;
+    await api("POST", "/note-import", input);
+    // Whatever happens next, also when the reader has left meanwhile, these are added.
+    forgetReview(id);
+    const isLast = input.isLast !== false;
+    const usedBook = bookFor(id);
+    if (!isHere.current) return;
+    // The rest is read again, because its works can be in the library by now.
+    if (!isLast) await open(id);
+    else if (!source || !next || !(await open(next.id, true))) {
+      setReview(null);
+      go(source ? SOURCES : HOME, true);
+    }
+    setAdded({
+      ids: input.notes.map((note) => note.id),
+      from: source ? nameOf(source) : null,
+      isDone: isLast && !source,
+      book: usedBook,
+    });
+    void saved.reload();
+  };
+  const drop = async (path: string) => {
+    setOpenProblem(null);
+    await run.drop(path);
   };
   const runProblem = openProblem ?? run.error ?? saved.error;
   return (
@@ -158,71 +215,85 @@ export function NoteImportPage() {
         back="/notes"
         headingRef={heading}
       />
-      {kept.length > 0 && (
-        <div className="stack-tight">
-          <AddedNotes added={added} focus={() => heading.current} />
-          {/* A run goes on during a review, so its news shows in both places. */}
-          {runProblem && <Message tone="bad">{runProblem}</Message>}
-          <div role="status">
-            {run.isLimited && (
-              <p className="message" data-tone="warn">
-                Your account reached a limit. Sorting goes on by itself in a minute.
-              </p>
-            )}
-          </div>
+      <div className="stack-tight">
+        {stage !== "done" && <AddedNotes added={added} focus={() => heading.current} />}
+        {/* A run goes on during a review, so its news shows in both places. */}
+        {runProblem && <Message tone="bad">{runProblem}</Message>}
+        <div role="status">
+          {run.isLimited && (
+            <p className="message" data-tone="warn">
+              Your account reached a limit. Sorting goes on by itself in a minute.
+            </p>
+          )}
         </div>
-      )}
-      {added && !added.from ? (
+      </div>
+      {stage === "review" ? (
+        <SavedReview
+          key={`${opened!.id} ${opened!.turn}`}
+          review={opened!}
+          place={source ? `Source ${at + 1} of ${kept.length}` : null}
+          hasNext={source !== undefined && next !== undefined}
+          onSaved={(proposal) => setReview((now) => (now?.id === opened!.id ? { ...now, proposal } : now))}
+          onReopen={() => void open(opened!.id)}
+          onLeave={leave}
+          onText={
+            // Text that waits in the box, or Notes that are added already, would be lost or come twice.
+            opened!.text && !opened!.added && !text.trim()
+              ? () => {
+                  const { id, text: pasted } = opened!;
+                  forgetReview(id);
+                  draft.set({ text: pasted, book: bookFor(id) });
+                  setReview(null);
+                  go(HOME, true);
+                  void drop(`/note-import/sources/${id}`);
+                }
+              : null
+          }
+          onAdd={add}
+        />
+      ) : stage === "opening" ? (
+        <p role="status">Opening your review…</p>
+      ) : stage === "done" ? (
         <Done
-          added={added}
+          added={added!}
           onAgain={() => {
             setAdded(null);
             // Long notes come in parts, and the next part is usually from the same book.
-            draft.set({ book: last.current });
+            draft.set({ book: added!.book });
           }}
         />
-      ) : proposal ? (
-        <ReviewNotes
-          key={open}
-          proposal={proposal}
-          place={source ? `Source ${at + 1} of ${kept.length}` : open && "One of your sources"}
-          hasNext={open !== null && next !== undefined}
-          isSent={sent !== null}
-          onChange={(change) =>
-            draft.set((now) => ({ proposal: { ...now.proposal!, ...change(now.proposal!) } }))
-          }
-          onBack={() => draft.set({ proposal: null, open: null })}
-          onAdd={(input) => add({ ...input, sourceId: open })}
-        />
-      ) : kept.length ? (
-        <SourceRun
-          sources={kept}
-          hasModel={settings !== undefined && canAnswer(settings)}
-          isRunning={run.isRunning}
-          opening={opening}
-          onSort={(isPlain) => {
-            setOpenProblem(null);
-            void run.sort(isPlain);
-          }}
-          onStop={run.stop}
-          onOpen={(id) => void review(id)}
-          onDrop={(id) => {
-            setOpenProblem(null);
-            void run.drop(`/note-import/sources/${id}`);
-          }}
-          onFinish={() => {
-            setAdded(null);
-            setOpenProblem(null);
-            void run.drop("/note-import/sources");
-          }}
-        />
-      ) : saved.data === undefined ? (
-        <Loaded resource={saved} what="your notes">
-          {() => null}
-        </Loaded>
-      ) : sources ? (
+      ) : stage === "sources" ? (
+        saved.data ? (
+          <SourceRun
+            sources={kept}
+            hasModel={settings !== undefined && canAnswer(settings)}
+            isRunning={run.isRunning}
+            opening={opening}
+            onSort={(isPlain) => {
+              setOpenProblem(null);
+              void run.sort(isPlain);
+            }}
+            onStop={run.stop}
+            onOpen={(id) => void open(id)}
+            onDrop={(id) => {
+              forgetReview(id);
+              void drop(`/note-import/sources/${id}`);
+            }}
+            onLeave={() => go(HOME)}
+            onFinish={() => {
+              setAdded(null);
+              for (const { id } of kept) forgetReview(id);
+              void drop("/note-import/sources");
+            }}
+          />
+        ) : (
+          <Loaded resource={saved} what="your notes">
+            {() => null}
+          </Loaded>
+        )
+      ) : stage === "names" ? (
         <EditSources
-          sources={sources}
+          sources={sources!}
           problem={namesProblem}
           isEdited={draft.value.isEdited}
           onChange={(change) => draft.set((now) => ({ sources: change(now.sources!), isEdited: true }))}
@@ -245,26 +316,50 @@ export function NoteImportPage() {
               }),
             );
             draft.clear();
+            go(SOURCES);
             void run.sort(false);
           }}
         />
       ) : (
-        <Paste
-          text={text}
-          book={book}
-          onBook={(next) => draft.set({ book: next })}
-          onText={(next) => {
-            isOne.current = false;
-            draft.set({ text: next });
-          }}
-          settings={settings}
-          isOne={isOne}
-          onSources={(next, problem) => {
-            setNamesProblem(problem);
-            draft.set({ sources: next, isEdited: false });
-          }}
-          onSorted={(next) => draft.set({ proposal: next })}
-        />
+        <div className="import-home">
+          <Paste
+            text={text}
+            book={book}
+            onBook={(chosen) => draft.set({ book: chosen })}
+            onText={(typed) => {
+              isOne.current = false;
+              draft.set({ text: typed });
+            }}
+            answers={answers}
+            isOne={isOne}
+            onSources={(found, problem) => {
+              setNamesProblem(problem);
+              draft.set({ sources: found, isEdited: false });
+            }}
+            onSorted={async (id) => {
+              last.current = { id, book };
+              // The saved review holds the text now.
+              forgetDraft("note-import");
+              draft.clear();
+              setAdded(null);
+              await open(id);
+              void saved.reload();
+            }}
+          />
+          {saved.data && (
+            <InProgress
+              saved={saved.data}
+              isRunning={run.isRunning}
+              opening={opening}
+              onOpen={(id) => void open(id)}
+              onSources={() => go(SOURCES)}
+              onDelete={(id) => {
+                forgetReview(id);
+                void drop(`/note-import/sources/${id}`).then(() => rescueFocus(() => heading.current));
+              }}
+            />
+          )}
+        </div>
       )}
     </>
   );
@@ -353,17 +448,19 @@ function useRun({ set, reload }: Resource<SavedSources>) {
 }
 
 interface PasteProps {
-  settings: AnswerSettings | undefined;
+  answers: Resource<AnswerSettings>;
   isOne: RefObject<boolean>;
   onSources: (sources: PastedSource[], problem: string | null) => void;
   text: string;
   book: PickedBook | null;
   onBook: (book: PickedBook | null) => void;
   onText: (text: string) => void;
-  onSorted: (proposal: Proposal) => void;
+  /** The saved review of what was sorted. */
+  onSorted: (id: string) => Promise<void>;
 }
 
-function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorted }: PasteProps) {
+function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted }: PasteProps) {
+  const settings = answers.data;
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState<AbortController | null>(null);
   /** A split without a model is done at once and needs no sign that it goes on. */
@@ -438,13 +535,13 @@ function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorte
     setIsAsking(isPlain ? null : "notes");
     setError(null);
     try {
-      const proposal = await api<Proposal>(
+      const { id } = await api<Proposal & { id: string }>(
         "POST",
         "/note-import/sort",
         { text, isPlain, bookId: book?.id ?? null },
         control.signal,
       );
-      if (!control.signal.aborted) onSorted(proposal);
+      if (!control.signal.aborted) await onSorted(id);
     } catch (reason) {
       if (!control.signal.aborted) {
         setError(messageOf(reason));
@@ -505,15 +602,41 @@ function Paste({ text, book, settings, isOne, onBook, onText, onSources, onSorte
             />
           )}
         </Field>
+        {!settings && answers.error && (
+          <Message tone="bad">
+            <p>{answers.error} The model for sorting is not known yet.</p>
+            <div>
+              <Button
+                onClick={() => {
+                  void answers.reload();
+                  rescueFocus(submit);
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+          </Message>
+        )}
         {settings && (
-          <p className="small quiet">
-            {hasModel
-              ? `${providerLabel(settings.provider)} reads your notes and suggests Quotes, Thoughts, works and tags. `
-              : "Your notes will be split at empty lines. A model is optional and finds more. "}
-            <Link href={hasModel ? "/settings#note-import" : "/settings#answers"}>
-              {hasModel ? "Change how it sorts" : "Choose a model"}
-            </Link>
-          </p>
+          <div className="stack-tight" role="group" aria-label="How it is sorted">
+            <p>
+              Model: <strong>{hasModel ? modelLabel(settings) : "None"}</strong>
+              <span className="small quiet">
+                {" · "}
+                {hasModel
+                  ? `${providerLabel(settings.provider)} reads your notes and suggests Quotes, Thoughts, works and tags.`
+                  : "Your notes will be split at empty lines. A model is optional and finds more."}
+              </span>
+            </p>
+            <div className="row">
+              <Link className="button" href="/settings#note-import">
+                Review import settings
+              </Link>
+              <Link className="button" data-kind="quiet" href="/settings#answers">
+                {hasModel ? "Change the model" : "Choose a model"}
+              </Link>
+            </div>
+          </div>
         )}
         <div className="row">
           <Button type="submit" kind="primary" busy={running !== null || !settings}>
@@ -684,7 +807,10 @@ function AddedNotes({ added, focus }: { added: Added | null; focus: () => HTMLEl
       setResult({ of, text: messageOf(reason), isUndone: false });
     }
   };
-  const said = now?.isUndone ? now.text : added?.from && `${added.from}: ${count(added.ids.length)} added.`;
+  const total = added && `${count(added.ids.length)} added.`;
+  const said = now?.isUndone
+    ? now.text
+    : added && !added.isDone && (added.from ? `${added.from}: ${total}` : total);
   return (
     <div className="row">
       <Notice>{said}</Notice>
@@ -693,7 +819,7 @@ function AddedNotes({ added, focus }: { added: Added | null; focus: () => HTMLEl
           aria-label={added.from ? `Undo adding ${added.from}` : undefined}
           onClick={() => void undo(added)}
         >
-          {added.from ? "Undo" : "Undo this import"}
+          {added.isDone ? "Undo this import" : "Undo"}
         </Button>
       )}
       {now && !now.isUndone && <Message tone="bad">{now.text}</Message>}

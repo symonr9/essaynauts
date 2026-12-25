@@ -369,7 +369,9 @@ test("NET-SEARCH the download says what went wrong, or finds by meaning when it 
     await expect(page.getByRole("button", { name: "Try the download again" })).toBeVisible();
     return;
   }
-  await expect(page.getByText(/^On\. \d+ passages read\.$/)).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/^Ready\. Search can find \d+ passages by meaning\.$/)).toBeVisible({
+    timeout: 90_000,
+  });
   await page.goto(`${server.url}/search`);
   await box(page).fill("forgiving a thief");
   await box(page).press("Enter");

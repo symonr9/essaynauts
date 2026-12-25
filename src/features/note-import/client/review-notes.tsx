@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, type ReactNode, useMemo, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { TagChips, withTags } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
@@ -14,12 +14,16 @@ import {
   changesIn,
   type ImportNote,
   type ImportWork,
+  isComing,
+  MOST_REVIEWED,
   type OutReason,
   type Proposal,
   savedText,
+  TOO_MANY,
 } from "../shared/import";
 import { fromType, TYPES, typeOf } from "../shared/sources";
 import { ChangeMenu, Pick, useSelection } from "@/ui/selection";
+import { TagNotes, withChange } from "./tag-notes";
 
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 const OUT: Record<Exclude<OutReason, "">, string> = {
@@ -35,41 +39,103 @@ const OUT: Record<Exclude<OutReason, "">, string> = {
 const focusNote = (id: string) =>
   rescueFocus(() => document.querySelector<HTMLElement>(`[data-note="${id}"] button`));
 
+/** What the reader decided about a Note. */
+type Decision = "todo" | "in" | "out";
+const decisionOf = (note: ImportNote): Decision => (!isComing(note) ? "out" : note.isIn ? "in" : "todo");
+const SHOWN: { value: Decision | "all"; label: string; empty: string }[] = [
+  { value: "all", label: "All", empty: "" },
+  { value: "todo", label: "Not reviewed", empty: "You have looked at every Note." },
+  { value: "in", label: "Put in", empty: "Nothing is put in yet. Choose Put in on a Note you want." },
+  { value: "out", label: "Left out", empty: "Nothing is left out." },
+];
+const putIn: Edit = () => ({ out: "", isIn: true });
+const leaveOut: Edit = ({ out }) => ({ out: out || "reader", isIn: undefined });
+/** What the app left out for a reason comes back only when the reader wants it. */
+const putBack: Edit = ({ out }) => ({ out: "", isIn: out !== "reader" || undefined });
+
 type Edit = (note: ImportNote) => Partial<ImportNote>;
 interface ReviewProps {
   proposal: Proposal;
-  /** The Notes were sent and no answer came. Until one does, they stay as they were sent. */
+  /** The Notes were sent and no answer came, or another tab has them. They stay as they are. */
   isSent: boolean;
+  /** Another tab has this review. */
+  isMoved: boolean;
+  /** Whether the changes are saved. */
+  state: ReactNode;
+  /** How many of its Notes were added before. */
+  added: number;
   onChange: (change: (now: Proposal) => Partial<Proposal>) => void;
   /** Which one of several sources this is, such as "Source 2 of 9". Null for a paste of its own. */
   place: string | null;
   /** Another source is ready to be reviewed after this one. */
   hasNext: boolean;
-  onBack: () => void;
+  onLeave: () => void;
+  onText: (() => void) | null;
   onAdd: (input: AddInput) => Promise<void>;
 }
 
-/** Everything the paste became, in its order. Nothing is saved until the reader adds it. */
+/** Everything the paste became, in its order. No Note is in the library until the reader adds it. */
 export function ReviewNotes(props: ReviewProps) {
-  const { proposal, isSent, place, hasNext, onChange, onBack, onAdd } = props;
+  const { proposal, isSent, isMoved, state, added, place, hasNext, onChange, onLeave, onText, onAdd } = props;
   const isSource = place !== null;
   const { works, notes, by } = proposal;
-  const { chosen, ids, toggle, clear } = useSelection(
-    notes.map(({ id, out }) => ({ id, isOut: out !== "" })),
+  const [show, setShow] = useState<Decision | "all">("all");
+  const shown = notes.flatMap((note, index) =>
+    show === "all" || decisionOf(note) === show ? [{ note, number: index + 1 }] : [],
+  );
+  const { chosen, ids, toggle, choose, clear } = useSelection(
+    shown.map(({ note }) => ({ id: note.id, isOut: !isComing(note) })),
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<ReadonlySet<string> | null>(null);
+  const [tagging, setTagging] = useState<ReadonlySet<string> | null>(null);
+  /** What the last change of many Notes did. The turn makes the same words news again. */
+  const [done, setDone] = useState({ text: "", turn: 0 });
+  const say = (text: string) => setDone(({ turn }) => ({ text, turn: turn + 1 }));
   const [isLeaving, setIsLeaving] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"in" | "all" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const coming = notes.filter(({ out }) => !out);
+  const coming = notes.filter(isComing);
+  const totals = { all: notes.length, todo: 0, in: 0, out: 0 };
+  for (const note of notes) totals[decisionOf(note)]++;
+  /** With some Notes put in and others not looked at, the reader can add the first ones now. */
+  const isPart = totals.in > 0 && totals.todo > 0;
   const edit = (ids: ReadonlySet<string>, change: Edit) =>
     onChange((now) => ({
       notes: now.notes.map((note) => (ids.has(note.id) ? { ...note, ...change(note) } : note)),
     }));
-  const editOne = (id: string, change: Edit) => edit(new Set([id]), change);
+  const editOne = (id: string, change: Edit) => {
+    edit(new Set([id]), change);
+    if (done.text) say("");
+  };
+  /** Change many at once and say so, because some may be out of view or leave it. */
+  const editMany = (targets: ReadonlySet<string>, change: Edit, did: string) => {
+    edit(targets, change);
+    say(`${count(targets.size)} ${did}.`);
+    rescueFocus(
+      () =>
+        document.querySelector<HTMLElement>(".import-bar [aria-haspopup=dialog]") ??
+        document.querySelector<HTMLElement>(".import-filter input:checked"),
+    );
+  };
+  /** Under a filter the Note may go out of view, so go on with the one that takes its place. */
+  const decide = (id: string, change: Edit, button: "in" | "out") => {
+    const at = shown.findIndex(({ note }) => note.id === id);
+    const next = shown[at + 1] ?? shown[at - 1];
+    editOne(id, change);
+    rescueFocus(
+      () =>
+        document.querySelector<HTMLElement>(`[data-note="${id}"] button`) ??
+        document.querySelector<HTMLElement>(`[data-note="${next?.note.id}"] [data-decide="${button}"]`) ??
+        document.querySelector<HTMLElement>(".import-filter input:checked"),
+    );
+  };
   /** Each paragraph becomes a Quote of its own. The first keeps the comment. */
   const divide = (id: string) => {
+    const parts = notes.find((note) => note.id === id)!.text.split("\n");
+    if (notes.length - 1 + parts.filter((text) => text.trim()).length > MOST_REVIEWED) {
+      return setError(TOO_MANY);
+    }
     onChange((now) => ({
       notes: now.notes.flatMap((note) => {
         if (note.id !== id) return [note];
@@ -95,29 +161,44 @@ export function ReviewNotes(props: ReviewProps) {
   };
   const affected = notes.filter(({ id }) => ids.has(id));
   /** Without a choice, a Note that came in left out, such as one the library has, stays out while others return. */
-  const putBack = () => {
+  const putAllBack = () => {
     const isOwn = !chosen.size && affected.some(({ out }) => out === "reader");
-    edit(ids, ({ out }) => (isOwn && out !== "reader" ? {} : { out: "" }));
+    const back = affected.filter((note) => !isComing(note) && (!isOwn || note.out === "reader"));
+    editMany(new Set(back.map(({ id }) => id)), putBack, "put back");
   };
   const isUsed = (index: number) => coming.some(({ work }) => work === index);
-  const all: MenuItem[] = [
-    { label: "Make Quotes", icon: "quote", onSelect: () => edit(ids, () => ({ kind: "quote" })) },
-    { label: "Make Thoughts", onSelect: () => edit(ids, () => ({ kind: "thought" })) },
+  const many: MenuItem[] = [
+    { label: "Put in", icon: "check", onSelect: () => editMany(ids, putIn, "put in") },
+    { label: "Leave out", onSelect: () => editMany(ids, leaveOut, "left out") },
+    ...(affected.some((note) => !isComing(note)) ? [{ label: "Put back", onSelect: putAllBack }] : []),
+    { label: "Add or remove tags", divided: true, onSelect: () => setTagging(ids) },
+    {
+      label: "Make Quotes",
+      icon: "quote",
+      onSelect: () => editMany(ids, () => ({ kind: "quote" }), "marked as Quote"),
+    },
+    {
+      label: "Make Thoughts",
+      onSelect: () => editMany(ids, () => ({ kind: "thought" }), "marked as Thought"),
+    },
     ...works.map(({ title }, index) => ({
       label: `From ${title}`,
       divided: index === 0,
-      onSelect: () => edit(ids, () => ({ work: index })),
+      onSelect: () => editMany(ids, () => ({ work: index }), `set to ${title}`),
     })),
     { label: "From another work in your library", divided: !works.length, onSelect: () => setPicking(ids) },
-    { label: "From no work", onSelect: () => edit(ids, () => ({ work: null })) },
+    { label: "From no work", onSelect: () => editMany(ids, () => ({ work: null }), "set to no work") },
     ...(affected.some(({ repaired }) => repaired !== null)
       ? [
           {
             label: "Use the suggested repairs",
             divided: true,
-            onSelect: () => edit(ids, () => ({ isRepaired: true })),
+            onSelect: () => editMany(ids, () => ({ isRepaired: true }), "changed to the repaired text"),
           },
-          { label: "Keep the text as pasted", onSelect: () => edit(ids, () => ({ isRepaired: false })) },
+          {
+            label: "Keep the text as pasted",
+            onSelect: () => editMany(ids, () => ({ isRepaired: false }), "kept as pasted"),
+          },
         ]
       : []),
     ...(affected.some(({ suggested }) => suggested.length)
@@ -125,23 +206,19 @@ export function ReviewNotes(props: ReviewProps) {
           {
             label: "Remove suggested tags",
             divided: true,
-            onSelect: () => edit(ids, () => ({ suggested: [] })),
+            onSelect: () => editMany(ids, () => ({ suggested: [] }), "cleared of suggested tags"),
           },
         ]
       : []),
-    ...(affected.some(({ out }) => out) ? [{ label: "Put back", divided: true, onSelect: putBack }] : []),
-    {
-      label: "Leave out",
-      divided: true,
-      onSelect: () => edit(ids, ({ out }) => ({ out: out || "reader" })),
-    },
   ];
-  const add = async () => {
+  const add = async (which: "in" | "all") => {
     if (!coming.length) return setError("Every Note is left out. Put one back first.");
-    setBusy(true);
+    const chosenOnes = which === "in" ? coming.filter(({ isIn }) => isIn) : coming;
+    setBusy(which);
     setError(null);
     try {
       await onAdd({
+        isLast: chosenOnes.length === coming.length,
         works: works.map(({ title, author, medium, kind, book, isFinished }) => ({
           title,
           author,
@@ -150,7 +227,7 @@ export function ReviewNotes(props: ReviewProps) {
           status: isFinished ? ("finished" as const) : ("unread" as const),
           bookId: book?.id ?? null,
         })),
-        notes: coming.map((note) => ({
+        notes: chosenOnes.map((note) => ({
           id: note.id,
           kind: note.kind,
           text: wordsOf(note),
@@ -164,8 +241,8 @@ export function ReviewNotes(props: ReviewProps) {
       });
     } catch (reason) {
       setError(messageOf(reason));
-      setBusy(false);
     }
+    setBusy(null);
   };
   const edited = notes.find(({ id }) => id === editing);
   return (
@@ -178,13 +255,17 @@ export function ReviewNotes(props: ReviewProps) {
             : isSource
               ? "Your notes were split without a model. "
               : "Your notes were split at empty lines. "}
-          {coming.length < notes.length && `${count(notes.length - coming.length)} left out. `}
-          Change what is not right, then add them.
+          {added > 0 && `${count(added)} added before. `}
+          Change what is not right and choose Put in or Leave out. You can add what you put in now and go on
+          with the others later.
         </p>
-        <div>
-          <Button onClick={() => setIsLeaving(true)}>
-            {isSource ? "Back to your sources" : "Back to the text"}
-          </Button>
+        <div className="row">
+          <Button onClick={onLeave}>{isSource ? "Back to your sources" : "Finish later"}</Button>
+          {onText && (
+            <Button kind="quiet" onClick={() => setIsLeaving(true)}>
+              Back to the text
+            </Button>
+          )}
         </div>
         {works.some((_, index) => isUsed(index)) && (
           <section className="stack-tight" aria-labelledby="import-works">
@@ -204,33 +285,95 @@ export function ReviewNotes(props: ReviewProps) {
             </ul>
           </section>
         )}
+        <fieldset className="field import-filter">
+          <legend>Show</legend>
+          <div className="row">
+            {SHOWN.map(({ value, label }) => (
+              <label key={value} className="row">
+                <input
+                  type="radio"
+                  name="import-show"
+                  checked={show === value}
+                  onChange={() => {
+                    setShow(value);
+                    clear();
+                    say("");
+                  }}
+                />
+                <span>
+                  {label} <span className="quiet">({totals[value]})</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        {shown.length === 0 && <p>{SHOWN.find(({ value }) => value === show)!.empty}</p>}
         <ol className="stack import-notes" role="list" aria-label="Your notes">
-          {notes.map((note, index) => (
+          {shown.map(({ note, number }) => (
             <NoteCard
               key={note.id}
               note={note}
-              number={index + 1}
+              number={number}
               work={note.work === null ? null : works[note.work]!}
               isChosen={chosen.has(note.id)}
               onToggle={toggle}
               onEdit={setEditing}
               onChange={editOne}
+              onDecide={decide}
               onDivide={divide}
             />
           ))}
         </ol>
       </div>
       <div className="import-bar row" role="group" aria-label="Import">
-        <Button kind="primary" busy={busy} onClick={() => void add()}>
-          {busy
-            ? "Adding…"
-            : isSent
-              ? "Try again"
-              : `Add ${count(coming.length)}${hasNext ? " and go on" : ""}`}
-        </Button>
-        {!isSent && <ChangeMenu total={chosen.size} items={all} onClear={clear} />}
+        {!isMoved && (
+          <Button kind="primary" busy={busy !== null} onClick={() => void add(isPart ? "in" : "all")}>
+            {busy === (isPart ? "in" : "all")
+              ? "Adding…"
+              : isSent
+                ? "Try again"
+                : isPart
+                  ? `Add the ${totals.in} put in`
+                  : `Add ${count(coming.length)}${hasNext ? " and go on" : ""}`}
+          </Button>
+        )}
+        {!isSent && isPart && (
+          <Button busy={busy !== null} onClick={() => void add("all")}>
+            {busy === "all" ? "Adding…" : `Add all ${coming.length}`}
+          </Button>
+        )}
+        {!isSent && ids.size > 0 && (
+          <>
+            <Button aria-haspopup="dialog" onClick={() => setTagging(ids)}>
+              {chosen.size ? `Tag ${chosen.size} selected` : `Tag all ${ids.size}`}
+            </Button>
+            <ChangeMenu
+              total={chosen.size}
+              all={show === "all" ? undefined : `Change all ${ids.size} shown`}
+              items={many}
+              onClear={clear}
+            />
+            {chosen.size < shown.length && (
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  choose(shown.map(({ note }) => note.id));
+                  rescueFocus(() =>
+                    document.querySelector<HTMLElement>(".import-bar [aria-haspopup=dialog]"),
+                  );
+                }}
+              >
+                Select all
+              </Button>
+            )}
+          </>
+        )}
+        <span role="status" className="small quiet">
+          <span key={done.turn}>{done.text}</span>
+        </span>
+        {state}
         {error && <Message tone="bad">{error}</Message>}
-        {isSent && !busy && (
+        {isSent && !isMoved && !busy && (
           <p className="small">
             It is not clear whether these were added. Try again to find out. Nothing is added twice.
           </p>
@@ -249,6 +392,17 @@ export function ReviewNotes(props: ReviewProps) {
           />
         )}
       </Dialog>
+      <TagNotes
+        notes={tagging && notes.filter(({ id }) => tagging.has(id))}
+        onClose={() => setTagging(null)}
+        onSave={(change) => {
+          if (change.add.length || change.remove.size) {
+            edit(tagging!, (note) => withChange(note, change));
+            say(`Tags changed on ${count(tagging!.size)}.`);
+          }
+          setTagging(null);
+        }}
+      />
       <BookPicker
         title="Where are these from?"
         open={picking !== null}
@@ -267,21 +421,18 @@ export function ReviewNotes(props: ReviewProps) {
               ),
             };
           });
+          say(`${count(targets.size)} set to ${book!.title}.`);
         }}
       />
       <Confirm
-        title={isSource ? "Go back to your sources?" : "Go back to the text?"}
+        title="Go back to the text?"
         open={isLeaving}
         action="Go back"
-        tone="primary"
         cancel="Keep reviewing"
         onClose={() => setIsLeaving(false)}
-        onConfirm={onBack}
+        onConfirm={() => onText?.()}
       >
-        <p>
-          Your changes to these Notes are dropped.{" "}
-          {isSource ? "You can review them again as they were sorted." : "The text you pasted stays."}
-        </p>
+        <p>This review and your changes to it are deleted. The text you pasted goes back into the box.</p>
       </Confirm>
     </div>
   );
@@ -412,10 +563,12 @@ interface CardProps {
   onToggle: (id: string, isRange: boolean) => void;
   onEdit: (id: string) => void;
   onChange: (id: string, change: Edit) => void;
+  onDecide: (id: string, change: Edit, button: "in" | "out") => void;
   onDivide: (id: string) => void;
 }
 
-function NoteCard({ note, number, work, isChosen, onToggle, onEdit, onChange, onDivide }: CardProps) {
+function NoteCard(props: CardProps) {
+  const { note, number, work, isChosen, onToggle, onEdit, onChange, onDecide, onDivide } = props;
   const {
     id,
     kind,
@@ -430,6 +583,7 @@ function NoteCard({ note, number, work, isChosen, onToggle, onEdit, onChange, on
     tags,
     suggested,
     checks,
+    isIn = false,
   } = note;
   const isQuote = kind === "quote";
   const from = [
@@ -442,7 +596,12 @@ function NoteCard({ note, number, work, isChosen, onToggle, onEdit, onChange, on
     .split("\n")
     .filter((words) => words.trim());
   return (
-    <li className="panel stack-tight import-note" data-out={out ? "" : undefined} data-note={id}>
+    <li
+      className="panel stack-tight import-note"
+      data-out={out ? "" : undefined}
+      data-in={isIn ? "" : undefined}
+      data-note={id}
+    >
       <div className="row row-between">
         <label className="row">
           <Pick isChosen={isChosen} onToggle={(isRange) => onToggle(id, isRange)} />
@@ -453,12 +612,22 @@ function NoteCard({ note, number, work, isChosen, onToggle, onEdit, onChange, on
           </span>
         </label>
         <span className="row">
-          <Button aria-label={`Edit Note ${number}`} onClick={() => onEdit(id)}>
-            Edit
-          </Button>
+          <Button kind="quiet" icon="essay" iconOnly={`Edit Note ${number}`} onClick={() => onEdit(id)} />
+          {!out && (
+            <Button
+              icon={isIn ? "check" : undefined}
+              aria-label={`Put in Note ${number}`}
+              aria-pressed={isIn}
+              data-decide="in"
+              onClick={() => onDecide(id, isIn ? () => ({ isIn: undefined }) : putIn, "in")}
+            >
+              Put in
+            </Button>
+          )}
           <Button
             aria-label={`${out ? "Put back" : "Leave out"} Note ${number}`}
-            onClick={() => onChange(id, () => ({ out: out ? "" : "reader" }))}
+            data-decide="out"
+            onClick={() => onDecide(id, out ? putBack : leaveOut, "out")}
           >
             {out ? "Put back" : "Leave out"}
           </Button>

@@ -12,7 +12,7 @@ Years of notes sit in phone and document apps. They have few marks to go by. Two
 2. **The model decides and the app copies.** A reply holds line numbers, names that stand in the text, suggested tags and small repairs. It never holds the text of a Note.
 3. **Check before use.** [Every line has one use](../note-import.md#checks), and every name is on the line it points to. The app returns the faults once. This differs from [Decision 0066](0066-grounded-answers.md), where a malformed reply is not asked for again. A long text with one missed line is worth a second try.
 4. **Review everything.** Nothing is saved before the reader adds it. Repairs start turned off and suggested tags are marked.
-5. **Keep the review in the page.** An import is one transaction. For a paste of many sources, [Decision 0073](0073-many-sources.md) keeps what is sorted in a table.
+5. **Keep the review in the page.** An import is one transaction. For a paste of many sources, [Decision 0073](0073-many-sources.md) keeps what is sorted in a table. [Decision 0074](0074-saved-reviews.md) replaces this point and saves every review.
 6. **Let the reader name the book first.** Later on 2026-12-24 the maintainer asked for this, with a new book added on the spot. It reuses the library’s picker and add window, takes any medium and wins over a guess. The window saves the book at once, because it also fetches a cover and details.
 7. **Show the marks of a formatted copy.** The maintainer’s lists from Google Docs came in as bare lines. They also asked for up to five suggested tags, ten as a choice, and a setting for passages that could be the book’s words or their own. Bullets and headings become text marks in the box, so the reader can change them and the sorter needs no second format.
 8. **Work without a model.** A small split at empty lines keeps importing possible with models off, as [Decision 0025](0025-rag.md) requires.
@@ -31,7 +31,7 @@ Years of notes sit in phone and document apps. They have few marks to go by. Two
 
 ## Consequences
 
-A model takes time and can cost money, and two runs can differ. A review is lost when its tab closes. The same notes pasted again start left out only when their words match a saved Note.
+A model takes time and can cost money, and two runs can differ. The same notes pasted again start left out only when their words match a saved Note.
 
 ## Verification
 

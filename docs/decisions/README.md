@@ -77,6 +77,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0071. Paste and sort notes](0071-paste-and-sort-notes.md) | Accepted as a direction, details proposed | How can years of notes from other apps come in without changing a word of them? |
 | [0072. Talks](0072-talks.md) | Accepted as a direction, details proposed | Where do notes from podcasts, sermons and lectures belong? |
 | [0073. Many sources](0073-many-sources.md) | Accepted as a direction, details proposed | How can a whole notebook come in without one long, fragile request? |
+| [0074. Saved reviews](0074-saved-reviews.md) | Accepted as a direction, details proposed | How can a reader add some notes now and review the others later? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

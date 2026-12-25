@@ -27,7 +27,7 @@ One request for a whole notebook passes every limit, takes many minutes and fail
 
 ## Consequences
 
-Pasted words now stay in the library file until their source is added or dropped. A backup made meanwhile keeps them for good. Changes made during a review are still lost when its tab closes. Sorting stops when the reader leaves the page. While it runs, no other answer can be asked for.
+Pasted words now stay in the library file until their source is added or dropped. A backup made meanwhile keeps them for good. Changes made during a review are saved since [Decision 0074](0074-saved-reviews.md). Sorting stops when the reader leaves the page. While it runs, no other answer can be asked for.
 
 ## Verification
 

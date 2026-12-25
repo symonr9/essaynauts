@@ -40,7 +40,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Results come in groups: words from your library, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
-          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then reads your passages in the background.",
+          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then goes through your library in the background, one short passage at a time.",
           "Summaries are optional. Choose Claude, Ollama Cloud or Ollama there, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
         ],
       },
@@ -124,6 +124,7 @@ export const HELP_TOPICS = {
         body: [
           "Paste notes from another app and turn them into Quotes and Thoughts. First choose the book they are from or add a new one, if there is one. Then paste a note or a whole page and choose Sort my notes.",
           "Check what your notes became. You can edit, divide or leave out any of them, or change many at once. Select one, then hold Shift and click the box of another to select everything between. Tick a new work if you have finished it. Then add your notes. You can undo the import right after.",
+          "You can stop at any time. Choose Put in or Leave out as you go, and use Show to see only the Notes you have not reviewed. Add what you put in, and the others wait under Review in progress on this page.",
           "A page can hold notes from many books and talks. Leave an empty line before each and begin it with its name. You can then check the list of sources, sort them a few at a time and go on another day.",
           "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Bullets and headings are kept.",
         ],

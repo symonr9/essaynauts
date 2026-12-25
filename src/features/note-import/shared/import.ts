@@ -56,6 +56,8 @@ export interface ImportNote {
   /** What the reader should look at. */
   checks: string[];
   out: OutReason;
+  /** The reader looked at it and wants it. Without this and without a reason to leave it out, it waits for a review. */
+  isIn?: boolean;
 }
 
 export interface ImportWork {
@@ -93,10 +95,80 @@ export function savedText(
   return [place, words, note.comment].filter((part) => part.trim()).join("\n\n");
 }
 
+/** Whether it is added with the others unless the reader says otherwise. */
+export const isComing = ({ out }: Pick<ImportNote, "out">) => out === "";
+
+const id = z.string().min(1).max(64);
+const words = z.string().max(500_000);
+const label = z.string().max(500);
+const names = z.array(z.string().max(500)).max(100);
+/** The most Notes in one review. Dividing Quotes can go past what one paste may make. */
+export const MOST_REVIEWED = 2000;
+export const TOO_MANY = "One review holds up to 2,000 Notes. Add some of them first.";
+/** A review as the page sends it back. The reader's changes are in it. */
+export const reviewInput = z.strictObject({
+  editor: z.uuid(),
+  proposal: z
+    .strictObject({
+      works: z
+        .array(
+          z.strictObject({
+            title: label,
+            author: label,
+            medium: z.enum(MEDIA),
+            kind: z.string().max(40).nullable().optional(),
+            isFinished: z.boolean().optional(),
+            book: z.strictObject({ id, title: words, author: words, medium: z.enum(MEDIA) }).nullable(),
+          }),
+        )
+        .max(2000),
+      notes: z
+        .array(
+          z.strictObject({
+            id: z.uuid(),
+            kind: z.enum(["quote", "thought"]),
+            text: words,
+            repaired: words.nullable(),
+            isRepaired: z.boolean(),
+            comment: words,
+            speaker: label,
+            work: z.int().nonnegative().nullable(),
+            chapter: label,
+            page: label,
+            tags: names,
+            suggested: names,
+            checks: z.array(words).max(100),
+            out: z.enum(["", "saved", "repeated", "unrelated", "heading", "named", "reader"]),
+            isIn: z.boolean().optional(),
+          }),
+        )
+        .max(MOST_REVIEWED, TOO_MANY),
+      by: label,
+    })
+    .refine(
+      ({ works, notes }) => notes.every(({ work }) => work === null || work < works.length),
+      "One of these works is missing. Choose it again.",
+    ) satisfies z.ZodType<Proposal>,
+});
+export const openInput = z.strictObject({ editor: z.uuid() });
+export interface OpenedReview {
+  proposal: Proposal;
+  /** What was pasted, when it was pasted by itself. */
+  text: string;
+  /** How many of its Notes were added before. */
+  added: number;
+  /** Whether the tab that opens it now also had it last, so that no other tab changed it meanwhile. */
+  isSameTab: boolean;
+}
+
 const short = z.string().trim().max(200);
 export const addInput = z.strictObject({
-  /** The source of a long paste that these are from. It is done once they are added. */
+  /** The saved review that these are from. */
   sourceId: z.uuid().nullable().default(null),
+  /** The tab that sends them. */
+  editor: z.uuid().nullable().default(null),
+  /** Whether the review is over. Otherwise the Notes that are not in this request stay in it. */
+  isLast: z.boolean().default(true),
   works: z
     .array(
       z.strictObject({
