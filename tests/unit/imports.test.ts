@@ -375,6 +375,94 @@ describe("I-02 matches", () => {
     expect((await preview(file)).kinds).toEqual({ same: 2 });
   });
 
+  it("asks about a book here whose title or author is written a little differently, once", async () => {
+    const here = [
+      ["Slow Tide", "Ann B. Vale"],
+      ["Low Water", "Ann Vale"],
+      ["The Long Pier: A Memoir", "Ann Vale"],
+      ["Salt: A History", "Ann Vale"],
+      ["Gulls", "Ann Vale"],
+      ["Reeds", ""],
+      ["Marsh", "Ann Vale"],
+      ["Flood: A Novel", "Ann Vale"],
+      ["Wharf (Docks #1)", "Ann Vale"],
+    ];
+    for (const [title, author] of here) await ok("POST", "/books", { title, author });
+    const file = [
+      ["Slow Tide", "Ann Vale"],
+      ["Low Water (Tides #1)", "Ann Vale"],
+      ["The Long Pier", "Ann Vale"],
+      // Another part of one series, and the same title by someone else.
+      ["Salt: A Cookbook", "Ann Vale"],
+      ["Gulls", "Bo Reed"],
+      ["Reeds", "Ann Vale"],
+      ["Marsh", ""],
+      ["Flood (Tides #2)", "Ann Vale"],
+      ["Wharf (Docks #2)", "Ann Vale"],
+    ].map(([title, author], at) => ({ id: at + 1, title, author, read: "2024/05/01" }));
+    let batch = await preview(csv(...file));
+    const rows = await rowsOf(batch);
+    const asked = rows.filter((row) => row.proposal.kind === "choose");
+    expect(asked.map((row) => row.incoming!.title)).toEqual([
+      "Slow Tide",
+      "Low Water (Tides #1)",
+      "The Long Pier",
+      "Reeds",
+      "Marsh",
+      "Flood (Tides #2)",
+    ]);
+    const targets = [0, 1, 2, 5, 6, 7].map((at) => ({
+      line: rows[at]!.line,
+      target: { bookId: (rows[at]!.proposal.candidates[0] as { bookId: string }).bookId },
+    }));
+    batch = await choose(batch, { rows: targets });
+    await apply(batch);
+    expect(books()).toHaveLength(12);
+    expect(books().find((one) => one.title === "Reeds")!.author).toBe("Ann Vale");
+    const [joined] = books().filter((one) => one.title === "Low Water");
+    expect(joined).toMatchObject({ author: "Ann Vale", finishedOn: "2024-05-01" });
+    // The reader's own spelling stays, and is not asked about again.
+    expect((await preview(csv(...file))).kinds).toEqual({ same: 9 });
+    // Goodreads lists each book once, so a new entry is not the one that is already joined.
+    const more = await preview(csv({ id: 90, title: "Low Water (Graphic Novel)", author: "Ann Vale" }));
+    expect(more.kinds).toEqual({ new: 1 });
+  });
+
+  it("leaves out another part of a series and a book that another row names exactly", async () => {
+    await ok("POST", "/books", { title: "Salt (Sea #2)", author: "Ann Vale" });
+    await ok("POST", "/books", { title: "Low Water", author: "Ann Vale" });
+    const part = { id: 1, title: "Salt: A History (Sea #1)", author: "Ann Vale" };
+    const near = { id: 2, title: "Low Water (Graphic Novel)", author: "Ann Vale" };
+    const exact = { id: 3, title: "Low Water", author: "Ann Vale" };
+    for (const rows of [
+      [part, near, exact],
+      [exact, near, part],
+    ]) {
+      const batch = await preview(csv(...rows));
+      expect(batch.kinds).toMatchObject({ new: 2 });
+      expect(batch.kinds).not.toHaveProperty("choose");
+    }
+  });
+
+  it("asks when nearly the same book was added by hand since the preview", async () => {
+    const batch = await preview(
+      csv(
+        { id: 1, title: "Low Water (Tides #1)", author: "Ann Vale" },
+        { id: 2, title: "Low Water", author: "A. Vale" },
+      ),
+    );
+    expect(batch.kinds).toEqual({ new: 2 });
+    await ok("POST", "/books", { title: "Low Water: A Novel", author: "Ann Vale" });
+    const next = await apply(batch);
+    expect(next).toMatchObject({ state: "preview", conflicts: 2 });
+    expect((await rowsOf(next)).map((row) => row.proposal.kind)).toEqual(["choose", "choose"]);
+    expect(books()).toHaveLength(1);
+    const settled = await choose(next, {
+      rows: (await rowsOf(next)).map(({ line }) => ({ line, target: "new", selected: true })),
+    });
+    expect(await apply(settled)).toMatchObject({ state: "applied", applied: 2 });
+  });
+
   it("joins two editions named in one file into one book with one world", async () => {
     let batch = await preview(csv({ id: 1, count: 1 }, { id: 2, count: 2 }, { id: 2, count: 2 }));
     expect(batch.kinds).toEqual({ new: 1, choose: 1, repeat: 1 });
@@ -517,6 +605,37 @@ describe("I-04 refreshing a file", () => {
     expect(await changesIn(await preview(csv({ ...start, rating: 2 })))).toEqual([
       { field: "rating", local: 5, incoming: 2, ask: true },
     ]);
+  });
+
+  it("fills in the day of a rough date that agrees, and asks when it does not", async () => {
+    for (const [title, finishedOn] of [
+      ["A", "2024"],
+      ["B", "2024-05"],
+      ["C", "2023"],
+      ["D", "2024-05-02"],
+    ])
+      await ok("POST", "/books", { title, author: "A. Vale", status: "finished", finishedOn });
+    const file = csv(...["A", "B", "C", "D"].map((title, at) => ({ id: at + 1, title, read: "2024/05/01" })));
+    const asked = async (exported: string | null) =>
+      (await rowsOf(await preview(file, exported))).map(({ proposal }) => proposal.changes[0]!.ask);
+    expect(await asked("2026-01-05")).toEqual([false, false, true, true]);
+    await importAll(file);
+    expect(books().map((one) => one.finishedOn)).toEqual(["2024-05-01", "2024-05-01", "2023", "2024-05-02"]);
+    // A date the reader made rougher after an import is a choice of theirs.
+    await edit(books()[0]!.id, { finishedOn: "2024" });
+    const later = await preview(csv({ id: 1, title: "A", read: "2024/06/01" }), "2026-02-01");
+    expect((await rowsOf(later))[0]!.proposal.changes).toEqual([
+      { field: "finishedOn", local: "2024", incoming: "2024-06-01", ask: true },
+    ]);
+    // So is one beside another entry for the book, or after the reader kept their own date.
+    const twin = await preview(csv({ id: 8, title: "A", read: "2024/05/01" }), "2026-02-01");
+    expect((await rowsOf(twin))[0]!.proposal.changes[0]).toMatchObject({ field: "finishedOn", ask: true });
+    const mine = await preview(csv({ id: 4, title: "D", read: "2024/05/01" }));
+    const line = (await rowsOf(mine))[0]!.line;
+    await apply(await choose(mine, { rows: [{ line, selected: true, fields: { finishedOn: "keep" } }] }));
+    await edit(books()[3]!.id, { finishedOn: "2024" });
+    const kept = await preview(csv({ id: 4, title: "D", read: "2024/06/01" }), "2026-02-01");
+    expect((await rowsOf(kept))[0]!.proposal.changes[0]).toMatchObject({ field: "finishedOn", ask: true });
   });
 
   it("settles status apart from rating, and asks again only about what was left for later", async () => {

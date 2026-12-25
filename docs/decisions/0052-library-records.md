@@ -9,7 +9,7 @@ A reader rates a book, saves a passage and highlights one sentence in it. Later 
 ## Decision
 
 1. **The preview is the approval.** An import shows every change first. Any choice makes a new version of the preview, and an approval of an earlier one applies nothing.
-2. **A question needs an answer.** If the reader and the file both changed a value, the row asks. An open question changes nothing and returns with the next import. A value the reader declined is not offered again until the file changes.
+2. **A question needs an answer.** If the reader and the file both changed a value, the row asks. An open question changes nothing and returns with the next import. A value the reader declined is not offered again until the file changes. A year or month that the file agrees with takes the file's exact day without a question, unless a file has already given that book a date. A Goodreads row asks before it adds a book that is nearly here: the title without its series or subtitle, or the author without a middle name or missing on one side. Two different subtitles or two parts of a series do not match. Joining keeps the reader's own spelling and fills in a missing author.
 3. **Absence means nothing.** A blank cell or a missing row never erases a value or a book. An old or undated file asks before every change. So does the first file after an undated one.
 4. **Rows are saved in groups of 50.** An interruption keeps the finished groups and continues from the next one. A book edited after the preview returns to the reader as a conflict.
 5. **Highlights follow their words or ask.** Each highlight names the revision it was made on. When a correction makes its place unclear, it leaves search and citation until the reader confirms it.

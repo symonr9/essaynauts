@@ -43,6 +43,7 @@ import {
   proposeFor,
   isTakenBy,
   proposeWithTarget,
+  Waiting,
   readValues,
 } from "./matching";
 
@@ -515,6 +516,20 @@ const tagsOn = (tx: Db, bookId: string) =>
       .map(({ key }) => key),
   );
 
+/** Whether a book that the preview did not know, and no row of the file has, may be the one a new row would add. */
+function isHereNow(tx: Db, stored: Row, incoming: Incoming, index: LibraryIndex): boolean {
+  if (index.withWork(incoming).length) return true;
+  if (mediumOf(incoming) !== "book") return false;
+  const near = index.withNear(incoming).map((row) => row.id);
+  if (!near.length) return false;
+  const taken = tx
+    .select({ id: importRow.bookId })
+    .from(importRow)
+    .where(and(eq(importRow.batchId, stored.batchId), inArray(importRow.bookId, near)))
+    .all();
+  return near.some((id) => !taken.some((row) => row.id === id));
+}
+
 function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, index: LibraryIndex): Outcome {
   const { incoming, proposal, choice } = row;
   const none = { bookId: stored.bookId, gained: 0 };
@@ -540,7 +555,7 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
 
   if (!bookId) {
     // The same book may have been added by hand since the preview.
-    if (link || (proposal.kind === "new" && index.withWork(incoming).length))
+    if (link || (proposal.kind === "new" && isHereNow(tx, stored, incoming, index)))
       return { ...none, result: "conflict" };
     const values = {
       title: incoming.title,
@@ -599,7 +614,7 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
   const declined = link ? readValues(link.declined) : {};
   const updates: Partial<Record<FieldName, unknown>> = {};
   // The earlier row of the file has only now added the book, so this is the first chance to compare.
-  const changes = fromFile ? compare(incoming, current, link, batch.careful) : proposal.changes;
+  const changes = fromFile ? compare(incoming, current, link, links, batch.careful) : proposal.changes;
   if (fromFile && changes.some((change) => change.ask)) return { bookId, gained: 0, result: "conflict" };
   for (const { field, incoming: value, ask } of changes) {
     const decision = ask ? (choice.fields?.[field] ?? "later") : "use";
@@ -616,7 +631,7 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       applied[field] = incoming[field];
     }
   }
-  if (!link && current.medium !== "book") {
+  if (!link) {
     // Joined although the file names it in another way. The reader's own words stay, now and next time.
     for (const field of ["title", "author"] as const) {
       const isOpen = changes.some((change) => change.field === field);
@@ -715,7 +730,7 @@ export async function applyImport(
     if (!pending) {
       // Show what changed in the meantime. These rows need a fresh approval.
       const fresh = new LibraryIndex(app, tx);
-      const waiting = tx
+      const rowsLeft = tx
         .select()
         .from(importRow)
         .where(
@@ -728,6 +743,7 @@ export async function applyImport(
         .orderBy(asc(importRow.line))
         .all()
         .map((row) => ({ line: row.line, incoming: present(row).incoming!, bookId: row.bookId }));
+      const waiting = new Waiting(rowsLeft);
       for (const stored of tx
         .select()
         .from(importRow)
@@ -743,8 +759,7 @@ export async function applyImport(
           : proposeAgain(row.incoming!, row.line, fresh, batch.careful, waiting);
         // The work that the reader picked stays picked. Only the answers about its values are asked again.
         const picked = known && row.choice.target ? { target: { bookId: known } } : {};
-        const mine = waiting.find((one) => one.line === row.line);
-        if (mine) mine.bookId = proposal.bookId;
+        waiting.move(row.line, proposal.bookId);
         const settled = !APPLICABLE.includes(proposal.kind);
         if (!settled) conflicts++;
         tx.update(importRow)

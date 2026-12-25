@@ -290,6 +290,7 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await preview(page, csv(ROWS.harbor.replace(",4,", ",5,"), ROWS.quiet), "2026-06-01");
   const row = page.getByRole("article", { name: "The Harbor Clock, R. Moss" });
   await expect(row).toContainText("yours is 2 of 5, the file says 5 of 5");
+  await expect(row).toContainText("Read Feb 3, 2025");
   await row.getByLabel("Use the file’s").check();
   await page.getByRole("button", { name: /^Import 1/ }).click();
   await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();

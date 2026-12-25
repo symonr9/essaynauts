@@ -38,7 +38,7 @@ The authors of bge-small suggest reading only its first output, with a prefix fo
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. A book you already have gets its missing read date, and a date you gave as a year or month becomes the exact day when the two agree. If a title or author is only nearly the same, you choose whether it is the same book. Importing the same file again changes nothing that is settled and adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
 
 ### Do two readers get the same planet?
 

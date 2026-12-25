@@ -468,7 +468,8 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
   const details = [
     row.shelf && shelfLabel(row.shelf),
     incoming?.rating && `${incoming.rating} of 5`,
-    incoming?.finishedOn && `${medium === "book" ? "Read" : words.status.finished} ${incoming.finishedOn}`,
+    incoming?.finishedOn &&
+      `${medium === "book" ? "Read" : words.status.finished} ${shownDate(incoming.finishedOn)}`,
     incoming?.isbn && `ISBN ${incoming.isbn}`,
     // A book that is there already gets only what the line below says.
     !proposal.bookId && incoming?.firstYear && `${words.firstYear} ${incoming.firstYear}`,
