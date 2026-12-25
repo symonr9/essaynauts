@@ -44,6 +44,8 @@ Keep the search box on the Search page narrower than the page. It may fill the w
 
 Let a link take the press when its picture can arrive late. Browsers drop a click when the pressed element leaves the page before release. BW-03 checks this in the library.
 
+Keep the place of art that loads after its page, and end any wait for it with `afterPress`. The world in a work's header had neither. It pushed the tabs down by up to 73 pixels, and a slow Firefox then lost the press on a tab in some runs. BW-03 holds the reply to check both.
+
 Load lists and records with `useResource`. It holds a reply that arrives during a press until the press ends, for at most two seconds, so nothing moves under the pointer. CHAL-01 in `note-press.spec.ts` checks this on a Note.
 
 Send changes to one record in the order they were made. Settings wait for the save before them, and W-02 in `foundation.spec.ts` checks it.

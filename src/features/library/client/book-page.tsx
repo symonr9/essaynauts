@@ -100,6 +100,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           <BookWorldArt
             bookId={book.id}
             version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown])}
+            expected={book.discoveries.planetRevealed}
           />
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
