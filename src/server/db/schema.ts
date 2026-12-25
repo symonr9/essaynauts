@@ -38,6 +38,9 @@ export const readerSettings = sqliteTable("reader_settings", {
   worldTuning: text("world_tuning"),
   /** Where the reader looks for cover pictures: a name from src/features/library/shared/cover-search.ts or an address. */
   imageSearch: text("image_search").notNull().default("google"),
+  /** Whether a Quote, and any other Note, shows the cover of its work. */
+  quoteCovers: integer("quote_covers", { mode: "boolean" }).notNull().default(true),
+  noteCovers: integer("note_covers", { mode: "boolean" }).notNull().default(true),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -101,6 +104,8 @@ export const book = sqliteTable(
     coverFile: text("cover_file"),
     /** Where that picture came from: "uploaded", "openlibrary:" and its number, or "page" for the picture the page of an article or a talk names. Null for older covers. */
     coverSource: text("cover_source"),
+    /** The shape the cover is drawn in and the part of the picture that shows, as JSON. See src/features/library/shared/cover-crop.ts. Null for the usual shape of its medium. */
+    coverCrop: text("cover_crop"),
     /** The Open Library work this book was added from, such as /works/OL59800W. */
     lookupKey: text("lookup_key"),
     /** The page of an article or a talk, as src/features/library/shared/address.ts cleans it. */
@@ -577,7 +582,7 @@ export const importRow = sqliteTable(
   (table) => [uniqueIndex("import_row_line").on(table.batchId, table.line)],
 );
 
-/** One source of a long paste of notes. The text and what a model made of it are removed once its Notes are added. */
+/** One source of a long paste of notes, or a paste of its own. The text and what a model made of it are removed once its Notes are added. */
 export const importSource = sqliteTable(
   "import_source",
   {
@@ -596,7 +601,14 @@ export const importSource = sqliteTable(
     problem: text("problem", { enum: ["unusable", "long", "many"] }),
     /** What the reader will review, as JSON. */
     proposal: text("proposal"),
+    /** How many Notes are still in it. Once all are added, how many that was. */
     notes: integer("notes").notNull().default(0),
+    /** Pasted by itself, and so reviewed apart from the sources of a long paste. */
+    isAlone: integer("is_alone", { mode: "boolean" }).notNull().default(false),
+    /** How many of its Notes the reader added before the others. */
+    added: integer("added").notNull().default(0),
+    /** The tab that opened its review last. Only that one may change it. */
+    editor: text("editor"),
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("import_source_place").on(table.ownerId, table.place)],

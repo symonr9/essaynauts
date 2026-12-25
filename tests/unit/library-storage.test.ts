@@ -53,6 +53,9 @@ const SHIPPED: Record<string, string> = {
   "0015_other_media.sql": "246b4036867d3699",
   "0016_articles.sql": "e2162edab7d04830",
   "0017_note_sources.sql": "c366388861ee8427",
+  "0018_saved_reviews.sql": "9885163309e66ca8",
+  "0019_cover_crop.sql": "42052e44b08583bd",
+  "0020_note_covers.sql": "33ba98249f1c70ef",
 };
 
 describe("LOCAL-02 migrations", () => {
@@ -208,6 +211,7 @@ describe("LOCAL-02 migrations", () => {
       medium: "book",
       facts: null,
       cover_source: null,
+      cover_crop: null,
       url: null,
     });
     after.close();

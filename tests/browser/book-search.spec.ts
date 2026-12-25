@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { expect, openReady, serve, test as base, type TestServer } from "./support/app";
+import { expect, leaveCrop, openMore, openReady, serve, test as base, type TestServer } from "./support/app";
 import { png } from "./support/images";
 
 const RECORDED = JSON.parse(
@@ -148,7 +148,9 @@ async function drawn(images: Locator, count: number) {
 
 async function openAdd(page: Page) {
   await page.getByRole("button", { name: "Add to library" }).click();
-  return page.getByRole("dialog", { name: "Add to library" });
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await openMore(dialog);
+  return dialog;
 }
 
 async function search(dialog: Locator, text: string) {
@@ -415,6 +417,7 @@ test("Uploads, shows and removes a cover", async ({ server, page }) => {
     mimeType: "image/png",
     buffer: png(30, 45),
   });
+  await leaveCrop(page);
   await expect(area.getByText("Cover saved.")).toBeVisible();
   await drawn(area.locator("img"), 1);
   await drawn(page.locator("header img"), 1);
@@ -524,6 +527,7 @@ test("LIB-29: the cover art follows the result, the reader's own picture and wha
     mimeType: "image/png",
     buffer: png(8, 12),
   });
+  await leaveCrop(page);
   await expect(art.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   // Nothing about the other cover can be chosen while it is not in use.
   await expect(dialog.getByRole("button", { name: "Leave out the cover" })).toHaveCount(0);

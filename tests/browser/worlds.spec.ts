@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { JournalPage } from "../../src/features/worlds/shared/worlds";
-import { changeSettings, expect, openReady, test } from "./support/app";
+import { changeSettings, expect, openReady, sortBy, test } from "./support/app";
 import { writeIn } from "./support/essay";
 
 /** Call the local API as the open tab would. */
@@ -45,17 +45,14 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   await addBook(page, "A Winter Orchard", { status: "reading" });
   await addBook(page, "The Slow Harbor (Harbors, #1)");
   await page.reload();
-  const titles = page.locator("main li .world-link .serif");
+  const titles = page.locator("main li h2.serif");
   const order = ["The Slow Harbor (Harbors, #1)", "A Winter Orchard", "The Night Ferry (Harbors, #3)"];
   await expect(titles).toHaveText(order);
   await page.getByRole("button", { name: "Map" }).click();
   await expect.poll(() => page.locator(".world-map canvas").count()).toBe(3);
   expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
 
-  await page
-    .getByRole("group", { name: "Sort" })
-    .getByRole("button", { name: /^Title/ })
-    .click();
+  await sortBy(page, "Title");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Kind of world").selectOption("system");
   await page.getByRole("button", { name: "Apply filters" }).click();
@@ -248,13 +245,13 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
   await page.reload();
   const link = page.getByRole("link", { name: "A Winter Orchard" });
   await expect(link).toBeVisible();
-  expect(await moving(".world-link .art")).toBe("none");
+  expect(await moving(".work .art")).toBe("none");
   const box = await link.boundingBox();
   await link.hover();
-  await expect.poll(() => moving(".world-link .art")).toBe("drift");
+  await expect.poll(() => moving(".work .art")).toBe("drift");
   expect(await link.boundingBox()).toEqual(box);
   await page.mouse.move(0, 0);
-  await expect.poll(() => moving(".world-link .art")).toBe("none");
+  await expect.poll(() => moving(".work .art")).toBe("none");
 
   await page.goto(`${server.url}/journal`);
   await page.locator(".specimen-card a").click();

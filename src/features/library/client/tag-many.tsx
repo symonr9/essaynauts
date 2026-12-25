@@ -44,6 +44,7 @@ function TagForm(props: Omit<TagManyProps, "way"> & { isRemoving: boolean }) {
   const save = async () => {
     const tag = cleanTag(name);
     if (!tag) return setError(isRemoving ? "Choose a tag." : "Type a tag.");
+    if (!isRemoving && tag.includes(",")) return setError("Add one tag at a time, without a comma.");
     setBusy(true);
     setError(null);
     try {

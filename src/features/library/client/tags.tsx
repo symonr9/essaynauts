@@ -11,6 +11,9 @@ import { cleanTag, MAX_TAG, type Tag, type Tagged, tagKey } from "../shared/libr
 
 export type TagList = { tags: (Tag & { uses: number })[] };
 
+/** Several names with commas between them fit in the box. The app checks the length of each. */
+const MAX_TYPED = 10 * MAX_TAG;
+
 interface TagEditorProps {
   kind: Tagged;
   id: string;
@@ -41,6 +44,12 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
       setError(messageOf(reason));
       return false;
     }
+  };
+  /** One after another. A name that fails stays in the box, with those after it. */
+  const addAll = async (names: string[]) => {
+    for (const [index, one] of names.entries())
+      if (!(await change(api("POST", `/tagged/${kind}/${id}`, { name: one }), `Added ${one}.`)))
+        return setName(names.slice(index).join(", "));
   };
   return (
     <section className="stack-tight" aria-label="Tags">
@@ -80,18 +89,17 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
             if (!name.trim()) return;
             // Clear it now, so a sidebar closed and opened before the reply does not offer the same tag again.
             setName("");
-            void change(api("POST", `/tagged/${kind}/${id}`, { name }), `Added ${name.trim()}.`).then(
-              (ok) => ok || setName(name),
-            );
+            void addAll(withTags([], name));
           }}
         >
           <Field label="Add a tag" error={error}>
             {(control) => (
               <input
                 {...control}
+                data-tag-name=""
                 list={`tags-${id}`}
                 value={name}
-                maxLength={60}
+                maxLength={MAX_TYPED}
                 autoComplete="off"
                 onChange={(event) => setName(event.target.value)}
               />
@@ -112,6 +120,15 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
   );
 }
 
+/** Add what was typed. Commas part several names, and one that is there already stays once. */
+export function withTags(tags: string[], typed: string): string[] {
+  const names = typed.split(",").map(cleanTag).filter(Boolean);
+  return names.reduce(
+    (all, name) => (all.some((tag) => tagKey(tag) === tagKey(name)) ? all : [...all, name]),
+    tags,
+  );
+}
+
 interface TagChipsProps {
   tags: string[];
   /** The name being typed. The form keeps it, so a name that was never added is not lost. */
@@ -126,8 +143,7 @@ export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
   const input = useRef<HTMLInputElement>(null);
   const known = useResource<TagList>("/tags");
   const add = () => {
-    const name = cleanTag(text);
-    if (name) onChange(tags.some((tag) => tagKey(tag) === tagKey(name)) ? tags : [...tags, name], "");
+    if (text.trim()) onChange(withTags(tags, text), "");
     input.current?.focus();
   };
   return (
@@ -141,12 +157,14 @@ export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
               list={id}
               placeholder="Add a tag"
               value={text}
-              maxLength={MAX_TAG}
+              maxLength={MAX_TYPED}
               autoComplete="off"
               onChange={(event) => onText(event.target.value)}
               onKeyDown={(event) => {
                 // Enter adds the tag. An empty box sends the form, as in every other field.
                 if (event.key !== "Enter" || !text.trim() || event.nativeEvent.isComposing) return;
+                // Together with Ctrl or Command it saves the form.
+                if (event.ctrlKey || event.metaKey) return;
                 event.preventDefault();
                 add();
               }}

@@ -223,6 +223,7 @@ describe("LIB-02 exact words and locations", () => {
         author: "A. Vale",
         medium: "book",
         cover: null,
+        coverCrop: null,
         chosen: false,
         cited: true,
       },

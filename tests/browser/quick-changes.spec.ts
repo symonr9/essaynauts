@@ -22,8 +22,8 @@ test("UI-11 Home shows what is being read, and marks it finished", async ({ page
   const gate = await send(server, page, "/books", { title: "The Orchard Gate", status: "reading" });
   await page.reload();
   const now = page.getByRole("region", { name: "Reading now" });
-  await expect(now.getByRole("link", { name: "The Orchard Gate" })).toBeVisible();
-  await expect(now.getByRole("link", { name: "Save a Quote" })).toHaveAttribute(
+  await expect(now.getByRole("link", { name: /^The Orchard Gate/ })).toBeVisible();
+  await expect(now.getByRole("link", { name: "Save a Quote from The Orchard Gate" })).toHaveAttribute(
     "href",
     `/notes/new?kind=quote&book=${gate.id}`,
   );
@@ -35,7 +35,7 @@ test("UI-11 Home shows what is being read, and marks it finished", async ({ page
   await page.setViewportSize({ width: 320, height: 700 });
   await fits(page);
 
-  await both.getByRole("button", { name: "Mark finished" }).click();
+  await both.getByRole("button", { name: "Mark The Orchard Gate finished" }).click();
   const dialog = page.getByRole("dialog", { name: "The Orchard Gate" });
   await expect(dialog.getByRole("radio", { name: "Finished" })).toBeChecked();
   await expect(dialog.getByLabel("Year")).toHaveValue(/^\d{4}$/);

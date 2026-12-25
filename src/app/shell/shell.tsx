@@ -15,7 +15,7 @@ import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
 
 type Report = (error: string | null) => void;
 
-function RailLink({ href, label, icon, also, collapsed }: Destination & { collapsed: boolean }) {
+function RailLink({ href, label, long = "", icon, also, collapsed }: Destination & { collapsed: boolean }) {
   const pathname = usePathname();
   const current =
     href === "/" ? pathname === "/" : pathname.startsWith(href) || Boolean(also && pathname.startsWith(also));
@@ -27,7 +27,10 @@ function RailLink({ href, label, icon, also, collapsed }: Destination & { collap
       data-tip={collapsed ? label : undefined}
     >
       <Icon name={icon} />
-      <span className="rail-label">{label}</span>
+      <span className="rail-label">
+        {long && <span className="rail-long">{long}</span>}
+        {label.slice(long.length)}
+      </span>
     </Link>
   );
 }
@@ -121,10 +124,39 @@ function useSearchKey() {
   }, [router]);
 }
 
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.matches("input:not([type=checkbox], [type=radio], [type=range]), textarea, [role=textbox]"));
+
+/** The key that types an N. With Alt held a Mac types another sign, and then the key's place decides. */
+const isN = ({ key, code }: KeyboardEvent) =>
+  key.toLowerCase() === "n" || (code === "KeyN" && !/^[a-z]$/i.test(key));
+
+/** Alt+N starts a Note from anywhere but a text field, where some keyboards type a letter with it. */
+function useNoteKey() {
+  const router = useRouter();
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (!isN(event) || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
+      event.preventDefault();
+      // A dialog holds something unfinished.
+      if (document.querySelector("dialog:modal")) return;
+      void mayLeave().then((safe) => {
+        if (safe) router.push("/notes/new");
+      });
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  }, [router]);
+}
+
 export function Shell({ profileLabel, children }: { profileLabel: string | null; children: ReactNode }) {
   useSafeLinks();
   useTrail();
   useSearchKey();
+  useNoteKey();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, toggle] = useRailCollapsed(setError);
   const profile = profileLabel && `${profileLabel} profile`;

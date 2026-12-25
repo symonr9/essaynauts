@@ -23,6 +23,18 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 
 **Revised on 2026-12-25.** Every dialog closes on a click outside, Escape and its X. A dialog asks first when the reader typed or chose something that is not saved, because one stray click would lose it. Discarding there also lets go of the draft, so the words do not return in the next empty form. A form's own **Cancel** asks the same question. It closed at once until later that day, when the maintainer asked for a question before anything typed is dropped. On a page, **Discard changes** asks too. While a save runs, the window stays until it ends. Text from a page the reader left without closing the form comes back as before. **New prompt** and **Import notes** moved into **New** on Home. The maintainer asked for this. UI-10 covers it.
 
+**Revised on 2026-12-25, a second time.** The maintainer found the app cluttered and approved a list of changes from a review of every page.
+
+- **Cards share one edge.** Everything on a card lines up with the same padding, bands along its side or foot included. A Library card holds the cover and its words, and the world it grew into runs along the foot. Its residents stand beside their count in one line, so a world without any leaves no gap. A Note or an essay opens from anywhere on its card. A Note's card names its work and up to three tags.
+- **Icon buttons come first.** A repeated or minor action is an icon with a tooltip and a full accessible name. The main action of a page keeps its words, and so does a choice that an icon cannot explain.
+- **The order of a list is a menu.** It names the order in words, and one button beside it turns the order around. This replaces the row of sort icons. The count and the Select button share the row with Search.
+- **A phone has its places along the foot.** A bar holds six places under a slim strip with the theme and Settings. A window lower than 30rem, such as one at a high zoom, keeps them above the page, where they cover nothing.
+- **Forms put the essentials first.** Adding a work starts with its title, author and status. The rest sits under **More details**. That section began closed. The maintainer asked for it to be open from the start later that day. Once closed, it says what it holds. A new Note offers up to four works in progress and suggests tags. Ctrl+Enter saves it, and Alt+N starts one from any page.
+- **A Note shows what it has.** What it lacks is one row of buttons under its words. A section that the reader opens stays for that visit, and holds focus.
+- **Home pairs what is being read with the four newest Notes.** The Notes come from the Notes list, so Home's own summary still holds no written words.
+
+Alt+N does nothing while a text field has focus, because some keyboards type a letter with it. A single key was considered and left out, because it would fire by accident for people who use speech input. UI-12 to UI-14 and LIB-34 to LIB-36 cover these changes.
+
 The full-width text makes long lines on a wide screen. The maintainer prefers the room. Revisit if readers find long lines tiring.
 
 ## Alternatives
@@ -40,7 +52,7 @@ Tests that found controls by their old text buttons need the menus, switches and
 
 ## Verification
 
-Cases: UI-02, UI-03, UI-04 and ED-09 in [private writing](../test-suites/01-private-writing.md), SIDE-05 in [the writing sidebar](../test-suites/03-writing-sidebar.md), LIB-07 in [the library](../test-suites/02-library-and-imports.md), BW-23 in [Book Worlds](../test-suites/05-book-worlds.md) and TRASH-03 in [files and privacy](../test-suites/07-files-and-privacy.md).
+Cases: UI-02, UI-03, UI-04, UI-12 to UI-14 and ED-09 in [private writing](../test-suites/01-private-writing.md), SIDE-05 in [the writing sidebar](../test-suites/03-writing-sidebar.md), LIB-07 and LIB-34 to LIB-36 in [the library](../test-suites/02-library-and-imports.md), BW-23 in [Book Worlds](../test-suites/05-book-worlds.md) and TRASH-03 in [files and privacy](../test-suites/07-files-and-privacy.md).
 
 Results on 2026-12-20, from the `feat/focused-layout` working tree on Windows 11 with Playwright's Chromium:
 

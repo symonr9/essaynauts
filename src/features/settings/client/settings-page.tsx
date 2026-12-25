@@ -27,10 +27,12 @@ const SECTIONS = [
   ["export-writing", "Your files"],
 ] as const;
 
-type Choice = "sidebarStartsOpen" | "railCollapsed" | "bookSearch";
+type Choice = "sidebarStartsOpen" | "railCollapsed" | "bookSearch" | "quoteCovers" | "noteCovers";
 const LAYOUT: { key: Choice; label: string }[] = [
   { key: "sidebarStartsOpen", label: "Start new essays with the writing sidebar shown" },
   { key: "railCollapsed", label: "Show the navigation rail as icons only" },
+  { key: "quoteCovers", label: "Show the cover of the work on Quotes" },
+  { key: "noteCovers", label: "Show the cover of the work on other Notes" },
 ];
 
 export function SettingsPage() {

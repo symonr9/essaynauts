@@ -20,7 +20,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Home shows where you left off: the essay to continue, what you are in the middle of, what your library holds, your newest worlds and Fauna, and what you started each week.",
+          "Home shows where you left off: the essay to continue, what you are in the middle of, your newest Notes, what your library holds, your newest worlds and Fauna, and what you started each week.",
           "Choose New to add an essay, a library entry or a Note, to get a question to start from, or to import notes. New here? Try the guided example, or take the tour again.",
         ],
       },
@@ -40,7 +40,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Results come in groups: words from your library, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
-          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then reads your passages in the background.",
+          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then goes through your library in the background, one short passage at a time.",
           "Summaries are optional. Choose Claude, Ollama Cloud or Ollama there, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
         ],
       },
@@ -56,6 +56,7 @@ export const HELP_TOPICS = {
           "To add an article or a talk, paste its link and choose Get details. The title, name and picture come from its page. Some sites do not share them, and then you can type them. A button on its page takes you back to it.",
           "A talk is a podcast, sermon, lecture, interview or video. Add a podcast once, and name the episode in each Note.",
           "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page. Settings has the choice of search engine.",
+          "Choose Crop under a cover to pick the part that shows, and whether it stands tall or wide. A wide cover runs across the top of its card.",
           "Set how far you are as you go, and rate it in half stars. For when you started or finished, a year is enough. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
           "The menu on a card also changes the status, rating and date finished. To tag several works, choose Select works. If something is here twice, open the one to keep and choose Merge with another entry from its menu.",
         ],
@@ -84,7 +85,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects.",
+          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects. Press Alt+N outside a text field to start one, and Ctrl+Enter to save it.",
           "A Quote keeps the exact words from the source and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
         ],
         example:
@@ -124,6 +125,7 @@ export const HELP_TOPICS = {
         body: [
           "Paste notes from another app and turn them into Quotes and Thoughts. First choose the book they are from or add a new one, if there is one. Then paste a note or a whole page and choose Sort my notes.",
           "Check what your notes became. You can edit, divide or leave out any of them, or change many at once. Select one, then hold Shift and click the box of another to select everything between. Tick a new work if you have finished it. Then add your notes. You can undo the import right after.",
+          "You can stop at any time. Choose Put in or Leave out as you go, and use Show to see only the Notes you have not reviewed. Add what you put in, and the others wait under Review in progress on this page.",
           "A page can hold notes from many books and talks. Leave an empty line before each and begin it with its name. You can then check the list of sources, sort them a few at a time and go on another day.",
           "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Bullets and headings are kept.",
         ],
@@ -259,6 +261,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
+          "Quotes and other Notes show the cover of their work when it has one. Turn either off under Appearance, or with Show covers on the Notes page.",
           "Download your writing as a ZIP of Markdown files to read or use elsewhere. Essaynauts cannot read it back in.",
         ],
       },

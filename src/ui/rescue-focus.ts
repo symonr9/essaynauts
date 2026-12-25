@@ -20,7 +20,8 @@ export function rescueFocus(find: () => HTMLElement | null | undefined, frames =
 export function focusSoon(selector: string, frames = 10): void {
   requestAnimationFrame(() => {
     const element = document.querySelector<HTMLElement>(selector);
-    if (element) element.focus();
-    else if (frames > 1) focusSoon(selector, frames - 1);
+    element?.focus();
+    // It may be there and still hidden, as in a section that is just opening.
+    if ((!element || document.activeElement !== element) && frames > 1) focusSoon(selector, frames - 1);
   });
 }

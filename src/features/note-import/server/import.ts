@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, ne, notExists, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, notExists, or } from "drizzle-orm";
 import type { z } from "zod";
 import { consentOf, withModel } from "@/features/answers/server/ask";
 import { readAnswers } from "@/features/answers/server/settings";
@@ -27,6 +27,7 @@ import {
   type ImportNote,
   type ImportRules,
   type ImportWork,
+  isComing,
   MOST_NOTES,
   type Proposal,
   savedText,
@@ -59,8 +60,8 @@ export const wordsOf = (words: string) =>
   } `;
 export type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt">;
 
-export const booksOf = (app: App): Book[] =>
-  app.db
+export const booksOf = (app: App, db: Pick<App["db"], "select"> = app.db): Book[] =>
+  db
     .select({
       id: book.id,
       title: book.title,
@@ -335,7 +336,16 @@ export function matched(books: Book[], work: Omit<ImportWork, "book">): ImportWo
   return book ? inLibrary(work, book) : { ...work, book: null };
 }
 
-export const inLibrary = (
+/** Exactly the same work. The reader does not see this choice, so nothing is guessed. */
+const sameWork = (books: Book[], work: Omit<ImportWork, "book">): string | null =>
+  books.find(
+    (one) =>
+      one.medium === work.medium &&
+      plain(one.title) === plain(work.title) &&
+      plain(one.author) === plain(work.author),
+  )?.id ?? null;
+
+const inLibrary = (
   { title, author, medium }: Omit<ImportWork, "book">,
   { id, ...book }: Book,
 ): ImportWork => ({
@@ -399,46 +409,64 @@ function isNameOf({ title, author }: Book, text: string): boolean {
     );
 }
 
-/** Add the Notes the reader approved, and the works they need, all at once or not at all. */
+const MOST_TITLE = 80;
+/** What the list calls a review: the work it is from, or else how it begins. */
+export function titleOf(proposal: Proposal, text: string): string {
+  const first = proposal.notes.find(isComing);
+  const work = first && first.work !== null ? proposal.works[first.work] : undefined;
+  const words = (work?.book ?? work)?.title ?? first?.text ?? text;
+  const line = words.trim().split("\n")[0]!.trim();
+  return line.length > MOST_TITLE ? `${line.slice(0, MOST_TITLE - 1).trimEnd()}…` : line;
+}
+
+/** Which of these Notes the reader has already, also in Trash. */
+export const knownNotes = (app: App, db: Pick<App["db"], "select">, ids: string[]): Set<string> =>
+  new Set(
+    db
+      .select({ id: note.id })
+      .from(note)
+      .where(and(eq(note.ownerId, app.ownerId), inArray(note.id, ids)))
+      .all()
+      .map(({ id }) => id),
+  );
+
+/**
+ * Add the Notes the reader approved, and the works they need, all at once or not at all. The saved review they are from
+ * keeps the others, unless it is over.
+ */
 export async function addNotes(
   app: App,
-  { works, notes, sourceId }: z.output<typeof addInput>,
+  { works, notes, sourceId, editor, isLast }: z.output<typeof addInput>,
 ): Promise<{ added: number }> {
   if (notes.some(({ work }) => work !== null && work >= works.length)) {
     throw new AppError("invalid_input", 400, "One of these works is missing. Choose it again.");
   }
   const added = await app.write((tx) => {
     let total = 0;
-    const ids = works.map(({ bookId }) => bookId);
-    const known = new Set(
-      tx
-        .select({ id: note.id })
-        .from(note)
-        .where(
-          and(
-            eq(note.ownerId, app.ownerId),
-            inArray(
-              note.id,
-              notes.map(({ id }) => id),
-            ),
-          ),
-        )
-        .all()
-        .map(({ id }) => id),
+    // Another review can have added the same work since this one was opened.
+    const books = works.some(({ bookId }) => bookId === null) ? booksOf(app, tx) : [];
+    const ids = works.map((work) => work.bookId ?? sameWork(books, work));
+    const known = knownNotes(
+      app,
+      tx,
+      notes.map(({ id }) => id),
     );
-    if (sourceId !== null && notes.some(({ id }) => !known.has(id))) {
-      const isOpen = and(
-        eq(importSource.id, sourceId),
-        eq(importSource.ownerId, app.ownerId),
-        ne(importSource.state, "added"),
-      );
-      if (!tx.select({ id: importSource.id }).from(importSource).where(isOpen).get()) {
+    const isReview =
+      sourceId === null
+        ? undefined
+        : and(eq(importSource.id, sourceId), eq(importSource.ownerId, app.ownerId));
+    const found = isReview && tx.select().from(importSource).where(isReview).get();
+    const review = found?.state === "sorted" ? found : undefined;
+    const isBehind = review !== undefined && editor !== null && review.editor !== editor;
+    if (isReview && notes.some(({ id }) => !known.has(id))) {
+      if (!review) {
         throw new AppError(
           "import_gone",
           409,
-          "This source was added or dropped in another tab. Reload the page to see what is left.",
+          "These notes were added or dropped in another tab. Reload the page to see what is left.",
         );
       }
+      if (isBehind) throw reviewMoved();
     }
     for (const one of notes) {
       const { id, kind, text, comment, speaker, work, chapter, page, tags } = one;
@@ -448,7 +476,12 @@ export async function addNotes(
         const { title, author, medium, kind, status } = works[work]!;
         const facts = kind && writeFacts(checkFacts(medium, { kind }) ?? {});
         const values = { title, author, medium, status, ...(facts && { facts }) };
-        ids[work] ??= insertBook(app, tx, values, editionInput.parse({}), "import").bookId;
+        // The reader may have given two of them the same name.
+        ids[work] ??= sameWork(books, works[work]!);
+        if (!ids[work]) {
+          ids[work] = insertBook(app, tx, values, editionInput.parse({}), "import").bookId;
+          books.push({ id: ids[work], title, author, medium, hiddenAt: null });
+        }
       }
       const bookId = work === null ? null : ids[work]!;
       const isQuote = kind === "quote";
@@ -465,18 +498,30 @@ export async function addNotes(
       });
       if (insertNote(app, tx, { ...input, id })) total++;
     }
-    if (sourceId !== null) {
-      // Only what is still to be reviewed holds the pasted words.
-      tx.update(importSource)
-        .set({ state: "added", notes: notes.length, text: "", proposal: null })
-        .where(
-          and(
-            eq(importSource.id, sourceId),
-            eq(importSource.ownerId, app.ownerId),
-            ne(importSource.state, "added"),
-          ),
-        )
-        .run();
+    // Only what is still to be reviewed holds the pasted words.
+    if (review && !isBehind) {
+      if (!isLast) {
+        const sent = new Set(notes.map(({ id }) => id));
+        const proposal = JSON.parse(review.proposal!) as Proposal;
+        const left = proposal.notes.filter(({ id }) => !sent.has(id));
+        tx.update(importSource)
+          .set({
+            proposal: JSON.stringify({ ...proposal, notes: left }),
+            notes: left.filter(isComing).length,
+            added: review.added + total,
+            // The list may have named it after a Note that has left.
+            ...(review.isAlone && { title: titleOf({ ...proposal, notes: left }, "") }),
+            // Nobody can go back to the text now, and it holds the words of the added Notes.
+            text: "",
+          })
+          .where(isReview)
+          .run();
+      } else if (review.isAlone) tx.delete(importSource).where(isReview).run();
+      else
+        tx.update(importSource)
+          .set({ state: "added", notes: review.added + notes.length, text: "", proposal: null })
+          .where(isReview)
+          .run();
     }
     app.audit(tx, "note_import.add", null, `Notes ${total}`);
     return total;
@@ -484,6 +529,14 @@ export async function addNotes(
   if (sourceId !== null) app.library.forget();
   return { added };
 }
+
+/** Two tabs would take back each other's changes, so the one that opened a review last has it. */
+export const reviewMoved = () =>
+  new AppError(
+    "review_moved",
+    409,
+    "This review is open in another tab, so nothing here was saved. Close that one, then open the review here again.",
+  );
 
 /** Move Notes that were just added to Trash. One that was changed, highlighted, linked or used in an essay since stays. */
 export async function undoNotes(app: App, { ids }: z.output<typeof undoInput>): Promise<{ moved: number }> {

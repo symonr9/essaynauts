@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { EssayPage } from "../../src/features/essays/shared/essays";
-import { expect, openReady, test } from "./support/app";
+import { expect, openReady, sortBy, sortMenu, sortOrder, test } from "./support/app";
 
 // TRASH-03, TRASH-04, LIB-07 and UI-03 on the Essays and Worlds lists.
 
@@ -181,22 +181,15 @@ test("LIB-07: essays keep search in view and the same order in grid and list", a
   await expect(filters).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByLabel("Tag")).toBeVisible();
 
-  const sort = page.getByRole("group", { name: "Sort" });
-  await expect(sort.getByRole("button", { name: "Date changed, descending" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(sortMenu(page)).toHaveAccessibleName("Sort: Date changed");
+  await expect(sortOrder(page)).toHaveAccessibleName("Newest first. Reverse the order");
   await expect(titles).toHaveText(["Cove", "Ash", "Bell"]);
-  await sort.getByRole("button", { name: "Title" }).click();
-  await expect(sort.getByRole("button", { name: "Title" })).toHaveAttribute("aria-pressed", "true");
-  await expect(sort.getByRole("button", { name: "Date changed, descending" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
+  await sortBy(page, "Title");
+  await expect(sortOrder(page)).toHaveAccessibleName("A to Z. Reverse the order");
   await expect(titles).toHaveText(["Ash", "Bell", "Cove"]);
-  await sort.getByRole("button", { name: "Title" }).click();
+  await sortOrder(page).click();
   await expect(titles).toHaveText(["Cove", "Bell", "Ash"]);
-  await sort.getByRole("button", { name: "Title" }).click();
+  await sortOrder(page).click();
   await expect(titles).toHaveText(["Ash", "Bell", "Cove"]);
 
   const view = page.getByRole("group", { name: "View" });
@@ -229,17 +222,16 @@ test("LIB-07 and UI-03: the library searches in view, filters behind Filters and
   await addBook("A Winter Orchard", { status: "reading" });
   await addBook("The Slow Harbor (Harbors, #1)");
   await page.reload();
-  const titles = page.locator("main li .world-link .serif");
+  const titles = page.locator("main li h2.serif");
   const added = ["The Slow Harbor (Harbors, #1)", "A Winter Orchard", "The Night Ferry (Harbors, #3)"];
   await expect(titles).toHaveText(added);
 
-  const sort = page.getByRole("group", { name: "Sort" });
-  await sort.getByRole("button", { name: "Title" }).click();
+  await sortBy(page, "Title");
   const byTitle = ["A Winter Orchard", "The Night Ferry (Harbors, #3)", "The Slow Harbor (Harbors, #1)"];
   await expect(titles).toHaveText(byTitle);
-  await sort.getByRole("button", { name: "Title" }).click();
+  await sortOrder(page).click();
   await expect(titles).toHaveText(byTitle.toReversed());
-  await sort.getByRole("button", { name: "Title" }).click();
+  await sortOrder(page).click();
   await expect(titles).toHaveText(byTitle);
 
   const view = page.getByRole("group", { name: "View" });
@@ -267,7 +259,7 @@ test("LIB-07 and UI-03: the library searches in view, filters behind Filters and
   await expect(titles).toHaveText(byTitle);
   await expect(page.getByLabel("Search by title, creator, series or ISBN")).toHaveValue("");
   await expect(filters).not.toContainText("1");
-  await expect(sort.getByRole("button", { name: "Title" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sortMenu(page)).toHaveAccessibleName("Sort: Title");
 });
 
 test("BW-25: an essay's card shows its book, that world and its creature, with the menu in its corner", async ({
@@ -280,9 +272,9 @@ test("BW-25: an essay's card shows its book, that world and its creature, with t
   await page.goto(`${server.url}/essays`);
   const card = page.locator(".essay-card");
   await expect(card.getByText("About The Slow Harbor")).toBeVisible();
-  // The planet, two plants and an empty place for the creature.
+  // The planet and two plants. A creature not found yet leaves no empty square.
   await expect(card.locator("canvas")).toHaveCount(3);
-  await expect(card.locator(".art-unshaped")).toHaveCount(1);
+  await expect(card.locator(".art-unshaped")).toHaveCount(0);
   const [edge, menu] = [(await card.boundingBox())!, (await menuButton(page, "Tides").boundingBox())!];
   expect(menu.width).toBeLessThanOrEqual(32);
   expect(edge.x + edge.width - (menu.x + menu.width)).toBeLessThanOrEqual(8);
@@ -304,7 +296,7 @@ test("BW-25: art that arrives late never brings back an earlier order", async ({
   await page.goto(`${server.url}/essays`);
   const titles = page.locator("main .essay-card h2");
   await expect(titles).toHaveText(["Beta", "Alpha"]);
-  await page.getByRole("group", { name: "Sort" }).getByRole("button", { name: "Title" }).click();
+  await sortBy(page, "Title");
   await expect(titles).toHaveText(["Alpha", "Beta"]);
   release();
   await expect(page.locator(".essay-card canvas").first()).toBeVisible();

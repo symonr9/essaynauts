@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { changeSettings, expect, openReady, setDate, test } from "./support/app";
+import { changeSettings, expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -150,6 +150,7 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await page.goto(`${server.url}/notes/new`);
   await page.getByLabel("Your thought (required)").fill("Nobody says it.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Add a tag" }).click();
   await add("Silence");
   await page.goto(`${server.url}/essays/new`);
   await page.getByRole("tab", { name: "Properties" }).click();
@@ -164,14 +165,14 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
 
   await page.goto(`${server.url}/notes`);
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByLabel("Tag").selectOption({ label: "quiet" });
+  await page.getByLabel("Tag", { exact: true }).selectOption({ label: "quiet" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await page.getByRole("link", { name: /Nobody says it/ }).click();
   await page.getByRole("button", { name: "Remove tag quiet" }).click();
   await expect(page.getByLabel("Add a tag")).toBeFocused();
   await page.goto(`${server.url}/essays`);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Tag").selectOption({ label: "quiet" });
+  await page.getByLabel("Tag", { exact: true }).selectOption({ label: "quiet" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: "Untitled essay" })).toBeVisible();
 });
@@ -554,6 +555,7 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   await openReady(server, page, "/library");
   await page.getByRole("button", { name: "Add to library" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await openMore(dialog);
   const stars = dialog.getByRole("slider", { name: "Rating" });
   await stars.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await stars.boundingBox())!;
@@ -613,13 +615,14 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
       "base64",
     ),
   });
+  await leaveCrop(page);
   await dialog.getByRole("button", { name: "Add book", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Lamp" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Rated 3.5 of 5" })).toBeVisible();
   await expect(page.locator("main .cover img").first()).toBeVisible();
-  const notes = page.getByRole("tabpanel");
-  await expect(notes.getByRole("link", { name: "Save a Quote" })).toBeVisible();
-  await expect(notes.getByRole("link", { name: "Add a Note" })).toBeVisible();
+  // Each way to add to a work is there once.
+  for (const name of ["Save a Quote", "Add a Note", "Start an essay"])
+    await expect(page.locator("main").getByRole("link", { name })).toHaveCount(1);
   await page.getByRole("tab", { name: "Your reading" }).click();
   for (const [name, month, day] of [
     ["Started on", "01", "02"],

@@ -3,6 +3,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "./controls";
 import { ActionMenu, type MenuItem } from "./menu";
+import { InPageTop } from "./page-top";
 import { rescueFocus } from "./rescue-focus";
 
 interface Row {
@@ -13,7 +14,9 @@ interface Row {
 
 /** The rows a reader picked. Shift takes every row since the last one along. */
 export function useSelection(rows: Row[]) {
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [picked, setChosen] = useState<ReadonlySet<string>>(new Set());
+  // A row that is gone or hidden by a filter is not changed unseen.
+  const chosen = new Set(rows.flatMap(({ id }) => (picked.has(id) ? [id] : [])));
   const [last, setLast] = useState<string | null>(null);
   const toggle = (id: string, isRange = false) => {
     const next = new Set(chosen);
@@ -95,8 +98,8 @@ interface SelectableProps {
 /** A list with a button to start selecting, and a bar that stays in view while the reader selects. */
 export function Selectable({ selection, what, items, result, children }: SelectableProps) {
   const around = useRef<HTMLDivElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
   const { isSelecting, chosen } = selection;
-  const find = (selector: string) => () => around.current?.querySelector<HTMLElement>(selector);
   return (
     <div
       ref={around}
@@ -105,17 +108,17 @@ export function Selectable({ selection, what, items, result, children }: Selecta
       data-selecting={isSelecting || undefined}
     >
       {!isSelecting && !selection.isEmpty && (
-        <div className="select-start">
+        <InPageTop slot="list">
           <Button
+            ref={start}
             icon="task"
+            iconOnly={`Select ${what}`}
             onClick={() => {
               selection.start();
-              rescueFocus(find(".pick-item input"));
+              rescueFocus(() => around.current?.querySelector<HTMLElement>(".pick-item input"));
             }}
-          >
-            Select {what}
-          </Button>
-        </div>
+          />
+        </InPageTop>
       )}
       {children}
       {isSelecting && (
@@ -138,7 +141,7 @@ export function Selectable({ selection, what, items, result, children }: Selecta
           <Button
             onClick={() => {
               selection.stop();
-              rescueFocus(() => find(".select-start button")() ?? around.current);
+              rescueFocus(() => start.current ?? around.current);
             }}
           >
             Done
@@ -167,14 +170,17 @@ export function Pick({ isChosen, onToggle }: PickProps) {
 /** What can be done with the chosen rows at once, or with all of them. */
 export function ChangeMenu({
   total,
+  all = "Change all",
   items,
   onClear,
 }: {
   total: number;
+  /** What the menu says while nothing is chosen. */
+  all?: string;
   items: MenuItem[];
   onClear: () => void;
 }) {
-  const text = total ? `Change ${total} selected` : "Change all";
+  const text = total ? `Change ${total} selected` : all;
   return (
     <>
       <span role="status" className="visually-hidden">

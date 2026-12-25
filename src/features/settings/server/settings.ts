@@ -23,6 +23,8 @@ const defaults = (app: App): Row => ({
   lookupContact: null,
   imageSearch: "google",
   worldTuning: null,
+  quoteCovers: true,
+  noteCovers: true,
   updatedAt: app.timestamp(),
 });
 
@@ -47,6 +49,8 @@ const present = (row: Row): Settings => ({
   bookSearch: row.bookSearch,
   lookupContact: row.lookupContact,
   imageSearch: row.imageSearch,
+  quoteCovers: row.quoteCovers,
+  noteCovers: row.noteCovers,
   worlds: tuningIn(row.worldTuning),
 });
 

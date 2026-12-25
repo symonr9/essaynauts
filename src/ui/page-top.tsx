@@ -12,7 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-type SlotName = "head" | "tabs" | "tools";
+type SlotName = "head" | "tabs" | "tools" | "list";
 type Slots = Partial<Record<SlotName, HTMLElement | null>>;
 interface SlotsValue {
   slots: Slots;
@@ -76,6 +76,13 @@ export function PageTop({ back, children }: PageTopProps) {
       </div>
     </div>
   );
+}
+
+/** Where a list shows its count and its Select button: beside the search, or beside the heading above the list. */
+export function ListSlot() {
+  const setSlot = useContext(SlotsContext)?.setSlot;
+  const onSlot = useCallback((element: HTMLDivElement | null) => setSlot?.("list", element), [setSlot]);
+  return <div className="list-slot" ref={onSlot} />;
 }
 
 /** Show these in the sticky top of the page. Without one, they stay where they are. */

@@ -4,6 +4,8 @@ import { MEDIA, type Medium, TALK_KINDS, wordsFor } from "@/features/library/sha
 /** The most letters in one paste of many sources. They are sorted a few at a time. */
 export const MOST_LETTERS = 500_000;
 export const MOST_SOURCES = 300;
+/** The most reviews that can wait beside a long import. */
+export const MOST_REVIEWS = 50;
 /** The first lines of a source, where its name stands. */
 const HEAD_LINES = 3;
 const HEAD_LETTERS = 160;
@@ -71,11 +73,22 @@ export interface SavedSource extends SourceName {
   state: "waiting" | "sorted" | "failed" | "added";
   /** Why it could not be sorted. */
   problem: "unusable" | "long" | "many" | null;
-  /** How many Notes it became, or how many were added. */
+  /** How many Notes it holds, or how many were added once all are. */
   notes: number;
+  /** How many were added before the others. */
+  added: number;
+}
+/** A paste of its own that is not fully reviewed. */
+export interface SavedReview {
+  id: string;
+  title: string;
+  notes: number;
+  added: number;
 }
 export interface SavedSources {
   sources: SavedSource[];
+  /** The newest first. */
+  reviews: SavedReview[];
 }
 /** A browser gives up on a request that stays silent for minutes, so a long run comes in rounds. */
 export interface SortedRound extends SavedSources {

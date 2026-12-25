@@ -29,6 +29,7 @@ import type {
   newEditionInput,
   Sort,
 } from "../shared/library";
+import { readCrop } from "../shared/cover-crop";
 import { checkFacts, formOf, hasPage, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
@@ -228,6 +229,7 @@ export function getBook(app: App, id: string): Book {
     reflection: row.reflection,
     preferredEditionId: row.preferredEditionId,
     cover: row.coverFile,
+    coverCrop: readCrop(row.coverCrop),
     lookupKey: row.lookupKey,
     url: row.url,
     hidden: row.hiddenAt !== null,
@@ -288,11 +290,13 @@ const summaryColumns = {
   rating: book.rating,
   finishedOn: book.finishedOn,
   cover: book.coverFile,
+  coverCrop: book.coverCrop,
 };
 
 /** A list names the kind of a talk and leaves its other details out. */
-const summaryOf = <T extends Pick<Row, "medium" | "facts">>({ facts, ...row }: T) => ({
+const summaryOf = <T extends Pick<Row, "medium" | "facts" | "coverCrop">>({ facts, ...row }: T) => ({
   ...row,
+  coverCrop: readCrop(row.coverCrop),
   form: formOf(row.medium, readFacts(row.medium, facts)),
 });
 

@@ -59,12 +59,25 @@ interface ReadingFieldsProps {
   value: ReadingValues;
   onChange: (change: Partial<ReadingValues>) => void;
   statusHint?: string;
+  /** Only the status, or only what is left. Without this, all of it. */
+  only?: "status" | "rest";
 }
 
 /** How the reading went. Adding a book and a book's own page ask the same things. */
-export function ReadingFields({ medium, value, onChange, statusHint }: ReadingFieldsProps) {
+export function ReadingFields({ medium, value, onChange, statusHint, only }: ReadingFieldsProps) {
   const words = wordsFor(medium);
   const datesHint = useId();
+  const status = only !== "rest" && (
+    <StagePicker<Status>
+      legend={medium === "book" ? "Reading status" : "Status"}
+      name="status"
+      value={value.status}
+      options={statusStages(words.status)}
+      hint={statusHint}
+      onChange={(status) => onChange({ status })}
+    />
+  );
+  if (only === "status") return status;
   return (
     <>
       <div className="grid">
@@ -74,14 +87,7 @@ export function ReadingFields({ medium, value, onChange, statusHint }: ReadingFi
           )}
         </Field>
       </div>
-      <StagePicker<Status>
-        legend={medium === "book" ? "Reading status" : "Status"}
-        name="status"
-        value={value.status}
-        options={statusStages(words.status)}
-        hint={statusHint}
-        onChange={(status) => onChange({ status })}
-      />
+      {status}
       <div className="grid reading-days">
         <ReadingDate
           legend="Started on"

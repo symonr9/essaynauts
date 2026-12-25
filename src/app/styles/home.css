@@ -13,22 +13,28 @@
       }
     }
   }
+  /* One strip of four numbers, divided by lines. */
   .home-counts {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-    gap: var(--gap-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 1px;
     margin: 0;
     padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--round-panel);
+    background: var(--line);
     list-style: none;
     & > li {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       align-content: center;
-      gap: var(--gap-2);
-      padding: var(--gap-3) var(--gap-4);
-      border: 1px solid var(--line);
-      border-radius: var(--round-card);
+      gap: 0 var(--gap-2);
+      padding: var(--gap-3) var(--gap-5);
+      @media (max-width: 40rem) {
+        padding-inline: var(--gap-4);
+      }
       background: var(--surface);
     }
   }
@@ -43,6 +49,7 @@
     gap: var(--gap-4);
   }
   .home-card {
+    gap: var(--gap-3);
     align-content: start;
     & h2 {
       margin: 0;
@@ -70,7 +77,7 @@
     flex: none;
   }
 
-  /* Each work with its actions beside it, or below it when there is no room. */
+  /* Each work with its actions beside it. */
   .home-reading {
     display: grid;
     gap: var(--gap-3);
@@ -79,14 +86,13 @@
     list-style: none;
     & > li {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      justify-content: space-between;
-      gap: var(--gap-2) var(--gap-4);
+      gap: var(--gap-2);
+      min-block-size: var(--target);
     }
   }
   .home-reading-work {
-    flex: 1 1 14rem;
+    flex: 1 1 auto;
     display: flex;
     align-items: center;
     gap: var(--gap-3);
@@ -97,12 +103,35 @@
     & > span:last-child {
       display: grid;
     }
-    &:hover .serif {
+    &:hover :is(.serif, .home-words) {
       text-decoration: underline;
     }
   }
+  .home-note {
+    & > .icon {
+      flex: none;
+      color: var(--accent);
+    }
+    /* One line each, so four Notes stand as tall as four works beside them. */
+    & :is(.home-words, .home-about) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & > span:last-child {
+      min-inline-size: 0;
+    }
+  }
+  /* The last icon ends where the card's own edge does. */
   .home-reading-actions {
-    gap: var(--gap-2);
+    display: flex;
+    flex: none;
+    margin-inline-end: -0.6rem;
+    @media (max-width: 40rem) {
+      & > .button {
+        inline-size: 2.25rem;
+      }
+    }
   }
 
   .home-worlds {

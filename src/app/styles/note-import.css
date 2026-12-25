@@ -6,6 +6,25 @@
       max-block-size: 60dvh;
     }
   }
+  /* The box for new notes, and beside it what is not finished. Below each other where there is no room. */
+  .import-home {
+    display: grid;
+    gap: var(--gap-5);
+    align-items: start;
+    @media (width >= 72rem) {
+      grid-template-columns: minmax(0, 46rem) minmax(16rem, 24rem);
+    }
+  }
+  .import-waiting-reviews {
+    overflow-wrap: anywhere;
+  }
+  .import-used-tags {
+    max-block-size: 30dvh;
+    overflow-y: auto;
+  }
+  .import-filter {
+    max-inline-size: 52rem;
+  }
   .import-waiting {
     display: flex;
     align-items: center;
@@ -26,6 +45,9 @@
   }
   .import-note {
     overflow-wrap: anywhere;
+    &[data-in] {
+      border-inline-start: 4px solid var(--good);
+    }
     &[data-out] {
       background: none;
       & .import-words {
@@ -99,7 +121,7 @@
   }
   .import-bar {
     position: sticky;
-    inset-block-end: 0;
+    inset-block-end: var(--bottom-bar, 0px);
     z-index: 1;
     padding-block: var(--gap-3);
     border-block-start: 1px solid var(--line);

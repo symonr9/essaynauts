@@ -140,8 +140,9 @@ export function Reach({
   if (status.model.state === "ready" && status.waiting > 0) {
     return (
       <p className="small quiet">
-        {status.waiting.toLocaleString()} of {status.passages.toLocaleString()} passages are still being read
-        for meaning. Search again soon for more.
+        Search by meaning is still getting ready. {status.waiting.toLocaleString()} of{" "}
+        {status.passages.toLocaleString()} passages in your library can only be found by their words for now.
+        Search again soon for more.
       </p>
     );
   }

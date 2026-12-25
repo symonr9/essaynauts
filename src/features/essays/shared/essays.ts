@@ -1,3 +1,4 @@
+import type { CoverCrop } from "@/features/library/shared/cover-crop";
 import type { Medium } from "@/features/library/shared/media";
 import { z } from "zod";
 import { type PromptQuote, promptRef } from "@/features/prompts/shared/prompts";
@@ -135,6 +136,8 @@ export type EssaySort = (typeof ESSAY_SORTS)[number]["value"];
 export interface EssayPage {
   essays: EssaySummary[];
   next: string | null;
+  /** How many match in all. */
+  total: number;
 }
 
 export interface Essay extends EssaySummary {
@@ -171,6 +174,7 @@ export interface EssayBook {
   cited: boolean;
   /** Names the book's cover when the server sends it. */
   cover?: string | null;
+  coverCrop?: CoverCrop | null;
 }
 
 export const displayTitle = (title: string) => title.trim() || "Untitled essay";

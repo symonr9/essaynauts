@@ -16,7 +16,8 @@ import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
-import { type Direction, IconSwitch, type SortOption, SortSwitch } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortMenu } from "@/ui/switch";
+import { IconLink } from "@/ui/icon-link";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
@@ -27,12 +28,12 @@ import { LibraryList } from "./library-list";
 import { TagManager, TagSelect } from "./tags";
 
 const SORT_OPTIONS = [
-  { value: "recent", label: "Date changed", icon: "clock", first: "desc" },
-  { value: "added", label: "Date added", icon: "added", first: "desc" },
-  { value: "title", label: "Title", icon: "a-z", first: "asc" },
-  { value: "author", label: "Author or creator", icon: "author", first: "asc" },
-  { value: "rating", label: "Rating", icon: "star", first: "desc" },
-  { value: "finished", label: "Date finished", icon: "status-finished", first: "desc" },
+  { value: "recent", label: "Date changed", icon: "clock", by: "date" },
+  { value: "added", label: "Date added", icon: "added", by: "date" },
+  { value: "title", label: "Title", icon: "a-z", by: "name" },
+  { value: "author", label: "Author or creator", icon: "author", by: "name" },
+  { value: "rating", label: "Rating", icon: "star", by: "score" },
+  { value: "finished", label: "Date finished", icon: "status-finished", by: "date" },
 ] as const satisfies readonly SortOption<Sort>[];
 
 export function LibraryPage() {
@@ -80,14 +81,12 @@ export function LibraryPage() {
         lead="Each work is a world. Time with it changes it, and writing brings creatures to it."
         actions={
           <>
-            <Button kind="quiet" icon="adjust" onClick={() => setTagging(true)}>
-              Edit tags
-            </Button>
-            <Link className="button" href="/library/import">
-              Import
-            </Link>
+            <Button icon="tag" iconOnly="Edit tags" onClick={() => setTagging(true)} />
+            <IconLink icon="upload" label="Import" href="/library/import" />
             <Button kind="primary" icon="plus" onClick={() => setAdding(true)}>
-              Add to library
+              <span>
+                Add<span className="phone-hidden"> to library</span>
+              </span>
             </Button>
           </>
         }
@@ -115,7 +114,7 @@ export function LibraryPage() {
             }
             end={
               <>
-                <SortSwitch value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
+                <SortMenu value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
                 <IconSwitch label="View" value={view} options={WORLD_VIEWS} onChange={setView} />
               </>
             }
@@ -196,7 +195,7 @@ export function LibraryPage() {
         }
       />
       <Waiting />
-      <Paged<WorldBookPage> path={`/books?${query}`} what="works">
+      <Paged<WorldBookPage> main path={`/books?${query}`} what="works">
         {({ books }, { reload }) => (
           <LibraryList
             books={books}

@@ -22,6 +22,13 @@ const remembered = {
   },
 };
 
+/** Open a section the reader just asked to see, whether it is on the page already or about to be. */
+export function unfold(id: string) {
+  remembered.write(id, false);
+  const section = document.getElementById(id)?.closest("details");
+  if (section) section.open = true;
+}
+
 interface FoldProps {
   /** Names the heading, so a link can lead here, and remembers whether the section is folded. */
   id: string;

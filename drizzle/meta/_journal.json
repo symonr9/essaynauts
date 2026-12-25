@@ -127,6 +127,27 @@
       "when": 1798141874337,
       "tag": "0017_note_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798160120160,
+      "tag": "0018_saved_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1798192131400,
+      "tag": "0019_cover_crop",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798222210371,
+      "tag": "0020_note_covers",
+      "breakpoints": true
     }
   ]
 }

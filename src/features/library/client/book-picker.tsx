@@ -74,8 +74,8 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
       >
         {({ books }) =>
           books.length ? (
-            <ul className="stack-tight">
-              {books.map(({ id, title: name, author, cover, medium }) => {
+            <ul className="stack-tight pick-list">
+              {books.map(({ id, title: name, author, cover, coverCrop, medium }) => {
                 const book = { id, title: name, author, medium };
                 const label = <PickLabel {...book} />;
                 return (
@@ -89,7 +89,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                           onClose();
                         }}
                       >
-                        <BookCover id={id} cover={cover} size="tiny" medium={medium} />
+                        <BookCover id={id} cover={cover} crop={coverCrop} size="tiny" medium={medium} />
                         {label}
                       </Button>
                     ) : (
@@ -105,7 +105,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                             )
                           }
                         />
-                        <BookCover id={id} cover={cover} size="tiny" medium={medium} />
+                        <BookCover id={id} cover={cover} crop={coverCrop} size="tiny" medium={medium} />
                         {label}
                       </label>
                     )}

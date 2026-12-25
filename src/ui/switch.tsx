@@ -1,6 +1,8 @@
 "use client";
 
+import { Button } from "./controls";
 import { Icon, type IconName } from "./icon";
+import { ActionMenu } from "./menu";
 
 export interface SwitchOption<Value extends string> {
   value: Value;
@@ -15,68 +17,69 @@ interface IconSwitchProps<Value extends string> {
   value: Value;
   options: readonly SwitchOption<Value>[];
   onChange: (value: Value) => void;
-  /** Hide the caption when the page already names the group. */
-  hideLabel?: boolean;
 }
 
 export type Direction = "asc" | "desc";
+/** What each direction means for a kind of value, lowest first. */
+const WORDS = {
+  date: { asc: "Oldest first", desc: "Newest first" },
+  name: { asc: "A to Z", desc: "Z to A" },
+  score: { asc: "Lowest first", desc: "Highest first" },
+} satisfies Record<string, Record<Direction, string>>;
+
 export interface SortOption<Value extends string> extends SwitchOption<Value> {
-  /** The direction a first press gives, such as newest first for a date. */
-  first: Direction;
+  /** What is compared. Names start at A, dates at the newest and scores at the highest. */
+  by: keyof typeof WORDS;
 }
 
-interface SortSwitchProps<Value extends string> {
+interface SortMenuProps<Value extends string> {
   value: Value;
   dir: Direction;
   options: readonly SortOption<Value>[];
   onChange: (value: Value, dir: Direction) => void;
 }
 
-const SPOKEN: Record<Direction, string> = { asc: "ascending", desc: "descending" };
-
-/** Sort orders as icon buttons. Pressing the chosen one again turns it around, and its arrow shows which way it runs. */
-export function SortSwitch<Value extends string>({ value, dir, options, onChange }: SortSwitchProps<Value>) {
+/** The order of a list in words, with a button that turns it around. */
+export function SortMenu<Value extends string>({ value, dir, options, onChange }: SortMenuProps<Value>) {
+  const chosen = options.find((option) => option.value === value) ?? options[0]!;
   return (
-    <div className="switch-field">
+    <div className="sort" role="group" aria-label="Sort">
       <span className="switch-caption small quiet" aria-hidden="true">
         Sort
       </span>
-      <div className="switch" role="group" aria-label="Sort">
-        {options.map((option) => {
-          const chosen = option.value === value;
-          const shown = chosen ? dir : option.first;
-          return (
-            <button
-              key={option.value}
-              type="button"
-              className="switch-button"
-              aria-label={`${option.label}, ${SPOKEN[shown]}`}
-              data-tip={`${option.label} ${shown.toUpperCase()}`}
-              // The words change with the press, so the tooltip comes back to say the new direction.
-              data-tip-live=""
-              aria-pressed={chosen}
-              onClick={() => onChange(option.value, chosen ? (dir === "asc" ? "desc" : "asc") : option.first)}
-            >
-              <Icon name={option.icon} />
-              {chosen && <Icon name={dir === "asc" ? "up" : "down"} />}
-            </button>
-          );
-        })}
-      </div>
+      <ActionMenu
+        choice
+        label="Sort"
+        text={chosen.label}
+        items={options.map((option) => ({
+          label: option.label,
+          icon: option.icon,
+          checked: option.value === value,
+          onSelect: () => {
+            if (option.value !== value) onChange(option.value, option.by === "name" ? "asc" : "desc");
+          },
+        }))}
+      />
+      <Button
+        kind="quiet"
+        icon={dir === "asc" ? "up" : "down"}
+        iconOnly={`${WORDS[chosen.by][dir]}. Reverse the order`}
+        // The words change with the press, so the tooltip comes back to say the new direction.
+        data-tip-live=""
+        onClick={() => onChange(value, dir === "asc" ? "desc" : "asc")}
+      />
     </div>
   );
 }
 
 /** A row of icon buttons where one is pressed. Used for views and kinds. */
 export function IconSwitch<Value extends string>(props: IconSwitchProps<Value>) {
-  const { label, value, options, onChange, hideLabel } = props;
+  const { label, value, options, onChange } = props;
   return (
     <div className="switch-field">
-      {!hideLabel && (
-        <span className="switch-caption small quiet" aria-hidden="true">
-          {label}
-        </span>
-      )}
+      <span className="switch-caption small quiet" aria-hidden="true">
+        {label}
+      </span>
       <div className="switch" role="group" aria-label={label}>
         {options.map((option) => (
           <button

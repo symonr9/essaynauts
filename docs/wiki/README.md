@@ -90,7 +90,15 @@ Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays
 
 ### Can I import a whole notebook at once?
 
-Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. The next one opens by itself. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) the reasons. No real model has sorted a long paste yet.
+Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Review in progress**. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
+
+### Can I hide covers on Quotes and Notes?
+
+Yes. In Settings, **Appearance** has one choice for Quotes and one for other Notes. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
+
+### Can I change how a cover is cropped?
+
+Yes. Uploading, pasting or dropping a cover opens a popup, and **Crop** under a cover opens it again. Choose tall or wide, then zoom and move the picture. The whole picture is kept, so the crop can change later. [Decision 0075](../decisions/0075-cover-shapes.md) gives the reasons, and [LIB-37](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
 
 ### Can I add podcasts and sermons?
 
@@ -99,6 +107,10 @@ Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose *
 ### Can I add an article from its link?
 
 Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article gets its planet when you start or finish it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.
+
+### How do I save a Note quickly?
+
+Press Alt+N outside a text field to start one, and Ctrl+Enter to save it. A new Note offers up to four works you have in progress, so the source takes one press. [Decision 0058](../decisions/0058-focused-layout.md) gives the reasons, and [LIB-34](../test-suites/02-library-and-imports.md) holds the check.
 
 ### Must a writing prompt be a question?
 
@@ -117,6 +129,10 @@ No. The essay is saved first and its picture is made afterward. If the picture f
 ### Can a client component check for a browser feature while it renders?
 
 Not if the answer changes the markup. The server renders without the feature, so hydration keeps the server's attributes while the browser's answer says otherwise. During the [focused layout](../decisions/0058-focused-layout.md) work the tooltip took the popover path, called `showPopover` on an element without a `popover` attribute and crashed every page. Read the answer with `useSyncExternalStore` and a server snapshot of `false`, as `src/ui/tooltip.tsx` and `src/ui/menu.tsx` do, so hydration matches and the browser's value follows. The full browser suite caught the crash, because every page showed the error screen.
+
+### Can cards in a grid share rows through subgrid?
+
+Not in the Library's compact grid. Each card spanned three rows and took them with `grid-template-rows: subgrid`, and Playwright's Firefox crashed on opening that view in three tests, twice in a row. The commit before it passed. The pictures have a fixed least height instead, in `src/app/styles/lists.css`. Subgrid columns are in use elsewhere and work. Only the pull request's Firefox job can show this from a computer without Firefox.
 
 ### How should a feature call a service outside the app?
 

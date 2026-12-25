@@ -44,6 +44,7 @@ export const noteRoutes = [
       down: readDown(query),
       view: query.get("view") === "trash" ? "trash" : "active",
       after: query.get("after"),
+      ...(/^[1-9]$/.test(query.get("limit") ?? "") && { limit: Number(query.get("limit")) }),
     }),
   ),
   route("POST /notes", { input: noteInput, maxBytes }, ({ app, input }) => createNote(app, input)),

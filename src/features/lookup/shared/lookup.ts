@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_ADDRESS } from "@/features/library/shared/address";
+import { coverCrop } from "@/features/library/shared/cover-crop";
 import { hasPage, type Medium, type Paged, type WorkFacts } from "@/features/library/shared/media";
 
 /** One search result, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
@@ -129,7 +130,7 @@ export const lookupKey = z
   .string()
   .refine((key) => sourceWith(key) !== undefined, "That is not a search result.");
 export const coverId = z.int().min(1).max(9_999_999_999);
-export const coverFromLookup = z.strictObject({ coverId });
+export const coverFromLookup = z.strictObject({ coverId, crop: coverCrop.optional() });
 
 export interface Credit {
   name: string;

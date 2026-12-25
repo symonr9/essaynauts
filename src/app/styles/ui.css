@@ -123,7 +123,7 @@
   /* Stars are one filled strip cut to shape, so a half is as easy to show as a whole. */
   .stars,
   .rating-stars {
-    --star: 1rem;
+    --star: var(--star-size, 1rem);
     --star-empty: color-mix(in oklab, var(--edge) 45%, var(--surface));
     --fill: calc(var(--rating) * var(--star));
     --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z'/%3E%3C/svg%3E");
@@ -207,6 +207,13 @@
     display: inline-flex;
     gap: 2px;
   }
+  /* Two switches that stay on one line. */
+  .switch-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-3);
+  }
   .switch-button {
     display: inline-flex;
     align-items: center;
@@ -218,11 +225,6 @@
     background: transparent;
     color: var(--quiet);
     cursor: pointer;
-    /* The arrow that shows which way a sort runs. */
-    & .icon + .icon {
-      inline-size: 0.9em;
-      block-size: 0.9em;
-    }
     &:hover {
       color: var(--ink);
       background: var(--selected);
@@ -322,6 +324,82 @@
     flex-wrap: wrap;
     gap: var(--gap-3);
     margin-inline-start: auto;
+  }
+  /* How many there are, and the way to select some. */
+  .list-slot {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-1) var(--gap-2);
+    min-block-size: 2.5rem;
+    &:empty {
+      display: none;
+    }
+  }
+  .list-count {
+    margin: 0;
+    white-space: nowrap;
+  }
+  .sort {
+    display: inline-flex;
+    align-items: center;
+    & .menu-current {
+      white-space: nowrap;
+    }
+  }
+  .filter-row > .list-slot {
+    margin-inline-start: auto;
+    &:not(:empty) + .filter-end {
+      margin-inline-start: var(--gap-1);
+    }
+  }
+  /* A phone keeps the search and what belongs to it on one row, and how the list looks on the next. */
+  @media (max-width: 40rem) {
+    .filter-open {
+      min-inline-size: 2.5rem;
+      padding-inline: var(--gap-2);
+    }
+    .filter-search {
+      flex: 1 1 6rem;
+    }
+    .filter-word,
+    .phone-hidden {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .page-title > .icon,
+    .filter-row .switch-caption {
+      display: none;
+    }
+    .filter-row > .filter-end,
+    .filter-row > .list-slot:not(:empty) + .filter-end {
+      flex: 1 1 100%;
+      justify-content: space-between;
+      gap: 0 var(--gap-2);
+      margin: 0;
+      & :is(.switch-button, .button) {
+        min-inline-size: 2.25rem;
+      }
+      & > .switch:only-child {
+        margin-inline-start: auto;
+      }
+      & > .switch-pair {
+        gap: 2px;
+        & .switch-button {
+          min-inline-size: 2rem;
+        }
+      }
+      & .button[data-icon-only] {
+        inline-size: 2.25rem;
+      }
+      & .button {
+        padding-inline: var(--gap-1);
+        font-size: var(--text-small);
+      }
+    }
   }
   .filter-count {
     display: inline-grid;
@@ -458,6 +536,18 @@
     gap: var(--gap-2);
     margin-inline-start: auto;
   }
+  @media (max-width: 40rem) {
+    .page-title-row {
+      gap: var(--gap-1);
+    }
+    .page-actions {
+      gap: 0 var(--gap-1);
+      & > .button[data-icon-only] {
+        min-inline-size: 2.25rem;
+        inline-size: 2.25rem;
+      }
+    }
+  }
   .help-example {
     padding: var(--gap-3);
     border-inline-start: 3px solid var(--accent);
@@ -497,7 +587,28 @@
     overflow-x: auto;
     /* Room for the focus ring, lift and shadow, which the scrolling row would otherwise cut off. */
     padding: var(--gap-2) var(--gap-1) var(--gap-3);
+    margin-inline: calc(-1 * var(--gap-1));
     scrollbar-width: thin;
+    /* A phone shows every choice at once, with its word under its icon. */
+    @media (max-width: 40rem) {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(4.4rem, 1fr));
+      gap: var(--gap-1);
+      overflow: visible;
+      /* Four choices stand in one row or in two even ones, never three and one. */
+      @media (max-width: 22rem) {
+        &:has(> :nth-child(4):last-child) {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      padding-block-end: var(--gap-1);
+      & .card-choice-option {
+        flex-direction: column;
+        gap: 0.1rem;
+        padding: var(--gap-1);
+        font-size: var(--text-small);
+      }
+    }
   }
   .card-choice-option {
     position: relative;
@@ -565,7 +676,7 @@
   }
   .stage-path {
     position: relative;
-    flex: 3 1 16rem;
+    flex: 3 1 10rem;
     display: grid;
     grid-template-columns: repeat(var(--stages), minmax(0, 1fr));
     &::before,
@@ -599,8 +710,8 @@
     text-align: center;
     cursor: pointer;
     &[data-aside] {
-      flex: 1 1 5rem;
-      padding-inline-start: var(--gap-3);
+      flex: 1 1 2.75rem;
+      padding-inline-start: var(--gap-1);
       border-inline-start: 1px dashed var(--line);
     }
     fieldset:disabled & {

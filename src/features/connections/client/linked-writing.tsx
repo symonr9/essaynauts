@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
+import { rescueFocus } from "@/ui/rescue-focus";
 import { useProblem } from "@/ui/use-problem";
 import type { Resource } from "@/ui/use-resource";
 import { LINKABLE, type Linkable, type LinkedItem, type LinkedPage } from "../shared/connections";
@@ -16,6 +17,8 @@ interface LinkedWritingProps {
   kind: Linkable;
   id: string;
   readOnly?: boolean;
+  /** Begin with the question of what to link. */
+  isPicking?: boolean;
   /** Something was linked or unlinked. */
   onChange?: () => void;
   /** Shows a failure that arrives after this list has closed. */
@@ -23,11 +26,24 @@ interface LinkedWritingProps {
 }
 
 /** What this record is linked to. The same link shows on the other record too. */
-export function LinkedWriting({ kind, id, readOnly, onChange, onLate }: LinkedWritingProps) {
-  const [picking, setPicking] = useState(false);
+export function LinkedWriting({
+  kind,
+  id,
+  readOnly,
+  isPicking = false,
+  onChange,
+  onLate,
+}: LinkedWritingProps) {
+  const [picking, setPicking] = useState(isPicking);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useProblem(onLate);
   const list = useRef<HTMLUListElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  // The button that asked for this section is gone, so focus waits here while the list loads.
+  const wasAsked = useRef(isPicking);
+  useEffect(() => {
+    if (wasAsked.current) area.current?.focus();
+  }, []);
   const path = `/linked/${kind}/${id}`;
   const run = async (reload: () => Promise<void>, work: () => Promise<unknown>, done: string) => {
     setError(null);
@@ -54,7 +70,7 @@ export function LinkedWriting({ kind, id, readOnly, onChange, onLate }: LinkedWr
         : "Unlinked. Nothing was deleted.",
     ).then((ok) => ok && focusRow(list.current, position));
   return (
-    <div className="stack-tight">
+    <div className="stack-tight focus-target" ref={area} tabIndex={-1}>
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
       <Paged<LinkedPage> path={path} what="links">
@@ -69,18 +85,17 @@ export function LinkedWriting({ kind, id, readOnly, onChange, onLate }: LinkedWr
                   </span>
                   {!readOnly && (
                     <Button
-                      aria-label={`Unlink ${item.title.slice(0, 60)}`}
+                      icon="close"
+                      iconOnly={`Unlink ${item.title.slice(0, 60)}`}
                       onClick={() => remove(resource, item, position)}
-                    >
-                      Unlink
-                    </Button>
+                    />
                   )}
                 </li>
               ))}
             </ul>
             {!readOnly && (
               <div>
-                <Button icon="link" onClick={() => setPicking(true)}>
+                <Button icon="link" data-link-writing="" onClick={() => setPicking(true)}>
                   Link writing
                 </Button>
               </div>
@@ -90,7 +105,10 @@ export function LinkedWriting({ kind, id, readOnly, onChange, onLate }: LinkedWr
               open={picking}
               kinds={kind === "subject" ? ["note", "essay", "subject"] : [...LINKABLE].reverse()}
               self={{ kind, id }}
-              onClose={() => setPicking(false)}
+              onClose={() => {
+                setPicking(false);
+                rescueFocus(() => area.current?.querySelector("[data-link-writing]"));
+              }}
               onPick={(picked) => void add(first, picked)}
             />
           </>

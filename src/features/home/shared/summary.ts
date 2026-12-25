@@ -27,7 +27,10 @@ export interface HomeEssay {
 }
 
 /** Something the reader is in the middle of. */
-export type HomeReading = Pick<BookSummary, "id" | "title" | "author" | "medium" | "form" | "cover">;
+export type HomeReading = Pick<
+  BookSummary,
+  "id" | "title" | "author" | "medium" | "form" | "cover" | "coverCrop"
+>;
 
 export interface HomeWeek {
   /** The moment the week began, as the page asked for it. */

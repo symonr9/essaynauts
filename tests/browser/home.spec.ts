@@ -28,7 +28,7 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   await expect(page.getByRole("menuitem")).toHaveText([
     "Essay",
     "Library entry",
-    "Note",
+    /^Note/,
     "New prompt",
     "Import notes",
   ]);
@@ -40,9 +40,7 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   await expect(page.getByRole("heading", { name: "Your last 8 weeks" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Continue writing" })).toHaveCount(0);
   const links = page.getByRole("navigation", { name: "Shortcuts" });
-  for (const name of ["Library", "Essays", "Guided example", "Take the tour again"]) {
-    await expect(links.getByRole("link", { name })).toBeVisible();
-  }
+  await expect(links.getByRole("link")).toHaveText(["Guided example", "Take the tour again"]);
 });
 
 test("UI-04: Home matches the seeded library and keeps names when pictures cannot be drawn", async ({

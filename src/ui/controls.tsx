@@ -29,6 +29,7 @@ interface ButtonProps extends ComponentProps<"button"> {
 
 export function Button({ kind, icon, iconOnly, busy, children, className, ...props }: ButtonProps) {
   // An unavailable button keeps its place in the tab order and does nothing.
+  const tip = (props as { "data-tip"?: string })["data-tip"];
   const unavailable = busy || props["aria-disabled"] === true || undefined;
   return (
     <button
@@ -38,7 +39,7 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
       data-kind={kind}
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
-      data-tip={iconOnly}
+      data-tip={iconOnly ?? tip}
       aria-disabled={unavailable}
       onClick={unavailable ? (event) => event.preventDefault() : props.onClick}
     >
@@ -120,6 +121,8 @@ interface CardChoiceProps<Value extends string> {
   disabled?: boolean;
   /** Keep the legend for screen readers only, when the page already says what is being chosen. */
   quietLegend?: boolean;
+  /** A dialog starts at the chosen one. */
+  first?: boolean;
 }
 
 /** One row of small cards, each with an icon and a name. They are radio buttons underneath. */
@@ -136,6 +139,7 @@ export function CardChoice<Value extends string>(props: CardChoiceProps<Value>) 
               name={props.name}
               value={option.value}
               checked={option.value === props.value}
+              data-autofocus={(props.first && option.value === props.value) || undefined}
               onChange={() => props.onChange(option.value)}
             />
             <Icon name={option.icon} />
@@ -360,7 +364,8 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
         if (event.target === event.currentTarget && !isFree()) event.preventDefault();
       }}
       onClose={(event) => {
-        if (event.target !== event.currentTarget) return;
+        // The event comes a moment after the closing. A dialog opened again meanwhile stays.
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
         // Chrome lets a second Escape close the question and this dialog together. What was entered stays, as with
         // the first Escape.
         if (open && !mayClose.current && holds()) {
@@ -406,11 +411,11 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
 }
 
 /** Cancel for a form in a dialog. Like Escape, it asks first when the reader entered something. */
-export function CancelButton({ busy }: { busy?: boolean }) {
+export function CancelButton({ busy, label = "Cancel" }: { busy?: boolean; label?: string }) {
   const leave = useContext(Leave);
   return (
     <Button busy={busy} onClick={leave}>
-      Cancel
+      {label}
     </Button>
   );
 }

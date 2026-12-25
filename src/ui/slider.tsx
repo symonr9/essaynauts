@@ -12,13 +12,25 @@ interface SliderProps {
   ends?: readonly [string, string];
   /** The value in words, shown beside the label and read aloud. */
   text: string;
+  disabled?: boolean;
   onChange: (value: number) => void;
   /** The reader let go. Save here, so dragging never sends a request for every step. */
   onCommit?: () => void;
 }
 
 /** A native range input with its value in words. */
-export function Slider({ label, value, min, max, step = 1, ends, text, onChange, onCommit }: SliderProps) {
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  ends,
+  text,
+  disabled,
+  onChange,
+  onCommit,
+}: SliderProps) {
   const id = useId();
   return (
     <div className="field slider">
@@ -35,6 +47,7 @@ export function Slider({ label, value, min, max, step = 1, ends, text, onChange,
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         aria-valuetext={text}
         onChange={(event) => onChange(Number(event.target.value))}
         onPointerUp={onCommit}

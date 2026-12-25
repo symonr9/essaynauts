@@ -69,6 +69,64 @@ function addStranger() {
     .run();
 }
 
+describe("UI-13, UI-14 and LIB-36 what a Note card shows", () => {
+  it("gives a short list its own length, and any other number a whole page", async () => {
+    for (const text of ["One", "Two", "Three"]) await addNote({ text });
+    const texts = async (query: string) => {
+      const { notes, total, next } = (await ok("GET", `/notes?sort=added&${query}`)) as NotePage;
+      return { texts: notes.map(({ text }) => text), total, hasMore: next !== null };
+    };
+    expect(await texts("limit=2")).toEqual({ texts: ["Three", "Two"], total: 3, hasMore: true });
+    for (const wrong of ["0", "-1", "500", "x"])
+      expect(await texts(`limit=${wrong}`)).toMatchObject({ total: 3, hasMore: false });
+  });
+
+  it("lists each Note with what it is about and its own tags", async () => {
+    const [gate, river] = [await addBook(), await addBook({ title: "Low River" })];
+    await addNote({ text: "About two", books: [river.id, gate.id], tags: ["Water", "Gates"] });
+    await addNote({ text: "About nothing" });
+    const { notes } = (await ok("GET", "/notes")) as NotePage;
+    const shown = notes.map(({ text, books, tags }) => ({
+      text,
+      books: books.map(({ title }) => title),
+      tags: tags.map(({ name }) => name),
+    }));
+    expect(shown).toEqual([
+      { text: "About nothing", books: [], tags: [] },
+      { text: "About two", books: ["Low River", "The Orchard Gate"], tags: ["Gates", "Water"] },
+    ]);
+  });
+
+  it("says whether a Note has linked writing and reflections", async () => {
+    const [one, other] = [await addNote({ text: "One" }), await addNote({ text: "Other" })];
+    expect(one).toMatchObject({ hasLinks: false, hasReflections: false });
+    await ok("POST", `/linked/note/${one.id}`, { kind: "note", id: other.id });
+    await ok("POST", "/reflections", {
+      id: "11111111-1111-4111-8111-111111111111",
+      claim: "A claim",
+      question: "",
+      text: "An answer",
+      decision: null,
+      from: { kind: "note", id: one.id },
+      evidence: [],
+    });
+    expect(await ok("GET", `/notes/${one.id}`)).toMatchObject({ hasLinks: true, hasReflections: true });
+    expect(await ok("GET", `/notes/${other.id}`)).toMatchObject({ hasLinks: true, hasReflections: false });
+    // What the list leaves out does not count, so no section opens on nothing.
+    await ok("POST", `/notes/${other.id}/trash`);
+    expect(await ok("GET", `/notes/${one.id}`)).toMatchObject({ hasLinks: false, hasReflections: true });
+  });
+
+  it("names only the reader's own works and tags", async () => {
+    addStranger();
+    const mine = await addNote({ text: "Mine", tags: ["Water"] });
+    const { notes } = (await ok("GET", "/notes")) as NotePage;
+    expect(notes.map(({ id, tags }) => ({ id, tags: tags.map(({ name }) => name) }))).toEqual([
+      { id: mine.id, tags: ["Water"] },
+    ]);
+  });
+});
+
 describe("UI-11 what is being read now", () => {
   it("shows the newest few works in progress, and only the reader's own", async () => {
     addStranger();
@@ -343,11 +401,12 @@ describe("LIB-32 merging two entries", () => {
     const [into, from, third] = [await addBook(), await addBook(), await addBook()];
     cover(into, null, "uploaded");
     cover(from, "theirs.png", "page");
+    app.db.update(book).set({ coverCrop: "theirs" }).where(eq(book.id, from.id)).run();
     cover(third, "third.png", "uploaded");
     const merged = await merge(into, from);
-    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page" });
+    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page", coverCrop: "theirs" });
     await merge(merged, third);
-    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page" });
+    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page", coverCrop: "theirs" });
   });
 
   it("never parts words from a catalog and their credit, or credits a reader's own", async () => {
@@ -515,7 +574,8 @@ describe("LIB-32 merging two entries", () => {
     expect(app.db.select().from(creature).get()!.context).toContain(into.id);
     expect(app.db.select().from(importSource).get()!.proposal).toContain(into.id);
     // Its title matches nothing, so only the ID can find the entry again.
-    expect((await ok("GET", "/note-import/sources/source")).works).toMatchObject([{ book: { id: into.id } }]);
+    const opened = await ok("POST", "/note-import/sources/source/open", { editor: crypto.randomUUID() });
+    expect(opened.proposal.works).toMatchObject([{ book: { id: into.id } }]);
   });
 
   it("keeps a saved prompt that names either entry, once", async () => {

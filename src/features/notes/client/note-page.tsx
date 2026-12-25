@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
-import { Reflections, type Start } from "@/features/connections/client/reflections";
+import { newKey, Reflections, type Start } from "@/features/connections/client/reflections";
 import { type Challenge, challenge } from "@/features/connections/shared/challenges";
 import { asClaim, MAX_CLAIM } from "@/features/connections/shared/connections";
 import { displayTitle } from "@/features/essays/shared/essays";
@@ -19,7 +19,8 @@ import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, CancelButton, Dialog, Field, Message, Notice, useEntered } from "@/ui/controls";
-import { Fold } from "@/ui/fold";
+import { Fold, unfold } from "@/ui/fold";
+import { Icon, type IconName } from "@/ui/icon";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Near } from "@/features/search/client/near";
@@ -29,11 +30,16 @@ import { leaveFor, useKept } from "@/ui/use-kept";
 import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
 import { isWebAddress, type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
-import { sourceLine } from "./note-card";
+import { NoteCover, sourceLine, workOf } from "./note-card";
 import { EMPTY_NOTE, NoteForm, noteValues, type NoteValues } from "./note-form";
 import { Passage } from "./passage";
 
+/** Another address is another Note, so nothing of the one before it stays. */
 export function NewNotePage() {
+  return <NewNote key={useSearchParams().toString()} />;
+}
+
+function NewNote() {
   const ready = useReady();
   const router = useRouter();
   const search = useSearchParams();
@@ -133,6 +139,11 @@ const startOf = (note: Note, passage?: string): Start =>
     : { claim: passage || asClaim(note.text) };
 
 function Detail({ note, onChange, onReload }: DetailProps) {
+  /** A slow reply about tags must not bring back the Note from before a later change. */
+  const latest = useRef(note);
+  useEffect(() => {
+    latest.current = note;
+  }, [note]);
   const [reflecting, setReflecting] = useState<Start | null>(null);
   const [asked, setAsked] = useState<Challenge | null>(null);
   /** The highlight a question began from. It becomes the evidence if the reader writes about it. */
@@ -150,7 +161,12 @@ function Detail({ note, onChange, onReload }: DetailProps) {
     if (editing) form.current?.querySelector<HTMLElement>("textarea")?.focus();
     edited.current = editing;
   }, [editing]);
+  const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
+  /** The list of links begins with its question, only the first time it shows. */
+  const [isLinking, setLinking] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<Addition>>(new Set());
   const run = async (work: () => Promise<Note>, done: string) => {
+    setLinking(false);
     setError(null);
     setNotice(null);
     try {
@@ -171,6 +187,33 @@ function Detail({ note, onChange, onReload }: DetailProps) {
     rescueFocus(() => actions.current?.querySelector(name === "trash" ? "button" : "button:last-of-type"));
   };
   const unplaced = note.highlights.filter((item) => item.unplaced).length;
+  /** The section stays for this visit, also when nothing was added after all. */
+  const show = (section: Addition) => setOpened((now) => new Set([...now, section]));
+  const reflect = (start: Start | null) => {
+    if (start) show("reflections");
+    // The Note itself is the claim or the first evidence, unless the reader chose a highlight. A Quote is somebody
+    // else's words, so the claim about it is left to the reader.
+    const marked = highlight.current?.text === start?.claim ? highlight.current : null;
+    if (!start?.question || start.evidence) setReflecting(start);
+    else if (marked) setReflecting({ ...start, claim: "", evidence: [marked] });
+    else setReflecting({ ...start, ...startOf(note, start.claim) });
+  };
+  const openSection = (what: Addition) => {
+    if (what === "highlight") return setSelecting("new");
+    const section = what === "challenge" ? "reflections" : what;
+    show(section);
+    if (section === "tags") focusSoon("[data-tag-name]");
+    if (section === "links") {
+      setLinking(true);
+      unfold("linked-writing");
+    }
+    if (section === "reflections") unfold("reflections");
+    if (what === "reflections") reflect({});
+    if (what === "challenge") {
+      setAsked(challenge(materialOf(note), MAX_CLAIM));
+      focusSoon("[data-question]");
+    }
+  };
   return (
     <>
       <PageHeader
@@ -188,15 +231,13 @@ function Detail({ note, onChange, onReload }: DetailProps) {
                   <Button
                     onClick={() => {
                       setNotice(null);
+                      setLinking(false);
                       setEditing(true);
                     }}
                   >
                     Edit
                   </Button>
-                  <Link className="button" href={`/essays/new?note=${note.id}`}>
-                    Start an essay from this
-                  </Link>
-                  <Button onClick={() => void move("trash", "")}>Move to Trash</Button>
+                  <Button icon="trash" iconOnly="Move to Trash" onClick={() => void move("trash", "")} />
                 </>
               )}
             </div>
@@ -228,142 +269,202 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           />
         </div>
       ) : (
-        <article className="panel stack" aria-label={kindLabel(note.kind)}>
-          {note.kind === "link" && (
-            <p>
-              {note.url && isWebAddress(note.url) ? (
-                <>
-                  <a className="address" href={note.url} target="_blank" rel="noreferrer">
-                    {note.url}
-                  </a>{" "}
-                  <span className="small quiet">Opens a website</span>
-                </>
+        <article className="panel note-body" aria-label={kindLabel(note.kind)}>
+          <NoteCover kind={note.kind} work={workOf(note)} size="small" />
+          <div className="stack">
+            {note.kind === "link" && (
+              <p>
+                {note.url && isWebAddress(note.url) ? (
+                  <>
+                    <a className="address" href={note.url} target="_blank" rel="noreferrer">
+                      {note.url}
+                    </a>{" "}
+                    <span className="small quiet">Opens a website</span>
+                  </>
+                ) : (
+                  <span className="address">{note.url}</span>
+                )}
+              </p>
+            )}
+            {note.kind === "link" && note.url && isWebAddress(note.url) && !note.trashed && (
+              <div>
+                <Button icon="plus" onClick={() => setAdding(true)}>
+                  Add as an article
+                </Button>
+                <AddBook open={isAdding} onClose={() => setAdding(false)} link={note.url} />
+              </div>
+            )}
+            {note.text &&
+              (note.kind === "quote" ? (
+                <blockquote className="serif prose quote-text" dir="auto">
+                  <Marked text={note.text} highlights={note.highlights.filter((item) => !item.unplaced)} />
+                </blockquote>
               ) : (
-                <span className="address">{note.url}</span>
-              )}
+                <p className="prose" dir="auto">
+                  {note.text}
+                </p>
+              ))}
+            <p className="small quiet">
+              {[
+                sourceLine(note),
+                note.edition?.label,
+                note.happenedOn && `Happened ${shownDate(note.happenedOn)}`,
+                `Recorded ${shownDay(note.createdAt)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-          )}
-          {note.kind === "link" && note.url && isWebAddress(note.url) && !note.trashed && (
-            <div>
-              <Button icon="plus" onClick={() => setAdding(true)}>
-                Add as an article
-              </Button>
-              <AddBook open={isAdding} onClose={() => setAdding(false)} link={note.url} />
-            </div>
-          )}
-          {note.text &&
-            (note.kind === "quote" ? (
-              <blockquote className="serif prose quote-text" dir="auto">
-                <Marked text={note.text} highlights={note.highlights.filter((item) => !item.unplaced)} />
-              </blockquote>
-            ) : (
-              <p className="prose" dir="auto">
-                {note.text}
-              </p>
-            ))}
-          <p className="small quiet">
-            {[
-              sourceLine(note),
-              note.edition?.label,
-              note.happenedOn && `Happened ${shownDate(note.happenedOn)}`,
-              `Recorded ${shownDay(note.createdAt)}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {note.commentary && (
-            <section className="stack-tight" aria-label="Your thoughts">
-              <h2 className="small">Your thoughts</h2>
-              <p className="prose" dir="auto">
-                {note.commentary}
-              </p>
-            </section>
-          )}
+            {note.commentary && (
+              <section className="stack-tight" aria-label="Your thoughts">
+                <h2 className="small">Your thoughts</h2>
+                <p className="prose" dir="auto">
+                  {note.commentary}
+                </p>
+              </section>
+            )}
+          </div>
         </article>
       )}
+      {!editing && !note.trashed && <AddRow note={note} opened={opened} onOpen={openSection} />}
       {!editing && note.kind === "quote" && (
         <Highlights
           note={note}
           unplaced={unplaced}
           run={run}
           error={error}
+          selecting={selecting}
+          onSelecting={setSelecting}
           onChallenge={({ id, start, end, text }) => {
             highlight.current = { id, noteId: note.id, start, end, text };
+            show("reflections");
+            unfold("reflections");
             setAsked(challenge({ selected: text, texts: [] }, MAX_CLAIM));
             focusSoon("[data-question]");
           }}
         />
       )}
-      {!editing && (
-        <div className="grid">
-          <section className="stack-tight" aria-label="From your library">
-            <h2 className="small">From your library</h2>
-            {note.source || note.books.length ? (
-              <ul className="stack-tight">
-                {[...(note.source ? [note.source] : []), ...note.books].map((book, index) => (
-                  <li key={`${book.id}-${index}`}>
-                    <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
-                    {index === 0 && note.source && <span className="small quiet"> Source</span>}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="small quiet">Not linked to anything in your library.</p>
-            )}
-          </section>
-          <section className="stack-tight" aria-label="Essays">
-            <h2 className="small">Essays</h2>
-            {note.essays.length ? (
-              <ul className="stack-tight">
-                {note.essays.map((essay) => (
-                  <li key={essay.id}>
-                    <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
-                    <span className="small quiet"> {essay.cites ? "Cites this" : "Began here"}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="small quiet">No essay uses this yet.</p>
-            )}
-          </section>
-          <TagEditor
-            key={note.id}
-            kind="notes"
-            id={note.id}
-            tags={note.tags}
-            readOnly={note.trashed}
-            onChange={(tags) => onChange({ ...note, tags })}
-          />
-        </div>
+      {!editing && <Uses note={note} />}
+      {!editing && (note.tags.length > 0 || opened.has("tags")) && (
+        <TagEditor
+          key={note.id}
+          kind="notes"
+          id={note.id}
+          tags={note.tags}
+          readOnly={note.trashed}
+          onChange={(tags) => {
+            // Removing the last tag keeps the box, so focus and the next tag have a place.
+            show("tags");
+            onChange({ ...latest.current, tags });
+          }}
+        />
       )}
       {!editing && !note.trashed && (
         <>
           <Near key={note.revision} kind="note" id={note.id} />
-          <Fold id="linked-writing" title="Linked writing">
-            <LinkedWriting kind="note" id={note.id} />
-          </Fold>
-          <Fold id="reflections" title="Reflections">
-            <Reflections
-              from={{ kind: "note", id: note.id }}
-              material={() => ({ texts: [note.text ?? ""] })}
-              words={note.kind === "quote" ? "The Quote says" : "You wrote"}
-              asked={[asked, setAsked]}
-              form={[
-                reflecting,
-                (start) => {
-                  // The Note itself is the claim or the first evidence, unless the reader chose a highlight. A Quote is
-                  // somebody else's words, so the claim about it is left to the reader.
-                  const marked = highlight.current?.text === start?.claim ? highlight.current : null;
-                  if (!start?.question || start.evidence) setReflecting(start);
-                  else if (marked) setReflecting({ ...start, claim: "", evidence: [marked] });
-                  else setReflecting({ ...start, ...startOf(note, start.claim) });
-                },
-              ]}
-            />
-          </Fold>
+          {(note.hasLinks || opened.has("links")) && (
+            <Fold id="linked-writing" title="Linked writing">
+              <LinkedWriting kind="note" id={note.id} isPicking={isLinking} />
+            </Fold>
+          )}
+          {(note.hasReflections || opened.has("reflections")) && (
+            <Fold id="reflections" title="Reflections">
+              <Reflections
+                from={{ kind: "note", id: note.id }}
+                material={() => materialOf(note)}
+                words={note.kind === "quote" ? "The Quote says" : "You wrote"}
+                asked={[asked, setAsked]}
+                form={[reflecting, reflect]}
+              />
+            </Fold>
+          )}
         </>
       )}
     </>
+  );
+}
+
+const materialOf = (note: Note) => ({ texts: [note.text ?? ""] });
+
+/** Where this Note is used: what it is from or about, and the essays with it. */
+function Uses({ note }: { note: Note }) {
+  const books = [...(note.source ? [note.source] : []), ...note.books];
+  if (!books.length && !note.essays.length) return null;
+  return (
+    <div className="grid">
+      {books.length > 0 && (
+        <section className="stack-tight" aria-label="From your library">
+          <h2 className="small">From your library</h2>
+          <ul className="stack-tight">
+            {books.map((book, index) => (
+              <li key={`${book.id}-${index}`}>
+                <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
+                {index === 0 && note.source && <span className="small quiet"> Source</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {note.essays.length > 0 && (
+        <section className="stack-tight" aria-label="Essays">
+          <h2 className="small">Essays</h2>
+          <ul className="stack-tight">
+            {note.essays.map((essay) => (
+              <li key={essay.id}>
+                <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
+                <span className="small quiet"> {essay.cites ? "Cites this" : "Began here"}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+type Addition = "highlight" | "tags" | "links" | "reflections" | "challenge";
+
+interface AddRowProps {
+  note: Note;
+  /** Sections the reader opened on this visit. */
+  opened: ReadonlySet<Addition>;
+  onOpen: (what: Addition) => void;
+}
+
+/** One row for everything this Note does not have yet. What it has shows below in a section of its own. */
+function AddRow({ note, opened, onOpen }: AddRowProps) {
+  const hasReflections = note.hasReflections || opened.has("reflections");
+  const additions: { what: Addition; label: string; icon: IconName; isThere: boolean }[] = [
+    {
+      what: "highlight",
+      label: "Highlight words",
+      icon: "highlight",
+      isThere: note.kind !== "quote" || note.highlights.length > 0,
+    },
+    { what: "tags", label: "Add a tag", icon: "tag", isThere: note.tags.length > 0 || opened.has("tags") },
+    { what: "links", label: "Link writing", icon: "link", isThere: note.hasLinks || opened.has("links") },
+    {
+      what: "reflections",
+      label: hasDraft(newKey({ kind: "note", id: note.id }))
+        ? "Continue your reflection"
+        : "Write a reflection",
+      icon: "reflect",
+      isThere: hasReflections,
+    },
+    { what: "challenge", label: "Challenge my thinking", icon: "challenge", isThere: hasReflections },
+  ];
+  const missing = additions.filter(({ isThere }) => !isThere);
+  return (
+    <div className="row add-row" role="group" aria-label="Add to this Note">
+      {missing.map(({ what, label, icon }) => (
+        <Button key={what} kind="quiet" icon={icon} onClick={() => onOpen(what)}>
+          {label}
+        </Button>
+      ))}
+      <Link className="button" data-kind="quiet" href={`/essays/new?note=${note.id}`}>
+        <Icon name="essay" />
+        Start an essay from this
+      </Link>
+    </div>
   );
 }
 
@@ -388,23 +489,28 @@ interface HighlightsProps {
   unplaced: number;
   run: (work: () => Promise<Note>, done: string) => Promise<boolean>;
   error: string | null;
+  /** What the next selection is for: a new highlight, or an existing one that needs a place. */
+  selecting: "new" | Highlight | null;
+  onSelecting: (target: "new" | Highlight | null) => void;
   onChallenge: (highlight: Highlight) => void;
 }
 
-function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps) {
-  /** What the next selection is for: a new highlight, or an existing one that needs a place. */
+function Highlights(props: HighlightsProps) {
+  const { note, unplaced, run, error, selecting, onSelecting: setSelecting, onChallenge } = props;
   const create = useCreate(`highlight:new:${note.id}`);
-  const [selecting, setSelecting] = useState<"new" | Highlight | null>(null);
   const draft = useDraft(`highlight:new:${note.id}`, { comment: "" });
   const { comment } = draft.value;
   const heading = useRef<HTMLHeadingElement>(null);
   const [missing, setMissing] = useState(false);
   const passage = useRef<HTMLTextAreaElement>(null);
-  const open = (target: "new" | Highlight) => {
-    setSelecting(target);
+  const close = () => {
+    setSelecting(null);
     setMissing(false);
     setTried(false);
   };
+  // The heading comes with the first highlight and goes with the last.
+  const toHeading = () =>
+    rescueFocus(() => heading.current ?? document.querySelector<HTMLElement>("main h1"));
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
   const confirm = async () => {
@@ -431,74 +537,71 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
     setTried(true);
     if (!saved) return;
     if (selecting === "new") draft.clear({ comment });
-    setSelecting(null);
+    close();
+    toHeading();
   };
   return (
-    <section className="stack" aria-labelledby="highlights-title">
-      <div className="row row-between">
-        <h2 id="highlights-title" ref={heading} tabIndex={-1}>
-          Highlights
-        </h2>
-        {!note.trashed && (
-          <Button icon="plus" onClick={() => open("new")}>
-            Highlight words
-          </Button>
-        )}
-      </div>
-      {unplaced > 0 && (
-        <Message tone="warn">
-          {unplaced === 1 ? "One highlight needs" : `${unplaced} highlights need`} a new place, because the
-          Quote changed. Until then it cannot be found or cited.
-        </Message>
-      )}
-      {note.highlights.length ? (
-        <ul className="stack-tight">
-          {note.highlights.map((item) => (
-            <li key={item.id} className="card">
-              <blockquote className="serif prose">{item.text}</blockquote>
-              <HighlightComment item={item} readOnly={note.trashed} run={run} />
-              {!note.trashed && (
-                <div className="row">
-                  {item.unplaced && (
+    <>
+      {note.highlights.length > 0 && (
+        <section className="stack" aria-labelledby="highlights-title">
+          <div className="row row-between">
+            <h2 id="highlights-title" ref={heading} tabIndex={-1}>
+              Highlights
+            </h2>
+            {!note.trashed && (
+              <Button icon="highlight" iconOnly="Highlight words" onClick={() => setSelecting("new")} />
+            )}
+          </div>
+          {unplaced > 0 && (
+            <Message tone="warn">
+              {unplaced === 1 ? "One highlight needs" : `${unplaced} highlights need`} a new place, because
+              the Quote changed. Until then it cannot be found or cited.
+            </Message>
+          )}
+          <ul className="stack-tight">
+            {note.highlights.map((item) => (
+              <li key={item.id} className="card">
+                <blockquote className="serif prose">{item.text}</blockquote>
+                <HighlightComment item={item} readOnly={note.trashed} run={run} />
+                {!note.trashed && (
+                  <div className="row">
+                    {item.unplaced && (
+                      <Button
+                        kind="primary"
+                        aria-label={`Choose the place of: ${item.text}`}
+                        onClick={() => setSelecting(item)}
+                      >
+                        Choose its place
+                      </Button>
+                    )}
+                    {!item.unplaced && (
+                      <Button
+                        icon="challenge"
+                        iconOnly={`Challenge my thinking about: ${item.text.slice(0, 60)}`}
+                        onClick={() => onChallenge(item)}
+                      />
+                    )}
                     <Button
-                      kind="primary"
-                      aria-label={`Choose the place of: ${item.text}`}
-                      onClick={() => open(item)}
-                    >
-                      Choose its place
-                    </Button>
-                  )}
-                  {!item.unplaced && (
-                    <Button
-                      aria-label={`Challenge my thinking about: ${item.text.slice(0, 60)}`}
-                      onClick={() => onChallenge(item)}
-                    >
-                      Challenge my thinking
-                    </Button>
-                  )}
-                  <Button
-                    aria-label={`Remove highlight: ${item.text}`}
-                    onClick={() =>
-                      void run(
-                        () => api<Note>("DELETE", `/highlights/${item.id}`),
-                        "Highlight removed. The Quote is unchanged.",
-                      ).then(() => rescueFocus(() => heading.current))
-                    }
-                  >
-                    Remove
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="small quiet">Mark a sentence or phrase to find and cite it on its own.</p>
+                      icon="trash"
+                      iconOnly={`Remove highlight: ${item.text.slice(0, 60)}`}
+                      onClick={() =>
+                        void run(
+                          () => api<Note>("DELETE", `/highlights/${item.id}`),
+                          "Highlight removed. The Quote is unchanged.",
+                        ).then(toHeading)
+                      }
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <Dialog
         title={selecting === "new" ? "Highlight words" : "Choose the new place"}
         open={selecting !== null}
-        onClose={() => setSelecting(null)}
+        onClose={close}
         busy={busy}
         wide
       >
@@ -546,7 +649,7 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
           </div>
         </form>
       </Dialog>
-    </section>
+    </>
   );
 }
 

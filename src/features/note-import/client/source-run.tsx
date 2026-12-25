@@ -23,12 +23,13 @@ interface RunProps {
   onStop: () => void;
   onOpen: (id: string) => void;
   onDrop: (id: string) => void;
+  onLeave: () => void;
   onFinish: () => void;
 }
 
 /** A long import, a few sources at a time. What is done is saved, so it can go on another day. */
 export function SourceRun(props: RunProps) {
-  const { sources, hasModel, isRunning, opening, onSort, onStop, onOpen, onDrop, onFinish } = props;
+  const { sources, hasModel, isRunning, opening, onSort, onStop, onOpen, onDrop, onLeave, onFinish } = props;
   const [dropping, setDropping] = useState<SavedSource | null>(null);
   const [isEnding, setIsEnding] = useState(false);
   const before = useRef({ isRunning, count: sources.length });
@@ -96,6 +97,9 @@ export function SourceRun(props: RunProps) {
             Split {failed === 1 ? "the one" : `the ${failed}`} that failed without the model
           </Button>
         )}
+        <Button kind="quiet" onClick={onLeave}>
+          Import other notes
+        </Button>
         {!isRunning && (
           <Button
             kind={isDone ? "primary" : "quiet"}
@@ -107,7 +111,7 @@ export function SourceRun(props: RunProps) {
       </div>
       <ol className="stack-tight import-sources" role="list" aria-label="Your sources">
         {sources.map((source) => {
-          const { id, state, problem, notes, lines } = source;
+          const { id, state, problem, notes, added: before, lines } = source;
           const name = nameOf(source);
           return (
             <li
@@ -130,7 +134,9 @@ export function SourceRun(props: RunProps) {
                     : state === "failed"
                       ? "Not sorted"
                       : state === "sorted"
-                        ? notesOf(notes)
+                        ? before
+                          ? `${before} added, ${notes} left`
+                          : notesOf(notes)
                         : `${notesOf(notes)} added`}
                 </span>
                 {state === "sorted" && (

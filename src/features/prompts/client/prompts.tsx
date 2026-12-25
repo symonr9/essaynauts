@@ -288,11 +288,11 @@ export function NewPrompt() {
 
 /** The book a prompt is about, with its world and how the reading went. */
 function BookCard({ book }: { book: WorldBook }) {
-  const { id, medium, title, author, cover, status, rating, world } = book;
+  const { id, medium, title, author, cover, coverCrop, status, rating, world } = book;
   return (
     <article className="card prompt-book" aria-label={title}>
       <span className="sky book-art">
-        <BookCover id={id} cover={cover} size="tiny" medium={medium} />
+        <BookCover id={id} cover={cover} crop={coverCrop} size="tiny" medium={medium} />
         {world?.recipe ? (
           <Globe
             recipe={world.recipe}

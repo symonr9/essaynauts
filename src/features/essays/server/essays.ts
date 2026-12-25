@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
+import { readCrop } from "@/features/library/shared/cover-crop";
 import { hasTag, tagsOf } from "@/features/library/server/tags";
 import { findUsableNote } from "@/features/notes/server/notes";
 import { describePlace } from "@/features/notes/shared/notes";
@@ -255,6 +256,12 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
     archive: and(isNull(essay.trashedAt), isNotNull(essay.archivedAt)),
     trash: isNotNull(essay.trashedAt),
   }[view];
+  const matching = and(
+    eq(essay.ownerId, app.ownerId),
+    inView,
+    search ? contains(essay.title, search) : undefined,
+    tagId ? hasTag("essays", essay.id, tagId) : undefined,
+  );
   const rows = app.db
     .select({
       id: essay.id,
@@ -269,15 +276,7 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
     })
     .from(essay)
     .leftJoin(creature, eq(creature.essayId, essay.id))
-    .where(
-      and(
-        eq(essay.ownerId, app.ownerId),
-        inView,
-        search ? contains(essay.title, search) : undefined,
-        tagId ? hasTag("essays", essay.id, tagId) : undefined,
-        readCursor(query.after, by, essay.id, down),
-      ),
-    )
+    .where(and(matching, readCursor(query.after, by, essay.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(essay.id) : asc(essay.id))
     .limit(PAGE_SIZE + 1)
     .all();
@@ -289,6 +288,7 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
       preview: previewOf(head),
     })),
     next,
+    total: app.db.select({ total: count() }).from(essay).where(matching).get()!.total,
   };
 }
 
@@ -786,6 +786,7 @@ export function booksOf(app: App, essayId: string): EssayBook[] {
     author: book.author,
     medium: book.medium,
     cover: book.coverFile,
+    coverCrop: book.coverCrop,
   };
   const chosen = app.db
     .select(label)
@@ -807,7 +808,7 @@ export function booksOf(app: App, essayId: string): EssayBook[] {
     ...cited
       .filter((item) => !chosen.some((other) => other.id === item.id))
       .map((item) => ({ ...item, chosen: false, cited: true })),
-  ];
+  ].map((item) => ({ ...item, coverCrop: readCrop(item.coverCrop) }));
 }
 
 /** Choose the books for an essay. Text, citations and the creature stay as they are. */

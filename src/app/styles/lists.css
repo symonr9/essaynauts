@@ -11,40 +11,27 @@
     container-type: inline-size;
   }
   .essay-card {
-    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto 1fr;
     grid-template-areas:
       "title actions"
       "meta meta"
       "preview preview"
       "art art";
-    gap: var(--gap-2) var(--gap-3);
-    align-items: start;
-    padding: var(--gap-3) var(--gap-4);
-    border: 1px solid var(--line);
-    border-radius: var(--round-card);
-    background: var(--raised);
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
     & h2 {
       grid-area: title;
       margin: 0;
       font-size: 1.15rem;
+      line-height: 1.35;
     }
     & .essay-actions {
       grid-area: actions;
+      margin: -0.6rem -0.6rem -0.6rem 0;
     }
-  }
-  /* The menu sits in the card's corner and takes no more room than its dots. */
-  .essay-grid .essay-actions.button {
-    margin-block-start: calc(var(--gap-1) - var(--gap-3));
-    margin-inline-end: calc(var(--gap-1) - var(--gap-4));
-    inline-size: 2rem;
-    min-block-size: 2rem;
-    block-size: 2rem;
   }
   .essay-artwork {
     grid-area: art;
+    align-self: end;
     display: grid;
     gap: var(--gap-1);
     & > p {
@@ -58,7 +45,7 @@
     align-items: center;
     justify-content: start;
     gap: var(--gap-1);
-    padding: var(--gap-1) var(--gap-2);
+    padding: 0;
     overflow: hidden;
     white-space: nowrap;
   }
@@ -98,7 +85,7 @@
       "meta actions"
       "preview actions"
       "art actions";
-    padding-block: var(--gap-2);
+    grid-template-rows: none;
     gap: var(--gap-1) var(--gap-3);
     align-items: center;
   }
@@ -109,6 +96,329 @@
         "title meta actions"
         "preview preview actions"
         "art art actions";
+    }
+  }
+}
+
+/* The Library: a cover beside its words, and the world it grew into along the foot. */
+@layer features {
+  .world-cards,
+  .world-grid {
+    display: grid;
+    gap: var(--gap-4);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  }
+  .world-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  }
+  .work {
+    & p,
+    & h2 {
+      margin: 0;
+    }
+    & h2 {
+      /* Its menu stands beside the first line. */
+      padding-inline-end: 1.75rem;
+      font-size: 1.15rem;
+      line-height: 1.35;
+    }
+    & .world-link {
+      display: inline;
+      text-align: start;
+    }
+    & > .book-art {
+      padding: 0;
+    }
+  }
+  .work-words {
+    display: grid;
+    gap: var(--gap-1);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .work-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-1) var(--gap-2);
+  }
+  .world-cards > .work {
+    grid-template-columns: auto minmax(0, 1fr);
+    /* The world takes what a taller neighbor leaves over, so every cover and its words keep one shape. */
+    grid-template-rows: auto auto 1fr;
+    gap: var(--gap-2) var(--gap-4);
+    & > .book-art {
+      grid-row: 1 / 3;
+      align-self: start;
+      justify-content: start;
+    }
+    & > .book-art > .cover {
+      block-size: 6.5rem;
+    }
+    & > .work-status {
+      align-self: end;
+    }
+  }
+  /* A wide cover reaches the card's edges, and the words take the full width under it. */
+  .world-cards > .work[data-banner] {
+    grid-template-rows: auto auto 1fr;
+    & > .book-art {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) var(--gap-1);
+    }
+    & > .book-art > .cover {
+      inline-size: 100%;
+      block-size: auto;
+      border-radius: calc(var(--round-card) - 1px) calc(var(--round-card) - 1px) 0 0;
+      &::after {
+        border-width: 0 0 1px;
+      }
+    }
+    /* What it is and how far along share a line where they fit. */
+    & > .work-words {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--gap-1) var(--gap-2);
+      & > h2 {
+        flex: 1 0 100%;
+        padding-inline-end: 0;
+      }
+    }
+    & .work-surface > p:not(.resident-row) {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
+  .work[data-banner] > :is(.card-menu.button, .pick-item) {
+    border-radius: var(--round-control);
+    background: var(--raised);
+  }
+  /* A band to the card's edges. Its words start where the words above it do. */
+  .work-world {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: start;
+    margin: var(--gap-2) calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad));
+    padding: var(--gap-3) var(--card-pad);
+    border-block-start: 1px solid var(--line);
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+    background: var(--surface);
+    & > :first-child {
+      justify-self: center;
+    }
+  }
+  /* Who lives there is one line at the foot, as tall with nobody there, so a card beside a fuller one has no gap. */
+  .work-surface {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-self: stretch;
+    gap: var(--gap-1);
+    /* The work's own page describes its world in full. */
+    & > p:not(.resident-row) {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
+  }
+  /* Beside a wide cover the others are nearly as tall, and what is left over stands evenly around their world. */
+  @media (min-width: 45rem) {
+    .world-cards:has(> [data-banner]) > .work:not([data-banner]) {
+      & > .book-art > .cover {
+        block-size: 8rem;
+      }
+      & > .work-world {
+        align-items: center;
+      }
+      & .work-surface {
+        align-self: center;
+      }
+    }
+  }
+  .resident-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    block-size: 2rem;
+    white-space: nowrap;
+  }
+  /* Only whole pictures show. One without room wraps out of sight, and the count still names it. */
+  .resident-pictures {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    block-size: 2rem;
+    overflow: hidden;
+  }
+  .world-grid > .work {
+    /* A status and five stars share a line, so neighbors match. */
+    --star-size: 0.8rem;
+    grid-template-rows: auto auto 1fr;
+    & > .book-art {
+      align-content: center;
+      justify-content: space-evenly;
+      margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) var(--gap-2);
+      padding: var(--card-pad);
+      border-block-end: 1px solid var(--line);
+      border-radius: calc(var(--round-card) - 1px) calc(var(--round-card) - 1px) 0 0;
+      background: var(--surface);
+    }
+    &[data-banner] > .book-art {
+      align-content: start;
+      padding: 0 0 var(--card-pad);
+      & > .cover {
+        inline-size: 100%;
+        border-radius: inherit;
+        &::after {
+          border-width: 0 0 1px;
+        }
+      }
+    }
+    /* The pictures take one height, tall or wide, so the titles of a row line up. Rows shared through subgrid would
+       do the same, but they crash Firefox here. */
+    @media (min-width: 45rem) {
+      & > .book-art {
+        flex-flow: column;
+        justify-content: start;
+        align-items: center;
+        min-block-size: 13.75rem;
+        & > :last-child:not(:first-child) {
+          margin-block: auto;
+        }
+      }
+    }
+    & h2 {
+      padding-inline-end: 0;
+    }
+    & > .work-status {
+      align-self: end;
+    }
+  }
+  .world-list {
+    display: grid;
+    gap: var(--gap-2);
+    container-type: inline-size;
+    & > .work {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--gap-1) var(--gap-4);
+      align-items: center;
+      padding-block: var(--gap-3);
+      & > .book-art {
+        grid-row: 1 / span 3;
+        flex-wrap: nowrap;
+      }
+    }
+    @container (min-width: 44rem) {
+      & > .work {
+        grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) 8rem;
+        padding-inline-end: calc(var(--card-pad) + 2rem);
+        & > .book-art {
+          grid-row: auto;
+        }
+        & > :is(.card-menu.button, .pick-item) {
+          inset-block: 0;
+          margin-block: auto;
+        }
+      }
+    }
+  }
+
+  /* Saved words. The kind stands in a quiet line, so the words are what the eye meets first. */
+  .grid > li > .words-card,
+  .list-rows > li > .words-card {
+    block-size: 100%;
+  }
+  .words-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-3);
+    & > :is(p, blockquote) {
+      margin: 0;
+    }
+  }
+  .words-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--gap-2);
+    min-block-size: 1.5rem;
+    font-weight: 600;
+    white-space: nowrap;
+    & > .icon {
+      color: var(--accent);
+    }
+  }
+  /* The cover stands with the line that names its work. Without one, the line and the tags keep their row. */
+  .words-card .card-foot:has(> .cover) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap-1) var(--gap-3);
+    & > .cover {
+      grid-row: 1 / span 2;
+    }
+    & > :not(.cover) {
+      grid-column: 2;
+    }
+    & > .cover + :last-child {
+      grid-row: 1 / span 2;
+    }
+  }
+  /* A Note's own page: its cover beside the words, or above them where there is no room for both. */
+  .note-body {
+    display: grid;
+    gap: var(--gap-4);
+    align-items: start;
+    & > .cover {
+      block-size: 4.5rem;
+      &[data-shape="wide"] {
+        block-size: auto;
+        inline-size: 6rem;
+      }
+    }
+    @media (min-width: 40rem) {
+      &:has(> .cover) {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+      & > .cover {
+        block-size: 6rem;
+        &[data-shape="wide"] {
+          inline-size: 7.5rem;
+        }
+      }
+    }
+  }
+  .words-thoughts {
+    padding-inline-start: var(--gap-3);
+    border-inline-start: 2px solid var(--line);
+  }
+}
+
+/* One of a few works to pick with a single press. A long title is cut short. */
+@layer features {
+  .add-row {
+    gap: 0 var(--gap-1);
+    /* The first icon starts where the page's own edge is. */
+    margin-inline-start: -0.9rem;
+  }
+  .button-pick {
+    max-inline-size: min(100%, 16rem);
+    padding-block: 0.2rem;
+    border-color: var(--line);
+    border-radius: 999px;
+    font-size: var(--text-small);
+    & > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 }
