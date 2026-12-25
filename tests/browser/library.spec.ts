@@ -522,7 +522,8 @@ for (const theme of ["night", "day"]) {
     ]) {
       await page.goto(server.url + path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.waitForLoadState("networkidle");
+      // The page says when it is still reading. Waiting for a silent network can last forever in Firefox.
+      await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(wide, path).toBeLessThanOrEqual(0);
       const unnamed = await page
