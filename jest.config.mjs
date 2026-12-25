@@ -16,6 +16,8 @@ const config = {
   },
   // The Markdown packages publish only ES modules.
   transformIgnorePatterns: ["/node_modules/(next|better-sqlite3|drizzle-orm)/"],
+  // Tests that write whole libraries take up to ten times longer on the Windows runner. A stuck test still ends here.
+  testTimeout: 20_000,
   // Fail when a suite is renamed or filtered into an empty run.
   passWithNoTests: false,
   // Name failing tests on the GitHub run page, where the full log needs a sign-in.
