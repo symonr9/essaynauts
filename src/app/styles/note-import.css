@@ -64,8 +64,6 @@
     user-select: none;
   }
   .import-source {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 4rem;
     padding: var(--gap-2) var(--gap-3);
     & > :first-child {
       flex: 1 1 16rem;

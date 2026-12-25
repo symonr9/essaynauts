@@ -124,7 +124,9 @@ test("NF-10 a formatted copy keeps its bullets and headings", async ({ server, p
         const clipboardData = new DataTransfer();
         clipboardData.setData("text/html", rich!);
         clipboardData.setData("text/plain", text!);
-        const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+        const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+        // Firefox leaves the data of a made-up event empty, even when it is passed to the constructor.
+        Object.defineProperty(event, "clipboardData", { value: clipboardData });
         element.focus();
         // A made-up event pastes nothing by itself. It only shows whether the page took over.
         return element.dispatchEvent(event) ? "left" : "taken";
@@ -617,14 +619,17 @@ test("SRC-06 a run waits when the account reached a limit, goes on, and then ask
   await box(page).fill(MANY);
   await sort(page);
   let rounds = 0;
+  let saved: { id: string }[] = [];
+  await page.route("**/api/note-import/sources", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const answer = await route.fetch();
+    saved = ((await answer.json()) as { sources: { id: string }[] }).sources;
+    await route.fulfill({ response: answer });
+  });
   await page.route("**/api/note-import/sources/sort", async (route) => {
     rounds++;
-    const list = await page.request.fetch(`${server.url}/api/note-import/sources`, {
-      headers: route.request().headers(),
-    });
-    const { sources: all } = (await list.json()) as { sources: { id: string }[] };
     await route.fulfill({
-      json: { sources: all, left: all.map(({ id }) => id), limit: "Your account reached a limit." },
+      json: { sources: saved, left: saved.map(({ id }) => id), limit: "Your account reached a limit." },
     });
   });
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
