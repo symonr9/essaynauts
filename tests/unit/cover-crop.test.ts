@@ -141,3 +141,32 @@ describe("LIB-37 the shape and crop of a cover", () => {
     expect(((await ok("GET", "/books")) as BookPage).books[0]!.coverCrop).toBeNull();
   });
 });
+
+describe("LIB-38 covers on Quotes and Notes", () => {
+  it("sends the cover and crop with every Note and Quote, and none for a work without a picture", async () => {
+    const [{ id }, bare] = [await add(), await add({ title: "Ebb" })];
+    const { cover } = (await upload(id, wide)).body;
+    const quote = await ok("POST", "/notes", { kind: "quote", text: "Clocks drift.", bookId: id });
+    const thought = await ok("POST", "/notes", { kind: "thought", text: "Bells.", books: [bare.id, id] });
+    const shown = { id, cover, coverCrop: wide };
+    expect(quote.source).toMatchObject(shown);
+    const { notes } = await ok("GET", "/notes?sort=added&dir=asc");
+    const listed = (of: string) => notes.find((note: { id: string }) => note.id === of);
+    expect(listed(quote.id).source).toMatchObject(shown);
+    const about = [{ id: bare.id, cover: null, coverCrop: null }, shown];
+    for (const { books } of [thought, listed(thought.id)]) {
+      expect(books).toHaveLength(2);
+      expect(books).toEqual(expect.arrayContaining(about.map((work) => expect.objectContaining(work))));
+    }
+    expect((await ok("GET", "/quotes")).quotes[0].book).toMatchObject(shown);
+  });
+
+  it("keeps a choice for Quotes and another for other Notes", async () => {
+    expect(await ok("GET", "/settings")).toMatchObject({ quoteCovers: true, noteCovers: true });
+    await ok("PATCH", "/settings", { quoteCovers: false });
+    await ok("PATCH", "/settings", { noteCovers: false });
+    await ok("PATCH", "/settings", { quoteCovers: true });
+    expect(await ok("GET", "/settings")).toMatchObject({ quoteCovers: true, noteCovers: false });
+    expect((await browse("PATCH", "/settings", { quoteCovers: "no" })).status).toBe(400);
+  });
+});

@@ -262,9 +262,7 @@
   .world-grid > .work {
     /* A status and five stars share a line, so neighbors match. */
     --star-size: 0.8rem;
-    /* The pictures of a row take one height, so its titles line up. */
-    grid-row: span 3;
-    grid-template-rows: subgrid;
+    grid-template-rows: auto auto 1fr;
     & > .book-art {
       align-content: center;
       justify-content: space-evenly;
@@ -282,6 +280,19 @@
         border-radius: inherit;
         &::after {
           border-width: 0 0 1px;
+        }
+      }
+    }
+    /* The pictures take one height, tall or wide, so the titles of a row line up. Rows shared through subgrid would
+       do the same, but they crash Firefox here. */
+    @media (min-width: 45rem) {
+      & > .book-art {
+        flex-flow: column;
+        justify-content: start;
+        align-items: center;
+        min-block-size: 13.75rem;
+        & > :last-child:not(:first-child) {
+          margin-block: auto;
         }
       }
     }
@@ -343,6 +354,46 @@
     white-space: nowrap;
     & > .icon {
       color: var(--accent);
+    }
+  }
+  /* The cover stands with the line that names its work. Without one, the line and the tags keep their row. */
+  .words-card .card-foot:has(> .cover) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap-1) var(--gap-3);
+    & > .cover {
+      grid-row: 1 / span 2;
+    }
+    & > :not(.cover) {
+      grid-column: 2;
+    }
+    & > .cover + :last-child {
+      grid-row: 1 / span 2;
+    }
+  }
+  /* A Note's own page: its cover beside the words, or above them where there is no room for both. */
+  .note-body {
+    display: grid;
+    gap: var(--gap-4);
+    align-items: start;
+    & > .cover {
+      block-size: 4.5rem;
+      &[data-shape="wide"] {
+        block-size: auto;
+        inline-size: 6rem;
+      }
+    }
+    @media (min-width: 40rem) {
+      &:has(> .cover) {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+      & > .cover {
+        block-size: 6rem;
+        &[data-shape="wide"] {
+          inline-size: 7.5rem;
+        }
+      }
     }
   }
   .words-thoughts {

@@ -261,6 +261,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
+          "Quotes and other Notes show the cover of their work when it has one. Turn either off under Appearance, or with Show covers on the Notes page.",
           "Download your writing as a ZIP of Markdown files to read or use elsewhere. Essaynauts cannot read it back in.",
         ],
       },

@@ -14,6 +14,7 @@ Columns in `src/server/db/schema.ts`, added by `drizzle/0015_other_media.sql`:
 | `book` | `cover_source`, text, nullable | `uploaded` or `openlibrary:` and a cover number, for credit and takedowns. Covers saved before this column have none. |
 | `book` | `cover_crop`, text, nullable | The shape of the cover and the part of the picture that shows, as JSON. See [Decision 0075](../decisions/0075-cover-shapes.md). |
 | `reader_settings` | `image_search`, text, not null, default `google` | The search engine for covers, or the reader's own address. |
+| `reader_settings` | `quote_covers` and `note_covers`, integer, not null, default 1 | Whether Quotes, and other Notes, show the cover of their work. |
 
 Use the name `medium`. The library list already has a filter called `kind`, for planets and systems, and Notes have a `kind` too.
 

@@ -50,18 +50,21 @@ export const EMPTY_NOTE: NoteValues = {
   tag: "",
 };
 
+/** What the picker gives for a work, so choosing the same one again changes nothing. */
+const pickedFrom = ({ id, title, author, medium }: PickedBook): PickedBook => ({ id, title, author, medium });
+
 export const noteValues = (note: Note): NoteValues => ({
   kind: note.kind,
   text: note.text,
   commentary: note.commentary,
-  source: note.source,
+  source: note.source && pickedFrom(note.source),
   editionId: note.edition?.id ?? "",
   chapter: note.chapter,
   page: note.page,
   attribution: note.attribution,
   url: note.url ?? "",
   happenedOn: note.happenedOn ?? "",
-  books: note.books,
+  books: note.books.map(pickedFrom),
   tags: [],
   tag: "",
 });

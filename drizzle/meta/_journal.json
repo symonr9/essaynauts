@@ -141,6 +141,13 @@
       "when": 1798192131400,
       "tag": "0019_cover_crop",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798222210371,
+      "tag": "0020_note_covers",
+      "breakpoints": true
     }
   ]
 }

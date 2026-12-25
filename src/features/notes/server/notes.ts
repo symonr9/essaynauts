@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
+import { readCrop } from "@/features/library/shared/cover-crop";
 import { attachTag, hasTag, tagsOf, tagsOfAll } from "@/features/library/server/tags";
 import { describeEdition } from "@/features/library/shared/library";
 import type { Db } from "@/server/db/library";
@@ -28,7 +29,7 @@ import { EMPTY_BATCH, type EmptyTrash } from "@/server/trash";
 import type { Emptied, TrashCount } from "@/ui/empty-trash";
 import { follow, isRange } from "../shared/anchor";
 import {
-  type BookLabel,
+  type CoveredWork,
   describePlace,
   type highlightChange,
   type highlightInput,
@@ -149,8 +150,8 @@ export async function changeNote(app: App, id: string, input: z.output<typeof no
 }
 
 /** What each Note on one page of a list is about, read at once. */
-function booksOfAll(app: App, ids: string[]): Map<string, BookLabel[]> {
-  const found = new Map<string, BookLabel[]>();
+function booksOfAll(app: App, ids: string[]): Map<string, CoveredWork[]> {
+  const found = new Map<string, CoveredWork[]>();
   const rows = app.db
     .select({ noteId: noteBook.noteId, ...sourceBook })
     .from(noteBook)
@@ -158,18 +159,30 @@ function booksOfAll(app: App, ids: string[]): Map<string, BookLabel[]> {
     .where(and(inArray(noteBook.noteId, ids), eq(book.ownerId, app.ownerId)))
     .orderBy(asc(book.title))
     .all();
-  for (const { noteId, ...one } of rows) found.set(noteId, [...(found.get(noteId) ?? []), one]);
+  for (const { noteId, ...one } of rows) found.set(noteId, [...(found.get(noteId) ?? []), withCrop(one)]);
   return found;
 }
 
-const sourceBook = { id: book.id, title: book.title, author: book.author, medium: book.medium };
+const sourceBook = {
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  medium: book.medium,
+  cover: book.coverFile,
+  coverCrop: book.coverCrop,
+};
+const withCrop = <T extends { coverCrop: string | null }>(work: T) => ({
+  ...work,
+  coverCrop: readCrop(work.coverCrop),
+});
 
 export function getNote(app: App, id: string): Note {
   const db = app.db;
   const row = find(app, db, id);
-  const source = row.bookId
-    ? (db.select(sourceBook).from(book).where(eq(book.id, row.bookId)).get() ?? null)
-    : null;
+  const found = row.bookId
+    ? db.select(sourceBook).from(book).where(eq(book.id, row.bookId)).get()
+    : undefined;
+  const source = found ? withCrop(found) : null;
   const from = row.editionId
     ? db.select().from(edition).where(eq(edition.id, row.editionId)).get()
     : undefined;
@@ -207,7 +220,8 @@ export function getNote(app: App, id: string): Note {
       .innerJoin(book, eq(book.id, noteBook.bookId))
       .where(eq(noteBook.noteId, id))
       .orderBy(asc(book.title))
-      .all(),
+      .all()
+      .map(withCrop),
     tags: tagsOf(app, "notes", id),
     highlights: db
       .select({
@@ -294,6 +308,7 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
   return {
     notes: items.map(({ chapter, page, ...item }) => ({
       ...item,
+      source: item.source && withCrop(item.source),
       text: item.text.length > PREVIEW ? `${item.text.slice(0, PREVIEW)}…` : item.text,
       place: describePlace(chapter, page, item.source?.medium ?? "book"),
       books: books.get(item.id) ?? [],
@@ -375,7 +390,7 @@ function quoteItem(row: QuoteRow): QuoteItem {
   return {
     id,
     noteId,
-    book: source,
+    book: source && withCrop(source),
     attribution,
     start,
     text,

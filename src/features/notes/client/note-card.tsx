@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BookCover, type CoverSize } from "@/features/library/client/cover";
+import { useSettings } from "@/features/settings/client/settings-context";
 import { Icon, type IconName } from "@/ui/icon";
-import { kindLabel, type NoteKind, type NoteSummary } from "../shared/notes";
+import { type CoveredWork, kindLabel, type NoteKind, type NoteSummary } from "../shared/notes";
 
 /** "A. Vale, The Orchard Gate, p. 17", or whatever part of it is known. */
 export function sourceLine(note: Pick<NoteSummary, "source" | "attribution" | "place">): string {
@@ -11,6 +13,19 @@ export function sourceLine(note: Pick<NoteSummary, "source" | "attribution" | "p
     ? [note.source.author, note.source.title].filter(Boolean).join(", ")
     : note.attribution;
   return [from, note.place].filter(Boolean).join(", ");
+}
+
+interface NoteCoverProps {
+  kind: NoteKind;
+  work: CoveredWork | null | undefined;
+  size: CoverSize;
+}
+
+/** The cover of a Note's work, if it has one and the reader wants to see it. */
+export function NoteCover({ kind, work, size }: NoteCoverProps) {
+  const { settings } = useSettings();
+  if (!work?.cover || !(kind === "quote" ? settings.quoteCovers : settings.noteCovers)) return null;
+  return <BookCover id={work.id} cover={work.cover} crop={work.coverCrop} medium={work.medium} size={size} />;
 }
 
 /** A card has room for a few tags. The Note's own page shows them all. */
@@ -28,12 +43,14 @@ interface WordsCardProps {
   /** Where they are from, or what they are about. */
   about?: string;
   tags?: string[];
+  /** The cover of the work that `about` names. */
+  cover?: Omit<NoteCoverProps, "size">;
   menu?: ReactNode;
 }
 
 /** Saved words on a card. A press anywhere on it opens them, apart from the menu. */
 export function WordsCard(props: WordsCardProps) {
-  const { label, icon, href, words, isQuoted, commentary, about, tags = [], menu } = props;
+  const { label, icon, href, words, isQuoted, commentary, about, tags = [], cover, menu } = props;
   return (
     <article className="card words-card">
       <div className="card-head">
@@ -55,6 +72,7 @@ export function WordsCard(props: WordsCardProps) {
       {commentary && <p className="small quiet prose clamp words-thoughts">{commentary}</p>}
       {(about || tags.length > 0) && (
         <footer className="card-foot small quiet">
+          {cover && <NoteCover {...cover} size="tiny" />}
           {about && <span className="card-about">{about}</span>}
           {tags.length > 0 && (
             <ul className="card-tags" role="list" aria-label="Tags">
@@ -86,12 +104,18 @@ interface NoteCardProps {
   menu?: ReactNode;
 }
 
-/** Where a Note is from. One without a source says what it is about. */
-export function aboutLine(note: NoteSummary, from?: string): string | undefined {
-  const source = note.source && note.source.id === from ? note.place : sourceLine(note);
+/** What a card says about where a Note is from, and the work in the library that the line names. */
+function origin(note: NoteSummary, from?: string): { line?: string; work: CoveredWork | null } {
+  const isHere = note.source !== null && note.source.id === from;
+  const source = isHere ? note.place : sourceLine(note);
+  if (source) return { line: source, work: isHere ? null : note.source };
+  // One without a source says what it is about.
   const [first, ...others] = note.books.filter(({ id }) => id !== from);
-  return source || (first && `About ${first.title}${others.length ? ` and ${others.length} more` : ""}`);
+  if (!first) return { work: null };
+  return { line: `About ${first.title}${others.length ? ` and ${others.length} more` : ""}`, work: first };
 }
+export const aboutLine = (note: NoteSummary, from?: string) => origin(note, from).line;
+export const workOf = (note: NoteSummary, from?: string) => origin(note, from).work;
 
 export function NoteCard({ note, from, menu }: NoteCardProps) {
   return (
@@ -103,6 +127,7 @@ export function NoteCard({ note, from, menu }: NoteCardProps) {
       isQuoted={note.kind === "quote"}
       commentary={note.commentary}
       about={aboutLine(note, from)}
+      cover={{ kind: note.kind, work: workOf(note, from) }}
       tags={note.tags.map(({ name }) => name)}
       menu={menu}
     />

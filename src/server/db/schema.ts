@@ -38,6 +38,9 @@ export const readerSettings = sqliteTable("reader_settings", {
   worldTuning: text("world_tuning"),
   /** Where the reader looks for cover pictures: a name from src/features/library/shared/cover-search.ts or an address. */
   imageSearch: text("image_search").notNull().default("google"),
+  /** Whether a Quote, and any other Note, shows the cover of its work. */
+  quoteCovers: integer("quote_covers", { mode: "boolean" }).notNull().default(true),
+  noteCovers: integer("note_covers", { mode: "boolean" }).notNull().default(true),
   updatedAt: text("updated_at").notNull(),
 });
 

@@ -30,7 +30,7 @@ import { leaveFor, useKept } from "@/ui/use-kept";
 import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
 import { isWebAddress, type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
-import { sourceLine } from "./note-card";
+import { NoteCover, sourceLine, workOf } from "./note-card";
 import { EMPTY_NOTE, NoteForm, noteValues, type NoteValues } from "./note-form";
 import { Passage } from "./passage";
 
@@ -269,57 +269,60 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           />
         </div>
       ) : (
-        <article className="panel stack" aria-label={kindLabel(note.kind)}>
-          {note.kind === "link" && (
-            <p>
-              {note.url && isWebAddress(note.url) ? (
-                <>
-                  <a className="address" href={note.url} target="_blank" rel="noreferrer">
-                    {note.url}
-                  </a>{" "}
-                  <span className="small quiet">Opens a website</span>
-                </>
+        <article className="panel note-body" aria-label={kindLabel(note.kind)}>
+          <NoteCover kind={note.kind} work={workOf(note)} size="small" />
+          <div className="stack">
+            {note.kind === "link" && (
+              <p>
+                {note.url && isWebAddress(note.url) ? (
+                  <>
+                    <a className="address" href={note.url} target="_blank" rel="noreferrer">
+                      {note.url}
+                    </a>{" "}
+                    <span className="small quiet">Opens a website</span>
+                  </>
+                ) : (
+                  <span className="address">{note.url}</span>
+                )}
+              </p>
+            )}
+            {note.kind === "link" && note.url && isWebAddress(note.url) && !note.trashed && (
+              <div>
+                <Button icon="plus" onClick={() => setAdding(true)}>
+                  Add as an article
+                </Button>
+                <AddBook open={isAdding} onClose={() => setAdding(false)} link={note.url} />
+              </div>
+            )}
+            {note.text &&
+              (note.kind === "quote" ? (
+                <blockquote className="serif prose quote-text" dir="auto">
+                  <Marked text={note.text} highlights={note.highlights.filter((item) => !item.unplaced)} />
+                </blockquote>
               ) : (
-                <span className="address">{note.url}</span>
-              )}
+                <p className="prose" dir="auto">
+                  {note.text}
+                </p>
+              ))}
+            <p className="small quiet">
+              {[
+                sourceLine(note),
+                note.edition?.label,
+                note.happenedOn && `Happened ${shownDate(note.happenedOn)}`,
+                `Recorded ${shownDay(note.createdAt)}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
-          )}
-          {note.kind === "link" && note.url && isWebAddress(note.url) && !note.trashed && (
-            <div>
-              <Button icon="plus" onClick={() => setAdding(true)}>
-                Add as an article
-              </Button>
-              <AddBook open={isAdding} onClose={() => setAdding(false)} link={note.url} />
-            </div>
-          )}
-          {note.text &&
-            (note.kind === "quote" ? (
-              <blockquote className="serif prose quote-text" dir="auto">
-                <Marked text={note.text} highlights={note.highlights.filter((item) => !item.unplaced)} />
-              </blockquote>
-            ) : (
-              <p className="prose" dir="auto">
-                {note.text}
-              </p>
-            ))}
-          <p className="small quiet">
-            {[
-              sourceLine(note),
-              note.edition?.label,
-              note.happenedOn && `Happened ${shownDate(note.happenedOn)}`,
-              `Recorded ${shownDay(note.createdAt)}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {note.commentary && (
-            <section className="stack-tight" aria-label="Your thoughts">
-              <h2 className="small">Your thoughts</h2>
-              <p className="prose" dir="auto">
-                {note.commentary}
-              </p>
-            </section>
-          )}
+            {note.commentary && (
+              <section className="stack-tight" aria-label="Your thoughts">
+                <h2 className="small">Your thoughts</h2>
+                <p className="prose" dir="auto">
+                  {note.commentary}
+                </p>
+              </section>
+            )}
+          </div>
         </article>
       )}
       {!editing && !note.trashed && <AddRow note={note} opened={opened} onOpen={openSection} />}

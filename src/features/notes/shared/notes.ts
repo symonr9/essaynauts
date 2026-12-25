@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cleanTag, readingDate, type Tag } from "@/features/library/shared/library";
+import type { CoverCrop } from "@/features/library/shared/cover-crop";
 import type { Medium } from "@/features/library/shared/media";
 
 export const KINDS = [
@@ -102,18 +103,24 @@ export interface BookLabel {
   medium: Medium;
 }
 
+/** A work with what its cover needs, for a card or a page that can show it. */
+export interface CoveredWork extends BookLabel {
+  cover: string | null;
+  coverCrop: CoverCrop | null;
+}
+
 export interface NoteSummary {
   id: string;
   kind: NoteKind;
   text: string;
   commentary: string;
   place: string;
-  source: BookLabel | null;
+  source: CoveredWork | null;
   attribution: string;
   url: string | null;
   updatedAt: string;
   /** What it is about, apart from its source. */
-  books: BookLabel[];
+  books: CoveredWork[];
   tags: Tag[];
 }
 
@@ -166,7 +173,7 @@ export interface QuoteItem {
   comment: string;
   highlighted: boolean;
   place: string;
-  book: BookLabel | null;
+  book: CoveredWork | null;
   /** Which edition the words are from, when it is known. */
   edition: string | null;
   attribution: string;

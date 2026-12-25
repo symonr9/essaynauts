@@ -28,6 +28,7 @@ import {
   type NoteSummary,
   type QuotePage,
 } from "../shared/notes";
+import { CoverToggle } from "./cover-toggle";
 import { sourceLine, WordsCard } from "./note-card";
 import { NoteList } from "./note-list";
 import { noteTitle as titleOf } from "./note-menu";
@@ -131,7 +132,10 @@ function AllNotes() {
         end={
           <>
             <SortMenu value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
-            <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+            <div className="switch-pair">
+              <CoverToggle kind={shown.kind} />
+              <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+            </div>
           </>
         }
       >
@@ -202,6 +206,7 @@ function AllQuotes() {
             : undefined
         }
         search={<SearchBox label="Search your Quotes" value={search} onChange={setSearch} />}
+        end={<CoverToggle kind="quote" />}
       />
       <p className="small quiet">Every Quote and highlight appears once, newest first.</p>
       <Paged<QuotePage> main path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
@@ -217,6 +222,7 @@ function AllQuotes() {
                     words={quote.text}
                     isQuoted
                     commentary={quote.comment}
+                    cover={{ kind: "quote", work: quote.book }}
                     about={
                       sourceLine({
                         source: quote.book,
