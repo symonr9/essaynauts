@@ -574,7 +574,8 @@ describe("LIB-32 merging two entries", () => {
     expect(app.db.select().from(creature).get()!.context).toContain(into.id);
     expect(app.db.select().from(importSource).get()!.proposal).toContain(into.id);
     // Its title matches nothing, so only the ID can find the entry again.
-    expect((await ok("GET", "/note-import/sources/source")).works).toMatchObject([{ book: { id: into.id } }]);
+    const opened = await ok("POST", "/note-import/sources/source/open", { editor: crypto.randomUUID() });
+    expect(opened.proposal.works).toMatchObject([{ book: { id: into.id } }]);
   });
 
   it("keeps a saved prompt that names either entry, once", async () => {

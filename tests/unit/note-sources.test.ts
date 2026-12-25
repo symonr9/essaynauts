@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import type { Proposal } from "@/features/note-import/shared/import";
+import type { OpenedReview, Proposal } from "@/features/note-import/shared/import";
 import { faultsOf, type Sorting } from "@/features/note-import/shared/sorting";
 import {
   divide,
@@ -172,7 +172,9 @@ const save = (sources: object[] = SOURCES) => ok("POST", "/note-import/sources",
 const list = async () => ((await ok("GET", "/note-import/sources")) as SavedSources).sources;
 const sort = (isPlain = false, only: string[] | null = null) =>
   browse("POST", "/note-import/sources/sort", { isPlain, only });
-const open = (id: string): Promise<Proposal> => ok("GET", `/note-import/sources/${id}`);
+const TAB = { editor: randomUUID() };
+const open = async (id: string): Promise<Proposal> =>
+  ((await ok("POST", `/note-import/sources/${id}/open`, TAB)) as OpenedReview).proposal;
 const add = ({ works, notes }: Proposal, sourceId: string, status = "unread") =>
   ok("POST", "/note-import", {
     sourceId,
@@ -362,7 +364,7 @@ describe("SRC-03 sorting them a few at a time", () => {
     await add(proposal, one!.id);
     expect((await list())[0]).toMatchObject({ state: "added", notes: 3 });
     expect(app.db.select().from(note).all()).toHaveLength(3);
-    expect((await browse("GET", `/note-import/sources/${one!.id}`)).status).toBe(404);
+    expect((await browse("POST", `/note-import/sources/${one!.id}/open`, TAB)).status).toBe(404);
   });
 
   const long = (index: number) => ({
@@ -689,7 +691,7 @@ describe("SRC-04 the list", () => {
     app.db.insert(owner).values({ id: "stranger", createdAt: "2026-01-01" }).run();
     app.db.update(importSource).set({ ownerId: "stranger" }).where(eq(importSource.id, one!.id)).run();
     expect(await list()).toHaveLength(2);
-    expect((await browse("GET", `/note-import/sources/${one!.id}`)).status).toBe(404);
+    expect((await browse("POST", `/note-import/sources/${one!.id}/open`, TAB)).status).toBe(404);
     expect((await browse("DELETE", `/note-import/sources/${one!.id}`)).status).toBe(404);
   });
 

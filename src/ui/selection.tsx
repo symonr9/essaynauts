@@ -14,7 +14,9 @@ interface Row {
 
 /** The rows a reader picked. Shift takes every row since the last one along. */
 export function useSelection(rows: Row[]) {
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [picked, setChosen] = useState<ReadonlySet<string>>(new Set());
+  // A row that is gone or hidden by a filter is not changed unseen.
+  const chosen = new Set(rows.flatMap(({ id }) => (picked.has(id) ? [id] : [])));
   const [last, setLast] = useState<string | null>(null);
   const toggle = (id: string, isRange = false) => {
     const next = new Set(chosen);
@@ -168,14 +170,17 @@ export function Pick({ isChosen, onToggle }: PickProps) {
 /** What can be done with the chosen rows at once, or with all of them. */
 export function ChangeMenu({
   total,
+  all = "Change all",
   items,
   onClear,
 }: {
   total: number;
+  /** What the menu says while nothing is chosen. */
+  all?: string;
   items: MenuItem[];
   onClear: () => void;
 }) {
-  const text = total ? `Change ${total} selected` : "Change all";
+  const text = total ? `Change ${total} selected` : all;
   return (
     <>
       <span role="status" className="visually-hidden">

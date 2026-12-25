@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ffd11f9e-81a0-4698-ab77-ac04a39a6129",
+  "id": "e09b6089-d3c1-4156-b3d8-79f416146140",
   "prevId": "ab00884b-0ccc-469d-8230-bd4f87403d22",
   "tables": {
     "audit_event": {
@@ -226,13 +226,6 @@
         },
         "cover_source": {
           "name": "cover_source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "cover_crop": {
-          "name": "cover_crop",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -2184,6 +2177,29 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "is_alone": {
+          "name": "is_alone",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "added": {
+          "name": "added",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "editor": {
+          "name": "editor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "created_at": {
           "name": "created_at",

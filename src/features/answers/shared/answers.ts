@@ -80,6 +80,17 @@ export interface AnswerSettings extends Omit<SavedAnswers, "key" | "ollamaKey"> 
 export const hasKeyFor = (settings: AnswerSettings, provider: KeyedProvider) =>
   provider === "claude" ? settings.hasKey : settings.hasOllamaKey;
 
+/** The model that is chosen now, by name. Empty while none is. */
+export function modelLabel(settings: AnswerSettings): string {
+  const { provider, claudeModel, ollamaModel, ollamaCloudModel } = settings;
+  if (provider === "off") return "";
+  if (provider === "claude") {
+    return `Claude ${CLAUDE_MODELS.find(({ value }) => value === claudeModel)!.label}`;
+  }
+  const model = provider === "ollama" ? ollamaModel : ollamaCloudModel;
+  return model && `${model} (${providerLabel(provider)})`;
+}
+
 /** Whether something can be written now. */
 export function canAnswer(settings: AnswerSettings): boolean {
   switch (settings.provider) {

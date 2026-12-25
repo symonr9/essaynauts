@@ -1,4 +1,4 @@
-# 0074. Give a cover its shape and crop
+# 0075. Give a cover its shape and crop
 
 **Status** Accepted as a direction, details proposed. On 2026-12-25 the maintainer asked for a popup to crop a cover, a choice between the upright shape and a long horizontal one, and cards that use the horizontal shape well. They left the usual shape of each medium open.
 

@@ -579,7 +579,7 @@ export const importRow = sqliteTable(
   (table) => [uniqueIndex("import_row_line").on(table.batchId, table.line)],
 );
 
-/** One source of a long paste of notes. The text and what a model made of it are removed once its Notes are added. */
+/** One source of a long paste of notes, or a paste of its own. The text and what a model made of it are removed once its Notes are added. */
 export const importSource = sqliteTable(
   "import_source",
   {
@@ -598,7 +598,14 @@ export const importSource = sqliteTable(
     problem: text("problem", { enum: ["unusable", "long", "many"] }),
     /** What the reader will review, as JSON. */
     proposal: text("proposal"),
+    /** How many Notes are still in it. Once all are added, how many that was. */
     notes: integer("notes").notNull().default(0),
+    /** Pasted by itself, and so reviewed apart from the sources of a long paste. */
+    isAlone: integer("is_alone", { mode: "boolean" }).notNull().default(false),
+    /** How many of its Notes the reader added before the others. */
+    added: integer("added").notNull().default(0),
+    /** The tab that opened its review last. Only that one may change it. */
+    editor: text("editor"),
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("import_source_place").on(table.ownerId, table.place)],

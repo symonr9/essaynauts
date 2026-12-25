@@ -12,7 +12,7 @@ Columns in `src/server/db/schema.ts`, added by `drizzle/0015_other_media.sql`:
 | `book` | `facts`, text, nullable | JSON for details only one medium has. Checked by a schema for that medium. |
 | `import_batch` | `source`, text, not null, default `goodreads` | Which service a file came from. A link needs no column, because its key starts with the service. See [imports](imports.md). |
 | `book` | `cover_source`, text, nullable | `uploaded` or `openlibrary:` and a cover number, for credit and takedowns. Covers saved before this column have none. |
-| `book` | `cover_crop`, text, nullable | The shape of the cover and the part of the picture that shows, as JSON. See [Decision 0074](../decisions/0074-cover-shapes.md). |
+| `book` | `cover_crop`, text, nullable | The shape of the cover and the part of the picture that shows, as JSON. See [Decision 0075](../decisions/0075-cover-shapes.md). |
 | `reader_settings` | `image_search`, text, not null, default `google` | The search engine for covers, or the reader's own address. |
 
 Use the name `medium`. The library list already has a filter called `kind`, for planets and systems, and Notes have a `kind` too.

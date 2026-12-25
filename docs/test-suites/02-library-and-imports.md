@@ -114,7 +114,7 @@ These cases belong to [Decision 0072](../decisions/0072-talks.md). The checks ar
 
 ## Importing notes
 
-For [Import notes](../note-import.md). The checks are in `tests/unit/note-import.test.ts`, `tests/unit/note-sorting.test.ts`, `tests/unit/note-sources.test.ts` and `tests/browser/note-import.spec.ts`. All replies come from a stand-in. No real model has been scored.
+For [Import notes](../note-import.md). The checks are in `tests/unit/note-import.test.ts`, `tests/unit/note-sorting.test.ts`, `tests/unit/note-sources.test.ts`, `tests/unit/note-reviews.test.ts` and `tests/browser/note-import.spec.ts`. All replies come from a stand-in. No real model has been scored.
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
@@ -129,6 +129,9 @@ For [Import notes](../note-import.md). The checks are in `tests/unit/note-import
 | NF-09 | Choose a book before sorting. Add one from Open Library in the window, remove it and pick it again. Use notes that name the book in other words, another work, two works by one author or only its title. Choose one that was deleted. | Every Note gets the book unless the notes name another. The text and focus stay in place, and lines that only name the book start left out. A missing book is refused before anything is sent. | Jest and Playwright. |
 | NF-10 | Paste a formatted copy with lists in lists, a numbered list, bold and real headings and a quotation. Sort lists with each setting. Try a copy whose words differ from the plain one. | The box shows the marks, and Undo takes them back. Each bullet is a Note with the ones below it. A copy that differs is pasted plain. | Jest for sorting. Playwright for the paste, with made-up copies. |
 | NF-11 | Mark one of two new works as finished and add both. | Only that one is finished. | Playwright |
+| NF-12 | Leave a review halfway and return after a reload and with Back. Add one Note, then the rest, each twice. Do the same with one source of a long import. Let a save fail, hold one during an add and lose the answer to an add. Open the review in a second tab. Name one new work in two reviews. Delete one, return one to its text and fill the list. Look for another owner’s review. | Every change is still there. Added Notes leave the review and nothing is added twice. The rest goes to the work that was just added. The older tab saves and adds nothing, and says what it dropped. The work is added once. A deleted review leaves no words behind, and nothing is sorted when the list is full. | Jest and Playwright |
+| NF-13 | Put in, leave out and filter. Tag what is shown, then a selection. Take a tag off. Work by keyboard. | A filter shows one kind, and focus goes on with the next Note. Tags change only on what is shown or selected. The bar says what a change of many did. | Playwright |
+| NF-14 | Open Import notes without a model and with one. Go to the settings and back. Let the settings fail to load. | The page names the model, or says what is wrong and tries again. The text is still in the box. | Playwright |
 | SORT-01 | Compare the documented contract with the one in use. Send a note that holds an order to the model. | They match. The note goes along as numbered data. | Jest |
 | SORT-02 | Break a good reply: forget a line, use one twice, invent a speaker or author, rewrite a phrase, or go past the reader’s rules. | Each reply is refused, and the fault names the line. | Table-driven Jest |
 | SORT-03 | Make Notes with joined lines, repeated lines, comments, speakers and repairs. | Every word is from the text. The mended text stands apart. | Jest |
