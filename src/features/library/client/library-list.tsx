@@ -224,28 +224,27 @@ function Surface({ world, isBook }: SurfaceProps) {
   return (
     <div className="work-world small">
       <Planet world={world} large />
-      <div className="stack-tight">
+      <div className="work-surface">
         {recipe && (
           <p>
             {climateLabel(recipe.climate)}. {describePlanet(recipe, stage).landscape}
           </p>
         )}
-        <p className="quiet">
+        <p className="quiet resident-row">
           {[
             isBook && moons > 0 && count(moons, "moon"),
             residents ? count(residents, "resident") : "No residents yet",
           ]
             .filter(Boolean)
             .join(" · ")}
+          {shown.length > 0 && (
+            <span className="resident-pictures">
+              {shown.map((specimen) => (
+                <Portrait key={specimen.id} specimen={specimen} label={specimen.name} size="tiny" />
+              ))}
+            </span>
+          )}
         </p>
-        {shown.length > 0 && (
-          <p className="resident-row">
-            {shown.map((specimen) => (
-              <Portrait key={specimen.id} specimen={specimen} label={specimen.name} size="tiny" />
-            ))}
-            {residents > shown.length && <span>+{residents - shown.length} more</span>}
-          </p>
-        )}
       </div>
     </div>
   );

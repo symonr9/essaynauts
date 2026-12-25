@@ -323,3 +323,30 @@ test("LIB-36 a slow reply about tags keeps a later change, and focus waits while
   await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
 });
+
+test("UI-13 a world without residents leaves no gap beside one that has some", async ({ page, server }) => {
+  await openReady(server, page);
+  await call(page, "POST", "/books", { title: "Low Tide", author: "A. Vale" });
+  await call(page, "POST", "/books", { title: "Harbor Lights", author: "A. Vale", status: "finished" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${server.url}/library`);
+  await page.getByRole("button", { name: "Relaxed cards" }).click();
+  await expect(page.locator(".resident-pictures canvas").first()).toBeVisible();
+  const cards = await page.locator(".work").evaluateAll((all) =>
+    all.map((card) => {
+      const [box, row] = [
+        card.getBoundingClientRect(),
+        card.querySelector(".resident-row")!.getBoundingClientRect(),
+      ];
+      const words = card.querySelector(".work-surface p")!.getBoundingClientRect();
+      return { top: box.top, below: box.bottom - row.bottom, between: row.top - words.bottom };
+    }),
+  );
+  expect(cards).toHaveLength(2);
+  expect(cards[0]!.top).toBe(cards[1]!.top);
+  for (const { below, between } of cards) {
+    expect(below).toBeLessThanOrEqual(16);
+    // At most one more line of words beside it.
+    expect(between).toBeLessThanOrEqual(28);
+  }
+});

@@ -25,7 +25,7 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 
 **Revised on 2026-12-25, a second time.** The maintainer found the app cluttered and approved a list of changes from a review of every page.
 
-- **Cards share one edge.** Everything on a card lines up with the same padding, bands along its side or foot included. A Library card holds the cover and its words, and the world it grew into runs along the foot. A Note or an essay opens from anywhere on its card. A Note's card names its work and up to three tags.
+- **Cards share one edge.** Everything on a card lines up with the same padding, bands along its side or foot included. A Library card holds the cover and its words, and the world it grew into runs along the foot. Its residents stand beside their count in one line, so a world without any leaves no gap. A Note or an essay opens from anywhere on its card. A Note's card names its work and up to three tags.
 - **Icon buttons come first.** A repeated or minor action is an icon with a tooltip and a full accessible name. The main action of a page keeps its words, and so does a choice that an icon cannot explain.
 - **The order of a list is a menu.** It names the order in words, and one button beside it turns the order around. This replaces the row of sort icons. The count and the Select button share the row with Search.
 - **A phone has its places along the foot.** A bar holds six places under a slim strip with the theme and Settings. A window lower than 30rem, such as one at a high zoom, keeps them above the page, where they cover nothing.
