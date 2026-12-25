@@ -25,9 +25,7 @@
     }
   }
   .import-note {
-    /* A long import has hundreds of these. The browser may skip the ones out of view. */
-    content-visibility: auto;
-    contain-intrinsic-size: auto 12rem;
+    overflow-wrap: anywhere;
     &[data-out] {
       background: none;
       & .import-words {

@@ -46,6 +46,8 @@ Let a link take the press when its picture can arrive late. Browsers drop a clic
 
 Keep the place of art that loads after its page, and end any wait for it with `afterPress`. The world in a work's header had neither. It pushed the tabs down by up to 73 pixels, and a slow Firefox then lost the press on a tab in some runs. BW-03 holds the reply to check both.
 
+Do not use `content-visibility: auto` on a list whose items hold controls. A skipped item has only a guessed height, and the import review and its sources each failed a WebKit check while they used it. That it was the cause is likely but not proven. Drawing all 371 Notes of a long import took about 50 ms more on a processor slowed four times, in Chromium. NF-08 and SRC-07 cover both lists.
+
 Load lists and records with `useResource`. It holds a reply that arrives during a press until the press ends, for at most two seconds, so nothing moves under the pointer. CHAL-01 in `note-press.spec.ts` checks this on a Note.
 
 Send changes to one record in the order they were made. Settings wait for the save before them, and W-02 in `foundation.spec.ts` checks it.
