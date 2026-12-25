@@ -364,7 +364,8 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
         if (event.target === event.currentTarget && !isFree()) event.preventDefault();
       }}
       onClose={(event) => {
-        if (event.target !== event.currentTarget) return;
+        // The event comes a moment after the closing. A dialog opened again meanwhile stays.
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
         // Chrome lets a second Escape close the question and this dialog together. What was entered stays, as with
         // the first Escape.
         if (open && !mayClose.current && holds()) {

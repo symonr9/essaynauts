@@ -117,6 +117,29 @@ test("UI-10: a click outside closes a window, and asks first when something was 
   await expect(dialog).toBeHidden();
 });
 
+test("UI-10: a window asks again when it is closed the moment its question was answered", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page);
+  await dialog.getByLabel("Title (required)").fill("The Slow Tide");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  // Both presses arrive before the browser reports that the question closed.
+  await asks(page)
+    .getByRole("button", { name: "Keep editing" })
+    .evaluate(async (keep: HTMLButtonElement) => {
+      const question = keep.closest("dialog")!;
+      const close = question.parentElement!.closest("dialog")!.querySelector("h2 ~ button")!;
+      keep.click();
+      // The question is gone, and the event that says so is still on its way.
+      for (let turn = 0; turn < 20 && question.open; turn++) await Promise.resolve();
+      (close as HTMLButtonElement).click();
+    });
+  await expect(asks(page).getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Slow Tide");
+});
+
 test("UI-10: a window without a draft asks too, and one that saves as it goes does not", async ({
   server,
   page,
