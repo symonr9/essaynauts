@@ -374,6 +374,9 @@ test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back
   await expect(dialog.getByText("Imagined by chance, apart from its details.")).toBeVisible();
   await dialog.getByLabel("Shape").selectOption({ label: "Broken" });
   await expect(dialog.getByText("Shaped by you.", { exact: false })).toBeVisible();
+  // A look that only a button changed is asked about too.
+  await page.mouse.click(4, 4);
+  await page.getByRole("button", { name: "Keep editing" }).click();
   // Nothing outside the dialog changes until the reader keeps it.
   expect(await globe.evaluate(picture)).toBe(first);
   const tried = await dialog.locator("canvas").evaluate(picture);

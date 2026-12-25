@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { Button, Dialog, Field, Message, useEntered } from "@/ui/controls";
 import { Slider } from "@/ui/slider";
 import { CLIMATES, MOTIF_KEYS, type MotifKey, motifOf, TERRAINS } from "../shared/motifs";
 import {
@@ -41,6 +41,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
   const [recipe, setRecipe] = useState(world.recipe);
   const [busy, setBusy] = useState<"book" | "any" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useEntered({ dirty: recipe !== world.recipe, busy: busy === "save" });
   const run = async (what: NonNullable<typeof busy>, work: () => Promise<void>) => {
     if (busy) return;
     setBusy(what);

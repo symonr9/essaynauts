@@ -163,6 +163,7 @@ function useSourceFormat(box: SourceBox["box"] | undefined): TextFormat {
 /** The same tools for both views. In Markdown they write the signs around the words. */
 export function EditorToolbar({ editor, source, paused, onAttach, children }: ToolbarProps) {
   const [panel, setPanel] = useState<Panel>(null);
+  const [isAttaching, setIsAttaching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const visual = useEditorState({
@@ -275,6 +276,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
       .run();
   };
   const submit = async () => {
+    if (isAttaching) return;
     if (panel?.kind === "link") {
       const href = panel.href.trim();
       if (href && !/^(https?:\/\/|mailto:|#)/i.test(href)) {
@@ -298,7 +300,8 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
       const chosen = file.current?.files?.[0];
       let src = panel.src;
       if (chosen) {
-        src = await onAttach(chosen);
+        setIsAttaching(true);
+        src = await onAttach(chosen).finally(() => setIsAttaching(false));
         if (!src) {
           setError("That image could not be attached. Choose a PNG, JPEG or WebP under 10 MB.");
           return;
@@ -394,6 +397,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
         title={panel?.kind === "image" ? "Image" : "Link"}
         open={panel !== null}
         onClose={() => setPanel(null)}
+        busy={isAttaching}
       >
         <form
           className="stack"

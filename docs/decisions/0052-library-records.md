@@ -20,6 +20,7 @@ A reader rates a book, saves a passage and highlights one sentence in it. Later 
 
 10. **Ratings go in half steps.** A reader can give 3.5 of 5 stars by clicking, dragging or using the arrow keys. The value is stored as the number itself, so whole ratings from before and from Goodreads stay as they are.
 11. **Adding a book takes everything at once.** The form covers the rating, status, dates, times read, reflection, tags, edition and cover. Only the title is required.
+12. **A reading date is as exact as the reader's memory.** A start or finish is a year, a year and month, or a day, stored as `2026`, `2026-02` or `2026-02-18`. Older dates need no change. The form has three small fields, and only the year is needed. A choice of precision was the alternative, but it adds a step before every date. The browser's own calendar needs a full day, and its month field is missing from Firefox and Safari. **Today** fills in the usual exact date. A prompt for a period counts a work when any day its date can mean falls in it. LIB-28 covers this.
 
 ## Threats and checks
 

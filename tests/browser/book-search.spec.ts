@@ -506,6 +506,38 @@ test("Asks before a result replaces a typed title, and leaves out a cover on req
   await expect(page.locator("header img")).toHaveCount(0);
 });
 
+test("LIB-29: the cover art follows the result, the reader's own picture and what is left out", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page);
+  await search(dialog, "left hand of darkness");
+  await dialog.getByRole("button", { name: /^Choose The Left Hand of Darkness/ }).click();
+  const area = dialog.getByRole("group", { name: "Cover", exact: true });
+  const art = area.locator(".cover-now");
+  await art.scrollIntoViewIfNeeded();
+  await drawn(art.locator("img"), 1);
+  await expect(art.locator(".cover")).toHaveAttribute("data-cover", "shown");
+  await area.locator('input[type="file"]').setInputFiles({
+    name: "mine.png",
+    mimeType: "image/png",
+    buffer: png(8, 12),
+  });
+  await expect(art.getByRole("img", { name: "The cover you chose" })).toBeVisible();
+  // Nothing about the other cover can be chosen while it is not in use.
+  await expect(dialog.getByRole("button", { name: "Leave out the cover" })).toHaveCount(0);
+  const choices = area.getByRole("group", { name: "Covers from Open Library" });
+  if (await choices.count()) {
+    // The newest choice wins.
+    await choices.getByRole("button").first().click();
+    await expect(art.getByRole("img", { name: "The cover you chose" })).toHaveCount(0);
+  } else await area.getByRole("button", { name: "Remove this picture" }).click();
+  await drawn(art.locator("img"), 1);
+  await dialog.getByRole("button", { name: "Leave out the cover" }).click();
+  await expect(art.locator(".cover")).toHaveAttribute("data-cover", "missing");
+});
+
 async function bookWithCover(server: TestServer, page: Page) {
   await openReady(server, page, "/library");
   const book = await addBook(server, page, "The Harbor Clock", "R. Moss");

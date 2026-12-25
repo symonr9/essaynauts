@@ -11,7 +11,7 @@ import { draftsUnder, forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { iconFor } from "@/app/shell/destinations";
-import { Button, Dialog, Message, Notice, Tabs } from "@/ui/controls";
+import { Button, Dialog, Message, Notice, Tabs, useEntered } from "@/ui/controls";
 import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
@@ -112,14 +112,18 @@ function StartForm({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState("");
   const [mini, setMini] = useState(false);
   const [outline, setOutline] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEntered({ busy });
   const start = async () => {
+    setBusy(true);
     setError(null);
     try {
       const essay = await create<Essay>("/essays", { type: type || null, mini, outline: outline || null });
       router.push(`/essays/${essay.id}`);
     } catch (reason) {
       setError(messageOf(reason));
+      setBusy(false);
     }
   };
   return (
@@ -155,10 +159,12 @@ function StartForm({ onClose }: { onClose: () => void }) {
       </label>
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
-        <Button kind="primary" onClick={() => void start()}>
+        <Button kind="primary" busy={busy} onClick={() => void start()}>
           Start writing
         </Button>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button busy={busy} onClick={onClose}>
+          Cancel
+        </Button>
       </div>
     </>
   );
@@ -396,6 +402,7 @@ interface DeleteProps {
 
 function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
   const [keep, setKeep] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const creatures = (essays ?? []).filter((essay) => essay.unlocked);
   const undecided = creatures.some((essay) => keep[essay.id] === undefined);
@@ -405,6 +412,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
     onClose();
   };
   const remove = async () => {
+    setBusy(true);
     setError(null);
     try {
       const items = essays!.map(({ id }) => ({ id, keepCreature: keep[id] ?? false }));
@@ -418,10 +426,12 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
       await onDone(items.length, pendingImages);
     } catch (reason) {
       setError(messageOf(reason));
+    } finally {
+      setBusy(false);
     }
   };
   return (
-    <Dialog title="Delete forever" open={essays !== null} onClose={close}>
+    <Dialog title="Delete forever" open={essays !== null} onClose={close} busy={busy}>
       <p>
         This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
         uses. Its links and tags go too. Linked Notes and subjects stay, and your reflections stay without the
@@ -457,9 +467,12 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
       {undecided && <p className="small quiet">Choose what happens to each Fauna first.</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
-        <Button onClick={close}>Cancel</Button>
+        <Button busy={busy} onClick={close}>
+          Cancel
+        </Button>
         <Button
           kind="danger"
+          busy={busy}
           aria-disabled={undecided}
           onClick={() => {
             if (!undecided) void remove();

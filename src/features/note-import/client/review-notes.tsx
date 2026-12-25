@@ -6,7 +6,7 @@ import { TagChips } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { messageOf } from "@/ui/api";
-import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { Button, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
 import { type MenuItem } from "@/ui/menu";
 import { rescueFocus } from "@/ui/rescue-focus";
 import {
@@ -550,8 +550,10 @@ interface EditProps {
 }
 
 function EditNote({ note, works, onSave }: EditProps) {
-  const [value, setValue] = useState({ ...note, text: wordsOf(note), tags: tagsOf(note) });
+  const [first] = useState({ ...note, text: wordsOf(note), tags: tagsOf(note) });
+  const [value, setValue] = useState(first);
   const [tag, setTag] = useState("");
+  useEntered({ dirty: tag !== "" || JSON.stringify(value) !== JSON.stringify(first) });
   const set = (change: Partial<ImportNote>) => setValue((now) => ({ ...now, ...change }));
   const isQuote = value.kind === "quote";
   return (

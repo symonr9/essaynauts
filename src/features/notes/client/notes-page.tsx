@@ -232,11 +232,13 @@ function AllQuotes() {
 
 function TrashedNotes() {
   const [removing, setRemoving] = useState<NoteSummary[] | null>(null);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const reloadList = useRef<() => Promise<void>>(async () => {});
   const run = async (work: () => Promise<unknown>, done: string, position: number) => {
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
@@ -247,6 +249,8 @@ function TrashedNotes() {
       focusRow(list.current, position);
     } catch (reason) {
       setError(messageOf(reason));
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -313,7 +317,12 @@ function TrashedNotes() {
                 </li>
               ))}
             </ul>
-            <Dialog title="Delete forever" open={removing !== null} onClose={() => setRemoving(null)}>
+            <Dialog
+              title="Delete forever"
+              open={removing !== null}
+              onClose={() => setRemoving(null)}
+              busy={busy}
+            >
               <p>
                 This cannot be undone. Essaynauts removes{" "}
                 {removing?.length === 1 ? "this Note" : `these ${removing?.length} Notes`} with its
@@ -328,9 +337,12 @@ function TrashedNotes() {
                 {(removing?.length ?? 0) > 10 && <li>and {removing!.length - 10} more</li>}
               </ul>
               <div className="row">
-                <Button onClick={() => setRemoving(null)}>Cancel</Button>
+                <Button busy={busy} onClick={() => setRemoving(null)}>
+                  Cancel
+                </Button>
                 <Button
                   kind="danger"
+                  busy={busy}
                   onClick={() => {
                     reloadList.current = reload;
                     const ids = removing!.map((note) => note.id);

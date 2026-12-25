@@ -84,8 +84,10 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
   await expect(dialog.getByLabel("Date published")).toHaveValue("2025-03-04");
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
 
-  // The picture comes back with the words of a form that was closed.
-  await dialog.getByRole("button", { name: "Close" }).click();
+  // The picture comes back with the words of a form on a page that was left, as the browser's Back does.
+  await page.locator('nav a[href="/notes"]').first().dispatchEvent("click");
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.locator('nav a[href="/library"]').first().click();
   await page.getByRole("button", { name: "Add to library" }).click();
   await expect(dialog.getByLabel("Writer")).toHaveValue("A. Vale");
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();

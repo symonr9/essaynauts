@@ -67,27 +67,24 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         help="home"
         headingRef={headingRef}
         actions={
-          <>
-            <Link className="button" href="/essays?tab=prompt">
-              <Icon name="prompt" />
-              New prompt
-            </Link>
-            <Link className="button" href="/notes/import">
-              <Icon name="paste" />
-              Import notes
-            </Link>
-            <ActionMenu
-              label="New: essay, library entry or Note"
-              kind="primary"
-              icon="plus"
-              text="New"
-              items={[
-                { label: "Essay", icon: "essay", onSelect: () => router.push("/essays/new") },
-                { label: "Library entry", icon: "library", onSelect: () => setAdding(true) },
-                { label: "Note", icon: "quote", onSelect: () => router.push("/notes/new") },
-              ]}
-            />
-          </>
+          <ActionMenu
+            label="New: essay, library entry, Note, prompt or import"
+            kind="primary"
+            icon="plus"
+            text="New"
+            items={[
+              { label: "Essay", icon: "essay", onSelect: () => router.push("/essays/new") },
+              { label: "Library entry", icon: "library", onSelect: () => setAdding(true) },
+              { label: "Note", icon: "quote", onSelect: () => router.push("/notes/new") },
+              {
+                label: "New prompt",
+                icon: "prompt",
+                onSelect: () => router.push("/essays?tab=prompt"),
+                divided: true,
+              },
+              { label: "Import notes", icon: "paste", onSelect: () => router.push("/notes/import") },
+            ]}
+          />
         }
       />
       <BackupNotice />

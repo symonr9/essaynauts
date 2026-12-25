@@ -33,6 +33,14 @@ export type Sort = (typeof SORTS)[number]["value"];
 /** A day as the reader wrote it. It never moves with the time zone. */
 export const calendarDate = z.string().refine(isCalendarDate, "Use a real date, such as 2026-02-18.");
 
+/** When something was read, as exactly as the reader knows: a year, a month or a day. */
+export const readingDate = z
+  .string()
+  .refine(
+    (value) => /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value) || isCalendarDate(value),
+    "Use a year, a month or a day, such as 2026, 2026-02 or 2026-02-18.",
+  );
+
 const optional = (max: number) =>
   z
     .string()
@@ -112,8 +120,8 @@ const bookFields = z.strictObject({
   seriesPlace: seriesPlace.default(null),
   firstYear: firstYear.default(null),
   rating: rating.default(null),
-  startedOn: calendarDate.nullable().default(null),
-  finishedOn: calendarDate.nullable().default(null),
+  startedOn: readingDate.nullable().default(null),
+  finishedOn: readingDate.nullable().default(null),
   /** 0 when the reader did not say. A finished book then counts as read once. */
   readCount: readCount.default(0),
   reflection: optional(50_000).default(null),
@@ -146,8 +154,8 @@ export const bookChange = z.strictObject({
   author: author.optional(),
   status: status.optional(),
   rating: rating.optional(),
-  startedOn: calendarDate.nullable().optional(),
-  finishedOn: calendarDate.nullable().optional(),
+  startedOn: readingDate.nullable().optional(),
+  finishedOn: readingDate.nullable().optional(),
   readCount: readCount.optional(),
   genre: optional(200).optional(),
   series: optional(200).optional(),

@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Confirm, Dialog, Field, Message, Notice } from "@/ui/controls";
+import { Button, ChoiceGroup, Confirm, Dialog, Field, Message, Notice, useEntered } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -669,6 +669,7 @@ const scopeOf = ({ kind, id }: Picked, place: string): Record<string, string> =>
 function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem) => void }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  useEntered({ dirty: false });
   const places = PLACES[from.kind];
   const [place, setPlace] = useState(places[0]!.value);
   const chosen = places.find((option) => option.value === place);

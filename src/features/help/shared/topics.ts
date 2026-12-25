@@ -21,7 +21,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Home shows where you left off: the essay to continue, what your library holds, your newest worlds and Fauna, and what you started each week.",
-          "Choose New to add an essay, a library entry or a Note, or New prompt for a question to start from. New here? Try the guided example, or take the tour again.",
+          "Choose New to add an essay, a library entry or a Note, to get a question to start from, or to import notes. New here? Try the guided example, or take the tour again.",
         ],
       },
     ],
@@ -55,8 +55,8 @@ export const HELP_TOPICS = {
           "Choose Add to library, then what you are adding, and search for it. Choose a result to fill in its details, then change anything before you add it. You can turn search off in Settings.",
           "To add an article or a talk, paste its link and choose Get details. The title, name and picture come from its page. Some sites do not share them, and then you can type them. A button on its page takes you back to it.",
           "A talk is a podcast, sermon, lecture, interview or video. Add a podcast once, and name the episode in each Note.",
-          "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page.",
-          "Set how far you are as you go, and rate it in half stars. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
+          "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page. Settings has the choice of search engine.",
+          "Set how far you are as you go, and rate it in half stars. For when you started or finished, a year is enough. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
         ],
         example:
           "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",

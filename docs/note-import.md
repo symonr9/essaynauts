@@ -1,6 +1,6 @@
 # Import notes
 
-Paste notes from another app, check what they became and add them. **Import notes** is on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons.
+Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons.
 
 ## What happens
 

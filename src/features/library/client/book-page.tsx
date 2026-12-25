@@ -14,7 +14,7 @@ import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { Button, Dialog, Field, Message, Notice, Tabs, useEntered } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { ActionMenu } from "@/ui/menu";
 import { Loaded } from "@/ui/loaded";
@@ -37,6 +37,7 @@ import {
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
+import { shownDate } from "./reading-date";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
@@ -115,7 +116,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             <p className="row small">
               <span className="badge">{statusLabel(book.status, book.medium)}</span>
               <Stars rating={book.rating} />
-              {book.finishedOn && <span>{`${words.status.finished} ${book.finishedOn}`}</span>}
+              {book.finishedOn && <span>{`${words.status.finished} ${shownDate(book.finishedOn)}`}</span>}
             </p>
           </div>
           <div className="book-actions-row">
@@ -693,6 +694,7 @@ function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: Ed
   const draft = useDraft<EditionValues>(draftKey, saved);
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -741,6 +743,7 @@ function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: Ed
           Save {wordsFor(medium).version}
         </Button>
         <Button
+          busy={busy}
           onClick={() => {
             draft.clear();
             onClose();

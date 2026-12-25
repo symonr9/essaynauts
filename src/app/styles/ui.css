@@ -659,8 +659,28 @@
     }
   }
   /* Two dates side by side. Only a phone too narrow for both puts one under the other. */
+  .reading-date {
+    & legend {
+      font-weight: 600;
+    }
+    & label {
+      color: var(--quiet);
+      font-size: var(--text-small);
+      font-weight: 400;
+    }
+    & .field {
+      inline-size: 4.75rem;
+    }
+  }
+  /* A row of its own. Fields in an ordinary row are at least twice as wide. */
+  .reading-date-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    align-items: end;
+  }
   .reading-days {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   }
   @media (forced-colors: active) {
     .card-choice-option:has(:checked),

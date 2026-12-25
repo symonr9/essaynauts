@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog } from "@/ui/controls";
+import { Button, Dialog, useEntered } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";
@@ -52,6 +52,8 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
   const [picked, setPicked] = useState(props.picked);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const ids = (books: PickedBook[]) => books.map(({ id }) => id).join();
+  useEntered({ dirty: ids(picked) !== ids(props.picked) });
   const isPicked = (id: string) => picked.some((book) => book.id === id);
   return (
     <>

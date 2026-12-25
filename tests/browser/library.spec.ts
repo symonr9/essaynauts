@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { changeSettings, expect, openReady, test } from "./support/app";
+import { changeSettings, expect, openReady, setDate, test } from "./support/app";
 
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -44,7 +44,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
     .getByRole("group", { name: "Reading status", exact: true })
     .getByRole("radio", { name: "Finished", exact: true })
     .check();
-  await page.getByLabel("Finished on").fill("2026-02-18");
+  await setDate(page, "Finished on", "2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/new Flora grew/)).toBeVisible();
@@ -70,7 +70,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await search.fill("vale");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
-  await expect(page.getByText("Finished 2026-02-18")).toBeVisible();
+  await expect(page.getByText("Finished Feb 18, 2026")).toBeVisible();
   await expect(page.getByRole("img", { name: "Rated 3.5 of 5" })).toBeVisible();
   await expect(page.getByText("The rope stays with me.")).toBeVisible();
   expect(external).toEqual([]);
@@ -330,7 +330,10 @@ test("LIB-02: finding a Quote's book does not save the Note, and Cancel asks bef
   await expect(page.getByText("0 Notes", { exact: true })).toBeVisible();
 });
 
-test("Words typed while a save runs stay, and a closed dialog keeps its text", async ({ server, page }) => {
+test("Words typed while a save runs stay, and a dialog asks before it lets go of its text", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/library");
   await page.getByRole("button", { name: "Add to library" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
@@ -338,7 +341,7 @@ test("Words typed while a save runs stay, and a closed dialog keeps its text", a
   await expect(dialog.getByLabel("Search Open Library")).toBeFocused();
   await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Add to library" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
 
@@ -590,10 +593,10 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
     .getByRole("group", { name: "Reading status", exact: true })
     .getByRole("radio", { name: "Finished", exact: true })
     .check();
-  await dialog.getByLabel("Started on").fill("2026-01-02");
-  await dialog.getByLabel("Finished on").fill("2026-02-18");
+  await setDate(dialog, "Started on", "2026-01-02");
+  await setDate(dialog, "Finished on", "2026-02-18");
   await dialog.getByLabel("Your reflection").fill("Slow, then all at once.");
-  await dialog.getByLabel("Cover picture").setInputFiles({
+  await dialog.locator('input[type="file"]').setInputFiles({
     name: "cover.png",
     mimeType: "image/png",
     buffer: Buffer.from(
@@ -609,8 +612,15 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   await expect(notes.getByRole("link", { name: "Save a Quote" })).toBeVisible();
   await expect(notes.getByRole("link", { name: "Add a Note" })).toBeVisible();
   await page.getByRole("tab", { name: "Your reading" }).click();
-  await expect(page.getByLabel("Started on")).toHaveValue("2026-01-02");
-  await expect(page.getByLabel("Finished on")).toHaveValue("2026-02-18");
+  for (const [name, month, day] of [
+    ["Started on", "01", "02"],
+    ["Finished on", "02", "18"],
+  ] as const) {
+    const date = page.getByRole("group", { name, exact: true });
+    await expect(date.getByLabel("Year")).toHaveValue("2026");
+    await expect(date.getByLabel("Month")).toHaveValue(month);
+    await expect(date.getByLabel("Day")).toHaveValue(day);
+  }
   await expect(page.getByLabel("Times read")).toHaveValue("1");
   await expect(page.getByLabel("Your reflection")).toHaveValue("Slow, then all at once.");
 });

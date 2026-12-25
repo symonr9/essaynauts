@@ -6,6 +6,7 @@ import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Confirm } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import type { CoverSubject } from "../shared/cover-search";
+import { COVER_TYPE_ERROR, isCoverType } from "../shared/cover-types";
 import { hasPage, type Medium } from "../shared/media";
 import { WorkCovers } from "./cover-choices";
 import { CoverTools, pictureIn } from "./cover-tools";
@@ -179,7 +180,6 @@ const missed = new Set<string>();
 export const noteCoverMissed = (bookId: string) => void missed.add(bookId);
 export const takeCoverMissed = (bookId: string) => missed.delete(bookId);
 
-const TYPES = ["image/png", "image/jpeg", "image/webp"];
 const LONGEST_SIDE = 1200;
 
 /**
@@ -199,10 +199,6 @@ async function shrink(file: Blob): Promise<Blob> {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("empty"))), type, 0.9),
   );
 }
-
-export const COVER_TYPES = TYPES.join();
-export const isCoverType = (file: Blob) => TYPES.includes(file.type);
-export const COVER_TYPE_ERROR = "Choose a PNG, JPEG or WebP picture.";
 
 /** Store a book's cover. The server reports an unreadable picture, so one that cannot be redrawn is sent as it is. */
 export async function saveCover(bookId: string, file: Blob, fromPage = false): Promise<{ cover: string }> {
@@ -226,8 +222,7 @@ interface CoverFieldProps {
 export function CoverField({ bookId, subject, work, cover, onChange }: CoverFieldProps) {
   const id = useId();
   const { settings } = useSettings();
-  const input = useRef<HTMLInputElement>(null);
-  const actions = useRef<HTMLDivElement>(null);
+  const upload = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
@@ -253,7 +248,7 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
     setDone("");
     setError(text);
   };
-  const upload = (file: Blob) => {
+  const keep = (file: Blob) => {
     if (busy) return;
     if (!isCoverType(file)) return refuse(COVER_TYPE_ERROR);
     void run(() => saveCover(bookId, file), "Cover saved.");
@@ -263,13 +258,13 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
     if (removing) return;
     event.preventDefault();
     const file = pictureIn(event.clipboardData);
-    if (file) upload(file);
+    if (file) keep(file);
     else refuse("The clipboard has no picture. Copy a PNG, JPEG or WebP picture and paste again.");
   };
   const drop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     const file = pictureIn(event.dataTransfer);
-    if (file) upload(file);
+    if (file) keep(file);
     else refuse("That was not a picture. Drop a PNG, JPEG or WebP file, or copy the picture and paste it.");
   };
   return (
@@ -310,31 +305,14 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
             onProblem={refuse}
           />
         )}
-        <CoverTools subject={subject} busy={busy} onPicture={upload} onProblem={refuse} />
-        <input
-          ref={input}
-          id={`${id}-file`}
-          className="visually-hidden"
-          type="file"
-          accept={COVER_TYPES}
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (file) upload(file);
-          }}
-        />
-        <div className="row" ref={actions}>
-          <Button icon="upload" busy={busy} onClick={() => input.current?.click()}>
-            Upload cover
-          </Button>
-          {cover && (
+        <CoverTools subject={subject} busy={busy} uploadRef={upload} onPicture={keep} onProblem={refuse} />
+        {cover && (
+          <div>
             <Button kind="danger" aria-disabled={busy} onClick={() => !busy && setRemoving(true)}>
               Remove cover
             </Button>
-          )}
-        </div>
+          </div>
+        )}
         {error && (
           <p className="field-error" role="alert">
             {error}
@@ -355,7 +333,7 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
           void run(
             () => api("DELETE", `/books/${bookId}/cover`),
             "Cover removed.",
-            () => requestAnimationFrame(() => actions.current?.querySelector("button")?.focus()),
+            () => requestAnimationFrame(() => upload.current?.focus()),
           )
         }
       >

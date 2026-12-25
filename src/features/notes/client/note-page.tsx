@@ -17,7 +17,7 @@ import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
+import { Button, Dialog, Field, Message, Notice, useEntered } from "@/ui/controls";
 import { Fold } from "@/ui/fold";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -111,6 +111,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const [editing, setEditing] = useState(false);
   const [isAdding, setAdding] = useState(false);
   const [trashing, setTrashing] = useState(false);
+  const [isMoving, setMoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -326,7 +327,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           </Fold>
         </>
       )}
-      <Dialog title="Move to Trash" open={trashing} onClose={() => setTrashing(false)}>
+      <Dialog title="Move to Trash" open={trashing} onClose={() => setTrashing(false)} busy={isMoving}>
         <p>You can restore this Note from Trash. Its tags, highlights and links stay with it.</p>
         {note.essays.length > 0 && (
           <p>
@@ -338,16 +339,21 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         <div className="row">
           <Button
             kind="primary"
-            onClick={() =>
+            busy={isMoving}
+            onClick={() => {
+              setMoving(true);
               void move("trash", "").then((ok) => {
+                setMoving(false);
                 setTrashing(false);
                 if (ok) router.push("/notes");
-              })
-            }
+              });
+            }}
           >
             Move to Trash
           </Button>
-          <Button onClick={() => setTrashing(false)}>Cancel</Button>
+          <Button busy={isMoving} onClick={() => setTrashing(false)}>
+            Cancel
+          </Button>
         </div>
       </Dialog>
     </>
@@ -486,6 +492,7 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
         title={selecting === "new" ? "Highlight words" : "Choose the new place"}
         open={selecting !== null}
         onClose={() => setSelecting(null)}
+        busy={busy}
         wide
       >
         <form
@@ -495,6 +502,7 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
             void confirm();
           }}
         >
+          {selecting === "new" && <HighlightDraft dirty={draft.dirty} discard={draft.clear} />}
           {selecting !== null && selecting !== "new" && (
             <p>
               It was: <q>{selecting.text}</q>
@@ -540,6 +548,12 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
       </Dialog>
     </section>
   );
+}
+
+/** Tells the dialog around it about the comment on a new highlight. */
+function HighlightDraft(props: { dirty: boolean; discard: () => void }) {
+  useEntered(props);
+  return null;
 }
 
 function HighlightComment(props: { item: Highlight; readOnly: boolean; run: HighlightsProps["run"] }) {

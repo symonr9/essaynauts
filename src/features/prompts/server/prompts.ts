@@ -32,9 +32,12 @@ const listed = { id: book.id, title: book.title, author: book.author, medium: bo
 
 /**
  * A book belongs to a period by the day it was finished, or by the day it was started if it has no finish date. Both
- * ends of the period count.
+ * ends of the period count. A year or a month alone counts when any of its days could.
  */
 const readOn = sql<string | null>`coalesce(${book.finishedOn}, ${book.startedOn})`;
+
+/** The last day that a date can mean. It starts as text, so 2026 comes before every day in 2026. */
+const readBy = sql<string | null>`${readOn} || substr('-12-31', length(${readOn}) - 3)`;
 
 const hasQuote = (app: App) => sql`exists (select 1 from ${note} as saved where saved.book_id = ${book.id}
   and saved.owner_id = ${app.ownerId}
@@ -45,7 +48,7 @@ function inSelection(app: App, { bookless, books, period }: Selection) {
   if (bookless) return sql`false`;
   const visible = and(eq(book.ownerId, app.ownerId), isNull(book.hiddenAt));
   if (books.length) return and(visible, inArray(book.id, books));
-  if (period) return and(visible, gte(readOn, period.from), lte(readOn, period.to));
+  if (period) return and(visible, gte(readBy, period.from), lte(readOn, period.to));
   // Readers save words from books they never marked as begun.
   return and(visible, or(ne(book.status, "unread"), hasQuote(app)));
 }

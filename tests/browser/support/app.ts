@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test as base } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page, test as base } from "@playwright/test";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -191,4 +191,13 @@ export async function openReady(server: TestServer, page: Page, next = "/") {
   await server.open(page);
   await changeSettings(server, page, { welcomed: true });
   await page.goto(server.url + next);
+}
+
+/** Enter a reading date, such as 2026, 2026-02 or 2026-02-18. */
+export async function setDate(on: Page | Locator, name: string, date: string) {
+  const [year, month = "", day = ""] = date.split("-");
+  const group = on.getByRole("group", { name, exact: true });
+  await group.getByLabel("Year").fill(year!);
+  await group.getByLabel("Month").selectOption(month);
+  if (month) await group.getByLabel("Day").selectOption(day);
 }

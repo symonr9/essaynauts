@@ -30,6 +30,8 @@ Make sure a reader can build a private library, keep exact quotations, and refre
 | LIB-25 | Start a test, development and demo profile with the test stand-in address set. Set a contact email, then clear it. | Only a test profile uses the stand-in. The contact address goes only to Open Library, only when set. Audit rows record the change, never the address or the search. | Jest |
 | LIB-26 | Pick a result with a description full of links and markup, noisy subjects and a merged record. Repeat with half the details failing and with a work no result named. | The description, genre, up to eight tags, series and edition fill in as plain text. A missing half says so and can be tried again. Unlisted works are refused before any request leaves. | Jest with stand-in replies, Playwright |
 | LIB-27 | Type some fields, pick a result, change one filled field, then pick another result. | Typed and changed fields stay. Everything else follows the second result, with nothing left from the first. | Jest and Playwright |
+| LIB-28 | Give a start and a finish as a year, a year and month, and a full day. Leave out the year. Change the year of 29 February. | Each date is kept and shown only as exactly as it was given. A month asks for its year. A day that does not exist is dropped, and the month stays. A prompt for a period counts a work whose rough date may fall in it. | Jest and Playwright |
+| LIB-29 | Pick a result with a cover, then bring a picture, choose another cover, remove the picture and leave the cover out. | The cover art always shows the picture that will be saved. The newest choice wins. No file box says that no file was chosen. | Playwright |
 
 ## Goodreads CSV preview and refresh
 

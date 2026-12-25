@@ -82,7 +82,7 @@ export const book = sqliteTable(
       .default("unread"),
     /** From 0.5 to 5 in half steps. SQLite keeps 3.5 exactly in an integer column, so older libraries need no change. */
     rating: integer("rating"),
-    /** Calendar dates as the reader wrote them, with no time zone. */
+    /** As exactly as the reader knows, with no time zone: 2026, 2026-02 or 2026-02-18. */
     startedOn: text("started_on"),
     finishedOn: text("finished_on"),
     readCount: integer("read_count").notNull().default(0),

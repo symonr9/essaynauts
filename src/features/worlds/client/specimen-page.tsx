@@ -6,7 +6,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, Field, Message } from "@/ui/controls";
+import { Button, Field, Message, useEntered } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
@@ -198,6 +198,7 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
   const draft = useDraft(`journal:${specimen.id}`, { nickname, observation });
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
   const [done, setDone] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const set = (change: Partial<typeof draft.value>) => {

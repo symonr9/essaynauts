@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, openReady, serve, test as base } from "./support/app";
+import { expect, openReady, serve, test as base, setDate } from "./support/app";
 import { png } from "./support/images";
 
 const SHOW = {
@@ -119,13 +119,13 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
     .getByRole("group", { name: "Status", exact: true })
     .getByRole("radio", { name: "Watched", exact: true })
     .check();
-  await dialog.getByLabel("Finished on").fill("2026-01-02");
+  await setDate(dialog, "Finished on", "2026-01-02");
   await dialog.getByRole("button", { name: "Add movie", exact: true }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Harbor Light" })).toBeVisible();
   await expect(page.locator("header img")).toHaveCount(1);
   await expect(page.getByText("Movie · A. Vale · 1997")).toBeVisible();
-  await expect(page.getByText("Watched 2026-01-02")).toBeVisible();
+  await expect(page.getByText("Watched Jan 2, 2026")).toBeVisible();
   await page.getByRole("tab", { name: "Movie details" }).click();
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("109");
   await page.getByRole("tab", { name: "World" }).click();

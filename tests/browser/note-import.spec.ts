@@ -66,7 +66,8 @@ const PASTED = "> A lamp is a small promise.\n>\n> It asks for oil.\n\nI like th
 
 test("NF-06 paste, change, add and undo without a model", async ({ server, page }) => {
   await openReady(server, page);
-  await page.getByRole("main").getByRole("link", { name: "Import notes" }).click();
+  await page.getByRole("main").getByRole("button", { name: /^New/ }).click();
+  await page.getByRole("menuitem", { name: "Import notes" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Import notes");
   // The question mark explains the page, and that a model is a choice.
   await page.getByRole("button", { name: "About Import notes" }).click();

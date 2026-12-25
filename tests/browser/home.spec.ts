@@ -23,8 +23,17 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   await openReady(server, page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make something of what you read.");
   const header = page.locator(".page-header");
-  await expect(header.getByRole("link", { name: "New prompt" })).toBeVisible();
-  await expect(header.getByRole("button", { name: /^New/ })).toBeVisible();
+  // One button holds everything that can be begun.
+  await header.getByRole("button", { name: /^New/ }).click();
+  await expect(page.getByRole("menuitem")).toHaveText([
+    "Essay",
+    "Library entry",
+    "Note",
+    "New prompt",
+    "Import notes",
+  ]);
+  await expect(header.getByRole("link", { name: /New prompt|Import notes/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Add your first work" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start an essay" })).toBeVisible();
   await expect(page.locator("main").getByText(/^0$/)).toHaveCount(0);
@@ -86,7 +95,7 @@ test("UI-05: New leads to each form, and the first row is the essay beside four 
   await openReady(server, page);
   const pick = async (name: string) => {
     await page.getByRole("button", { name: /^New/ }).click();
-    await page.getByRole("menuitem", { name }).click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
   };
   await pick("Library entry");
   const dialog = page.getByRole("dialog", { name: "Add to library" });

@@ -26,6 +26,10 @@ No. The words come from a WordNet file on your device, and a lookup is never rec
 
 It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page groups what it found by whose words they are, with no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. The writing sidebar uses the same search and groups, without **Summarize**. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the groups.
 
+## How does a window keep words when Escape is pressed twice?
+
+A dialog can refuse to close, but Chrome lets a page refuse only so often. After that, a second Escape can close the question and the form under it together, with no chance to refuse. The shared `Dialog` in `src/ui/controls.tsx` checks again once it has closed. If something is unsaved, it opens again as it was. Its form is removed only after a closing that was allowed. UI-10 in `tests/browser/forms.spec.ts` presses Escape six times in Chromium. [Decision 0058](../decisions/0058-focused-layout.md) says when a window asks.
+
 ## Why is averaging better than the model's own advice here?
 
 The authors of bge-small suggest reading only its first output, with a prefix for queries. On our [22 paraphrased queries](../decisions/0065-library-search.md#evidence), averaging all outputs without a prefix found a right answer in the first five for 64% and the suggested way for 61%. Without the prefix, the first output alone reached 54%. The set is small and synthetic. Compare again before changing the model.
