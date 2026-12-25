@@ -159,6 +159,44 @@
       align-self: end;
     }
   }
+  /* A wide cover reaches the card's edges, and the words take the full width under it. */
+  .world-cards > .work[data-banner] {
+    grid-template-rows: auto auto 1fr;
+    & > .book-art {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) var(--gap-1);
+    }
+    & > .book-art > .cover {
+      inline-size: 100%;
+      block-size: auto;
+      border-radius: calc(var(--round-card) - 1px) calc(var(--round-card) - 1px) 0 0;
+      &::after {
+        border-width: 0 0 1px;
+      }
+    }
+    /* What it is and how far along share a line where they fit. */
+    & > .work-words {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--gap-1) var(--gap-2);
+      & > h2 {
+        flex: 1 0 100%;
+        padding-inline-end: 0;
+      }
+    }
+    & .work-surface > p:not(.resident-row) {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+  }
+  .work[data-banner] > :is(.card-menu.button, .pick-item) {
+    border-radius: var(--round-control);
+    background: var(--raised);
+  }
   /* A band to the card's edges. Its words start where the words above it do. */
   .work-world {
     grid-column: 1 / -1;
@@ -191,6 +229,20 @@
       line-clamp: 3;
     }
   }
+  /* Beside a wide cover the others are nearly as tall, and what is left over stands evenly around their world. */
+  @media (min-width: 45rem) {
+    .world-cards:has(> [data-banner]) > .work:not([data-banner]) {
+      & > .book-art > .cover {
+        block-size: 8rem;
+      }
+      & > .work-world {
+        align-items: center;
+      }
+      & .work-surface {
+        align-self: center;
+      }
+    }
+  }
   .resident-row {
     display: flex;
     align-items: center;
@@ -210,14 +262,28 @@
   .world-grid > .work {
     /* A status and five stars share a line, so neighbors match. */
     --star-size: 0.8rem;
-    grid-template-rows: auto auto 1fr;
+    /* The pictures of a row take one height, so its titles line up. */
+    grid-row: span 3;
+    grid-template-rows: subgrid;
     & > .book-art {
+      align-content: center;
       justify-content: space-evenly;
       margin: calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)) var(--gap-2);
       padding: var(--card-pad);
       border-block-end: 1px solid var(--line);
       border-radius: calc(var(--round-card) - 1px) calc(var(--round-card) - 1px) 0 0;
       background: var(--surface);
+    }
+    &[data-banner] > .book-art {
+      align-content: start;
+      padding: 0 0 var(--card-pad);
+      & > .cover {
+        inline-size: 100%;
+        border-radius: inherit;
+        &::after {
+          border-width: 0 0 1px;
+        }
+      }
     }
     & h2 {
       padding-inline-end: 0;

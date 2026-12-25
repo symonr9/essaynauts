@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { changeSettings, expect, openMore, openReady, setDate, test } from "./support/app";
+import { changeSettings, expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -615,6 +615,7 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
       "base64",
     ),
   });
+  await leaveCrop(page);
   await dialog.getByRole("button", { name: "Add book", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Lamp" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Rated 3.5 of 5" })).toBeVisible();

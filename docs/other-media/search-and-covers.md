@@ -122,6 +122,7 @@ In the search, open a picture and choose Copy image. Then come back and choose P
 - Show up to 12 covers, then **Show more**. Load small versions first, as they come into view.
 - The server fetches, checks and cleans every offered picture. The page never loads one from another site.
 - Only a picture the server offered can be saved by its number. There is no box for an image address, because fetching any address a reader types would let them reach the server's own network.
+- A picture the reader brings opens a popup to crop it, tall or wide. **Crop** opens it for any other cover. [Decision 0074](../decisions/0074-cover-shapes.md) has the shapes.
 - A failed or slow source never stops the reader from saving the work.
 - A reader can use the work's planet in place of a cover.
 - Choosing a cover on the details page saves it and replaces the old one. Closing the picker changes nothing.

@@ -67,13 +67,14 @@ function readingNow(app: App): HomeSummary["reading"] {
   });
   return {
     total,
-    books: books.map(({ id, title, author, medium, form, cover }) => ({
+    books: books.map(({ id, title, author, medium, form, cover, coverCrop }) => ({
       id,
       title,
       author,
       medium,
       form,
       cover,
+      coverCrop,
     })),
   };
 }

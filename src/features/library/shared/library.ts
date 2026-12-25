@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isKeyFor, lookupKey } from "@/features/lookup/shared/lookup";
 import { cleanAddress, MAX_ADDRESS } from "./address";
+import type { CoverCrop } from "./cover-crop";
 import {
   checkFacts,
   factsInput,
@@ -197,6 +198,7 @@ export interface BookSummary {
   finishedOn: string | null;
   /** Names the stored cover. It changes whenever the picture does. */
   cover: string | null;
+  coverCrop: CoverCrop | null;
 }
 
 export interface BookPage {

@@ -215,7 +215,14 @@ export async function sortBy(page: Page, name: string) {
   await expect(sortMenu(page)).toHaveAccessibleName(`Sort: ${name}`);
 }
 
-/** Show the fields that adding a work keeps out of the way. */
+/** Show the fields under More details, however the form was left. */
 export const openMore = (form: Locator) =>
   // Focus stays where the form put it.
   form.locator("details.add-more").evaluate((more) => void ((more as HTMLDetailsElement).open = true));
+
+/** A picture the reader brings opens the crop popup. Leave it as it came. */
+export async function leaveCrop(page: Page) {
+  const popup = page.getByRole("dialog", { name: "Crop the cover" });
+  await popup.getByRole("button", { name: "Skip cropping" }).click();
+  await expect(popup).toBeHidden();
+}

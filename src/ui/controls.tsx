@@ -121,6 +121,8 @@ interface CardChoiceProps<Value extends string> {
   disabled?: boolean;
   /** Keep the legend for screen readers only, when the page already says what is being chosen. */
   quietLegend?: boolean;
+  /** A dialog starts at the chosen one. */
+  first?: boolean;
 }
 
 /** One row of small cards, each with an icon and a name. They are radio buttons underneath. */
@@ -137,6 +139,7 @@ export function CardChoice<Value extends string>(props: CardChoiceProps<Value>) 
               name={props.name}
               value={option.value}
               checked={option.value === props.value}
+              data-autofocus={(props.first && option.value === props.value) || undefined}
               onChange={() => props.onChange(option.value)}
             />
             <Icon name={option.icon} />
@@ -407,11 +410,11 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
 }
 
 /** Cancel for a form in a dialog. Like Escape, it asks first when the reader entered something. */
-export function CancelButton({ busy }: { busy?: boolean }) {
+export function CancelButton({ busy, label = "Cancel" }: { busy?: boolean; label?: string }) {
   const leave = useContext(Leave);
   return (
     <Button busy={busy} onClick={leave}>
-      Cancel
+      {label}
     </Button>
   );
 }

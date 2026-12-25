@@ -31,13 +31,15 @@ import {
   typedOver,
 } from "../shared/fill";
 import type { Book } from "../shared/library";
+import type { CoverCrop } from "../shared/cover-crop";
 import { factsFrom, hasPage, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { cleanAddress } from "../shared/address";
 import { ArticleLink } from "./article-link";
 import type { PickedBook } from "./book-picker";
 import { BookSearch } from "./book-search";
 import { CoverChoices } from "./cover-choices";
-import { FoundCover, noteCoverMissed, saveCover } from "./cover";
+import { CoverFrame, FoundCover, foundPicture, noteCoverMissed, saveCover } from "./cover";
+import { CropCover } from "./crop-cover";
 import { CoverTools } from "./cover-tools";
 import { FactFields } from "./fact-fields";
 import { EditionFields, editionValues, type EditionValues, NO_EDITION } from "./edition-fields";
@@ -142,12 +144,14 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   useEffect(() => {
     cover.current = { ownCover, isFromPage };
   });
-  // Words from an earlier visit are shown again wherever they were typed.
-  const [isOpen, setOpen] = useState(draft.restored);
+  const [isOpen, setOpen] = useState(true);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<{ found: Found; isbn: string | null } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  /** A crop belongs to one picture. Another picture leaves it behind. */
+  const [cropped, setCropped] = useState<{ of: string; crop: CoverCrop } | null>(null);
+  const [cropping, setCropping] = useState<"new" | "again" | null>(null);
   const uploadCover = useRef<HTMLButtonElement>(null);
   /** Keep a picture for the work, or let go of it. */
   const keepCover = (file: File | null, problem: string | null = null) => {
@@ -162,6 +166,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     setOwnCover(file);
     setPreview(file && URL.createObjectURL(file));
     setSaid(file ? `Cover added. It is saved when you add the ${words.noun}.` : "Cover removed.");
+    setCropping(file && "new");
   };
   useEntered({ dirty: draft.dirty || ownCover !== null, discard: draft.clear, busy });
   const titleField = useRef<HTMLInputElement>(null);
@@ -225,6 +230,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     pagePicture.current = null;
     setCoverError(null);
     if (!cover.current.isFromPage) return;
+    setCropping(null);
     setIsFromPage(false);
     setOwnCover(null);
     setPreview(null);
@@ -332,6 +338,9 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   };
   /** The cover of the search result, unless the reader left it out. */
   const foundCover = coverLeftOut ? null : coverId;
+  const source = preview ?? (foundCover === null ? null : foundPicture(foundCover));
+  const pictured = typeof source === "string" ? source : (source?.name ?? "");
+  const crop = cropped?.of === pictured ? cropped.crop : null;
   const has = [
     (preview || foundCover !== null) && "cover",
     facts.description && "description",
@@ -372,11 +381,15 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       const late = await pending;
       // With another address, that picture is no longer the one of this page.
       const isSamePage = page !== null && cleanAddress(url) === cleanAddress(page);
-      if (ownCover) await saveCover(book.id, ownCover, isFromPage && isSamePage).catch(missed);
-      else if (late) await saveCover(book.id, late, isSamePage).catch(missed);
+      if (ownCover)
+        await saveCover(book.id, ownCover, { fromPage: isFromPage && isSamePage, crop }).catch(missed);
+      else if (late) await saveCover(book.id, late, { fromPage: isSamePage }).catch(missed);
       else if (pending) missed();
       else if (foundCover !== null) {
-        await api("POST", `/books/${book.id}/cover/lookup`, { coverId: foundCover }).catch(missed);
+        await api("POST", `/books/${book.id}/cover/lookup`, {
+          coverId: foundCover,
+          ...(crop && { crop }),
+        }).catch(missed);
       }
       draft.clear();
       if (onAdded) {
@@ -451,7 +464,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         </p>
         {lookupKey && isSearched(medium) && (
           <div className="row found-chosen">
-            <FoundCover coverId={foundCover} size="tiny" medium={medium} />
+            <FoundCover coverId={foundCover} size="tiny" medium={medium} crop={crop} />
             <div className="grow stack-tight small">
               <p>
                 {waiting
@@ -516,7 +529,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           <summary>
             More details
             {/* A chosen result fills these in out of sight, and they are saved with the rest. */}
-            {has.length > 0 && <span className="small quiet"> Filled in: {has.join(", ")}</span>}
+            {!isOpen && has.length > 0 && <span className="small quiet"> Filled in: {has.join(", ")}</span>}
           </summary>
           <div className="stack">
             <Field
@@ -563,18 +576,26 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
               {/* Always the picture that is saved with the work. */}
               <div className="cover-now">
                 {preview ? (
-                  <span
-                    className="cover"
-                    data-size="small"
-                    data-cover="shown"
-                    data-wide={hasPage(medium) || undefined}
-                  >
-                    {/* The reader's own file, not saved yet. next/image has nothing to fetch. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={preview} alt="The cover you chose" />
-                  </span>
+                  <CoverFrame
+                    has
+                    url={preview}
+                    alt="The cover you chose"
+                    crop={crop}
+                    size="small"
+                    medium={medium}
+                  />
                 ) : (
-                  <FoundCover coverId={foundCover} size="small" medium={medium} />
+                  <FoundCover coverId={foundCover} size="small" medium={medium} crop={crop} />
+                )}
+                {source && (
+                  <Button
+                    kind="quiet"
+                    icon="crop"
+                    busy={busy || (isReading && isFromPage)}
+                    onClick={() => setCropping("again")}
+                  >
+                    Crop
+                  </Button>
                 )}
               </div>
               <div className="stack-tight">
@@ -673,6 +694,20 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           <CancelButton busy={busy} />
         </div>
       </form>
+      {source && (
+        <CropCover
+          // Another picture is another crop.
+          key={pictured}
+          open={cropping !== null}
+          isNew={cropping === "new"}
+          source={source}
+          medium={medium}
+          crop={crop}
+          onClose={() => setCropping(null)}
+          onCrop={(next) => setCropped({ of: pictured, crop: next })}
+          onDone={() => setSaid(`Cover cropped. It is saved when you add the ${words.noun}.`)}
+        />
+      )}
       <Confirm
         title={`Replace what you typed with the details of ${replacing?.found.title ?? ""}?`}
         open={replacing !== null}

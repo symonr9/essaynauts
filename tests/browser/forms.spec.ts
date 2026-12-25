@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, openMore, openReady, setDate, test } from "./support/app";
+import { expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -64,6 +64,7 @@ test("LIB-29: the cover art shows the picture that will be saved, the newest fir
     mimeType: "image/png",
     buffer: PIXEL,
   });
+  await leaveCrop(page);
   await expect(art).toHaveAttribute("data-cover", "shown");
   // The browser's own file box said that no file was chosen while a picture was in use.
   await expect(area.locator('input[type="file"]')).toBeHidden();

@@ -1,86 +1,62 @@
 "use client";
 
-import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, type Ref, useEffect, useId, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { api, apiFile, messageOf } from "@/ui/api";
 import { isPictureType, PICTURE_TYPE_ERROR, pictureIn } from "@/ui/picture";
 import { Button, Confirm } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
+import { type CoverCrop, shapeOf } from "../shared/cover-crop";
 import type { CoverSubject } from "../shared/cover-search";
-import { hasPage, type Medium } from "../shared/media";
+import type { Medium } from "../shared/media";
 import { WorkCovers } from "./cover-choices";
+import { CropCover, cropStyle } from "./crop-cover";
+import { picture, release, whenNear } from "./cover-pictures";
 import { CoverTools } from "./cover-tools";
 
-/** How large a cover is drawn. Each size keeps the same shape, so nothing moves when the picture arrives. */
+/** How large a cover is drawn. Its shape is known before its picture arrives, so nothing moves. */
 export type CoverSize = "tiny" | "small" | "result" | "large";
 
-/**
- * Pictures already in this tab, least recently used first. Each is an object URL, and `users` counts the covers on
- * screen that show it. Only a picture nobody shows is released, so a cover never loses its picture while visible.
- */
-const KEPT = 120;
-const pictures = new Map<string, { url: Promise<string>; users: number }>();
-
-function drop(key: string) {
-  const kept = pictures.get(key);
-  if (!kept) return;
-  pictures.delete(key);
-  void kept.url.then(URL.revokeObjectURL, () => {});
+interface CoverFrameProps {
+  /** The picture, once it is here. */
+  url: string | null;
+  /** The work has a picture, even one that is late or cannot load. Without one the place is tall for every medium. */
+  has: boolean;
+  crop: CoverCrop | null;
+  medium: Medium;
+  size: CoverSize;
+  /** Decorative by default, because the title beside it carries the meaning. */
+  alt?: string;
+  ref?: Ref<HTMLSpanElement>;
+  onError?: () => void;
 }
 
-function release(key: string) {
-  const kept = pictures.get(key);
-  if (kept) kept.users = Math.max(0, kept.users - 1);
-  if (pictures.size <= KEPT) return;
-  for (const [name, entry] of pictures) {
-    if (pictures.size <= KEPT) break;
-    if (entry.users === 0) drop(name);
-  }
-}
-
-/** Use a picture until `release` is called with the same key. */
-function picture(key: string, load: () => Promise<Blob>): Promise<string> {
-  const known = pictures.get(key);
-  if (known) {
-    pictures.delete(key);
-    pictures.set(key, { ...known, users: known.users + 1 });
-    return known.url;
-  }
-  const url = load().then((blob) => URL.createObjectURL(blob));
-  // A failure is not kept, so the picture can load on a later visit.
-  url.catch(() => {
-    if (pictures.get(key)?.url === url) pictures.delete(key);
-  });
-  pictures.set(key, { url, users: 1 });
-  return url;
-}
-
-/** One observer for every cover on the page. A cover loads when it comes near the visible part of the page. */
-const waiting = new Map<Element, () => void>();
-let observer: IntersectionObserver | null = null;
-
-function whenNear(element: Element, show: () => void): () => void {
-  if (typeof IntersectionObserver === "undefined") {
-    show();
-    return () => {};
-  }
-  observer ??= new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        waiting.get(entry.target)?.();
-        waiting.delete(entry.target);
-        observer?.unobserve(entry.target);
-      }
-    },
-    { rootMargin: "200px 0px" },
+/** A cover or its place, in its own shape. */
+export function CoverFrame({ url, has, crop, medium, size, alt = "", ref, onError }: CoverFrameProps) {
+  return (
+    <span
+      ref={ref}
+      className="cover"
+      data-size={size}
+      data-cover={url ? "shown" : "missing"}
+      data-shape={has ? shapeOf(crop, medium) : "tall"}
+    >
+      {url ? (
+        // A blob from the local server. next/image would fetch the picture again and skip the session check.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={url}
+          alt={alt}
+          decoding="async"
+          data-cropped={crop ? "" : undefined}
+          style={crop ? cropStyle(crop) : undefined}
+          onError={onError}
+        />
+      ) : (
+        <Icon name={medium} />
+      )}
+    </span>
   );
-  waiting.set(element, show);
-  observer.observe(element);
-  return () => {
-    waiting.delete(element);
-    observer?.unobserve(element);
-  };
 }
 
 interface PictureProps {
@@ -89,14 +65,12 @@ interface PictureProps {
   /** Where the server keeps it. */
   path: string;
   size: CoverSize;
-  /** What stands in for a missing picture. */
-  medium?: Medium;
-  /** Show the picture of an article in its own wide shape, not cut to the shape of a book. */
-  whole?: boolean;
+  medium: Medium;
+  crop: CoverCrop | null;
 }
 
-/** A cover or its place. The picture is decorative: the title beside it carries the meaning. */
-function Picture({ name, path, size, medium = "book", whole }: PictureProps) {
+/** A picture that loads when it comes near the visible part of the page. */
+function Picture({ name, path, ...frame }: PictureProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [shown, setShown] = useState<{ name: string; url: string | null } | null>(null);
   useEffect(() => {
@@ -117,45 +91,43 @@ function Picture({ name, path, size, medium = "book", whole }: PictureProps) {
       if (using) release(name);
     };
   }, [name, path]);
-  const url = shown && shown.name === name ? shown.url : null;
+  const now = shown && shown.name === name ? shown : null;
   return (
-    <span
+    <CoverFrame
+      {...frame}
       ref={box}
-      className="cover"
-      data-size={size}
-      data-cover={url ? "shown" : "missing"}
-      data-wide={(whole && hasPage(medium)) || undefined}
-    >
-      {url ? (
-        // A blob from the local server. next/image would fetch the picture again and skip the session check.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" decoding="async" onError={() => name && setShown({ name, url: null })} />
-      ) : (
-        <Icon name={medium} />
-      )}
-    </span>
+      url={now?.url ?? null}
+      has={name !== null}
+      onError={() => name && setShown({ name, url: null })}
+    />
   );
 }
+
+export interface PictureSource {
+  name: string;
+  path: string;
+}
+export const bookPicture = (id: string, cover: string): PictureSource => ({
+  name: `book:${id}:${cover}`,
+  path: `/books/${id}/cover`,
+});
+export const foundPicture = (coverId: number): PictureSource => ({
+  name: `found:${coverId}`,
+  path: `/lookup/covers/${coverId}`,
+});
+const NOWHERE = { name: null, path: "" };
 
 interface BookCoverProps {
   id: string;
   cover: string | null;
+  crop: CoverCrop | null;
   size: CoverSize;
   medium: Medium;
-  whole?: boolean;
 }
 
 /** A work's own cover, if it has one. */
-export function BookCover({ id, cover, size, medium, whole }: BookCoverProps) {
-  return (
-    <Picture
-      name={cover && `book:${id}:${cover}`}
-      path={`/books/${id}/cover`}
-      size={size}
-      medium={medium}
-      whole={whole}
-    />
-  );
+export function BookCover({ id, cover, ...frame }: BookCoverProps) {
+  return <Picture {...(cover ? bookPicture(id, cover) : NOWHERE)} {...frame} />;
 }
 
 /** The cover of a search result. The server fetches it, because the page never loads a picture from outside. */
@@ -163,14 +135,15 @@ interface FoundCoverProps {
   coverId: number | null;
   size?: CoverSize;
   medium?: Medium;
+  crop?: CoverCrop | null;
 }
-export function FoundCover({ coverId, size = "result", medium }: FoundCoverProps) {
+export function FoundCover({ coverId, size = "result", medium = "book", crop = null }: FoundCoverProps) {
   return (
     <Picture
-      name={coverId === null ? null : `found:${coverId}`}
-      path={`/lookup/covers/${coverId}`}
+      {...(coverId === null ? NOWHERE : foundPicture(coverId))}
       size={size}
       medium={medium}
+      crop={crop}
     />
   );
 }
@@ -201,12 +174,16 @@ async function shrink(file: Blob): Promise<Blob> {
 }
 
 /** Store a book's cover. The server reports an unreadable picture, so one that cannot be redrawn is sent as it is. */
-export async function saveCover(bookId: string, file: Blob, fromPage = false): Promise<{ cover: string }> {
-  return api(
-    "PUT",
-    `/books/${bookId}/cover${fromPage ? "?from=page" : ""}`,
-    await shrink(file).catch(() => file),
-  );
+export async function saveCover(
+  bookId: string,
+  file: Blob,
+  { fromPage, crop }: { fromPage?: boolean; crop?: CoverCrop | null } = {},
+): Promise<{ cover: string; coverCrop: CoverCrop | null }> {
+  const query = new URLSearchParams({
+    ...(fromPage && { from: "page" }),
+    ...(crop && { crop: JSON.stringify(crop) }),
+  });
+  return api("PUT", `/books/${bookId}/cover?${query}`, await shrink(file).catch(() => file));
 }
 
 interface CoverFieldProps {
@@ -215,11 +192,12 @@ interface CoverFieldProps {
   /** The Open Library work whose covers can be offered, if the book came from one. */
   work: string | null;
   cover: string | null;
-  onChange: (cover: string | null) => void;
+  crop: CoverCrop | null;
+  onChange: (change: { cover: string | null; coverCrop: CoverCrop | null }) => void;
 }
 
-/** Show, find, paste, drop, upload or remove a cover. Pasting works while this area or a button in it has focus. */
-export function CoverField({ bookId, subject, work, cover, onChange }: CoverFieldProps) {
+/** Show, find, paste, drop, upload, crop or remove a cover. Pasting works while this area or a button in it has focus. */
+export function CoverField({ bookId, subject, work, cover, crop, onChange }: CoverFieldProps) {
   const id = useId();
   const { settings } = useSettings();
   const upload = useRef<HTMLButtonElement>(null);
@@ -227,14 +205,19 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState("");
   const [removing, setRemoving] = useState(false);
+  const [cropping, setCropping] = useState<"new" | "again" | null>(null);
   /** The offered cover that was saved last, until another takes its place. */
   const [picked, setPicked] = useState<number | null>(null);
-  const run = async (work: () => Promise<{ cover: string | null }>, said: string, then?: () => void) => {
+  const run = async (
+    work: () => Promise<Parameters<typeof onChange>[0]>,
+    said: string,
+    then?: () => void,
+  ) => {
     setBusy(true);
     setError(null);
     setDone("");
     try {
-      onChange((await work()).cover);
+      onChange(await work());
       setPicked(null);
       setDone(said);
       then?.();
@@ -251,11 +234,13 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
   const keep = (file: Blob) => {
     if (busy) return;
     if (!isPictureType(file)) return refuse(PICTURE_TYPE_ERROR);
-    void run(() => saveCover(bookId, file), "Cover saved.");
+    void run(
+      () => saveCover(bookId, file),
+      "Cover saved.",
+      () => setCropping("new"),
+    );
   };
   const paste = (event: ClipboardEvent<HTMLElement>) => {
-    // The confirmation sits inside this area in React's tree, and a paste there is not meant for the cover.
-    if (removing) return;
     event.preventDefault();
     const file = pictureIn(event.clipboardData);
     if (file) keep(file);
@@ -268,60 +253,88 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
     else refuse("That was not a picture. Drop a PNG, JPEG or WebP file, or copy the picture and paste it.");
   };
   return (
-    <div
-      role="group"
-      className="cover-field"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-hint`}
-      // A target for pasting. Nothing else here can receive a paste while it has focus.
-      tabIndex={0}
-      onPaste={paste}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={drop}
-    >
-      <BookCover id={bookId} cover={cover} size="large" medium={subject.medium} whole />
-      <div className="stack-tight">
-        <h2 id={`${id}-title`}>Cover</h2>
-        <p id={`${id}-hint`} className="small quiet">
-          {cover
-            ? ""
-            : subject.medium === "article"
-              ? "No cover yet. "
-              : "No cover yet. Its planet is shown until you add one. "}
-          PNG, JPEG or WebP. You can also drop a picture here, or click or tab to this box and paste.
-        </p>
-        {work && settings.bookSearch && (
-          <WorkCovers
-            work={work}
-            chosen={picked}
-            busy={busy}
-            onChoose={(coverId) =>
-              void run(
-                () => api("POST", `/books/${bookId}/cover/lookup`, { coverId }),
-                "Cover saved.",
-                () => setPicked(coverId),
-              )
-            }
-            onProblem={refuse}
-          />
-        )}
-        <CoverTools subject={subject} busy={busy} uploadRef={upload} onPicture={keep} onProblem={refuse} />
-        {cover && (
-          <div>
-            <Button kind="danger" aria-disabled={busy} onClick={() => !busy && setRemoving(true)}>
-              Remove cover
+    <>
+      <div
+        role="group"
+        className="cover-field"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-hint`}
+        // A target for pasting. Nothing else here can receive a paste while it has focus.
+        tabIndex={0}
+        onPaste={paste}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={drop}
+      >
+        <div className="cover-now">
+          <BookCover id={bookId} cover={cover} crop={crop} size="large" medium={subject.medium} />
+          {cover && (
+            <Button kind="quiet" icon="crop" busy={busy} onClick={() => setCropping("again")}>
+              Crop
             </Button>
-          </div>
-        )}
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
+          )}
+        </div>
+        <div className="stack-tight">
+          <h2 id={`${id}-title`}>Cover</h2>
+          <p id={`${id}-hint`} className="small quiet">
+            {cover
+              ? ""
+              : subject.medium === "article"
+                ? "No cover yet. "
+                : "No cover yet. Its planet is shown until you add one. "}
+            PNG, JPEG or WebP. You can also drop a picture here, or click or tab to this box and paste.
           </p>
-        )}
-        <p className="small quiet" role="status">
-          {busy ? "Saving the cover…" : done}
-        </p>
+          {work && settings.bookSearch && (
+            <WorkCovers
+              work={work}
+              chosen={picked}
+              busy={busy}
+              onChoose={(coverId) =>
+                void run(
+                  () => api("POST", `/books/${bookId}/cover/lookup`, { coverId }),
+                  "Cover saved.",
+                  () => setPicked(coverId),
+                )
+              }
+              onProblem={refuse}
+            />
+          )}
+          <CoverTools subject={subject} busy={busy} uploadRef={upload} onPicture={keep} onProblem={refuse} />
+          {cover && (
+            <div>
+              <Button kind="danger" aria-disabled={busy} onClick={() => !busy && setRemoving(true)}>
+                Remove cover
+              </Button>
+            </div>
+          )}
+          {error && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+          <p className="small quiet" role="status">
+            {busy ? "Saving the cover…" : done}
+          </p>
+        </div>
       </div>
+      {/* Outside the area above, so a paste or a drop in a question is not taken for a cover. */}
+      {cover && (
+        <CropCover
+          // Another picture is another crop.
+          key={cover}
+          open={cropping !== null}
+          isNew={cropping === "new"}
+          source={bookPicture(bookId, cover)}
+          medium={subject.medium}
+          crop={crop}
+          onClose={() => setCropping(null)}
+          onCrop={async (next) => {
+            onChange(await api("PUT", `/books/${bookId}/cover/crop`, { cover, crop: next }));
+            setError(null);
+            setDone("");
+          }}
+          onDone={() => setDone("Crop saved.")}
+        />
+      )}
       <Confirm
         title="Remove this cover?"
         open={removing}
@@ -339,6 +352,6 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
       >
         <p>This deletes the cover of {subject.title}. You can upload another at any time.</p>
       </Confirm>
-    </div>
+    </>
   );
 }

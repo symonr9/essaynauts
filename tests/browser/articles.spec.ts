@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, openMore, openReady, serve, test as base } from "./support/app";
+import { expect, leaveCrop, openMore, openReady, serve, test as base } from "./support/app";
 import { png } from "./support/images";
 
 const page = (body: string) => `<!doctype html><html><head>${body}</head><body></body></html>`;
@@ -82,7 +82,8 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
   await expect(dialog.getByLabel("Writer")).toHaveValue("A. Vale");
   await expect(dialog.getByLabel("Website or magazine")).toHaveValue("Harbor Review");
   await expect(dialog.getByLabel("Date published")).toHaveValue("2025-03-04");
-  // The closed section says what it holds.
+  // The section says what it holds once it is closed.
+  await dialog.getByText("More details").click();
   await expect(dialog.getByText(/Filled in: cover/)).toBeVisible();
   await openMore(dialog);
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
@@ -166,6 +167,7 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   await dialog
     .locator('input[type="file"]')
     .setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: png(8, 12) });
+  await leaveCrop(page);
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await dialog.getByLabel("Web address").fill(`${web.url}/story`);
   await dialog.getByRole("button", { name: "Get details" }).click();

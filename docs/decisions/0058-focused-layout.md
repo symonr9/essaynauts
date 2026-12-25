@@ -29,7 +29,7 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 - **Icon buttons come first.** A repeated or minor action is an icon with a tooltip and a full accessible name. The main action of a page keeps its words, and so does a choice that an icon cannot explain.
 - **The order of a list is a menu.** It names the order in words, and one button beside it turns the order around. This replaces the row of sort icons. The count and the Select button share the row with Search.
 - **A phone has its places along the foot.** A bar holds six places under a slim strip with the theme and Settings. A window lower than 30rem, such as one at a high zoom, keeps them above the page, where they cover nothing.
-- **Forms ask for little.** Adding a work shows its title, author and status. The rest sits under **More details**, which says what a search result filled in there. A new Note offers up to four works in progress and suggests tags. Ctrl+Enter saves it, and Alt+N starts one from any page.
+- **Forms put the essentials first.** Adding a work starts with its title, author and status. The rest sits under **More details**. That section began closed. The maintainer asked for it to be open from the start later that day. Once closed, it says what it holds. A new Note offers up to four works in progress and suggests tags. Ctrl+Enter saves it, and Alt+N starts one from any page.
 - **A Note shows what it has.** What it lacks is one row of buttons under its words. A section that the reader opens stays for that visit, and holds focus.
 - **Home pairs what is being read with the four newest Notes.** The Notes come from the Notes list, so Home's own summary still holds no written words.
 

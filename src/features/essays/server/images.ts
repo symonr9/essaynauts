@@ -341,7 +341,7 @@ export async function tidyImages(app: App): Promise<void> {
       (tx) =>
         void tx
           .update(book)
-          .set({ coverFile: null, coverSource: null })
+          .set({ coverFile: null, coverSource: null, coverCrop: null })
           .where(inArray(book.coverFile, brokenCovers))
           .run(),
     );

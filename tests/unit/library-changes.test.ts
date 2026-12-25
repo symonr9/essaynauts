@@ -401,11 +401,12 @@ describe("LIB-32 merging two entries", () => {
     const [into, from, third] = [await addBook(), await addBook(), await addBook()];
     cover(into, null, "uploaded");
     cover(from, "theirs.png", "page");
+    app.db.update(book).set({ coverCrop: "theirs" }).where(eq(book.id, from.id)).run();
     cover(third, "third.png", "uploaded");
     const merged = await merge(into, from);
-    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page" });
+    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page", coverCrop: "theirs" });
     await merge(merged, third);
-    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page" });
+    expect(stored(into)).toMatchObject({ coverFile: "theirs.png", coverSource: "page", coverCrop: "theirs" });
   });
 
   it("never parts words from a catalog and their credit, or credits a reader's own", async () => {

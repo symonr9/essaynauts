@@ -116,7 +116,7 @@ test("LIB-34 a Quote picks its book, suggests a tag and saves from the keyboard"
   expect(saved[0]!.tags.map(({ name }) => name).sort()).toEqual(["Attention", "fog"]);
 });
 
-test("LIB-35 adding a work asks for little, and a correction opens what holds it", async ({
+test("LIB-35 adding a work shows every detail, and a correction opens the section that holds it", async ({
   page,
   server,
 }) => {
@@ -126,8 +126,6 @@ test("LIB-35 adding a work asks for little, and a correction opens what holds it
   await expect(form.getByLabel("Title (required)")).toBeVisible();
   await expect(form.getByRole("radio", { name: "Finished" })).toBeAttached();
   const year = form.getByRole("group", { name: "Finished on", exact: true }).getByLabel("Year");
-  await expect(year).toBeHidden();
-  await form.getByText("More details").click();
   await expect(year).toBeVisible();
   await form.getByLabel("Title (required)").fill("Harbor Lights");
   await year.fill("20");

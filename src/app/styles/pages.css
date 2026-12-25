@@ -53,18 +53,31 @@
     font-size: var(--text-large);
   }
 
-  /* A cover keeps the shape of a book whether or not its picture has arrived. */
+  /* A cover keeps its shape whether or not its picture has arrived. SHAPE_RATIO in cover-crop.ts has the same numbers. */
   .cover {
+    --tiny-wide: 4rem;
+    @media (max-width: 40rem) {
+      --tiny-wide: 2.75rem;
+    }
+    position: relative;
     display: inline-grid;
     place-items: center;
     flex: none;
     block-size: 6rem;
     aspect-ratio: 2 / 3;
     overflow: hidden;
-    border: 1px solid var(--line);
     border-radius: 4px;
     background: var(--selected);
     color: var(--quiet);
+    /* Its edge lies on the picture, so the picture keeps the exact shape it was cropped to. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--line);
+      border-radius: inherit;
+      pointer-events: none;
+    }
     &[data-size="tiny"] {
       block-size: 2.75rem;
     }
@@ -80,19 +93,38 @@
       block-size: 100%;
       object-fit: cover;
     }
-    /* The picture of an article is wide. Its own page shows all of it, and lists crop it like any cover. */
-    &[data-wide] {
-      aspect-ratio: 16 / 9;
+    /* Wide covers are lower than tall ones, so both take about the same space. */
+    &[data-shape="wide"] {
+      block-size: auto;
+      inline-size: 9rem;
       max-inline-size: 100%;
-      & > img {
-        object-fit: contain;
+      aspect-ratio: 2;
+      &[data-size="tiny"] {
+        inline-size: var(--tiny-wide);
       }
+      &[data-size="large"] {
+        inline-size: 18rem;
+      }
+    }
+    /* Its size and place show one part of it. The rest lies outside. */
+    & > img[data-cropped] {
+      position: absolute;
+      inset: 0 auto auto 0;
+      max-inline-size: none;
+      block-size: auto;
+      min-block-size: 100%;
     }
     & > .icon {
       max-block-size: 60%;
       inline-size: 40%;
       block-size: auto;
     }
+  }
+
+  /* Rows with both shapes keep one width for either, so their titles line up. */
+  :is(.home-reading, .world-list, .pick-list):has(.cover[data-shape="wide"])
+    .cover[data-size="tiny"][data-shape="tall"] {
+    margin-inline: calc((var(--tiny-wide) - 2.75rem * 2 / 3) / 2);
   }
 
   .cover-field {
@@ -111,6 +143,72 @@
       flex: 1 1 14rem;
       min-inline-size: 0;
     }
+  }
+
+  .cover-now {
+    display: grid;
+    gap: var(--gap-1);
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    max-inline-size: 100%;
+  }
+
+  /* The frame shows what is kept. The rest of the picture lies dimmed around it. */
+  .crop-stage {
+    display: grid;
+    place-items: center;
+    /* A low window keeps room for the sliders. */
+    block-size: clamp(10rem, 45dvh, 16.5rem);
+    overflow: hidden;
+    border-radius: var(--round-card);
+    background: var(--selected);
+    cursor: grab;
+    -webkit-user-select: none;
+    user-select: none;
+    &:active {
+      cursor: grabbing;
+    }
+  }
+  .crop-frame {
+    position: relative;
+    block-size: calc(100% - 1.5rem);
+    aspect-ratio: 2 / 3;
+    /* A finger inside moves the picture. Beside it, a swipe still scrolls the popup. */
+    touch-action: none;
+    &[data-shape="wide"] {
+      block-size: auto;
+      inline-size: min(24rem, 100% - 2rem, 2 * (45dvh - 1.5rem));
+      aspect-ratio: 2;
+    }
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      outline: 2px solid #fff;
+      box-shadow: 0 0 0 60rem rgb(0 0 0 / 0.55);
+      pointer-events: none;
+      forced-color-adjust: none;
+    }
+    & > img {
+      position: absolute;
+      inset: 0 auto auto 0;
+      max-inline-size: none;
+      pointer-events: none;
+      opacity: 0;
+      &[data-ready] {
+        opacity: 1;
+      }
+    }
+  }
+  .crop-cover {
+    gap: var(--gap-3);
+    & .slider input {
+      max-inline-size: none;
+    }
+  }
+  .crop-moves {
+    gap: var(--gap-2) var(--gap-4);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   }
 
   .found-status:empty {
@@ -540,6 +638,10 @@
       column-gap: var(--gap-2);
       & > .cover {
         block-size: 4.5rem;
+        &[data-shape="wide"] {
+          block-size: auto;
+          inline-size: 7rem;
+        }
       }
     }
   }

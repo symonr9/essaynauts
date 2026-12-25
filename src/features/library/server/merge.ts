@@ -215,7 +215,11 @@ function filled(into: Row, from: Row): Partial<Row> {
     ...blank("series", "seriesPlace"),
     // A cover that was lost leaves its source behind, so only the picture counts.
     ...(into.coverFile === null &&
-      from.coverFile !== null && { coverFile: from.coverFile, coverSource: from.coverSource }),
+      from.coverFile !== null && {
+        coverFile: from.coverFile,
+        coverSource: from.coverSource,
+        coverCrop: from.coverCrop,
+      }),
     ...blank("rating"),
     ...blank("genre"),
     ...blank("firstYear"),

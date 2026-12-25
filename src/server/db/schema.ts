@@ -101,6 +101,8 @@ export const book = sqliteTable(
     coverFile: text("cover_file"),
     /** Where that picture came from: "uploaded", "openlibrary:" and its number, or "page" for the picture the page of an article or a talk names. Null for older covers. */
     coverSource: text("cover_source"),
+    /** The shape the cover is drawn in and the part of the picture that shows, as JSON. See src/features/library/shared/cover-crop.ts. Null for the usual shape of its medium. */
+    coverCrop: text("cover_crop"),
     /** The Open Library work this book was added from, such as /works/OL59800W. */
     lookupKey: text("lookup_key"),
     /** The page of an article or a talk, as src/features/library/shared/address.ts cleans it. */

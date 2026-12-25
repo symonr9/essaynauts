@@ -127,6 +127,13 @@
       "when": 1798141874337,
       "tag": "0017_note_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798190736053,
+      "tag": "0018_cover_crop",
+      "breakpoints": true
     }
   ]
 }

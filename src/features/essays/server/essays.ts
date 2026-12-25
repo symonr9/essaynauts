@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
+import { readCrop } from "@/features/library/shared/cover-crop";
 import { hasTag, tagsOf } from "@/features/library/server/tags";
 import { findUsableNote } from "@/features/notes/server/notes";
 import { describePlace } from "@/features/notes/shared/notes";
@@ -785,6 +786,7 @@ export function booksOf(app: App, essayId: string): EssayBook[] {
     author: book.author,
     medium: book.medium,
     cover: book.coverFile,
+    coverCrop: book.coverCrop,
   };
   const chosen = app.db
     .select(label)
@@ -806,7 +808,7 @@ export function booksOf(app: App, essayId: string): EssayBook[] {
     ...cited
       .filter((item) => !chosen.some((other) => other.id === item.id))
       .map((item) => ({ ...item, chosen: false, cited: true })),
-  ];
+  ].map((item) => ({ ...item, coverCrop: readCrop(item.coverCrop) }));
 }
 
 /** Choose the books for an essay. Text, citations and the creature stay as they are. */

@@ -111,7 +111,13 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       <PageTop back={<BackLink home="/library" />} />
       <header className="panel stack book-header">
         <div className="row row-between">
-          <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} whole />
+          <BookCover
+            id={book.id}
+            cover={book.cover}
+            crop={book.coverCrop}
+            size="small"
+            medium={book.medium}
+          />
           <BookWorldArt
             bookId={book.id}
             version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown, merges])}
@@ -216,7 +222,8 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               }}
               work={book.lookupKey && isKeyFor(book.lookupKey, "book") ? book.lookupKey : null}
               cover={book.cover}
-              onChange={(cover) => onChange({ ...book, cover })}
+              crop={book.coverCrop}
+              onChange={(change) => onChange({ ...book, ...change })}
             />
             <About key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
             {book.lookupKey && <Credits book={book} work={book.lookupKey} />}

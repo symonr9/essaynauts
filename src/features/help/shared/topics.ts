@@ -56,6 +56,7 @@ export const HELP_TOPICS = {
           "To add an article or a talk, paste its link and choose Get details. The title, name and picture come from its page. Some sites do not share them, and then you can type them. A button on its page takes you back to it.",
           "A talk is a podcast, sermon, lecture, interview or video. Add a podcast once, and name the episode in each Note.",
           "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page. Settings has the choice of search engine.",
+          "Choose Crop under a cover to pick the part that shows, and whether it stands tall or wide. A wide cover runs across the top of its card.",
           "Set how far you are as you go, and rate it in half stars. For when you started or finished, a year is enough. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
           "The menu on a card also changes the status, rating and date finished. To tag several works, choose Select works. If something is here twice, open the one to keep and choose Merge with another entry from its menu.",
         ],

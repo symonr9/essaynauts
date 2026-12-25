@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, openMore, openReady, serve, setDate, test as base } from "./support/app";
+import { expect, leaveCrop, openMore, openReady, serve, setDate, test as base } from "./support/app";
 import { png } from "./support/images";
 
 const SHOW = {
@@ -114,6 +114,7 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
 
   await copy(page, browserName, png(24, 36));
   await dialog.getByRole("button", { name: "Paste cover" }).click();
+  await leaveCrop(page);
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await expect(dialog.getByText("Cover added. It is saved when you add the movie.")).toBeAttached();
   await dialog
@@ -184,6 +185,7 @@ test("MED-10: the clipboard is read only after a press, and a refusal keeps the 
     mimeType: "image/png",
     buffer: png(20, 30),
   });
+  await leaveCrop(page);
   await expect(area.getByText("Cover saved.")).toBeVisible();
   const reads = () => page.evaluate(() => (window as unknown as { reads: number }).reads);
   expect(await reads()).toBe(0);

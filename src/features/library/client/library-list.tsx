@@ -12,6 +12,7 @@ import { Stars } from "@/ui/rating";
 import { focusBar, PickItem, Selectable, useListSelection } from "@/ui/selection";
 import { shownDate } from "../shared/dates";
 import { statusLabel } from "../shared/library";
+import { shapeOf } from "../shared/cover-crop";
 import { kindName, wordsFor } from "../shared/media";
 import { BookMenu } from "./book-menu";
 import { BookCover } from "./cover";
@@ -80,14 +81,20 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
       aria-label="Your library"
     >
       {books.map((book) => {
-        const { id, medium, form, title, author, status, rating, cover, world, finishedOn } = book;
+        const { id, medium, form, title, author, status, rating, cover, coverCrop, world, finishedOn } = book;
         const words = wordsFor(medium);
         const system = world && systemText(world);
         const residents = world?.residents ?? 0;
         const art = (
           <span className={isMap ? "book-art" : "sky book-art"}>
             {(!isMap || cover) && (
-              <BookCover id={id} cover={cover} medium={medium} size={isCard ? "small" : "tiny"} />
+              <BookCover
+                id={id}
+                cover={cover}
+                crop={coverCrop}
+                medium={medium}
+                size={isCard ? "small" : "tiny"}
+              />
             )}
             {view !== "cards" && (
               <span className={isMap && system ? "orbit" : undefined}>
@@ -95,6 +102,15 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
               </span>
             )}
           </span>
+        );
+        // A wide cover stands across the top of its card, and the words take the full width below.
+        const isBanner = isCard && cover !== null && shapeOf(coverCrop, medium) === "wide";
+        const state = (
+          <div className="work-status small">
+            <span className="badge">{statusLabel(status, medium)}</span>
+            <Stars rating={rating} />
+            {isDated && finishedOn && <span>{`${words.status.finished} ${shownDate(finishedOn)}`}</span>}
+          </div>
         );
         if (isMap) {
           return (
@@ -109,7 +125,7 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
           );
         }
         return (
-          <li key={id} className="card work">
+          <li key={id} className="card work" data-banner={isBanner || undefined}>
             {art}
             <div className="work-words">
               <h2 className="serif">
@@ -123,12 +139,9 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
                   .join(" · ")}
               </p>
               {view !== "grid" && system && <p className="small quiet">{system}</p>}
+              {isBanner && view === "cards" && state}
             </div>
-            <div className="work-status small">
-              <span className="badge">{statusLabel(status, medium)}</span>
-              <Stars rating={rating} />
-              {isDated && finishedOn && <span>{`${words.status.finished} ${shownDate(finishedOn)}`}</span>}
-            </div>
+            {!(isBanner && view === "cards") && state}
             {view === "list" && (
               <p className="small quiet work-residents">
                 {residents ? count(residents, "resident") : "No residents yet"}

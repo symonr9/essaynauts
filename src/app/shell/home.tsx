@@ -256,13 +256,13 @@ function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; relo
         <Notice>{notice}</Notice>
         {books.length > 0 ? (
           <ul ref={list} tabIndex={-1} className="home-reading focus-target">
-            {books.map(({ id, title, author, medium, form, cover }) => {
+            {books.map(({ id, title, author, medium, form, cover, coverCrop }) => {
               const words = wordsFor(medium);
               const isMixed = medium !== "book";
               return (
                 <li key={id}>
                   <Link className="home-reading-work" href={`/library/${id}`}>
-                    <BookCover id={id} cover={cover} medium={medium} size="tiny" />
+                    <BookCover id={id} cover={cover} crop={coverCrop} medium={medium} size="tiny" />
                     <span>
                       <span className="serif">{title}</span>
                       <span className="small quiet">

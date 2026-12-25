@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { notFound } from "@/server/errors";
+import { AppError, notFound } from "@/server/errors";
 import { route } from "@/server/http/api";
 import { readDown } from "@/server/db/query";
 import {
@@ -33,7 +33,8 @@ import {
 import { mergeInput } from "../shared/merge";
 import { mergeBooks, previewMerge } from "./merge";
 import { addTag, deleteTag, listTags, removeTag, renameTag, tagMany } from "./tags";
-import { coverFromOpenLibrary, coverResponse, removeCover, uploadCover } from "./covers";
+import { coverCropChange, readCrop } from "../shared/cover-crop";
+import { coverFromOpenLibrary, coverResponse, cropCover, removeCover, uploadCover } from "./covers";
 import { readLimited } from "@/server/http/api";
 import { MAX_IMAGE_BYTES } from "@/features/essays/server/images";
 import { coverFromLookup } from "@/features/lookup/shared/lookup";
@@ -78,13 +79,20 @@ export const libraryRoutes = [
     "PUT /books/:id/cover",
     { raw: true, maxBytes: MAX_IMAGE_BYTES },
     async ({ app, params, query, request }) => {
+      const asked = query.get("crop");
+      const crop = asked === null ? undefined : (readCrop(asked) ?? undefined);
+      if (asked !== null && !crop)
+        throw new AppError("invalid_input", 400, "That is not a part of a picture.");
       const bytes = Buffer.from(await readLimited(request, MAX_IMAGE_BYTES));
-      return uploadCover(app, params.id!, bytes, query.get("from") === "page");
+      return uploadCover(app, params.id!, bytes, query.get("from") === "page", crop);
     },
+  ),
+  route("PUT /books/:id/cover/crop", { input: coverCropChange }, ({ app, params, input }) =>
+    cropCover(app, params.id!, input),
   ),
   route("DELETE /books/:id/cover", {}, ({ app, params }) => removeCover(app, params.id!)),
   route("POST /books/:id/cover/lookup", { input: coverFromLookup }, ({ app, params, input }) =>
-    coverFromOpenLibrary(app, params.id!, input.coverId),
+    coverFromOpenLibrary(app, params.id!, input.coverId, input.crop),
   ),
   route("GET /finished-years", {}, ({ app }) => finishedYears(app)),
   route("GET /books/:id/merge/:from", {}, ({ app, params }) => previewMerge(app, params.id!, params.from!)),
