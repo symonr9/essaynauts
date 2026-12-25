@@ -207,8 +207,10 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await page.goto(note);
   await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
-  await expect(page.getByText("Save a thought, a Quote", { exact: false })).toBeVisible();
+  // It goes at once. The page stays, with the way back where the button was.
+  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeFocused();
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
   await page.getByRole("button", { name: /^Restore Anecdote/ }).click();
   await expect(page.getByText("The Note is restored.")).toBeVisible();
@@ -217,7 +219,8 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
 
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
   await page.getByRole("button", { name: /^Delete forever Anecdote/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();

@@ -48,6 +48,7 @@ import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
 import { shownDate } from "../shared/dates";
+import { MergeEntry } from "./merge-entry";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
@@ -86,6 +87,9 @@ function Detail({ book, onChange, onReload }: DetailProps) {
   const [grown, setGrown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isMerging, setMerging] = useState(false);
+  /** Goes up after a merge, so the open tab reads again what came with it. */
+  const [merges, setMerges] = useState(0);
   const [coverMissed] = useState(() => takeCoverMissed(book.id));
   const preferred = book.editions.find((edition) => edition.id === book.preferredEditionId);
   const setHidden = async (hidden: boolean) => {
@@ -109,7 +113,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} whole />
           <BookWorldArt
             bookId={book.id}
-            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown])}
+            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown, merges])}
             expected={book.discoveries.planetRevealed}
           />
           <div className="grow stack-tight">
@@ -157,6 +161,11 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               label={`Actions for ${book.title}`}
               items={[
                 {
+                  label: "Merge with another entry",
+                  icon: "archive",
+                  onSelect: () => setMerging(true),
+                },
+                {
                   label: book.hidden ? "Return to my library" : "Hide from my library",
                   icon: book.hidden ? "preview" : "never",
                   onSelect: () => void setHidden(!book.hidden),
@@ -173,18 +182,31 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         )}
       </header>
       <Notice>{notice}</Notice>
+      <MergeEntry
+        book={book}
+        open={isMerging}
+        onClose={() => setMerging(false)}
+        onReload={onReload}
+        onMerged={(next, text) => {
+          onChange(next);
+          setNotice(text);
+          setMerges((times) => times + 1);
+        }}
+      />
       {error && <Message tone="bad">{error}</Message>}
       <Tabs label={`About this ${words.noun}`} value={view} onChange={setView} options={VIEWS[book.medium]}>
-        {view === "notes" && <BookNotes book={book} />}
+        {view === "notes" && <BookNotes key={merges} book={book} />}
         {view === "world" && (
           <>
             {book.medium === "article" && !book.discoveries.planetRevealed && (
               <Message>Its world takes shape when you start or finish the article.</Message>
             )}
-            <BookWorldView bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
+            <BookWorldView key={merges} bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
           </>
         )}
-        {view === "reading" && <Reading key={book.id} book={book} onSaved={onChange} onReload={onReload} />}
+        {view === "reading" && (
+          <Reading key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
+        )}
         {view === "details" && (
           <>
             <CoverField
@@ -199,11 +221,11 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               cover={book.cover}
               onChange={(cover) => onChange({ ...book, cover })}
             />
-            <About key={book.id} book={book} onSaved={onChange} onReload={onReload} />
+            <About key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
             {book.lookupKey && <Credits book={book} work={book.lookupKey} />}
             <Editions book={book} onChange={onChange} onNotice={setNotice} onReload={onReload} />
             <TagEditor
-              key={book.id}
+              key={`${book.id}:${merges}`}
               kind="books"
               id={book.id}
               tags={book.tags}

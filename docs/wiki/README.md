@@ -40,6 +40,10 @@ The authors of bge-small suggest reading only its first output, with a prefix fo
 
 Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. A book you already have gets its missing read date, and a date you gave as a year or month becomes the exact day when the two agree. If a title or author is only nearly the same, you choose whether it is the same book. Importing the same file again changes nothing that is settled and adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
 
+### What if the same book is in my library twice?
+
+Open the entry you want to keep and choose **Merge with another entry** from its menu. You see how many Notes, essays, tags and editions will move, and what goes, before anything changes. Your Notes and the words your essays cite stay exactly as they were. One world stays, and the residents of the other move in. A merge cannot be undone. [Decision 0052](../decisions/0052-library-records.md) lists the rules, and LIB-32 in `tests/unit/library-changes.test.ts` checks them.
+
 ### Do two readers get the same planet?
 
 No. The book chooses the theme and each reader gets a different world from it. Two people who add “The Orchard Below High Water” both get orchard worlds with different shapes, colors and terrain. A Common world has groves along its edge. Only some Rare and Mythical worlds have a landmark, such as a great fruit tree. Each world stays the same when they return. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads, and [Decision 0070](../decisions/0070-source-led-worlds.md) explains which worlds have a landmark.

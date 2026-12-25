@@ -26,6 +26,7 @@ import {
 import {
   booksOf,
   knownFor,
+  inLibrary,
   matched,
   MOST_FOR_OLLAMA,
   type Origin,
@@ -136,7 +137,11 @@ export function openSource(app: App, id: string): Proposal {
   const saved = savedTexts(app);
   return {
     ...proposal,
-    works: proposal.works.map((work) => matched(books, work)),
+    works: proposal.works.map((work) => {
+      // The one it was matched with may have another title since, or be merged with another entry.
+      const known = work.book && books.find(({ id }) => id === work.book!.id);
+      return known ? inLibrary(work, known) : matched(books, work);
+    }),
     notes: proposal.notes.map((one) =>
       one.out === "" && isSaved(saved, one) ? { ...one, out: "saved" as const } : one,
     ),

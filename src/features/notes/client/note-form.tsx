@@ -92,11 +92,24 @@ interface NoteFormProps {
   initial: NoteValues;
   note?: Note;
   onSaved: (note: Note) => void;
+  /** A save begins, so what was said about the last one is over. */
+  onSaving?: () => void;
+  /** Stay here for another Note, with where this one came from filled in. */
+  onAnother?: (note: Note, kept: Partial<NoteValues>) => void;
   onCancel?: () => void;
   onReload?: () => Promise<void>;
 }
 
-export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload }: NoteFormProps) {
+export function NoteForm({
+  draftKey,
+  initial,
+  note,
+  onSaved,
+  onSaving,
+  onAnother,
+  onCancel,
+  onReload,
+}: NoteFormProps) {
   const create = useCreate(draftKey);
   const draft = useDraft<NoteValues>(draftKey, initial);
   const { value } = draft;
@@ -112,9 +125,10 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
   const leavesOut =
     (own && value.commentary.trim() && "Your thoughts about it") ||
     (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the Quote is from");
-  const save = async () => {
+  const save = async (isAnother: boolean) => {
     setBusy(true);
     setError(null);
+    onSaving?.();
     try {
       const body = requestOf(value);
       const saved = note
@@ -125,7 +139,12 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
             tags: value.tags.split(",").map(cleanTag).filter(Boolean),
           });
       draft.clear();
-      onSaved(saved);
+      if (!isAnother || !onAnother) return onSaved(saved);
+      const { kind, source, editionId, chapter, attribution, books } = value;
+      onAnother(saved, { kind, source, editionId, chapter, attribution, books });
+      setStale(false);
+      setBusy(false);
+      form.current?.querySelector<HTMLElement>(kind === "link" ? "input[type=url]" : "textarea")?.focus();
     } catch (reason) {
       setStale(reason instanceof ApiError && reason.code === "stale_revision");
       setError(messageOf(reason));
@@ -140,7 +159,8 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         aria-label={note ? "Edit Note" : "New Note"}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy) void save();
+          const { submitter } = event.nativeEvent as SubmitEvent;
+          if (!busy) void save(submitter?.getAttribute("value") === "another");
         }}
       >
         {draft.restored && (
@@ -285,6 +305,11 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
           <Button type="submit" kind="primary" busy={busy}>
             Save
           </Button>
+          {onAnother && (
+            <Button type="submit" value="another" busy={busy}>
+              Save and add another
+            </Button>
+          )}
           <DiscardButton
             dirty={draft.dirty}
             label={onCancel ? "Cancel" : "Clear"}

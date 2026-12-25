@@ -9,7 +9,7 @@ import { type Medium, type StatusWords, wordsFor } from "../shared/media";
 import { ReadingDate } from "./reading-date";
 
 /** Each status in the order a reading goes, with setting it aside off the path. */
-const statusStages = (words: StatusWords) =>
+export const statusStages = (words: StatusWords) =>
   STATUSES.map(({ value }) => ({
     value,
     label: words[value],

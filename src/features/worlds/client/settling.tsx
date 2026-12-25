@@ -24,13 +24,8 @@ export function settleAll(onStep?: (state: Settled) => void): Promise<Settled> {
   return next;
 }
 
-/**
- * Ask once for the art a page is missing, then read the page again. Names show meanwhile. `missing` names what has no
- * art, so what never gets any is asked for once and not again.
- */
-export function useArrivingArt(missing: string, reload: () => Promise<void>): void {
-  const asked = useRef("");
-  /** Making art can take a while. The list may show another page or order by then, or be gone. */
+/** Making art can take a while. The list may show another page or order by then, or be gone. */
+export function useLatest(reload: () => Promise<void>) {
   const latest = useRef<(() => Promise<void>) | null>(null);
   useEffect(() => {
     latest.current = reload;
@@ -38,13 +33,23 @@ export function useArrivingArt(missing: string, reload: () => Promise<void>): vo
       latest.current = null;
     };
   }, [reload]);
+  return latest;
+}
+
+/**
+ * Ask once for the art a page is missing, then read the page again. Names show meanwhile. `missing` names what has no
+ * art, so what never gets any is asked for once and not again.
+ */
+export function useArrivingArt(missing: string, reload: () => Promise<void>): void {
+  const asked = useRef("");
+  const latest = useLatest(reload);
   useEffect(() => {
     if (!missing || asked.current === missing) return;
     asked.current = missing;
     settleAll()
       .then(() => latest.current?.())
       .catch(() => {});
-  }, [missing]);
+  }, [missing, latest]);
 }
 
 /** Long enough for one ordinary batch. After this the page shows what it already has. */

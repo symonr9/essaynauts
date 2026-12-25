@@ -93,6 +93,7 @@ function AllNotes() {
   const [shown, setShown] = useKept("notes", START);
   const [layout, setLayout] = useKept<Layout>("notes:layout", "grid");
   const [filters, setFilters] = useState(shown);
+  const [tagVersion, setTagVersion] = useState(0);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   const active = [shown.kind, shown.tag].filter(Boolean).length;
   const filtered = Boolean(shown.q) || active > 0;
@@ -143,7 +144,7 @@ function AllNotes() {
             </select>
           )}
         </Field>
-        <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
+        <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
       </FilterBar>
       <Paged<NotePage> path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
         {({ notes }, { reload }) => (
@@ -152,6 +153,7 @@ function AllNotes() {
               notes={notes}
               layout={layout === "grid" ? "grid" : "list-rows"}
               reload={reload}
+              onTags={() => setTagVersion((version) => version + 1)}
               empty={
                 filtered
                   ? "No Notes match. Change the search or filters, or choose Clear filters."

@@ -14,7 +14,7 @@ import {
   typeOf,
   TYPES,
 } from "../shared/sources";
-import { ChangeMenu, Pick, useSelection } from "./selection";
+import { ChangeMenu, Pick, useSelection } from "@/ui/selection";
 
 const count = (total: number) => `${total} ${total === 1 ? "source" : "sources"}`;
 const linesOf = (text: string) => text.split("\n").filter((line) => line.trim());

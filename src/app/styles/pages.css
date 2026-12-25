@@ -431,9 +431,22 @@
     flex-wrap: nowrap;
     align-items: flex-start;
   }
+  /* The box to select an item stands where its menu was, and is as easy to press. */
+  .pick-item {
+    display: inline-grid;
+    place-items: center;
+    margin-inline-start: auto;
+    min-inline-size: var(--target);
+    min-block-size: var(--target);
+    cursor: pointer;
+  }
+  /* The bar at the end covers part of the window. */
+  .selectable[data-selecting] :is(a, input, button) {
+    scroll-margin-block-end: 11rem;
+  }
   .library-list > li {
     position: relative;
-    & > .card-menu {
+    & > :is(.card-menu, .pick-item) {
       position: absolute;
       inset-block-start: var(--gap-1);
       inset-inline-end: var(--gap-1);

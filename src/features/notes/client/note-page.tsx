@@ -24,12 +24,13 @@ import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Near } from "@/features/search/client/near";
 import { focusSoon, rescueFocus } from "@/ui/rescue-focus";
-import { useDraft } from "@/ui/use-draft";
+import { hasDraft, useDraft } from "@/ui/use-draft";
+import { leaveFor, useKept } from "@/ui/use-kept";
 import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
 import { isWebAddress, type Highlight, kindLabel, KINDS, type Note, type NoteKind } from "../shared/notes";
 import { sourceLine } from "./note-card";
-import { EMPTY_NOTE, NoteForm, noteValues } from "./note-form";
+import { EMPTY_NOTE, NoteForm, noteValues, type NoteValues } from "./note-form";
 import { Passage } from "./passage";
 
 export function NewNotePage() {
@@ -45,17 +46,45 @@ export function NewNotePage() {
     author: book.data.author,
     medium: book.data.medium,
   };
+  const draftKey = `note:new:${bookId ?? ""}:${kind}`;
+  /** What the last Note leaves for the next one. Text typed after it brings it back with it. */
+  const [next, setNext] = useKept<Partial<NoteValues> | null>(`${draftKey}:next`, null);
+  const [isFollowing, setFollowing] = useState(() => hasDraft(draftKey));
+  const [saved, setSaved] = useState<Note | null>(null);
+  // Coming back with nothing typed is a new start.
+  useEffect(() => {
+    if (!hasDraft(draftKey)) leaveFor(`${draftKey}:next`, null);
+  }, [draftKey]);
   const form = (
-    <NoteForm
-      draftKey={`note:new:${bookId ?? ""}:${kind}`}
-      initial={{
-        ...EMPTY_NOTE,
-        kind: kind satisfies NoteKind,
-        source: kind === "quote" && picked ? picked : null,
-        books: kind !== "quote" && picked ? [picked] : [],
-      }}
-      onSaved={(note) => router.replace(`/notes/${note.id}`)}
-    />
+    <>
+      <Notice>
+        {saved && (
+          <>
+            Saved. <Link href={`/notes/${saved.id}`}>Open it</Link> or write the next one.
+          </>
+        )}
+      </Notice>
+      <NoteForm
+        draftKey={draftKey}
+        initial={{
+          ...EMPTY_NOTE,
+          kind: kind satisfies NoteKind,
+          source: kind === "quote" && picked ? picked : null,
+          books: kind !== "quote" && picked ? [picked] : [],
+          ...(isFollowing && next),
+        }}
+        onSaving={() => setSaved(null)}
+        onSaved={(note) => {
+          setNext(null);
+          router.replace(`/notes/${note.id}`);
+        }}
+        onAnother={(note, kept) => {
+          setSaved(note);
+          setNext(kept);
+          setFollowing(true);
+        }}
+      />
+    </>
   );
   return (
     <>
@@ -108,11 +137,8 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const [asked, setAsked] = useState<Challenge | null>(null);
   /** The highlight a question began from. It becomes the evidence if the reader writes about it. */
   const highlight = useRef<NonNullable<Start["evidence"]>[number] | null>(null);
-  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [isAdding, setAdding] = useState(false);
-  const [trashing, setTrashing] = useState(false);
-  const [isMoving, setMoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -138,8 +164,12 @@ function Detail({ note, onChange, onReload }: DetailProps) {
       return false;
     }
   };
-  const move = (name: "trash" | "restore", done: string) =>
-    run(() => api<Note>("POST", `/notes/${note.id}/${name}`), done);
+  const actions = useRef<HTMLDivElement>(null);
+  const move = async (name: "trash" | "restore", done: string) => {
+    if (!(await run(() => api<Note>("POST", `/notes/${note.id}/${name}`), done))) return;
+    // The button that was pressed is gone. The one that takes it back is in its place.
+    rescueFocus(() => actions.current?.querySelector(name === "trash" ? "button" : "button:last-of-type"));
+  };
   const unplaced = note.highlights.filter((item) => item.unplaced).length;
   return (
     <>
@@ -150,7 +180,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
         joined
         actions={
           !editing && (
-            <>
+            <div ref={actions} className="row">
               {note.trashed ? (
                 <Button onClick={() => void move("restore", "This Note is restored.")}>Restore</Button>
               ) : (
@@ -166,14 +196,19 @@ function Detail({ note, onChange, onReload }: DetailProps) {
                   <Link className="button" href={`/essays/new?note=${note.id}`}>
                     Start an essay from this
                   </Link>
-                  <Button onClick={() => setTrashing(true)}>Move to Trash</Button>
+                  <Button onClick={() => void move("trash", "")}>Move to Trash</Button>
                 </>
               )}
-            </>
+            </div>
           )
         }
       />
-      {note.trashed && <Message tone="warn">This Note is in Trash.</Message>}
+      {note.trashed && (
+        <Message tone="warn">
+          This Note is in Trash. Its tags, highlights and links stay with it
+          {note.essays.some((essay) => essay.cites) && ", and essays keep the words they cite"}.
+        </Message>
+      )}
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
       {editing ? (
@@ -328,35 +363,6 @@ function Detail({ note, onChange, onReload }: DetailProps) {
           </Fold>
         </>
       )}
-      <Dialog title="Move to Trash" open={trashing} onClose={() => setTrashing(false)} busy={isMoving}>
-        <p>You can restore this Note from Trash. Its tags, highlights and links stay with it.</p>
-        {note.essays.length > 0 && (
-          <p>
-            {note.essays.filter((essay) => essay.cites).length > 0
-              ? "Essays keep the words they already cite."
-              : "Essays that began here are not changed."}
-          </p>
-        )}
-        <div className="row">
-          <Button
-            kind="primary"
-            busy={isMoving}
-            onClick={() => {
-              setMoving(true);
-              void move("trash", "").then((ok) => {
-                setMoving(false);
-                setTrashing(false);
-                if (ok) router.push("/notes");
-              });
-            }}
-          >
-            Move to Trash
-          </Button>
-          <Button busy={isMoving} onClick={() => setTrashing(false)}>
-            Cancel
-          </Button>
-        </div>
-      </Dialog>
     </>
   );
 }

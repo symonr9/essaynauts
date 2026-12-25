@@ -10,6 +10,7 @@ import {
   noteChange,
   noteDeleteInput,
   noteInput,
+  noteMoveInput,
   quoteScope,
 } from "../shared/notes";
 import {
@@ -24,6 +25,7 @@ import {
   listNotes,
   listQuotes,
   moveNote,
+  moveNotes,
   removeHighlight,
 } from "./notes";
 
@@ -46,6 +48,12 @@ export const noteRoutes = [
   ),
   route("POST /notes", { input: noteInput, maxBytes }, ({ app, input }) => createNote(app, input)),
   route("POST /notes/delete", { input: noteDeleteInput }, ({ app, input }) => deleteNotes(app, input)),
+  route("POST /notes/trash", { input: noteMoveInput }, ({ app, input }) =>
+    moveNotes(app, input.ids, "trash"),
+  ),
+  route("POST /notes/restore", { input: noteMoveInput }, ({ app, input }) =>
+    moveNotes(app, input.ids, "restore"),
+  ),
   route("GET /trash/notes", {}, ({ app, query }) => countNoteTrash(app, draftIds(query))),
   route("POST /trash/notes/empty", { input: emptyTrashInput }, ({ app, input }) =>
     emptyNoteTrash(app, input),

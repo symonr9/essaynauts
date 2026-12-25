@@ -19,7 +19,7 @@ import {
   savedText,
 } from "../shared/import";
 import { fromType, TYPES, typeOf } from "../shared/sources";
-import { ChangeMenu, Pick, useSelection } from "./selection";
+import { ChangeMenu, Pick, useSelection } from "@/ui/selection";
 
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 const OUT: Record<Exclude<OutReason, "">, string> = {

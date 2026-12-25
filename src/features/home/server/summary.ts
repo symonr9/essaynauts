@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { listBooks } from "@/features/library/server/books";
 import { readMotif, readPlanet, readSpecimen } from "@/features/worlds/server/settle";
 import { moonsFor } from "@/features/worlds/shared/planet";
 import {
@@ -19,6 +20,8 @@ import { ACTIVITY_WEEKS, type HomeSummary, type HomeWeek, type HomeWorld, WEEK_M
 
 /** Home shows this many worlds, however large the library is. */
 const RECENT_WORLDS = 4;
+/** And this many works in progress. The library lists the rest. */
+const READING_NOW = 4;
 
 const reached = (kind: "started" | "finished") =>
   sql<number>`exists (select 1 from ${milestone} where ${milestone.bookId} = ${book.id} and ${milestone.kind} = ${kind} and ${milestone.revealedAt} is not null)`;
@@ -50,6 +53,29 @@ function worldsOf(app: App, where: ReturnType<typeof and>, limit: number): HomeW
       stage: row.finished ? 2 : row.started ? 1 : 0,
       moons: moonsFor(row.pages),
     }));
+}
+
+function readingNow(app: App): HomeSummary["reading"] {
+  const { total, books } = listBooks(app, {
+    search: "",
+    status: "reading",
+    tagId: null,
+    sort: "recent",
+    hidden: false,
+    after: null,
+    limit: READING_NOW,
+  });
+  return {
+    total,
+    books: books.map(({ id, title, author, medium, form, cover }) => ({
+      id,
+      title,
+      author,
+      medium,
+      form,
+      cover,
+    })),
+  };
 }
 
 /**
@@ -224,6 +250,7 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
           world: firstBook ? (worldsOf(app, inArray(book.id, [firstBook.bookId]), 1)[0] ?? null) : null,
         }
       : null,
+    reading: readingNow(app),
     worlds: worldsOf(app, undefined, RECENT_WORLDS),
     journal: {
       fauna: tally.fauna,

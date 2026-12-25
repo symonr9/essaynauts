@@ -13,6 +13,7 @@ import {
   type Status,
   STATUSES,
   tagInput,
+  tagManyInput,
   TAGGED,
   type Tagged,
 } from "../shared/library";
@@ -22,13 +23,16 @@ import {
   changeBook,
   changeEdition,
   createBook,
+  finishedYears,
   getBook,
   listBooks,
   listDiscoveries,
   reveal,
   setHidden,
 } from "./books";
-import { addTag, deleteTag, listTags, removeTag, renameTag } from "./tags";
+import { mergeInput } from "../shared/merge";
+import { mergeBooks, previewMerge } from "./merge";
+import { addTag, deleteTag, listTags, removeTag, renameTag, tagMany } from "./tags";
 import { coverFromOpenLibrary, coverResponse, removeCover, uploadCover } from "./covers";
 import { readLimited } from "@/server/http/api";
 import { MAX_IMAGE_BYTES } from "@/features/essays/server/images";
@@ -57,6 +61,8 @@ export const libraryRoutes = [
       kind: oneOf<WorldKind>(WORLD_KINDS, query.get("kind")) ?? "all",
       medium: oneOf(MEDIUM_OPTIONS, query.get("medium")),
       form: oneOf(TALK_KINDS, query.get("form")),
+      year: /^\d{4}$/.exec(query.get("year") ?? "")?.[0] ?? null,
+      except: query.get("except"),
       after: query.get("after"),
     });
     // Lists that only name books leave the art out.
@@ -80,6 +86,11 @@ export const libraryRoutes = [
   route("POST /books/:id/cover/lookup", { input: coverFromLookup }, ({ app, params, input }) =>
     coverFromOpenLibrary(app, params.id!, input.coverId),
   ),
+  route("GET /finished-years", {}, ({ app }) => finishedYears(app)),
+  route("GET /books/:id/merge/:from", {}, ({ app, params }) => previewMerge(app, params.id!, params.from!)),
+  route("POST /books/:id/merge", { input: mergeInput }, ({ app, params, input }) =>
+    mergeBooks(app, params.id!, input),
+  ),
   route("POST /books/:id/hide", {}, ({ app, params }) => setHidden(app, params.id!, true)),
   route("POST /books/:id/unhide", {}, ({ app, params }) => setHidden(app, params.id!, false)),
   route("POST /books/:id/editions", { input: newEditionInput }, ({ app, params, input }) =>
@@ -96,6 +107,9 @@ export const libraryRoutes = [
     renameTag(app, params.id!, input.name),
   ),
   route("DELETE /tags/:id", {}, ({ app, params }) => deleteTag(app, params.id!)),
+  route("POST /tagged/:kind", { input: tagManyInput }, ({ app, params, input }) =>
+    tagMany(app, tagged(params.kind), input),
+  ),
   route("POST /tagged/:kind/:id", { input: tagInput }, async ({ app, params, input }) => ({
     tags: await addTag(app, tagged(params.kind), params.id!, input.name),
   })),

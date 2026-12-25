@@ -335,7 +335,7 @@ export function matched(books: Book[], work: Omit<ImportWork, "book">): ImportWo
   return book ? inLibrary(work, book) : { ...work, book: null };
 }
 
-const inLibrary = (
+export const inLibrary = (
   { title, author, medium }: Omit<ImportWork, "book">,
   { id, ...book }: Book,
 ): ImportWork => ({

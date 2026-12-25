@@ -27,6 +27,7 @@ export const SORTS = [
   { value: "title", label: "Title" },
   { value: "author", label: "Author" },
   { value: "rating", label: "Rating" },
+  { value: "finished", label: "Date finished" },
 ] as const;
 export type Sort = (typeof SORTS)[number]["value"];
 
@@ -95,6 +96,7 @@ const url = z
     return address;
   })
   .nullable();
+export const MAX_REFLECTION = 50_000;
 const readCount = z.int().min(0).max(999);
 
 export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
@@ -124,7 +126,7 @@ const bookFields = z.strictObject({
   finishedOn: readingDate.nullable().default(null),
   /** 0 when the reader did not say. A finished book then counts as read once. */
   readCount: readCount.default(0),
-  reflection: optional(50_000).default(null),
+  reflection: optional(MAX_REFLECTION).default(null),
   tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
   /** The search result the reader picked, kept so the work can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
@@ -163,7 +165,7 @@ export const bookChange = z.strictObject({
   firstYear: firstYear.optional(),
   url: url.optional(),
   description: optional(5000).optional(),
-  reflection: optional(50_000).optional(),
+  reflection: optional(MAX_REFLECTION).optional(),
   preferredEditionId: z.string().min(1).max(64).optional(),
 });
 
@@ -256,6 +258,12 @@ export function describeEdition(edition: Edition, kind: Medium): string {
 
 export const tagInput = z.strictObject({
   name: tagName,
+});
+/** One tag for everything the reader selected on one page of a list, or off all of it. */
+export const tagManyInput = z.strictObject({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(100),
+  name: tagName,
+  off: z.boolean().default(false),
 });
 export const TAGGED = ["books", "notes", "essays"] as const;
 export type Tagged = (typeof TAGGED)[number];

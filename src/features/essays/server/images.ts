@@ -339,7 +339,11 @@ export async function tidyImages(app: App): Promise<void> {
   if (brokenCovers.length) {
     await app.write(
       (tx) =>
-        void tx.update(book).set({ coverFile: null }).where(inArray(book.coverFile, brokenCovers)).run(),
+        void tx
+          .update(book)
+          .set({ coverFile: null, coverSource: null })
+          .where(inArray(book.coverFile, brokenCovers))
+          .run(),
     );
   }
   await removeUnusedImages(app);

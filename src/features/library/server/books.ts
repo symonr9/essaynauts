@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/library";
 import {
@@ -245,7 +245,11 @@ export function getBook(app: App, id: string): Book {
   };
 }
 
-const ORDER: Record<Sort, { by: SQL; down: boolean }> = {
+/** Works without a date come last, whichever way the list goes. "~" sorts after every year. */
+const finishedKey = (down: boolean) => sql`coalesce(${book.finishedOn}, ${down ? "" : "~"})`;
+const finishedYear = sql<string>`substr(${book.finishedOn}, 1, 4)`;
+
+const ORDER: Record<Exclude<Sort, "finished">, { by: SQL; down: boolean }> = {
   recent: { by: sql`${book.updatedAt}`, down: true },
   added: { by: sql`${book.createdAt}`, down: true },
   title: { by: sql`fold(${book.title})`, down: false },
@@ -265,7 +269,13 @@ export interface BookQuery {
   medium?: Medium | null;
   /** One kind of talk. */
   form?: string | null;
+  /** Four digits. Finds every work finished that year, however exact its date is. */
+  year?: string | null;
+  /** Leave out one work, when the reader looks for another copy of it. */
+  except?: string | null;
   after: string | null;
+  /** Fewer than a page, for a short list. */
+  limit?: number;
 }
 
 const summaryColumns = {
@@ -299,8 +309,9 @@ export function summariesOf(app: App, ids: string[]): BookSummary[] {
 }
 
 export function listBooks(app: App, query: BookQuery): BookPage {
-  const { by, down: usual } = ORDER[query.sort];
-  const down = query.down ?? usual;
+  const order = query.sort === "finished" ? null : ORDER[query.sort];
+  const down = query.down ?? order?.down ?? true;
+  const by = order?.by ?? finishedKey(down);
   const isSystem = sql`(${book.series} is not null or exists (select 1 from ${edition} where ${edition.id} = ${book.preferredEditionId} and ${edition.contents} is not null))`;
   const matching = and(
     eq(book.ownerId, app.ownerId),
@@ -311,6 +322,8 @@ export function listBooks(app: App, query: BookQuery): BookPage {
     query.medium === "talk" && query.form
       ? sql`case when json_valid(${book.facts}) then json_extract(${book.facts}, '$.kind') end = ${query.form}`
       : undefined,
+    query.year ? eq(finishedYear, query.year) : undefined,
+    query.except ? ne(book.id, query.except) : undefined,
     query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
     query.search
       ? or(
@@ -321,14 +334,15 @@ export function listBooks(app: App, query: BookQuery): BookPage {
         )
       : undefined,
   );
+  const size = query.limit ?? PAGE_SIZE;
   const rows = app.db
     .select({ ...summaryColumns, key: by })
     .from(book)
     .where(and(matching, readCursor(query.after, by, book.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(book.id) : asc(book.id))
-    .limit(PAGE_SIZE + 1)
+    .limit(size + 1)
     .all();
-  const { items, next } = pageOf(rows, PAGE_SIZE);
+  const { items, next } = pageOf(rows, size);
   const { total } = app.db
     .select({ total: sql<number>`count(*)` })
     .from(book)
@@ -337,7 +351,18 @@ export function listBooks(app: App, query: BookQuery): BookPage {
   return { books: items.map(summaryOf), next, total };
 }
 
-const stale = () =>
+/** The years the reader finished something in, newest first. */
+export const finishedYears = (app: App): { years: string[] } => ({
+  years: app.db
+    .selectDistinct({ year: finishedYear })
+    .from(book)
+    .where(and(eq(book.ownerId, app.ownerId), isNull(book.hiddenAt), isNotNull(book.finishedOn)))
+    .orderBy(desc(finishedYear))
+    .all()
+    .map(({ year }) => year),
+});
+
+export const stale = () =>
   new AppError("stale_revision", 409, "This changed somewhere else. Reload to see the newer version.");
 
 export async function changeBook(app: App, id: string, input: z.output<typeof bookChange>): Promise<Book> {

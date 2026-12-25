@@ -505,6 +505,25 @@ export async function moveNote(app: App, id: string, move: "trash" | "restore"):
   return getNote(app, id);
 }
 
+/** Move several Notes at once. If one is not the reader's, none move. Those already there stay as they are. */
+export async function moveNotes(app: App, ids: string[], move: "trash" | "restore") {
+  const moved = await app.write((tx) => {
+    let count = 0;
+    for (const id of new Set(ids)) {
+      const isThere = find(app, tx, id).trashedAt !== null;
+      if (isThere === (move === "trash")) continue;
+      tx.update(note)
+        .set({ trashedAt: move === "trash" ? app.timestamp() : null })
+        .where(own(app, id))
+        .run();
+      app.audit(tx, `note.${move}`, id);
+      count++;
+    }
+    return count;
+  });
+  return { moved };
+}
+
 /** Remove Notes from Trash for good. Essays keep the words they already cite. */
 export async function deleteNotes(app: App, input: z.output<typeof noteDeleteInput>) {
   await app.write((tx) => {

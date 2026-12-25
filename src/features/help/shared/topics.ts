@@ -20,7 +20,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Home shows where you left off: the essay to continue, what your library holds, your newest worlds and Fauna, and what you started each week.",
+          "Home shows where you left off: the essay to continue, what you are in the middle of, what your library holds, your newest worlds and Fauna, and what you started each week.",
           "Choose New to add an essay, a library entry or a Note, to get a question to start from, or to import notes. New here? Try the guided example, or take the tour again.",
         ],
       },
@@ -57,6 +57,7 @@ export const HELP_TOPICS = {
           "A talk is a podcast, sermon, lecture, interview or video. Add a podcast once, and name the episode in each Note.",
           "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page. Settings has the choice of search engine.",
           "Set how far you are as you go, and rate it in half stars. For when you started or finished, a year is enough. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
+          "The menu on a card also changes the status, rating and date finished. To tag several works, choose Select works. If something is here twice, open the one to keep and choose Merge with another entry from its menu.",
         ],
         example:
           "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",
@@ -93,6 +94,7 @@ export const HELP_TOPICS = {
         body: [
           "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose where it is from and add the place, such as a page.",
           "Write your own thoughts below it. To use only part of a long Quote, open it and highlight those words. The highlight can be cited by itself.",
+          "Typing several Quotes from one book? Save and add another keeps the book and chapter for the next one. To tag or remove several Notes at once, choose Select Notes. Anything you move to Trash comes back with Undo.",
         ],
       },
       {

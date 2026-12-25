@@ -243,7 +243,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
 test("ART-08: a Link Note becomes an article and stays a Note", async ({ server, web, page }) => {
   await openReady(server, page, "/notes/new?kind=link");
   await page.getByRole("textbox", { name: "Address (required)" }).fill(`${web.url}/story`);
-  await page.getByRole("button", { name: /^Save/ }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Add as an article" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
   await expect(dialog.getByRole("radio", { name: "Article", exact: true })).toBeChecked();

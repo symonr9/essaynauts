@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./controls";
 import { Loaded } from "./loaded";
 import { rescueFocus } from "./rescue-focus";
@@ -64,7 +64,8 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
       <Loaded resource={resource} what={what}>
         {(data) => (
           <>
-            {children(data, resource, first)}
+            {/* What a page holds, such as a selection, ends with it. */}
+            <Fragment key={after ?? ""}>{children(data, resource, first)}</Fragment>
             {(trail.length > 0 || data.next !== null) && (
               <nav className="row" aria-label={`Pages of ${what}`}>
                 {trail.length > 0 && (
@@ -86,10 +87,10 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
   );
 }
 
-/** After an item leaves a list, put focus on the item that took its place. */
 /** About two seconds, for a list that goes back to its first page before the button that emptied it leaves. */
 export const SLOW_LIST = 120;
 
+/** After an item leaves a list, put focus on the item that took its place. */
 export function focusRow(list: HTMLElement | null, position: number, frames?: number): void {
   rescueFocus(() => {
     const rows = list?.querySelectorAll("li") ?? [];

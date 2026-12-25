@@ -10,6 +10,12 @@ const upTo = (last: number) => Array.from({ length: last }, (_, at) => two(at + 
 const lastDay = (year: string, month: string) =>
   new Date(Date.UTC(year.length === 4 ? Number(year) : 2024, Number(month), 0)).getUTCDate();
 
+/** The reader's own day, such as "2026-02-18". */
+export function today(): string {
+  const now = new Date();
+  return [now.getFullYear(), two(now.getMonth() + 1), two(now.getDate())].join("-");
+}
+
 interface ReadingDateProps {
   legend: string;
   /** As much as the reader knows: 2026, 2026-02 or 2026-02-18. While they type, the year may be missing. */
@@ -24,10 +30,6 @@ export function ReadingDate({ legend, value, onChange, ...props }: ReadingDatePr
   const say = (nextYear: string, nextMonth: string, nextDay: string) => {
     const isReal = nextMonth !== "" && Number(nextDay) <= lastDay(nextYear, nextMonth);
     onChange([nextYear, nextMonth, isReal ? nextDay : ""].join("-").replace(/-+$/, ""));
-  };
-  const today = () => {
-    const now = new Date();
-    say(String(now.getFullYear()), two(now.getMonth() + 1), two(now.getDate()));
   };
   return (
     <fieldset className="reading-date" {...props}>
@@ -76,7 +78,7 @@ export function ReadingDate({ legend, value, onChange, ...props }: ReadingDatePr
             </select>
           )}
         </Field>
-        <Button kind="quiet" onClick={today}>
+        <Button kind="quiet" onClick={() => onChange(today())}>
           Today
         </Button>
       </div>
