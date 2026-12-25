@@ -255,6 +255,12 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
     archive: and(isNull(essay.trashedAt), isNotNull(essay.archivedAt)),
     trash: isNotNull(essay.trashedAt),
   }[view];
+  const matching = and(
+    eq(essay.ownerId, app.ownerId),
+    inView,
+    search ? contains(essay.title, search) : undefined,
+    tagId ? hasTag("essays", essay.id, tagId) : undefined,
+  );
   const rows = app.db
     .select({
       id: essay.id,
@@ -269,15 +275,7 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
     })
     .from(essay)
     .leftJoin(creature, eq(creature.essayId, essay.id))
-    .where(
-      and(
-        eq(essay.ownerId, app.ownerId),
-        inView,
-        search ? contains(essay.title, search) : undefined,
-        tagId ? hasTag("essays", essay.id, tagId) : undefined,
-        readCursor(query.after, by, essay.id, down),
-      ),
-    )
+    .where(and(matching, readCursor(query.after, by, essay.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(essay.id) : asc(essay.id))
     .limit(PAGE_SIZE + 1)
     .all();
@@ -289,6 +287,7 @@ export function listEssays(app: App, query: EssayQuery): EssayPage {
       preview: previewOf(head),
     })),
     next,
+    total: app.db.select({ total: count() }).from(essay).where(matching).get()!.total,
   };
 }
 

@@ -40,6 +40,21 @@ export function tagsOf(app: App, kind: Tagged, id: string): Tag[] {
     .all();
 }
 
+/** The tags of every item on one page of a list, read at once. */
+export function tagsOfAll(app: App, kind: Tagged, ids: string[]): Map<string, Tag[]> {
+  const { links } = LINKS[kind];
+  const found = new Map<string, Tag[]>();
+  const rows = app.db
+    .select({ itemId: links.itemId, id: tag.id, name: tag.name })
+    .from(links)
+    .innerJoin(tag, eq(links.tagId, tag.id))
+    .where(and(inArray(links.itemId, ids), eq(tag.ownerId, app.ownerId)))
+    .orderBy(asc(tag.key))
+    .all();
+  for (const { itemId, ...one } of rows) found.set(itemId, [...(found.get(itemId) ?? []), one]);
+  return found;
+}
+
 /** True when this item carries the tag. Use it inside a list's conditions. */
 export function hasTag(kind: Tagged, itemId: unknown, id: string) {
   const { links } = LINKS[kind];

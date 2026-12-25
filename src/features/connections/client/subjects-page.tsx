@@ -75,7 +75,7 @@ export function AllSubjects() {
         }
         search={<SearchBox label="Search subjects" value={search} onChange={setSearch} />}
       />
-      <Paged<SubjectPage> path={`/subjects?q=${encodeURIComponent(query)}`} what="subjects">
+      <Paged<SubjectPage> main path={`/subjects?q=${encodeURIComponent(query)}`} what="subjects">
         {({ subjects }) =>
           subjects.length ? (
             <ul className="grid">

@@ -2,7 +2,7 @@
 
 import { memo, useMemo, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
-import { TagChips } from "@/features/library/client/tags";
+import { TagChips, withTags } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { messageOf } from "@/ui/api";
@@ -562,8 +562,7 @@ function EditNote({ note, works, onSave }: EditProps) {
       onSubmit={(event) => {
         event.preventDefault();
         const { kind, text, comment, speaker, chapter, page, work } = value;
-        const name = tag.trim();
-        const tags = name ? [...value.tags, name] : value.tags;
+        const tags = withTags(value.tags, tag);
         const isSame = text === wordsOf(note);
         onSave({
           kind,

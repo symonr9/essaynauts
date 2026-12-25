@@ -112,6 +112,9 @@ export interface NoteSummary {
   attribution: string;
   url: string | null;
   updatedAt: string;
+  /** What it is about, apart from its source. */
+  books: BookLabel[];
+  tags: Tag[];
 }
 
 export const NOTE_SORTS = [
@@ -145,9 +148,10 @@ export interface Note extends NoteSummary {
   happenedOn: string | null;
   createdAt: string;
   trashed: boolean;
-  books: BookLabel[];
-  tags: Tag[];
   highlights: Highlight[];
+  /** Whether other writing is linked to it, and whether a reflection began from it. */
+  hasLinks: boolean;
+  hasReflections: boolean;
   /** Essays that began from this Note or cite it. */
   essays: { id: string; title: string; cites: boolean }[];
 }

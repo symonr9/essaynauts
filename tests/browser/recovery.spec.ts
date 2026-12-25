@@ -58,6 +58,8 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   const form = await page.context().newPage();
   await form.goto(`${server.url}/notes/new?kind=thought`);
   await form.getByLabel("Your thought (required)").waitFor();
+  // The form also reads tags and works. Its page is complete before the program is swapped.
+  await form.waitForLoadState("networkidle");
   await server.kill();
   let key = "";
   const { heard, leave } = await takePort(server.port, (request, response) => {

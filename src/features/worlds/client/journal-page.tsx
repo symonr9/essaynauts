@@ -10,9 +10,10 @@ import { Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { Icon, type IconName } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
-import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
@@ -62,7 +63,7 @@ const SORTS: SortOption<JournalSort>[] = withIcons(JOURNAL_SORTS, {
   found: "clock",
   name: "a-z",
   book: "book",
-}).map((option) => ({ ...option, first: option.value === "found" ? "desc" : "asc" }));
+}).map((option) => ({ ...option, by: option.value === "found" ? "date" : "name" }));
 const VIEWS = withIcons(JOURNAL_VIEWS, { journal: "journal-book", grid: "grid", list: "rows" });
 
 /** The moment a day begins on this device, some days later. */
@@ -109,12 +110,7 @@ export function JournalPageView() {
         title="Field Journal"
         icon={iconFor("/journal")}
         help="journal"
-        actions={
-          <Link className="button" href="/library">
-            <Icon name="library" />
-            Open your library
-          </Link>
-        }
+        actions={<IconLink icon="library" label="Open your library" href="/library" />}
         lead="Everything you have found, with your own observations of plants and creatures."
         tools={
           <FilterBar
@@ -138,7 +134,7 @@ export function JournalPageView() {
                   options={KINDS}
                   onChange={(kind) => show({ kind })}
                 />
-                <SortSwitch
+                <SortMenu
                   value={shown.sort}
                   dir={shown.dir}
                   options={SORTS}
@@ -194,14 +190,19 @@ export function JournalPageView() {
           <WorldTabs homes={homes} book={shown.book} onChoose={(book) => show({ book })} />
           <div className="journal-desk">
             {shown.kind !== "wonders" && (
-              <Paged<JournalPage> path={`/journal?${query}`} what="discoveries">
+              <Paged<JournalPage> main path={`/journal?${query}`} what="discoveries" one="discovery">
                 {(page) => (
                   <Spread page={page} kind={shown.kind} view={view} filtered={narrowed} ribbon={<Ribbon />} />
                 )}
               </Paged>
             )}
             {(shown.kind === "wonders" || shown.kind === "both") && (
-              <Paged<WonderPage> path={`/wonders?${query}`} what="artifacts and events">
+              <Paged<WonderPage>
+                main
+                path={`/wonders?${query}`}
+                what="artifacts and events"
+                one="artifact or event"
+              >
                 {(page) => <Wonders page={page} view={view} filtered={filtered} />}
               </Paged>
             )}

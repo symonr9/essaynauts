@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
-import { expect, openReady, serve, test as base, type TestServer } from "./support/app";
+import { expect, openMore, openReady, serve, test as base, type TestServer } from "./support/app";
 import { png } from "./support/images";
 
 const RECORDED = JSON.parse(
@@ -148,7 +148,9 @@ async function drawn(images: Locator, count: number) {
 
 async function openAdd(page: Page) {
   await page.getByRole("button", { name: "Add to library" }).click();
-  return page.getByRole("dialog", { name: "Add to library" });
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await openMore(dialog);
+  return dialog;
 }
 
 async function search(dialog: Locator, text: string) {

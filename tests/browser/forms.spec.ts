@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, openReady, setDate, test } from "./support/app";
+import { expect, openMore, openReady, setDate, test } from "./support/app";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -8,7 +8,9 @@ const PIXEL = Buffer.from(
 const outside = (page: Page) => page.mouse.click(4, 4);
 const openAdd = async (page: Page) => {
   await page.getByRole("button", { name: "Add to library" }).click();
-  return page.getByRole("dialog", { name: "Add to library" });
+  const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await openMore(dialog);
+  return dialog;
 };
 const asks = (page: Page) => page.getByRole("dialog", { name: "Are you sure you want to close this?" });
 const date = (on: Page | Locator, name: string) => on.getByRole("group", { name, exact: true });

@@ -15,6 +15,7 @@ import {
 } from "react";
 import { Button, CancelButton, Dialog, Field } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
+import { isMac } from "@/ui/keys";
 import { ActionMenu } from "@/ui/menu";
 import { walk } from "../shared/document";
 import { type EssayImage, ImageForm } from "./image-form";
@@ -42,7 +43,6 @@ const BLOCKS = [
   ...[1, 2, 3, 4].map((level) => ({ value: `h${level}`, label: `Heading ${level}`, key: `${level}` })),
   { value: "codeBlock", label: "Code block", key: "C" },
 ];
-const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** One tab stop. Arrow keys move between controls, and Home and End reach the edges. */
 function Bar({ label, children }: { label: string; children: ReactNode }) {

@@ -19,10 +19,11 @@ import { SearchBox } from "@/ui/search-box";
 import { Icon } from "@/ui/icon";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { PageHeader } from "@/features/help/client/page-header";
+import { InPageTop } from "@/ui/page-top";
 import { Loaded } from "@/ui/loaded";
 import { SLOW_LIST } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
-import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
+import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
 import { leaveFor, useKept } from "@/ui/use-kept";
 import { useTab } from "@/ui/use-tab";
 import { useResource } from "@/ui/use-resource";
@@ -50,7 +51,7 @@ const EMPTY: Record<EssayView, string> = {
 const SORTS: readonly SortOption<EssaySort>[] = ESSAY_SORTS.map((option) => ({
   ...option,
   icon: option.value === "recent" ? "clock" : "a-z",
-  first: option.value === "recent" ? "desc" : "asc",
+  by: option.value === "recent" ? "date" : "name",
 }));
 type Layout = "grid" | "list";
 const LAYOUTS: readonly SwitchOption<Layout>[] = [
@@ -77,10 +78,12 @@ export function EssaysPage() {
         help="essays"
         actions={
           <>
-            <Button onClick={() => setStarting(true)}>Type or outline</Button>
+            <Button icon="outline" iconOnly="Type or outline" onClick={() => setStarting(true)} />
             <Link className="button" data-kind="primary" href="/essays/new">
               <Icon name="plus" />
-              New essay
+              <span>
+                New<span className="phone-hidden"> essay</span>
+              </span>
             </Link>
           </>
         }
@@ -280,7 +283,7 @@ function EssayList({ view }: { view: EssayView }) {
         }
         end={
           <>
-            <SortSwitch
+            <SortMenu
               value={sort}
               dir={dir}
               options={SORTS}
@@ -296,6 +299,11 @@ function EssayList({ view }: { view: EssayView }) {
       >
         {view !== "trash" && <TagSelect value={tagChoice} onChange={setTagChoice} />}
       </FilterBar>
+      <InPageTop slot="list">
+        <p role="status" className="small quiet list-count">
+          {page.data && `${page.data.total} ${page.data.total === 1 ? "essay" : "essays"}`}
+        </p>
+      </InPageTop>
       <Loaded resource={page} what="essays">
         {({ essays, next }) => (
           <div ref={list} tabIndex={-1} className="stack focus-target">
@@ -336,9 +344,15 @@ function EssayList({ view }: { view: EssayView }) {
               {essays.map((essay) => {
                 const name = displayTitle(essay.title);
                 return (
-                  <li key={essay.id} className="essay-card">
+                  <li key={essay.id} className="card essay-card">
                     <h2 className="serif">
-                      {view === "trash" ? name : <Link href={`/essays/${essay.id}`}>{name}</Link>}
+                      {view === "trash" ? (
+                        name
+                      ) : (
+                        <Link className="card-link" href={`/essays/${essay.id}`}>
+                          {name}
+                        </Link>
+                      )}
                     </h2>
                     <p className="essay-meta small quiet">
                       <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
@@ -355,7 +369,7 @@ function EssayList({ view }: { view: EssayView }) {
                     {essay.preview && <p className="essay-preview small">{essay.preview}</p>}
                     {essay.art && <EssayArtwork art={essay.art} />}
                     <ActionMenu
-                      className="essay-actions"
+                      className="card-menu essay-actions"
                       label={`Actions for ${name}`}
                       items={actions(essay)}
                     />

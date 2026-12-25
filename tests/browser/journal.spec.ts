@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { JournalPage, Settled } from "../../src/features/worlds/shared/worlds";
-import { changeSettings, expect, openReady, test } from "./support/app";
+import { changeSettings, expect, openReady, sortBy, test } from "./support/app";
 
 /** Call the local API as the open tab would. */
 async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
@@ -106,14 +106,14 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
     "/library/discoveries",
   );
 
-  // Sort and view are switches beside the search, and every combination keeps one order.
+  // Sort and view stand beside the search, and every combination keeps one order.
   const sorts = {
-    "Name, ascending": "name",
-    "Date found, descending": "found",
-    "Source, ascending": "book",
+    Name: "name",
+    "Date found": "found",
+    Source: "book",
   } as const;
   for (const [sort, value] of Object.entries(sorts)) {
-    await page.getByRole("button", { name: sort, exact: true }).click();
+    await sortBy(page, sort);
     const order = await expected(page, `sort=${value}`);
     for (const view of ["Journal", "Grid", "List"]) {
       await page.getByRole("button", { name: view, exact: true }).click();
@@ -255,7 +255,7 @@ test("BW-23: names stay when art cannot be drawn, and nothing moves with reduced
     await page.getByRole("button", { name: view, exact: true }).click();
     await expect(names(page)).toHaveCount(2);
   }
-  await page.getByRole("button", { name: "Name, ascending", exact: true }).click();
+  await sortBy(page, "Name");
   const moving = await page.evaluate(() =>
     document
       .getAnimations()

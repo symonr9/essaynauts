@@ -135,6 +135,8 @@ export type EssaySort = (typeof ESSAY_SORTS)[number]["value"];
 export interface EssayPage {
   essays: EssaySummary[];
   next: string | null;
+  /** How many match in all. */
+  total: number;
 }
 
 export interface Essay extends EssaySummary {

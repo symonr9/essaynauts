@@ -17,6 +17,8 @@ import { AddBook } from "@/features/library/client/add-book";
 import { BookCover } from "@/features/library/client/cover";
 import { type ReadingChange, ReadingDialog } from "@/features/library/client/reading-dialog";
 import { LIBRARY_START } from "@/features/library/shared/filters";
+import { aboutLine, iconOfKind } from "@/features/notes/client/note-card";
+import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { shownDay } from "@/features/library/shared/dates";
 import { Globe, Portrait, worldPath } from "@/features/worlds/client/art";
@@ -24,6 +26,7 @@ import { useArrivingArt } from "@/features/worlds/client/settling";
 import { shownName } from "@/features/worlds/shared/worlds";
 import { Button, Notice } from "@/ui/controls";
 import { Icon, type IconName } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import { Loaded } from "@/ui/loaded";
 import { ActionMenu } from "@/ui/menu";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -48,8 +51,6 @@ export function Home() {
 const plural = (total: number, one: string, many = `${one}s`) => `${total} ${total === 1 ? one : many}`;
 
 const SHORTCUTS: { href: string; label: string; icon: IconName }[] = [
-  { href: "/library", label: "Library", icon: iconFor("/library") },
-  { href: "/essays", label: "Essays", icon: iconFor("/essays") },
   { href: "/example", label: "Guided example", icon: "book" },
   { href: "/welcome", label: "Take the tour again", icon: "help" },
 ];
@@ -88,7 +89,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
             items={[
               { label: "Essay", icon: "essay", onSelect: () => router.push("/essays/new") },
               { label: "Library entry", icon: "library", onSelect: () => setAdding(true) },
-              { label: "Note", icon: "quote", onSelect: () => router.push("/notes/new") },
+              { label: "Note", icon: "quote", keys: "Alt+N", onSelect: () => router.push("/notes/new") },
               {
                 label: "New prompt",
                 icon: "prompt",
@@ -164,9 +165,12 @@ function Summary({ summary, reload, onAddBook }: SummaryProps) {
           </li>
         </ul>
       </div>
-      <ReadingNow reading={summary.reading} reload={reload} />
       {!isEmpty && (
         <>
+          <div className="home-cards">
+            <ReadingNow reading={summary.reading} reload={reload} />
+            <RecentNotes />
+          </div>
           <div className="home-cards">
             <RecentWorlds worlds={worlds} />
             <Journal journal={journal} />
@@ -187,11 +191,21 @@ function Count({ total, noun }: { total: number; noun: string }) {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+interface SectionProps {
+  title: string;
+  /** Leads to the page with the rest. */
+  more?: { href: string; label: string };
+  children: ReactNode;
+}
+
+function Section({ title, more, children }: SectionProps) {
   const id = `home-${title.toLowerCase().replaceAll(/\W+/g, "-")}`;
   return (
     <section className="panel stack-tight home-card" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <div className="card-head">
+        <h2 id={id}>{title}</h2>
+        {more && <IconLink icon="next" {...more} />}
+      </div>
       {children}
     </section>
   );
@@ -238,9 +252,9 @@ function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; relo
   const { total, books } = reading;
   return (
     <>
-      <Notice>{notice}</Notice>
-      {books.length > 0 && (
-        <Section title={headingFor(books)}>
+      <Section title={headingFor(books)}>
+        <Notice>{notice}</Notice>
+        {books.length > 0 ? (
           <ul ref={list} tabIndex={-1} className="home-reading focus-target">
             {books.map(({ id, title, author, medium, form, cover }) => {
               const words = wordsFor(medium);
@@ -256,39 +270,39 @@ function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; relo
                       </span>
                     </span>
                   </Link>
-                  <div className="row home-reading-actions" role="group" aria-label={title}>
-                    <Link className="button" href={`/notes/new?kind=quote&book=${id}`}>
-                      <Icon name="quote" />
-                      Save a Quote
-                    </Link>
-                    <Link className="button" href={`/notes/new?kind=thought&book=${id}`}>
-                      <Icon name="plus" />
-                      Add a Note
-                    </Link>
+                  <div className="home-reading-actions" role="group" aria-label={title}>
+                    <IconLink
+                      icon="quote"
+                      label={`Save a Quote from ${title}`}
+                      href={`/notes/new?kind=quote&book=${id}`}
+                    />
+                    <IconLink
+                      icon="thought"
+                      label={`Add a Note about ${title}`}
+                      href={`/notes/new?kind=thought&book=${id}`}
+                    />
                     <Button
                       icon="status-finished"
+                      iconOnly={`Mark ${title} ${words.status.finished.toLowerCase()}`}
                       onClick={() => {
                         setNotice("");
                         setChange({ id, title, isFinishing: true });
                       }}
-                    >
-                      Mark {words.status.finished.toLowerCase()}
-                    </Button>
+                    />
                   </div>
                 </li>
               );
             })}
           </ul>
-          {total > books.length && (
-            <Link
-              href="/library"
-              onClick={() => leaveFor("library", { ...LIBRARY_START, status: "reading" })}
-            >
-              See all {total}
-            </Link>
-          )}
-        </Section>
-      )}
+        ) : (
+          <p className="quiet">What you start reading, watching or playing appears here.</p>
+        )}
+        {total > books.length && (
+          <Link href="/library" onClick={() => leaveFor("library", { ...LIBRARY_START, status: "reading" })}>
+            See all {total}
+          </Link>
+        )}
+      </Section>
       <ReadingDialog
         change={change}
         onClose={() => setChange(null)}
@@ -300,9 +314,44 @@ function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; relo
   );
 }
 
+/** The newest Notes, one press away. They come from the Notes list, because Home's summary holds no written words. */
+const RECENT_NOTES = 4;
+
+function RecentNotes() {
+  const resource = useResource<NotePage>(`/notes?sort=added&limit=${RECENT_NOTES}`);
+  return (
+    <Section title="Recent Notes" more={{ href: "/notes", label: "Open your Notes" }}>
+      <Loaded resource={resource} what="your Notes">
+        {({ notes }) =>
+          notes.length ? (
+            <ul className="home-reading">
+              {notes.map((note) => (
+                <li key={note.id}>
+                  <Link className="home-reading-work home-note" href={`/notes/${note.id}`}>
+                    <Icon name={iconOfKind(note.kind)} />
+                    <span>
+                      <span className="visually-hidden">{kindLabel(note.kind)}: </span>
+                      <span className={note.kind === "quote" ? "serif home-words" : "home-words"}>
+                        {note.kind === "link" ? note.url : note.text}
+                      </span>
+                      <span className="small quiet home-about">{aboutLine(note)}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="quiet">Your newest Notes appear here.</p>
+          )
+        }
+      </Loaded>
+    </Section>
+  );
+}
+
 function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
   return (
-    <Section title="Recent worlds">
+    <Section title="Recent worlds" more={{ href: "/library", label: "Open the library" }}>
       {worlds.length ? (
         <ul className="home-worlds">
           {worlds.map((world) => (
@@ -317,14 +366,13 @@ function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
       ) : (
         <p className="quiet">Your first world appears when you add something to your library.</p>
       )}
-      <Link href="/library">Open the library</Link>
     </Section>
   );
 }
 
 function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary["journal"] }) {
   return (
-    <Section title="Field Journal">
+    <Section title="Field Journal" more={{ href: "/journal", label: "Open the Field Journal" }}>
       <p>
         {fauna ? `${fauna} Fauna found` : "No Fauna found yet"}
         {waiting > 0 && <span className="quiet">{` · ${waiting} waiting in your drafts`}</span>}
@@ -350,7 +398,6 @@ function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary
       ) : (
         <p className="small quiet">Write an essay to meet your first Fauna.</p>
       )}
-      <Link href="/journal">Open the Field Journal</Link>
     </Section>
   );
 }

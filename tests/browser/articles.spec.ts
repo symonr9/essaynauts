@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, openReady, serve, test as base } from "./support/app";
+import { expect, openMore, openReady, serve, test as base } from "./support/app";
 import { png } from "./support/images";
 
 const page = (body: string) => `<!doctype html><html><head>${body}</head><body></body></html>`;
@@ -82,6 +82,9 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
   await expect(dialog.getByLabel("Writer")).toHaveValue("A. Vale");
   await expect(dialog.getByLabel("Website or magazine")).toHaveValue("Harbor Review");
   await expect(dialog.getByLabel("Date published")).toHaveValue("2025-03-04");
+  // The closed section says what it holds.
+  await expect(dialog.getByText(/Filled in: cover/)).toBeVisible();
+  await openMore(dialog);
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
 
   // The picture comes back with the words of a form on a page that was left, as the browser's Back does.
@@ -113,6 +116,7 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
   // The same link is recognized, however it is written.
   await page.goto(`${server.url}/library`);
   const again = await openAdd(page);
+  await openMore(again);
   const before = web.asked.length;
   await again.getByLabel("Web address").fill(`${web.url}/story/#end`);
   await again.getByRole("button", { name: "Get details" }).click();
@@ -126,6 +130,7 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
 test("ART-04: the form stays usable while a page is slow", async ({ server, web, page }) => {
   await openReady(server, page, "/library");
   const dialog = await openAdd(page);
+  await openMore(dialog);
   await dialog.getByLabel("Web address").fill(`${web.url}/slow`);
   await dialog.getByRole("button", { name: "Get details" }).click();
   const about = dialog.getByLabel("What it is about");
@@ -137,6 +142,7 @@ test("ART-04: the form stays usable while a page is slow", async ({ server, web,
 
   await page.goto(`${server.url}/library`);
   const again = await openAdd(page);
+  await openMore(again);
   await again.getByLabel("Web address").fill(`${web.url}/slow`);
   await again.getByRole("button", { name: "Get details" }).click();
   await about.fill("My words");
@@ -215,6 +221,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
 }) => {
   await openReady(server, page, "/library");
   const dialog = await openAdd(page);
+  await openMore(dialog);
   const address = dialog.getByLabel("Web address");
   await dialog.getByRole("button", { name: "Get details" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Paste the web address of an article first.");
@@ -273,6 +280,7 @@ test("TALK-03: a link fills in a talk with its kind and its cover", async ({ ser
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Harbor Hour");
   await expect(dialog.getByLabel("Speaker or host")).toHaveValue("R. Moss");
   await expect(kind).toHaveValue("podcast");
+  await openMore(dialog);
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await dialog.getByRole("button", { name: "Add talk", exact: true }).click();
   await expect(page.getByText("Podcast · R. Moss")).toBeVisible();

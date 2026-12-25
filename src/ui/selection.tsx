@@ -3,6 +3,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "./controls";
 import { ActionMenu, type MenuItem } from "./menu";
+import { InPageTop } from "./page-top";
 import { rescueFocus } from "./rescue-focus";
 
 interface Row {
@@ -95,8 +96,8 @@ interface SelectableProps {
 /** A list with a button to start selecting, and a bar that stays in view while the reader selects. */
 export function Selectable({ selection, what, items, result, children }: SelectableProps) {
   const around = useRef<HTMLDivElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
   const { isSelecting, chosen } = selection;
-  const find = (selector: string) => () => around.current?.querySelector<HTMLElement>(selector);
   return (
     <div
       ref={around}
@@ -105,17 +106,17 @@ export function Selectable({ selection, what, items, result, children }: Selecta
       data-selecting={isSelecting || undefined}
     >
       {!isSelecting && !selection.isEmpty && (
-        <div className="select-start">
+        <InPageTop slot="list">
           <Button
+            ref={start}
             icon="task"
+            iconOnly={`Select ${what}`}
             onClick={() => {
               selection.start();
-              rescueFocus(find(".pick-item input"));
+              rescueFocus(() => around.current?.querySelector<HTMLElement>(".pick-item input"));
             }}
-          >
-            Select {what}
-          </Button>
-        </div>
+          />
+        </InPageTop>
       )}
       {children}
       {isSelecting && (
@@ -138,7 +139,7 @@ export function Selectable({ selection, what, items, result, children }: Selecta
           <Button
             onClick={() => {
               selection.stop();
-              rescueFocus(() => find(".select-start button")() ?? around.current);
+              rescueFocus(() => start.current ?? around.current);
             }}
           >
             Done

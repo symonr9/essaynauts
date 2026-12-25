@@ -11,7 +11,7 @@ import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
 import { DiscoveryModals } from "@/features/worlds/client/discovery-modal";
 import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
-import { PageTop } from "@/ui/page-top";
+import { ListSlot, PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import {
@@ -26,6 +26,7 @@ import {
   useEntered,
 } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import { ActionMenu } from "@/ui/menu";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
@@ -108,7 +109,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
   return (
     <DiscoveryModals>
       <PageTop back={<BackLink home="/library" />} />
-      <header className="panel stack">
+      <header className="panel stack book-header">
         <div className="row row-between">
           <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} whole />
           <BookWorldArt
@@ -140,20 +141,16 @@ function Detail({ book, onChange, onReload }: DetailProps) {
                 <Icon name="quote" />
                 Save a Quote
               </Link>
-              <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
-                <Icon name="plus" />
-                Add a Note
-              </Link>
-              <Link className="button" href={`/essays/new?book=${book.id}`}>
-                <Icon name="essay" />
-                Start an essay
-              </Link>
+              <IconLink icon="thought" label="Add a Note" href={`/notes/new?kind=thought&book=${book.id}`} />
+              <IconLink icon="essay" label="Start an essay" href={`/essays/new?book=${book.id}`} />
               {book.url && isWebAddress(book.url) && (
-                <a className="button" href={book.url} target="_blank" rel="noopener noreferrer">
-                  <Icon name="external" />
-                  Open {words.noun}
-                  <span className="visually-hidden"> (opens in a new window)</span>
-                </a>
+                <IconLink
+                  icon="external"
+                  label={`Open ${words.noun} (opens in a new window)`}
+                  href={book.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
               )}
             </nav>
             <ActionMenu
@@ -231,11 +228,6 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               tags={book.tags}
               onChange={(tags) => onChange({ ...book, tags })}
             />
-            <div>
-              <Button onClick={() => void setHidden(!book.hidden)}>
-                {book.hidden ? "Return to my library" : "Hide from my library"}
-              </Button>
-            </div>
           </>
         )}
       </Tabs>
@@ -270,17 +262,8 @@ function BookNotes({ book }: { book: Book }) {
           <p className="prose">{book.reflection}</p>
         </section>
       )}
-      <div className="row">
-        <Link className="button" href={`/notes/new?kind=quote&book=${book.id}`}>
-          <Icon name="plus" />
-          Save a Quote
-        </Link>
-        <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
-          <Icon name="plus" />
-          Add a Note
-        </Link>
-      </div>
-      <Paged<NotePage> path={`/notes?book=${book.id}`} what="Notes">
+      <ListSlot />
+      <Paged<NotePage> main path={`/notes?book=${book.id}`} what="Notes">
         {({ notes }, { reload }) => (
           <NoteList
             notes={notes}
@@ -291,13 +274,7 @@ function BookNotes({ book }: { book: Book }) {
         )}
       </Paged>
       <section className="stack-tight" aria-label={`Essays about this ${wordsFor(book.medium).noun}`}>
-        <div className="row row-between">
-          <h2>Essays</h2>
-          <Link className="button" href={`/essays/new?book=${book.id}`}>
-            <Icon name="plus" />
-            Start an essay
-          </Link>
-        </div>
+        <h2>Essays</h2>
         {book.essays.length > 0 ? (
           <ul className="stack-tight">
             {book.essays.map((essay) => (

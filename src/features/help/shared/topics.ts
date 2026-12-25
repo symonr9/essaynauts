@@ -20,7 +20,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Home shows where you left off: the essay to continue, what you are in the middle of, what your library holds, your newest worlds and Fauna, and what you started each week.",
+          "Home shows where you left off: the essay to continue, what you are in the middle of, your newest Notes, what your library holds, your newest worlds and Fauna, and what you started each week.",
           "Choose New to add an essay, a library entry or a Note, to get a question to start from, or to import notes. New here? Try the guided example, or take the tour again.",
         ],
       },
@@ -84,7 +84,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects.",
+          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects. Press Alt+N outside a text field to start one, and Ctrl+Enter to save it.",
           "A Quote keeps the exact words from the source and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
         ],
         example:

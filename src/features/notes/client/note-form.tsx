@@ -3,15 +3,19 @@
 import { useId, useRef, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { ReadingDate } from "@/features/library/client/reading-date";
-import { type Book, cleanTag, describeEdition } from "@/features/library/shared/library";
+import { type Book, type BookPage, describeEdition } from "@/features/library/shared/library";
+import { TagChips, withTags } from "@/features/library/client/tags";
 import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, ChoiceGroup, DiscardButton, Field, Message } from "@/ui/controls";
+import { Button, CardChoice, DiscardButton, Field, Message } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
+import { isMac } from "@/ui/keys";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { KINDS, type Note, type NoteKind } from "../shared/notes";
+import { iconOfKind } from "./note-card";
 
 export interface NoteValues {
   kind: NoteKind;
@@ -25,7 +29,9 @@ export interface NoteValues {
   url: string;
   happenedOn: string;
   books: PickedBook[];
-  tags: string;
+  tags: string[];
+  /** A tag typed and not yet added. It is saved with the rest. */
+  tag: string;
 }
 
 export const EMPTY_NOTE: NoteValues = {
@@ -40,7 +46,8 @@ export const EMPTY_NOTE: NoteValues = {
   url: "",
   happenedOn: "",
   books: [],
-  tags: "",
+  tags: [],
+  tag: "",
 };
 
 export const noteValues = (note: Note): NoteValues => ({
@@ -55,7 +62,8 @@ export const noteValues = (note: Note): NoteValues => ({
   url: note.url ?? "",
   happenedOn: note.happenedOn ?? "",
   books: note.books,
-  tags: "",
+  tags: [],
+  tag: "",
 });
 
 /** Send only what the chosen kind uses, so hidden fields cannot add anything. */
@@ -136,7 +144,7 @@ export function NoteForm({
         : await create<Note>("/notes", {
             ...body,
             kind: value.kind,
-            tags: value.tags.split(",").map(cleanTag).filter(Boolean),
+            tags: withTags(value.tags, value.tag),
           });
       draft.clear();
       if (!isAnother || !onAnother) return onSaved(saved);
@@ -157,6 +165,15 @@ export function NoteForm({
         ref={form}
         className="panel stack"
         aria-label={note ? "Edit Note" : "New Note"}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing)
+            return;
+          // A question on top of the form has its own answers.
+          const inner = (event.target as HTMLElement).closest("dialog");
+          if (inner && event.currentTarget.contains(inner)) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.requestSubmit();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           const { submitter } = event.nativeEvent as SubmitEvent;
@@ -172,11 +189,11 @@ export function NoteForm({
           </Message>
         )}
         {!note && (
-          <ChoiceGroup
+          <CardChoice
             legend="Kind of Note"
             name="kind"
             value={value.kind}
-            options={[...KINDS]}
+            options={KINDS.map((kind) => ({ ...kind, icon: iconOfKind(kind.value) }))}
             onChange={(kind) => set({ kind })}
           />
         )}
@@ -219,7 +236,9 @@ export function NoteForm({
             />
           )}
         </Field>
-        {value.kind === "quote" && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
+        {value.kind === "quote" && (
+          <Source draft={{ ...draft, set }} isNew={!note} onPick={() => setPicking("source")} />
+        )}
         {value.kind === "anecdote" && (
           <div className="stack-tight">
             <ReadingDate
@@ -270,24 +289,22 @@ export function NoteForm({
               ))}
             </ul>
           )}
-          <div>
+          <div className="row">
             <Button icon="library" onClick={() => setPicking("books")}>
               {value.books.length ? "Change links" : "Link from your library"}
             </Button>
+            {!note && value.kind !== "quote" && !value.books.length && (
+              <NowReading onPick={(book) => set({ books: [book] })} />
+            )}
           </div>
         </section>
         {!note && (
-          <Field label="Tags" hint="Separate tags with commas.">
-            {(control) => (
-              <input
-                {...control}
-                maxLength={600}
-                autoComplete="off"
-                value={value.tags}
-                onChange={(event) => set({ tags: event.target.value })}
-              />
-            )}
-          </Field>
+          <TagChips
+            tags={value.tags}
+            text={value.tag}
+            onText={(tag) => set({ tag })}
+            onChange={(tags, tag = value.tag) => set({ tags, tag })}
+          />
         )}
         {error && (
           <Message tone="bad">
@@ -302,7 +319,13 @@ export function NoteForm({
           </Message>
         )}
         <div className="row">
-          <Button type="submit" kind="primary" busy={busy}>
+          <Button
+            type="submit"
+            kind="primary"
+            busy={busy}
+            data-tip={isMac() ? "⌘ Enter" : "Ctrl+Enter"}
+            aria-keyshortcuts="Control+Enter Meta+Enter"
+          >
             Save
           </Button>
           {onAnother && (
@@ -347,7 +370,41 @@ export function NoteForm({
   );
 }
 
-function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => void }) {
+/** The few works in progress, because a new Note is most often about one of them. */
+const FEW = 4;
+
+function NowReading({ onPick }: { onPick: (book: PickedBook) => void }) {
+  const { data } = useResource<BookPage>("/books?status=reading&sort=recent&dir=desc");
+  const books = data?.books.slice(0, FEW) ?? [];
+  if (!books.length) return null;
+  return (
+    <div className="row" role="group" aria-label="In progress now">
+      {books.map(({ id, title, author, medium }) => (
+        <Button
+          key={id}
+          className="button-pick"
+          onClick={(event) => {
+            const row = event.currentTarget.closest("fieldset, section");
+            onPick({ id, title, author, medium });
+            // This button goes with the choice, and the one that changes it comes in its place.
+            rescueFocus(() => row?.querySelector("button"));
+          }}
+        >
+          <Icon name={medium} />
+          <span>{title}</span>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface SourceProps {
+  draft: Draft<NoteValues>;
+  isNew: boolean;
+  onPick: () => void;
+}
+
+function Source({ draft, isNew, onPick }: SourceProps) {
   const { value, set } = draft;
   const book = useResource<Book>(value.source ? `/books/${value.source.id}` : null);
   const words = wordsFor(value.source?.medium ?? "book");
@@ -386,9 +443,12 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
             </Button>
           </>
         ) : (
-          <Button icon="library" onClick={onPick}>
-            Choose from your library
-          </Button>
+          <>
+            <Button icon="library" onClick={onPick}>
+              Choose from your library
+            </Button>
+            {isNew && <NowReading onPick={(source) => set({ source, editionId: "" })} />}
+          </>
         )}
       </div>
       <div className="grid">

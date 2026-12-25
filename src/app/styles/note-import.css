@@ -99,7 +99,7 @@
   }
   .import-bar {
     position: sticky;
-    inset-block-end: 0;
+    inset-block-end: var(--bottom-bar, 0px);
     z-index: 1;
     padding-block: var(--gap-3);
     border-block-start: 1px solid var(--line);

@@ -29,6 +29,7 @@ interface ButtonProps extends ComponentProps<"button"> {
 
 export function Button({ kind, icon, iconOnly, busy, children, className, ...props }: ButtonProps) {
   // An unavailable button keeps its place in the tab order and does nothing.
+  const tip = (props as { "data-tip"?: string })["data-tip"];
   const unavailable = busy || props["aria-disabled"] === true || undefined;
   return (
     <button
@@ -38,7 +39,7 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
       data-kind={kind}
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
-      data-tip={iconOnly}
+      data-tip={iconOnly ?? tip}
       aria-disabled={unavailable}
       onClick={unavailable ? (event) => event.preventDefault() : props.onClick}
     >

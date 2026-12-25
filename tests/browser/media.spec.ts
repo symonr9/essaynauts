@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, openReady, serve, test as base, setDate } from "./support/app";
+import { expect, openMore, openReady, serve, setDate, test as base } from "./support/app";
 import { png } from "./support/images";
 
 const SHOW = {
@@ -54,6 +54,7 @@ async function openAdd(page: Page, medium: string) {
   await page.getByRole("button", { name: "Add to library" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
   await dialog.getByRole("radio", { name: medium, exact: true }).check();
+  await openMore(dialog);
   return dialog;
 }
 const call = (page: Page, method: string, url: string, data?: object) =>

@@ -16,11 +16,13 @@ test("BW-03: a planet that arrives during a press does not swallow the click", a
   expect(added.ok()).toBe(true);
   await page.goto(`${server.url}/library`);
   const link = page.getByRole("link", { name: "The Orchard Gate" });
+  const card = page.locator(".work");
   const before = await link.boundingBox();
-  await link.locator(".art-missing").hover();
+  // The link covers the whole card, its picture included.
+  await card.locator(".art-missing").first().hover({ force: true });
   await page.mouse.down();
   arrive();
-  await expect(link.locator("canvas")).toBeVisible();
+  await expect(card.locator("canvas").first()).toBeVisible();
   expect(await link.boundingBox()).toEqual(before);
   await page.mouse.up();
   await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();

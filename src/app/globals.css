@@ -210,6 +210,10 @@
     align-content: start;
     min-inline-size: 0;
   }
+  /* A place for a notice takes no room, and adds no gap, until there is one. */
+  :is(.stack, .stack-tight, .content) > [role="status"]:empty {
+    position: absolute;
+  }
   .stack-tight {
     display: grid;
     gap: var(--gap-2);
@@ -302,6 +306,10 @@
     & > legend {
       font-weight: 600;
     }
+    /* Browsers inset a legend by a couple of pixels, which leaves it off the edge of its fields. */
+    & > legend {
+      padding: 0;
+    }
     & :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
       inline-size: 100%;
       min-block-size: var(--target);
@@ -373,15 +381,87 @@
     min-inline-size: 0;
   }
   .card {
+    /* Everything on a card lines up with this one edge, bands along its side or foot included. */
+    --card-pad: var(--gap-4);
     display: grid;
     gap: var(--gap-2);
     align-content: start;
-    padding: var(--gap-4);
+    padding: var(--card-pad);
     border: 1px solid var(--line);
     border-radius: var(--round-card);
     background: var(--raised);
     min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+  /* The top of a card: what it is, then its menu. Icon buttons there take no height and end at the card's edge. */
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-2);
+    min-inline-size: 0;
+    min-block-size: 1.5rem;
+    & > :is(.button[data-icon-only], .card-menu, .pick-item) {
+      flex: none;
+      margin: -0.5rem -0.6rem -0.5rem 0;
+    }
+  }
+  /* What belongs to a card, along its foot, however short the words above it are. */
+  .card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--gap-1) var(--gap-3);
+    margin-block-start: auto;
+    padding-block-start: var(--gap-2);
+  }
+  .card-about {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+  }
+  .card-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & > li {
+      padding: 0 0.5rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+  }
+  /* One link opens the whole card. Its other controls stay above the link. */
+  .card:has(.card-link) {
+    position: relative;
+    & .card-link {
+      color: inherit;
+      text-decoration: none;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        /* Above pictures, which have a layer of their own. */
+        z-index: 1;
+        border-radius: inherit;
+      }
+      &:focus-visible {
+        outline: none;
+      }
+    }
+    & :is(button, input, summary, .pick-item, a:not(.card-link)) {
+      position: relative;
+      z-index: 2;
+    }
+    &:has(.card-link:hover) {
+      border-color: var(--accent);
+    }
+    &:has(.card-link:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
   }
   .grid {
     display: grid;
@@ -470,6 +550,9 @@
   }
   .row-end {
     align-items: end;
+    & > .button {
+      min-block-size: var(--target);
+    }
     & > .field {
       flex: 0 1 28rem;
       min-inline-size: min(100%, 10rem);
@@ -685,9 +768,6 @@
 }
 
 @layer features {
-  .note-card {
-    block-size: 100%;
-  }
   .drag-handle {
     display: inline-grid;
     place-items: center;
@@ -739,7 +819,7 @@
   }
   .save-problem {
     position: sticky;
-    inset-block-end: var(--gap-3);
+    inset-block-end: calc(var(--bottom-bar, 0px) + var(--gap-3));
     z-index: 3;
   }
   .focus-target:focus {
@@ -874,6 +954,7 @@
   }
   [data-focus] {
     & .shell {
+      --bottom-bar: 0px;
       grid-template-columns: minmax(0, 1fr);
     }
     & :is(.rail, .essay-back) {
@@ -1037,27 +1118,6 @@
     border: 1px dashed #9a93b0;
     border-radius: 50%;
   }
-  .world-grid {
-    display: grid;
-    gap: var(--gap-3);
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-  }
-  .world-grid > li,
-  .world-cards > li {
-    display: grid;
-    align-content: start;
-    justify-items: center;
-    gap: var(--gap-2);
-    text-align: center;
-    & p {
-      margin: 0;
-      justify-content: center;
-    }
-    & .world-link,
-    & .book-art {
-      inline-size: 100%;
-    }
-  }
   /* A cover beside the planet it grew into. */
   .book-art {
     display: flex;
@@ -1081,31 +1141,9 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    justify-content: center;
     gap: var(--gap-1);
-    padding: var(--gap-1) var(--gap-2);
     overflow: hidden;
     white-space: nowrap;
-  }
-  .world-cards {
-    display: grid;
-    gap: var(--gap-4);
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  }
-  .world-list > li {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--gap-2) var(--gap-4);
-    align-items: center;
-    padding-block: var(--gap-2);
-    border-block-end: 1px solid var(--line);
-    & .world-link {
-      display: flex;
-      flex: 1 1 16rem;
-      align-items: center;
-      text-align: start;
-      min-inline-size: 0;
-    }
   }
   .world-view,
   .journal-spread {
@@ -1205,7 +1243,8 @@
         animation: gesture-move 1.2s steps(1, end) 600ms 3;
       }
       /* Only the world under the pointer or focus moves, and only its picture. */
-      & .world-link:is(:hover, :focus-visible) .art {
+      & .world-link:is(:hover, :focus-visible) .art,
+      & .work:is(:hover, :has(.card-link:focus-visible)) .art:not(.resident-row *) {
         animation: drift 2.4s ease-in-out 2;
       }
     }

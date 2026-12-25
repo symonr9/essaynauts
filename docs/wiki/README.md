@@ -100,6 +100,10 @@ Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose *
 
 Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article gets its planet when you start or finish it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.
 
+### How do I save a Note quickly?
+
+Press Alt+N outside a text field to start one, and Ctrl+Enter to save it. A new Note offers up to four works you have in progress, so the source takes one press. [Decision 0058](../decisions/0058-focused-layout.md) gives the reasons, and [LIB-34](../test-suites/02-library-and-imports.md) holds the check.
+
 ### Must a writing prompt be a question?
 
 No. [Writing invitations](../decisions/0043-writing-invitations.md) include offline exercises such as “Rewrite the last line as a promise.” The next prompt asks for a different kind of thinking from the last few. [Decision 0055](../decisions/0055-prompts-and-challenges.md) explains the choice and [PRM-04](../test-suites/04-reading-prompts.md) checks it.

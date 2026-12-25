@@ -19,7 +19,7 @@ import { type ReadingChange, ReadingDialog } from "./reading-dialog";
 import { TagMany } from "./tag-many";
 
 /** One row of residents fits on a card. The world's own page shows them all. */
-const MAX_RESIDENTS = 6;
+const MAX_RESIDENTS = 5;
 const count = (total: number, one: string) => `${total} ${one}${total === 1 ? "" : "s"}`;
 
 /** The planet of a book, or an empty orbit until the reader has revealed it. */
@@ -84,65 +84,76 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
         const words = wordsFor(medium);
         const system = world && systemText(world);
         const residents = world?.residents ?? 0;
-        return (
-          <li key={id} className={isCard ? "card" : undefined}>
-            <Link className="world-link" href={`/library/${id}`}>
-              <span className={isMap ? "book-art" : "sky book-art"}>
-                {(!isMap || cover) && (
-                  <BookCover
-                    id={id}
-                    cover={cover}
-                    medium={medium}
-                    size={view === "cards" ? "result" : isCard ? "small" : "tiny"}
-                  />
-                )}
-                <span className={isMap && system ? "orbit" : undefined}>
-                  <Planet world={world} large={view !== "list"} />
-                </span>
+        const art = (
+          <span className={isMap ? "book-art" : "sky book-art"}>
+            {(!isMap || cover) && (
+              <BookCover id={id} cover={cover} medium={medium} size={isCard ? "small" : "tiny"} />
+            )}
+            {view !== "cards" && (
+              <span className={isMap && system ? "orbit" : undefined}>
+                <Planet world={world} large={view !== "list"} />
               </span>
-              <h2 className="serif">{title}</h2>
-            </Link>
-            {!isMap &&
-              (selection.isSelecting ? (
-                <PickItem id={id} name={title} selection={selection} />
-              ) : (
-                <BookMenu
-                  id={id}
-                  title={title}
-                  more={[
-                    {
-                      label: "Status and rating",
-                      icon: "star",
-                      divided: true,
-                      onSelect: () => {
-                        setNotice("");
-                        setChange({ id, title });
-                      },
-                    },
-                  ]}
-                />
-              ))}
-            {!isMap && (
+            )}
+          </span>
+        );
+        if (isMap) {
+          return (
+            <li key={id}>
+              <Link className="world-link" href={`/library/${id}`}>
+                {art}
+                <h2 className="serif">{title}</h2>
+              </Link>
+              <Stars rating={rating} />
+              {system && <p className="small quiet">{system}</p>}
+            </li>
+          );
+        }
+        return (
+          <li key={id} className="card work">
+            {art}
+            <div className="work-words">
+              <h2 className="serif">
+                <Link className="world-link card-link" href={`/library/${id}`}>
+                  {title}
+                </Link>
+              </h2>
               <p className="small quiet">
                 {[medium !== "book" && kindName(medium, form), author || `${words.creator} not recorded`]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-            )}
-            {isMap ? (
+              {view !== "grid" && system && <p className="small quiet">{system}</p>}
+            </div>
+            <div className="work-status small">
+              <span className="badge">{statusLabel(status, medium)}</span>
               <Stars rating={rating} />
-            ) : (
-              <p className="row small">
-                <span className="badge">{statusLabel(status, medium)}</span>
-                <Stars rating={rating} />
-                {isDated && finishedOn && <span>{`${words.status.finished} ${shownDate(finishedOn)}`}</span>}
+              {isDated && finishedOn && <span>{`${words.status.finished} ${shownDate(finishedOn)}`}</span>}
+            </div>
+            {view === "list" && (
+              <p className="small quiet work-residents">
+                {residents ? count(residents, "resident") : "No residents yet"}
               </p>
             )}
-            {view !== "grid" && system && <p className="small quiet">{system}</p>}
-            {view === "list" && (
-              <p className="small">{residents ? count(residents, "resident") : "No residents yet"}</p>
+            {view === "cards" && <Surface world={world} isBook={medium === "book"} />}
+            {selection.isSelecting ? (
+              <PickItem id={id} name={title} selection={selection} />
+            ) : (
+              <BookMenu
+                id={id}
+                title={title}
+                more={[
+                  {
+                    label: "Status and rating",
+                    icon: "star",
+                    divided: true,
+                    onSelect: () => {
+                      setNotice("");
+                      setChange({ id, title });
+                    },
+                  },
+                ]}
+              />
             )}
-            {view === "cards" && world && <Details world={world} isBook={medium === "book"} />}
           </li>
         );
       })}
@@ -200,38 +211,42 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
   );
 }
 
-interface DetailsProps {
-  world: World;
+interface SurfaceProps {
+  world: World | null;
   /** Moons count the pages of a book, so nothing else mentions them. */
   isBook: boolean;
 }
 
-function Details({ world: { recipe, stage, moons, residents, previews }, isBook }: DetailsProps) {
+/** The world along the foot of a card: its planet, the look of it and who lives there. */
+function Surface({ world, isBook }: SurfaceProps) {
+  const { recipe, stage = 0, moons = 0, residents = 0, previews = [] } = world ?? {};
+  const shown = previews.slice(0, MAX_RESIDENTS);
   return (
-    <>
-      {recipe && (
-        <p className="small">
-          {climateLabel(recipe.climate)}. {describePlanet(recipe, stage).landscape}
+    <div className="work-world small">
+      <Planet world={world} large />
+      <div className="stack-tight">
+        {recipe && (
+          <p>
+            {climateLabel(recipe.climate)}. {describePlanet(recipe, stage).landscape}
+          </p>
+        )}
+        <p className="quiet">
+          {[
+            isBook && moons > 0 && count(moons, "moon"),
+            residents ? count(residents, "resident") : "No residents yet",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
-      )}
-      <p className="small quiet">
-        {[
-          isBook && (moons ? count(moons, "moon") : "No moons"),
-          residents ? count(residents, "resident") : "No residents yet",
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {previews.length > 0 && (
-        <p className="sky resident-row">
-          {previews.slice(0, MAX_RESIDENTS).map((specimen) => (
-            <Portrait key={specimen.id} specimen={specimen} label={specimen.name} size="tiny" />
-          ))}
-          {residents > Math.min(previews.length, MAX_RESIDENTS) && (
-            <span className="small">+{residents - Math.min(previews.length, MAX_RESIDENTS)} more</span>
-          )}
-        </p>
-      )}
-    </>
+        {shown.length > 0 && (
+          <p className="resident-row">
+            {shown.map((specimen) => (
+              <Portrait key={specimen.id} specimen={specimen} label={specimen.name} size="tiny" />
+            ))}
+            {residents > shown.length && <span>+{residents - shown.length} more</span>}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }

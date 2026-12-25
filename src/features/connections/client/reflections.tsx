@@ -82,15 +82,19 @@ export function Reflections({
   useEffect(() => {
     latest.current = writing;
   });
+  // The button that opened this with a form is gone, so focus waits here while the list loads.
+  const wasAsked = useRef(writing !== null);
+  useEffect(() => {
+    if (wasAsked.current) section.current?.focus();
+  }, []);
   const toQuestion = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-question]"));
   const toWrite = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-write]"));
   return (
-    <div className="stack" ref={section}>
+    <div className="stack focus-target" ref={section} tabIndex={-1}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
       {from && !asked && (
         <div>
           <Button
-            kind="primary"
             icon="challenge"
             onClick={() => {
               setAsked(challenge(material(), MAX_CLAIM));

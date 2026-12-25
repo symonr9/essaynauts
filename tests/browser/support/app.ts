@@ -201,3 +201,21 @@ export async function setDate(on: Page | Locator, name: string, date: string) {
   await group.getByLabel("Month").selectOption(month);
   if (month) await group.getByLabel("Day").selectOption(day);
 }
+
+const sortGroup = (page: Page) => page.getByRole("group", { name: "Sort", exact: true });
+/** The button that names the order of a list, and opens the others. */
+export const sortMenu = (page: Page) => sortGroup(page).getByRole("button", { name: /^Sort: / });
+/** The button that turns the order around, named by the order now, such as "A to Z". */
+export const sortOrder = (page: Page) => sortGroup(page).getByRole("button", { name: /Reverse the order$/ });
+
+/** Choose what a list is sorted by. */
+export async function sortBy(page: Page, name: string) {
+  await sortMenu(page).click();
+  await sortGroup(page).getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(sortMenu(page)).toHaveAccessibleName(`Sort: ${name}`);
+}
+
+/** Show the fields that adding a work keeps out of the way. */
+export const openMore = (form: Locator) =>
+  // Focus stays where the form put it.
+  form.locator("details.add-more").evaluate((more) => void ((more as HTMLDetailsElement).open = true));

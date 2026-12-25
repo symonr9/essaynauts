@@ -97,13 +97,16 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await page.getByRole("button", { name: "Leave out Note 4" }).click();
   await page.getByRole("button", { name: "Edit Note 3" }).click();
   await page.getByLabel("Your thought").fill("I still like this one.");
-  await page.getByLabel("Tags", { exact: true }).last().fill("light");
+  await page.getByLabel("Tags", { exact: true }).last().fill("light, tide");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   // The review is still there after a look at something else in this tab.
   await page.getByRole("link", { name: "Library" }).first().click();
   await page.getByRole("link", { name: "Notes", exact: true }).first().click();
   await page.getByRole("main").getByRole("link", { name: "Import notes" }).click();
   await expect(cards(page).nth(2)).toContainText("I still like this one.");
+  // Names with commas between them are tags of their own.
+  for (const name of ["light", "tide"])
+    await expect(cards(page).nth(2).getByText(name, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add 3 Notes" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 Notes added");
   await page.getByRole("button", { name: "Undo this import" }).click();
