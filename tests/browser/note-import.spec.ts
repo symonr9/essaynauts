@@ -341,8 +341,12 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
 const chooseModel = async (page: Page, url: string) => {
   await page.goto(`${url}/settings`);
   await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  // The rest of the page only waits for the provider. Leaving before the model is saved would sort without one.
+  const saved = page.waitForResponse(
+    (reply) => reply.request().method() === "PATCH" && !!reply.request().postData()?.includes("small:latest"),
+  );
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
-  await page.getByLabel("Suggested tags").waitFor();
+  expect((await saved).ok()).toBe(true);
   await page.goto(`${url}/notes/import`);
 };
 const sources = (page: Page) => page.getByRole("list", { name: "Your sources" }).locator("> li");
