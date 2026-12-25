@@ -1,0 +1,210 @@
+import { z } from "zod";
+import { MEDIA, type Medium, TALK_KINDS, wordsFor } from "@/features/library/shared/media";
+
+/** The most letters in one paste of many sources. They are sorted a few at a time. */
+export const MOST_LETTERS = 500_000;
+export const MOST_SOURCES = 300;
+/** The first lines of a source, where its name stands. */
+const HEAD_LINES = 3;
+const HEAD_LETTERS = 160;
+
+export const KINDS = TALK_KINDS.map(({ value }) => value) as [string, ...string[]];
+
+/** What some notes are from. */
+export interface SourceName {
+  title: string;
+  /** The author, director or speaker. For an episode, its guest. */
+  person: string;
+  /** The podcast or series that this is a part of. It is the entry in the library, and the title names the episode. */
+  show: string;
+  /** Null for notes that are from nothing in particular. */
+  medium: Medium | null;
+  /** The kind of a talk. */
+  kind: string | null;
+}
+export interface PastedSource extends SourceName {
+  id: string;
+  text: string;
+  isOut: boolean;
+  /** A model named the others and gave no name for this one. */
+  isGuess?: boolean;
+}
+
+const name = z.string().trim().max(300);
+const sourceName = {
+  title: name,
+  person: name,
+  show: name,
+  medium: z.enum(MEDIA).nullable(),
+  kind: z.enum(KINDS).nullable(),
+};
+export const sourcesInput = z.strictObject({
+  sources: z
+    .array(
+      z
+        .strictObject({ ...sourceName, text: z.string().max(MOST_LETTERS) })
+        .refine(({ medium, title, show }) => medium === null || title || show, "Give every source a title."),
+    )
+    .min(1, "Every source is left out.")
+    .max(MOST_SOURCES, `Import up to ${MOST_SOURCES} sources at once.`)
+    .refine(
+      (all) => all.reduce((sum, { text }) => sum + text.length, 0) <= MOST_LETTERS,
+      `Paste up to ${MOST_LETTERS.toLocaleString("en")} letters at once.`,
+    ),
+});
+export const headsInput = z.strictObject({
+  heads: z
+    .array(z.array(z.string().max(HEAD_LETTERS)).max(HEAD_LINES))
+    .min(1)
+    .max(MOST_SOURCES),
+});
+export const sortSourcesInput = z.strictObject({
+  isPlain: z.boolean().default(false),
+  /** What the round before left. Without it, a run begins with everything that is not sorted. */
+  only: z.array(z.uuid()).max(MOST_SOURCES).nullable().default(null),
+});
+
+/** One of them as the list shows it. Its text and Notes stay on the server until it is opened. */
+export interface SavedSource extends SourceName {
+  id: string;
+  lines: number;
+  state: "waiting" | "sorted" | "failed" | "added";
+  /** Why it could not be sorted. */
+  problem: "unusable" | "long" | "many" | null;
+  /** How many Notes it became, or how many were added. */
+  notes: number;
+}
+export interface SavedSources {
+  sources: SavedSource[];
+}
+/** A browser gives up on a request that stays silent for minutes, so a long run comes in rounds. */
+export interface SortedRound extends SavedSources {
+  /** What the next round has to sort. */
+  left: string[];
+  /** What the provider said when the reader's account reached a limit. */
+  limit: string | null;
+}
+
+/** The names that a model reads from the first lines. Each has to stand there. */
+const found = z.string().min(1).max(300).nullable();
+export const sourceNames = z.strictObject({
+  version: z.literal(1),
+  sources: z
+    .array(
+      z.strictObject({
+        number: z.number().int().min(1).max(MOST_SOURCES),
+        title: found,
+        person: found,
+        show: found,
+        medium: z.enum(MEDIA).nullable(),
+        kind: z.enum(KINDS).nullable(),
+      }),
+    )
+    .max(MOST_SOURCES),
+});
+
+const isHeading = (line: string) => /^\s*#{1,6}\s*\S/.test(line);
+/** A chapter or a page is a part of what stands above it. */
+const IS_PLACE =
+  /^(?:#{1,6}\s*)?(?:(?:chapter|chap\.|ch\.|part|section|page)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\p{L}{3,7}teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\p{L}+)?)|pp?\.\s*\d+)(?![\p{L}\p{N}])/iu;
+/** A short line that is no sentence, bullet or quotation can name what stands below it. A title can ask a question. */
+const isName = (line: string) => {
+  const words = line.trim();
+  return (
+    !IS_PLACE.test(words) &&
+    /[\p{L}\p{N}]/u.test(words) &&
+    words.length <= 120 &&
+    !/[.!,;][)"”’]?$/.test(words) &&
+    !/^(?:[-*•>"“„«]|\d+[.)]\s)/.test(words)
+  );
+};
+
+/** Parts of the text that an empty line or a heading begins, as lines. */
+function partsOf(text: string): string[][] {
+  const parts: string[][] = [];
+  let before = "";
+  for (const line of text.split(/\r\n?|\n/)) {
+    const isStart = !before.trim() || (isHeading(line) && !isHeading(before));
+    before = line;
+    if (!line.trim()) continue;
+    if (isStart || !parts.length) parts.push([line]);
+    else parts.at(-1)!.push(line);
+  }
+  return parts;
+}
+
+/** A heading on its own belongs to what follows. So does anything that does not begin with a name, to what came before. */
+export function divide(text: string): string[] {
+  const sources: string[][] = [];
+  let isOpen = false;
+  for (const part of partsOf(text)) {
+    if (sources.length && (isOpen || !isName(part[0]!)))
+      sources.at(-1)!.push(...(isOpen ? [] : [""]), ...part);
+    else sources.push([...part]);
+    isOpen = sources.at(-1)!.length < HEAD_LINES && sources.at(-1)!.every(isHeading);
+  }
+  return sources.map((lines) => lines.join("\n"));
+}
+
+/** "Title - Person", as a line of its own. */
+const IS_CREDITED = /\s[-–—]\s\p{Lu}[\p{L}.'’-]*(?:\s\p{L}[\p{L}.'’-]*){0,3}$/u;
+const IS_SENTENCE = /[.!”"]\s+[-–—]\s/;
+/** Whether names stand alone above their notes. A quotation with a credit has nothing below it. */
+function isNamedAlone(text: string): boolean {
+  const all = divide(text).map((source) => source.split("\n").flatMap((line) => line.trim() || []));
+  const named = all.filter(
+    ([first, ...rest]) =>
+      rest.length > 0 &&
+      isName(first!) &&
+      IS_CREDITED.test(first!) &&
+      !IS_SENTENCE.test(first!) &&
+      !rest.some((line) => IS_CREDITED.test(line)),
+  );
+  return named.length >= 3 && named.length >= all.length * SHARE;
+}
+
+/** Most parts begin with a name and go on for a while. Notes from one book have many short parts and few names. */
+const SHARE = 0.6;
+export function isFromMany(text: string): boolean {
+  const parts = partsOf(text);
+  const named = parts.filter((lines) => lines.length >= HEAD_LINES && isName(lines[0]!));
+  if (parts.length < 3) return false;
+  if (named.length < parts.length * SHARE) return isNamedAlone(text);
+  // Headings can also be the chapters of one book. Those seldom name a person.
+  const headed = named.filter(([line]) => isHeading(line!));
+  const credited = headed.filter(([line]) => /\s[-–—]\s|,\s| by |:\s/.test(line!));
+  return headed.length < named.length / 2 || credited.length >= headed.length / 2;
+}
+
+export const headOf = (text: string): string[] =>
+  text
+    .split("\n")
+    .filter((line) => line.trim())
+    .slice(0, HEAD_LINES)
+    .map((line) => line.trim().slice(0, HEAD_LETTERS));
+
+/** Read "Title - Person" from the first line. A comma can stand in a title, so it divides nothing. */
+export function nameFrom(text: string): SourceName {
+  const line = (headOf(text)[0] ?? "").replace(/^#{1,6}\s*/, "");
+  const [title, person = ""] = line.split(/\s+[-–—]\s+(?!.*\s[-–—]\s)/);
+  return { title: title!.trim(), person: person.trim(), show: "", medium: "book", kind: null };
+}
+
+/** What the reader sees as one choice: a medium, a kind of talk, or nothing. */
+export const typeOf = ({ medium, kind }: Pick<SourceName, "medium" | "kind">): string =>
+  medium === "talk" && kind ? `talk:${kind}` : (medium ?? "");
+export const fromType = (type: string): Pick<SourceName, "medium" | "kind"> => {
+  const [medium, kind = null] = type.split(":");
+  return { medium: (medium || null) as Medium | null, kind };
+};
+export const TYPES: { value: string; label: string }[] = [
+  ...MEDIA.filter((medium) => medium !== "talk").map((medium) => ({
+    value: medium as string,
+    label: wordsFor(medium).label,
+  })),
+  ...TALK_KINDS.map(({ value, label }) => ({ value: `talk:${value}`, label })),
+  { value: "talk", label: "Another talk" },
+  { value: "", label: "No source" },
+];
+export const typeLabel = (source: Pick<SourceName, "medium" | "kind">): string =>
+  TYPES.find(({ value }) => value === typeOf(source))?.label ?? "No source";

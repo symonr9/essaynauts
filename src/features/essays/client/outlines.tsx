@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { Button, CancelButton, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
 import { useCreate } from "@/ui/use-create";
 import { useResource } from "@/ui/use-resource";
 import { MAX_SECTIONS, type Outline, type Section, STARTERS } from "../shared/outlines";
@@ -112,6 +112,7 @@ function SaveForm({ sections, title, onClose, onSaved }: SaveProps & { sections:
   const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEntered({ busy });
   if (!sections.length) {
     return (
       <>
@@ -179,7 +180,7 @@ function SaveForm({ sections, title, onClose, onSaved }: SaveProps & { sections:
         <Button type="submit" kind="primary" busy={busy}>
           Save outline
         </Button>
-        <Button onClick={onClose}>Cancel</Button>
+        <CancelButton />
       </div>
     </form>
   );

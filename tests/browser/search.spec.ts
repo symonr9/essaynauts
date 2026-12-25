@@ -142,8 +142,7 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   // What was removed since is not shown again.
   await results.getByRole("link", { name: /^Open/ }).click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
-  await expect(page).not.toHaveURL(/\/notes\/[^/]+$/);
+  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" }).click();
   await expect(box(page)).toHaveValue("mercy punishment");
   await expect(page.getByText("Nothing you saved matches that. Try other words.")).toBeVisible();

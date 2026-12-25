@@ -1,6 +1,6 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/library";
 import {
@@ -29,7 +29,7 @@ import type {
   newEditionInput,
   Sort,
 } from "../shared/library";
-import { checkFacts, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
+import { checkFacts, formOf, hasPage, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -209,6 +209,7 @@ export function getBook(app: App, id: string): Book {
   return {
     id: row.id,
     medium: row.medium,
+    form: formOf(row.medium, readFacts(row.medium, row.facts)),
     facts: readFacts(row.medium, row.facts),
     mediumFixed: isMediumFixed(app, app.db, row),
     revision: row.revision,
@@ -244,7 +245,11 @@ export function getBook(app: App, id: string): Book {
   };
 }
 
-const ORDER: Record<Sort, { by: SQL; down: boolean }> = {
+/** Works without a date come last, whichever way the list goes. "~" sorts after every year. */
+const finishedKey = (down: boolean) => sql`coalesce(${book.finishedOn}, ${down ? "" : "~"})`;
+const finishedYear = sql<string>`substr(${book.finishedOn}, 1, 4)`;
+
+const ORDER: Record<Exclude<Sort, "finished">, { by: SQL; down: boolean }> = {
   recent: { by: sql`${book.updatedAt}`, down: true },
   added: { by: sql`${book.createdAt}`, down: true },
   title: { by: sql`fold(${book.title})`, down: false },
@@ -262,12 +267,21 @@ export interface BookQuery {
   /** Systems are books in a series and anthologies. Every other book is a planet of its own. */
   kind?: WorldKind;
   medium?: Medium | null;
+  /** One kind of talk. */
+  form?: string | null;
+  /** Four digits. Finds every work finished that year, however exact its date is. */
+  year?: string | null;
+  /** Leave out one work, when the reader looks for another copy of it. */
+  except?: string | null;
   after: string | null;
+  /** Fewer than a page, for a short list. */
+  limit?: number;
 }
 
 const summaryColumns = {
   id: book.id,
   medium: book.medium,
+  facts: book.facts,
   title: book.title,
   author: book.author,
   status: book.status,
@@ -276,6 +290,12 @@ const summaryColumns = {
   cover: book.coverFile,
 };
 
+/** A list names the kind of a talk and leaves its other details out. */
+const summaryOf = <T extends Pick<Row, "medium" | "facts">>({ facts, ...row }: T) => ({
+  ...row,
+  form: formOf(row.medium, readFacts(row.medium, facts)),
+});
+
 /** What a list shows of these books, in the order given. */
 export function summariesOf(app: App, ids: string[]): BookSummary[] {
   if (!ids.length) return [];
@@ -283,13 +303,15 @@ export function summariesOf(app: App, ids: string[]): BookSummary[] {
     .select(summaryColumns)
     .from(book)
     .where(and(eq(book.ownerId, app.ownerId), inArray(book.id, ids)))
-    .all();
+    .all()
+    .map(summaryOf);
   return ids.flatMap((id) => rows.find((row) => row.id === id) ?? []);
 }
 
 export function listBooks(app: App, query: BookQuery): BookPage {
-  const { by, down: usual } = ORDER[query.sort];
-  const down = query.down ?? usual;
+  const order = query.sort === "finished" ? null : ORDER[query.sort];
+  const down = query.down ?? order?.down ?? true;
+  const by = order?.by ?? finishedKey(down);
   const isSystem = sql`(${book.series} is not null or exists (select 1 from ${edition} where ${edition.id} = ${book.preferredEditionId} and ${edition.contents} is not null))`;
   const matching = and(
     eq(book.ownerId, app.ownerId),
@@ -297,6 +319,11 @@ export function listBooks(app: App, query: BookQuery): BookPage {
     query.hidden ? isNotNull(book.hiddenAt) : isNull(book.hiddenAt),
     query.status ? eq(book.status, query.status) : undefined,
     query.medium ? eq(book.medium, query.medium) : undefined,
+    query.medium === "talk" && query.form
+      ? sql`case when json_valid(${book.facts}) then json_extract(${book.facts}, '$.kind') end = ${query.form}`
+      : undefined,
+    query.year ? eq(finishedYear, query.year) : undefined,
+    query.except ? ne(book.id, query.except) : undefined,
     query.tagId ? hasTag("books", book.id, query.tagId) : undefined,
     query.search
       ? or(
@@ -307,23 +334,35 @@ export function listBooks(app: App, query: BookQuery): BookPage {
         )
       : undefined,
   );
+  const size = query.limit ?? PAGE_SIZE;
   const rows = app.db
     .select({ ...summaryColumns, key: by })
     .from(book)
     .where(and(matching, readCursor(query.after, by, book.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(book.id) : asc(book.id))
-    .limit(PAGE_SIZE + 1)
+    .limit(size + 1)
     .all();
-  const { items, next } = pageOf(rows, PAGE_SIZE);
+  const { items, next } = pageOf(rows, size);
   const { total } = app.db
     .select({ total: sql<number>`count(*)` })
     .from(book)
     .where(matching)
     .get()!;
-  return { books: items, next, total };
+  return { books: items.map(summaryOf), next, total };
 }
 
-const stale = () =>
+/** The years the reader finished something in, newest first. */
+export const finishedYears = (app: App): { years: string[] } => ({
+  years: app.db
+    .selectDistinct({ year: finishedYear })
+    .from(book)
+    .where(and(eq(book.ownerId, app.ownerId), isNull(book.hiddenAt), isNotNull(book.finishedOn)))
+    .orderBy(desc(finishedYear))
+    .all()
+    .map(({ year }) => year),
+});
+
+export const stale = () =>
   new AppError("stale_revision", 409, "This changed somewhere else. Reload to see the newer version.");
 
 export async function changeBook(app: App, id: string, input: z.output<typeof bookChange>): Promise<Book> {
@@ -350,8 +389,8 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
     }
     const checked = facts && checkFacts(kind, facts);
     if (checked === null) throw new AppError("invalid_input", 400, "One of these details does not fit.");
-    if (changes.url && kind !== "article") {
-      throw new AppError("invalid_input", 400, "Only an article has a web address.");
+    if (changes.url && !hasPage(kind)) {
+      throw new AppError("invalid_input", 400, "Only an article or a talk has a web address.");
     }
     if (isOther && kind !== "book") {
       // Only a book has these. The one edition is all there is, or the medium could not change.
@@ -360,11 +399,13 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
         .where(eq(edition.bookId, id))
         .run();
     }
+    const isOngoing =
+      kind === "show" || formOf(kind, checked ?? readFacts(current.medium, current.facts)) === "podcast";
     const finishing =
       changes.status === "finished" &&
       current.status !== "finished" &&
-      // A show returns to Watching for each new season. Catching up again is not another viewing.
-      (kind !== "show" || current.readCount === 0);
+      // A show returns to Watching for each new season, and so does a podcast. Catching up is not another time.
+      (!isOngoing || current.readCount === 0);
     const renamed =
       (changes.title ?? current.title) !== current.title ||
       (changes.author ?? current.author) !== current.author;
@@ -376,7 +417,7 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
         ...changes,
         // Research names what is in one book. Another title or author may be another book.
         ...(renamed || redated || isOther ? { research: null } : {}),
-        ...(kind !== "article" ? { url: null } : {}),
+        ...(hasPage(kind) ? {} : { url: null }),
         ...(checked ? { facts: writeFacts(checked) } : isOther ? { facts: null } : {}),
         readCount: changes.readCount ?? current.readCount + (finishing ? 1 : 0),
         revision: current.revision + 1,

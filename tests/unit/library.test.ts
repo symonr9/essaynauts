@@ -82,6 +82,17 @@ describe("LIB-01 books and editions", () => {
     }
   });
 
+  it("keeps a reading date as exactly as the reader knows it", async () => {
+    for (const day of ["2026", "2026-02", "2026-02-18"]) {
+      const added = await addBook({ startedOn: day, finishedOn: day });
+      expect(added).toMatchObject({ startedOn: day, finishedOn: day });
+      expect(await change(added, { finishedOn: null })).toMatchObject({ startedOn: day, finishedOn: null });
+    }
+    for (const startedOn of ["26", "2026-13", "2026-00", "2026-2", "2026-02-30", "-02", "2026-", ""]) {
+      expect((await browse("POST", "/books", { title: "Wrong", startedOn })).status).toBe(400);
+    }
+  });
+
   it("finds accented names and ISBNs however they are typed", async () => {
     await addBook({ title: "Été", author: "Zoë", edition: { isbn: "0-00-000001-0" } });
     expect(await titles("q=ete")).toEqual(["Été"]);
@@ -414,6 +425,7 @@ describe("LIB-05 Notes without a source book", () => {
       { kind: "thought", text: "Who waits?" },
       { kind: "quote", text: "Wait here.", attribution: "A sign on the pier" },
       { kind: "anecdote", text: "We missed the boat.", happenedOn: "2019-07-01" },
+      { kind: "anecdote", text: "We moved to the coast.", happenedOn: "2019" },
       { kind: "link", url: "https://example.test/tides", commentary: "Check the map" },
     ];
     for (const values of kinds) {
@@ -422,7 +434,8 @@ describe("LIB-05 Notes without a source book", () => {
       expect(kept).toMatchObject({ ...values, books: [{ id: two.id }] });
     }
     expect((await ok("GET", `/notes?book=${one.id}`)).notes).toEqual([]);
-    expect((await ok("GET", `/notes?book=${two.id}`)).notes).toHaveLength(4);
+    expect((await ok("GET", `/notes?book=${two.id}`)).notes).toHaveLength(5);
+    expect((await browse("POST", "/notes", { ...kinds[2], happenedOn: "2019-13" })).status).toBe(400);
     // Saving an address alone stores no article text.
     const link = (await ok("GET", "/notes?kind=link")).notes[0];
     expect(link).toMatchObject({ text: "", url: "https://example.test/tides" });

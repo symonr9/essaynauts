@@ -45,7 +45,7 @@ test("UI-07 a long list is where the reader left it", async ({ page, server }) =
   await expect(link).toBeInViewport();
 });
 
-test("UI-08 a Note can be moved to Trash from any list, and a book hidden from its menu", async ({
+test("UI-08 a Note can be moved to Trash and back from any list, and a book hidden from its menu", async ({
   page,
   server,
 }) => {
@@ -55,9 +55,14 @@ test("UI-08 a Note can be moved to Trash from any list, and a book hidden from i
   await page.goto(`${server.url}/library/${book.id}`);
   await page.getByRole("button", { name: "Actions for Quote: I left the gate open." }).click();
   await page.getByRole("menuitem", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
   await expect(page.getByText("The Note is in Trash.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Open Quote/ })).toHaveCount(0);
+  const quote = page.getByRole("link", { name: /^Open Quote/ });
+  await expect(quote).toHaveCount(0);
+  const undo = page.getByRole("button", { name: "Undo" });
+  await expect(undo).toBeFocused();
+  await undo.press("Enter");
+  await expect(quote).toBeVisible();
+  await expect(undo).toHaveCount(0);
   await page.getByRole("button", { name: "Actions for The Orchard Gate" }).click();
   await page.getByRole("menuitem", { name: "Hide from my library" }).click();
   await expect(page.getByText("This book is hidden from your library.")).toBeVisible();

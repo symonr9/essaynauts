@@ -13,6 +13,7 @@ import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
+import { Icon } from "@/ui/icon";
 import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { leaveFor, useKept } from "@/ui/use-kept";
@@ -47,9 +48,15 @@ export function NotesPage() {
         icon={iconFor("/notes")}
         help="notes"
         actions={
-          <Link className="button" data-kind="primary" href="/notes/new">
-            New Note
-          </Link>
+          <>
+            <Link className="button" href="/notes/import">
+              <Icon name="paste" />
+              Import notes
+            </Link>
+            <Link className="button" data-kind="primary" href="/notes/new">
+              New Note
+            </Link>
+          </>
         }
       />
       <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop>
@@ -86,6 +93,7 @@ function AllNotes() {
   const [shown, setShown] = useKept("notes", START);
   const [layout, setLayout] = useKept<Layout>("notes:layout", "grid");
   const [filters, setFilters] = useState(shown);
+  const [tagVersion, setTagVersion] = useState(0);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   const active = [shown.kind, shown.tag].filter(Boolean).length;
   const filtered = Boolean(shown.q) || active > 0;
@@ -136,7 +144,7 @@ function AllNotes() {
             </select>
           )}
         </Field>
-        <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
+        <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
       </FilterBar>
       <Paged<NotePage> path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
         {({ notes }, { reload }) => (
@@ -145,6 +153,7 @@ function AllNotes() {
               notes={notes}
               layout={layout === "grid" ? "grid" : "list-rows"}
               reload={reload}
+              onTags={() => setTagVersion((version) => version + 1)}
               empty={
                 filtered
                   ? "No Notes match. Change the search or filters, or choose Clear filters."
@@ -225,11 +234,13 @@ function AllQuotes() {
 
 function TrashedNotes() {
   const [removing, setRemoving] = useState<NoteSummary[] | null>(null);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const reloadList = useRef<() => Promise<void>>(async () => {});
   const run = async (work: () => Promise<unknown>, done: string, position: number) => {
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
@@ -240,6 +251,8 @@ function TrashedNotes() {
       focusRow(list.current, position);
     } catch (reason) {
       setError(messageOf(reason));
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -306,7 +319,12 @@ function TrashedNotes() {
                 </li>
               ))}
             </ul>
-            <Dialog title="Delete forever" open={removing !== null} onClose={() => setRemoving(null)}>
+            <Dialog
+              title="Delete forever"
+              open={removing !== null}
+              onClose={() => setRemoving(null)}
+              busy={busy}
+            >
               <p>
                 This cannot be undone. Essaynauts removes{" "}
                 {removing?.length === 1 ? "this Note" : `these ${removing?.length} Notes`} with its
@@ -321,9 +339,12 @@ function TrashedNotes() {
                 {(removing?.length ?? 0) > 10 && <li>and {removing!.length - 10} more</li>}
               </ul>
               <div className="row">
-                <Button onClick={() => setRemoving(null)}>Cancel</Button>
+                <Button busy={busy} onClick={() => setRemoving(null)}>
+                  Cancel
+                </Button>
                 <Button
                   kind="danger"
+                  busy={busy}
                   onClick={() => {
                     reloadList.current = reload;
                     const ids = removing!.map((note) => note.id);

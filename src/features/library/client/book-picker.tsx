@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog } from "@/ui/controls";
+import { Button, Dialog, useEntered } from "@/ui/controls";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";
@@ -24,6 +24,8 @@ interface BookPickerProps {
   picked: PickedBook[];
   /** Pick one book and close, for example a Quote's source. */
   single?: boolean;
+  /** Offer only other works of one kind, starting from a search. */
+  among?: { medium: Medium; except: string; first: string };
   onClose: () => void;
   onPick: (books: PickedBook[]) => void;
 }
@@ -48,10 +50,12 @@ function PickLabel(book: PickedBook) {
 }
 
 function Picker(props: Omit<BookPickerProps, "title" | "open">) {
-  const { single, onClose, onPick } = props;
+  const { single, among, onClose, onPick } = props;
   const [picked, setPicked] = useState(props.picked);
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(among?.first ?? "");
+  const [query, setQuery] = useState(search);
+  const ids = (books: PickedBook[]) => books.map(({ id }) => id).join();
+  useEntered({ dirty: ids(picked) !== ids(props.picked) });
   const isPicked = (id: string) => picked.some((book) => book.id === id);
   return (
     <>
@@ -64,7 +68,10 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
       >
         <SearchBox label="Search your library" value={search} onChange={setSearch} first wide />
       </form>
-      <Paged<BookPage> path={`/books?sort=title&q=${encodeURIComponent(query)}`} what="works">
+      <Paged<BookPage>
+        path={`/books?${new URLSearchParams({ sort: "title", q: query, medium: among?.medium ?? "", except: among?.except ?? "" })}`}
+        what="works"
+      >
         {({ books }) =>
           books.length ? (
             <ul className="stack-tight">
@@ -108,7 +115,11 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
             </ul>
           ) : (
             <p className="quiet">
-              {query ? "Nothing in your library matches that." : "Add something to your library first."}
+              {query
+                ? among
+                  ? "Nothing else in your library matches that. Try fewer words."
+                  : "Nothing in your library matches that."
+                : "Add something to your library first."}
             </p>
           )
         }

@@ -1,0 +1,120 @@
+{
+  "request": {
+    "known": {
+      "works": [
+        {
+          "title": "Letters from the Harbor",
+          "author": "Tomas Example",
+          "medium": "book"
+        }
+      ],
+      "tags": [
+        "love"
+      ]
+    },
+    "rules": {
+      "lowerHeading": "tag",
+      "label": "comment",
+      "bullets": "each",
+      "unclear": "sound",
+      "topics": 5,
+      "knownTagsOnly": false,
+      "repairs": true,
+      "leaveOut": true,
+      "wishes": ""
+    },
+    "lines": [
+      "Letters from the Harbor",
+      "Tomas Example",
+      "",
+      "# from Mara von Example",
+      "",
+      "To her",
+      "",
+      "You ask whether I am afraid. Only in the mornings, and only until I have read your letter again. Our house will have a blue door (4 May 1931).",
+      "",
+      "He used to say that a letter should be posted before it is finished. When I visited, Tomas made the clerks laugh so loudly that the visit was cut short.",
+      "",
+      "He could not dance at all, though he believed that this was the fault of the floor in my parents' house."
+    ]
+  },
+  "reply": {
+    "version": 1,
+    "works": [
+      {
+        "title": {
+          "line": 1,
+          "text": "Letters from the Harbor"
+        },
+        "author": {
+          "line": 2,
+          "text": "Tomas Example"
+        },
+        "medium": "book"
+      }
+    ],
+    "headings": [
+      {
+        "line": 4,
+        "role": "chapter"
+      }
+    ],
+    "notes": [
+      {
+        "kind": "quote",
+        "start": 8,
+        "end": 8,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [
+          "love"
+        ],
+        "comment": [
+          6
+        ],
+        "speaker": null,
+        "flags": []
+      },
+      {
+        "kind": "quote",
+        "start": 10,
+        "end": 10,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": {
+          "line": 4,
+          "text": "Mara von Example"
+        },
+        "flags": []
+      },
+      {
+        "kind": "quote",
+        "start": 12,
+        "end": 12,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": {
+          "line": 4,
+          "text": "Mara von Example"
+        },
+        "flags": []
+      }
+    ],
+    "leftOut": [],
+    "joins": [],
+    "repairs": []
+  }
+}

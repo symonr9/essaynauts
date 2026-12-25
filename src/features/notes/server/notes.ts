@@ -85,28 +85,33 @@ function linkBooks(app: App, tx: Db, noteId: string, books: string[]) {
   }
 }
 
+/** Add a Note inside a transaction the caller holds. A repeated ID changes nothing. Returns whether it was new. */
+export function insertNote(app: App, tx: Db, input: z.output<typeof noteInput> & { id: string }): boolean {
+  const { books, tags, id, ...values } = input;
+  if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return false;
+  const now = app.timestamp();
+  // Remember the edition at hand, so changing the preferred one later leaves this source alone.
+  const atHand =
+    values.kind === "quote" && values.bookId ? findBook(app, tx, values.bookId).preferredEditionId : null;
+  const row = {
+    ...values,
+    editionId: values.editionId ?? atHand,
+    id,
+    ownerId: app.ownerId,
+    revision: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+  check(app, tx, row);
+  tx.insert(note).values(row).run();
+  linkBooks(app, tx, id, books);
+  for (const name of tags) attachTag(app, tx, "notes", id, name);
+  return true;
+}
+
 export async function createNote(app: App, input: z.output<typeof noteInput>): Promise<Note> {
-  const { books, tags, id = randomUUID(), ...values } = input;
-  await app.write((tx) => {
-    if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return;
-    const now = app.timestamp();
-    // Remember the edition at hand, so changing the preferred one later leaves this source alone.
-    const atHand =
-      values.kind === "quote" && values.bookId ? findBook(app, tx, values.bookId).preferredEditionId : null;
-    const row = {
-      ...values,
-      editionId: values.editionId ?? atHand,
-      id,
-      ownerId: app.ownerId,
-      revision: 1,
-      createdAt: now,
-      updatedAt: now,
-    };
-    check(app, tx, row);
-    tx.insert(note).values(row).run();
-    linkBooks(app, tx, id, books);
-    for (const name of tags) attachTag(app, tx, "notes", id, name);
-  });
+  const { id = randomUUID() } = input;
+  await app.write((tx) => insertNote(app, tx, { ...input, id }));
   return getNote(app, id);
 }
 
@@ -498,6 +503,25 @@ export async function moveNote(app: App, id: string, move: "trash" | "restore"):
     app.audit(tx, `note.${move}`, id);
   });
   return getNote(app, id);
+}
+
+/** Move several Notes at once. If one is not the reader's, none move. Those already there stay as they are. */
+export async function moveNotes(app: App, ids: string[], move: "trash" | "restore") {
+  const moved = await app.write((tx) => {
+    let count = 0;
+    for (const id of new Set(ids)) {
+      const isThere = find(app, tx, id).trashedAt !== null;
+      if (isThere === (move === "trash")) continue;
+      tx.update(note)
+        .set({ trashedAt: move === "trash" ? app.timestamp() : null })
+        .where(own(app, id))
+        .run();
+      app.audit(tx, `note.${move}`, id);
+      count++;
+    }
+    return count;
+  });
+  return { moved };
 }
 
 /** Remove Notes from Trash for good. Essays keep the words they already cite. */

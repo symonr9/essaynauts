@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 const keyOf = (id: string) => `essaynauts-folded:${id}`;
 /** Which sections are folded is remembered in this browser. It says nothing about what is in them. */
@@ -34,7 +34,8 @@ interface FoldProps {
 /** A section with a heading that opens and closes it. It starts open and stays as the reader left it. */
 export function Fold({ id, title, panel, children }: FoldProps) {
   const section = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
+  // Before the browser reports the section as open, because that report would erase what is remembered.
+  useLayoutEffect(() => {
     const element = section.current!;
     const isWanted = () => location.hash === `#${id}`;
     if (remembered.isFolded(id) && !isWanted()) element.open = false;

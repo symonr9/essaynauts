@@ -6,7 +6,8 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, Field, Message } from "@/ui/controls";
+import { shownDay } from "@/features/library/shared/dates";
+import { Button, DiscardButton, Field, Message, useEntered } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
@@ -131,7 +132,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               "Belongs to no source"
             )}
             {" · Found on "}
-            {new Date(specimen.foundAt).toLocaleDateString(undefined, { dateStyle: "long" })}
+            {shownDay(specimen.foundAt)}
             {essay && (
               <>
                 {" · Found while writing "}
@@ -198,6 +199,7 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
   const draft = useDraft(`journal:${specimen.id}`, { nickname, observation });
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
   const [done, setDone] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const set = (change: Partial<typeof draft.value>) => {
@@ -279,17 +281,18 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
         <Button type="submit" kind="primary" busy={busy}>
           Save
         </Button>
-        {draft.dirty && (
-          <Button
-            onClick={() => {
-              draft.clear();
-              setError(null);
-              rescueFocus(() => form.current?.querySelector<HTMLElement>("[type=submit]"));
-            }}
-          >
-            Discard changes
-          </Button>
-        )}
+        <DiscardButton
+          dirty={draft.dirty}
+          label="Discard changes"
+          busy={busy}
+          onDiscard={() => {
+            draft.clear();
+            setError(null);
+            rescueFocus(() => form.current?.querySelector<HTMLElement>("[type=submit]"));
+          }}
+        >
+          What you saved before stays as it is.
+        </DiscardButton>
         <span role="status" className="small">
           {draft.dirty ? "Not saved yet" : done ? "Saved" : ""}
         </span>

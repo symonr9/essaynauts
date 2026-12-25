@@ -11,7 +11,7 @@ import {
   type WorldKind,
   type WorldView,
 } from "@/features/worlds/shared/worlds";
-import { Button, Dialog, Field, Message, StagePicker } from "@/ui/controls";
+import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -19,23 +19,12 @@ import { Paged } from "@/ui/paged";
 import { type Direction, IconSwitch, type SortOption, SortSwitch } from "@/ui/switch";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
-import { type DiscoveryPage, type Sort, type Status } from "../shared/library";
-import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
+import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, TALK_KINDS, wordsFor } from "../shared/media";
+import { LIBRARY_START as START } from "../shared/filters";
 import { AddBook } from "./add-book";
 import { LibraryList } from "./library-list";
 import { TagManager, TagSelect } from "./tags";
-import { statusStages } from "./reading-fields";
-
-const START = {
-  q: "",
-  medium: "" as Medium | "",
-  status: "" as Status | "",
-  tag: "",
-  kind: "all" as WorldKind,
-  sort: "recent" as Sort,
-  dir: "desc" as Direction,
-  hidden: false,
-};
 
 const SORT_OPTIONS = [
   { value: "recent", label: "Date changed", icon: "clock", first: "desc" },
@@ -43,6 +32,7 @@ const SORT_OPTIONS = [
   { value: "title", label: "Title", icon: "a-z", first: "asc" },
   { value: "author", label: "Author or creator", icon: "author", first: "asc" },
   { value: "rating", label: "Rating", icon: "star", first: "desc" },
+  { value: "finished", label: "Date finished", icon: "status-finished", first: "desc" },
 ] as const satisfies readonly SortOption<Sort>[];
 
 export function LibraryPage() {
@@ -54,15 +44,22 @@ export function LibraryPage() {
   const [tagging, setTagging] = useState(false);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   // Counts what is applied, so the button matches the books on screen.
-  const active = [shown.medium, shown.status, shown.tag, shown.hidden, shown.kind !== START.kind].filter(
-    Boolean,
-  ).length;
+  const active = [
+    shown.medium,
+    shown.status,
+    shown.tag,
+    shown.year,
+    shown.hidden,
+    shown.kind !== START.kind,
+  ].filter(Boolean).length;
   const filtered = Boolean(shown.q) || active > 0;
   const query = new URLSearchParams({
     q: shown.q,
     medium: shown.medium,
+    form: shown.form,
     status: shown.status,
     tag: shown.tag,
+    year: shown.year,
     kind: shown.kind,
     worlds: "1",
     sort: shown.sort,
@@ -127,28 +124,45 @@ export function LibraryPage() {
               {(control) => (
                 <select
                   {...control}
-                  value={filters.medium}
-                  onChange={(event) => change({ medium: event.target.value as Medium | "" })}
+                  value={[filters.medium, filters.form].filter(Boolean).join(":")}
+                  onChange={(event) => {
+                    const [medium = "", form = ""] = event.target.value.split(":");
+                    change({ medium: medium as Medium | "", form });
+                  }}
                 >
                   <option value="">Everything</option>
-                  {MEDIUM_OPTIONS.map(({ value }) => (
+                  {MEDIUM_OPTIONS.filter(({ value }) => value !== "talk").map(({ value }) => (
                     <option key={value} value={value}>
                       {wordsFor(value).plural.replace(/^./, (first) => first.toUpperCase())}
+                    </option>
+                  ))}
+                  <optgroup label="Talks">
+                    <option value="talk">All talks</option>
+                    {TALK_KINDS.map(({ value, label }) => (
+                      <option key={value} value={`talk:${value}`}>
+                        {label}s
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              )}
+            </Field>
+            <Field label="Status">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.status}
+                  onChange={(event) => change({ status: event.target.value as Status | "" })}
+                >
+                  <option value="">Any status</option>
+                  {STATUSES.map(({ value }) => (
+                    <option key={value} value={value}>
+                      {(filters.medium ? wordsFor(filters.medium).status : ANY_STATUS)[value]}
                     </option>
                   ))}
                 </select>
               )}
             </Field>
-            <StagePicker<Status | "">
-              legend="Status"
-              name="status-filter"
-              value={filters.status}
-              options={[
-                ...statusStages(filters.medium ? wordsFor(filters.medium).status : ANY_STATUS),
-                { value: "", label: "Any status", icon: "status-any", aside: true },
-              ]}
-              onChange={(status) => change({ status })}
-            />
             <Field label="Kind of world">
               {(control) => (
                 <select
@@ -164,6 +178,11 @@ export function LibraryPage() {
                 </select>
               )}
             </Field>
+            <YearSelect
+              key={`years ${tagVersion}`}
+              value={filters.year}
+              onChange={(year) => change({ year })}
+            />
             <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
             <label className="filter-check">
               <input
@@ -178,17 +197,20 @@ export function LibraryPage() {
       />
       <Waiting />
       <Paged<WorldBookPage> path={`/books?${query}`} what="works">
-        {({ books }, { reload }) =>
-          books.length ? (
-            <LibraryList books={books} view={view} reload={reload} />
-          ) : (
-            <p className="empty quiet">
-              {filtered
+        {({ books }, { reload }) => (
+          <LibraryList
+            books={books}
+            view={view}
+            isDated={shown.sort === "finished" || shown.year !== ""}
+            reload={reload}
+            onChanged={() => setTagVersion((version) => version + 1)}
+            empty={
+              filtered
                 ? "Nothing matches. Change the search or filters, or choose Clear filters."
-                : "Books, movies, TV shows, games and articles will appear here. Add one by hand or import a file."}
-            </p>
-          )
-        }
+                : "Books, movies, TV shows, games, articles and talks will appear here. Add one by hand or import a file."
+            }
+          />
+        )}
       </Paged>
       <AddBook open={adding} onClose={() => setAdding(false)} />
       <Dialog
@@ -202,6 +224,26 @@ export function LibraryPage() {
         <TagManager />
       </Dialog>
     </>
+  );
+}
+
+/** Only years the reader finished something in are offered. */
+function YearSelect({ value, onChange }: { value: string; onChange: (year: string) => void }) {
+  const known = useResource<{ years: string[] }>("/finished-years");
+  const years = known.data?.years ?? [];
+  return (
+    <Field label="Finished in">
+      {(control) => (
+        <select {...control} value={value} onChange={(event) => onChange(event.target.value)}>
+          <option value="">Any year</option>
+          {(value && !years.includes(value) ? [value, ...years] : years).map((year) => (
+            <option key={year} value={year}>
+              {year}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 

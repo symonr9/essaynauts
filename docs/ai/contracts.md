@@ -1,6 +1,6 @@
 # JSON contracts
 
-Use one JSON document per response or example file. They use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). GroundedAnswer, GroundedQuestion and BookResearch come from a generative model and are in use. So is Search reply, which the application writes. Passage, Search preferences, Source results and Match explanation are drafts for a hosted edition.
+Use one JSON document per response or example file. They use [JSON Schema 2020-12](https://json-schema.org/draft/2020-12). GroundedAnswer, GroundedQuestion, BookResearch, NoteSorting and SourceNames come from a generative model and are in use. So is Search reply, which the application writes. Passage, Search preferences, Source results and Match explanation are drafts for a hosted edition.
 
 | Document | Shape | Example data |
 | --- | --- | --- |
@@ -11,6 +11,8 @@ Use one JSON document per response or example file. They use [JSON Schema 2020-1
 | GroundedQuestion | [Schema](schemas/grounded-question.v1.schema.json) | [Example](examples/grounded-question.v1.json) |
 | GroundedAnswer | [Schema](schemas/grounded-answer.v1.schema.json) | [Example](examples/grounded-answer.v1.json) |
 | BookResearch | [Schema](schemas/book-research.v1.schema.json) | [Example](examples/book-research.v1.json) |
+| NoteSorting | [Schema](schemas/note-sorting.v1.schema.json) | [Example](examples/note-sorting.v1.json) |
+| SourceNames | [Schema](schemas/source-names.v1.schema.json) | [Example](examples/source-names.v1.json) |
 | Search reply | [Schema](schemas/search-reply.v1.schema.json) | [Example](examples/search-reply.v1.json) |
 
 ## Read the example
@@ -29,8 +31,10 @@ Select a known schema before parsing. Reject oversized responses, duplicate keys
 
 - **GroundedAnswer** — Each point names one to four passages. Refuse the reply when a name is unknown or when a quotation of three words or more is not in those passages. No points and a sentence in `missing` means the passages do not answer.
 - **BookResearch** — Keep nothing when `known` is false. The names only choose pictures for a planet and are never shown as facts from the work. The request names the medium, and the year for anything but a book, so a film is not mistaken for its novel.
+- **NoteSorting** — The reply names lines and holds no text of a Note. [The checks](../note-import.md#checks) come after the shape. Its example file holds a request and a reply. The app sends a refused reply’s faults back once.
+- **SourceNames** — Each name must stand in the first lines of its source. One that does not is dropped, and the reader checks the rest. A long list goes in parts, and a part without a usable reply leaves only its own names to the reader. Its example file holds a request and a reply.
 - **Search reply** — Results are already in order. `score` orders them and says nothing about truth. `byMeaning` is false when only words were compared.
 
-A malformed model reply is dropped and not asked for again. `tests/unit/answers.test.ts` checks that the three model contracts match the code.
+A malformed model reply is dropped. Only NoteSorting is asked for again, once. `tests/unit/answers.test.ts` checks that GroundedAnswer, GroundedQuestion and BookResearch match the code. `tests/unit/note-sorting.test.ts` and `tests/unit/note-sources.test.ts` do so for NoteSorting and SourceNames.
 
 For incompatible changes, add a new version alongside the old one. Update the [decision](../decisions/0019-json-output.md), fixtures and [planned validation tests](../test-suites/04-reading-prompts.md) together. Use synthetic reader data throughout.

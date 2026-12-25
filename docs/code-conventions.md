@@ -44,6 +44,12 @@ Keep the search box on the Search page narrower than the page. It may fill the w
 
 Let a link take the press when its picture can arrive late. Browsers drop a click when the pressed element leaves the page before release. BW-03 checks this in the library.
 
+Keep the place of art that loads after its page, and end any wait for it with `afterPress`. The world in a work's header had neither. It pushed the tabs down by up to 73 pixels, and a slow Firefox then lost the press on a tab in some runs. BW-03 holds the reply to check both.
+
+Ask before dropping what a reader typed. In a dialog, use `CancelButton`, which asks as Escape does. On a page, use `DiscardButton`. UI-10 covers both. Show dates with `shownDate` for a date the reader gave and `shownDay` for a moment the app recorded.
+
+Do not use `content-visibility: auto` on a list whose items hold controls or words from the reader. A skipped item has only a guessed height, and it clips what does not fit, so a name too long for a phone was cut off without a sign. Drawing all 371 Notes of a long import took about 50 ms more on a processor slowed four times, in Chromium. NF-08 and SRC-07 cover both lists.
+
 Load lists and records with `useResource`. It holds a reply that arrives during a press until the press ends, for at most two seconds, so nothing moves under the pointer. CHAL-01 in `note-press.spec.ts` checks this on a Note.
 
 Send changes to one record in the order they were made. Settings wait for the save before them, and W-02 in `foundation.spec.ts` checks it.

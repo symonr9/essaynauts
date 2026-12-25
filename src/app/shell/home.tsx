@@ -5,17 +5,30 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { BackupNotice } from "@/features/backup/client/backup-notice";
 import { displayTitle } from "@/features/essays/shared/essays";
-import { weekBounds, type HomeSummary, type HomeWeek, type HomeWorld } from "@/features/home/shared/summary";
+import {
+  weekBounds,
+  type HomeReading,
+  type HomeSummary,
+  type HomeWeek,
+  type HomeWorld,
+} from "@/features/home/shared/summary";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { AddBook } from "@/features/library/client/add-book";
+import { BookCover } from "@/features/library/client/cover";
+import { type ReadingChange, ReadingDialog } from "@/features/library/client/reading-dialog";
+import { LIBRARY_START } from "@/features/library/shared/filters";
+import { kindName, wordsFor } from "@/features/library/shared/media";
+import { shownDay } from "@/features/library/shared/dates";
 import { Globe, Portrait, worldPath } from "@/features/worlds/client/art";
 import { useArrivingArt } from "@/features/worlds/client/settling";
 import { shownName } from "@/features/worlds/shared/worlds";
-import { Button } from "@/ui/controls";
+import { Button, Notice } from "@/ui/controls";
 import { Icon, type IconName } from "@/ui/icon";
 import { Loaded } from "@/ui/loaded";
 import { ActionMenu } from "@/ui/menu";
 import { PageHeader } from "@/features/help/client/page-header";
+import { rescueFocus } from "@/ui/rescue-focus";
+import { leaveFor } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { iconFor } from "./destinations";
 import { Tour } from "./tour";
@@ -67,28 +80,29 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         help="home"
         headingRef={headingRef}
         actions={
-          <>
-            <Link className="button" href="/essays?tab=prompt">
-              <Icon name="prompt" />
-              New prompt
-            </Link>
-            <ActionMenu
-              label="New: essay, library entry or Note"
-              kind="primary"
-              icon="plus"
-              text="New"
-              items={[
-                { label: "Essay", icon: "essay", onSelect: () => router.push("/essays/new") },
-                { label: "Library entry", icon: "library", onSelect: () => setAdding(true) },
-                { label: "Note", icon: "quote", onSelect: () => router.push("/notes/new") },
-              ]}
-            />
-          </>
+          <ActionMenu
+            label="New: essay, library entry, Note, prompt or import"
+            kind="primary"
+            icon="plus"
+            text="New"
+            items={[
+              { label: "Essay", icon: "essay", onSelect: () => router.push("/essays/new") },
+              { label: "Library entry", icon: "library", onSelect: () => setAdding(true) },
+              { label: "Note", icon: "quote", onSelect: () => router.push("/notes/new") },
+              {
+                label: "New prompt",
+                icon: "prompt",
+                onSelect: () => router.push("/essays?tab=prompt"),
+                divided: true,
+              },
+              { label: "Import notes", icon: "paste", onSelect: () => router.push("/notes/import") },
+            ]}
+          />
         }
       />
       <BackupNotice />
       <Loaded resource={resource} what="your library">
-        {(summary) => <Summary summary={summary} onAddBook={() => setAdding(true)} />}
+        {(summary) => <Summary summary={summary} reload={reload} onAddBook={() => setAdding(true)} />}
       </Loaded>
       <AddBook open={adding} onClose={() => setAdding(false)} />
       <nav aria-label="Shortcuts" className="home-shortcuts">
@@ -103,7 +117,13 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   );
 }
 
-function Summary({ summary, onAddBook }: { summary: HomeSummary; onAddBook: () => void }) {
+interface SummaryProps {
+  summary: HomeSummary;
+  reload: () => Promise<void>;
+  onAddBook: () => void;
+}
+
+function Summary({ summary, reload, onAddBook }: SummaryProps) {
   const { counts, latest, worlds, journal, weeks } = summary;
   const isEmpty = !counts.books && !counts.notes && !counts.essays;
   return (
@@ -122,7 +142,10 @@ function Summary({ summary, onAddBook }: { summary: HomeSummary; onAddBook: () =
             {counts.notes ? (
               <Count total={counts.notes} noun={counts.notes === 1 ? "Note" : "Notes"} />
             ) : (
-              <Link href="/notes/new">Save your first Note</Link>
+              <span>
+                <Link href="/notes/new">Save your first Note</Link> or{" "}
+                <Link href="/notes/import">import some</Link>
+              </span>
             )}
           </li>
           <li>
@@ -141,6 +164,7 @@ function Summary({ summary, onAddBook }: { summary: HomeSummary; onAddBook: () =
           </li>
         </ul>
       </div>
+      <ReadingNow reading={summary.reading} reload={reload} />
       {!isEmpty && (
         <>
           <div className="home-cards">
@@ -199,6 +223,83 @@ function Latest({ essay }: { essay: NonNullable<HomeSummary["latest"]> }) {
   );
 }
 
+/** One kind of work names itself, such as "Watching now". A mix is only in progress. */
+function headingFor(books: HomeReading[]): string {
+  const said = new Set(books.map(({ medium }) => wordsFor(medium).status.reading));
+  const [only] = said;
+  return said.size === 1 && only !== "In progress" ? `${only} now` : "In progress";
+}
+
+/** What the reader is in the middle of, with the few things they come back to do. */
+function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; reload: () => Promise<void> }) {
+  const [change, setChange] = useState<ReadingChange | null>(null);
+  const [notice, setNotice] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  const { total, books } = reading;
+  return (
+    <>
+      <Notice>{notice}</Notice>
+      {books.length > 0 && (
+        <Section title={headingFor(books)}>
+          <ul ref={list} tabIndex={-1} className="home-reading focus-target">
+            {books.map(({ id, title, author, medium, form, cover }) => {
+              const words = wordsFor(medium);
+              const isMixed = medium !== "book";
+              return (
+                <li key={id}>
+                  <Link className="home-reading-work" href={`/library/${id}`}>
+                    <BookCover id={id} cover={cover} medium={medium} size="tiny" />
+                    <span>
+                      <span className="serif">{title}</span>
+                      <span className="small quiet">
+                        {[isMixed && kindName(medium, form), author].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                  </Link>
+                  <div className="row home-reading-actions" role="group" aria-label={title}>
+                    <Link className="button" href={`/notes/new?kind=quote&book=${id}`}>
+                      <Icon name="quote" />
+                      Save a Quote
+                    </Link>
+                    <Link className="button" href={`/notes/new?kind=thought&book=${id}`}>
+                      <Icon name="plus" />
+                      Add a Note
+                    </Link>
+                    <Button
+                      icon="status-finished"
+                      onClick={() => {
+                        setNotice("");
+                        setChange({ id, title, isFinishing: true });
+                      }}
+                    >
+                      Mark {words.status.finished.toLowerCase()}
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {total > books.length && (
+            <Link
+              href="/library"
+              onClick={() => leaveFor("library", { ...LIBRARY_START, status: "reading" })}
+            >
+              See all {total}
+            </Link>
+          )}
+        </Section>
+      )}
+      <ReadingDialog
+        change={change}
+        onClose={() => setChange(null)}
+        onSaved={setNotice}
+        onListed={() => rescueFocus(() => list.current ?? document.querySelector<HTMLElement>("h1"))}
+        reload={reload}
+      />
+    </>
+  );
+}
+
 function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
   return (
     <Section title="Recent worlds">
@@ -254,8 +355,7 @@ function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary
   );
 }
 
-const weekOf = (week: HomeWeek) =>
-  new Date(week.start).toLocaleDateString(undefined, { dateStyle: "medium" });
+const weekOf = (week: HomeWeek) => shownDay(week.start);
 
 /** Bars for the eye, and a table with the same numbers for screen readers. */
 function Activity({ weeks }: { weeks: HomeWeek[] }) {

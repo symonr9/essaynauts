@@ -74,10 +74,7 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
 
   await filtersButton(page).click();
   await expect(filtersButton(page)).toHaveAttribute("aria-expanded", "true");
-  await page
-    .getByRole("group", { name: "Status", exact: true })
-    .getByRole("radio", { name: "Finished", exact: true })
-    .check();
+  await page.getByLabel("Status", { exact: true }).selectOption("Finished");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
   await expect(page.getByText("2 works", { exact: true })).toBeVisible();
@@ -105,11 +102,7 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(search).toBeFocused();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
-  await expect(
-    page
-      .getByRole("group", { name: "Status", exact: true })
-      .getByRole("radio", { name: "Any status", exact: true }),
-  ).toBeChecked();
+  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("");
   await expect(page.getByText("3 works", { exact: true })).toBeVisible();
   // Sort and view are not filters, so clearing keeps them.
   await expect(sortButton(page, "Author or creator, ascending")).toHaveAttribute("aria-pressed", "true");
@@ -154,10 +147,7 @@ test("LIB-07: paging keeps the filters, and a new sort starts again at the first
   await call(page, "POST", "/books", { title: "Not begun", status: "unread" });
   await page.reload();
   await filtersButton(page).click();
-  await page
-    .getByRole("group", { name: "Status", exact: true })
-    .getByRole("radio", { name: "Finished", exact: true })
-    .check();
+  await page.getByLabel("Status", { exact: true }).selectOption("Finished");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await sortButton(page, "Title, ascending").click();
   await expect(page.getByText("52 works", { exact: true })).toBeVisible();
@@ -260,4 +250,37 @@ test("UI-03: a choice's detail sits on its own line under the label", async ({ s
     anything.getByText("Anything", { exact: true }),
     anything.getByText("Something you have begun, or with a saved Quote."),
   );
+});
+
+test("LIB-07: the filters take one row, and at the width of a phone nothing scrolls sideways", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/library");
+  for (const [title, kind] of [
+    ["The Harbor Hour", "podcast"],
+    ["Still Waters", "sermon"],
+  ]) {
+    await call(page, "POST", "/books", { title, medium: "talk", facts: { kind } });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const panel = page.locator(".filter-panel");
+  for (const path of ["/library", "/notes", "/essays", "/journal"]) {
+    await page.goto(`${server.url}${path}`);
+    await filtersButton(page).click();
+    await expect(panel).toBeVisible();
+    // A label, a control and the edges.
+    expect((await panel.boundingBox())!.height).toBeLessThan(100);
+  }
+  await page.goto(`${server.url}/library`);
+  await page.setViewportSize({ width: 320, height: 700 });
+  if (!(await panel.isVisible())) await filtersButton(page).click();
+  await page.getByLabel("Show", { exact: true }).selectOption("Sermons");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByText("1 work", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Still Waters" })).toBeVisible();
+  await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });

@@ -61,7 +61,8 @@ export function EmptyTrash({ kind, one, drafts, onRemoved, onDone, children }: E
     }
   };
   const close = () => {
-    if (busy) return;
+    // The button closes the dialog, and the dialog then says that it closed.
+    if (busy || !asked) return;
     setAsked(null);
     if (gone.removed) void onDone(gone.removed, gone.pendingImages);
   };
@@ -104,6 +105,7 @@ export function EmptyTrash({ kind, one, drafts, onRemoved, onDone, children }: E
         title={asked ? `Delete ${many(asked.total - gone.removed)} forever?` : ""}
         open={asked !== null}
         onClose={close}
+        busy={busy}
       >
         {children}
         {asked?.hasDraft && <p>A reflection you began on one of these was not saved. It goes too.</p>}

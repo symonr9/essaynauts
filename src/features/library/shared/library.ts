@@ -4,6 +4,7 @@ import { cleanAddress, MAX_ADDRESS } from "./address";
 import {
   checkFacts,
   factsInput,
+  hasPage,
   isCalendarDate,
   medium,
   type Medium,
@@ -26,11 +27,20 @@ export const SORTS = [
   { value: "title", label: "Title" },
   { value: "author", label: "Author" },
   { value: "rating", label: "Rating" },
+  { value: "finished", label: "Date finished" },
 ] as const;
 export type Sort = (typeof SORTS)[number]["value"];
 
 /** A day as the reader wrote it. It never moves with the time zone. */
 export const calendarDate = z.string().refine(isCalendarDate, "Use a real date, such as 2026-02-18.");
+
+/** When something was read or happened, as exactly as the reader knows: a year, a month or a day. */
+export const readingDate = z
+  .string()
+  .refine(
+    (value) => /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value) || isCalendarDate(value),
+    "Use a year, a month or a day, such as 2026, 2026-02 or 2026-02-18.",
+  );
 
 const optional = (max: number) =>
   z
@@ -74,7 +84,7 @@ const firstYear = z.int().min(0).max(9999).nullable();
 const seriesPlace = z.number().min(0).max(999).nullable();
 /** Half stars count, so 3.5 is a rating. No rating is null, never 0. */
 const rating = z.number().min(0.5).max(5).multipleOf(0.5).nullable();
-/** The page of an article. An empty one is no address. */
+/** The page of an article or a talk. An empty one is no address. */
 const url = z
   .string()
   .max(MAX_ADDRESS)
@@ -86,6 +96,7 @@ const url = z
     return address;
   })
   .nullable();
+export const MAX_REFLECTION = 50_000;
 const readCount = z.int().min(0).max(999);
 
 export const cleanTag = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
@@ -111,15 +122,15 @@ const bookFields = z.strictObject({
   seriesPlace: seriesPlace.default(null),
   firstYear: firstYear.default(null),
   rating: rating.default(null),
-  startedOn: calendarDate.nullable().default(null),
-  finishedOn: calendarDate.nullable().default(null),
+  startedOn: readingDate.nullable().default(null),
+  finishedOn: readingDate.nullable().default(null),
   /** 0 when the reader did not say. A finished book then counts as read once. */
   readCount: readCount.default(0),
-  reflection: optional(50_000).default(null),
+  reflection: optional(MAX_REFLECTION).default(null),
   tags: z.array(tagName).max(MAX_NEW_TAGS).default([]),
   /** The search result the reader picked, kept so the work can be recognized in later searches. */
   lookupKey: lookupKey.nullable().default(null),
-  /** Where an article is on the web. */
+  /** Where an article or a talk is on the web. */
   url: url.default(null),
 });
 export const bookInput = bookFields
@@ -131,9 +142,9 @@ export const bookInput = bookFields
     path: ["lookupKey"],
     message: "That search result is something else.",
   })
-  .refine(({ medium: kind, url: address }) => address === null || kind === "article", {
+  .refine(({ medium: kind, url: address }) => address === null || hasPage(kind), {
     path: ["url"],
-    message: "Only an article has a web address.",
+    message: "Only an article or a talk has a web address.",
   });
 
 export const bookChange = z.strictObject({
@@ -145,8 +156,8 @@ export const bookChange = z.strictObject({
   author: author.optional(),
   status: status.optional(),
   rating: rating.optional(),
-  startedOn: calendarDate.nullable().optional(),
-  finishedOn: calendarDate.nullable().optional(),
+  startedOn: readingDate.nullable().optional(),
+  finishedOn: readingDate.nullable().optional(),
   readCount: readCount.optional(),
   genre: optional(200).optional(),
   series: optional(200).optional(),
@@ -154,7 +165,7 @@ export const bookChange = z.strictObject({
   firstYear: firstYear.optional(),
   url: url.optional(),
   description: optional(5000).optional(),
-  reflection: optional(50_000).optional(),
+  reflection: optional(MAX_REFLECTION).optional(),
   preferredEditionId: z.string().min(1).max(64).optional(),
 });
 
@@ -177,6 +188,8 @@ export interface Tag {
 export interface BookSummary {
   id: string;
   medium: Medium;
+  /** The kind of talk, such as "podcast". Null for everything else. */
+  form: string | null;
   title: string;
   author: string;
   status: Status;
@@ -207,7 +220,7 @@ export interface Book extends BookSummary {
   reflection: string | null;
   preferredEditionId: string | null;
   lookupKey: string | null;
-  /** Where an article is on the web. */
+  /** Where an article or a talk is on the web. */
   url: string | null;
   hidden: boolean;
   editions: (Edition & { goodreadsId: string | null })[];
@@ -245,6 +258,12 @@ export function describeEdition(edition: Edition, kind: Medium): string {
 
 export const tagInput = z.strictObject({
   name: tagName,
+});
+/** One tag for everything the reader selected on one page of a list, or off all of it. */
+export const tagManyInput = z.strictObject({
+  ids: z.array(z.string().min(1).max(64)).min(1).max(100),
+  name: tagName,
+  off: z.boolean().default(false),
 });
 export const TAGGED = ["books", "notes", "essays"] as const;
 export type Tagged = (typeof TAGGED)[number];

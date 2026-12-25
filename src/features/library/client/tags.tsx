@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Confirm, Field } from "@/ui/controls";
+import { Button, Confirm, Field, useEntered } from "@/ui/controls";
 import { focusRow } from "@/ui/paged";
 import { useKept } from "@/ui/use-kept";
 import { useProblem } from "@/ui/use-problem";
@@ -210,6 +210,13 @@ export function TagManager() {
   const [status, setStatus] = useState("");
   const [removing, setRemoving] = useState<TagList["tags"][number] | null>(null);
   const list = useRef<HTMLUListElement>(null);
+  // Each name is saved by itself, so only one that still differs would be lost.
+  useEntered({
+    dirty: () =>
+      [...(list.current?.querySelectorAll("input") ?? [])].some(
+        ({ value, defaultValue }) => cleanTag(value) !== defaultValue,
+      ),
+  });
   const run = async (work: Promise<unknown>, done: string) => {
     setError(null);
     try {

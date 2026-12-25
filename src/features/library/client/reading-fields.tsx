@@ -1,10 +1,12 @@
 "use client";
 
+import { useId } from "react";
 import { Field, StagePicker } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
 import { RatingInput } from "@/ui/rating";
 import { type Book, type Status, STATUSES } from "../shared/library";
 import { type Medium, type StatusWords, wordsFor } from "../shared/media";
+import { ReadingDate } from "./reading-date";
 
 /** Each status in the order a reading goes, with setting it aside off the path. */
 export const statusStages = (words: StatusWords) =>
@@ -62,18 +64,7 @@ interface ReadingFieldsProps {
 /** How the reading went. Adding a book and a book's own page ask the same things. */
 export function ReadingFields({ medium, value, onChange, statusHint }: ReadingFieldsProps) {
   const words = wordsFor(medium);
-  const day = (name: "startedOn" | "finishedOn", label: string) => (
-    <Field label={label}>
-      {(control) => (
-        <input
-          {...control}
-          type="date"
-          value={value[name]}
-          onChange={(event) => onChange({ [name]: event.target.value })}
-        />
-      )}
-    </Field>
-  );
+  const datesHint = useId();
   return (
     <>
       <div className="grid">
@@ -92,9 +83,22 @@ export function ReadingFields({ medium, value, onChange, statusHint }: ReadingFi
         onChange={(status) => onChange({ status })}
       />
       <div className="grid reading-days">
-        {day("startedOn", "Started on")}
-        {day("finishedOn", "Finished on")}
+        <ReadingDate
+          legend="Started on"
+          aria-describedby={datesHint}
+          value={value.startedOn}
+          onChange={(startedOn) => onChange({ startedOn })}
+        />
+        <ReadingDate
+          legend="Finished on"
+          aria-describedby={datesHint}
+          value={value.finishedOn}
+          onChange={(finishedOn) => onChange({ finishedOn })}
+        />
       </div>
+      <p id={datesHint} className="small quiet">
+        Both are optional, and a year alone is enough.
+      </p>
       <div className="grid">
         <Field label={words.times} hint={words.timesHint}>
           {(control) => (

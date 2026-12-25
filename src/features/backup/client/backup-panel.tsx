@@ -179,6 +179,8 @@ function Restore({ earlier }: { earlier: BackupStatus["earlier"] }) {
     setBusy(null);
   };
   const cancel = () => {
+    // The button closes the dialog, and the dialog then says that it closed.
+    if (!checked) return;
     setChecked(null);
     // The checked copy only takes space. The next check or start removes it if this fails.
     if (!busy) api("DELETE", "/restore").catch(() => {});
@@ -251,7 +253,7 @@ function Restore({ earlier }: { earlier: BackupStatus["earlier"] }) {
           </ul>
         </>
       )}
-      <Dialog title="Replace your library?" open={checked !== null} onClose={cancel}>
+      <Dialog title="Replace your library?" open={checked !== null} onClose={cancel} busy={busy !== null}>
         {checked && (
           <>
             <p>

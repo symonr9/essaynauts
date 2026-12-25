@@ -10,7 +10,9 @@ export function rescueFocus(find: () => HTMLElement | null | undefined, frames =
     const isLost = !held || held === document.body || (target && held !== target && held.contains(target));
     // The control may disappear a few frames after the action finishes.
     if (isLost) target?.focus();
-    else if (frames > 0) rescueFocus(find, frames - 1);
+    // A dialog that is still closing, or a button that is still busy, takes no focus yet.
+    const isMissed = isLost && target && document.activeElement !== target;
+    if ((!isLost || isMissed) && frames > 0) rescueFocus(find, frames - 1);
   });
 }
 

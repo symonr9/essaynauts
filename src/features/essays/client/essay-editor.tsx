@@ -12,7 +12,7 @@ import { type KeyboardEvent as KeyPress, useCallback, useEffect, useMemo, useRef
 import { flushSync } from "react-dom";
 import { api, apiBeacon, ApiError, messageOf } from "@/ui/api";
 import { BackLink } from "@/ui/back-link";
-import { Button, Message } from "@/ui/controls";
+import { Button, DiscardButton, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { guardLeaving } from "@/ui/leave-guard";
 import { Loaded } from "@/ui/loaded";
@@ -60,6 +60,15 @@ import { type EssayText, MAX_WORD, type TextPlace } from "./word-tools";
 import { attachImage, copyEssay, downloadAs, downloadEssay, downloadRaw } from "./files";
 import { SaveQueue, type SaveState } from "./save-queue";
 import { EditorToolbar, ReadingBar, ViewSwitch } from "./toolbar";
+
+/** Back to the text after a button that had focus went away. Text that is only for reading takes no focus. */
+const toText = () =>
+  rescueFocus(
+    () =>
+      document.querySelector<HTMLElement>(
+        '.essay-text[contenteditable="true"], .essay-source:not([hidden])',
+      ) ?? document.querySelector<HTMLElement>(".essay-title"),
+  );
 
 /** Shown while the server waits for every tab to save. */
 const PAUSED = "Essaynauts is closing or restoring a backup. You can write again when it is back.";
@@ -867,7 +876,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const retry = async () => {
     if (!(await queue.current!.flush())) return;
     setRecovered(true);
-    rescueFocus(() => document.querySelector<HTMLElement>(".essay-text, .essay-source:not([hidden])"));
+    toText();
   };
   const download = async () => setNotice(await downloadEssay(open.current.title, current()));
   const downloadFile = async (format: "word" | "web") =>
@@ -1082,14 +1091,17 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
               <Button onClick={() => void downloadEssay(text.title, text.document).then(setNotice)}>
                 Download the unsaved text
               </Button>
-              <Button
-                onClick={() => {
+              <DiscardButton
+                dirty
+                label="Discard it"
+                onDiscard={() => {
                   discardOvertaken(essay.id, text);
                   setOvertaken(overtakenText(essay.id));
+                  toText();
                 }}
               >
-                Discard it
-              </Button>
+                The newer version stays. The unsaved text is lost.
+              </DiscardButton>
             </div>
           </Message>
         ))}

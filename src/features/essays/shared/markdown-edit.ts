@@ -1,4 +1,4 @@
-import type { Nodes, Parent } from "mdast";
+import type { Image, Nodes, Parent } from "mdast";
 import { parse } from "./markdown";
 
 /** One change to Markdown text, and what is selected after it. */
@@ -339,8 +339,23 @@ export function setLink(text: string, start: number, end: number, href: string):
   };
 }
 
-export function insertImage(start: number, end: number, src: string, alt: string): TextEdit {
-  const result = `![${alt.replace(LINK_TEXT, "\\$&").replace(/\s+/g, " ")}](${address(src)})`;
+/** The image that is selected, or that the caret is in. A caret beside an image is not in it. */
+export function imageAt(text: string, start: number, end: number) {
+  const present = around(text, start, end).findLast(({ node }) => node.type === "image");
+  if (!present || (start === end && (start <= present.start || end >= present.end))) return null;
+  const { url, alt, title } = present.node as Image;
+  return { start: present.start, end: present.end, src: url, alt: alt ?? "", title: title ?? null };
+}
+
+export function insertImage(
+  start: number,
+  end: number,
+  src: string,
+  alt: string,
+  title: string | null = null,
+): TextEdit {
+  const caption = title ? ` "${title.replace(/["\\]/g, "\\$&")}"` : "";
+  const result = `![${alt.replace(LINK_TEXT, "\\$&").replace(/\s+/g, " ")}](${address(src)}${caption})`;
   return { start, end, text: result, select: Array(2).fill(start + result.length) as [number, number] };
 }
 

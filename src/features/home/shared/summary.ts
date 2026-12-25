@@ -1,3 +1,4 @@
+import type { BookSummary } from "@/features/library/shared/library";
 import type { MotifKey } from "@/features/worlds/shared/motifs";
 import type { PlanetRecipe, Stage } from "@/features/worlds/shared/planet";
 import type { Specimen } from "@/features/worlds/shared/worlds";
@@ -25,6 +26,9 @@ export interface HomeEssay {
   world: HomeWorld | null;
 }
 
+/** Something the reader is in the middle of. */
+export type HomeReading = Pick<BookSummary, "id" | "title" | "author" | "medium" | "form" | "cover">;
+
 export interface HomeWeek {
   /** The moment the week began, as the page asked for it. */
   start: string;
@@ -36,6 +40,8 @@ export interface HomeWeek {
 export interface HomeSummary {
   counts: { books: number; notes: number; essays: number; fauna: number };
   latest: HomeEssay | null;
+  /** The works in progress that changed last, and how many there are in all. */
+  reading: { total: number; books: HomeReading[] };
   worlds: HomeWorld[];
   journal: {
     fauna: number;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { calendarDate, cleanTag, type Tag } from "@/features/library/shared/library";
+import { cleanTag, readingDate, type Tag } from "@/features/library/shared/library";
 import type { Medium } from "@/features/library/shared/media";
 
 export const KINDS = [
@@ -42,7 +42,7 @@ const fields = {
     .max(2000)
     .refine(isWebAddress, "Start the address with https:// or http://.")
     .nullable(),
-  happenedOn: calendarDate.nullable(),
+  happenedOn: readingDate.nullable(),
   books: z.array(id).max(50),
 };
 
@@ -90,6 +90,8 @@ export const highlightChange = z
   })
   .refine((change) => (change.comment === undefined) === (change.baseComment === undefined));
 export const noteDeleteInput = z.strictObject({ ids: z.array(id).min(1).max(500) });
+/** Notes the reader selected on one page of a list. */
+export const noteMoveInput = z.strictObject({ ids: z.array(id).min(1).max(100) });
 
 export type NoteView = "active" | "trash";
 

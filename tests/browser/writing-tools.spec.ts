@@ -70,7 +70,10 @@ test("FILE-01 and FILE-03: an attached image keeps its description and opens fro
   await body(page).click();
   await page.getByRole("button", { name: "Image", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Image" });
-  await dialog.getByLabel("Image file").setInputFiles({
+  const upload = dialog.locator('input[type="file"]');
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  await expect(dialog).toContainText("Choose an image first.");
+  await upload.setInputFiles({
     name: "broken.png",
     mimeType: "image/png",
     buffer: Buffer.from("not an image"),
@@ -84,13 +87,26 @@ test("FILE-01 and FILE-03: an attached image keeps its description and opens fro
     canvas.getContext("2d")!.fillRect(0, 0, 6, 8);
     return canvas.toDataURL("image/png").split(",")[1]!;
   });
-  await dialog
-    .getByLabel("Image file")
-    .setInputFiles({ name: "gate.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await upload.setInputFiles({ name: "gate.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  // The window shows the picture that Apply will use.
+  const shown = dialog.getByRole("img", { name: "The image you chose" });
+  await expect.poll(() => shown.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
   await dialog.getByLabel("Description").fill("A half-open gate");
   await dialog.getByRole("button", { name: "Apply" }).click();
   const image = body(page).getByRole("img", { name: "A half-open gate" });
   await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
+  // Opened again, it shows the image that is in the essay.
+  await image.click();
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  await expect
+    .poll(() =>
+      dialog
+        .getByRole("img", { name: "The image in your essay" })
+        .evaluate((node: HTMLImageElement) => node.naturalWidth),
+    )
+    .toBe(12);
+  await expect(dialog.getByLabel("Description")).toHaveValue("A half-open gate");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await saved(page);
   await page.reload();
   await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(12);
@@ -278,11 +294,21 @@ test("ED-08: links, images, notes and tables go into Markdown, and a switch says
     return canvas.toDataURL("image/png").split(",")[1]!;
   });
   await page
-    .getByLabel("Image file")
+    .getByRole("dialog", { name: "Image" })
+    .locator('input[type="file"]')
     .setInputFiles({ name: "gate.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await page.getByLabel("Description").fill("A gate");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(area).toHaveValue(/^gate!\[A gate\]\(\S+\)$/);
+  // With the caret inside it, the window opens on that image and replaces it.
+  await area.press("Control+End");
+  await area.press("ArrowLeft");
+  await toolbar.getByRole("button", { name: "Image", exact: true }).click();
+  const image = page.getByRole("dialog", { name: "Image" });
+  await expect(image.getByRole("img", { name: "The image in your essay" })).toBeVisible();
+  await image.getByLabel("Description").fill("An open gate");
+  await image.getByRole("button", { name: "Apply" }).click();
+  await expect(area).toHaveValue(/^gate!\[An open gate\]\(\S+\)$/);
 
   await area.fill("Waiting");
   await area.press("Control+End");
@@ -339,4 +365,58 @@ test("O-04: the editor and essay list fit a narrow window in both themes", async
       }
     }
   }
+});
+
+test("FILE-01: the Image window never asks the web for a picture, and takes a pasted one", async ({
+  server,
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => request.url().includes("example.test") && asked.push(request.url()));
+  await openReady(server, page, "/essays/new");
+  await writeIn(page, "Markdown");
+  await source(page).fill("![A far gate](https://example.test/gate.png)");
+  await saved(page);
+  await writeIn(page, "Visual");
+  await body(page).locator(".essay-image").click();
+  await page.getByRole("button", { name: "Image", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Image" });
+  await expect(dialog).toContainText("This image is on the web, so it is not loaded.");
+  const description = dialog.getByLabel("Description");
+  await expect(description).toHaveValue("A far gate");
+  await expect(description).toBeFocused();
+  /** Whether the page took the paste over. */
+  const paste = (type: string, words = "") =>
+    description.evaluate(
+      async (node, [wanted, text]) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 9;
+        canvas.getContext("2d")!.fillRect(0, 0, 9, 9);
+        const blob = await new Promise<Blob>((done) => canvas.toBlob((made) => done(made!), "image/png"));
+        const data = new DataTransfer();
+        data.items.add(new File([blob], "copied", { type: wanted }));
+        if (text) data.setData("text/plain", text);
+        const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+        // Firefox ignores clipboard data given to the constructor.
+        Object.defineProperty(event, "clipboardData", { value: data });
+        return !node.dispatchEvent(event);
+      },
+      [type, words] as const,
+    );
+  expect(await paste("image/gif")).toBe(true);
+  await expect(dialog.getByRole("alert")).toHaveText("Choose a PNG, JPEG or WebP picture.");
+  // Words that come with a picture of them stay words.
+  expect(await paste("image/png", "A gate")).toBe(false);
+  await expect(dialog.getByRole("img")).toHaveCount(0);
+  await paste("image/png");
+  const shown = dialog.getByRole("img", { name: "The image you chose" });
+  await expect.poll(() => shown.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(9);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  // A pasted picture is something to lose.
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await dialog.getByRole("button", { name: "Apply" }).click();
+  const image = body(page).getByRole("img", { name: "A far gate" });
+  await expect.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(9);
+  expect(asked).toEqual([]);
 });

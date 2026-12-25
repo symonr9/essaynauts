@@ -13,15 +13,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { Button, Dialog, Field } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Field } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
 import { ActionMenu } from "@/ui/menu";
 import { walk } from "../shared/document";
+import { type EssayImage, ImageForm } from "./image-form";
 import {
   changeTable,
   formatAt,
   type InlineMark,
   insertFootnote,
+  imageAt,
   insertImage,
   insertTable,
   type LineKind,
@@ -102,7 +104,7 @@ interface ToolbarProps {
   children?: ReactNode;
 }
 
-type Panel = { kind: "link"; href: string } | { kind: "image"; src: string | null; alt: string } | null;
+type Panel = { kind: "link"; href: string } | { kind: "image"; current: EssayImage | null } | null;
 
 const PLAIN: TextFormat = {
   marks: { bold: false, italic: false, strike: false, code: false },
@@ -164,7 +166,6 @@ function useSourceFormat(box: SourceBox["box"] | undefined): TextFormat {
 export function EditorToolbar({ editor, source, paused, onAttach, children }: ToolbarProps) {
   const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState<string | null>(null);
-  const file = useRef<HTMLInputElement>(null);
   const visual = useEditorState({
     editor,
     selector: ({ editor: current }) => (current && !current.isDestroyed ? visualFormat(current) : null),
@@ -274,7 +275,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
       .focus("end")
       .run();
   };
-  const submit = async () => {
+  const applyLink = () => {
     if (panel?.kind === "link") {
       const href = panel.href.trim();
       if (href && !/^(https?:\/\/|mailto:|#)/i.test(href)) {
@@ -294,34 +295,30 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
           .run();
       } else run().extendMarkRange("link").setLink({ href }).run();
     }
-    if (panel?.kind === "image") {
-      const chosen = file.current?.files?.[0];
-      let src = panel.src;
-      if (chosen) {
-        src = await onAttach(chosen);
-        if (!src) {
-          setError("That image could not be attached. Choose a PNG, JPEG or WebP under 10 MB.");
-          return;
-        }
-      }
-      if (!src) {
-        setError("Choose an image file.");
-        return;
-      }
-      const image = { src, alt: panel.alt.trim() };
-      if (source) {
-        flushSync(() => setPanel(null));
-        write((_, start, end) => insertImage(start, end, image.src, image.alt));
-        return;
-      }
-      run().insertContent({ type: "image", attrs: image }).run();
+    setPanel(null);
+  };
+  const applyImage = (image: EssayImage) => {
+    if (source) {
+      flushSync(() => setPanel(null));
+      write((text, start, end) => {
+        const held = imageAt(text, start, end);
+        return insertImage(held?.start ?? start, held?.end ?? end, image.src, image.alt, image.title);
+      });
+      return;
     }
+    run().insertContent({ type: "image", attrs: image }).run();
     setPanel(null);
   };
   const openImage = () => {
-    setError(null);
+    const area = source?.box.current;
+    if (area) {
+      setPanel({ kind: "image", current: imageAt(area.value, area.selectionStart, area.selectionEnd) });
+      return;
+    }
     const attrs = editor?.isActive("image") ? editor.getAttributes("image") : null;
-    setPanel({ kind: "image", src: (attrs?.src as string) ?? null, alt: (attrs?.alt as string) ?? "" });
+    const src = attrs?.src as string | undefined;
+    const title = (attrs?.title as string | null) ?? null;
+    setPanel({ kind: "image", current: src ? { src, alt: (attrs?.alt as string) ?? "", title } : null });
   };
   return (
     <>
@@ -395,14 +392,17 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
         open={panel !== null}
         onClose={() => setPanel(null)}
       >
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit();
-          }}
-        >
-          {panel?.kind === "link" && (
+        {panel?.kind === "image" && (
+          <ImageForm current={panel.current} onAttach={onAttach} onApply={applyImage} />
+        )}
+        {panel?.kind === "link" && (
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              applyLink();
+            }}
+          >
             <Field label="Address" hint="Leave this empty to remove the link." error={error}>
               {(control) => (
                 <input
@@ -412,39 +412,14 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
                 />
               )}
             </Field>
-          )}
-          {panel?.kind === "image" && (
-            <>
-              <Field
-                label={panel.src ? "Replace with a file" : "Image file"}
-                hint="PNG, JPEG or WebP, up to 10 MB."
-                error={error}
-              >
-                {(control) => (
-                  <input {...control} ref={file} type="file" accept="image/png,image/jpeg,image/webp" />
-                )}
-              </Field>
-              <Field
-                label="Description"
-                hint="For readers who cannot see the image. Leave it empty if the image is decoration."
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    value={panel.alt}
-                    onChange={(event) => setPanel({ ...panel, alt: event.target.value })}
-                  />
-                )}
-              </Field>
-            </>
-          )}
-          <div className="row">
-            <Button type="submit" kind="primary">
-              Apply
-            </Button>
-            <Button onClick={() => setPanel(null)}>Cancel</Button>
-          </div>
-        </form>
+            <div className="row">
+              <Button type="submit" kind="primary">
+                Apply
+              </Button>
+              <CancelButton />
+            </div>
+          </form>
+        )}
       </Dialog>
     </>
   );

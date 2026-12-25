@@ -13,6 +13,14 @@ const STORY = page(`<title>The Slow Tide | Harbor Review</title>
   <meta property="article:published_time" content="2025-03-04T09:00:00Z">
   <meta name="author" content="A. Vale">`);
 
+const HOUR = page(`<meta property="og:title" content="The Harbor Hour">
+  <meta property="og:image" content="/tide.png">
+  <script type="application/ld+json">${JSON.stringify({
+    "@type": "PodcastSeries",
+    name: "The Harbor Hour",
+    author: { "@type": "Person", name: "R. Moss" },
+  })}</script>`);
+
 /** The whole web, on 127.0.0.1. */
 const test = base.extend<{ web: { url: string; asked: string[]; release: () => void } }>({
   web: async ({}, provide) => {
@@ -28,6 +36,7 @@ const test = base.extend<{ web: { url: string; asked: string[]; release: () => v
         response.end(body);
       };
       if (path === "/story" || path === "/story/") return send("text/html", STORY);
+      if (path === "/hour") return send("text/html", HOUR);
       if (path === "/slow") return void released.then(() => send("text/html", STORY));
       if (path === "/broken") return send("text/html", STORY.replace("/tide.png", "/closed"));
       if (path === "/plain") return send("text/html", page("<title>Notes on ebb</title>"));
@@ -47,10 +56,10 @@ const test = base.extend<{ web: { url: string; asked: string[]; release: () => v
   server: async ({ web }, provide) => serve(provide, { lookupUrl: web.url }),
 });
 
-async function openAdd(on: Page) {
+async function openAdd(on: Page, kind = "Article") {
   await on.getByRole("button", { name: "Add to library" }).click();
   const dialog = on.getByRole("dialog", { name: "Add to library" });
-  await dialog.getByRole("radio", { name: "Article", exact: true }).check();
+  await dialog.getByRole("radio", { name: kind, exact: true }).check();
   return dialog;
 }
 
@@ -75,8 +84,10 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
   await expect(dialog.getByLabel("Date published")).toHaveValue("2025-03-04");
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
 
-  // The picture comes back with the words of a form that was closed.
-  await dialog.getByRole("button", { name: "Close" }).click();
+  // The picture comes back with the words of a form on a page that was left, as the browser's Back does.
+  await page.locator('nav a[href="/notes"]').first().dispatchEvent("click");
+  await expect(page).toHaveURL(/\/notes$/);
+  await page.locator('nav a[href="/library"]').first().click();
   await page.getByRole("button", { name: "Add to library" }).click();
   await expect(dialog.getByLabel("Writer")).toHaveValue("A. Vale");
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
@@ -105,7 +116,7 @@ test("ART-04 and ART-07: a link fills in an article, which opens again in a new 
   const before = web.asked.length;
   await again.getByLabel("Web address").fill(`${web.url}/story/#end`);
   await again.getByRole("button", { name: "Get details" }).click();
-  await expect(again.getByText("This article is already in your library:")).toBeVisible();
+  await expect(again.getByText("This is already in your library:")).toBeVisible();
   await expect(again.getByRole("link", { name: "The Slow Tide" })).toBeVisible();
   expect(web.asked).toHaveLength(before);
   await again.getByRole("button", { name: "Add it again anyway" }).click();
@@ -210,7 +221,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
   await dialog.getByLabel("Title (required)").fill("My own title");
   await address.fill(`${web.url}/closed`);
   await address.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("did not share the article");
+  await expect(dialog.getByRole("alert")).toContainText("did not share the page");
   await expect(address).toHaveValue(`${web.url}/closed`);
   // Another link fills only what is still empty, and the next one takes its details away.
   await address.fill(`${web.url}/story`);
@@ -232,7 +243,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
 test("ART-08: a Link Note becomes an article and stays a Note", async ({ server, web, page }) => {
   await openReady(server, page, "/notes/new?kind=link");
   await page.getByRole("textbox", { name: "Address (required)" }).fill(`${web.url}/story`);
-  await page.getByRole("button", { name: /^Save/ }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Add as an article" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
   await expect(dialog.getByRole("radio", { name: "Article", exact: true })).toBeChecked();
@@ -243,4 +254,56 @@ test("ART-08: a Link Note becomes an article and stays a Note", async ({ server,
   await expect(page.getByRole("heading", { level: 1, name: "The Slow Tide" })).toBeVisible();
   await page.goto(`${server.url}/notes`);
   await expect(page.getByText(`${web.url}/story`).first()).toBeVisible();
+});
+
+test("TALK-03: a link fills in a talk with its kind and its cover", async ({ server, web, page }) => {
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page, "Talk");
+  const kind = dialog.getByLabel("Kind of talk");
+  await expect(kind.locator("option")).toHaveText([
+    "Not recorded",
+    "Podcast",
+    "Sermon",
+    "Lecture",
+    "Interview",
+    "Video",
+  ]);
+  await dialog.getByLabel("Web address").fill(`${web.url}/hour`);
+  await dialog.getByRole("button", { name: "Get details" }).click();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Harbor Hour");
+  await expect(dialog.getByLabel("Speaker or host")).toHaveValue("R. Moss");
+  await expect(kind).toHaveValue("podcast");
+  await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Add talk", exact: true }).click();
+  await expect(page.getByText("Podcast · R. Moss")).toBeVisible();
+  await expect(page.locator("header .cover img")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Open talk (opens in a new window)" })).toHaveAttribute(
+    "href",
+    `${web.url}/hour`,
+  );
+  await page.getByRole("tab", { name: "Talk details" }).click();
+  await page.getByLabel("Kind of talk").selectOption("Lecture");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Lecture · R. Moss")).toBeVisible();
+  await page.goto(`${server.url}/library`);
+  await expect(page.getByText("Lecture · R. Moss")).toBeVisible();
+  // What an article has too stays when the talk turns out to be one.
+  await page.getByRole("link", { name: "The Harbor Hour" }).click();
+  await page.getByRole("tab", { name: "Talk details" }).click();
+  await page.getByLabel("Website, church or event").fill("Harbor Radio");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved", { exact: false }).first()).toBeVisible();
+  await page.getByLabel("What it is", { exact: true }).selectOption("Article");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Article · R. Moss")).toBeVisible();
+  await page.reload();
+  await page.getByRole("tab", { name: "Article details" }).click();
+  await expect(page.getByLabel("Website or magazine")).toHaveValue("Harbor Radio");
+  await page.goto(`${server.url}/library`);
+  // Six choices fit a phone, and nothing spills.
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openAdd(page, "Talk");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
 });

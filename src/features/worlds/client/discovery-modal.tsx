@@ -27,17 +27,11 @@ export function DiscoveryModals({ children }: { children: ReactNode }) {
   );
 }
 
-/** It holds the reader's observations, so only Close or Escape closes it, never a stray click outside. */
+/** One Flora or Fauna with the reader's observations. */
 function SpecimenModal({ id, onClose }: { id: string; onClose: () => void }) {
   const resource = useResource<SpecimenPage>(`/journal/${id}`);
   return (
-    <Dialog
-      title={resource.data ? shownName(resource.data) : "Discovery"}
-      open
-      wide
-
-      onClose={onClose}
-    >
+    <Dialog title={resource.data ? shownName(resource.data) : "Discovery"} open wide onClose={onClose}>
       <Loaded resource={resource} what="this discovery">
         {(specimen) => (
           <SpecimenDetails
@@ -58,7 +52,7 @@ function WorldModal({ bookId, onClose }: { bookId: string; onClose: () => void }
   const resource = useResource<BookWorld>(`/worlds/${bookId}`);
   const world = resource.data?.world;
   return (
-    <Dialog title={world ? `The world of ${world.title}` : "This world"} open dismissible onClose={onClose}>
+    <Dialog title={world ? `The world of ${world.title}` : "This world"} open onClose={onClose}>
       <Loaded resource={resource} what="this world">
         {({ world: found }) => {
           const text = found?.recipe && describePlanet(found.recipe, found.stage, found.influence);

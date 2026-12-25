@@ -74,12 +74,10 @@ export function FilterBar(props: FilterBarProps) {
         </div>
         {children && (
           <div id={`${id}-panel`} className="filter-panel" hidden={!open}>
-            <div className="filters">{children}</div>
-            <div className="row">
-              <Button type="submit" kind="primary">
-                Apply filters
-              </Button>
-            </div>
+            {children}
+            <Button type="submit" kind="primary">
+              Apply filters
+            </Button>
           </div>
         )}
       </form>

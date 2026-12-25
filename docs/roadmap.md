@@ -36,13 +36,19 @@ These are built on `feat/phase-2` and wait for release checks in the installed a
 
 Artifacts and celestial events are built. [Decision 0062](decisions/0062-more-discoveries.md) says what earns them, how repeats work and how a discovery differs from scenery. It proposes rules for ruins, minerals, geological formations, unusual weather and mysterious structures. Preserve existing planets and specimens. Phase 1 can still show these ideas as scenery or as living Flora and Fauna.
 
+## Bringing in existing notes
+
+[Import notes](note-import.md) is built. A reader pastes notes, a model sorts them, and the reader reviews them before they are added. A page with many sources is [divided and sorted in parts](decisions/0073-many-sources.md).
+
+To do: an eval suite that scores how well each model sorts. Use made-up notes with answer keys, one score for each kind of mistake, a bar to pass and a runner that uses the reader's own key. A first version is in commit `0ed4f92`, in the history of the pull request that added importing. Run it before recommending a model and whenever the instructions change.
+
 ## Writing about other media
 
 Expand the library beyond books so one essay can compare a novel, its film adaptation, a TV episode, a podcast and a video game. Keep free-form subjects available for other media. Schedule this after Phase 1. No delivery phase is assigned yet.
 
 Start by exploring manual entries and links from one essay to several works. Distinguish films and cuts, TV shows and episodes, podcasts and episodes, and games and versions. Try timestamps, scenes, quests and level names as optional citation locations. Preserve the source of each passage. Design medium-specific prompts, worlds and milestones separately. Keep book milestones intact. Imports from other services, downloads and playback need separate decisions.
 
-[Movies, TV shows and games](other-media/README.md) are built on a branch for phase 2. On 2026-12-22 the maintainer chose the same discovery rules as books and one entry for each TV show, then asked for the whole plan in one pull request. [Articles](decisions/0069-articles.md) are added from their link, on a branch that builds on it. Reading an article inside the app, importing many links at once and podcasts have no plan yet.
+[Movies, TV shows and games](other-media/README.md) are built on a branch for phase 2. On 2026-12-22 the maintainer chose the same discovery rules as books and one entry for each TV show, then asked for the whole plan in one pull request. [Articles](decisions/0069-articles.md) are added from their link, on a branch that builds on it. Reading an article inside the app and importing many links at once have no plan yet. [Talks](decisions/0072-talks.md) cover podcasts, sermons, lectures, interviews and videos, on the same branch as the note importer.
 
 ## Later possibilities
 

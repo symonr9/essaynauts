@@ -106,7 +106,7 @@ The same picker appears in two places:
 Cover
 [cover] [cover] [cover] [cover] [cover] [cover]        (books only)
 
-( Search the web )  [ Paste cover ]   Search with [ Google v ]
+( Search the web )  [ Paste cover ]  [ Upload cover ]
 In the search, open a picture and choose Copy image. Then come back and choose Paste cover.
 ```
 

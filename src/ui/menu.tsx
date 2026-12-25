@@ -81,11 +81,13 @@ export function ActionMenu({ label, icon = "more", items, text, choice, classNam
     const width = element.offsetWidth;
     const height = element.offsetHeight;
     const below = rect.bottom + GAP + height <= innerHeight || rect.top - GAP - height < 0;
+    // A long menu that fits on neither side covers its button and never leaves the window.
+    const top = Math.min(below ? rect.bottom + GAP : rect.top - GAP - height, innerHeight - GAP - height);
     // A choice opens under its own words. Other menus end where their button ends.
     const start = choice ? rect.left : rect.right - width;
     const left = Math.min(Math.max(GAP, start), innerWidth - width - GAP);
     element.style.left = `${left}px`;
-    element.style.top = `${below ? rect.bottom + GAP : rect.top - GAP - height}px`;
+    element.style.top = `${Math.max(GAP, top)}px`;
     return true;
   }, [choice]);
 

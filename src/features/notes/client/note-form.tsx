@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
+import { ReadingDate } from "@/features/library/client/reading-date";
 import { type Book, cleanTag, describeEdition } from "@/features/library/shared/library";
 import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, ChoiceGroup, Confirm, Field, Message } from "@/ui/controls";
+import { Button, ChoiceGroup, DiscardButton, Field, Message } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
@@ -91,32 +92,43 @@ interface NoteFormProps {
   initial: NoteValues;
   note?: Note;
   onSaved: (note: Note) => void;
+  /** A save begins, so what was said about the last one is over. */
+  onSaving?: () => void;
+  /** Stay here for another Note, with where this one came from filled in. */
+  onAnother?: (note: Note, kept: Partial<NoteValues>) => void;
   onCancel?: () => void;
   onReload?: () => Promise<void>;
 }
 
-export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload }: NoteFormProps) {
+export function NoteForm({
+  draftKey,
+  initial,
+  note,
+  onSaved,
+  onSaving,
+  onAnother,
+  onCancel,
+  onReload,
+}: NoteFormProps) {
   const create = useCreate(draftKey);
   const draft = useDraft<NoteValues>(draftKey, initial);
   const { value } = draft;
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const dateHint = useId();
   const [picking, setPicking] = useState<"source" | "books" | null>(null);
-  const [discarding, setDiscarding] = useState(false);
   // Nothing typed during a save can be lost, because the form takes no changes until it ends.
   const set: typeof draft.set = (change) => !busy && draft.set(change);
   const own = value.kind === "thought" || value.kind === "anecdote";
   const leavesOut =
     (own && value.commentary.trim() && "Your thoughts about it") ||
     (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the Quote is from");
-  const discard = () => {
-    draft.clear();
-    onCancel?.();
-  };
-  const save = async () => {
+  const save = async (isAnother: boolean) => {
     setBusy(true);
     setError(null);
+    onSaving?.();
     try {
       const body = requestOf(value);
       const saved = note
@@ -127,7 +139,12 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
             tags: value.tags.split(",").map(cleanTag).filter(Boolean),
           });
       draft.clear();
-      onSaved(saved);
+      if (!isAnother || !onAnother) return onSaved(saved);
+      const { kind, source, editionId, chapter, attribution, books } = value;
+      onAnother(saved, { kind, source, editionId, chapter, attribution, books });
+      setStale(false);
+      setBusy(false);
+      form.current?.querySelector<HTMLElement>(kind === "link" ? "input[type=url]" : "textarea")?.focus();
     } catch (reason) {
       setStale(reason instanceof ApiError && reason.code === "stale_revision");
       setError(messageOf(reason));
@@ -137,11 +154,13 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
   return (
     <>
       <form
+        ref={form}
         className="panel stack"
         aria-label={note ? "Edit Note" : "New Note"}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy) void save();
+          const { submitter } = event.nativeEvent as SubmitEvent;
+          if (!busy) void save(submitter?.getAttribute("value") === "another");
         }}
       >
         {draft.restored && (
@@ -202,16 +221,17 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         </Field>
         {value.kind === "quote" && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
         {value.kind === "anecdote" && (
-          <Field label="When it happened" hint="Leave this empty if you are not sure.">
-            {(control) => (
-              <input
-                {...control}
-                type="date"
-                value={value.happenedOn}
-                onChange={(event) => set({ happenedOn: event.target.value })}
-              />
-            )}
-          </Field>
+          <div className="stack-tight">
+            <ReadingDate
+              legend="When it happened"
+              aria-describedby={dateHint}
+              value={value.happenedOn}
+              onChange={(happenedOn) => set({ happenedOn })}
+            />
+            <p id={dateHint} className="small quiet">
+              Optional, and a year alone is enough.
+            </p>
+          </div>
         )}
         {value.kind === "link" && (
           <Field label="Author or site">
@@ -285,27 +305,30 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
           <Button type="submit" kind="primary" busy={busy}>
             Save
           </Button>
-          {(onCancel || draft.dirty) && (
-            <Button onClick={() => (draft.dirty ? setDiscarding(true) : discard())}>
-              {onCancel ? "Cancel" : "Clear"}
+          {onAnother && (
+            <Button type="submit" value="another" busy={busy}>
+              Save and add another
             </Button>
           )}
+          <DiscardButton
+            dirty={draft.dirty}
+            label={onCancel ? "Cancel" : "Clear"}
+            idle={onCancel && "Cancel"}
+            busy={busy}
+            onDiscard={() => {
+              draft.clear();
+              onCancel?.();
+              rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
+            }}
+          >
+            {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be
+            undone.
+          </DiscardButton>
           <span className="small quiet" role="status">
             {draft.dirty ? "Not saved yet" : ""}
           </span>
         </div>
       </form>
-      <Confirm
-        title="Discard what you typed?"
-        open={discarding}
-        action="Discard"
-        onClose={() => setDiscarding(false)}
-        onConfirm={discard}
-      >
-        <p>
-          {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be undone.
-        </p>
-      </Confirm>
       <BookPicker
         title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}
         open={picking !== null}

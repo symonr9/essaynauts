@@ -14,6 +14,10 @@ Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts 
 
 Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the end of the toolbar, at any time after a save, without a question. Every formatting button works in both, a preview shows in place, and going back without a change to the text returns it exactly while the essay stays open. All or part of a saved Quote can be inserted in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
 
+## How can a model sort notes without changing a quotation?
+
+It never sends the words back. The model names line numbers, and the app copies those lines from what the reader pasted. Each line must have one use, and each name must stand on the line it points to, or the reply is refused. Small repairs of scanning mistakes are listed apart for the reader to accept. The checks cannot tell a good reading from a bad one, so [a review](../note-import.md) comes before anything is saved. No real model has been scored. SORT-02 and SORT-03 in `tests/unit/note-sorting.test.ts` check the refusals and the copying.
+
 ## Does looking up a word send my draft anywhere?
 
 No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.
@@ -21,6 +25,10 @@ No. The words come from a WordNet file on your device, and a lookup is never rec
 ## How does the app sum up what my library says?
 
 It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page groups what it found by whose words they are, with no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. The writing sidebar uses the same search and groups, without **Summarize**. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the groups.
+
+## How does a window keep words when Escape is pressed twice?
+
+A dialog can refuse to close, but Chrome lets a page refuse only so often. After that, a second Escape can close the question and the form under it together, with no chance to refuse. The shared `Dialog` in `src/ui/controls.tsx` checks again once it has closed. If something is unsaved, it opens again as it was. Its form is removed only after a closing that was allowed. UI-10 in `tests/browser/forms.spec.ts` presses Escape six times in Chromium. [Decision 0058](../decisions/0058-focused-layout.md) says when a window asks.
 
 ## Why is averaging better than the model's own advice here?
 
@@ -30,7 +38,11 @@ The authors of bge-small suggest reading only its first output, with a prefix fo
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. A book you already have gets its missing read date, and a date you gave as a year or month becomes the exact day when the two agree. If a title or author is only nearly the same, you choose whether it is the same book. Importing the same file again changes nothing that is settled and adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+
+### What if the same book is in my library twice?
+
+Open the entry you want to keep and choose **Merge with another entry** from its menu. You see how many Notes, essays, tags and editions will move, and what goes, before anything changes. Your Notes and the words your essays cite stay exactly as they were. One world stays, and the residents of the other move in. A merge cannot be undone. [Decision 0052](../decisions/0052-library-records.md) lists the rules, and LIB-32 in `tests/unit/library-changes.test.ts` checks them.
 
 ### Do two readers get the same planet?
 
@@ -75,6 +87,14 @@ Yes, if one offers something the other needs, such as shelter or light. The tier
 ### Can I add movies, TV shows and games?
 
 Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays and discoveries as books, with one entry for each TV show. Add one by hand, search TVmaze for shows or Wikidata for movies and games, or import a Letterboxd or IMDb file. No key or account is needed. Covers come from a web search in your own browser, because most posters have no free source. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) give the reasons. [MED-01 to MED-16](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is still open.
+
+### Can I import a whole notebook at once?
+
+Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. The next one opens by itself. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) the reasons. No real model has sorted a long paste yet.
+
+### Can I add podcasts and sermons?
+
+Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
 
 ### Can I add an article from its link?
 

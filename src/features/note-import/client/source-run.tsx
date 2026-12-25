@@ -1,0 +1,174 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Button, Confirm } from "@/ui/controls";
+import { rescueFocus } from "@/ui/rescue-focus";
+import type { SavedSource } from "../shared/sources";
+import { about, lineCount, nameOf } from "./edit-sources";
+
+const PROBLEMS = {
+  unusable: "The model could not sort this one. Try it again, or split it without the model.",
+  long: "This is too long for your model. Split it without the model, or choose another model in Settings.",
+  many: "This makes too many Notes for one review. Drop it here and paste it in parts.",
+};
+const notesOf = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+
+interface RunProps {
+  sources: SavedSource[];
+  hasModel: boolean;
+  isRunning: boolean;
+  /** The one that is being opened. */
+  opening: string | null;
+  onSort: (isPlain: boolean) => void;
+  onStop: () => void;
+  onOpen: (id: string) => void;
+  onDrop: (id: string) => void;
+  onFinish: () => void;
+}
+
+/** A long import, a few sources at a time. What is done is saved, so it can go on another day. */
+export function SourceRun(props: RunProps) {
+  const { sources, hasModel, isRunning, opening, onSort, onStop, onOpen, onDrop, onFinish } = props;
+  const [dropping, setDropping] = useState<SavedSource | null>(null);
+  const [isEnding, setIsEnding] = useState(false);
+  const before = useRef({ isRunning, count: sources.length });
+  useEffect(() => {
+    const { isRunning: was, count } = before.current;
+    before.current = { isRunning, count: sources.length };
+    // The button that did this may be gone.
+    if (was !== isRunning || count !== sources.length)
+      rescueFocus(() => document.querySelector<HTMLElement>(".import-run button"));
+  }, [isRunning, sources.length]);
+  const total = (state: SavedSource["state"]) => sources.filter((one) => one.state === state).length;
+  const [waiting, failed, ready, added] = [
+    total("waiting"),
+    total("failed"),
+    total("sorted"),
+    total("added"),
+  ];
+  const isDone = added === sources.length;
+  const done = `${ready + added} of ${sources.length} sources sorted`;
+  const next = sources.find(({ state }) => state === "sorted");
+  return (
+    <div className="stack">
+      <div className="stack-tight import-progress">
+        <label className="progress-label">
+          <span role="status">
+            {done}
+            {added > 0 && `, ${added} added`}
+          </span>
+          <progress max={sources.length} value={ready + added} />
+        </label>
+        <p className="small quiet">
+          {isRunning
+            ? "You can review the sorted ones meanwhile. If you leave this page it stops, and you can go on later."
+            : isDone
+              ? "Every source is added."
+              : waiting + failed
+                ? "What is sorted is saved. Go on whenever you like."
+                : "Review each source, then add its Notes."}
+        </p>
+      </div>
+      <div className="row import-run">
+        {isRunning ? (
+          <>
+            <span className="working" aria-hidden="true" />
+            <Button onClick={onStop}>Stop</Button>
+          </>
+        ) : (
+          waiting + failed > 0 && (
+            <Button kind="primary" onClick={() => onSort(false)}>
+              {ready + added ? `Sort the other ${waiting + failed}` : `Sort ${waiting + failed}`}
+            </Button>
+          )
+        )}
+        {next && (
+          <Button
+            kind={!isRunning && waiting + failed ? "quiet" : "primary"}
+            busy={opening !== null}
+            onClick={() => onOpen(next.id)}
+          >
+            Review the next one
+          </Button>
+        )}
+        {!isRunning && hasModel && failed > 0 && (
+          <Button onClick={() => onSort(true)}>
+            Split {failed === 1 ? "the one" : `the ${failed}`} that failed without the model
+          </Button>
+        )}
+        {!isRunning && (
+          <Button
+            kind={isDone ? "primary" : "quiet"}
+            onClick={() => (isDone ? onFinish() : setIsEnding(true))}
+          >
+            {isDone ? "Finish" : "End this import"}
+          </Button>
+        )}
+      </div>
+      <ol className="stack-tight import-sources" role="list" aria-label="Your sources">
+        {sources.map((source) => {
+          const { id, state, problem, notes, lines } = source;
+          const name = nameOf(source);
+          return (
+            <li
+              key={id}
+              className="panel row row-between import-source"
+              data-out={state === "added" ? "" : undefined}
+            >
+              <span>
+                <strong>{name}</strong>
+                <span className="small quiet">
+                  {" · "}
+                  {about(source)}
+                </span>
+                {problem && <span className="small import-problem">{PROBLEMS[problem]}</span>}
+              </span>
+              <span className="row">
+                <span className="badge">
+                  {state === "waiting"
+                    ? lineCount(lines)
+                    : state === "failed"
+                      ? "Not sorted"
+                      : state === "sorted"
+                        ? notesOf(notes)
+                        : `${notesOf(notes)} added`}
+                </span>
+                {state === "sorted" && (
+                  <Button aria-label={`Review ${name}`} busy={opening !== null} onClick={() => onOpen(id)}>
+                    Review
+                  </Button>
+                )}
+                {state !== "added" && !isRunning && (
+                  <Button kind="quiet" aria-label={`Drop ${name}`} onClick={() => setDropping(source)}>
+                    Drop
+                  </Button>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <Confirm
+        title={`Drop ${dropping ? nameOf(dropping) : ""}?`}
+        open={dropping !== null}
+        action="Drop"
+        onClose={() => setDropping(null)}
+        onConfirm={() => onDrop(dropping!.id)}
+      >
+        <p>Its notes leave this import. Nothing in your library changes.</p>
+      </Confirm>
+      <Confirm
+        title="End this import?"
+        open={isEnding}
+        action="End it"
+        onClose={() => setIsEnding(false)}
+        onConfirm={onFinish}
+      >
+        <p>
+          {sources.length - added === 1 ? "One source is" : `${sources.length - added} sources are`} not added
+          yet. Their notes leave this import. Notes you added stay in your library.
+        </p>
+      </Confirm>
+    </div>
+  );
+}

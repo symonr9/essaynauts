@@ -38,6 +38,9 @@
     min-inline-size: 12rem;
     inline-size: max-content;
     max-inline-size: min(20rem, calc(100vw - 1rem));
+    max-block-size: calc(100dvh - 0.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--gap-1);
     border: 1px solid var(--edge);
     border-radius: var(--round-card);
@@ -330,15 +333,49 @@
     color: var(--accent-ink);
     font-size: var(--text-small);
   }
+  /* One row where it fits. A mouse needs less room than a finger. */
   .filter-panel {
-    display: grid;
-    gap: var(--gap-3);
-    padding: var(--gap-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--gap-2) var(--gap-3);
+    padding: var(--gap-2) var(--gap-3) var(--gap-3);
     border: 1px solid var(--line);
     border-radius: var(--round-card);
     background: var(--surface);
     &[hidden] {
       display: none;
+    }
+    @media (pointer: fine) {
+      --target: 2.25rem;
+    }
+    & > .field {
+      gap: 0;
+      min-inline-size: 0;
+      & > label {
+        font-size: var(--text-small);
+      }
+      & > :is(select, input) {
+        padding: 0.25rem 0.5rem;
+      }
+      & > select {
+        min-inline-size: 0;
+        max-inline-size: 13rem;
+      }
+    }
+    & > .button {
+      min-block-size: var(--target);
+      padding-block: 0.25rem;
+    }
+    /* Two fields beside each other on a phone. */
+    @media (max-width: 40rem) {
+      & > .field {
+        flex: 1 1 calc(50% - var(--gap-3));
+        & > :is(select, input) {
+          inline-size: 100%;
+          max-inline-size: none;
+        }
+      }
     }
   }
 
@@ -622,8 +659,28 @@
     }
   }
   /* Two dates side by side. Only a phone too narrow for both puts one under the other. */
+  .reading-date {
+    & legend {
+      font-weight: 600;
+    }
+    & label {
+      color: var(--quiet);
+      font-size: var(--text-small);
+      font-weight: 400;
+    }
+    & .field {
+      inline-size: 4.75rem;
+    }
+  }
+  /* A row of its own. Fields in an ordinary row are at least twice as wide. */
+  .reading-date-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    align-items: end;
+  }
   .reading-days {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   }
   @media (forced-colors: active) {
     .card-choice-option:has(:checked),

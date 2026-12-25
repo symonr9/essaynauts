@@ -13,6 +13,7 @@ import "./styles/shell.css";
 import "./styles/essay.css";
 import "./styles/home.css";
 import "./styles/journal.css";
+import "./styles/note-import.css";
 import { SettingsProvider } from "@/features/settings/client/settings-context";
 import { getSettings } from "@/features/settings/server/settings";
 import { getStartup } from "@/server/platform/app";
