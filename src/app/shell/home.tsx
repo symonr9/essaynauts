@@ -8,6 +8,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { weekBounds, type HomeSummary, type HomeWeek, type HomeWorld } from "@/features/home/shared/summary";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { AddBook } from "@/features/library/client/add-book";
+import { shownDay } from "@/features/library/shared/dates";
 import { Globe, Portrait, worldPath } from "@/features/worlds/client/art";
 import { useArrivingArt } from "@/features/worlds/client/settling";
 import { shownName } from "@/features/worlds/shared/worlds";
@@ -258,8 +259,7 @@ function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary
   );
 }
 
-const weekOf = (week: HomeWeek) =>
-  new Date(week.start).toLocaleDateString(undefined, { dateStyle: "medium" });
+const weekOf = (week: HomeWeek) => shownDay(week.start);
 
 /** Bars for the eye, and a table with the same numbers for screen readers. */
 function Activity({ weeks }: { weeks: HomeWeek[] }) {

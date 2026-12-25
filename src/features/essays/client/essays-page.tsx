@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
+import { shownDay } from "@/features/library/shared/dates";
 import { newKey } from "@/features/connections/client/reflections";
 import { NewPrompt, SavedPrompts } from "@/features/prompts/client/prompts";
 import { useArrivingArt } from "@/features/worlds/client/settling";
@@ -11,7 +12,7 @@ import { draftsUnder, forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { iconFor } from "@/app/shell/destinations";
-import { Button, Dialog, Message, Notice, Tabs, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Message, Notice, Tabs, useEntered } from "@/ui/controls";
 import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
@@ -101,12 +102,12 @@ export function EssaysPage() {
 function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog title="New essay" open={open} onClose={onClose}>
-      <StartForm onClose={onClose} />
+      <StartForm />
     </Dialog>
   );
 }
 
-function StartForm({ onClose }: { onClose: () => void }) {
+function StartForm() {
   const create = useCreate();
   const router = useRouter();
   const [type, setType] = useState("");
@@ -162,9 +163,7 @@ function StartForm({ onClose }: { onClose: () => void }) {
         <Button kind="primary" busy={busy} onClick={() => void start()}>
           Start writing
         </Button>
-        <Button busy={busy} onClick={onClose}>
-          Cancel
-        </Button>
+        <CancelButton busy={busy} />
       </div>
     </>
   );
@@ -347,7 +346,7 @@ function EssayList({ view }: { view: EssayView }) {
                         {[
                           typeLabel(essay.type),
                           `${essay.wordCount} ${essay.wordCount === 1 ? "word" : "words"}`,
-                          `Changed ${new Date(essay.modifiedAt).toLocaleDateString()}`,
+                          `Changed ${shownDay(essay.modifiedAt)}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}

@@ -12,7 +12,8 @@ import {
   sourceFor,
 } from "@/features/lookup/shared/lookup";
 import { api, apiFile, messageOf } from "@/ui/api";
-import { Button, CardChoice, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
+import { isPictureType, PICTURE_TYPE_ERROR, pictureIn } from "@/ui/picture";
+import { Button, CancelButton, CardChoice, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useCreate } from "@/ui/use-create";
 import { useDraft } from "@/ui/use-draft";
@@ -32,13 +33,12 @@ import {
 import { type Book, cleanTag } from "../shared/library";
 import { factsFrom, hasPage, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { cleanAddress } from "../shared/address";
-import { COVER_TYPE_ERROR, isCoverType } from "../shared/cover-types";
 import { ArticleLink } from "./article-link";
 import type { PickedBook } from "./book-picker";
 import { BookSearch } from "./book-search";
 import { CoverChoices } from "./cover-choices";
 import { FoundCover, noteCoverMissed, saveCover } from "./cover";
-import { CoverTools, pictureIn } from "./cover-tools";
+import { CoverTools } from "./cover-tools";
 import { FactFields } from "./fact-fields";
 import { EditionFields, editionValues, type EditionValues, NO_EDITION } from "./edition-fields";
 import { NO_READING, ReadingFields, readingValues } from "./reading-fields";
@@ -149,8 +149,8 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   const keepCover = (file: File | null, problem: string | null = null) => {
     // The save already took the picture that is shown.
     if (busy) return;
-    const isUsable = !file || isCoverType(file);
-    setCoverError(problem ?? (isUsable ? null : COVER_TYPE_ERROR));
+    const isUsable = !file || isPictureType(file);
+    setCoverError(problem ?? (isUsable ? null : PICTURE_TYPE_ERROR));
     if (problem || !isUsable) return;
     pagePicture.current = null;
     draft.set({ picture: null });
@@ -643,15 +643,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           <Button type="submit" kind="primary" busy={busy || waiting || isReading}>
             Add {words.noun}
           </Button>
-          <Button
-            busy={busy}
-            onClick={() => {
-              draft.clear();
-              onClose();
-            }}
-          >
-            {draft.dirty ? "Discard" : "Cancel"}
-          </Button>
+          <CancelButton busy={busy} />
         </div>
       </form>
       <Confirm

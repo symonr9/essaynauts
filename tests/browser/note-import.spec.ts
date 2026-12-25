@@ -283,12 +283,14 @@ test("NF-08 the review fits a narrow window", async ({ server, page }) => {
   // Nothing hides behind the bar when the keyboard moves through the list.
   for (let presses = 0; presses < 40; presses++) {
     await page.keyboard.press("Tab");
-    const isHidden = await page.evaluate(() => {
-      const [held, bar] = [document.activeElement!, document.querySelector(".import-bar")!];
-      if (!held.closest(".import-notes")) return false;
-      return held.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1;
-    });
-    expect(isHidden).toBe(false);
+    const isHidden = () =>
+      page.evaluate(() => {
+        const [held, bar] = [document.activeElement!, document.querySelector(".import-bar")!];
+        if (!held.closest(".import-notes")) return false;
+        return held.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + 1;
+      });
+    // A browser may scroll to the control just after the key press, so this waits for where it comes to rest.
+    await expect.poll(isHidden, { timeout: 2000 }).toBe(false);
   }
 });
 

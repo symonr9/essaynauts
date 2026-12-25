@@ -4,6 +4,7 @@ import {
   continueLine,
   formatAt,
   insertFootnote,
+  imageAt,
   insertImage,
   insertTable,
   setBlock,
@@ -89,6 +90,33 @@ describe("ED-08 the toolbar in Markdown", () => {
     );
     expect(use("a [**ca|lm**](https://a.test) sea", link(""))).toBe("a **calm**| sea");
     expect(use("|", link("https://a.test/x(y)"))).toBe("[https://a.test/x(y)](<https://a.test/x(y)>)|");
+  });
+
+  it("finds the image the caret is in, and none beside it or in code", () => {
+    const at = (marked: string) => {
+      const text = marked.replaceAll("|", "");
+      const start = marked.indexOf("|");
+      const end = marked.lastIndexOf("|");
+      return imageAt(text, start, end > start ? end - 1 : end);
+    };
+    expect(at("a ![a \\[ga|te\\]](images/a.png)")).toMatchObject({
+      src: "images/a.png",
+      alt: "a [gate]",
+      start: 2,
+    });
+    expect(at("a |![gate](images/a.png)| b")).toMatchObject({
+      src: "images/a.png",
+      alt: "gate",
+      start: 2,
+      end: 23,
+    });
+    expect(at("a ![gate](images/a.png)|")).toBeNull();
+    const titled = at('a ![ga|te](images/a.png "Harbor \\"1920\\"")')!;
+    expect(titled.title).toBe('Harbor "1920"');
+    const again = insertImage(0, 0, titled.src, "door", titled.title);
+    expect(again.text).toBe('![door](images/a.png "Harbor \\"1920\\"")');
+    expect(at("a |![gate](images/a.png)")).toBeNull();
+    expect(at("`![ga|te](images/a.png)`")).toBeNull();
   });
 
   it("adds an image, a table and a footnote that read back as themselves", () => {

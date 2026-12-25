@@ -5,8 +5,19 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Confirm, Dialog, Field, Message, Notice, useEntered } from "@/ui/controls";
+import {
+  Button,
+  ChoiceGroup,
+  Confirm,
+  Dialog,
+  DiscardButton,
+  Field,
+  Message,
+  Notice,
+  useEntered,
+} from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
+import { shownDay } from "@/features/library/shared/dates";
 import { SearchBox } from "@/ui/search-box";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
@@ -24,7 +35,6 @@ import { ADDRESS } from "./linked-writing";
 import type { Picked } from "./writing-picker";
 
 export const newKey = ({ kind, id }: Picked) => `reflection:new:${kind}:${id}`;
-const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
 
 /** What a new reflection begins with. An empty one is a plain reflection. */
 export interface Start {
@@ -202,7 +212,8 @@ export function Reflections({
                   toWrite();
                 }}
                 onSaved={async () => {
-                  const another = latest.current !== shown;
+                  // Closed meanwhile, there is no other form to stay in.
+                  const another = latest.current !== null && latest.current !== shown;
                   if (!another) setWriting(null);
                   setSaving(null);
                   await first();
@@ -266,7 +277,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
   return (
     <div className="stack-tight" ref={card}>
       <h3>
-        <time dateTime={item.createdAt}>{day(item.createdAt)}</time>
+        <time dateTime={item.createdAt}>{shownDay(item.createdAt)}</time>
       </h3>
       <p className="serif prose" dir="auto">
         {item.claim}
@@ -315,17 +326,20 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
           Artifact found: {item.artifacts.join(", ")}. <Link href="/journal">Open the Field Journal</Link>
         </p>
       )}
-      {item.correctedAt && <p className="small quiet">Wording corrected {day(item.correctedAt)}</p>}
+      {item.correctedAt && <p className="small quiet">Wording corrected {shownDay(item.correctedAt)}</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
         <Button
           data-correct
-          aria-label={`Correct wording, ${day(item.createdAt)}`}
+          aria-label={`Correct wording, ${shownDay(item.createdAt)}`}
           onClick={() => setEditing(true)}
         >
           Correct wording
         </Button>
-        <Button aria-label={`Remove reflection, ${day(item.createdAt)}`} onClick={() => setRemoving(true)}>
+        <Button
+          aria-label={`Remove reflection, ${shownDay(item.createdAt)}`}
+          onClick={() => setRemoving(true)}
+        >
           Remove
         </Button>
       </div>
@@ -423,7 +437,7 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
       }}
     >
       <p className="small quiet">
-        This fixes the words you saved on {day(item.createdAt)}. If you changed your mind, write a new
+        This fixes the words you saved on {shownDay(item.createdAt)}. If you changed your mind, write a new
         reflection, so both stay.
       </p>
       {draft.outdated && (
@@ -446,14 +460,18 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
         <Button type="submit" kind="primary" busy={busy}>
           Save correction
         </Button>
-        <Button
-          onClick={() => {
+        <DiscardButton
+          dirty={draft.dirty}
+          label="Cancel"
+          idle="Cancel"
+          busy={busy}
+          onDiscard={() => {
             draft.clear();
             onClose();
           }}
         >
-          {draft.dirty ? "Discard" : "Cancel"}
-        </Button>
+          The saved reflection stays as it was.
+        </DiscardButton>
       </div>
     </form>
   );
@@ -489,7 +507,6 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
     draft.restored && Boolean(start.claim || start.evidence) && draft.value.claim !== start.claim;
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
   const evidence = useRef<HTMLUListElement>(null);
   const add = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -609,24 +626,22 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
           </Button>
           {/* Closing keeps what was typed, in case it was a mistake. */}
           <Button onClick={onClose}>Close</Button>
-          {draft.dirty && <Button onClick={() => setDiscarding(true)}>Discard reflection</Button>}
+          <DiscardButton
+            dirty={draft.dirty}
+            label="Discard reflection"
+            busy={busy}
+            onDiscard={() => {
+              draft.clear();
+              onClose();
+            }}
+          >
+            It has not been saved. This cannot be undone.
+          </DiscardButton>
           <span className="small quiet" role="status">
             {draft.dirty ? "Not saved yet" : ""}
           </span>
         </div>
       </form>
-      <Confirm
-        title="Discard this reflection?"
-        open={discarding}
-        action="Discard"
-        onClose={() => setDiscarding(false)}
-        onConfirm={() => {
-          draft.clear();
-          onClose();
-        }}
-      >
-        <p>It has not been saved. This cannot be undone.</p>
-      </Confirm>
       <Dialog title="Add a Quote" open={picking} onClose={() => setPicking(false)}>
         <QuotePicker
           from={from}

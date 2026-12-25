@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
+import { shownDate } from "@/features/library/shared/dates";
 import { statusLabel, type Status } from "@/features/library/shared/library";
 import { type Medium, wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
@@ -420,6 +421,7 @@ const show = (medium: Medium, change: FieldChange, value: FieldChange["local"]) 
   if (value === null || value === "") return "nothing";
   if (change.field === "status") return statusLabel(value as Status, medium);
   if (change.field === "rating") return `${value} of 5`;
+  if (change.field === "finishedOn") return shownDate(String(value));
   return String(value);
 };
 const DECISION_LABEL: Record<Decision, string> = {

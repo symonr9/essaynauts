@@ -3,13 +3,13 @@
 import { type ClipboardEvent, type DragEvent, useEffect, useId, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { api, apiFile, messageOf } from "@/ui/api";
+import { isPictureType, PICTURE_TYPE_ERROR, pictureIn } from "@/ui/picture";
 import { Button, Confirm } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import type { CoverSubject } from "../shared/cover-search";
-import { COVER_TYPE_ERROR, isCoverType } from "../shared/cover-types";
 import { hasPage, type Medium } from "../shared/media";
 import { WorkCovers } from "./cover-choices";
-import { CoverTools, pictureIn } from "./cover-tools";
+import { CoverTools } from "./cover-tools";
 
 /** How large a cover is drawn. Each size keeps the same shape, so nothing moves when the picture arrives. */
 export type CoverSize = "tiny" | "small" | "result" | "large";
@@ -250,7 +250,7 @@ export function CoverField({ bookId, subject, work, cover, onChange }: CoverFiel
   };
   const keep = (file: Blob) => {
     if (busy) return;
-    if (!isCoverType(file)) return refuse(COVER_TYPE_ERROR);
+    if (!isPictureType(file)) return refuse(PICTURE_TYPE_ERROR);
     void run(() => saveCover(bookId, file), "Cover saved.");
   };
   const paste = (event: ClipboardEvent<HTMLElement>) => {

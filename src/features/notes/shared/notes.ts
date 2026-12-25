@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { calendarDate, cleanTag, type Tag } from "@/features/library/shared/library";
+import { cleanTag, readingDate, type Tag } from "@/features/library/shared/library";
 import type { Medium } from "@/features/library/shared/media";
 
 export const KINDS = [
@@ -42,7 +42,7 @@ const fields = {
     .max(2000)
     .refine(isWebAddress, "Start the address with https:// or http://.")
     .nullable(),
-  happenedOn: calendarDate.nullable(),
+  happenedOn: readingDate.nullable(),
   books: z.array(id).max(50),
 };
 

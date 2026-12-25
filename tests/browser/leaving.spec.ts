@@ -119,6 +119,9 @@ test("SAVE-02: text from a tab that lost its turn never replaces newer text", as
   await expect(body(page)).toHaveText("First. New tab. More.");
   await expect(page.getByText("A newer version was saved")).toBeVisible();
   await page.getByRole("button", { name: "Discard it" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
+  // The text can be read-only for a moment here, and then the title takes focus.
+  await expect(page.locator(".essay-title:focus, .essay-text:focus")).toHaveCount(1);
   await saved(page);
   await page.reload();
   await expect(body(page)).toHaveText("First. New tab. More.");

@@ -12,12 +12,13 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { AddBook } from "@/features/library/client/add-book";
 import { bookLabel } from "@/features/library/client/book-picker";
 import { TagEditor } from "@/features/library/client/tags";
+import { shownDate, shownDay } from "@/features/library/shared/dates";
 import type { Book } from "@/features/library/shared/library";
 import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message, Notice, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Field, Message, Notice, useEntered } from "@/ui/controls";
 import { Fold } from "@/ui/fold";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -229,8 +230,8 @@ function Detail({ note, onChange, onReload }: DetailProps) {
             {[
               sourceLine(note),
               note.edition?.label,
-              note.happenedOn && `Happened ${note.happenedOn}`,
-              `Recorded ${new Date(note.createdAt).toLocaleDateString()}`,
+              note.happenedOn && `Happened ${shownDate(note.happenedOn)}`,
+              `Recorded ${shownDay(note.createdAt)}`,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -535,14 +536,7 @@ function Highlights({ note, unplaced, run, error, onChallenge }: HighlightsProps
             <Button type="submit" kind="primary" busy={busy}>
               {selecting === "new" ? "Save highlight" : "Use these words"}
             </Button>
-            <Button
-              onClick={() => {
-                if (selecting === "new") draft.clear();
-                setSelecting(null);
-              }}
-            >
-              {selecting === "new" && draft.dirty ? "Discard" : "Cancel"}
-            </Button>
+            <CancelButton busy={busy} />
           </div>
         </form>
       </Dialog>

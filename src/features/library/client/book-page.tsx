@@ -14,7 +14,17 @@ import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message, Notice, Tabs, useEntered } from "@/ui/controls";
+import {
+  Button,
+  CancelButton,
+  Dialog,
+  DiscardButton,
+  Field,
+  Message,
+  Notice,
+  Tabs,
+  useEntered,
+} from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { ActionMenu } from "@/ui/menu";
 import { Loaded } from "@/ui/loaded";
@@ -37,7 +47,7 @@ import {
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
-import { shownDate } from "./reading-date";
+import { shownDate } from "../shared/dates";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
@@ -349,16 +359,17 @@ function FormActions<T>({ draft, form }: FormActionsProps<T>) {
         <Button type="submit" kind="primary" busy={busy}>
           Save
         </Button>
-        {draft.dirty && (
-          <Button
-            onClick={() => {
-              draft.clear();
-              toSave();
-            }}
-          >
-            Discard changes
-          </Button>
-        )}
+        <DiscardButton
+          dirty={draft.dirty}
+          label="Discard changes"
+          busy={busy}
+          onDiscard={() => {
+            draft.clear();
+            toSave();
+          }}
+        >
+          What you saved before stays as it is.
+        </DiscardButton>
         <span className="small quiet" role="status">
           {draft.dirty ? "Not saved yet" : done}
         </span>
@@ -666,7 +677,6 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
             medium={book.medium}
             edition={book.editions.find((item) => editing !== "new" && item.id === editing.id) ?? null}
             onReload={onReload}
-            onClose={() => setEditing(null)}
             onSaved={(next) => {
               onChange(next);
               setEditing(null);
@@ -685,10 +695,9 @@ interface EditionFormProps {
   edition: Edition | null;
   onSaved: (book: Book) => void;
   onReload: () => Promise<void>;
-  onClose: () => void;
 }
 
-function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: EditionFormProps) {
+function EditionForm({ bookId, medium, edition, onSaved, onReload }: EditionFormProps) {
   const saved = edition ? editionText(edition) : NO_EDITION;
   const draftKey = `edition:${edition?.id ?? `new:${bookId}`}`;
   const create = useCreate(draftKey);
@@ -743,15 +752,7 @@ function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: Ed
         <Button type="submit" kind="primary" busy={busy}>
           Save {wordsFor(medium).version}
         </Button>
-        <Button
-          busy={busy}
-          onClick={() => {
-            draft.clear();
-            onClose();
-          }}
-        >
-          {draft.dirty ? "Discard changes" : "Cancel"}
-        </Button>
+        <CancelButton busy={busy} />
       </div>
     </form>
   );

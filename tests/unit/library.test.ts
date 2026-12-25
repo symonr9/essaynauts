@@ -425,6 +425,7 @@ describe("LIB-05 Notes without a source book", () => {
       { kind: "thought", text: "Who waits?" },
       { kind: "quote", text: "Wait here.", attribution: "A sign on the pier" },
       { kind: "anecdote", text: "We missed the boat.", happenedOn: "2019-07-01" },
+      { kind: "anecdote", text: "We moved to the coast.", happenedOn: "2019" },
       { kind: "link", url: "https://example.test/tides", commentary: "Check the map" },
     ];
     for (const values of kinds) {
@@ -433,7 +434,8 @@ describe("LIB-05 Notes without a source book", () => {
       expect(kept).toMatchObject({ ...values, books: [{ id: two.id }] });
     }
     expect((await ok("GET", `/notes?book=${one.id}`)).notes).toEqual([]);
-    expect((await ok("GET", `/notes?book=${two.id}`)).notes).toHaveLength(4);
+    expect((await ok("GET", `/notes?book=${two.id}`)).notes).toHaveLength(5);
+    expect((await browse("POST", "/notes", { ...kinds[2], happenedOn: "2019-13" })).status).toBe(400);
     // Saving an address alone stores no article text.
     const link = (await ok("GET", "/notes?kind=link")).notes[0];
     expect(link).toMatchObject({ text: "", url: "https://example.test/tides" });

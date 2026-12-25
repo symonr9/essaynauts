@@ -6,6 +6,7 @@ import { checkCitations } from "@/features/essays/shared/citations";
 import { type DocNode, imageNames } from "@/features/essays/shared/document";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
+import { shownDate, shownDay } from "@/features/library/shared/dates";
 import { wordsFor } from "@/features/library/shared/media";
 import { getNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
@@ -149,8 +150,8 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     const facts = [
       source && `Source: ${source}`,
       item.url && `Address: ${item.url}`,
-      item.happenedOn && `Happened: ${item.happenedOn}`,
-      `Recorded: ${item.createdAt}`,
+      item.happenedOn && `Happened: ${shownDate(item.happenedOn)}`,
+      `Recorded: ${shownDay(item.createdAt)}`,
       item.tags.length > 0 && `Tags: ${item.tags.map((tag) => tag.name).join(", ")}`,
     ].filter((fact) => typeof fact === "string");
     add(
@@ -170,6 +171,9 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       kind: item.kind,
       file: path,
       title,
+      // The file for reading says these in words. Here they are exact.
+      recordedAt: item.createdAt,
+      happenedOn: item.happenedOn,
       sourceBook: item.source?.id ?? null,
       edition: item.edition?.id ?? null,
       books: item.books.map((linked) => linked.id),
@@ -243,7 +247,9 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       markdown(
         heading(1, item.claim),
         ...paragraphs(
-          [`Saved: ${item.createdAt}`, origin && `Began from: ${origin.title}`].filter(Boolean).join("\n"),
+          [`Saved: ${shownDay(item.createdAt)}`, origin && `Began from: ${origin.title}`]
+            .filter(Boolean)
+            .join("\n"),
         ),
         ...(item.question ? [heading(2, "Question"), ...paragraphs(item.question)] : []),
         heading(2, "What you thought"),

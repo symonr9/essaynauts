@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/ui/back-link";
 import { PageTop } from "@/ui/page-top";
 import { api, messageOf } from "@/ui/api";
-import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
+import { Button, Confirm, DiscardButton, Field, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -188,7 +188,9 @@ function Rename({ subject, onClose, onSave }: RenameProps) {
       <Button type="submit" kind="primary" busy={busy}>
         Save name
       </Button>
-      <Button onClick={close}>Cancel</Button>
+      <DiscardButton dirty={draft.dirty} label="Cancel" idle="Cancel" busy={busy} onDiscard={close}>
+        The subject keeps its name.
+      </DiscardButton>
       {draft.outdated && (
         <Message tone="warn">
           It was renamed to “{subject.name}” somewhere else. Saving replaces that.

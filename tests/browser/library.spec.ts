@@ -323,9 +323,13 @@ test("LIB-02: finding a Quote's book does not save the Note, and Cancel asks bef
   await expect(page.getByText("is not part of this kind of Note", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Clear" }).click();
   const ask = page.getByRole("dialog", { name: "Discard what you typed?" });
-  await expect(ask.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Keep editing" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Your thought (required)")).toHaveValue("The gate stood open.");
+  await page.getByRole("button", { name: "Clear" }).click();
+  await ask.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.locator("main textarea").first()).toBeFocused();
+  await expect(page.locator("main textarea").first()).toHaveValue("");
   await page.goto(`${server.url}/notes`).catch(() => {});
   await expect(page.getByText("0 Notes", { exact: true })).toBeVisible();
 });

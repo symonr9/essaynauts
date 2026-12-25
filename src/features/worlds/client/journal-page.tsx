@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { displayTitle } from "@/features/essays/shared/essays";
+import { shownDay } from "@/features/library/shared/dates";
 import type { DiscoveryPage } from "@/features/library/shared/library";
 import { Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
@@ -359,8 +360,6 @@ function Section({ title, entries, waiting, empty, view }: SectionProps & { view
   );
 }
 
-const foundOn = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
-
 /** A pressed specimen: its portrait, its name, what the reader noticed and where it lives. */
 function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
   const { observation, nickname, name, tier, kind, foundAt } = entry;
@@ -382,7 +381,7 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
           {excerpt || "No observation yet"}
         </p>
         <p className="small quiet">
-          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {foundOn(foundAt)}
+          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {shownDay(foundAt)}
         </p>
       </div>
     </li>
@@ -427,7 +426,7 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
         <p className="journal-name serif">{name}</p>
         <p>{recipe?.about ?? "Its picture cannot be shown."}</p>
         <p className="small quiet">
-          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {foundOn(foundAt)}
+          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {shownDay(foundAt)}
           {essay && (
             <>
               {" · "}

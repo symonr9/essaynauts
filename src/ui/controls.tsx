@@ -247,6 +247,7 @@ interface Entered {
   busy?: boolean;
 }
 const Surrounding = createContext<((entered: Entered | null) => void) | null>(null);
+const Leave = createContext<() => void>(() => {});
 
 /**
  * Say what the reader entered in the dialog around this form, so that it asks before it closes. Without this, a dialog
@@ -271,7 +272,7 @@ interface DialogProps {
 
 /**
  * Native modal dialog. The browser contains focus and returns it on closing. Escape, the X and a press outside close
- * it, and ask first when the reader entered something. A form's own Cancel or Discard button closes at once.
+ * it, and ask first when the reader entered something. A form in it uses CancelButton, which does the same.
  */
 export function Dialog({ title, open, onClose, wide, busy, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -299,7 +300,9 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
       opener.current = document.activeElement as HTMLElement | null;
       dialog.showModal();
       // Start at the marked control or in the form. Without either, the browser starts at the first button.
-      dialog.querySelector<HTMLElement>("[data-autofocus], form :is(input, textarea, select)")?.focus();
+      dialog
+        .querySelector<HTMLElement>("[data-autofocus], form :is(input:not([hidden]), textarea, select)")
+        ?.focus();
     }
     if (!open && dialog.open) {
       mayClose.current = true;
@@ -324,6 +327,9 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
     if (held === "words") setAsking(true);
     return held === null;
   };
+  const leave = () => {
+    if (isFree()) close();
+  };
   // Safari has no closedby yet, so a press outside is found by hand there. It has to begin and end outside.
   const pressedOutside = useRef(false);
   const isOutside = (event: MouseEvent<HTMLDialogElement>) => {
@@ -337,7 +343,7 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
       ref={ref}
       closedby="any"
       onPointerDown={(event) => (pressedOutside.current = isOutside(event))}
-      onClick={(event) => pressedOutside.current && isOutside(event) && isFree() && close()}
+      onClick={(event) => pressedOutside.current && isOutside(event) && leave()}
       className="dialog"
       data-wide={wide ? "" : undefined}
       aria-labelledby={id}
@@ -376,9 +382,9 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
             <div className="row row-between">
               <h2 id={id}>{title}</h2>
               {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
-              <Button kind="quiet" icon="close" iconOnly="Close" onClick={() => isFree() && close()} />
+              <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />
             </div>
-            {children}
+            <Leave value={leave}>{children}</Leave>
           </div>
         </Surrounding>
       )}
@@ -396,6 +402,16 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
         </Confirm>
       )}
     </dialog>
+  );
+}
+
+/** Cancel for a form in a dialog. Like Escape, it asks first when the reader entered something. */
+export function CancelButton({ busy }: { busy?: boolean }) {
+  const leave = useContext(Leave);
+  return (
+    <Button busy={busy} onClick={leave}>
+      Cancel
+    </Button>
   );
 }
 
@@ -435,6 +451,43 @@ export function Confirm(props: ConfirmProps) {
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+interface DiscardButtonProps {
+  /** Something here would be lost, so the button asks first. */
+  dirty: boolean;
+  label: string;
+  /** Its name while nothing is entered. Without one, the button is there only when something is. */
+  idle?: string;
+  busy?: boolean;
+  onDiscard: () => void;
+  /** What stays, or that it cannot be undone. */
+  children: ReactNode;
+}
+
+/** Let go of what was typed in a form on a page. */
+export function DiscardButton({ dirty, label, idle, busy, onDiscard, children }: DiscardButtonProps) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      {(dirty || idle) && (
+        <Button busy={busy} onClick={() => (dirty ? setAsking(true) : onDiscard())}>
+          {dirty ? label : idle}
+        </Button>
+      )}
+      <Confirm
+        title="Discard what you typed?"
+        // A save that ends meanwhile leaves nothing to ask about.
+        open={asking && dirty}
+        action="Discard"
+        cancel="Keep editing"
+        onClose={() => setAsking(false)}
+        onConfirm={onDiscard}
+      >
+        <p>{children}</p>
+      </Confirm>
+    </>
   );
 }
 

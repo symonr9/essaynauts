@@ -33,7 +33,7 @@ export type Sort = (typeof SORTS)[number]["value"];
 /** A day as the reader wrote it. It never moves with the time zone. */
 export const calendarDate = z.string().refine(isCalendarDate, "Use a real date, such as 2026-02-18.");
 
-/** When something was read, as exactly as the reader knows: a year, a month or a day. */
+/** When something was read or happened, as exactly as the reader knows: a year, a month or a day. */
 export const readingDate = z
   .string()
   .refine(

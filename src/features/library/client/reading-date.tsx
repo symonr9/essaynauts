@@ -1,19 +1,10 @@
 "use client";
 
 import { Button, Field } from "@/ui/controls";
+import { monthName } from "../shared/dates";
 
 const two = (number: number) => String(number).padStart(2, "0");
 const upTo = (last: number) => Array.from({ length: last }, (_, at) => two(at + 1));
-const inUtc = (options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" });
-
-/** A saved reading date in the reader's own order, such as 2026, Feb 2026 or Feb 18, 2026. */
-export function shownDate(date: string): string {
-  const [year, month, day] = date.split("-");
-  if (!month) return year!;
-  const at = new Date(`${year}-${month}-${day ?? "01"}T00:00:00Z`);
-  return inUtc({ year: "numeric", month: "short", ...(day && { day: "numeric" }) }).format(at);
-}
 
 /** Until the year is whole, February keeps its 29th. */
 const lastDay = (year: string, month: string) =>
@@ -62,7 +53,7 @@ export function ReadingDate({ legend, value, onChange, ...props }: ReadingDatePr
               <option value="">–</option>
               {upTo(12).map((name) => (
                 <option key={name} value={name}>
-                  {inUtc({ month: "short" }).format(new Date(`2024-${name}-01T00:00:00Z`))}
+                  {monthName(name)}
                 </option>
               ))}
             </select>

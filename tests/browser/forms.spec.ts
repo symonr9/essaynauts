@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, openReady, test } from "./support/app";
+import { expect, openReady, setDate, test } from "./support/app";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -189,4 +189,100 @@ test("UI-10: a new essay cannot be left halfway through its start", async ({ ser
   await expect(asks(page)).toBeHidden();
   send();
   await expect(page).toHaveURL(/\/essays\/[0-9a-f-]+$/);
+});
+
+test("LIB-28: an anecdote takes a year, and dates read the same everywhere", async ({ server, page }) => {
+  await openReady(server, page, "/notes/new?kind=anecdote");
+  await page.getByLabel("What happened (required)").fill("We missed the last boat.");
+  await setDate(page, "When it happened", "2019");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Happened 2019 ·", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await setDate(page, "When it happened", "2019-07-04");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Happened Jul 4, 2019 ·", { exact: false })).toBeVisible();
+});
+
+test("UI-10: a form's own Cancel and Discard ask first too", async ({ server, page }) => {
+  await openReady(server, page, "/library");
+  let dialog = await openAdd(page);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  dialog = await openAdd(page);
+  const title = dialog.getByLabel("Title (required)");
+  await title.fill("The Slow Tide");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await asks(page).getByRole("button", { name: "Keep editing" }).click();
+  await expect(title).toHaveValue("The Slow Tide");
+  await dialog.getByRole("button", { name: "Add book", exact: true }).click();
+  // A form on a page asks in the same words.
+  await page.getByRole("tab", { name: "Your reading" }).click();
+  const thoughts = page.getByLabel("Your reflection");
+  await thoughts.fill("Patience.");
+  const discard = page.getByRole("button", { name: "Discard changes" });
+  await discard.click();
+  const ask = page.getByRole("dialog", { name: "Discard what you typed?" });
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(thoughts).toHaveValue("Patience.");
+  await expect(discard).toBeFocused();
+  await discard.click();
+  await ask.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(thoughts).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeFocused();
+});
+
+test("UI-10: renaming a subject asks, and a reflection stays while its save runs", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/subjects");
+  await page.getByLabel("New subject").fill("Trust");
+  await page.getByRole("button", { name: "Add subject" }).click();
+  const rename = page.getByRole("form", { name: "Rename subject" });
+  const cancel = rename.getByRole("button", { name: "Cancel" });
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await cancel.click();
+  await expect(rename).toBeHidden();
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await rename.getByLabel("Name").fill("Patience");
+  await cancel.click();
+  const ask = page.getByRole("dialog", { name: "Discard what you typed?" });
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(rename.getByLabel("Name")).toHaveValue("Patience");
+  await cancel.click();
+  await ask.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(rename).toBeHidden();
+
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/reflections", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await held;
+    await route.abort();
+  });
+  await page.getByRole("button", { name: "Write a reflection" }).click();
+  const form = page.getByRole("form", { name: "New reflection" });
+  await form.getByLabel("The claim (required)").fill("Trust takes time.");
+  await form.getByLabel("What you think (required)").fill("Often.");
+  await form.getByRole("button", { name: "Save reflection" }).click();
+  await form.getByRole("button", { name: "Discard reflection" }).click({ force: true });
+  await expect(ask).toBeHidden();
+  answer();
+  await expect(form).toContainText("What you typed is still here.");
+  await expect(form.getByLabel("What you think (required)")).toHaveValue("Often.");
+
+  // Closed while it saves, the form goes with the reply and leaves focus somewhere useful.
+  await page.unroute("**/api/reflections");
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/reflections", async (route) => {
+    if (route.request().method() === "POST") await slow;
+    await route.fallback();
+  });
+  await form.getByRole("button", { name: "Save reflection" }).click();
+  await form.getByRole("button", { name: "Close" }).click();
+  // Longer than the page keeps looking for a place to put focus.
+  await page.waitForTimeout(400);
+  answer();
+  await expect(form).toBeHidden();
+  await expect(page.getByRole("button", { name: "Write a reflection" })).toBeFocused();
 });

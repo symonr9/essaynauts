@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Field, Message, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Field, Message, useEntered } from "@/ui/controls";
 import { Slider } from "@/ui/slider";
 import { CLIMATES, MOTIF_KEYS, type MotifKey, motifOf, TERRAINS } from "../shared/motifs";
 import {
@@ -152,7 +152,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
           >
             Keep this look
           </Button>
-          <Button onClick={onClose}>Cancel</Button>
+          <CancelButton />
           <Button
             kind="quiet"
             aria-disabled={recipe === world.recipe}
