@@ -27,6 +27,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | Scalability | [Workload profiles and candidate budgets](scalability.md) and [resource limit tests](test-suites/10-scalability.md) |
 | Local storage, sessions and packaging | [SQLite driver](decisions/0048-sqlite-driver.md), [local session](decisions/0049-local-session.md) and [Windows package](decisions/0050-windows-package.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
+| Releases | [Version 0.1.0](releases/0.1.0.md) and [how to publish one](development.md#publish-a-release) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
 | Assistant setup | [Shared skills](../.agents/skills/THIRD_PARTY.md) and [hooks](development.md#assistant-hooks) |
 | Review roles | [Agent crew](../.agents/crew/README.md) and [optional local setup](../.agents/crew/setup.md) |

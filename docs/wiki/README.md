@@ -180,7 +180,7 @@ It can build and run the automated checks. A stage stays open while any required
 
 ### Can I push straight to main?
 
-For routine work, admins can push after the local checks. Actions runs on pull requests only, so a direct push gets no result there. Other contributors need a passing `verify` result on the commit first. Use a branch and pull request for a major feature. [Decision 0031](../decisions/0031-main-protection.md) records the safeguards and how to verify them.
+For routine work, admins can push after the local checks. Actions runs only when a pull request is about to merge, so a direct push gets no result there. Other contributors need a passing `verify` result on the commit first. Use a branch and pull request for a major feature. [Decision 0031](../decisions/0031-main-protection.md) records the safeguards and how to verify them.
 
 ## When pages change
 

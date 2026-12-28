@@ -4,9 +4,21 @@
 
 ![The Library page. Cards show a cover, a rating, reading progress and the planet of each work.](docs/images/library.webp)
 
-[Library](#keep-everything-you-read-watch-and-hear) · [Notes](#save-what-stays-with-you) · [Essays](#write-with-your-sources-beside-you) · [Search](#find-it-again) · [Worlds](#watch-your-library-come-alive) · [Try it](#try-it)
+## Install on Windows
 
-> **In development.** Essaynauts is built for Windows first and has no public installer yet. You can [run it from this repository](#try-it) today.
+**[Download Essaynauts for Windows](https://github.com/symonr9/essaynauts/releases)**
+
+1. Open the newest release and download the file that ends in `.msi`.
+2. Open it. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The installer is not signed yet.
+3. Open Essaynauts from the Start menu.
+
+You need 64-bit Windows 10 or 11. You don't need an account or administrator rights. To update, run a newer installer. Updating or removing Essaynauts keeps your library.
+
+On macOS or Linux, [run it from the command line](#run-it-from-the-command-line).
+
+> **This is a prototype.** Expect rough edges, and [make a backup](#your-library-is-yours-to-keep) of anything you would hate to lose.
+
+[Library](#keep-everything-you-read-watch-and-hear) · [Notes](#save-what-stays-with-you) · [Essays](#write-with-your-sources-beside-you) · [Search](#find-it-again) · [Worlds](#watch-your-library-come-alive)
 
 ## Keep everything you read, watch and hear
 
@@ -83,9 +95,9 @@ Choose a night or day theme, reduce or pause movement, and set how many words an
 - **One-file backups.** Back up by hand or let Essaynauts make a daily copy, and restore the whole library from it.
 - **Open export.** Take all your writing with you as Markdown files.
 
-## Try it
+## Run it from the command line
 
-You need Git and [Node.js](https://nodejs.org) 24.22.3 with npm 11. There is no account to make and no database to set up.
+Use this on macOS or Linux, or to work on the code. The checks run on Windows and Linux, and nobody has recorded a run on macOS yet. You need Git and [Node.js](https://nodejs.org) 24.22.3 with npm 11. There is no account to make and no database to set up.
 
 ```sh
 git clone https://github.com/symonr9/essaynauts.git

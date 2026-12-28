@@ -745,6 +745,29 @@ try {
     for (const secret of ["127.0.0.1", "ticket", "http", "Kites", "Lanterns", "harbor"])
       must(!log.includes(secret), `The log contains ${secret}`);
   });
+  await step("DESK-01", "an upgrade stops while writing is unsaved and changes nothing", async () => {
+    await openWindow();
+    const page = await shown("/");
+    await page.goto(new URL("/notes/new?kind=thought", page.url()).href);
+    const note = page.getByLabel("Your thought (required)");
+    await note.fill("Bells under the snow");
+    const running = launcherId();
+    const program = runningVersion();
+    const problem = await setUp("/i", newer);
+    must(problem.includes("QuitRunningCopy"), `Setup did not stop at the quit request. ${problem}`);
+    must(launcherId() === running, "The running copy was closed");
+    must((await note.inputValue()) === "Bells under the snow", "Text lost");
+    must(
+      fs.readdirSync(path.join(install, "versions")).join() === program,
+      "Setup changed the program files",
+    );
+    await page.getByRole("button", { name: /^Save/ }).first().click();
+    await page.waitForURL(/\/notes\/(?!new)/);
+    must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
+    await windowed.close().catch(() => {});
+    windowed = undefined;
+    await until(() => engine().length === 0, "the window engine to leave");
+  });
   await step("DESK-01", "upgrades while the tray is running", async () => {
     current = await launch();
     await installed(newer);
