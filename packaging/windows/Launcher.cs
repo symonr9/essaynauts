@@ -113,7 +113,14 @@ namespace Essaynauts
     static class Checks
     {
 #if CHECKS
-        public static readonly string DataRoot = Environment.GetEnvironmentVariable("ESSAYNAUTS_DATA_ROOT");
+        public static readonly string DataRoot = Environment.GetEnvironmentVariable("ESSAYNAUTS_DATA_ROOT") ?? FromSetup();
+        /// <summary>Setup cannot pass the check's variables on, so it names the library.</summary>
+        static string FromSetup()
+        {
+            foreach (string part in Environment.GetCommandLineArgs())
+                if (part.StartsWith("--data=")) return part.Substring(7);
+            return null;
+        }
         public static readonly string TraceFile = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_TRACE");
         /// <summary>Open real windows during a check and let it drive them through this port.</summary>
         public static readonly string WindowPort = Environment.GetEnvironmentVariable("ESSAYNAUTS_LAUNCHER_WINDOW_PORT");

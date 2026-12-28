@@ -10,3 +10,4 @@ drizzle
 package-lock.json
 brainstorming
 prototype
+*.wxs
