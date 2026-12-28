@@ -104,6 +104,18 @@ One slow sample decides the first row. The last was missed [before search existe
 
 An earlier version of the index started over after every save. While essays were being added without a pause, it took about nine tenths of the server's time. A catch-up now covers the library as it was when it began, and later changes wait for the next one. SEARCH-01 checks this.
 
+## Measured passage comparison
+
+Measured on 2026-12-28 in a Linux cloud container with four cores and Node 24, using `node scripts/search-speed.mjs`. It times only the step that compares a search with every passage. The numbers are random, which costs the same to compare as real ones. Each row has 40 searches.
+
+| Way to compare | 12,000 passages, median | p95 | 100,000 passages, median | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Loop in JavaScript | 25 ms | 26 ms | 209 ms | 219 ms |
+| sqlite-vec query over the stored numbers | 10 ms | 12 ms | 92 ms | 122 ms |
+| sqlite-vec table of the closest | 8 ms | 8 ms | 60 ms | 60 ms |
+
+All three gave the same likeness to within 0.0000001. The table is fastest and would be a second copy of every number to keep in step. The other parts of a search and a Windows computer were not measured here.
+
 ## Measured database reads
 
 Measured on 2026-12-28 in a Linux cloud container with Node 22. The library had 2,500 books, 35,000 Notes, 1,000 essays and 2,500 worlds, close to the heavy profile above. Each row is one server call with nothing else running. Browser time is left out.
