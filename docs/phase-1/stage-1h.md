@@ -23,8 +23,8 @@ The [checklist](README.md#release-checklist) stays unticked until a person confi
 
 | Item | What ran | What is missing |
 | --- | --- | --- |
-| Installer | Install, start, upgrade while running, an upgrade that fails at its last step, return to the earlier version and removal | A clean Windows computer, the tray by keyboard, a signed installer |
-| Profiles and migrations | DESK-02 and LOCAL-01 through LOCAL-05. A failed upgrade leaves the library unchanged. | A library that the installed new version cannot upgrade |
+| Installer | Install, start, upgrade while running, interrupted upgrade, return to the earlier version and removal | A clean Windows computer, the tray by keyboard, a signed installer |
+| Profiles and migrations | DESK-02 and LOCAL-01 through LOCAL-05. A failed upgrade leaves the library unchanged. | A failing upgrade through the installer itself |
 | Offline journey | The main path on the installed files, including a forced stop and the exported Markdown | The [left out step](#steps-the-installed-journey-leaves-out), a run with the computer's network off, and opening the export in other programs |
 | Failed save and upgrade | Retry, copy and download after a failed save. A clear page after a failed upgrade. | A full disk and sudden power loss |
 | Accessibility | Keyboard, focus, contrast, zoom, reflow, both themes and reduced motion. Chromium runs on the development computer and the installed files. Firefox and WebKit run in [CI](https://github.com/symonr9/essaynauts/actions/workflows/checks.yml). | A screen reader, an input method editor and a touch screen |

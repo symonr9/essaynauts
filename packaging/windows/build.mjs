@@ -6,7 +6,6 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { wordnetLicense } from "../../scripts/words.mjs";
-import { pinned } from "./pinned.mjs";
 import { WEBVIEW2_VERSION, webview2 } from "./webview2.mjs";
 
 if (process.platform !== "win32" || process.arch !== "x64")
@@ -24,6 +23,7 @@ if (!fs.existsSync("dist/app/server.js")) throw new Error("Run npm run build fir
 
 const here = path.resolve("packaging/windows");
 const stage = path.resolve("dist/windows");
+const tools = path.resolve("node_modules/innosetup/bin");
 const run = (file, args) =>
   execFileSync(file, args, { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
 
@@ -35,14 +35,19 @@ const signer = (file) =>
     "-Command",
     `$s = Get-AuthenticodeSignature -LiteralPath '${file.replaceAll("'", "''")}'; "$($s.Status)|$($s.SignerCertificate.Subject)"`,
   ]).trim();
-// WiX runs on the .NET Framework in Windows. Update the version and checksum together, by hand.
-const WIX_VERSION = "3.14.1";
-const wix = await pinned({
-  name: "wix",
-  version: WIX_VERSION,
-  url: "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip",
-  sha256: "6ac824e1642d6f7277d0ed7ea09411a508f6116ba6fae0aa5f2c7daa2ff43d31",
-});
+const compiler = path.join(tools, "ISCC.exe");
+for (const file of [compiler, path.join(tools, "ISCmplr.dll")]) {
+  if (!/^Valid\|.*Martijn Laan/.test(signer(file)))
+    throw new Error("The Inno Setup compiler signature did not verify.");
+}
+// Inno Setup ships these parts of every installer unsigned, so compare them with the reviewed 6.4.1 files.
+const REVIEWED = {
+  "Setup.e32": "90aac9e0cdbe2b4e10b38169c7559f28fc039544ea9c77f0aeb28ad99b067e14",
+  "SetupLdr.e32": "71fbd8bc7db321b9683d111c0391db25fcedc63add0ebd3fef532963a4b67a1e",
+};
+for (const [name, expected] of Object.entries(REVIEWED)) {
+  if (digest(path.join(tools, name)) !== expected) throw new Error(`${name} differs from the reviewed file.`);
+}
 if (!/^Valid\|.*OpenJS Foundation/.test(signer(process.execPath))) {
   throw new Error("This Node.js runtime is not the signed OpenJS Foundation build.");
 }
@@ -77,7 +82,6 @@ function notices() {
   // Its files are copied by name, so the lock file lists it as a development package.
   parts.push(`ONNX Runtime Web\n\n${fs.readFileSync("packaging/search/LICENSE.txt", "utf8")}`);
   parts.push(`Microsoft.Web.WebView2 ${WEBVIEW2_VERSION}\n\n${sdk.terms}`);
-  parts.push(`WiX Toolset ${WIX_VERSION}\n\n${fs.readFileSync(path.join(wix, "LICENSE.TXT"), "utf8")}`);
   for (const [location, entry] of Object.entries(lock)) {
     if (!location || entry.dev || entry.optional || entry.devOptional || !fs.existsSync(location)) continue;
     const name = location.split("node_modules/").at(-1);
@@ -122,57 +126,27 @@ if (switches !== isTest)
   throw new Error(isTest ? "The test launcher lacks its switches." : "The launcher contains test switches.");
 
 const title = isTest ? "Essaynauts Test" : "Essaynauts";
-const setup = path.resolve("dist", `${isTest ? "Essaynauts-Test" : "Essaynauts"}-${version}.msi`);
-const rtf = fs
-  .readFileSync("LICENSE", "utf8")
-  .replace(/[\\{}]/g, "\\$&")
-  .replace(/\r?\n/g, "\\par\n");
-fs.writeFileSync(path.join(stage, "license.rtf"), `{\\rtf1\\ansi{\\fonttbl{\\f0 Segoe UI;}}\\fs18 ${rtf}}`);
-const parts = path.resolve("dist/msi");
-fs.rmSync(parts, { recursive: true, force: true });
-fs.mkdirSync(parts);
-const versions = path.join(parts, "versions.wxs");
-/** WiX explains a failure on its normal output. */
-const tool = (name, args) => {
-  try {
-    run(path.join(wix, `${name}.exe`), ["-nologo", ...args]);
-  } catch (error) {
-    throw new Error(`${name} failed.\n${error.stdout}`);
-  }
-};
-const fromStage = "-ag -scom -sreg -sfrag -dr INSTALLFOLDER -cg Versions -var var.Versions".split(" ");
-tool("heat", ["dir", path.join(stage, "versions"), ...fromStage, "-out", versions]);
-tool("candle", [
-  ..."-arch x64 -out".split(" "),
-  `${parts}\\`,
-  `-dTitle=${title}`,
-  `-dVersion=${version}`,
-  `-dUpgradeCode=${isTest ? "0B0F6C0B-2B55-4B8C-9E0A-4C7E3D1A5F22" : "A4D9B7E3-61F2-4C58-8E1B-93C5D07F2A16"}`,
-  `-dTest=${isTest ? "yes" : "no"}`,
-  // Setup starts the launcher with the account's own settings, so the test copy needs to be told its library.
-  `-dQuitCommand=--quit${isTest ? ' "--data=[CHECKDATAROOT]"' : ""}`,
-  `-dStage=${stage}`,
-  `-dVersions=${path.join(stage, "versions")}`,
-  `-dHere=${here}`,
-  path.join(here, "essaynauts.wxs"),
-  versions,
+const outputName = `${isTest ? "Essaynauts-Test" : "Essaynauts"}-Setup-${version}`;
+// A leading brace is written twice because Inno Setup expands single braces.
+const identity = isTest ? "EssaynautsTestInstall" : "{{6E1B8C52-3C0B-4B0E-9E0D-5A1F7B0C6D21}";
+run(compiler, [
+  "/Qp",
+  `/DAppVersion=${version}`,
+  `/DAppTitle=${title}`,
+  `/DAppIdentity=${identity}`,
+  `/DSource=${stage}`,
+  `/DOutput=${path.resolve("dist")}`,
+  `/DOutputName=${outputName}`,
+  path.join(here, "essaynauts.iss"),
 ]);
-tool("light", [
-  ..."-spdb -cultures:en-us -ext WixUIExtension -ext WixUtilExtension".split(" "),
-  // These rules expect a registry entry for each file in an account's own folder, for accounts that roam.
-  ..."-sice:ICE38 -sice:ICE64 -sice:ICE91".split(" "),
-  "-out",
-  setup,
-  path.join(parts, "essaynauts.wixobj"),
-  path.join(parts, "versions.wixobj"),
-]);
+const setup = path.resolve("dist", `${outputName}.exe`);
 const record = {
   file: path.basename(setup),
   version,
   bytes: fs.statSync(setup).size,
   sha256: digest(setup),
   node: process.versions.node,
-  wix: WIX_VERSION,
+  innoSetup: JSON.parse(fs.readFileSync("node_modules/innosetup/package.json", "utf8")).version,
   webView2: WEBVIEW2_VERSION,
   signed: false,
 };

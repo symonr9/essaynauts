@@ -34,7 +34,7 @@ Follow the task order and reviews in the [Stage 1A backlog](stage-1a.md). This s
 
 1. **P1A-001 through 003.** Establish the modular application and reproducible checks. Start locally without a cloud account, Docker or external assets.
 2. **P1A-004 through 010.** Isolate profiles, verify a SQLite driver in a production bundle, test migrations and enforce local session boundaries. Commit and reopen an owned record, test fixtures and prove one-way cloning on synthetic data. Repeat LOCAL-04 with essays in 1B, linked books and assets in 1C and discoveries in 1G.
-3. **P1A-011 through 015.** Build the shared interface and welcome flow, launcher and Windows installer. Test offline installation, tray behavior, updates, recovery and isolation on clean Windows. Close with an independent cumulative review. In 1H repeat the large profile and interrupted clone with constrained disk space.
+3. **P1A-011 through 015.** Build the shared interface and welcome flow, launcher and Inno Setup package. Test offline installation, tray behavior, updates, recovery and isolation on clean Windows. Close with an independent cumulative review. In 1H repeat the large profile and interrupted clone with constrained disk space.
 
 Keep Netlify, PostgreSQL, Supabase and cloud sync outside 1A. Before hosted work, revisit identity, permission checks, database limits, dialect-specific search, transfer verification and offline recovery.
 
@@ -116,7 +116,7 @@ For each stage record status, baseline and candidate, dependencies, accepted dec
 
 ## Release checklist
 
-- [ ] Verify Windows installation from an offline installer without developer tools. Verify the MSI, shortcut, browser launch and keyboard access to all tray actions. Track macOS and Linux builds separately. Agree which platforms block release before claiming support.
+- [ ] Verify Windows installation from an offline installer without developer tools. Verify the Inno Setup EXE, shortcut, browser launch and keyboard access to all tray actions. Track macOS and Linux builds separately. Agree which platforms block release before claiming support.
 - [ ] Repeat DESK-02 and LOCAL-01 through LOCAL-05 with a release build and isolated development checkout. Confirm that an interrupted migration leaves the prior library recoverable.
 - [ ] Run the complete journey with networking denied and zero provider calls. Add books by hand. Book search may stay on, since it sends nothing until the reader searches ([0059](../decisions/0059-open-library-search.md)). Compare Markdown outside the app. Verify relaunch and independence from browser data.
 - [ ] Fail a save and an upgrade. Explain the failure, preserve the last usable data and provide a safe retry or recovery path. Never reset a library silently.

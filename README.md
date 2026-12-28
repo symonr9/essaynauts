@@ -8,7 +8,7 @@
 
 **[Download Essaynauts for Windows](https://github.com/symonr9/essaynauts/releases)**
 
-1. Open the newest release and download the file that ends in `.msi`.
+1. Open the newest release and download the file that ends in `.exe`.
 2. Open it. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The installer is not signed yet.
 3. Open Essaynauts from the Start menu.
 

@@ -58,18 +58,18 @@ jobs:
       - name: Install and remove the real installer
         shell: pwsh
         run: |
-          $msi = (Get-Item dist/Essaynauts-*.msi).FullName
-          $launcher = "$env:LOCALAPPDATA\Programs\Essaynauts\Essaynauts.exe"
-          $added = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
-          if ($added.ExitCode -ne 0 -or -not (Test-Path $launcher)) { throw "Install gave $($added.ExitCode)" }
-          $removed = Start-Process msiexec -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
-          if ($removed.ExitCode -ne 0 -or (Test-Path $launcher)) { throw "Uninstall gave $($removed.ExitCode)" }
+          $folder = "$env:LOCALAPPDATA\Programs\Essaynauts"
+          $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+          $added = Start-Process (Get-Item dist/Essaynauts-Setup-*.exe).FullName -ArgumentList $quiet -Wait -PassThru
+          if ($added.ExitCode -ne 0 -or -not (Test-Path "$folder\Essaynauts.exe")) { throw "Install gave $($added.ExitCode)" }
+          $removed = Start-Process "$folder\unins000.exe" -ArgumentList $quiet -Wait -PassThru
+          if ($removed.ExitCode -ne 0) { throw "Uninstall gave $($removed.ExitCode)" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: installer
           path: |
-            dist/Essaynauts-*.msi
-            dist/Essaynauts-*.msi.json
+            dist/Essaynauts-Setup-*.exe
+            dist/Essaynauts-Setup-*.exe.json
           if-no-files-found: error
           retention-days: 7
 

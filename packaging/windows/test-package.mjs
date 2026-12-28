@@ -19,4 +19,7 @@ const run = (...args) => {
 };
 const versions = ["0.1.0", "0.1.1", "9.9.9"];
 for (const version of versions) run("packaging/windows/build.mjs", "--test", "--version", version);
-run("packaging/windows/verify.mjs", ...versions.map((version) => `dist/Essaynauts-Test-${version}.msi`));
+run(
+  "packaging/windows/verify.mjs",
+  ...versions.map((version) => `dist/Essaynauts-Test-Setup-${version}.exe`),
+);

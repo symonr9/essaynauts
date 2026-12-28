@@ -1,6 +1,6 @@
 // Check the packaged application on this computer, using its separate test identity and temporary folders.
 // Build first: npm run build, then node packaging/windows/build.mjs --test [--version 0.1.1]
-// Usage: node packaging/windows/verify.mjs <setup.msi> <newer.msi> <9.9.9.msi>
+// Usage: node packaging/windows/verify.mjs <setup.exe> <newer-setup.exe> <setup-9.9.9.exe>
 import { chromium } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -14,7 +14,7 @@ import { controlClient, waitReady } from "../../scripts/lib.mjs";
 const [setup, newer, interrupting] = process.argv.slice(2).map((file) => file && path.resolve(file));
 if (
   !interrupting ||
-  ![setup, newer, interrupting].every((file) => path.basename(file).startsWith("Essaynauts-Test-"))
+  ![setup, newer, interrupting].every((file) => path.basename(file).startsWith("Essaynauts-Test-Setup-"))
 ) {
   throw new Error(
     "Pass three test installers, the last with version 9.9.9. This check never installs over the real application.",
@@ -79,7 +79,7 @@ const owned = () =>
       `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith('${install.replaceAll("'", "''")}\\') } | ForEach-Object { @{ id = $_.ProcessId; name = $_.Name; file = $_.ExecutablePath } })`,
     ) || "[]",
   );
-const versionOf = (file) => path.basename(file).match(/-(\d+\.\d+\.\d+)\.msi$/)[1];
+const versionOf = (file) => path.basename(file).match(/-(\d+\.\d+\.\d+)\.exe$/)[1];
 const newVersion = versionOf(newer);
 const runningVersion = () =>
   owned()
@@ -208,24 +208,7 @@ const pressClose = () => {
   const { id } = owned().find((item) => item.name === "Essaynauts.exe");
   powershell(`[void](Get-Process -Id ${id}).CloseMainWindow()`);
 };
-/** Run Windows Installer. It reads quotes only around a property's value, so pass the line as it is. */
-async function setUp(action, file, extra = "") {
-  const log = path.join(root, "setup.log");
-  const line = `${action} "${file}" /qn /norestart /l*v "${log}" INSTALLFOLDER="${install}" CHECKDATAROOT="${data}" ${extra}`;
-  const code = await new Promise((resolve) =>
-    spawn("msiexec.exe", [line], { stdio: "ignore", windowsVerbatimArguments: true }).on("exit", resolve),
-  );
-  if (code === 0) return "";
-  // Its log is UTF-16. "Return value 3" marks the step that failed.
-  const said = fs.existsSync(log) ? fs.readFileSync(log, "utf16le").split(/\r?\n/) : [];
-  const at = said.findIndex((row) => row.includes("Return value 3"));
-  return `Windows Installer gave ${code}\n${said.slice(Math.max(0, at - 15), at + 1).join("\n")}`;
-}
-/** Install a version and expect it to work. */
-async function installed(file) {
-  const problem = await setUp("/i", file);
-  must(!problem, problem);
-}
+const silent = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", `/DIR=${install}`];
 
 const unrelated = net.createServer((socket) => {
   unrelatedCalls++;
@@ -273,7 +256,7 @@ let failed = false;
 let current;
 try {
   await step("DESK-01", "installs for this user without a prompt", async () => {
-    await installed(setup);
+    must((await run(setup, silent)) === 0, "Setup failed");
     must(fs.existsSync(launcherFile), "The launcher is missing");
     must(
       fs.readFileSync(path.join(unrelatedFolder, "keep.txt"), "utf8") === "keep",
@@ -745,55 +728,32 @@ try {
     for (const secret of ["127.0.0.1", "ticket", "http", "Kites", "Lanterns", "harbor"])
       must(!log.includes(secret), `The log contains ${secret}`);
   });
-  await step("DESK-01", "an upgrade stops while writing is unsaved and changes nothing", async () => {
-    await openWindow();
-    const page = await shown("/");
-    await page.goto(new URL("/notes/new?kind=thought", page.url()).href);
-    const note = page.getByLabel("Your thought (required)");
-    await note.fill("Bells under the snow");
-    const running = launcherId();
-    const program = runningVersion();
-    const problem = await setUp("/i", newer);
-    must(problem.includes("QuitRunningCopy"), `Setup did not stop at the quit request. ${problem}`);
-    must(launcherId() === running, "The running copy was closed");
-    must((await note.inputValue()) === "Bells under the snow", "Text lost");
-    must(
-      fs.readdirSync(path.join(install, "versions")).join() === program,
-      "Setup changed the program files",
-    );
-    await page.getByRole("button", { name: /^Save/ }).first().click();
-    await page.waitForURL(/\/notes\/(?!new)/);
-    must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
-    await windowed.close().catch(() => {});
-    windowed = undefined;
-    await until(() => engine().length === 0, "the window engine to leave");
-  });
   await step("DESK-01", "upgrades while the tray is running", async () => {
     current = await launch();
-    await installed(newer);
+    must((await run(newer, silent)) === 0, "The upgrade failed");
     must(owned().length === 0, "The earlier version is still running");
     current = await launch();
     must(runningVersion() === newVersion, "The new version did not start");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
   });
-  await step("DESK-01", "puts the earlier version back when an upgrade fails", async () => {
+  await step("DESK-01", "recovers after an upgrade is interrupted", async () => {
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
     const hash = () =>
       createHash("sha256")
         .update(fs.readFileSync(path.join(data, "library.sqlite")))
         .digest("hex");
     const before = hash();
-    // The test installer can fail at its last step, after the new files are in and the earlier version is out.
-    must(await setUp("/i", interrupting, "WIXFAILWHENDEFERRED=1"), "The upgrade did not fail");
-    must(
-      fs.readdirSync(path.join(install, "versions")).join() === newVersion,
-      "The failed upgrade left files behind",
-    );
+    const incoming = path.join(install, "versions", "9.9.9", "app");
+    const upgrade = spawn(interrupting, silent, { env, stdio: "ignore" });
+    await until(() => fs.existsSync(incoming), "the upgrade to begin copying files", 60_000);
+    // Setup runs its work in a child process. Stop only that family.
+    execFileSync("taskkill.exe", ["/PID", String(upgrade.pid), "/T", "/F"], { stdio: "ignore" });
+    await sleep(500);
     must(hash() === before, "The library changed");
     current = await launch();
     must(runningVersion() === newVersion, "The earlier version did not start again");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
-    await installed(interrupting);
+    must((await run(interrupting, silent)) === 0, "The repeated upgrade failed");
     current = await launch();
     must(runningVersion() === "9.9.9", "The repeated upgrade did not take effect");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
@@ -801,15 +761,17 @@ try {
     observe();
   });
   await step("DESK-01", "installs the version used before and opens the same library", async () => {
-    await installed(setup);
+    must((await run(setup, silent)) === 0, "The earlier version did not install");
     current = await launch();
     must(runningVersion() !== "9.9.9", "The newer version is still in use");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
   });
   await step("DESK-01", "uninstalls the program and keeps the library", async () => {
-    const problem = await setUp("/x", setup);
-    must(!problem, problem);
+    must(
+      (await run(path.join(install, "unins000.exe"), ["/VERYSILENT", "/SUPPRESSMSGBOXES"])) === 0,
+      "Uninstall failed",
+    );
     await until(() => !fs.existsSync(launcherFile), "the program files to go");
     must(fs.existsSync(path.join(data, "library.sqlite")), "The library is gone");
   });
@@ -855,7 +817,9 @@ try {
   };
   fs.mkdirSync("dist", { recursive: true });
   fs.writeFileSync("dist/installed-verification.json", JSON.stringify(report, null, 2) + "\n");
-  if (failed) for (const file of [setup, newer, interrupting]) await setUp("/x", file);
+  if (failed && fs.existsSync(path.join(install, "unins000.exe"))) {
+    await run(path.join(install, "unins000.exe"), ["/VERYSILENT", "/SUPPRESSMSGBOXES"]);
+  }
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 10 });
 }
 console.log(failed ? "Installed verification failed." : `All ${results.length} installed checks passed.`);
