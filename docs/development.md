@@ -54,6 +54,10 @@ The test installer has its own identity and leaves the installed application alo
 1. Set the version in `package.json` and `package-lock.json`, and describe it in `docs/releases/<version>.md`. Merge both through a pull request, so the full checks run.
 2. Run the [Release workflow](https://github.com/symonr9/essaynauts/actions/workflows/release.yml) from `main`. It builds the installer, installs and removes it, then publishes it as a prerelease.
 
+## Update the user guide
+
+Edit the pages in [docs/guide](guide/Home.md) and link between them by file name, such as `Notes.md`. Start each file with its title and an empty line. Once a change is on `main`, a [workflow](../.github/workflows/wiki.yml) copies the pages to the [GitHub wiki](https://github.com/symonr9/essaynauts/wiki). Edits made on the wiki itself are overwritten.
+
 ## Switch between installed and development builds
 
 Editing the checkout does not change the installed build. Rebuild and reinstall to test a packaged change.
