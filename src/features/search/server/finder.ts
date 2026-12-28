@@ -49,6 +49,14 @@ export interface Hit {
   place: number;
 }
 
+interface Ranking {
+  /** A record that is compared with the others, so it and its own parts are left out. */
+  except?: { kind: RootKind; id: string } | null;
+  wide?: boolean;
+  /** Set while the reader writes: the Notes that the essay cites. */
+  cited?: string[] | null;
+}
+
 /** Search for one open library. Words always work. Meaning needs the downloaded model. */
 export class Finder {
   private readonly store: Store;
@@ -275,12 +283,23 @@ export class Finder {
     wide = false,
   ): Promise<{ hits: Hit[]; byMeaning: boolean }> {
     await this.sync();
-    let vector: Int8Array | null = null;
-    if (search.style !== "exact" && this.readsMeaning()) {
-      // A model that fails leaves the search by words.
-      vector = await this.embedder.embed(search.text, true).catch(() => null);
-    }
-    return { hits: this.rank(search, vector, most, null, wide), byMeaning: vector !== null };
+    const vector = search.style === "exact" ? null : await this.numbersOf(search.text);
+    return { hits: this.rank(search, vector, most, { wide }), byMeaning: vector !== null };
+  }
+
+  /** A model that is missing or fails leaves the search by words. */
+  private async numbersOf(text: string): Promise<Int8Array | null> {
+    return this.readsMeaning() ? this.embedder.embed(text, true).catch(() => null) : null;
+  }
+
+  /**
+   * What is close to a paragraph while it is written. Nobody asked for it, so only a close meaning counts. A paragraph
+   * shares words with much that has nothing to do with it.
+   */
+  async closeTo(search: Search, cited: string[], most: number): Promise<{ hits: Hit[]; byMeaning: boolean }> {
+    await this.sync();
+    const vector = await this.numbersOf(search.text);
+    return { hits: vector ? this.rank(search, vector, most, { cited }) : [], byMeaning: vector !== null };
   }
 
   /** What is closest to one saved record, judged by its first passages. Nothing is read by the model for this. */
@@ -296,15 +315,14 @@ export class Finder {
     const largest = middle.reduce((top, value) => Math.max(top, Math.abs(value)), 0) || 1;
     const vector = Int8Array.from(middle, (value) => Math.round((value / largest) * 127));
     const search: Search = { text: "", style: "themes", place: "", book: null, essay: null };
-    return this.rank(search, vector, most, { kind, id });
+    return this.rank(search, vector, most, { except: { kind, id } });
   }
 
   private rank(
     search: Search,
     vector: Int8Array | null,
     most: number,
-    except: { kind: RootKind; id: string } | null,
-    wide = false,
+    { except = null, wide = false, cited = null }: Ranking,
   ): Hit[] {
     const { units } = this.store.all();
     const likenesses = vector ? this.store.likenesses(vector) : null;
@@ -315,7 +333,7 @@ export class Finder {
     const worth = terms.map((_, at) => Math.log(1 + units.length / (1 + inText[at]!.size)));
     const total = worth.reduce((sum, one) => sum + one, 0) || 1;
     const phrase = terms.length > 1 ? this.store.withPhrase(wordsOf(search.text)) : new Set<number>();
-    const eligible = this.scope(search, except);
+    const eligible = this.scope(search, except, cited);
     const pool: { unit: UnitRow; wording: number; meaning: number; alike: number }[] = [];
     let closest = 0;
     for (const unit of units) {
@@ -338,11 +356,13 @@ export class Finder {
         .toSorted((one, other) => other[key] - one[key] || one.unit.id - other.unit.id)
         .slice(0, CANDIDATES);
     const byMeaning = vector ? top("alike") : [];
+    const isClose = ({ alike }: { alike: number }) =>
+      alike >= (cited ? CLOSE : LEAST_LIKENESS) && alike >= closest - LAG;
     const chosen = new Set([
-      ...top("wording").filter(({ wording }) =>
+      ...(cited ? [] : top("wording")).filter(({ wording }) =>
         search.style === "exact" ? wording >= 0.8 : wording >= least,
       ),
-      ...byMeaning.filter(({ alike }) => alike >= LEAST_LIKENESS && alike >= closest - LAG),
+      ...byMeaning.filter(isClose),
     ]);
     if (wide && chosen.size) {
       for (const one of byMeaning) {
@@ -427,7 +447,11 @@ export class Finder {
   }
 
   /** Decide before ranking which passages count, so a filter never hides results behind others. */
-  private scope(search: Search, except: { kind: RootKind; id: string } | null): (unit: UnitRow) => boolean {
+  private scope(
+    search: Search,
+    except: Ranking["except"],
+    cited: string[] | null = null,
+  ): (unit: UnitRow) => boolean {
     const { sqlite } = this.app.library;
     const ids = (query: string, params: object) =>
       new Set(
@@ -465,8 +489,21 @@ export class Finder {
       except?.kind === "note"
         ? ids("SELECT id FROM highlight WHERE owner_id = @owner AND note_id = @note", { note: except.id })
         : null;
+    // An Anecdote is private. It never appears by itself, and nor does a reflection that rests on one.
+    const unasked = cited
+      ? ids(
+          `WITH private AS (SELECT id FROM note WHERE owner_id = @owner AND kind = 'anecdote'),
+             out AS (SELECT id FROM private UNION SELECT value FROM json_each(@cited))
+           SELECT 'note:' || id FROM out
+           UNION SELECT 'highlight:' || id FROM highlight WHERE owner_id = @owner AND note_id IN out
+           UNION SELECT 'reflection:' || id FROM reflection WHERE owner_id = @owner AND (from_anecdote OR note_id IN private
+             OR id IN (SELECT reflection_id FROM reflection_evidence WHERE note_id IN private))`,
+          { cited: JSON.stringify(cited) },
+        )
+      : null;
     return ({ kind, record }) =>
       kinds.has(kind) &&
+      !unasked?.has(`${kind}:${record}`) &&
       !(kind === "note" && notes && !notes.has(record)) &&
       !(inBook && !inBook.has(`${kind}:${record}`)) &&
       !left.some((one) => one.kind === kind && one.id === record) &&

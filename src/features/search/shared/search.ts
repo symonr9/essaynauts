@@ -23,6 +23,7 @@ export type Place = (typeof PLACES)[number]["value"];
 
 const id = z.string().min(1).max(64);
 export const MAX_ASKED = 2000;
+export const MAX_CITED = 500;
 export const searchInput = z.strictObject({
   text: z.string().trim().min(1).max(MAX_ASKED),
   style: z.enum(["balanced", "exact", "themes"]).default("balanced"),
@@ -39,7 +40,15 @@ export type Search = z.output<typeof searchInput>;
 export const quotesInput = z.strictObject({ text: z.string().trim().min(1).max(20_000), essay: id });
 
 /** A search of the library beside the essay being written. */
-export const besideInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_ASKED), essay: id });
+export const besideInput = z.strictObject({
+  text: z.string().trim().min(1).max(MAX_ASKED),
+  essay: id,
+  /** Set when the sidebar looks by itself while the reader writes. `cited` holds the Notes the essay cites. */
+  writing: z
+    .strictObject({ cited: z.array(id).max(MAX_CITED) })
+    .nullable()
+    .default(null),
+});
 
 /** Passages that a page still shows. */
 export const keptInput = z.strictObject({

@@ -469,6 +469,87 @@ describe("SIDE-08 the choice to show sources while writing", () => {
   });
 });
 
+describe("SIDE-09 sources while writing", () => {
+  const paragraph = "He kept the door open for someone who had wronged him.";
+  /** A direction with a chosen likeness to the paragraph. */
+  const near = (likeness: number, turn: number) => {
+    const numbers = Array.from({ length: 384 }, () => 0);
+    numbers[0] = Math.round(likeness * 120);
+    numbers[turn] = Math.round(Math.sqrt(1 - likeness ** 2) * 120);
+    return numbers;
+  };
+  const beside = async (essay: string, more: object = {}): Promise<BesideReply> =>
+    ok("POST", "/search/beside", { text: paragraph, essay, writing: { cited: [] }, ...more });
+  async function writing(chosen: Record<string, number[]>) {
+    const embedder = new RecordedEmbedder(app, {
+      [paragraph]: near(1, 1),
+      "Open doors": near(1, 1),
+      ...chosen,
+    });
+    const finder = finderOf(app, embedder);
+    const essay = await ok("POST", "/essays", { title: "Open doors" });
+    const ready = async () => {
+      await finder.sync();
+      await finder.readPassages();
+    };
+    return { embedder, essay: essay.id as string, ready };
+  }
+
+  it("shows only what is close in meaning, never an Anecdote or what rests on one", async () => {
+    const { essay, ready } = await writing({
+      "Mercy is a lantern.": near(0.64, 2),
+      "Grudges are heavy.": near(0.6, 3),
+      "The door was painted green.": near(0.5, 4),
+      "I once forgave my brother.": near(0.65, 5),
+    });
+    const kept = await quote("Mercy is a lantern.");
+    const own = await thought("Grudges are heavy.");
+    // It shares a word with the paragraph and is a weak match in meaning.
+    await thought("The door was painted green.");
+    await ok("POST", "/notes", { kind: "anecdote", text: "I once forgave my brother." });
+    await ready();
+    const { results, quotes } = await beside(essay);
+    expect(results.map(({ root }) => root.id)).toEqual([kept.id, own.id]);
+    expect(Object.values(quotes)).toMatchObject([{ noteId: kept.id }]);
+    // Asked for by the reader, an Anecdote is found as before.
+    const asked = await ok("POST", "/search/beside", { text: paragraph, essay });
+    expect(asked.results.map((found: Found) => found.text)).toContain("I once forgave my brother.");
+  });
+
+  it("leaves out Quotes the essay already cites, with their highlights and thoughts, and shows six at most", async () => {
+    const names = Array.from({ length: 9 }, (_, at) => `Mercy, page ${at}.`);
+    const { essay, ready } = await writing({
+      ...Object.fromEntries(names.map((name, at) => [name, near(0.65 - at / 100, at + 2)])),
+      "A lantern for thieves.": near(0.65, 40),
+      "Mercy, page 0. And more.": near(0.65, 41),
+    });
+    const ids: string[] = [];
+    for (const name of names) ids.push((await quote(name)).id);
+    const cited = await quote("Mercy, page 0. And more.", { commentary: "A lantern for thieves." });
+    await ok("POST", `/notes/${cited.id}/highlights`, {
+      revision: cited.revision,
+      start: 0,
+      end: 14,
+      comment: "",
+    });
+    await ready();
+    const { results } = await beside(essay, { writing: { cited: [cited.id, ids[1]] } });
+    expect(results.map(({ root }) => root.id)).toEqual([0, 2, 3, 4, 5, 6].map((at) => ids[at]));
+  });
+
+  it("shows nothing when the model is missing or fails, because words alone are not enough", async () => {
+    const { embedder, essay, ready } = await writing({ "The door stayed open.": near(0.9, 2) });
+    await thought("The door stayed open.");
+    await ready();
+    expect((await beside(essay)).results).toHaveLength(1);
+    jest.spyOn(embedder, "embed").mockRejectedValue(new Error("The model stopped."));
+    expect(await beside(essay)).toMatchObject({ results: [], byMeaning: false });
+    embedder.ready = false;
+    expect((await beside(essay)).results).toEqual([]);
+    expect((await ok("POST", "/search/beside", { text: paragraph, essay })).results).toHaveLength(1);
+  });
+});
+
 describe("RANK-01 the order of results", () => {
   const all = { meaning: true, wording: true, emphasis: true, tags: true, context: true };
   it("gives the example in the search design its stated score", () => {

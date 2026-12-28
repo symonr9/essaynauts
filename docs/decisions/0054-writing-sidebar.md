@@ -22,6 +22,10 @@ A writer wants a softer word for "anger", the half of a Quote that matters and a
 
 **Revised on 2026-12-28.** The maintainer asked for sources that appear while writing, with a choice to see them only when asked. The choice is the setting `autoSources`, stored with the other settings and on at first. It has an effect only when the [search model](0065-library-search.md) is there, so downloading the model is the one step a writer takes. Turning it off lasts, even if the model is removed and downloaded again.
 
+While the Sources tab is open, a pause of 1.5 seconds in a paragraph of eight words or more starts one search. No service receives the paragraph. It compares meaning only, because a whole paragraph shares single words with much that is unrelated. A result has to be close, at 0.55, where a search the writer asks for starts at 0.46. In the recorded test library, the median passage scored 0.41 against an ordinary other passage and 0.60 against its closest. These are saved passages and not paragraphs from real essays, so the limit may need to change. Anecdotes and reflections on them stay out, because nobody asked for them. Quotes the essay already cites stay out too.
+
+Results never move under the pointer or keyboard focus, and screen readers are not told about them. A failure is quiet and the next pause tries again.
+
 ## Threats and checks
 
 Scope covers the word lookup, the Quote scopes and dragging. Sessions and requests are covered in [0049](0049-local-session.md) and citations in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.

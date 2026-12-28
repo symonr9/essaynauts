@@ -207,6 +207,14 @@
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
   }
+  .as-you-write {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    /* The heading beside it says what is shown. */
+    & .switch-caption {
+      display: none;
+    }
+  }
   /* Stays in view beside whichever card was used. */
   .sidebar-notice {
     position: sticky;

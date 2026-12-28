@@ -87,13 +87,15 @@ export function FoundList({ results, label }: { results: Found[]; label: string 
 /** Every passage of a search, by whose words they are. `children` draws the list item of one passage. */
 export function FoundGroups({
   results,
+  label = "Results",
   children,
 }: {
   results: Found[];
+  label?: string;
   children: (found: Found) => ReactNode;
 }) {
   return (
-    <section className="stack" aria-label="Results">
+    <section className="stack" aria-label={label}>
       {grouped(results).map((group) => (
         <div key={group.value} className="stack-tight">
           <h2 className="found-group">{group.label}</h2>

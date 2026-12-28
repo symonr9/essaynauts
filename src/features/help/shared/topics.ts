@@ -194,6 +194,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Sources lists the Quotes your essay cites and whether each still matches what you saved. It also points out quoted words that match a Quote but are not linked to it.",
+          "Sources as you write shows what you saved that is close to the paragraph you are in, once you pause. It compares meaning, so it needs the search model from Settings. Anecdotes never appear there by themselves. Choose When I ask to turn it off.",
           "Quotes for this paragraph looks for saved Quotes that bear on the words you are in or have selected.",
           "Under Find a source, search everything you saved. A Quote can go into your essay, whole or in part, with its source. Use the button, the keyboard or drag it in. Your thoughts and other essays open instead.",
           "Look in narrows the search to Quotes that hold your exact words, from your whole library, this essay's works or what you linked.",

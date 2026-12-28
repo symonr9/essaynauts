@@ -23,6 +23,8 @@ const quoteOf = (app: App, { record }: Hit) =>
   record.kind === "note" || record.kind === "highlight" ? findQuote(app, record.kind, record.id) : null;
 /** The sidebar is narrow, so it shows fewer results than the page. */
 const BESIDE = 12;
+/** What appears without being asked for takes less room. */
+const WHILE_WRITING = 6;
 
 export const searchRoutes = [
   // The words travel in the body, so they never land in an address or a log.
@@ -50,8 +52,11 @@ export const searchRoutes = [
   /** The whole library beside an essay, with the Quotes among the results ready to cite. */
   route("POST /search/beside", { input: besideInput }, async ({ app, input }): Promise<BesideReply> => {
     const finder = finderOf(app);
-    const search: Search = { ...input, style: "balanced", place: "", book: null };
-    const found = await finder.hits(search, BESIDE);
+    const { text, essay, writing } = input;
+    const search: Search = { text, essay, style: "balanced", place: "", book: null };
+    const found = await (writing
+      ? finder.closeTo(search, writing.cited, WHILE_WRITING)
+      : finder.hits(search, BESIDE));
     const quotes: BesideReply["quotes"] = {};
     for (const hit of found.hits) {
       const quote = quoteOf(app, hit);

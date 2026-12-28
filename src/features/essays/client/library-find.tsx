@@ -58,38 +58,7 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
       {reply && (
         <>
           {reply.results.length ? (
-            <FoundGroups results={reply.results}>
-              {(found) => {
-                const quote = reply.quotes[found.id];
-                if (quote && !found.isThought) {
-                  return (
-                    <li key={found.id} className="card stack-tight">
-                      <SourceCard quote={quote} readOnly={readOnly} onInsert={onInsert} />
-                      <Why reasons={found.why} />
-                    </li>
-                  );
-                }
-                return (
-                  <li key={found.id}>
-                    <FoundCard
-                      found={found}
-                      action={
-                        quote && (
-                          <Button
-                            icon="quote"
-                            aria-label={`Insert Quote: ${quote.text.slice(0, 60)}`}
-                            aria-disabled={readOnly}
-                            onClick={() => !readOnly && onInsert(quote)}
-                          >
-                            Insert Quote
-                          </Button>
-                        )
-                      }
-                    />
-                  </li>
-                );
-              }}
-            </FoundGroups>
+            <BesideResults reply={reply} readOnly={readOnly} onInsert={onInsert} />
           ) : (
             <p className="quiet">Nothing you saved matches that. Try other words.</p>
           )}
@@ -98,5 +67,51 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
         </>
       )}
     </div>
+  );
+}
+
+interface BesideResultsProps {
+  reply: BesideReply;
+  /** Names the list when it is not the answer to a search. */
+  label?: string;
+  readOnly: boolean;
+  onInsert: (quote: QuoteItem) => void;
+}
+
+/** What was found, by whose words it is. A Quote can go into the essay from its card. */
+export function BesideResults({ reply, label, readOnly, onInsert }: BesideResultsProps) {
+  return (
+    <FoundGroups results={reply.results} label={label}>
+      {(found) => {
+        const quote = reply.quotes[found.id];
+        if (quote && !found.isThought) {
+          return (
+            <li key={found.id} className="card stack-tight">
+              <SourceCard quote={quote} readOnly={readOnly} onInsert={onInsert} />
+              <Why reasons={found.why} />
+            </li>
+          );
+        }
+        return (
+          <li key={found.id}>
+            <FoundCard
+              found={found}
+              action={
+                quote && (
+                  <Button
+                    icon="quote"
+                    aria-label={`Insert Quote: ${quote.text.slice(0, 60)}`}
+                    aria-disabled={readOnly}
+                    onClick={() => !readOnly && onInsert(quote)}
+                  >
+                    Insert Quote
+                  </Button>
+                )
+              }
+            />
+          </li>
+        );
+      }}
+    </FoundGroups>
   );
 }

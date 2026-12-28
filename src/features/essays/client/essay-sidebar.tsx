@@ -20,6 +20,7 @@ import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
+import { AsYouWrite } from "./as-you-write";
 import { EssayBooks } from "./essay-books";
 import { LibraryFind } from "./library-find";
 import { SourceCard } from "./source-card";
@@ -228,6 +229,13 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           </ul>
         </section>
       )}
+      <AsYouWrite
+        essayId={props.essay.id}
+        text={props.text}
+        citations={citations}
+        readOnly={readOnly}
+        onInsert={insert}
+      />
       <Suggested essayId={props.essay.id} text={props.text} readOnly={readOnly} onInsert={insert} />
       <section className="stack-tight" aria-label="Find a source">
         <h2 className="small">Find a source</h2>

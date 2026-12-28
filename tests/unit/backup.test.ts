@@ -689,6 +689,16 @@ describe("BACKUP-01 pictures and older backups", () => {
     });
   });
 
+  it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
+    const { browse } = await filled();
+    await browse("PATCH", "/settings", { theme: "day" });
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 1));
+    const checked = await browse("POST", "/restore", bytes);
+    await browse("POST", `/restore/${checked.body.id}/apply`);
+    const settings = await browserFor(current())("GET", "/settings");
+    expect(settings.body).toMatchObject({ theme: "day", autoSources: true });
+  });
+
   it("leaves no false entry when a restore could not be committed", async () => {
     const { app, browse } = await filled();
     const checked = await browse("POST", "/restore", await backupOf(browse));

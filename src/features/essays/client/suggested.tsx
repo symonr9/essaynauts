@@ -16,7 +16,7 @@ interface SuggestedProps {
   onInsert: (quote: QuoteItem) => void;
 }
 
-/** Saved Quotes that bear on the paragraph being written. It looks only when asked. */
+/** Saved Quotes that bear on the paragraph being written. It looks when asked. */
 export function Suggested({ essayId, text, readOnly, onInsert }: SuggestedProps) {
   const [found, setFound] = useState<QuoteSuggestions["quotes"] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

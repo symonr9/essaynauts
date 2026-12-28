@@ -23,6 +23,12 @@ Your essay saves as you type. At the end of the toolbar, switch between **Visual
 
 The essay gets the exact words and a reference. If you change those words later, Sources tells you they no longer match. **Quotes for this paragraph** looks for saved Quotes that fit what you are writing.
 
+## See sources as you write
+
+With the [search model](Search-and-summaries.md#search-by-meaning), Sources shows up to six things you saved that are close to your paragraph. They appear when you pause. Insert a Quote from there, or open a Note, an earlier essay or a book.
+
+To see them only when you ask, choose **When I ask** at the top of Sources. Anecdotes never appear by themselves. You can still find them with a search.
+
 ## Test a claim
 
 Select a sentence and choose **Challenge my thinking**. The sidebar asks a question about it, and **What I saved about this** puts your own Notes beside the claim. Decide for yourself whether it still holds. This works without a model.
