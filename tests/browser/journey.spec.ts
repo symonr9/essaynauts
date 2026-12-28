@@ -349,3 +349,13 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await expect(text).toHaveText("Trust always returns in April. Or in May.");
   });
 });
+
+test("DESK-01 and SEARCH-04: the packaged files can compare passages by meaning", async ({
+  server,
+  page,
+}) => {
+  await server.open(page);
+  await page.goto(`${server.url}/settings#answers`);
+  // Without its SQLite extension, the app says that it cannot search by meaning and offers no download.
+  await expect(page.getByRole("button", { name: /Download the search model/ })).toBeVisible();
+});

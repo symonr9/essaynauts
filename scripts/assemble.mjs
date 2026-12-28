@@ -1,6 +1,7 @@
 // Collect the production server, static files and migrations into dist/app. Nothing else from the checkout is copied.
 import fs from "node:fs";
 import path from "node:path";
+import { getLoadablePath } from "sqlite-vec";
 import { writeWords } from "./words.mjs";
 
 const build = process.env.ESSAYNAUTS_DIST_DIR ?? ".next";
@@ -17,12 +18,15 @@ writeWords(path.join(target, "words"));
 // The thread that reads passages for meaning, with its runtime. The model itself is downloaded by the reader.
 const search = path.join(target, "search");
 fs.mkdirSync(search);
-for (const file of ["worker.mjs", "LICENSE.txt"]) {
+for (const file of ["worker.mjs", "LICENSE.txt", "SQLITE-VEC-LICENSE.txt"]) {
   fs.copyFileSync(path.join("packaging/search", file), path.join(search, file));
 }
 for (const file of ["ort.node.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
   fs.copyFileSync(path.join("node_modules/onnxruntime-web/dist", file), path.join(search, file));
 }
+// SQLite's way to compare numbers, for this platform only. Search looks for exactly this name.
+const vectors = getLoadablePath();
+fs.copyFileSync(vectors, path.join(search, path.basename(vectors)));
 if (fs.existsSync("public")) fs.cpSync("public", path.join(target, "public"), { recursive: true });
 
 fs.copyFileSync("packaging/start.cjs", path.join(target, "start.cjs"));
@@ -31,7 +35,7 @@ fs.copyFileSync("packaging/start.cjs", path.join(target, "start.cjs"));
 const here = process.cwd();
 const spellings = [here.replaceAll("\\", "\\\\"), here, here.replaceAll("\\", "/")];
 for (const entry of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
-  if (!entry.isFile() || entry.name.endsWith(".node")) continue;
+  if (!entry.isFile() || entry.name.endsWith(".node") || entry.name === path.basename(vectors)) continue;
   const file = path.join(entry.parentPath, entry.name);
   // These lists name the files a build looked at. Nothing reads them after the build.
   if (entry.name.endsWith(".nft.json")) {
