@@ -8,6 +8,12 @@ export const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, 
 export const contains = (column: SQLWrapper, search: string) =>
   sql`instr(fold(${column}), ${fold(search)}) > 0`;
 
+/**
+ * A condition that never picks the index. One reader owns every row here, but SQLite expects an owner to match about ten,
+ * so it would rather read all of theirs than look up the few that another condition names.
+ */
+export const checked = (column: SQLWrapper, value: string) => sql`+${column} = ${value}`;
+
 /** The direction a list was asked for. Without one, each sort keeps its own. */
 export function readDown(query: URLSearchParams): boolean | undefined {
   const dir = query.get("dir");

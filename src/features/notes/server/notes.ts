@@ -7,7 +7,7 @@ import { readCrop } from "@/features/library/shared/cover-crop";
 import { attachTag, hasTag, tagsOf, tagsOfAll } from "@/features/library/server/tags";
 import { describeEdition } from "@/features/library/shared/library";
 import type { Db } from "@/server/db/library";
-import { contains, pageOf, readCursor } from "@/server/db/query";
+import { checked, contains, pageOf, readCursor } from "@/server/db/query";
 import {
   auditEvent,
   book,
@@ -156,7 +156,7 @@ function booksOfAll(app: App, ids: string[]): Map<string, CoveredWork[]> {
     .select({ noteId: noteBook.noteId, ...sourceBook })
     .from(noteBook)
     .innerJoin(book, eq(book.id, noteBook.bookId))
-    .where(and(inArray(noteBook.noteId, ids), eq(book.ownerId, app.ownerId)))
+    .where(and(inArray(noteBook.noteId, ids), checked(book.ownerId, app.ownerId)))
     .orderBy(asc(book.title))
     .all();
   for (const { noteId, ...one } of rows) found.set(noteId, [...(found.get(noteId) ?? []), withCrop(one)]);
@@ -176,7 +176,8 @@ const withCrop = <T extends { coverCrop: string | null }>(work: T) => ({
   coverCrop: readCrop(work.coverCrop),
 });
 
-export function getNote(app: App, id: string): Note {
+/** What a Note holds itself, without looking up what else leads to it. */
+export function readNote(app: App, id: string): Omit<Note, "hasLinks" | "hasReflections" | "essays"> {
   const db = app.db;
   const row = find(app, db, id);
   const found = row.bookId
@@ -186,9 +187,6 @@ export function getNote(app: App, id: string): Note {
   const from = row.editionId
     ? db.select().from(edition).where(eq(edition.id, row.editionId)).get()
     : undefined;
-  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id})`;
-  const has = (rows: SQL) => Boolean(db.get<{ found: number }>(sql`select exists (${rows}) as found`)?.found);
-  const began = sql`exists (select 1 from ${essayNote} where ${essayNote.essayId} = ${essay.id} and ${essayNote.noteId} = ${id})`;
   return {
     id: row.id,
     kind: row.kind,
@@ -206,14 +204,6 @@ export function getNote(app: App, id: string): Note {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     trashed: row.trashedAt !== null,
-    hasLinks: has(
-      sql`select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId} and (${connection.noteId} = ${id} or ${connection.otherNoteId} = ${id})
-        and not exists (select 1 from ${note} where ${note.id} in (${connection.noteId}, ${connection.otherNoteId}) and ${note.id} <> ${id} and ${note.trashedAt} is not null)
-        and not exists (select 1 from ${essay} where ${essay.id} = ${connection.essayId} and ${essay.trashedAt} is not null)`,
-    ),
-    hasReflections: has(
-      sql`select 1 from ${reflection} where ${reflection.ownerId} = ${app.ownerId} and ${reflection.noteId} = ${id}`,
-    ),
     books: db
       .select(sourceBook)
       .from(noteBook)
@@ -236,6 +226,24 @@ export function getNote(app: App, id: string): Note {
       .where(eq(highlight.noteId, id))
       .orderBy(asc(highlight.start), asc(highlight.createdAt))
       .all(),
+  };
+}
+
+export function getNote(app: App, id: string): Note {
+  const db = app.db;
+  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id})`;
+  const has = (rows: SQL) => Boolean(db.get<{ found: number }>(sql`select exists (${rows}) as found`)?.found);
+  const began = sql`exists (select 1 from ${essayNote} where ${essayNote.essayId} = ${essay.id} and ${essayNote.noteId} = ${id})`;
+  return {
+    ...readNote(app, id),
+    hasLinks: has(
+      sql`select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId} and (${connection.noteId} = ${id} or ${connection.otherNoteId} = ${id})
+        and not exists (select 1 from ${note} where ${note.id} in (${connection.noteId}, ${connection.otherNoteId}) and ${note.id} <> ${id} and ${note.trashedAt} is not null)
+        and not exists (select 1 from ${essay} where ${essay.id} = ${connection.essayId} and ${essay.trashedAt} is not null)`,
+    ),
+    hasReflections: has(
+      sql`select 1 from ${reflection} where ${reflection.ownerId} = ${app.ownerId} and ${reflection.noteId} = ${id}`,
+    ),
     essays: db
       .select({ id: essay.id, title: essay.title, cites })
       .from(essay)
@@ -270,15 +278,14 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
   const down = query.down ?? true;
   const by = query.sort === "added" ? note.createdAt : note.updatedAt;
   const matching = and(
-    eq(note.ownerId, app.ownerId),
+    // The whole list is sorted by the owner index. One book has its own.
+    (bookId ? checked : eq)(note.ownerId, app.ownerId),
     query.view === "trash" ? isNotNull(note.trashedAt) : isNull(note.trashedAt),
     query.kind ? eq(note.kind, query.kind) : undefined,
     query.tagId ? hasTag("notes", note.id, query.tagId) : undefined,
     bookId
-      ? or(
-          eq(note.bookId, bookId),
-          sql`exists (select 1 from ${noteBook} where ${noteBook.noteId} = ${note.id} and ${noteBook.bookId} = ${bookId})`,
-        )
+      ? sql`${note.id} in (select ${note.id} from ${note} where ${note.bookId} = ${bookId}
+          union select ${noteBook.noteId} from ${noteBook} where ${noteBook.bookId} = ${bookId})`
       : undefined,
     search ? or(...searched.map((column) => contains(column, search))) : undefined,
   );
@@ -315,12 +322,16 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
       tags: tags.get(item.id) ?? [],
     })),
     next,
-    total: app.db
-      .select({ count: sql<number>`count(*)` })
-      .from(note)
-      .leftJoin(book, eq(book.id, note.bookId))
-      .where(matching)
-      .get()!.count,
+    // A list that fits on its first page is its own count, so a search with few results reads every Note once.
+    total:
+      query.after || next
+        ? app.db
+            .select({ count: sql<number>`count(*)` })
+            .from(note)
+            .leftJoin(book, eq(book.id, note.bookId))
+            .where(matching)
+            .get()!.count
+        : items.length,
   };
 }
 
@@ -437,16 +448,6 @@ export function listQuotes(
       : undefined;
   const inPassages = and(eligible, matching(note.text, note.commentary));
   const inMarked = and(eligible, eq(highlight.unplaced, false), matching(highlight.text, highlight.comment));
-  const count = { count: sql<number>`count(*)` };
-  const total =
-    app.db.select(count).from(note).leftJoin(book, eq(book.id, note.bookId)).where(inPassages).get()!.count +
-    app.db
-      .select(count)
-      .from(highlight)
-      .innerJoin(note, eq(note.id, highlight.noteId))
-      .leftJoin(book, eq(book.id, note.bookId))
-      .where(inMarked)
-      .get()!.count;
   const passages = quotePassages(app)
     .where(and(inPassages, readCursor(after, note.createdAt, note.id, true)))
     .orderBy(desc(note.createdAt), desc(note.id))
@@ -460,10 +461,22 @@ export function listQuotes(
   const rank = (item: { key: string; id: string }) => `${item.key} ${item.id}`;
   const merged = [...passages, ...marked].sort((a, b) => (rank(a) < rank(b) ? 1 : -1));
   const { items, next } = pageOf(merged, PAGE_SIZE);
+  const count = { count: sql<number>`count(*)` };
   return {
     quotes: items.map(quoteItem),
     next,
-    total,
+    total:
+      after || next
+        ? app.db.select(count).from(note).leftJoin(book, eq(book.id, note.bookId)).where(inPassages).get()!
+            .count +
+          app.db
+            .select(count)
+            .from(highlight)
+            .innerJoin(note, eq(note.id, highlight.noteId))
+            .leftJoin(book, eq(book.id, note.bookId))
+            .where(inMarked)
+            .get()!.count
+        : items.length,
   };
 }
 

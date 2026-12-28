@@ -49,12 +49,12 @@ afterEach(() => {
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 type Browser = ReturnType<typeof browserFor>;
 
-/** A library with a book, a cover and an essay image. */
+/** A library with a cover and a book rated in half stars, which SQLite keeps as a real number. */
 async function filled(title = "The Lighthouse") {
   const app = open();
   const browse = browserFor(app);
   const id = crypto.randomUUID();
-  const book = await browse("POST", "/books", { id, title });
+  const book = await browse("POST", "/books", { id, title, rating: 3.5 });
   expect(book.status).toBe(200);
   expect((await browse("PUT", `/books/${book.body.id}/cover`, png(3))).status).toBe(200);
   return { app, browse, bookId: book.body.id as string };

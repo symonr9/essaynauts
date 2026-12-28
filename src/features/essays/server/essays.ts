@@ -367,10 +367,11 @@ function maintainPoints(app: App, tx: Db, row: Row) {
     .select({ id: recoveryPoint.id, createdAt: recoveryPoint.createdAt })
     .from(recoveryPoint)
     .where(and(eq(recoveryPoint.essayId, row.id), ne(recoveryPoint.reason, "damaged")))
-    .orderBy(desc(recoveryPoint.createdAt), desc(recoveryPoint.revision))
+    .orderBy(desc(recoveryPoint.revision))
     .limit(1)
     .get();
-  if (newest && now - Date.parse(newest.createdAt) < POINT_EVERY_MS) return;
+  // A point from the future was made before the computer's clock was corrected.
+  if (newest && Math.abs(now - Date.parse(newest.createdAt)) < POINT_EVERY_MS) return;
   addPoint(app, tx, row, "interval");
   tx.delete(recoveryPoint)
     .where(

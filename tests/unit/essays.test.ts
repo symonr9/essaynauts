@@ -115,8 +115,13 @@ describe("SAVE-01 and SAVE-02", () => {
     expect(points()).toHaveLength(4);
     clock.advance(48 * 3600_000);
     expect(points()).toHaveLength(4);
-    await save(id, revision, source("later"));
+    await save(id, revision++, source("later"));
     expect(points()).toHaveLength(1);
+    // The computer's clock was a month ahead and is corrected.
+    clock.advance(-30 * 24 * 3600_000);
+    await save(id, revision++, source("corrected"));
+    await save(id, revision, source("a moment later"));
+    expect(points()).toHaveLength(2);
   });
 
   it("offers the newest good copy of a damaged essay and keeps the damaged bytes", async () => {

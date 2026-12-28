@@ -312,8 +312,9 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
     .set({ context: sql`replace(${creature.context}, ${fromId}, ${intoId})` })
     .where(and(eq(creature.ownerId, app.ownerId), sql`instr(${creature.context}, ${fromId}) > 0`))
     .run();
+  // A tab that has a review open still knows the old ID, so it has to open the review again.
   tx.update(importSource)
-    .set({ proposal: sql`replace(${importSource.proposal}, ${fromId}, ${intoId})` })
+    .set({ editor: null, proposal: sql`replace(${importSource.proposal}, ${fromId}, ${intoId})` })
     .where(and(eq(importSource.ownerId, app.ownerId), sql`instr(${importSource.proposal}, ${fromId}) > 0`))
     .run();
 }

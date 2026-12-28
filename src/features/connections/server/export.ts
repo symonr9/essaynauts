@@ -8,7 +8,7 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
 import { shownDate, shownDay } from "@/features/library/shared/dates";
 import { wordsFor } from "@/features/library/shared/media";
-import { getNote } from "@/features/notes/server/notes";
+import { readNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
 import { book, connection, essay, note, specimen, subject, wonder } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
@@ -133,7 +133,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   };
 
   const noteRecords = notes.map(({ id }) => {
-    const item = getNote(app, id);
+    const item = readNote(app, id);
     const key = `note:${id}`;
     const { path, title } = places.get(key)!;
     const source = [

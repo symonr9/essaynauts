@@ -20,6 +20,7 @@ import {
   note,
   tag,
 } from "@/server/db/schema";
+import { checked } from "@/server/db/query";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import {
@@ -425,7 +426,7 @@ export const knownNotes = (app: App, db: Pick<App["db"], "select">, ids: string[
     db
       .select({ id: note.id })
       .from(note)
-      .where(and(eq(note.ownerId, app.ownerId), inArray(note.id, ids)))
+      .where(and(checked(note.ownerId, app.ownerId), inArray(note.id, ids)))
       .all()
       .map(({ id }) => id),
   );

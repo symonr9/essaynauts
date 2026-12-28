@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { tagsOf } from "@/features/library/server/tags";
 import type { Db } from "@/server/db/library";
+import { checked } from "@/server/db/query";
 import { book, edition, note } from "@/server/db/schema";
 import type { App } from "@/server/platform/app";
 import type { BookDetails } from "../shared/motifs";
@@ -33,7 +34,7 @@ export function detailsOf(app: App, tx: Db, bookId: string): BookDetails {
     .from(note)
     .where(
       and(
-        eq(note.ownerId, app.ownerId),
+        checked(note.ownerId, app.ownerId),
         eq(note.bookId, bookId),
         eq(note.kind, "quote"),
         isNull(note.trashedAt),

@@ -223,7 +223,13 @@ export function openLibrary(location: Location, folder = MIGRATIONS): Library {
       db,
       ownerId: local.id,
       generation: String(sqlite.pragma("user_version", { simple: true })),
-      forget: () => void connection.pragma("wal_checkpoint(TRUNCATE)"),
+      forget: () => {
+        try {
+          connection.pragma("wal_checkpoint(TRUNCATE)");
+        } catch {
+          // The removal is committed, so a full disk must not report it as failed. The log empties at a later try.
+        }
+      },
       close: () => connection.close(),
     };
   } catch (error) {

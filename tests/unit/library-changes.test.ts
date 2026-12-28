@@ -566,11 +566,20 @@ describe("LIB-32 merging two entries", () => {
         proposal: JSON.stringify({
           works: [{ title: "Gate, first copy", author: "", medium: "book", book: { id: from.id } }],
           notes: [],
+          by: "",
         }),
         createdAt: app.timestamp(),
       })
       .run();
+    const editor = crypto.randomUUID();
+    const before = await ok("POST", "/note-import/sources/source/open", { editor });
     await merge(into, from);
+    // The tab that has it open would write the old ID back.
+    const kept = await browse("PUT", "/note-import/sources/source", {
+      editor,
+      proposal: before.proposal,
+    });
+    expect(kept.body.error.code).toBe("review_moved");
     expect(app.db.select().from(creature).get()!.context).toContain(into.id);
     expect(app.db.select().from(importSource).get()!.proposal).toContain(into.id);
     // Its title matches nothing, so only the ID can find the entry again.
