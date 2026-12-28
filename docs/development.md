@@ -95,7 +95,7 @@ python -B -m unittest discover -s .githooks -p 'test_*.py'
 python -B -m unittest discover -s .agents/hooks -p 'test_*.py'
 ```
 
-The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks and `npm run verify` on pushes and pull requests. A second job builds and checks the Windows test installer.
+The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks and `npm run verify` on pull requests. A second job builds and checks the Windows test installer.
 
 Before committing, [enable and verify the guard](git-safety.md). Review the staged filenames with `git diff --cached --name-only` and inspect the changes locally. Keep private notes, design drafts, and real environment files out of Git.
 

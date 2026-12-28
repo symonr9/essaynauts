@@ -1,6 +1,7 @@
 name: Repository checks
 
-on: [push, pull_request]
+# A branch with a pull request ran everything twice when pushes started this too.
+on: pull_request
 
 permissions:
   contents: read

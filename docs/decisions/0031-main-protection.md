@@ -12,9 +12,11 @@ Protect `main` against deletion and force pushes for everyone. In a separate rul
 
 The `verify` job passes only when the jobs before it pass. `checks` covers the repository, the application and Chromium. `browsers` covers Firefox and WebKit in a job each. One job ran all three until 2026-12-22, when it met its 30 minute limit on several runs and hid a failing check. The Windows package has its own job, which `main` does not require.
 
+The workflow runs on pull requests only. Until 2026-12-28 it ran on pushes too, so each commit of a pull request ran every job at least twice.
+
 ## Consequences
 
-Admin commits can land before CI finishes. Run the [local checks](../development.md#run-the-repository-checks) first and inspect the workflow after pushing. Fix a failing commit promptly or revert it with a new commit. Revisit the bypass if more admins join or a failed build can trigger a release.
+An admin commit pushed straight to `main` gets no CI run, and neither does a branch without a pull request. Run the [local checks](../development.md#run-the-repository-checks) first. They cover Chromium. Open a pull request when a change needs Firefox, WebKit or the Windows package. Fix a failing commit promptly or revert it with a new commit. Revisit the bypass if more admins join or a failed build can trigger a release.
 
 ## Verification
 
