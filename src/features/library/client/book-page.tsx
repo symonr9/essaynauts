@@ -8,14 +8,16 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteList } from "@/features/notes/client/note-list";
 import { BookWorldView } from "@/features/worlds/client/book-world";
 import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
-import { DiscoveryModals } from "@/features/worlds/client/discovery-modal";
+import { WorldModals } from "@/features/worlds/client/world-modal";
 import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
-import { PageTop } from "@/ui/page-top";
+import { ListSlot, PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { Button, CancelButton, Dialog, DiscardButton, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Icon } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import { ActionMenu } from "@/ui/menu";
 import { Loaded } from "@/ui/loaded";
 import { Paged } from "@/ui/paged";
@@ -25,10 +27,20 @@ import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { type Book, describeEdition, type Edition, statusLabel } from "../shared/library";
 import { MAX_ADDRESS } from "../shared/address";
-import { factsFrom, factsText, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import {
+  factsFrom,
+  factsText,
+  hasPage,
+  kindName,
+  type Medium,
+  MEDIUM_OPTIONS,
+  wordsFor,
+} from "../shared/media";
 import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
+import { shownDate } from "../shared/dates";
+import { MergeEntry } from "./merge-entry";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
@@ -67,6 +79,9 @@ function Detail({ book, onChange, onReload }: DetailProps) {
   const [grown, setGrown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isMerging, setMerging] = useState(false);
+  /** Goes up after a merge, so the open tab reads again what came with it. */
+  const [merges, setMerges] = useState(0);
   const [coverMissed] = useState(() => takeCoverMissed(book.id));
   const preferred = book.editions.find((edition) => edition.id === book.preferredEditionId);
   const setHidden = async (hidden: boolean) => {
@@ -83,20 +98,27 @@ function Detail({ book, onChange, onReload }: DetailProps) {
     }
   };
   return (
-    <DiscoveryModals>
+    <WorldModals>
       <PageTop back={<BackLink home="/library" />} />
-      <header className="panel stack">
+      <header className="panel stack book-header">
         <div className="row row-between">
-          <BookCover id={book.id} cover={book.cover} size="small" medium={book.medium} whole />
+          <BookCover
+            id={book.id}
+            cover={book.cover}
+            crop={book.coverCrop}
+            size="small"
+            medium={book.medium}
+          />
           <BookWorldArt
             bookId={book.id}
-            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown])}
+            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown, merges])}
+            expected={book.discoveries.planetRevealed}
           />
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
             <p className="quiet">
               {[
-                book.medium !== "book" && words.label,
+                book.medium !== "book" && kindName(book.medium, book.form),
                 book.author || `${words.creator} not recorded`,
                 book.medium !== "book" && book.firstYear,
                 preferred && describeEdition(preferred, book.medium),
@@ -107,7 +129,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             <p className="row small">
               <span className="badge">{statusLabel(book.status, book.medium)}</span>
               <Stars rating={book.rating} />
-              {book.finishedOn && <span>{`${words.status.finished} ${book.finishedOn}`}</span>}
+              {book.finishedOn && <span>{`${words.status.finished} ${shownDate(book.finishedOn)}`}</span>}
             </p>
           </div>
           <div className="book-actions-row">
@@ -116,26 +138,27 @@ function Detail({ book, onChange, onReload }: DetailProps) {
                 <Icon name="quote" />
                 Save a Quote
               </Link>
-              <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
-                <Icon name="plus" />
-                Add a Note
-              </Link>
-              <Link className="button" href={`/essays/new?book=${book.id}`}>
-                <Icon name="essay" />
-                Start an essay
-              </Link>
+              <IconLink icon="thought" label="Add a Note" href={`/notes/new?kind=thought&book=${book.id}`} />
+              <IconLink icon="essay" label="Start an essay" href={`/essays/new?book=${book.id}`} />
               {book.url && isWebAddress(book.url) && (
-                <a className="button" href={book.url} target="_blank" rel="noopener noreferrer">
-                  <Icon name="external" />
-                  Open article
-                  <span className="visually-hidden"> (opens in a new window)</span>
-                </a>
+                <IconLink
+                  icon="external"
+                  label={`Open ${words.noun} (opens in a new window)`}
+                  href={book.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
               )}
             </nav>
             <ActionMenu
               className="card-menu"
               label={`Actions for ${book.title}`}
               items={[
+                {
+                  label: "Merge with another entry",
+                  icon: "archive",
+                  onSelect: () => setMerging(true),
+                },
                 {
                   label: book.hidden ? "Return to my library" : "Hide from my library",
                   icon: book.hidden ? "preview" : "never",
@@ -153,18 +176,31 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         )}
       </header>
       <Notice>{notice}</Notice>
+      <MergeEntry
+        book={book}
+        open={isMerging}
+        onClose={() => setMerging(false)}
+        onReload={onReload}
+        onMerged={(next, text) => {
+          onChange(next);
+          setNotice(text);
+          setMerges((times) => times + 1);
+        }}
+      />
       {error && <Message tone="bad">{error}</Message>}
       <Tabs label={`About this ${words.noun}`} value={view} onChange={setView} options={VIEWS[book.medium]}>
-        {view === "notes" && <BookNotes book={book} />}
+        {view === "notes" && <BookNotes key={merges} book={book} />}
         {view === "world" && (
           <>
             {book.medium === "article" && !book.discoveries.planetRevealed && (
               <Message>Its world takes shape when you start or finish the article.</Message>
             )}
-            <BookWorldView bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
+            <BookWorldView key={merges} bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
           </>
         )}
-        {view === "reading" && <Reading key={book.id} book={book} onSaved={onChange} onReload={onReload} />}
+        {view === "reading" && (
+          <Reading key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
+        )}
         {view === "details" && (
           <>
             <CoverField
@@ -177,27 +213,23 @@ function Detail({ book, onChange, onReload }: DetailProps) {
               }}
               work={book.lookupKey && isKeyFor(book.lookupKey, "book") ? book.lookupKey : null}
               cover={book.cover}
-              onChange={(cover) => onChange({ ...book, cover })}
+              crop={book.coverCrop}
+              onChange={(change) => onChange({ ...book, ...change })}
             />
-            <About key={book.id} book={book} onSaved={onChange} onReload={onReload} />
+            <About key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
             {book.lookupKey && <Credits book={book} work={book.lookupKey} />}
             <Editions book={book} onChange={onChange} onNotice={setNotice} onReload={onReload} />
             <TagEditor
-              key={book.id}
+              key={`${book.id}:${merges}`}
               kind="books"
               id={book.id}
               tags={book.tags}
               onChange={(tags) => onChange({ ...book, tags })}
             />
-            <div>
-              <Button onClick={() => void setHidden(!book.hidden)}>
-                {book.hidden ? "Return to my library" : "Hide from my library"}
-              </Button>
-            </div>
           </>
         )}
       </Tabs>
-    </DiscoveryModals>
+    </WorldModals>
   );
 }
 
@@ -228,17 +260,8 @@ function BookNotes({ book }: { book: Book }) {
           <p className="prose">{book.reflection}</p>
         </section>
       )}
-      <div className="row">
-        <Link className="button" href={`/notes/new?kind=quote&book=${book.id}`}>
-          <Icon name="plus" />
-          Save a Quote
-        </Link>
-        <Link className="button" href={`/notes/new?kind=thought&book=${book.id}`}>
-          <Icon name="plus" />
-          Add a Note
-        </Link>
-      </div>
-      <Paged<NotePage> path={`/notes?book=${book.id}`} what="Notes">
+      <ListSlot />
+      <Paged<NotePage> main path={`/notes?book=${book.id}`} what="Notes">
         {({ notes }, { reload }) => (
           <NoteList
             notes={notes}
@@ -249,13 +272,7 @@ function BookNotes({ book }: { book: Book }) {
         )}
       </Paged>
       <section className="stack-tight" aria-label={`Essays about this ${wordsFor(book.medium).noun}`}>
-        <div className="row row-between">
-          <h2>Essays</h2>
-          <Link className="button" href={`/essays/new?book=${book.id}`}>
-            <Icon name="plus" />
-            Start an essay
-          </Link>
-        </div>
+        <h2>Essays</h2>
         {book.essays.length > 0 ? (
           <ul className="stack-tight">
             {book.essays.map((essay) => (
@@ -339,16 +356,17 @@ function FormActions<T>({ draft, form }: FormActionsProps<T>) {
         <Button type="submit" kind="primary" busy={busy}>
           Save
         </Button>
-        {draft.dirty && (
-          <Button
-            onClick={() => {
-              draft.clear();
-              toSave();
-            }}
-          >
-            Discard changes
-          </Button>
-        )}
+        <DiscardButton
+          dirty={draft.dirty}
+          label="Discard changes"
+          busy={busy}
+          onDiscard={() => {
+            draft.clear();
+            toSave();
+          }}
+        >
+          What you saved before stays as it is.
+        </DiscardButton>
         <span className="small quiet" role="status">
           {draft.dirty ? "Not saved yet" : done}
         </span>
@@ -424,10 +442,12 @@ function About(props: FormProps) {
       seriesPlace,
       firstYear,
       // Sent only when changed, so details this version cannot read stay as they are.
-      ...(isSameFacts(facts, factsText(medium, book.facts)) ? {} : { facts: factsFrom(medium, facts) }),
+      ...((medium !== book.medium || !isSameFacts(facts, factsText(medium, book.facts))) && {
+        facts: factsFrom(medium, facts),
+      }),
       ...(medium !== book.medium && { medium }),
-      // Only an article has one. The server lets go of it when the medium changes.
-      ...(medium === "article" && { url }),
+      // The server lets go of it when a work turns out to have no page.
+      ...(hasPage(medium) && { url }),
     };
     if (await save(sent)) draft.clear(value);
   };
@@ -525,7 +545,7 @@ function About(props: FormProps) {
             />
           )}
         </Field>
-        {value.medium === "article" && (
+        {hasPage(value.medium) && (
           <Field label="Web address">
             {(control) => (
               <input
@@ -654,7 +674,6 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
             medium={book.medium}
             edition={book.editions.find((item) => editing !== "new" && item.id === editing.id) ?? null}
             onReload={onReload}
-            onClose={() => setEditing(null)}
             onSaved={(next) => {
               onChange(next);
               setEditing(null);
@@ -673,16 +692,16 @@ interface EditionFormProps {
   edition: Edition | null;
   onSaved: (book: Book) => void;
   onReload: () => Promise<void>;
-  onClose: () => void;
 }
 
-function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: EditionFormProps) {
+function EditionForm({ bookId, medium, edition, onSaved, onReload }: EditionFormProps) {
   const saved = edition ? editionText(edition) : NO_EDITION;
   const draftKey = `edition:${edition?.id ?? `new:${bookId}`}`;
   const create = useCreate(draftKey);
   const draft = useDraft<EditionValues>(draftKey, saved);
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
   const save = async () => {
     setBusy(true);
     setError(null);
@@ -730,14 +749,7 @@ function EditionForm({ bookId, medium, edition, onSaved, onReload, onClose }: Ed
         <Button type="submit" kind="primary" busy={busy}>
           Save {wordsFor(medium).version}
         </Button>
-        <Button
-          onClick={() => {
-            draft.clear();
-            onClose();
-          }}
-        >
-          {draft.dirty ? "Discard changes" : "Cancel"}
-        </Button>
+        <CancelButton busy={busy} />
       </div>
     </form>
   );

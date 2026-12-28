@@ -224,6 +224,8 @@ describe("LOCAL-03 sessions", () => {
       sidebarStartsOpen: true,
       bookSearch: true,
       imageSearch: "google",
+      quoteCovers: true,
+      noteCovers: true,
       lookupContact: null,
       worlds: BALANCED,
     });

@@ -46,7 +46,7 @@ export const turnOf = (app: App) => turns.get(app) ?? 0;
 
 export async function saveAnswers(app: App, change: Change) {
   const before = readAnswers(app);
-  const next = { ...before, ...change };
+  const next = { ...before, ...change, sorting: { ...before.sorting, ...change.sorting } };
   // Only this account may read it, where the system has such a rule.
   writeDurably(fileOf(app), JSON.stringify(next), 0o600);
   turns.set(app, turnOf(app) + 1);

@@ -16,6 +16,7 @@ import { PageHeader } from "@/features/help/client/page-header";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
 import { IconSwitch, type SwitchOption } from "@/ui/switch";
+import { onChanged } from "@/ui/changes";
 import { useKept } from "@/ui/use-kept";
 import {
   MAX_ASKED,
@@ -66,11 +67,7 @@ export function SearchPage() {
     }
     if (running.current === mine) setSearching(false);
   };
-  useEffect(() => {
-    // The box is the whole point of the page. Coming back to results keeps the reader at them.
-    if (!box.current?.value) box.current?.focus();
-    // Looking after mount is the point here, as it is in useResource.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+  const lookAgain = () => {
     if (asked) void look(asked);
     if (kept) {
       const passages = kept.passages.map(({ id, text, quote }) => ({ id, text, quote }));
@@ -88,9 +85,21 @@ export function SearchPage() {
         },
       );
     }
-    return () => running.current?.abort();
-    // Only on the way in.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  };
+  const again = useRef(lookAgain);
+  useEffect(() => {
+    again.current = lookAgain;
+  });
+  useEffect(() => {
+    // The box is the whole point of the page. Coming back to results keeps the reader at them.
+    if (!box.current?.value) box.current?.focus();
+    // Looking after mount is the point here, as it is in useResource. A window may change what was found.
+    again.current();
+    const stop = onChanged(() => again.current());
+    return () => {
+      stop();
+      running.current?.abort();
+    };
   }, []);
   const wanted = text.trim();
   const search = async (next: { style?: SearchStyle; place?: Place } = {}) => {

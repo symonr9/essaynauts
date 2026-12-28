@@ -1,11 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import type { z } from "zod";
 import type { Db } from "@/server/db/library";
 import { book, bookTag, essay, essayTag, note, noteTag, tag } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { type Tag, type Tagged, tagKey } from "../shared/library";
+import { type Tag, type Tagged, tagKey, type tagManyInput } from "../shared/library";
 
 const LINKS = {
   books: { links: bookTag, items: book, what: "work" },
@@ -37,6 +38,21 @@ export function tagsOf(app: App, kind: Tagged, id: string): Tag[] {
     .where(and(eq(links.itemId, id), eq(tag.ownerId, app.ownerId)))
     .orderBy(asc(tag.key))
     .all();
+}
+
+/** The tags of every item on one page of a list, read at once. */
+export function tagsOfAll(app: App, kind: Tagged, ids: string[]): Map<string, Tag[]> {
+  const { links } = LINKS[kind];
+  const found = new Map<string, Tag[]>();
+  const rows = app.db
+    .select({ itemId: links.itemId, id: tag.id, name: tag.name })
+    .from(links)
+    .innerJoin(tag, eq(links.tagId, tag.id))
+    .where(and(inArray(links.itemId, ids), eq(tag.ownerId, app.ownerId)))
+    .orderBy(asc(tag.key))
+    .all();
+  for (const { itemId, ...one } of rows) found.set(itemId, [...(found.get(itemId) ?? []), one]);
+  return found;
 }
 
 /** True when this item carries the tag. Use it inside a list's conditions. */
@@ -83,6 +99,44 @@ export async function removeTag(app: App, kind: Tagged, itemId: string, id: stri
       .run();
   });
   return tagsOf(app, kind, itemId);
+}
+
+/** Put one tag on many items, or take it off them. If one item is not the reader's, none change. */
+export async function tagMany(
+  app: App,
+  kind: Tagged,
+  { ids, name, off }: z.output<typeof tagManyInput>,
+): Promise<{ changed: number }> {
+  const { links } = LINKS[kind];
+  const changed = await app.write((tx) => {
+    const items = [...new Set(ids)];
+    for (const id of items) ownItem(app, tx, kind, id);
+    const key = tagKey(name);
+    const find = () =>
+      tx
+        .select({ id: tag.id })
+        .from(tag)
+        .where(and(eq(tag.ownerId, app.ownerId), eq(tag.key, key)))
+        .get()?.id;
+    if (off) {
+      const id = find();
+      return id
+        ? tx
+            .delete(links)
+            .where(and(eq(links.tagId, id), inArray(links.itemId, items)))
+            .run().changes
+        : 0;
+    }
+    const known = find();
+    const tagId = known ?? randomUUID();
+    if (!known) tx.insert(tag).values({ id: tagId, ownerId: app.ownerId, name, key }).run();
+    return tx
+      .insert(links)
+      .values(items.map((itemId) => ({ tagId, itemId })))
+      .onConflictDoNothing()
+      .run().changes;
+  });
+  return { changed };
 }
 
 const ownTag = (app: App, id: string) => and(eq(tag.id, id), eq(tag.ownerId, app.ownerId));

@@ -17,6 +17,7 @@ import {
   MAX_BOOK_TAGS,
   mediumOf,
   type Proposal,
+  sourceOfKey,
   type Target,
 } from "../shared/imports";
 
@@ -51,6 +52,31 @@ function isSameWork(
   return a.author && plain(a.author) === plain(b.author) ? true : null;
 }
 
+const bareWords = (words: string) => plain(words.replace(/[^\p{L}\p{N}]+/gu, " ")) || plain(words);
+/** How a title was shortened. Two books that differ only in the part left out are two books. */
+type Form = "whole" | "series" | "subtitle";
+const FITS: Record<Form, Form[]> = {
+  whole: ["whole", "series", "subtitle"],
+  series: ["whole", "subtitle"],
+  subtitle: ["whole", "series"],
+};
+const SERIES = /\s*\(([^()]*)\)\s*$/;
+const seriesOf = (title: string) => bareWords(SERIES.exec(title)?.[1] ?? "");
+/** "The Tide: A Memoir (Coast, #1)" is also known without its series, and without its subtitle. */
+function formsOf(title: string): [Form, string][] {
+  const noSeries = title.replace(SERIES, "");
+  const noSubtitle = noSeries.replace(/(:|\s[-–—]\s).*$/, "");
+  const forms: [Form, string][] = [["whole", bareWords(title)]];
+  if (noSeries.trim() && noSeries !== title) forms.push(["series", bareWords(noSeries)]);
+  if (noSubtitle.trim() && noSubtitle !== noSeries) forms.push(["subtitle", bareWords(noSubtitle)]);
+  return forms;
+}
+/** The first author's initial and last name, so "Ann B. Vale" and "A. Vale" agree. Empty without an author. */
+function shortAuthor(author: string): string {
+  const names = bareWords(author.split(/[,&;]/)[0]!).split(" ");
+  return names[0] ? `${[...names[0]][0]} ${names.at(-1)}` : "";
+}
+
 /** More than this many rows or matches for one title is a damaged file, and comparing them all would be slow. */
 const MAX_SAME_WORK = 20;
 
@@ -69,6 +95,8 @@ export class LibraryIndex {
   readonly linksOf = new Map<string, Link[]>();
   readonly tagsOf = new Map<string, Set<string>>();
   private readonly works = new Map<string, Book[]>();
+  /** Books by each form of their title and by their short author. Made when a row first needs it. */
+  private near: Map<string, Book[]> | null = null;
   private readonly isbns = new Map<string, Set<string>>();
   private readonly editionsOf = new Map<string, Set<string>>();
 
@@ -98,6 +126,7 @@ export class LibraryIndex {
     const same = this.works.get(key);
     if (same) same.push(row);
     else this.works.set(key, [row]);
+    if (this.near) this.addNear(this.near, row);
   }
 
   addEdition(bookId: string, isbn: string | null) {
@@ -124,6 +153,48 @@ export class LibraryIndex {
       if (found.length > MAX_SAME_WORK) break;
     }
     return found;
+  }
+
+  private addNear(near: Map<string, Book[]>, row: Book) {
+    if (row.medium !== "book") return;
+    const author = shortAuthor(row.author);
+    for (const [form, title] of formsOf(row.title)) {
+      // The last one finds the book for a row that names no author.
+      for (const by of [author, "*"]) {
+        const key = `${form}|${title}|${by}`;
+        const others = near.get(key);
+        if (!others) near.set(key, [row]);
+        else if (others.length < MAX_SAME_WORK) others.push(row);
+      }
+    }
+  }
+
+  /**
+   * Books that may be this one under a longer or shorter title, or another form of the author's name. A service lists
+   * each book once, so one that it already named is left out.
+   */
+  withNear(incoming: Incoming): Book[] {
+    if (!this.near) {
+      this.near = new Map();
+      for (const row of this.books.values()) this.addNear(this.near, row);
+    }
+    const author = shortAuthor(incoming.author);
+    const found = new Set<Book>();
+    for (const [form, title] of formsOf(incoming.title)) {
+      for (const other of FITS[form]) {
+        for (const by of author ? [author, ""] : ["*"]) {
+          for (const row of this.near.get(`${other}|${title}|${by}`) ?? []) found.add(row);
+        }
+      }
+    }
+    const service = sourceOfKey(incoming.sourceKey);
+    const series = seriesOf(incoming.title);
+    const isOtherPart = (row: Book) => series && ![series, ""].includes(seriesOf(row.title));
+    return [...found].filter(
+      (row) =>
+        !isOtherPart(row) &&
+        !(this.linksOf.get(row.id) ?? []).some((link) => sourceOfKey(link.sourceKey) === service),
+    );
   }
 
   /** True when the book has a known edition and it is not this one. */
@@ -174,11 +245,17 @@ export function compare(
   incoming: Incoming,
   current: Book,
   link: Link | undefined,
+  /** Everything that earlier files brought to this book. */
+  links: readonly Link[],
   careful: boolean,
 ): FieldChange[] {
   const applied = link ? readValues(link.applied) : {};
   const declined = link ? readValues(link.declined) : {};
   const changes: FieldChange[] = [];
+  // Once a file has offered a date, a rough one is what the reader made of it.
+  const hadDate = links.some((one) =>
+    [one.applied, one.declined].some((json) => readValues(json).finishedOn),
+  );
   // Values taken from a file without a date may be newer than this file.
   const unsure = careful || (link !== undefined && !link.exportedOn);
   const consider = (field: FieldName) => {
@@ -187,13 +264,15 @@ export function compare(
     if (value === null || value === "" || value === local || value === declined[field]) return;
     const last = applied[field];
     if (last === value) return;
-    const untouched = last === undefined ? isBlank(field, local) : last === local;
+    // The file knows the day of a date that the reader gave as a year or a month.
+    const isRough = field === "finishedOn" && !hadDate && String(value).startsWith(`${local}-`);
+    const untouched = last === undefined ? isBlank(field, local) || isRough : last === local;
     changes.push({ field, local, incoming: value, ask: unsure || !untouched });
   };
   // Without an earlier import there is no reason to prefer the file's spelling of a title or name.
   if (link) (["title", "author"] as const).forEach(consider);
-  // A film file often names no director, so a work can meet a second service without one.
-  else if (current.medium !== "book" && !current.author) consider("author");
+  // A missing name is filled in. A film file often has no director, so a second service can bring one.
+  else if (!current.author) consider("author");
   (["status", "rating", "finishedOn"] as const).forEach(consider);
   // Essaynauts counts finishes as well, so only a higher number in the file can add anything.
   const { readCount } = incoming;
@@ -234,8 +313,8 @@ export function proposeFor(
     };
   }
   const link = index.links.get(incoming.sourceKey);
-  const changes = compare(incoming, current, link, careful);
   const links = index.linksOf.get(current.id) ?? [];
+  const changes = compare(incoming, current, link, links, careful);
   const found = additions(incoming, current, links, index.tagsOf.get(current.id) ?? new Set());
   const brings = found.tags.length > 0 || found.firstYear !== null;
   // A file that may be old adds nothing by itself.
@@ -273,7 +352,9 @@ function propose(
   /** Earlier rows with this title. */
   titled: readonly ParsedRow[],
   /** Works that other rows of the file already have. */
-  claimed: ReadonlySet<string>,
+  claimed: Pick<ReadonlySet<string>, "has">,
+  /** Books that any row of the file names exactly. */
+  exact: ReadonlySet<string> = new Set(),
 ): Proposal {
   const { incoming } = row;
   if (!incoming) return { ...bare, kind: "invalid", reason: row.problem };
@@ -314,7 +395,11 @@ function propose(
   ) {
     return proposeFor(incoming, byWork[0]!, index, careful);
   }
-  const candidates = [...new Set([...byIsbn, ...byWork])].slice(0, MAX_SAME_WORK).map(inLibrary);
+  const near =
+    medium === "book" && !byIsbn.length && !byWork.length
+      ? index.withNear(incoming).filter((row) => !claimed.has(row.id) && !exact.has(row.id))
+      : [];
+  const candidates = [...new Set([...byIsbn, ...byWork, ...near])].slice(0, MAX_SAME_WORK).map(inLibrary);
   if (twin?.incoming) {
     candidates.push({
       in: "file",
@@ -326,9 +411,11 @@ function propose(
   if (!candidates.length) return { ...bare, kind: "new" };
   const reason = byIsbn.length
     ? "Its ISBN belongs to a book with a different title or author."
-    : medium === "book"
-      ? "This may be another edition of a book you already have."
-      : "It has the same title as another, and nothing here says whether they are the same.";
+    : near.length
+      ? "You have a book with nearly the same title and author."
+      : medium === "book"
+        ? "This may be another edition of a book you already have."
+        : "It has the same title as another, and nothing here says whether they are the same.";
   return { ...bare, kind: "choose", reason, candidates };
 }
 
@@ -339,9 +426,15 @@ export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: bool
   const titleOf = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
   const joined = new Map<string, number>();
   const claimed = new Set<string>();
+  const exact = new Set<string>();
+  for (const { incoming } of rows) {
+    if (!incoming || mediumOf(incoming) !== "book") continue;
+    const [only, ...others] = index.withWork(incoming);
+    if (only && !others.length && !index.hasOtherEdition(only.id, incoming)) exact.add(only.id);
+  }
   return rows.map((row) => {
     const alike = row.incoming && titled.get(titleOf(row.incoming));
-    let proposal = propose(row, index, careful, earlier, alike ? [...alike.values()] : [], claimed);
+    let proposal = propose(row, index, careful, earlier, alike ? [...alike.values()] : [], claimed, exact);
     if (proposal.bookId) claimed.add(proposal.bookId);
     if (row.incoming && proposal.bookId && !index.links.has(row.incoming.sourceKey)) {
       const count = (joined.get(proposal.bookId) ?? 0) + 1;
@@ -362,6 +455,53 @@ export function proposeAll(rows: ParsedRow[], index: LibraryIndex, careful: bool
   });
 }
 
+/** Rows that are still waiting, found by title and by the book they belong to. */
+export class Waiting {
+  private readonly titled = new Map<string, WaitingRow[]>();
+  private readonly holders = new Map<string, Set<number>>();
+  private readonly byLine = new Map<number, WaitingRow>();
+
+  /** In the order of the file. */
+  constructor(rows: WaitingRow[]) {
+    for (const row of rows) {
+      const key = Waiting.keyFor(row.incoming);
+      const alike = this.titled.get(key);
+      if (alike) alike.push(row);
+      else this.titled.set(key, [row]);
+      this.byLine.set(row.line, row);
+      this.hold(row.line, row.bookId);
+    }
+  }
+  private static keyFor(one: Incoming) {
+    return keyOf(mediumOf(one), one.title, one.author);
+  }
+  private hold(line: number, bookId: string | null) {
+    if (bookId) this.holders.set(bookId, (this.holders.get(bookId) ?? new Set<number>()).add(line));
+  }
+  /** The row now belongs to this book, or to none. */
+  move(line: number, bookId: string | null) {
+    const row = this.byLine.get(line);
+    if (!row) return;
+    if (row.bookId) this.holders.get(row.bookId)?.delete(line);
+    row.bookId = bookId;
+    this.hold(line, bookId);
+  }
+  twinOf(incoming: Incoming, line: number): WaitingRow | undefined {
+    return this.titled
+      .get(Waiting.keyFor(incoming))
+      ?.find((row) => row.line < line && mayBeTwin(incoming, row.incoming));
+  }
+  isHeldByOther(bookId: string, line: number): boolean {
+    const lines = this.holders.get(bookId);
+    return lines !== undefined && lines.size > (lines.has(line) ? 1 : 0);
+  }
+}
+interface WaitingRow {
+  line: number;
+  incoming: Incoming;
+  bookId: string | null;
+}
+
 /**
  * Decide again about one row, because the library changed after the preview. Earlier rows that are still waiting can be
  * joined, as in the preview.
@@ -371,15 +511,11 @@ export function proposeAgain(
   line: number,
   index: LibraryIndex,
   careful: boolean,
-  waiting: { line: number; incoming: Incoming; bookId: string | null }[],
+  waiting: Waiting,
 ): Proposal {
-  const keyFor = (one: Incoming) => keyOf(mediumOf(one), one.title, one.author);
-  const key = keyFor(incoming);
-  const twin = waiting.find(
-    (row) => row.line < line && keyFor(row.incoming) === key && mayBeTwin(incoming, row.incoming),
-  );
+  const twin = waiting.twinOf(incoming, line);
   const titled = twin ? [{ line: twin.line, incoming: twin.incoming, problem: null }] : [];
-  const claimed = new Set(waiting.flatMap((row) => (row.line !== line && row.bookId ? [row.bookId] : [])));
+  const claimed = { has: (id: string) => waiting.isHeldByOther(id, line) };
   return propose({ incoming, line, problem: null }, index, careful, new Map(), titled, claimed);
 }
 

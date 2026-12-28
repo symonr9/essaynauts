@@ -20,8 +20,8 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Home shows where you left off: the essay to continue, what your library holds, your newest worlds and Fauna, and what you started each week.",
-          "Choose New to add an essay, a library entry or a Note, or New prompt for a question to start from. New here? Try the guided example, or take the tour again.",
+          "Home shows where you left off: the essay to continue, what you are in the middle of, your newest Notes, what your library holds, your newest worlds and Fauna, and what you started each week.",
+          "Choose New to add an essay, a library entry or a Note, to get a question to start from, or to import notes. New here? Try the guided example, or take the tour again.",
         ],
       },
     ],
@@ -40,7 +40,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Results come in groups: words from your library, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
-          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then reads your passages in the background.",
+          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then goes through your library in the background, one short passage at a time.",
           "Summaries are optional. Choose Claude, Ollama Cloud or Ollama there, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
         ],
       },
@@ -51,18 +51,21 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Your library holds the books you read, the movies and TV shows you watch, the games you play and the articles you save. Add one by hand, where only the title is needed, or import a file from another service.",
+          "Your library holds the books you read, the movies and TV shows you watch, the games you play, the articles you save and the talks you hear. Add one by hand, where only the title is needed, or import a file from another service.",
           "Choose Add to library, then what you are adding, and search for it. Choose a result to fill in its details, then change anything before you add it. You can turn search off in Settings.",
-          "To add an article, paste its link and choose Get details. The title, writer and picture come from its page. Some sites do not share them, and then you can type them. Open article on its page takes you back to it.",
-          "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page.",
-          "Set how far you are as you go, and rate it in half stars. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
+          "To add an article or a talk, paste its link and choose Get details. The title, name and picture come from its page. Some sites do not share them, and then you can type them. A button on its page takes you back to it.",
+          "A talk is a podcast, sermon, lecture, interview or video. Add a podcast once, and name the episode in each Note.",
+          "To find a cover, choose Search the web. In the search, open a picture and choose Copy image. Come back and choose Paste cover. You can also upload a picture, or change the cover later under details on its page. Settings has the choice of search engine.",
+          "Choose Crop under a cover to pick the part that shows, and whether it stands tall or wide. A wide cover runs across the top of its card.",
+          "Set how far you are as you go, and rate it in half stars. For when you started or finished, a year is enough. Open anything in the library to see its world, its Notes and its essays, add editions or versions, or hide it.",
+          "The menu on a card also changes the status, rating and date finished. To tag several works, choose Select works. If something is here twice, open the one to keep and choose Merge with another entry from its menu.",
         ],
         example:
           "Add a book about a lighthouse and say what it is about. Its world takes shape around a harbor. Mark it Reading and the first plant appears.",
       },
       {
         body: [
-          "Each book, movie, show, game or article is a world, and its landmark comes from what it is about. An article gets its world when you start or finish it. Starting and finishing each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
+          "Each book, movie, show, game, article or talk is a world, and its landmark comes from what it is about. An article gets its world when you start or finish it. Starting and finishing each grow something new and bring a Flora. Writing about it brings Fauna to live there.",
           "Choose World on its page to look around. You can add one thing that stayed with you, and it appears in the distance.",
           "To try other looks, choose Change this world. Randomize draws from what it is about again, and Surprise me does not. Nothing changes until you keep one.",
         ],
@@ -82,8 +85,9 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects.",
+          "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects. Press Alt+N outside a text field to start one, and Ctrl+Enter to save it.",
           "A Quote keeps the exact words from the source and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
+          "A Note opens in a window over the list, with everything you can do to it along the bottom. Close the window or go back, and the list is where you left it.",
         ],
         example:
           "Save a Quote with page 17, then write why it matters in Your thoughts about it. Later, cite it in an essay and the essay keeps those exact words.",
@@ -92,6 +96,7 @@ export const HELP_TOPICS = {
         body: [
           "To save a Quote, choose New Note and then Quote. Type or paste the exact words, choose where it is from and add the place, such as a page.",
           "Write your own thoughts below it. To use only part of a long Quote, open it and highlight those words. The highlight can be cited by itself.",
+          "Typing several Quotes from one book? Save and add another keeps the book and chapter for the next one. To tag or remove several Notes at once, choose Select Notes. Anything you move to Trash comes back with Undo.",
         ],
       },
       {
@@ -106,6 +111,37 @@ export const HELP_TOPICS = {
           "All reflections shows what you thought and when. Months later, add a new reflection and compare the two.",
         ],
         example: "Make a subject called “trust” and link a Quote, an Anecdote and two essays to it.",
+      },
+      {
+        body: [
+          "To bring in notes from another app, choose Import notes and paste them. The question mark on that page explains each step.",
+        ],
+      },
+    ],
+  },
+  noteImport: {
+    title: "Import notes",
+    pages: [
+      {
+        body: [
+          "Paste notes from another app and turn them into Quotes and Thoughts. First choose the book they are from or add a new one, if there is one. Then paste a note or a whole page and choose Sort my notes.",
+          "Check what your notes became. You can edit, divide or leave out any of them, or change many at once. Select one, then hold Shift and click the box of another to select everything between. Tick a new work if you have finished it. Then add your notes. You can undo the import right after.",
+          "You can stop at any time. Choose Put in or Leave out as you go, and use Show to see only the Notes you have not reviewed. Add what you put in, and the others wait under Review in progress on this page.",
+          "A page can hold notes from many books and talks. Leave an empty line before each and begin it with its name. You can then check the list of sources, sort them a few at a time and go on another day.",
+          "On an iPhone, open the note at icloud.com or on your phone and copy its text. In Google Docs, select the page and copy it. Bullets and headings are kept.",
+        ],
+      },
+      {
+        body: [
+          "You do not need a model. Without one, leave an empty line between notes. Start a line with > for a Quote and with # for a chapter. Each bullet is a Note and keeps the bullets below it. Most other text becomes a Thought.",
+        ],
+        example: "> A lamp is a small promise.",
+      },
+      {
+        body: [
+          "A model is optional and usually sorts better. You do not need the marks then. It also finds works and speakers, and suggests tags and repairs of scanning mistakes. Your words stay as you pasted them unless you accept a repair.",
+          "Choose a model under Search and summaries in Settings. Then use Importing notes in Settings to say how you write and what it may suggest.",
+        ],
       },
     ],
   },
@@ -209,12 +245,12 @@ export const HELP_TOPICS = {
       {
         body: [
           "The Field Journal keeps every Flora and Fauna you have found, with when you found it.",
-          "Search by name, title or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same.",
+          "Search by name, title or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same. The arrows lead to the entry before and after.",
         ],
       },
       {
         body: [
-          "To find an artifact, save a reflection on a book, movie, show, game or article that uses a Quote from it. Each has one.",
+          "To find an artifact, save a reflection on a book, movie, show, game, article or talk that uses a Quote from it. Each has one.",
           "To see a celestial event, complete an essay about two or more works. Each essay finds at most one, and each pair of works gives one. Artifacts and events stay when you delete the writing they came from.",
         ],
       },
@@ -226,6 +262,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
+          "Quotes and other Notes show the cover of their work when it has one. Turn either off under Appearance, or with Show covers on the Notes page.",
           "Download your writing as a ZIP of Markdown files to read or use elsewhere. Essaynauts cannot read it back in.",
         ],
       },

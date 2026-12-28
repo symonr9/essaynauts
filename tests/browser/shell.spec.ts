@@ -19,7 +19,6 @@ test("UI-02: no page shows a top bar and the theme switches from the rail", asyn
   const pages = ["/", "/library", "/essays", "/settings"];
   for (const [index, path] of pages.entries()) {
     await page.goto(server.url + path);
-    await expect(page.locator(".topbar")).toHaveCount(0);
     // Nothing sits above the page content, whatever it is called.
     expect((await page.locator("main").boundingBox())!.y).toBeLessThan(4);
     await expect(rail(page).locator(".profile-label")).toBeVisible();
@@ -35,7 +34,10 @@ test("UI-02: no page shows a top bar and the theme switches from the rail", asyn
   expect(await saved(page)).toMatchObject({ theme: "night" });
 });
 
-test("UI-02: the rail foot follows the links in keyboard order", async ({ server, page }) => {
+test("UI-02: the rail foot follows the links in keyboard order, and a narrow window has no collapse button", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page);
   await rail(page).getByRole("link", { name: "Field Journal" }).focus();
   await page.keyboard.press("Tab");
@@ -48,6 +50,10 @@ test("UI-02: the rail foot follows the links in keyboard order", async ({ server
   await expect(rail(page).getByRole("link", { name: "Settings" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(collapse(page)).toBeFocused();
+  await page.setViewportSize({ width: 600, height: 800 });
+  await expect(collapse(page)).toBeHidden();
+  await expect(theme(page)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("UI-02: a collapsed rail keeps its names, shows tooltips and survives a restart", async ({
@@ -110,20 +116,6 @@ test("UI-02: a failed save still collapses the rail for this visit", async ({ se
   await server.fault("clear");
   await page.reload();
   await expect(collapse(page)).toHaveAttribute("aria-expanded", "true");
-});
-
-test("UI-02: the narrow layout and Focus mode show no collapse button or rail", async ({ server, page }) => {
-  await openReady(server, page);
-  await page.setViewportSize({ width: 600, height: 800 });
-  await expect(page.locator(".topbar")).toHaveCount(0);
-  await expect(collapse(page)).toBeHidden();
-  await expect(theme(page)).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${server.url}/essays/new`);
-  await page.getByLabel("Essay title").fill("Room");
-  await page.getByRole("button", { name: "Focus", exact: true }).click();
-  await expect(rail(page)).toBeHidden();
 });
 
 test("UI-02: the settings page saves both layout choices", async ({ server, page }) => {

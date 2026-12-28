@@ -4,15 +4,17 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { displayTitle } from "@/features/essays/shared/essays";
+import { shownDay } from "@/features/library/shared/dates";
 import type { DiscoveryPage } from "@/features/library/shared/library";
 import { Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { Icon, type IconName } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
-import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
-import { useKept } from "@/ui/use-kept";
+import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
+import { leaveFor, useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
 import {
@@ -32,8 +34,8 @@ import {
 } from "../shared/worlds";
 import { type Wonder, WONDER_LABEL, type WonderPage } from "../shared/wonders";
 import { Portrait, Unshaped, WonderArt } from "./art";
-import { useOpensDiscovery } from "./discovery-open";
 import { Settling } from "./settling";
+import { JOURNAL_ORDER } from "./specimen-page";
 
 interface Filters {
   q: string;
@@ -61,7 +63,7 @@ const SORTS: SortOption<JournalSort>[] = withIcons(JOURNAL_SORTS, {
   found: "clock",
   name: "a-z",
   book: "book",
-}).map((option) => ({ ...option, first: option.value === "found" ? "desc" : "asc" }));
+}).map((option) => ({ ...option, by: option.value === "found" ? "date" : "name" }));
 const VIEWS = withIcons(JOURNAL_VIEWS, { journal: "journal-book", grid: "grid", list: "rows" });
 
 /** The moment a day begins on this device, some days later. */
@@ -108,12 +110,7 @@ export function JournalPageView() {
         title="Field Journal"
         icon={iconFor("/journal")}
         help="journal"
-        actions={
-          <Link className="button" href="/library">
-            <Icon name="library" />
-            Open your library
-          </Link>
-        }
+        actions={<IconLink icon="library" label="Open your library" href="/library" />}
         lead="Everything you have found, with your own observations of plants and creatures."
         tools={
           <FilterBar
@@ -137,7 +134,7 @@ export function JournalPageView() {
                   options={KINDS}
                   onChange={(kind) => show({ kind })}
                 />
-                <SortSwitch
+                <SortMenu
                   value={shown.sort}
                   dir={shown.dir}
                   options={SORTS}
@@ -193,14 +190,19 @@ export function JournalPageView() {
           <WorldTabs homes={homes} book={shown.book} onChoose={(book) => show({ book })} />
           <div className="journal-desk">
             {shown.kind !== "wonders" && (
-              <Paged<JournalPage> path={`/journal?${query}`} what="discoveries">
+              <Paged<JournalPage> main path={`/journal?${query}`} what="discoveries" one="discovery">
                 {(page) => (
                   <Spread page={page} kind={shown.kind} view={view} filtered={narrowed} ribbon={<Ribbon />} />
                 )}
               </Paged>
             )}
             {(shown.kind === "wonders" || shown.kind === "both") && (
-              <Paged<WonderPage> path={`/wonders?${query}`} what="artifacts and events">
+              <Paged<WonderPage>
+                main
+                path={`/wonders?${query}`}
+                what="artifacts and events"
+                one="artifact or event"
+              >
                 {(page) => <Wonders page={page} view={view} filtered={filtered} />}
               </Paged>
             )}
@@ -320,12 +322,19 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
   );
   return (
     <div className="journal-book" data-pages={sections.length}>
+      <Order ids={sections.flatMap(({ entries }) => entries.map(({ id }) => id))} />
       {ribbon}
       {sections.map((section) => (
         <Section key={section.title} {...section} view={view} />
       ))}
     </div>
   );
+}
+
+/** Left for the window of one discovery, which steps through them in this order. */
+function Order({ ids }: { ids: string[] }) {
+  useEffect(() => leaveFor(JOURNAL_ORDER, ids));
+  return null;
 }
 
 interface SectionProps {
@@ -359,8 +368,6 @@ function Section({ title, entries, waiting, empty, view }: SectionProps & { view
   );
 }
 
-const foundOn = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "medium" });
-
 /** A pressed specimen: its portrait, its name, what the reader noticed and where it lives. */
 function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
   const { observation, nickname, name, tier, kind, foundAt } = entry;
@@ -382,7 +389,7 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
           {excerpt || "No observation yet"}
         </p>
         <p className="small quiet">
-          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {foundOn(foundAt)}
+          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {shownDay(foundAt)}
         </p>
       </div>
     </li>
@@ -427,7 +434,7 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
         <p className="journal-name serif">{name}</p>
         <p>{recipe?.about ?? "Its picture cannot be shown."}</p>
         <p className="small quiet">
-          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {foundOn(foundAt)}
+          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {shownDay(foundAt)}
           {essay && (
             <>
               {" · "}
@@ -474,7 +481,6 @@ export function SpecimenList({ specimens }: { specimens: Specimen[] }) {
 }
 
 function ResidentEntry({ specimen }: { specimen: Specimen }) {
-  const opens = useOpensDiscovery(specimen.id);
   return (
     <li className="card resident-entry">
       <span className="sky journal-frame">
@@ -482,9 +488,7 @@ function ResidentEntry({ specimen }: { specimen: Specimen }) {
       </span>
       <div className="journal-text">
         <p className="journal-name serif">
-          <Link href={`/journal/${specimen.id}`} onClick={opens}>
-            {shownName(specimen)}
-          </Link>
+          <Link href={`/journal/${specimen.id}`}>{shownName(specimen)}</Link>
         </p>
         {specimen.nickname && <p className="small quiet">{specimen.name}</p>}
         <p className="small quiet">

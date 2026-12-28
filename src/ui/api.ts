@@ -1,3 +1,5 @@
+import { beginWrite } from "./changes";
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -64,12 +66,28 @@ async function confirmServer(signal?: AbortSignal): Promise<void> {
   );
 }
 
+/** Sent as a POST, but they change nothing a page shows. Whoever needs new designs reads again after settleAll. */
+const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle)$|\/presence$/;
+
 async function request(
   method: string,
   path: string,
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
+  if (method === "GET" || ONLY_ASKS.test(path)) return send(method, path, body, signal);
+  const end = beginWrite();
+  let isDone = false;
+  try {
+    const response = await send(method, path, body, signal);
+    isDone = true;
+    return response;
+  } finally {
+    end(isDone);
+  }
+}
+
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const raw = body instanceof Blob;
   const key = sessionKey();
   await confirmServer(signal);

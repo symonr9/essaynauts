@@ -18,6 +18,7 @@ A reader should be able to add a movie, TV show or video game the way they add a
 | Where do details and covers come from? | [Search and covers](search-and-covers.md) |
 | How do Letterboxd and IMDb files come in? | [Imports](imports.md) |
 | How do articles work? | [0069. Articles](../decisions/0069-articles.md) |
+| How do talks work? | [0072. Talks](../decisions/0072-talks.md) |
 | What was built, and what is left? | [Build plan](build-plan.md) |
 | Which cases must pass? | [Other media cases](../test-suites/02-library-and-imports.md#other-media) |
 

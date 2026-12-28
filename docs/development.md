@@ -49,6 +49,11 @@ The first build downloads the pinned WebView2 SDK and checks it. Later builds wo
 
 The test installer has its own identity and leaves the installed application alone. To upgrade a real installation, run a newer installer. To stop Essaynauts, choose **Quit Essaynauts** from the tray. See [how the package works](decisions/0050-windows-package.md).
 
+## Publish a release
+
+1. Set the version in `package.json` and `package-lock.json`, and describe it in `docs/releases/<version>.md`. Merge both through a pull request, so the full checks run.
+2. Run the [Release workflow](https://github.com/symonr9/essaynauts/actions/workflows/release.yml) from `main`. It builds the installer, installs and removes it, then publishes it as a prerelease.
+
 ## Switch between installed and development builds
 
 Editing the checkout does not change the installed build. Rebuild and reinstall to test a packaged change.
@@ -95,7 +100,7 @@ python -B -m unittest discover -s .githooks -p 'test_*.py'
 python -B -m unittest discover -s .agents/hooks -p 'test_*.py'
 ```
 
-The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks and `npm run verify` on pushes and pull requests. A second job builds and checks the Windows test installer.
+The first command checks tracked paths, Markdown formatting, local file and heading links, and the mapping between test cases, automation plans and Phase 1 stage exits. It reads working copies of tracked files. Stage new public documents before checking links. The second command tests the pre-commit guard in temporary repositories. The third tests the [assistant hooks](#assistant-hooks). All use the Python standard library. The [CI workflow](../.github/workflows/checks.yml) runs these checks, `npm run verify`, Firefox, WebKit and the Windows installer [once, before a pull request merges](decisions/0031-main-protection.md#when-the-checks-run).
 
 Before committing, [enable and verify the guard](git-safety.md). Review the staged filenames with `git diff --cached --name-only` and inspect the changes locally. Keep private notes, design drafts, and real environment files out of Git.
 

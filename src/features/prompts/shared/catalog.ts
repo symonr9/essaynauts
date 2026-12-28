@@ -365,6 +365,7 @@ const VERBS: Record<Medium, { do: string; did: string }> = {
   show: { do: "watch", did: "watched" },
   game: { do: "play", did: "played" },
   article: { do: "read", did: "read" },
+  talk: { do: "listen to", did: "listened to" },
 };
 
 /** The prompt in words that fit what it stands beside. Beside books it reads as it was written. */

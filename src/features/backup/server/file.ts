@@ -194,6 +194,8 @@ function checkValues(db: Database.Database, table: string): boolean {
   const wrong = columns.flatMap(({ name, type }) => {
     const kind = type.toLowerCase();
     if (kind === "text") return [`typeof("${name}") NOT IN ('text', 'null')`];
+    // Half stars are kept as real numbers in an integer column.
+    if (name === "rating") return [`typeof("${name}") NOT IN ('integer', 'real', 'null')`];
     if (kind === "integer") return [`typeof("${name}") NOT IN ('integer', 'null')`];
     return [];
   });

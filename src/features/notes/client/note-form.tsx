@@ -1,16 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
-import { type Book, cleanTag, describeEdition } from "@/features/library/shared/library";
+import { ReadingDate } from "@/features/library/client/reading-date";
+import { type Book, type BookPage, describeEdition } from "@/features/library/shared/library";
+import { TagChips, withTags } from "@/features/library/client/tags";
 import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import { Button, ChoiceGroup, Confirm, Field, Message } from "@/ui/controls";
+import { Button, CardChoice, DiscardButton, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
+import { Icon } from "@/ui/icon";
+import { useWindow } from "@/ui/in-window";
+import { InWindowPart } from "@/ui/page-top";
+import { isMac } from "@/ui/keys";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
 import { KINDS, type Note, type NoteKind } from "../shared/notes";
+import { iconOfKind } from "./note-card";
 
 export interface NoteValues {
   kind: NoteKind;
@@ -24,7 +32,9 @@ export interface NoteValues {
   url: string;
   happenedOn: string;
   books: PickedBook[];
-  tags: string;
+  tags: string[];
+  /** A tag typed and not yet added. It is saved with the rest. */
+  tag: string;
 }
 
 export const EMPTY_NOTE: NoteValues = {
@@ -39,22 +49,27 @@ export const EMPTY_NOTE: NoteValues = {
   url: "",
   happenedOn: "",
   books: [],
-  tags: "",
+  tags: [],
+  tag: "",
 };
+
+/** What the picker gives for a work, so choosing the same one again changes nothing. */
+const pickedFrom = ({ id, title, author, medium }: PickedBook): PickedBook => ({ id, title, author, medium });
 
 export const noteValues = (note: Note): NoteValues => ({
   kind: note.kind,
   text: note.text,
   commentary: note.commentary,
-  source: note.source,
+  source: note.source && pickedFrom(note.source),
   editionId: note.edition?.id ?? "",
   chapter: note.chapter,
   page: note.page,
   attribution: note.attribution,
   url: note.url ?? "",
   happenedOn: note.happenedOn ?? "",
-  books: note.books,
-  tags: "",
+  books: note.books.map(pickedFrom),
+  tags: [],
+  tag: "",
 });
 
 /** Send only what the chosen kind uses, so hidden fields cannot add anything. */
@@ -91,32 +106,51 @@ interface NoteFormProps {
   initial: NoteValues;
   note?: Note;
   onSaved: (note: Note) => void;
+  /** A save begins, so what was said about the last one is over. */
+  onSaving?: () => void;
+  /** Stay here for another Note, with where this one came from filled in. */
+  onAnother?: (note: Note, kept: Partial<NoteValues>) => void;
   onCancel?: () => void;
   onReload?: () => Promise<void>;
 }
 
-export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload }: NoteFormProps) {
+export function NoteForm({
+  draftKey,
+  initial,
+  note,
+  onSaved,
+  onSaving,
+  onAnother,
+  onCancel,
+  onReload,
+}: NoteFormProps) {
   const create = useCreate(draftKey);
+  const around = useWindow();
   const draft = useDraft<NoteValues>(draftKey, initial);
   const { value } = draft;
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
+  useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
+  // A window for a new Note is opened to write in.
+  const isToWrite = around !== null && !note;
+  useEffect(() => {
+    if (isToWrite) rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
+  }, [isToWrite]);
+  const dateHint = useId();
   const [picking, setPicking] = useState<"source" | "books" | null>(null);
-  const [discarding, setDiscarding] = useState(false);
   // Nothing typed during a save can be lost, because the form takes no changes until it ends.
   const set: typeof draft.set = (change) => !busy && draft.set(change);
   const own = value.kind === "thought" || value.kind === "anecdote";
   const leavesOut =
     (own && value.commentary.trim() && "Your thoughts about it") ||
     (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the Quote is from");
-  const discard = () => {
-    draft.clear();
-    onCancel?.();
-  };
-  const save = async () => {
+  const save = async (isAnother: boolean) => {
     setBusy(true);
     setError(null);
+    onSaving?.();
     try {
       const body = requestOf(value);
       const saved = note
@@ -124,10 +158,15 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
         : await create<Note>("/notes", {
             ...body,
             kind: value.kind,
-            tags: value.tags.split(",").map(cleanTag).filter(Boolean),
+            tags: withTags(value.tags, value.tag),
           });
       draft.clear();
-      onSaved(saved);
+      if (!isAnother || !onAnother) return onSaved(saved);
+      const { kind, source, editionId, chapter, attribution, books } = value;
+      onAnother(saved, { kind, source, editionId, chapter, attribution, books });
+      setStale(false);
+      setBusy(false);
+      form.current?.querySelector<HTMLElement>(kind === "link" ? "input[type=url]" : "textarea")?.focus();
     } catch (reason) {
       setStale(reason instanceof ApiError && reason.code === "stale_revision");
       setError(messageOf(reason));
@@ -137,11 +176,23 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
   return (
     <>
       <form
-        className="panel stack"
+        ref={form}
+        id={formId}
+        className={around ? "stack" : "panel stack"}
         aria-label={note ? "Edit Note" : "New Note"}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing)
+            return;
+          // A question on top of the form has its own answers.
+          const inner = (event.target as HTMLElement).closest("dialog");
+          if (inner !== event.currentTarget.closest("dialog")) return;
+          event.preventDefault();
+          if (!event.repeat) event.currentTarget.requestSubmit();
+        }}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!busy) void save();
+          const { submitter } = event.nativeEvent as SubmitEvent;
+          if (!busy) void save(submitter?.getAttribute("value") === "another");
         }}
       >
         {draft.restored && (
@@ -153,11 +204,11 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
           </Message>
         )}
         {!note && (
-          <ChoiceGroup
+          <CardChoice
             legend="Kind of Note"
             name="kind"
             value={value.kind}
-            options={[...KINDS]}
+            options={KINDS.map((kind) => ({ ...kind, icon: iconOfKind(kind.value) }))}
             onChange={(kind) => set({ kind })}
           />
         )}
@@ -200,18 +251,21 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
             />
           )}
         </Field>
-        {value.kind === "quote" && <Source draft={{ ...draft, set }} onPick={() => setPicking("source")} />}
+        {value.kind === "quote" && (
+          <Source draft={{ ...draft, set }} isNew={!note} onPick={() => setPicking("source")} />
+        )}
         {value.kind === "anecdote" && (
-          <Field label="When it happened" hint="Leave this empty if you are not sure.">
-            {(control) => (
-              <input
-                {...control}
-                type="date"
-                value={value.happenedOn}
-                onChange={(event) => set({ happenedOn: event.target.value })}
-              />
-            )}
-          </Field>
+          <div className="stack-tight">
+            <ReadingDate
+              legend="When it happened"
+              aria-describedby={dateHint}
+              value={value.happenedOn}
+              onChange={(happenedOn) => set({ happenedOn })}
+            />
+            <p id={dateHint} className="small quiet">
+              Optional, and a year alone is enough.
+            </p>
+          </div>
         )}
         {value.kind === "link" && (
           <Field label="Author or site">
@@ -250,62 +304,74 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
               ))}
             </ul>
           )}
-          <div>
+          <div className="row">
             <Button icon="library" onClick={() => setPicking("books")}>
               {value.books.length ? "Change links" : "Link from your library"}
             </Button>
+            {!note && value.kind !== "quote" && !value.books.length && (
+              <NowReading onPick={(book) => set({ books: [book] })} />
+            )}
           </div>
         </section>
         {!note && (
-          <Field label="Tags" hint="Separate tags with commas.">
-            {(control) => (
-              <input
-                {...control}
-                maxLength={600}
-                autoComplete="off"
-                value={value.tags}
-                onChange={(event) => set({ tags: event.target.value })}
-              />
-            )}
-          </Field>
+          <TagChips
+            tags={value.tags}
+            text={value.tag}
+            onText={(tag) => set({ tag })}
+            onChange={(tags, tag = value.tag) => set({ tags, tag })}
+          />
         )}
-        {error && (
-          <Message tone="bad">
-            <p>{error} What you typed is still here.</p>
-            {stale && onReload && (
-              <div>
-                <Button onClick={() => void onReload().then(() => setError(null))}>
-                  Load the newer version
-                </Button>
-              </div>
-            )}
-          </Message>
-        )}
-        <div className="row">
-          <Button type="submit" kind="primary" busy={busy}>
-            Save
-          </Button>
-          {(onCancel || draft.dirty) && (
-            <Button onClick={() => (draft.dirty ? setDiscarding(true) : discard())}>
-              {onCancel ? "Cancel" : "Clear"}
-            </Button>
+        <InWindowPart slot="say">
+          {error && (
+            <Message tone="bad">
+              <p>{error} What you typed is still here.</p>
+              {stale && onReload && (
+                <div>
+                  <Button onClick={() => void onReload().then(() => setError(null))}>
+                    Load the newer version
+                  </Button>
+                </div>
+              )}
+            </Message>
           )}
-          <span className="small quiet" role="status">
-            {draft.dirty ? "Not saved yet" : ""}
-          </span>
-        </div>
+        </InWindowPart>
+        <InWindowPart slot="foot">
+          <div className="row">
+            <Button
+              type="submit"
+              form={formId}
+              kind="primary"
+              busy={busy}
+              data-tip={isMac() ? "⌘ Enter" : "Ctrl+Enter"}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+            >
+              Save
+            </Button>
+            {onAnother && (
+              <Button type="submit" form={formId} value="another" busy={busy}>
+                Save and add another
+              </Button>
+            )}
+            <DiscardButton
+              dirty={draft.dirty}
+              label={onCancel ? "Cancel" : "Clear"}
+              idle={onCancel && "Cancel"}
+              busy={busy}
+              onDiscard={() => {
+                draft.clear();
+                onCancel?.();
+                rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
+              }}
+            >
+              {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be
+              undone.
+            </DiscardButton>
+            <span className="small quiet" role="status">
+              {draft.dirty ? "Not saved yet" : ""}
+            </span>
+          </div>
+        </InWindowPart>
       </form>
-      <Confirm
-        title="Discard what you typed?"
-        open={discarding}
-        action="Discard"
-        onClose={() => setDiscarding(false)}
-        onConfirm={discard}
-      >
-        <p>
-          {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be undone.
-        </p>
-      </Confirm>
       <BookPicker
         title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}
         open={picking !== null}
@@ -324,7 +390,41 @@ export function NoteForm({ draftKey, initial, note, onSaved, onCancel, onReload 
   );
 }
 
-function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => void }) {
+/** The few works in progress, because a new Note is most often about one of them. */
+const FEW = 4;
+
+function NowReading({ onPick }: { onPick: (book: PickedBook) => void }) {
+  const { data } = useResource<BookPage>("/books?status=reading&sort=recent&dir=desc");
+  const books = data?.books.slice(0, FEW) ?? [];
+  if (!books.length) return null;
+  return (
+    <div className="row" role="group" aria-label="In progress now">
+      {books.map(({ id, title, author, medium }) => (
+        <Button
+          key={id}
+          className="button-pick"
+          onClick={(event) => {
+            const row = event.currentTarget.closest("fieldset, section");
+            onPick({ id, title, author, medium });
+            // This button goes with the choice, and the one that changes it comes in its place.
+            rescueFocus(() => row?.querySelector("button"));
+          }}
+        >
+          <Icon name={medium} />
+          <span>{title}</span>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface SourceProps {
+  draft: Draft<NoteValues>;
+  isNew: boolean;
+  onPick: () => void;
+}
+
+function Source({ draft, isNew, onPick }: SourceProps) {
   const { value, set } = draft;
   const book = useResource<Book>(value.source ? `/books/${value.source.id}` : null);
   const words = wordsFor(value.source?.medium ?? "book");
@@ -363,9 +463,12 @@ function Source({ draft, onPick }: { draft: Draft<NoteValues>; onPick: () => voi
             </Button>
           </>
         ) : (
-          <Button icon="library" onClick={onPick}>
-            Choose from your library
-          </Button>
+          <>
+            <Button icon="library" onClick={onPick}>
+              Choose from your library
+            </Button>
+            {isNew && <NowReading onPick={(source) => set({ source, editionId: "" })} />}
+          </>
         )}
       </div>
       <div className="grid">

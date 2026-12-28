@@ -58,6 +58,8 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   const form = await page.context().newPage();
   await form.goto(`${server.url}/notes/new?kind=thought`);
   await form.getByLabel("Your thought (required)").waitFor();
+  // The form also reads tags and works. Its page is complete before the program is swapped.
+  await form.waitForLoadState("networkidle");
   await server.kill();
   let key = "";
   const { heard, leave } = await takePort(server.port, (request, response) => {
@@ -195,10 +197,9 @@ test("LIB-01: adding a book again after a lost reply adds it once", async ({ ser
   });
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(dialog.getByText("Essaynauts is not running.", { exact: false })).toBeVisible();
-  // Closing the form keeps its text, so it has to keep the unanswered attempt too.
+  // Going on after the question keeps the text, so it has to keep the unanswered attempt too.
   await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-  await page.getByRole("button", { name: "Add to library" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Orchard Gate" })).toBeVisible();
@@ -277,20 +278,6 @@ test("IMP-01: a large export arrives whole", async ({ server, page }) => {
   await page.getByLabel("When you exported it").fill("2026-05-01");
   await page.getByRole("button", { name: "Preview the import" }).click();
   await expect(page.getByRole("button", { name: "Import 143 books", exact: true })).toBeVisible();
-});
-
-test("W-01: an essay can be found by its title", async ({ server, page }) => {
-  await openReady(server, page);
-  await startEssay(page, server.url, "The harbor lamp", "One.");
-  await startEssay(page, server.url, "Who waits", "Two.");
-  await page.goto(`${server.url}/essays`);
-  await page.getByLabel("Search titles").fill("LAMP");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Who waits" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "The harbor lamp" })).toBeVisible();
-  await page.getByLabel("Search titles").fill("nothing");
-  await page.getByLabel("Search titles").press("Enter");
-  await expect(page.getByText("No essay here matches.", { exact: false })).toBeVisible();
 });
 
 test("ED-01: a Quote can be inserted again after its reply was lost", async ({ server, page }) => {

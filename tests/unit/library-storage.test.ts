@@ -52,7 +52,22 @@ const SHIPPED: Record<string, string> = {
   "0014_reflection_anecdote.sql": "00b79a2035b22ae4",
   "0015_other_media.sql": "246b4036867d3699",
   "0016_articles.sql": "e2162edab7d04830",
+  "0017_note_sources.sql": "c366388861ee8427",
+  "0018_saved_reviews.sql": "9885163309e66ca8",
+  "0019_cover_crop.sql": "42052e44b08583bd",
+  "0020_note_covers.sql": "33ba98249f1c70ef",
 };
+
+/** Open a library as an earlier release left it, with only the first upgrades applied. */
+function openAtRelease(location: ReturnType<typeof place>, upgrades: number) {
+  const early = temporaryRoot();
+  fs.cpSync("drizzle", early, { recursive: true });
+  const journal = path.join(early, "meta", "_journal.json");
+  const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
+  kept.entries = kept.entries.slice(0, upgrades);
+  fs.writeFileSync(journal, JSON.stringify(kept));
+  return openLibrary(location, early);
+}
 
 describe("LOCAL-02 migrations", () => {
   it("creates an empty library once and keeps its owner and schema", () => {
@@ -73,13 +88,7 @@ describe("LOCAL-02 migrations", () => {
 
   it("carries books and Notes from the writing release into the library release", () => {
     const location = place(temporaryRoot());
-    const early = temporaryRoot();
-    fs.cpSync("drizzle", early, { recursive: true });
-    const journal = path.join(early, "meta", "_journal.json");
-    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
-    kept.entries = kept.entries.slice(0, 2);
-    fs.writeFileSync(journal, JSON.stringify(kept));
-    const before = openLibrary(location, early);
+    const before = openAtRelease(location, 2);
     const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
     before.sqlite
       .prepare(
@@ -107,13 +116,7 @@ describe("LOCAL-02 migrations", () => {
 
   it("keeps saved settings and essays when the layout release adds its columns and indexes", () => {
     const location = place(temporaryRoot());
-    const early = temporaryRoot();
-    fs.cpSync("drizzle", early, { recursive: true });
-    const journal = path.join(early, "meta", "_journal.json");
-    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
-    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 7);
-    fs.writeFileSync(journal, JSON.stringify(kept));
-    const before = openLibrary(location, early);
+    const before = openAtRelease(location, 7);
     const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
     before.sqlite
       .prepare(
@@ -146,13 +149,7 @@ describe("LOCAL-02 migrations", () => {
 
   it("keeps settings and books when book search adds its columns", () => {
     const location = place(temporaryRoot());
-    const early = temporaryRoot();
-    fs.cpSync("drizzle", early, { recursive: true });
-    const journal = path.join(early, "meta", "_journal.json");
-    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
-    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 8);
-    fs.writeFileSync(journal, JSON.stringify(kept));
-    const before = openLibrary(location, early);
+    const before = openAtRelease(location, 8);
     const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
     before.sqlite
       .prepare(
@@ -185,13 +182,7 @@ describe("LOCAL-02 migrations", () => {
 
   it("MED-02 makes every work a book when other media arrive, and changes nothing else", () => {
     const location = place(temporaryRoot());
-    const early = temporaryRoot();
-    fs.cpSync("drizzle", early, { recursive: true });
-    const journal = path.join(early, "meta", "_journal.json");
-    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
-    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 15);
-    fs.writeFileSync(journal, JSON.stringify(kept));
-    const before = openLibrary(location, early);
+    const before = openAtRelease(location, 15);
     const at = "2026-01-01T00:00:00.000Z";
     before.sqlite
       .prepare(
@@ -207,6 +198,7 @@ describe("LOCAL-02 migrations", () => {
       medium: "book",
       facts: null,
       cover_source: null,
+      cover_crop: null,
       url: null,
     });
     after.close();
@@ -214,13 +206,7 @@ describe("LOCAL-02 migrations", () => {
 
   it("keeps essays when outlines and discoveries add their tables", () => {
     const location = place(temporaryRoot());
-    const early = temporaryRoot();
-    fs.cpSync("drizzle", early, { recursive: true });
-    const journal = path.join(early, "meta", "_journal.json");
-    const kept = JSON.parse(fs.readFileSync(journal, "utf8"));
-    kept.entries = kept.entries.filter((entry: { idx: number }) => entry.idx < 9);
-    fs.writeFileSync(journal, JSON.stringify(kept));
-    const before = openLibrary(location, early);
+    const before = openAtRelease(location, 9);
     const [owner, at] = [before.ownerId, "2026-01-01T00:00:00.000Z"];
     before.sqlite
       .prepare(

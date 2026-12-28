@@ -11,10 +11,11 @@ import {
   isSearched,
   sourceFor,
 } from "@/features/lookup/shared/lookup";
-import { api, apiFile, messageOf } from "@/ui/api";
-import { Button, CardChoice, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { api, ApiError, apiFile, messageOf } from "@/ui/api";
+import { isPictureType, PICTURE_TYPE_ERROR, pictureIn } from "@/ui/picture";
+import { Button, CancelButton, CardChoice, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { rescueFocus } from "@/ui/rescue-focus";
-import { Icon } from "@/ui/icon";
 import { useCreate } from "@/ui/use-create";
 import { useDraft } from "@/ui/use-draft";
 import {
@@ -30,18 +31,21 @@ import {
   NO_FACTS,
   typedOver,
 } from "../shared/fill";
-import { type Book, cleanTag } from "../shared/library";
-import { factsFrom, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
+import type { Book } from "../shared/library";
+import type { CoverCrop } from "../shared/cover-crop";
+import { factsFrom, hasPage, type Medium, MEDIUM_OPTIONS, wordsFor } from "../shared/media";
 import { cleanAddress } from "../shared/address";
 import { ArticleLink } from "./article-link";
+import type { PickedBook } from "./book-picker";
 import { BookSearch } from "./book-search";
 import { CoverChoices } from "./cover-choices";
-import { COVER_TYPE_ERROR, COVER_TYPES, FoundCover, isCoverType, noteCoverMissed, saveCover } from "./cover";
-import { CoverTools, pictureIn } from "./cover-tools";
+import { CoverFrame, FoundCover, foundPicture, noteCoverMissed, saveCover } from "./cover";
+import { CropCover } from "./crop-cover";
+import { CoverTools } from "./cover-tools";
 import { FactFields } from "./fact-fields";
 import { EditionFields, editionValues, type EditionValues, NO_EDITION } from "./edition-fields";
 import { NO_READING, ReadingFields, readingValues } from "./reading-fields";
-import { TagChips } from "./tags";
+import { TagChips, withTags } from "./tags";
 
 const NEW_BOOK = {
   medium: "book" as Medium,
@@ -64,7 +68,7 @@ const NEW_BOOK = {
   coverId: null as number | null,
   /** Every cover the source has for the result. */
   covers: [] as number[],
-  /** The address of an article. */
+  /** The address of an article or a talk. */
   url: "",
   /** The address of the page that filled in some of this. */
   page: null as string | null,
@@ -74,6 +78,8 @@ const NEW_BOOK = {
   coverLeftOut: false,
 };
 
+/** Fields the form shows without More details. */
+const IN_VIEW = ["title", "author", "description"];
 const number = (value: string) => (value.trim() ? Number(value) : null);
 
 interface AddBookProps {
@@ -81,13 +87,15 @@ interface AddBookProps {
   onClose: () => void;
   /** A link to add as an article. Its form keeps its words apart from the ordinary one. */
   link?: string;
+  /** Go on where the reader is with the new work. Without this, its page opens. */
+  onAdded?: (book: PickedBook) => void;
 }
 
-export function AddBook({ open, onClose, link }: AddBookProps) {
+export function AddBook({ open, onClose, link, onAdded }: AddBookProps) {
   const { settings } = useSettings();
   return (
     <Dialog title="Add to library" open={open} onClose={onClose} wide={settings.bookSearch}>
-      <AddBookForm onClose={onClose} search={settings.bookSearch} link={link} />
+      <AddBookForm onClose={onClose} search={settings.bookSearch} link={link} onAdded={onAdded} />
     </Dialog>
   );
 }
@@ -96,9 +104,10 @@ interface AddBookFormProps {
   onClose: () => void;
   search: boolean;
   link?: string;
+  onAdded?: AddBookProps["onAdded"];
 }
 
-function AddBookForm({ onClose, search, link }: AddBookFormProps) {
+function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   const draftKey = link ? `book:new:${link}` : "book:new";
   const create = useCreate(draftKey);
   const router = useRouter();
@@ -126,7 +135,7 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
   const [said, setSaid] = useState("");
   /** The reader's own picture. The browser cannot keep it with the typed words, so leaving the form lets it go. */
   const [ownCover, setOwnCover] = useState<File | null>(null);
-  /** The article's page is being read. */
+  /** The page of an article or a talk is being read. */
   const [isReading, setIsReading] = useState(false);
   /** The picture that page names, for as long as the reader has not chosen another. */
   const pagePicture = useRef<Promise<File | null> | null>(null);
@@ -136,15 +145,21 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
   useEffect(() => {
     cover.current = { ownCover, isFromPage };
   });
+  const [isOpen, setOpen] = useState(true);
   const [coverError, setCoverError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState<{ found: Found; isbn: string | null } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
-  const coverInput = useRef<HTMLInputElement>(null);
+  /** A crop belongs to one picture. Another picture leaves it behind. */
+  const [cropped, setCropped] = useState<{ of: string; crop: CoverCrop } | null>(null);
+  const [cropping, setCropping] = useState<"new" | "again" | null>(null);
+  const uploadCover = useRef<HTMLButtonElement>(null);
   /** Keep a picture for the work, or let go of it. */
   const keepCover = (file: File | null, problem: string | null = null) => {
-    const isUsable = !file || isCoverType(file);
-    setCoverError(problem ?? (isUsable ? null : COVER_TYPE_ERROR));
+    // The save already took the picture that is shown.
+    if (busy) return;
+    const isUsable = !file || isPictureType(file);
+    setCoverError(problem ?? (isUsable ? null : PICTURE_TYPE_ERROR));
     if (problem || !isUsable) return;
     pagePicture.current = null;
     draft.set({ picture: null });
@@ -152,7 +167,9 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
     setOwnCover(file);
     setPreview(file && URL.createObjectURL(file));
     setSaid(file ? `Cover added. It is saved when you add the ${words.noun}.` : "Cover removed.");
+    setCropping(file && "new");
   };
+  useEntered({ dirty: draft.dirty || ownCover !== null, discard: draft.clear, busy });
   const titleField = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const latest = useRef(draft);
@@ -214,6 +231,7 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
     pagePicture.current = null;
     setCoverError(null);
     if (!cover.current.isFromPage) return;
+    setCropping(null);
     setIsFromPage(false);
     setOwnCover(null);
     setPreview(null);
@@ -230,6 +248,8 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
       if (!file) {
         pagePicture.current = null;
         latest.current.set({ picture: null });
+        // The words and the way to add another stand together.
+        setOpen(true);
         return setCoverError("The picture from that page could not be used. You can add another.");
       }
       setIsFromPage(true);
@@ -243,12 +263,12 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
     const isOwn = cover.current.ownCover !== null && !cover.current.isFromPage;
     draft.set((now) => ({
       ...fillArticle(now, found),
-      ...fillSpecial({ ...now, ...clearSpecial(now) }, "article", found.details),
+      ...fillSpecial({ ...now, ...clearSpecial(now) }, now.medium, found.details),
       url: found.url,
       page: found.url,
       picture: isOwn ? null : found.picture,
     }));
-    setSaid(`Filled in ${found.title}. Check the details, then choose Add article.`);
+    setSaid(`Filled in ${found.title}. Check the details, then choose Add ${words.noun}.`);
     // Whoever went on typing in the form stays where they are.
     if (!form.current?.contains(document.activeElement))
       requestAnimationFrame(() => titleField.current?.focus());
@@ -317,6 +337,17 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
       };
     });
   };
+  /** The cover of the search result, unless the reader left it out. */
+  const foundCover = coverLeftOut ? null : coverId;
+  const source = preview ?? (foundCover === null ? null : foundPicture(foundCover));
+  const pictured = typeof source === "string" ? source : (source?.name ?? "");
+  const crop = cropped?.of === pictured ? cropped.crop : null;
+  const has = [
+    (preview || foundCover !== null) && "cover",
+    facts.description && "description",
+    tags.length > 0 && (tags.length === 1 ? "1 tag" : `${tags.length} tags`),
+    Object.entries(facts).some(([name, value]) => !IN_VIEW.includes(name) && value.trim()) && "other details",
+  ].filter(Boolean);
   const { isbn, binding, publisher, year, pages, language } = facts;
   const edition: EditionValues =
     medium === "book"
@@ -327,10 +358,8 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
     setError(null);
     try {
       // Only the book's own fields are sent. The cover comes after, once the book exists.
-      const chosenCover = coverLeftOut ? null : coverId;
       // Taken now, because closing the form lets go of it.
       const pending = ownCover ? null : pagePicture.current;
-      const last = cleanTag(tag);
       const book = await create<Book>("/books", {
         medium,
         facts: factsFrom(medium, special),
@@ -343,26 +372,35 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
         series: facts.series,
         seriesPlace: facts.series.trim() ? number(facts.seriesPlace) : null,
         firstYear: number(facts.firstYear),
-        tags: last ? [...tags, last] : tags,
+        tags: withTags(tags, tag),
         edition: editionValues(edition),
         lookupKey,
-        ...(medium === "article" && { url }),
+        ...(hasPage(medium) && { url }),
       });
       // The book is kept either way. Its page says when the cover could not come with it.
       const missed = () => noteCoverMissed(book.id);
       const late = await pending;
-      // With another address, that picture is no longer the one of this article's page.
+      // With another address, that picture is no longer the one of this page.
       const isSamePage = page !== null && cleanAddress(url) === cleanAddress(page);
-      if (ownCover) await saveCover(book.id, ownCover, isFromPage && isSamePage).catch(missed);
-      else if (late) await saveCover(book.id, late, isSamePage).catch(missed);
+      if (ownCover)
+        await saveCover(book.id, ownCover, { fromPage: isFromPage && isSamePage, crop }).catch(missed);
+      else if (late) await saveCover(book.id, late, { fromPage: isSamePage }).catch(missed);
       else if (pending) missed();
-      else if (chosenCover !== null) {
-        await api("POST", `/books/${book.id}/cover/lookup`, { coverId: chosenCover }).catch(missed);
+      else if (foundCover !== null) {
+        await api("POST", `/books/${book.id}/cover/lookup`, {
+          coverId: foundCover,
+          ...(crop && { crop }),
+        }).catch(missed);
       }
       draft.clear();
-      router.push(`/library/${book.id}`);
+      if (onAdded) {
+        onAdded({ id: book.id, title: book.title, author: book.author, medium: book.medium });
+        onClose();
+      } else router.push(`/library/${book.id}`);
     } catch (reason) {
       setError(messageOf(reason));
+      // What the app refuses may be a field that is out of sight.
+      if (reason instanceof ApiError && reason.status === 400) setOpen(true);
       setBusy(false);
     }
   };
@@ -393,7 +431,10 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
         />
       </div>
       {!isSearched(medium) ? (
+        // Another medium stops a page that is still being read.
         <ArticleLink
+          key={medium}
+          medium={medium}
           value={url}
           canAsk={search}
           disabled={busy}
@@ -424,7 +465,7 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
         </p>
         {lookupKey && isSearched(medium) && (
           <div className="row found-chosen">
-            <FoundCover coverId={coverLeftOut ? null : coverId} size="tiny" medium={medium} />
+            <FoundCover coverId={foundCover} size="tiny" medium={medium} crop={crop} />
             <div className="grow stack-tight small">
               <p>
                 {waiting
@@ -446,7 +487,7 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
                 Try again
               </Button>
             )}
-            {coverId !== null && (
+            {coverId !== null && !ownCover && (
               // One button in one place, so focus stays on it when it changes.
               <Button kind="quiet" onClick={() => set({ coverLeftOut: !coverLeftOut })}>
                 {coverLeftOut ? "Use the cover" : "Leave out the cover"}
@@ -469,138 +510,151 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
             )}
           </Field>
           {line("author", words.creator, { maxLength: 300 })}
+          <FactFields
+            only="main"
+            medium={medium}
+            value={special}
+            onChange={(change) => set((now) => ({ special: { ...now.special, ...change } }))}
+          />
         </div>
-        <Field
-          label="What it is about"
-          hint={`A place, an idea or an image. Its world takes shape from this when you ${medium === "article" ? "start or finish" : "add"} it.`}
-        >
-          {(control) => (
-            <textarea
-              {...control}
-              rows={facts.description ? 6 : 2}
-              maxLength={5000}
-              value={facts.description}
-              onChange={(event) => setFact("description", event.target.value)}
-            />
-          )}
-        </Field>
-        <h3>{words.own}</h3>
-        <ReadingFields medium={medium} value={draft.value} onChange={set} />
-        <h3>More about it</h3>
-        <div
-          role="group"
-          className="cover-field"
-          aria-label="Cover"
-          // A target for pasting, as on the details page.
-          tabIndex={0}
-          onPaste={(event) => {
-            const file = pictureIn(event.clipboardData);
-            event.preventDefault();
-            keepCover(
-              file ?? ownCover,
-              file ? null : "The clipboard has no picture. Copy one and paste again.",
-            );
+        <ReadingFields only="status" medium={medium} value={draft.value} onChange={set} />
+        <details
+          className="add-more"
+          open={isOpen}
+          onToggle={(event) => {
+            if (event.target === event.currentTarget) setOpen(event.currentTarget.open);
           }}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            const file = pictureIn(event.dataTransfer);
-            event.preventDefault();
-            keepCover(
-              file ?? ownCover,
-              file ? null : "That was not a picture. Drop a PNG, JPEG or WebP file.",
-            );
-          }}
+          // The browser cannot point at a field it is asked to correct while the field is out of sight.
+          onInvalidCapture={(event) => void (event.currentTarget.open = true)}
         >
-          <span
-            className="cover"
-            data-size="small"
-            data-cover={preview ? "shown" : "missing"}
-            data-wide={medium === "article" || undefined}
-          >
-            {preview ? (
-              // The reader's own file, not saved yet. next/image has nothing to fetch.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={preview} alt="The cover you chose" />
-            ) : (
-              <Icon name={medium} />
-            )}
-          </span>
-          <div className="stack-tight">
-            <CoverChoices
-              // One cover that is already chosen leaves nothing to choose.
-              covers={
-                ownCover || (covers.length === 1 && covers[0] === coverId && !coverLeftOut) ? [] : covers
-              }
-              chosen={coverLeftOut ? null : coverId}
-              busy={busy}
-              onChoose={(next) => {
-                set({ coverId: next, coverLeftOut: false });
-                rescueFocus(() => coverInput.current);
-              }}
-            />
-            <CoverTools
-              subject={{ title: facts.title, creator: facts.author, year: facts.firstYear, medium }}
-              busy={busy}
-              onPicture={(file) => keepCover(file)}
-              onProblem={(text) => keepCover(ownCover, text)}
-            />
+          <summary>
+            More details
+            {/* A chosen result fills these in out of sight, and they are saved with the rest. */}
+            {!isOpen && has.length > 0 && <span className="small quiet"> Filled in: {has.join(", ")}</span>}
+          </summary>
+          <div className="stack">
             <Field
-              label="Cover picture"
-              hint={
-                coverId !== null && !coverLeftOut
-                  ? "Used in place of the cover from the search result."
-                  : medium === "article"
-                    ? "Or choose a file, drop one here or paste one."
-                    : "Or choose a file, drop one here or paste one. Its planet is shown without a cover."
-              }
-              error={coverError}
+              label="What it is about"
+              hint={`A place, an idea or an image. Its world takes shape from this when you ${medium === "article" ? "start or finish" : "add"} it.`}
             >
               {(control) => (
-                <input
+                <textarea
                   {...control}
-                  ref={coverInput}
-                  type="file"
-                  accept={COVER_TYPES}
-                  onChange={(event) => {
-                    keepCover(event.target.files?.[0] ?? null);
-                    // The preview names the choice. An empty input can take the same file again.
-                    event.target.value = "";
-                  }}
+                  rows={facts.description ? 6 : 2}
+                  maxLength={5000}
+                  value={facts.description}
+                  onChange={(event) => setFact("description", event.target.value)}
                 />
               )}
             </Field>
-            {ownCover && (
-              <div>
-                <Button
-                  kind="quiet"
-                  onClick={() => {
-                    keepCover(null);
-                    coverInput.current?.focus();
-                  }}
-                >
-                  Remove this picture
-                </Button>
+            <h3>{words.own}</h3>
+            <ReadingFields only="rest" medium={medium} value={draft.value} onChange={set} />
+            <h3>More about it</h3>
+            <div
+              role="group"
+              className="cover-field"
+              aria-label="Cover"
+              // A target for pasting, as on the details page.
+              tabIndex={0}
+              onPaste={(event) => {
+                const file = pictureIn(event.clipboardData);
+                event.preventDefault();
+                keepCover(
+                  file ?? ownCover,
+                  file ? null : "The clipboard has no picture. Copy one and paste again.",
+                );
+              }}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                const file = pictureIn(event.dataTransfer);
+                event.preventDefault();
+                keepCover(
+                  file ?? ownCover,
+                  file ? null : "That was not a picture. Drop a PNG, JPEG or WebP file.",
+                );
+              }}
+            >
+              {/* Always the picture that is saved with the work. */}
+              <div className="cover-now">
+                {preview ? (
+                  <CoverFrame
+                    has
+                    url={preview}
+                    alt="The cover you chose"
+                    crop={crop}
+                    size="small"
+                    medium={medium}
+                  />
+                ) : (
+                  <FoundCover coverId={foundCover} size="small" medium={medium} crop={crop} />
+                )}
+                {source && (
+                  <Button
+                    kind="quiet"
+                    icon="crop"
+                    busy={busy || (isReading && isFromPage)}
+                    onClick={() => setCropping("again")}
+                  >
+                    Crop
+                  </Button>
+                )}
               </div>
-            )}
-          </div>
-        </div>
-        <TagChips
-          tags={tags}
-          text={tag}
-          onText={(next) => set({ tag: next })}
-          onChange={(next, rest = tag) =>
-            set((now) => ({
-              tags: [
-                ...now.tags.filter((name) => next.includes(name) || !tags.includes(name)),
-                ...next.filter((name) => !now.tags.includes(name)),
-              ],
-              tag: rest,
-            }))
-          }
-        />
-        <details open>
-          <summary>{medium === "book" ? "Series and edition" : "Series and details"}</summary>
-          <div className="stack">
+              <div className="stack-tight">
+                <CoverChoices
+                  // One cover that is already chosen leaves nothing to choose.
+                  covers={!ownCover && covers.length === 1 && covers[0] === foundCover ? [] : covers}
+                  chosen={ownCover ? null : foundCover}
+                  busy={busy}
+                  onChoose={(next) => {
+                    // The newest choice wins, also over a picture the reader brought.
+                    keepCover(null);
+                    set({ coverId: next, coverLeftOut: false });
+                    setSaid(`Cover chosen. It is saved when you add the ${words.noun}.`);
+                    rescueFocus(() => uploadCover.current);
+                  }}
+                />
+                <CoverTools
+                  subject={{ title: facts.title, creator: facts.author, year: facts.firstYear, medium }}
+                  busy={busy}
+                  uploadRef={uploadCover}
+                  onPicture={(file) => keepCover(file)}
+                  onProblem={(text) => keepCover(ownCover, text)}
+                />
+                {coverError && (
+                  <p className="field-error" role="alert">
+                    {coverError}
+                  </p>
+                )}
+                {ownCover && (
+                  <div>
+                    <Button
+                      kind="quiet"
+                      onClick={() => {
+                        keepCover(null);
+                        uploadCover.current?.focus();
+                      }}
+                    >
+                      Remove this picture
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+            <TagChips
+              tags={tags}
+              text={tag}
+              onText={(next) => set({ tag: next })}
+              onChange={(next, rest = tag) =>
+                set((now) => ({
+                  tags: [
+                    ...now.tags.filter((name) => next.includes(name) || !tags.includes(name)),
+                    ...next.filter((name) => !now.tags.includes(name)),
+                  ],
+                  tag: rest,
+                }))
+              }
+            />
+            <h3>{medium === "book" ? "Series and edition" : "Series and details"}</h3>
             <div className="grid">
               {line("genre", "Genre")}
               {line("series", "Series")}
@@ -615,6 +669,7 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
                 title: "Use a year, such as 1969.",
               })}
               <FactFields
+                only="more"
                 medium={medium}
                 value={special}
                 onChange={(change) => set((now) => ({ special: { ...now.special, ...change } }))}
@@ -637,16 +692,23 @@ function AddBookForm({ onClose, search, link }: AddBookFormProps) {
           <Button type="submit" kind="primary" busy={busy || waiting || isReading}>
             Add {words.noun}
           </Button>
-          <Button
-            onClick={() => {
-              draft.clear();
-              onClose();
-            }}
-          >
-            {draft.dirty ? "Discard" : "Cancel"}
-          </Button>
+          <CancelButton busy={busy} />
         </div>
       </form>
+      {source && (
+        <CropCover
+          // Another picture is another crop.
+          key={pictured}
+          open={cropping !== null}
+          isNew={cropping === "new"}
+          source={source}
+          medium={medium}
+          crop={crop}
+          onClose={() => setCropping(null)}
+          onCrop={(next) => setCropped({ of: pictured, crop: next })}
+          onDone={() => setSaid(`Cover cropped. It is saved when you add the ${words.noun}.`)}
+        />
+      )}
       <Confirm
         title={`Replace what you typed with the details of ${replacing?.found.title ?? ""}?`}
         open={replacing !== null}

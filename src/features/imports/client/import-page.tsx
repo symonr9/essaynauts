@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
+import { shownDate } from "@/features/library/shared/dates";
 import { statusLabel, type Status } from "@/features/library/shared/library";
 import { type Medium, wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
@@ -420,6 +421,7 @@ const show = (medium: Medium, change: FieldChange, value: FieldChange["local"]) 
   if (value === null || value === "") return "nothing";
   if (change.field === "status") return statusLabel(value as Status, medium);
   if (change.field === "rating") return `${value} of 5`;
+  if (change.field === "finishedOn") return shownDate(String(value));
   return String(value);
 };
 const DECISION_LABEL: Record<Decision, string> = {
@@ -466,7 +468,8 @@ function RowCard({ row: saved, onChoose: send }: RowCardProps) {
   const details = [
     row.shelf && shelfLabel(row.shelf),
     incoming?.rating && `${incoming.rating} of 5`,
-    incoming?.finishedOn && `${medium === "book" ? "Read" : words.status.finished} ${incoming.finishedOn}`,
+    incoming?.finishedOn &&
+      `${medium === "book" ? "Read" : words.status.finished} ${shownDate(incoming.finishedOn)}`,
     incoming?.isbn && `ISBN ${incoming.isbn}`,
     // A book that is there already gets only what the line below says.
     !proposal.bookId && incoming?.firstYear && `${words.firstYear} ${incoming.firstYear}`,

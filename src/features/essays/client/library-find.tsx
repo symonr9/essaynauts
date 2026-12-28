@@ -5,6 +5,7 @@ import type { QuoteItem } from "@/features/notes/shared/notes";
 import { FoundCard, FoundGroups, Reach, Unmatched, Why } from "@/features/search/client/found";
 import type { BesideReply } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
+import { onChanged } from "@/ui/changes";
 import { Button, Message } from "@/ui/controls";
 import { SourceCard } from "./source-card";
 
@@ -36,6 +37,8 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
     );
     return () => mine.abort();
   }, [query, essayId, wanted]);
+  // A window over the essay may have changed what was found.
+  useEffect(() => onChanged(() => setTries((now) => now + 1)), []);
   const isCurrent = asked === wanted;
   if (isCurrent && problem) {
     return (

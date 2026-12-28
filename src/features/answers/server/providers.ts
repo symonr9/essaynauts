@@ -12,6 +12,8 @@ export interface Task {
   input: string;
   /** JSON Schema. Limits on length are checked after the reply, because providers support few of them. */
   schema: Record<string, unknown>;
+  /** The reply grows with what is sent, so it needs more room and time than an answer does. */
+  isLong?: boolean;
 }
 export interface Reply {
   text: string;
@@ -21,8 +23,9 @@ export interface Reply {
 
 const CLAUDE_MS = 120_000;
 const CLOUD_MS = 120_000;
-/** A model on an ordinary computer can take minutes. */
+/** A model on an ordinary computer can take minutes, and so can a long reply from any of them. */
 const OLLAMA_MS = 10 * 60_000;
+const LONG_MS = 10 * 60_000;
 /** A streamed reply repeats some 150 characters around every word, and a model may think aloud first. */
 const REPLY_BYTES = 8 * 1024 * 1024;
 
@@ -35,6 +38,8 @@ const off = () =>
 const failed = (code: string, status: number, message: string) => new AppError(code, status, message);
 export const unusable = () =>
   failed("answer_unusable", 502, "The reply did not rest on your passages, so it was dropped. Try again.");
+const tooLong = () =>
+  failed("answer_too_long", 502, "This was too much for one reply. Try it again in smaller parts.");
 const stopped = () => failed("answer_stopped", 499, "Stopped.");
 
 function claude(app: App, apiKey: string): Anthropic {
@@ -87,30 +92,37 @@ const writer = (model: string) => {
 async function askClaude(app: App, settings: SavedAnswers, task: Task, signal: AbortSignal): Promise<Reply> {
   if (!settings.key) throw failed("claude_key", 409, "Add your Claude key in Settings first.");
   const model = settings.claudeModel;
+  const { messages } = claude(app, settings.key).beta;
+  const limit = AbortSignal.timeout(LONG_MS);
   try {
-    const reply = await claude(app, settings.key).beta.messages.create(
-      {
-        model,
-        max_tokens: 16_000,
-        system: task.system,
-        messages: [{ role: "user", content: task.input }],
-        output_config: { effort: "low", format: { type: "json_schema", schema: task.schema } },
-        // A harmless passage can trip a safety check. Another Claude model then answers in the same request.
-        ...(model === "claude-haiku-5-5"
-          ? {}
-          : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+    const body = {
+      model,
+      max_tokens: task.isLong ? 64_000 : 16_000,
+      system: task.system,
+      messages: [{ role: "user" as const, content: task.input }],
+      output_config: {
+        effort: "low" as const,
+        format: { type: "json_schema" as const, schema: task.schema },
       },
-      { signal },
-    );
+      // A harmless passage can trip a safety check. Another Claude model then answers in the same request.
+      ...(model === "claude-haiku-5-5"
+        ? {}
+        : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+    };
+    // A long reply comes in pieces, because a connection that says nothing for minutes is cut off.
+    const reply = task.isLong
+      ? await messages.stream(body, { signal: AbortSignal.any([signal, limit]) }).finalMessage()
+      : await messages.create(body, { signal });
     if (reply.stop_reason === "refusal")
       throw failed("answer_refused", 409, "Claude declined to answer this one. Try asking it another way.");
-    if (reply.stop_reason === "max_tokens") throw unusable();
+    if (reply.stop_reason === "max_tokens") throw task.isLong ? tooLong() : unusable();
     return {
       text: reply.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join(""),
       by: writer(reply.model),
       usage: { input: reply.usage.input_tokens, output: reply.usage.output_tokens },
     };
   } catch (error) {
+    if (limit.aborted && !signal.aborted) throw tooLong();
     throw claudeError(error, signal);
   }
 }
@@ -246,7 +258,7 @@ async function askOllama(app: App, settings: SavedAnswers, task: Task, signal: A
   if (!model) throw noOllamaModel();
   // The name may lead somewhere else than when the reader chose it.
   if (!(await ollamaModels(app)).includes(model)) throw ollamaError(404, false);
-  const more = { format: task.schema, options: { temperature: 0, num_ctx: 8192 } };
+  const more = { format: task.schema, options: { temperature: 0, num_ctx: task.isLong ? 16_384 : 8192 } };
   return chatWith(local(app), { model, ...more }, task, `Ollama, ${model}`, signal);
 }
 
@@ -270,7 +282,7 @@ ${JSON.stringify(task.schema)}`;
 async function chatWith(
   host: OllamaHost,
   body: object,
-  { system, input }: Task,
+  { system, input, isLong }: Task,
   by: string,
   signal: AbortSignal,
 ): Promise<Reply> {
@@ -283,7 +295,10 @@ async function chatWith(
     host,
     "/api/chat",
     { ...body, stream: true, messages },
-    AbortSignal.any([signal, AbortSignal.timeout(host.key === null ? OLLAMA_MS : CLOUD_MS)]),
+    AbortSignal.any([
+      signal,
+      AbortSignal.timeout(host.key === null ? OLLAMA_MS : isLong ? LONG_MS : CLOUD_MS),
+    ]),
   );
   const lines = reply.trim().split("\n").map(read);
   if (lines.some((line) => typeof line === "object" && line !== null && "error" in line)) {

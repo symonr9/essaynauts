@@ -14,6 +14,10 @@ Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts 
 
 Yes. [The Phase 1 editor](../decisions/0045-tiptap.md) switches between formatted text and Markdown from the end of the toolbar, at any time after a save, without a question. Every formatting button works in both, a preview shows in place, and going back without a change to the text returns it exactly while the essay stays open. All or part of a saved Quote can be inserted in either. A footnote carries a readable citation outside the app. If you change quoted words, the sidebar says they no longer match. [ED-08](../test-suites/01-private-writing.md) covers unfinished Markdown and round trips.
 
+## How can a model sort notes without changing a quotation?
+
+It never sends the words back. The model names line numbers, and the app copies those lines from what the reader pasted. Each line must have one use, and each name must stand on the line it points to, or the reply is refused. Small repairs of scanning mistakes are listed apart for the reader to accept. The checks cannot tell a good reading from a bad one, so [a review](../note-import.md) comes before anything is saved. No real model has been scored. SORT-02 and SORT-03 in `tests/unit/note-sorting.test.ts` check the refusals and the copying.
+
 ## Does looking up a word send my draft anywhere?
 
 No. The words come from a WordNet file on your device, and a lookup is never recorded. Nothing in the essay changes until you choose a replacement. [Decision 0054](../decisions/0054-writing-sidebar.md) explains the source, and SIDE-02 in `tests/browser/sidebar.spec.ts` checks it.
@@ -21,6 +25,14 @@ No. The words come from a WordNet file on your device, and a lookup is never rec
 ## How does the app sum up what my library says?
 
 It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page groups what it found by whose words they are, with no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. The writing sidebar uses the same search and groups, without **Summarize**. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the groups.
+
+## How does a window keep words when Escape is pressed twice?
+
+A dialog can refuse to close, but Chrome lets a page refuse only so often. After that, a second Escape can close the question and the form under it together, with no chance to refuse. The shared `Dialog` in `src/ui/controls.tsx` checks again once it has closed. If something is unsaved, it opens again as it was. Its form is removed only after a closing that was allowed. UI-10 in `tests/browser/forms.spec.ts` presses Escape six times in Chromium. [Decision 0058](../decisions/0058-focused-layout.md) says when a window asks.
+
+## How can a Note open over its list and still have an address?
+
+The router shows it as a second page beside the first. The folder `src/app/@window` holds a copy of each address that may open this way, named with `(.)` in front. A link inside the app uses that copy, so the list stays where it is under the window. A reload or a new tab has no page to show it over and uses the normal one. Three things were easy to miss. An address such as `/notes/import` also matches the pattern for a Note's ID, so the import moved to `/import/notes`. Next.js 16.5.3 reports an empty query for an address shown this way and then reloads, so `src/proxy.ts` sends the query itself. The page underneath must keep reading its own address, and `src/ui/page-address.tsx` holds it still while the window is open. UI-15 in `tests/browser/item-windows.spec.ts` checks all three. The router also names a new tab a moment after the press, so `src/ui/use-tab.ts` keeps the choice until then. Without that, a slow computer showed the earlier tab under a window. [Decision 0076](../decisions/0076-item-windows.md) lists what opens this way.
 
 ## Why is averaging better than the model's own advice here?
 
@@ -30,7 +42,11 @@ The authors of bge-small suggest reading only its first output, with a prefix fo
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. Reimporting adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. A book you already have gets its missing read date, and a date you gave as a year or month becomes the exact day when the two agree. If a title or author is only nearly the same, you choose whether it is the same book. Importing the same file again changes nothing that is settled and adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+
+### What if the same book is in my library twice?
+
+Open the entry you want to keep and choose **Merge with another entry** from its menu. You see how many Notes, essays, tags and editions will move, and what goes, before anything changes. Your Notes and the words your essays cite stay exactly as they were. One world stays, and the residents of the other move in. A merge cannot be undone. [Decision 0052](../decisions/0052-library-records.md) lists the rules, and LIB-32 in `tests/unit/library-changes.test.ts` checks them.
 
 ### Do two readers get the same planet?
 
@@ -76,9 +92,29 @@ Yes, if one offers something the other needs, such as shelter or light. The tier
 
 Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays and discoveries as books, with one entry for each TV show. Add one by hand, search TVmaze for shows or Wikidata for movies and games, or import a Letterboxd or IMDb file. No key or account is needed. Covers come from a web search in your own browser, because most posters have no free source. [Decision 0067](../decisions/0067-other-media.md) and [Decision 0068](../decisions/0068-media-sources.md) give the reasons. [MED-01 to MED-16](../test-suites/02-library-and-imports.md#other-media) hold the checks and what is still open.
 
+### Can I import a whole notebook at once?
+
+Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Review in progress**. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
+
+### Can I hide covers on Quotes and Notes?
+
+Yes. In Settings, **Appearance** has one choice for Quotes and one for other Notes. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
+
+### Can I change how a cover is cropped?
+
+Yes. Uploading, pasting or dropping a cover opens a popup, and **Crop** under a cover opens it again. Choose tall or wide, then zoom and move the picture. The whole picture is kept, so the crop can change later. [Decision 0075](../decisions/0075-cover-shapes.md) gives the reasons, and [LIB-37](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
+
+### Can I add podcasts and sermons?
+
+Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
+
 ### Can I add an article from its link?
 
 Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article gets its planet when you start or finish it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.
+
+### How do I save a Note quickly?
+
+Press Alt+N outside a text field to start one, and Ctrl+Enter to save it. A new Note offers up to four works you have in progress, so the source takes one press. [Decision 0058](../decisions/0058-focused-layout.md) gives the reasons, and [LIB-34](../test-suites/02-library-and-imports.md) holds the check.
 
 ### Must a writing prompt be a question?
 
@@ -97,6 +133,10 @@ No. The essay is saved first and its picture is made afterward. If the picture f
 ### Can a client component check for a browser feature while it renders?
 
 Not if the answer changes the markup. The server renders without the feature, so hydration keeps the server's attributes while the browser's answer says otherwise. During the [focused layout](../decisions/0058-focused-layout.md) work the tooltip took the popover path, called `showPopover` on an element without a `popover` attribute and crashed every page. Read the answer with `useSyncExternalStore` and a server snapshot of `false`, as `src/ui/tooltip.tsx` and `src/ui/menu.tsx` do, so hydration matches and the browser's value follows. The full browser suite caught the crash, because every page showed the error screen.
+
+### Can cards in a grid share rows through subgrid?
+
+Not in the Library's compact grid. Each card spanned three rows and took them with `grid-template-rows: subgrid`, and Playwright's Firefox crashed on opening that view in three tests, twice in a row. The commit before it passed. The pictures have a fixed least height instead, in `src/app/styles/lists.css`. Subgrid columns are in use elsewhere and work. Only the pull request's Firefox job can show this from a computer without Firefox.
 
 ### How should a feature call a service outside the app?
 
@@ -140,7 +180,7 @@ It can build and run the automated checks. A stage stays open while any required
 
 ### Can I push straight to main?
 
-For routine work, admins can push after local checks and then check Actions. Other contributors need a passing `verify` result on the commit first. Use a branch and pull request for a major feature. [Decision 0031](../decisions/0031-main-protection.md) records the safeguards and how to verify them.
+For routine work, admins can push after the local checks. Actions runs only when a pull request is about to merge, so a direct push gets no result there. Other contributors need a passing `verify` result on the commit first. Use a branch and pull request for a major feature. [Decision 0031](../decisions/0031-main-protection.md) records the safeguards and how to verify them.
 
 ## When pages change
 

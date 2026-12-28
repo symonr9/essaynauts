@@ -73,19 +73,30 @@ export function MeaningSetup() {
         </div>
       )}
       {model.state === "ready" && (
-        <div className="row">
-          {waiting > 0 ? (
-            <label className="small progress-label">
-              Reading {read.toLocaleString()} of {passages.toLocaleString()} passages
-              <progress max={passages} value={read} />
-            </label>
-          ) : (
-            <p className="small">
-              On. {passages.toLocaleString()} {passages === 1 ? "passage" : "passages"} read.
-            </p>
-          )}
-          <Button onClick={() => setRemoving(true)}>Remove the model</Button>
-        </div>
+        <>
+          <div className="row">
+            {waiting > 0 ? (
+              <label className="small progress-label">
+                Getting your library ready: {read.toLocaleString()} of {passages.toLocaleString()} passages
+                done
+                <progress max={passages} value={read} aria-describedby="passages-meaning" />
+              </label>
+            ) : (
+              <p className="small">
+                {passages > 0
+                  ? `Ready. Search can find ${passages.toLocaleString()} ${passages === 1 ? "passage" : "passages"} by meaning.`
+                  : "Ready. What you add to your library is included by itself."}
+              </p>
+            )}
+            <Button onClick={() => setRemoving(true)}>Remove the model</Button>
+          </div>
+          <p id="passages-meaning" className="small quiet">
+            A passage is a short piece of your library, such as one Note or a few paragraphs of an essay. The
+            search model goes through each one once, so that Search can find it by meaning.
+            {waiting > 0 &&
+              " This happens by itself while Essaynauts is open. You can keep working, and Search still finds the others by their words."}
+          </p>
+        </>
       )}
       {failure && <Message tone="bad">{failure}</Message>}
       <Confirm
@@ -108,19 +119,19 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
     label: "Claude API key",
     where: "https://platform.claude.com/settings/keys",
     link: "Create a key in the Claude Console",
-    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Your Claude account is billed for what it reads and writes.",
+    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags, the works they mention and the sources you named. Your Claude account is billed for what it reads and writes.",
   },
   "ollama-cloud": {
     label: "Ollama API key",
     where: "https://ollama.com/settings/keys",
     link: "Create a key at Ollama",
-    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. It counts toward the usage of your Ollama account.",
+    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags, the works they mention and the sources you named. It counts toward the usage of your Ollama account.",
   },
 };
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
 
 /** Choose who writes about the library, if anyone. */
-export function AnswerSetup() {
+export function AnswerSetup({ onSaved }: { onSaved?: () => void }) {
   const { data: settings, error, set } = useResource<AnswerSettings>("/answers");
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -132,6 +143,7 @@ export function AnswerSetup() {
     try {
       set(await work());
       setNotice(done);
+      onSaved?.();
       return true;
     } catch (reason) {
       setProblem(messageOf(reason));
@@ -154,7 +166,11 @@ export function AnswerSetup() {
           }
         }}
         options={[
-          { value: "off", label: "Off", hint: "Search groups your passages and nothing is written for you." },
+          {
+            value: "off",
+            label: "Off",
+            hint: "Search groups your passages, imported notes are split at empty lines, and nothing is written for you.",
+          },
           { value: "claude", label: "Claude", hint: "Uses your own Claude API key. Needs a connection." },
           {
             value: "ollama-cloud",

@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "./controls";
 import { Loaded } from "./loaded";
+import { InPageTop } from "./page-top";
 import { rescueFocus } from "./rescue-focus";
 import { useKept } from "./use-kept";
 import { type Resource, useResource } from "./use-resource";
@@ -17,6 +18,10 @@ interface PagedProps<T> {
   /** The list's address, with any filters. */
   path: string;
   what: string;
+  /** One of them, where taking the s away does not say it. */
+  one?: string;
+  /** The page's own list, so its count stands beside the search. */
+  main?: boolean;
   /** "first" shows the first page again, where new items appear. */
   children: (data: T, resource: Resource<T>, first: () => Promise<void>) => ReactNode;
 }
@@ -24,12 +29,15 @@ interface PagedProps<T> {
 /** A list that loads one page at a time, with the same buttons and focus everywhere. */
 export function Paged<T extends ListPage>(props: PagedProps<T>) {
   const [total, setTotal] = useState<number | undefined>();
-  const { path, what } = props;
+  const { path, what, main, one = what.replace(/s(?= |$)/, "") } = props;
+  const count = (
+    <p role="status" className="small quiet list-count">
+      {total !== undefined && `${total} ${total === 1 ? one : what}`}
+    </p>
+  );
   return (
     <>
-      <p role="status" className="small quiet">
-        {total !== undefined && `${total} ${total === 1 ? what.replace(/s(?= |$)/, "") : what}`}
-      </p>
+      {main ? <InPageTop slot="list">{count}</InPageTop> : count}
       {/* A new filter starts again at the first page. */}
       <Pages key={path} {...props} onTotal={setTotal} />
     </>
@@ -64,7 +72,8 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
       <Loaded resource={resource} what={what}>
         {(data) => (
           <>
-            {children(data, resource, first)}
+            {/* What a page holds, such as a selection, ends with it. */}
+            <Fragment key={after ?? ""}>{children(data, resource, first)}</Fragment>
             {(trail.length > 0 || data.next !== null) && (
               <nav className="row" aria-label={`Pages of ${what}`}>
                 {trail.length > 0 && (
@@ -87,9 +96,6 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
 }
 
 /** After an item leaves a list, put focus on the item that took its place. */
-/** About two seconds, for a list that goes back to its first page before the button that emptied it leaves. */
-export const SLOW_LIST = 120;
-
 export function focusRow(list: HTMLElement | null, position: number, frames?: number): void {
   rescueFocus(() => {
     const rows = list?.querySelectorAll("li") ?? [];

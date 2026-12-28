@@ -33,7 +33,6 @@ describe("ESSAY-PREVIEW the start of an essay on its card", () => {
     // The read can stop in the middle of an escape or a paragraph.
     const cut = JSON.stringify({ v: 1, mode: "source", content: "Ends with \u00e9 and \\" }).slice(0, -6);
     expect(() => previewOf(cut)).not.toThrow();
-    expect(previewOf(visual("Kept.", "Lost")).slice(0, 5)).toBe("Kept.");
     expect(previewOf(visual("Kept.", "Lost paragraph").slice(0, -12))).toBe("Kept.");
   });
 

@@ -12,8 +12,11 @@ import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
-import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
-import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
+import { focusRow, Paged } from "@/ui/paged";
+import { SLOW_LIST } from "@/ui/rescue-focus";
+import { Icon } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
+import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
 import { draftsUnder, forgetDraft } from "@/ui/use-draft";
 import { leaveFor, useKept } from "@/ui/use-kept";
 import { useTab } from "@/ui/use-tab";
@@ -26,7 +29,8 @@ import {
   type NoteSummary,
   type QuotePage,
 } from "../shared/notes";
-import { sourceLine } from "./note-card";
+import { CoverToggle } from "./cover-toggle";
+import { sourceLine, WordsCard } from "./note-card";
 import { NoteList } from "./note-list";
 import { noteTitle as titleOf } from "./note-menu";
 
@@ -47,9 +51,21 @@ export function NotesPage() {
         icon={iconFor("/notes")}
         help="notes"
         actions={
-          <Link className="button" data-kind="primary" href="/notes/new">
-            New Note
-          </Link>
+          <>
+            <IconLink icon="paste" label="Import notes" href="/import/notes" />
+            <Link
+              className="button"
+              data-kind="primary"
+              href="/notes/new"
+              data-tip="Alt+N"
+              aria-keyshortcuts="Alt+N"
+            >
+              <Icon name="plus" />
+              <span>
+                New<span className="phone-hidden"> Note</span>
+              </span>
+            </Link>
+          </>
         }
       />
       <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop>
@@ -72,8 +88,8 @@ const START = {
 };
 
 const SORT_OPTIONS = [
-  { value: "recent", label: "Date changed", icon: "clock", first: "desc" },
-  { value: "added", label: "Date added", icon: "added", first: "desc" },
+  { value: "recent", label: "Date changed", icon: "clock", by: "date" },
+  { value: "added", label: "Date added", icon: "added", by: "date" },
 ] as const satisfies readonly SortOption<NoteSort>[];
 
 type Layout = "grid" | "rows";
@@ -86,6 +102,7 @@ function AllNotes() {
   const [shown, setShown] = useKept("notes", START);
   const [layout, setLayout] = useKept<Layout>("notes:layout", "grid");
   const [filters, setFilters] = useState(shown);
+  const [tagVersion, setTagVersion] = useState(0);
   const change = (next: Partial<typeof START>) => setFilters((current) => ({ ...current, ...next }));
   const active = [shown.kind, shown.tag].filter(Boolean).length;
   const filtered = Boolean(shown.q) || active > 0;
@@ -115,8 +132,11 @@ function AllNotes() {
         }
         end={
           <>
-            <SortSwitch value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
-            <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+            <SortMenu value={shown.sort} dir={shown.dir} options={SORT_OPTIONS} onChange={sortBy} />
+            <div className="switch-pair">
+              <CoverToggle kind={shown.kind} />
+              <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+            </div>
           </>
         }
       >
@@ -136,15 +156,16 @@ function AllNotes() {
             </select>
           )}
         </Field>
-        <TagSelect value={filters.tag} onChange={(tag) => change({ tag })} />
+        <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
       </FilterBar>
-      <Paged<NotePage> path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
+      <Paged<NotePage> main path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
         {({ notes }, { reload }) => (
           <>
             <NoteList
               notes={notes}
               layout={layout === "grid" ? "grid" : "list-rows"}
               reload={reload}
+              onTags={() => setTagVersion((version) => version + 1)}
               empty={
                 filtered
                   ? "No Notes match. Change the search or filters, or choose Clear filters."
@@ -186,29 +207,31 @@ function AllQuotes() {
             : undefined
         }
         search={<SearchBox label="Search your Quotes" value={search} onChange={setSearch} />}
+        end={<CoverToggle kind="quote" />}
       />
       <p className="small quiet">Every Quote and highlight appears once, newest first.</p>
-      <Paged<QuotePage> path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
+      <Paged<QuotePage> main path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
         {({ quotes }) =>
           quotes.length ? (
-            <ul className="stack-tight">
+            <ul className="grid">
               {quotes.map((quote) => (
-                <li key={quote.id} className="card">
-                  <blockquote className="serif prose clamp">{quote.text}</blockquote>
-                  {quote.comment && <p className="small prose clamp">{quote.comment}</p>}
-                  <p className="row small">
-                    {quote.highlighted && <span className="badge">Highlight</span>}
-                    <span className="quiet">
-                      {sourceLine({
+                <li key={quote.id}>
+                  <WordsCard
+                    label={quote.highlighted ? "Highlight" : "Quote"}
+                    icon="quote"
+                    href={`/notes/${quote.noteId}`}
+                    words={quote.text}
+                    isQuoted
+                    commentary={quote.comment}
+                    cover={{ kind: "quote", work: quote.book }}
+                    about={
+                      sourceLine({
                         source: quote.book,
                         attribution: quote.attribution,
                         place: quote.place,
-                      }) || "Source not recorded"}
-                    </span>
-                    <Link href={`/notes/${quote.noteId}`} aria-label={`Open: ${quote.text.slice(0, 60)}`}>
-                      {quote.highlighted ? "Open the whole Quote" : "Open"}
-                    </Link>
-                  </p>
+                      }) || "Source not recorded"
+                    }
+                  />
                 </li>
               ))}
             </ul>
@@ -225,11 +248,13 @@ function AllQuotes() {
 
 function TrashedNotes() {
   const [removing, setRemoving] = useState<NoteSummary[] | null>(null);
+  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const reloadList = useRef<() => Promise<void>>(async () => {});
   const run = async (work: () => Promise<unknown>, done: string, position: number) => {
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
@@ -240,6 +265,8 @@ function TrashedNotes() {
       focusRow(list.current, position);
     } catch (reason) {
       setError(messageOf(reason));
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -280,7 +307,8 @@ function TrashedNotes() {
                   <p className="grow">{titleOf(note)}</p>
                   <div className="row">
                     <Button
-                      aria-label={`Restore ${titleOf(note)}`}
+                      icon="restore"
+                      iconOnly={`Restore ${titleOf(note)}`}
                       onClick={() => {
                         reloadList.current = reload;
                         void run(
@@ -289,24 +317,26 @@ function TrashedNotes() {
                           position,
                         );
                       }}
-                    >
-                      Restore
-                    </Button>
+                    />
                     <Button
                       kind="danger"
-                      aria-label={`Delete forever ${titleOf(note)}`}
+                      icon="trash"
+                      iconOnly={`Delete forever ${titleOf(note)}`}
                       onClick={() => {
                         reloadList.current = reload;
                         setRemoving([note]);
                       }}
-                    >
-                      Delete forever
-                    </Button>
+                    />
                   </div>
                 </li>
               ))}
             </ul>
-            <Dialog title="Delete forever" open={removing !== null} onClose={() => setRemoving(null)}>
+            <Dialog
+              title="Delete forever"
+              open={removing !== null}
+              onClose={() => setRemoving(null)}
+              busy={busy}
+            >
               <p>
                 This cannot be undone. Essaynauts removes{" "}
                 {removing?.length === 1 ? "this Note" : `these ${removing?.length} Notes`} with its
@@ -321,9 +351,12 @@ function TrashedNotes() {
                 {(removing?.length ?? 0) > 10 && <li>and {removing!.length - 10} more</li>}
               </ul>
               <div className="row">
-                <Button onClick={() => setRemoving(null)}>Cancel</Button>
+                <Button busy={busy} onClick={() => setRemoving(null)}>
+                  Cancel
+                </Button>
                 <Button
                   kind="danger"
+                  busy={busy}
                   onClick={() => {
                     reloadList.current = reload;
                     const ids = removing!.map((note) => note.id);

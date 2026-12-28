@@ -1,5 +1,14 @@
 /* The essay workspace: header, toolbar, text and sidebar. */
 @layer features {
+  /* The Image window. A tall picture leaves room for the fields under it. */
+  .image-now {
+    max-inline-size: 100%;
+    max-block-size: 14rem;
+    margin-inline-end: auto;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+
   .essay-layout {
     display: grid;
     gap: var(--gap-3) var(--gap-4);

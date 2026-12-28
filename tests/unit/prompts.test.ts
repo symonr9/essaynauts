@@ -195,6 +195,16 @@ describe("PRM-01 what a prompt may use", () => {
     expect((await browse("POST", "/prompts/next", { selection: wrong })).status).toBe(400);
   });
 
+  it("takes in a book whose rough date may fall in the period", async () => {
+    await addBook("That year", { finishedOn: "2026" });
+    await addBook("That month", { finishedOn: "2026-02" });
+    await addBook("Next month", { finishedOn: "2026-03" });
+    await addBook("Year before", { finishedOn: "2025" });
+    const middle = { period: { from: "2026-02-10", to: "2026-02-20" } };
+    expect(await next(middle)).toMatchObject({ books: 2, undated: 0 });
+    expect((await all(middle)).books).toEqual(new Set(["That year", "That month"]));
+  });
+
   it("never uses another reader's records", async () => {
     const at = "2026-01-01";
     app.db.insert(owner).values({ id: "stranger", createdAt: at }).run();

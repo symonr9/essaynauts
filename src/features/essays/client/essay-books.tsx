@@ -83,7 +83,13 @@ export function EssayBooks(props: EssayBooksProps) {
                 <li key={book.id} className="row">
                   {world && <WorldLink world={world} label={`The world of ${book.title}`} />}
                   {book.cover !== undefined && (
-                    <BookCover id={book.id} cover={book.cover} size="tiny" medium={book.medium} />
+                    <BookCover
+                      id={book.id}
+                      cover={book.cover}
+                      crop={book.coverCrop ?? null}
+                      size="tiny"
+                      medium={book.medium}
+                    />
                   )}
                   <span className="badge">
                     <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>

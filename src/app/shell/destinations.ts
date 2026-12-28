@@ -4,8 +4,10 @@ export interface Destination {
   href: string;
   label: string;
   icon: IconName;
+  /** The part of the label that a narrow window leaves out of sight. */
+  long?: string;
   /** Other addresses that belong to this place. */
-  also?: string;
+  also?: readonly string[];
 }
 
 /** List a destination only once it works. Page titles take their icons from here too. */
@@ -13,9 +15,9 @@ export const DESTINATIONS = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/search", label: "Search", icon: "search" },
   { href: "/library", label: "Library", icon: "library" },
-  { href: "/notes", label: "Notes", icon: "quote", also: "/subjects" },
+  { href: "/notes", label: "Notes", icon: "quote", also: ["/subjects", "/import"] },
   { href: "/essays", label: "Essays", icon: "essay" },
-  { href: "/journal", label: "Field Journal", icon: "journal" },
+  { href: "/journal", label: "Field Journal", icon: "journal", long: "Field " },
 ] as const satisfies readonly Destination[];
 
 export const SETTINGS: Destination = { href: "/settings", label: "Settings", icon: "settings" };

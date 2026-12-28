@@ -21,6 +21,9 @@ const wantedNode = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "");
 if (process.versions.node !== wantedNode) throw new Error(`Run this build with Node.js ${wantedNode}.`);
 if (!fs.existsSync("dist/app/server.js")) throw new Error("Run npm run build first.");
 
+// PowerShell 7 hands its module folders to child processes, and Windows PowerShell cannot load them.
+for (const name of Object.keys(process.env)) if (/^psmodulepath$/i.test(name)) delete process.env[name];
+
 const here = path.resolve("packaging/windows");
 const stage = path.resolve("dist/windows");
 const tools = path.resolve("node_modules/innosetup/bin");

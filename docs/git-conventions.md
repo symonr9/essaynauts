@@ -2,7 +2,7 @@
 
 ## Branches
 
-Admins may push routine changes directly to `main` after the local checks. Check the Actions result after pushing. Use a short-lived branch and pull request for a major feature and wait for `verify`. See [Decision 0031](decisions/0031-main-protection.md). Name it `<type>/<short-description>` in lowercase with hyphens, for example `feat/offline-editor` or `fix/draft-recovery`. For tools with a configured branch prefix, prepend it to this pattern. Keep working on the current branch when continuing an existing change.
+Admins may push routine changes directly to `main` after the local checks. GitHub Actions runs only when a pull request is about to merge, so nothing checks a direct push afterwards. Use a short-lived branch and pull request for a major feature. When it is ready, choose **Enable auto-merge**. That starts the full checks, and GitHub merges when they pass. See [Decision 0031](decisions/0031-main-protection.md). Name it `<type>/<short-description>` in lowercase with hyphens, for example `feat/offline-editor` or `fix/draft-recovery`. For tools with a configured branch prefix, prepend it to this pattern. Keep working on the current branch when continuing an existing change.
 
 ## Commits
 

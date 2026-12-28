@@ -7,11 +7,14 @@ interface FactFieldsProps {
   medium: Medium;
   value: Record<string, string>;
   onChange: (change: Record<string, string>) => void;
+  /** Only the ones that say what the work is, or only the others. Without this, all of them. */
+  only?: "main" | "more";
 }
 
 /** The details only this medium has. A book has none here, because its editions hold them. */
-export function FactFields({ medium, value, onChange }: FactFieldsProps) {
-  return factFields(medium).map(({ name, label, hint, most, options, isDate }) => (
+export function FactFields({ medium, value, onChange, only }: FactFieldsProps) {
+  const fields = factFields(medium).filter(({ isMain }) => !only || (only === "main") === Boolean(isMain));
+  return fields.map(({ name, label, hint, most, options, isDate }) => (
     <Field key={name} label={label} hint={hint}>
       {(control) =>
         options ? (

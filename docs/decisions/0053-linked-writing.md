@@ -14,7 +14,7 @@ A reader links a Thought to a character study, makes the study the main essay on
 4. **A reflection is saved only on purpose.** It keeps its date, the claim, the reader's conclusion and an exact copy of the Quotes it rests on. Keeping the claim, qualifying it, changing it and leaving it open are all allowed.
 5. **A correction is not a new judgment.** Fixing the wording keeps the original date and shows when it was corrected. A change of mind is a new reflection beside the old one.
 6. **Reflections outlive what they came from.** Deleting the subject or Quote keeps the reflection with its copied words. It says when the Quote has changed or is gone.
-7. **The export is for reading.** It holds one Markdown file for each Note, essay, subject and reflection, the images, and `relationships.json` with the IDs that connect them. Trash is left out, including links to it. Essaynauts cannot read the export back in.
+7. **The export is for reading.** It holds one Markdown file for each Note, essay, subject and reflection, the images, and `relationships.json` with the IDs that connect them. The Markdown says dates in words. `relationships.json` keeps the exact time each Note was recorded and the date it is about. The words follow the language and time zone of the computer that runs Essaynauts, which is the reader’s own in Phase 1. A hosted server would need them from the browser. Trash is left out, including links to it. Essaynauts cannot read the export back in.
 
 **Revised on 2026-12-21.** Subjects and reflections are tabs of the Notes page. See [0063](0063-fewer-pages.md).
 

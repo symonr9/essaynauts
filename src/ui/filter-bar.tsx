@@ -3,7 +3,7 @@
 import { type FormEvent, type ReactNode, useId } from "react";
 import { Button } from "./controls";
 import { Icon } from "./icon";
-import { InPageTop } from "./page-top";
+import { InPageTop, ListSlot } from "./page-top";
 import { useKept } from "./use-kept";
 
 interface FilterBarProps {
@@ -43,13 +43,14 @@ export function FilterBar(props: FilterBarProps) {
           {children && (
             <button
               type="button"
-              className="button"
+              className="button filter-open"
+              data-tip="Filters"
               aria-expanded={open}
               aria-controls={`${id}-panel`}
               onClick={() => setOpen(!open)}
             >
               <Icon name="filter" />
-              Filters
+              <span className="filter-word">Filters</span>
               {active > 0 && " "}
               {active > 0 && (
                 <span className="filter-count">
@@ -70,16 +71,15 @@ export function FilterBar(props: FilterBarProps) {
               Clear filters
             </Button>
           )}
+          <ListSlot />
           {end && <div className="filter-end">{end}</div>}
         </div>
         {children && (
           <div id={`${id}-panel`} className="filter-panel" hidden={!open}>
-            <div className="filters">{children}</div>
-            <div className="row">
-              <Button type="submit" kind="primary">
-                Apply filters
-              </Button>
-            </div>
+            {children}
+            <Button type="submit" kind="primary">
+              Apply filters
+            </Button>
           </div>
         )}
       </form>

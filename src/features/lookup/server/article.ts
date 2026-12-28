@@ -26,14 +26,10 @@ const off = () =>
   new AppError(
     "lookup_off",
     409,
-    "Library search is off. Turn it on in Settings, or fill in the article by hand.",
+    "Library search is off. Turn it on in Settings, or fill in the details by hand.",
   );
 const notAddress = () =>
-  new AppError(
-    "invalid_input",
-    400,
-    "Paste the web address of an article, such as https://example.com/story.",
-  );
+  new AppError("invalid_input", 400, "Paste the web address of a page, such as https://example.com/story.");
 const notPublic = () => new AppError("not_public", 400, `That address is not on the public web. ${BY_HAND}`);
 const noReply = () =>
   new AppError(
@@ -42,7 +38,7 @@ const noReply = () =>
     `That site did not answer. Check the link and your connection. ${BY_HAND}`,
   );
 const refused = () =>
-  new AppError("article_refused", 502, `That site did not share the article with Essaynauts. ${BY_HAND}`);
+  new AppError("article_refused", 502, `That site did not share the page with Essaynauts. ${BY_HAND}`);
 const missing = () =>
   new AppError("article_missing", 404, `That site has no page at this address. Check the link. ${BY_HAND}`);
 const notPage = () =>
@@ -50,7 +46,7 @@ const notPage = () =>
 const nameless = () =>
   new AppError("article_unreadable", 502, `That page does not say what it is. ${BY_HAND}`);
 const replaced = () => new AppError("lookup_replaced", 409, "A newer link replaced this one.");
-const noPicture = () => new AppError("not_found", 404, "That article has no picture Essaynauts can use.");
+const noPicture = () => new AppError("not_found", 404, "That page has no picture Essaynauts can use.");
 
 interface State {
   /** Stops the page being read now. A newer link, or turning search off, does that. */
@@ -133,7 +129,7 @@ function inLibrary(app: App, address: string): ArticleReply["inLibrary"] {
 /** Read what the page at a link says about itself. Asked for only when the reader presses the button. */
 export async function readArticle(
   app: App,
-  { url: typed, again }: z.output<typeof articleInput>,
+  { url: typed, medium, again }: z.output<typeof articleInput>,
   left?: AbortSignal,
 ): Promise<ArticleReply> {
   const asked = cleanAddress(typed);
@@ -157,7 +153,7 @@ export async function readArticle(
       throw noReply();
     });
     if (running.signal.aborted) throw replaced();
-    const { picture, ...found } = readPage(decodePage(bytes, type), asked, url.href);
+    const { picture, ...found } = readPage(decodePage(bytes, type), asked, url.href, medium);
     if (!found.title) throw nameless();
     let id: string | null = null;
     if (picture) {

@@ -5,10 +5,13 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Confirm, Dialog, Field, Message, Notice } from "@/ui/controls";
+import { Button, ChoiceGroup, Confirm, Dialog, DiscardButton, Field, Message, Notice } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
+import { useWindow } from "@/ui/in-window";
 import { focusRow, Paged } from "@/ui/paged";
+import { shownDay } from "@/features/library/shared/dates";
 import { SearchBox } from "@/ui/search-box";
-import { rescueFocus } from "@/ui/rescue-focus";
+import { inFront, rescueFocus } from "@/ui/rescue-focus";
 import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import {
   type Decision,
@@ -23,8 +26,9 @@ import { Bearing } from "./bearing";
 import { ADDRESS } from "./linked-writing";
 import type { Picked } from "./writing-picker";
 
+/** The first field of a new reflection, for a button elsewhere that leads to it. */
+export const NEW_REFLECTION = "form[aria-label='New reflection'] textarea";
 export const newKey = ({ kind, id }: Picked) => `reflection:new:${kind}:${id}`;
-const day = (at: string) => new Date(at).toLocaleDateString(undefined, { dateStyle: "long" });
 
 /** What a new reflection begins with. An empty one is a plain reflection. */
 export interface Start {
@@ -72,15 +76,22 @@ export function Reflections({
   useEffect(() => {
     latest.current = writing;
   });
+  // The button that opened this with a form is gone, so focus waits here while the list loads.
+  const wasAsked = useRef(writing !== null);
+  useEffect(() => {
+    if (wasAsked.current) section.current?.focus();
+  }, []);
   const toQuestion = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-question]"));
-  const toWrite = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-write]"));
+  // The foot of a window holds the buttons that begin something here.
+  const isInWindow = useWindow() !== null;
+  const toWrite = () =>
+    rescueFocus(() => (isInWindow ? inFront() : section.current)?.querySelector<HTMLElement>("[data-write]"));
   return (
-    <div className="stack" ref={section}>
+    <div className="stack focus-target" ref={section} tabIndex={-1}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
-      {from && !asked && (
+      {from && !asked && !isInWindow && (
         <div>
           <Button
-            kind="primary"
             icon="challenge"
             onClick={() => {
               setAsked(challenge(material(), MAX_CLAIM));
@@ -139,7 +150,8 @@ export function Reflections({
               kind="quiet"
               onClick={() => {
                 setAsked(null);
-                rescueFocus(() => section.current?.querySelector("button"));
+                if (isInWindow) toWrite();
+                else rescueFocus(() => section.current?.querySelector("button"));
               }}
             >
               Done
@@ -172,7 +184,7 @@ export function Reflections({
                 ))}
               </ul>
             )}
-            {from && !shown && (
+            {from && !shown && !isInWindow && (
               <div className="row">
                 {hasDraft(newKey(from)) ? (
                   <Button icon="plus" data-write onClick={() => setWriting({})}>
@@ -202,7 +214,8 @@ export function Reflections({
                   toWrite();
                 }}
                 onSaved={async () => {
-                  const another = latest.current !== shown;
+                  // Closed meanwhile, there is no other form to stay in.
+                  const another = latest.current !== null && latest.current !== shown;
                   if (!another) setWriting(null);
                   setSaving(null);
                   await first();
@@ -266,7 +279,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
   return (
     <div className="stack-tight" ref={card}>
       <h3>
-        <time dateTime={item.createdAt}>{day(item.createdAt)}</time>
+        <time dateTime={item.createdAt}>{shownDay(item.createdAt)}</time>
       </h3>
       <p className="serif prose" dir="auto">
         {item.claim}
@@ -315,17 +328,20 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
           Artifact found: {item.artifacts.join(", ")}. <Link href="/journal">Open the Field Journal</Link>
         </p>
       )}
-      {item.correctedAt && <p className="small quiet">Wording corrected {day(item.correctedAt)}</p>}
+      {item.correctedAt && <p className="small quiet">Wording corrected {shownDay(item.correctedAt)}</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
         <Button
           data-correct
-          aria-label={`Correct wording, ${day(item.createdAt)}`}
+          aria-label={`Correct wording, ${shownDay(item.createdAt)}`}
           onClick={() => setEditing(true)}
         >
           Correct wording
         </Button>
-        <Button aria-label={`Remove reflection, ${day(item.createdAt)}`} onClick={() => setRemoving(true)}>
+        <Button
+          aria-label={`Remove reflection, ${shownDay(item.createdAt)}`}
+          onClick={() => setRemoving(true)}
+        >
           Remove
         </Button>
       </div>
@@ -398,6 +414,7 @@ interface CorrectProps {
 function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
   const draft = useDraft(`reflection:${item.id}`, { claim: item.claim, text: item.text });
   const [busy, setBusy] = useState(false);
+  useEntered({ busy });
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const save = async () => {
@@ -423,7 +440,7 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
       }}
     >
       <p className="small quiet">
-        This fixes the words you saved on {day(item.createdAt)}. If you changed your mind, write a new
+        This fixes the words you saved on {shownDay(item.createdAt)}. If you changed your mind, write a new
         reflection, so both stay.
       </p>
       {draft.outdated && (
@@ -446,14 +463,18 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
         <Button type="submit" kind="primary" busy={busy}>
           Save correction
         </Button>
-        <Button
-          onClick={() => {
+        <DiscardButton
+          dirty={draft.dirty}
+          label="Cancel"
+          idle="Cancel"
+          busy={busy}
+          onDiscard={() => {
             draft.clear();
             onClose();
           }}
         >
-          {draft.dirty ? "Discard" : "Cancel"}
-        </Button>
+          The saved reflection stays as it was.
+        </DiscardButton>
       </div>
     </form>
   );
@@ -488,8 +509,8 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
   const isEarlier =
     draft.restored && Boolean(start.claim || start.evidence) && draft.value.claim !== start.claim;
   const [busy, setBusy] = useState(false);
+  useEntered({ busy });
   const [picking, setPicking] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
   const evidence = useRef<HTMLUListElement>(null);
   const add = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -520,9 +541,10 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
       await onSaved();
     } catch (reason) {
       setError(messageOf(reason));
-      setBusy(false);
       onFailed();
     }
+    // Also after a save, because the form stays when the reader began another one meanwhile.
+    setBusy(false);
   };
   const asking = useRef<HTMLDivElement>(null);
   const question = useId();
@@ -609,24 +631,22 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
           </Button>
           {/* Closing keeps what was typed, in case it was a mistake. */}
           <Button onClick={onClose}>Close</Button>
-          {draft.dirty && <Button onClick={() => setDiscarding(true)}>Discard reflection</Button>}
+          <DiscardButton
+            dirty={draft.dirty}
+            label="Discard reflection"
+            busy={busy}
+            onDiscard={() => {
+              draft.clear();
+              onClose();
+            }}
+          >
+            It has not been saved. This cannot be undone.
+          </DiscardButton>
           <span className="small quiet" role="status">
             {draft.dirty ? "Not saved yet" : ""}
           </span>
         </div>
       </form>
-      <Confirm
-        title="Discard this reflection?"
-        open={discarding}
-        action="Discard"
-        onClose={() => setDiscarding(false)}
-        onConfirm={() => {
-          draft.clear();
-          onClose();
-        }}
-      >
-        <p>It has not been saved. This cannot be undone.</p>
-      </Confirm>
       <Dialog title="Add a Quote" open={picking} onClose={() => setPicking(false)}>
         <QuotePicker
           from={from}
@@ -669,6 +689,7 @@ const scopeOf = ({ kind, id }: Picked, place: string): Record<string, string> =>
 function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem) => void }) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  useEntered({ dirty: false });
   const places = PLACES[from.kind];
   const [place, setPlace] = useState(places[0]!.value);
   const chosen = places.find((option) => option.value === place);

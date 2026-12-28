@@ -20,12 +20,17 @@ Write the launcher in C# and compile it with the .NET Framework compiler include
 
 ## Build tool source
 
-Inno Setup comes from the pinned `innosetup` npm package, a community copy of version 6.4.1. The build checks the maintainer's signature on the compiler. The setup loader files inside it are unsigned, so the build compares them with fixed checksums. Before a public release, build with the official Inno Setup download and compare the results.
+Inno Setup comes from the pinned `innosetup` npm package, a community copy of version 6.4.1. The build checks the maintainer's signature on the compiler. The setup loader files inside it are unsigned, so the build compares them with fixed checksums. On 2026-12-28 every program and library in the package matched the [official 6.4.1 download](https://github.com/jrsoftware/issrc/releases/tag/is-6_4_1), whose SHA-256 is `f41760e1f1ae15d2089bb6ab162e21720b92ae7506ed70667b39200063d68e34`. Repeat that comparison before changing the version.
+
+## Releases
+
+The [Release workflow](../../.github/workflows/release.yml) runs by hand from `main`. It stops if the version already has a tag or the same files have no passing `verify`. One job builds the installer, installs it and removes it. A second job, the only one that can write to the repository, publishes it with its SHA-256 and the notes in `docs/releases/`.
 
 ## Alternatives
 
 | Option | Reason against it now |
 | --- | --- |
+| MSI | Tried on 2026-12-28 and dropped. The maintainer judged it unnecessary complexity beside a working setup program. |
 | Electron or Tauri | Adds another rendering engine or toolchain. [0057](0057-desktop-window.md) uses the engine in Windows. |
 | Go or Rust launcher | Small and fast, but needs a separate compiler and tray library. |
 | Node.js launcher with a script | No tray icon without another native package. |

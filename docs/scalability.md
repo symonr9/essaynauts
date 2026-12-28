@@ -104,6 +104,25 @@ One slow sample decides the first row. The last was missed [before search existe
 
 An earlier version of the index started over after every save. While essays were being added without a pause, it took about nine tenths of the server's time. A catch-up now covers the library as it was when it began, and later changes wait for the next one. SEARCH-01 checks this.
 
+## Measured database reads
+
+Measured on 2026-12-28 in a Linux cloud container with Node 22. The library had 2,500 books, 35,000 Notes, 1,000 essays and 2,500 worlds, close to the heavy profile above. Each row is one server call with nothing else running. Browser time is left out.
+
+| Operation | Samples | Median before | Median after |
+| --- | ---: | ---: | ---: |
+| Compare the whole library with the search index | 1 | 1,653 ms | 210 ms |
+| List the Notes of a book that has few | 5 | 64 ms | 3 ms |
+| Show the first page of Notes | 5 | 52 ms | 24 ms |
+| Search Notes with no match | 5 | 251 ms | 121 ms |
+| Read what one world is designed from | 5 | 15 ms | 1 ms |
+| Read 200 Notes as **Export writing** does | 2 | 780 ms | 303 ms |
+
+One reader owns every row in a library. SQLite expects an owner to match about ten rows unless it has statistics, so it chose the owner index over the few IDs a query named and read every record. `checked` in `src/server/db/query.ts` keeps a condition away from the index. Use it when another condition names a few records. The search queries write the same plus sign themselves. SCALE-02 checks the plans.
+
+Running `ANALYZE` was not tried. It could store samples of indexed values such as titles in the library file, where they might outlast a permanent deletion.
+
+**Export writing** still holds the server for the whole export. All 35,000 Notes and 1,000 essays took 72 seconds in one run. The old version was stopped before it finished, and its 200-Note sample points to more than two minutes for the Notes alone. Writing the ZIP in parts would let saves through and has not been built.
+
 ## How to test a change
 
 1. Choose the affected [scale cases](test-suites/10-scalability.md). Start with a small deterministic fixture in Jest or Playwright. Check exact outcomes and work counts before timing anything.

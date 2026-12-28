@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { apiBeacon } from "./api";
+import { useDraftEntered } from "./entered";
 
 /** What the reader changed, and the saved value each change began from. */
 interface Edits {
@@ -22,8 +23,11 @@ const back = (event: PageTransitionEvent) => {
   if (event.persisted) report(true);
 };
 
+const readers = new Set<() => void>();
+
 /** Warn before the tab closes and let Quit know, but only while some form holds unsaved text. */
 function watch() {
+  for (const read of readers) read();
   const dirty = drafts.size > 0;
   if (dirty === (timer !== undefined)) return;
   report(dirty);
@@ -43,6 +47,19 @@ function watch() {
 
 /** Some earlier text for this form is waiting in the tab. */
 export const hasDraft = (key: string) => drafts.has(key);
+
+const onDrafts = (read: () => void) => {
+  readers.add(read);
+  return () => void readers.delete(read);
+};
+
+/** The same, for a label that must follow the draft while it comes and goes. */
+export const useHasDraft = (key: string) =>
+  useSyncExternalStore(
+    onDrafts,
+    () => drafts.has(key),
+    () => false,
+  );
 
 /** The rest of each waiting draft's key after this start, such as the IDs behind "reflection:new:essay:". */
 export const draftsUnder = (start: string): string[] =>
@@ -89,6 +106,14 @@ export function useDraft<T extends object>(key: string, saved: T): Draft<T> {
     else drafts.delete(key);
     watch();
   }, [key, edits, dirty]);
+  useDraftEntered({
+    dirty,
+    discard: () => {
+      drafts.delete(key);
+      watch();
+      setEdits(NONE);
+    },
+  });
   return {
     value: { ...saved, ...edits.changed },
     set: (next) =>

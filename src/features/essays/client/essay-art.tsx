@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment } from "react";
-import { Globe, Portrait, Unshaped } from "@/features/worlds/client/art";
+import { Globe, Portrait } from "@/features/worlds/client/art";
 import type { EssayArt } from "@/features/worlds/shared/worlds";
 import type { EssaySummary } from "../shared/essays";
 
@@ -22,13 +22,10 @@ export const missingArt = (essays: EssaySummary[] = []): string =>
 export function EssayArtwork({ art: { books, more, creature } }: { art: EssayArt }) {
   const own = creature?.found;
   const residents = books.flatMap(({ world }) => world?.previews ?? []).filter(({ id }) => id !== own?.id);
-  if (!books.length && !creature) return null;
+  // An essay that has met no creature shows only its books. An empty square there would look like a lost picture.
+  if (!books.length && !own) return null;
   const pictures = [
-    ...(own
-      ? [<Portrait key={own.id} specimen={own} size="tiny" />]
-      : creature
-        ? [<Unshaped key="unshaped" size="tiny" />]
-        : []),
+    ...(own ? [<Portrait key={own.id} specimen={own} size="tiny" />] : []),
     ...books.map(({ id, world }) => (
       <Globe
         key={id}

@@ -278,9 +278,7 @@ describe("BW-07 and BW-08 creatures", () => {
       Array.from({ length: 72 }, (_, at) => makeFauna(seed, at, alone, shapeFrom(seed, at, [])).name),
     );
     [...names].forEach((name, at) => resident({ id: `taken-${at}`, name, bookId: null }));
-    const second = [...names].map((name, at) =>
-      resident({ id: `second-${at}`, name: `${name} No. 2`, bookId: null }),
-    );
+    [...names].forEach((name, at) => resident({ id: `second-${at}`, name: `${name} No. 2`, bookId: null }));
     expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
     const mine = app.db
       .select()
@@ -289,7 +287,6 @@ describe("BW-07 and BW-08 creatures", () => {
       .get();
     expect(mine!.name).toMatch(/ No\. 3$/);
     expect(names.has(mine!.name.replace(" No. 3", ""))).toBe(true);
-    expect(second).toHaveLength(names.size);
   });
 
   it("BW-14 and BW-18: tells nothing about a creature until its essay is unlocked", async () => {

@@ -23,7 +23,7 @@ export function HelpButton({ topic }: { topic: HelpTopicId }) {
           setOpen(true);
         }}
       />
-      <Dialog title={title} open={open} onClose={() => setOpen(false)} dismissible>
+      <Dialog title={title} open={open} onClose={() => setOpen(false)}>
         <div className="stack help-page">
           {page.body.map((text) => (
             <p key={text}>{text}</p>

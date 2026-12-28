@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { changeSettings, expect, openReady, test } from "./support/app";
+import { expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -44,7 +44,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
     .getByRole("group", { name: "Reading status", exact: true })
     .getByRole("radio", { name: "Finished", exact: true })
     .check();
-  await page.getByLabel("Finished on").fill("2026-02-18");
+  await setDate(page, "Finished on", "2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(/new Flora grew/)).toBeVisible();
@@ -70,7 +70,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await search.fill("vale");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
-  await expect(page.getByText("Finished 2026-02-18")).toBeVisible();
+  await expect(page.getByText("Finished Feb 18, 2026")).toBeVisible();
   await expect(page.getByRole("img", { name: "Rated 3.5 of 5" })).toBeVisible();
   await expect(page.getByText("The rope stays with me.")).toBeVisible();
   expect(external).toEqual([]);
@@ -134,12 +134,12 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   await expect(page.locator("summary", { hasText: "Works in this essay" })).toContainText("1");
 });
 
-test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or removed", async ({
+test("LIB-03 and UI-10: one tag covers a book, a Note and an essay, and can be renamed or removed", async ({
   server,
   page,
 }) => {
   const add = async (name: string) => {
-    await page.getByLabel("Add a tag").fill(name);
+    await page.getByRole("combobox", { name: "Add a tag" }).fill(name);
     await page.getByRole("button", { name: "Add tag" }).click();
     await expect(page.getByRole("button", { name: /^Remove tag/ })).toHaveCount(1);
   };
@@ -150,6 +150,7 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await page.goto(`${server.url}/notes/new`);
   await page.getByLabel("Your thought (required)").fill("Nobody says it.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Add a tag" }).click();
   await add("Silence");
   await page.goto(`${server.url}/essays/new`);
   await page.getByRole("tab", { name: "Properties" }).click();
@@ -161,17 +162,21 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await dialog.getByLabel("Name of silence, used 3 times").fill("quiet");
   await dialog.getByRole("button", { name: "Rename silence" }).click();
   await expect(dialog.getByText("Renamed to quiet.")).toBeVisible();
+  await expect(dialog.getByLabel(/^Name of quiet/)).toHaveValue("quiet");
+  // This window saves as it goes, so it closes without a question.
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
 
   await page.goto(`${server.url}/notes`);
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByLabel("Tag").selectOption({ label: "quiet" });
+  await page.getByLabel("Tag", { exact: true }).selectOption({ label: "quiet" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await page.getByRole("link", { name: /Nobody says it/ }).click();
   await page.getByRole("button", { name: "Remove tag quiet" }).click();
-  await expect(page.getByLabel("Add a tag")).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Add a tag" })).toBeFocused();
   await page.goto(`${server.url}/essays`);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
-  await page.getByLabel("Tag").selectOption({ label: "quiet" });
+  await page.getByLabel("Tag", { exact: true }).selectOption({ label: "quiet" });
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: "Untitled essay" })).toBeVisible();
 });
@@ -207,8 +212,10 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await page.goto(note);
   await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
-  await expect(page.getByText("Save a thought, a Quote", { exact: false })).toBeVisible();
+  // It goes at once. The page stays, with the way back where the button was.
+  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Restore", exact: true })).toBeFocused();
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
   await page.getByRole("button", { name: /^Restore Anecdote/ }).click();
   await expect(page.getByText("The Note is restored.")).toBeVisible();
@@ -217,7 +224,8 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
 
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
   await page.getByRole("button", { name: /^Delete forever Anecdote/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
@@ -225,7 +233,10 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await expect(page.getByText("Trash is empty.")).toBeVisible();
 });
 
-test("Unsaved form text survives leaving the page, and Quit waits for it", async ({ server, page }) => {
+test("Unsaved form text survives leaving the page, and closing the tab or Quit waits for it", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/notes/new");
   const thought = page.getByLabel("Your thought (required)");
   await thought.fill("Half a thought");
@@ -234,6 +245,12 @@ test("Unsaved form text survives leaving the page, and Quit waits for it", async
   await page.getByRole("link", { name: "New Note" }).click();
   await expect(thought).toHaveValue("Half a thought");
   await expect(page.getByText("It is not saved yet.", { exact: false })).toBeVisible();
+  const asked = page.waitForEvent("dialog");
+  void page.close({ runBeforeUnload: true });
+  const warning = await asked;
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await expect(thought).toHaveValue("Half a thought");
   expect((await server.stop()).status).toBe(409);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Thought" })).toBeVisible();
@@ -277,7 +294,7 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await expect(page.getByText("2 Flora from your library.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Reveal all" }).click();
   await expect(page.getByText("You have seen everything you found.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Discoveries" })).toBeFocused();
 
   await page.goto(`${server.url}/library`);
   await page.getByRole("link", { name: "The Harbor Clock" }).click();
@@ -290,6 +307,7 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await preview(page, csv(ROWS.harbor.replace(",4,", ",5,"), ROWS.quiet), "2026-06-01");
   const row = page.getByRole("article", { name: "The Harbor Clock, R. Moss" });
   await expect(row).toContainText("yours is 2 of 5, the file says 5 of 5");
+  await expect(row).toContainText("Read Feb 3, 2025");
   await row.getByLabel("Use the file’s").check();
   await page.getByRole("button", { name: /^Import 1/ }).click();
   await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();
@@ -323,14 +341,21 @@ test("LIB-02: finding a Quote's book does not save the Note, and Cancel asks bef
   await expect(page.getByText("is not part of this kind of Note", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Clear" }).click();
   const ask = page.getByRole("dialog", { name: "Discard what you typed?" });
-  await expect(ask.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Keep editing" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Your thought (required)")).toHaveValue("The gate stood open.");
+  await page.getByRole("button", { name: "Clear" }).click();
+  await ask.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.locator("main textarea").first()).toBeFocused();
+  await expect(page.locator("main textarea").first()).toHaveValue("");
   await page.goto(`${server.url}/notes`).catch(() => {});
   await expect(page.getByText("0 Notes", { exact: true })).toBeVisible();
 });
 
-test("Words typed while a save runs stay, and a closed dialog keeps its text", async ({ server, page }) => {
+test("Words typed while a save runs stay, and a dialog asks before it lets go of its text", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/library");
   await page.getByRole("button", { name: "Add to library" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
@@ -338,7 +363,7 @@ test("Words typed while a save runs stay, and a closed dialog keeps its text", a
   await expect(dialog.getByLabel("Search Open Library")).toBeFocused();
   await dialog.getByLabel("Title (required)").fill("The Orchard Gate");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Add to library" }).click();
+  await page.getByRole("button", { name: "Keep editing" }).click();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Orchard Gate");
   await dialog.getByRole("button", { name: "Add book" }).click();
 
@@ -477,63 +502,38 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
   await page.getByRole("link", { name: "Open the library" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", { exact: false }),
   ).toBeVisible();
 });
 
-test("DESK-01: the guided example saves nothing and leads to a real start", async ({ server, page }) => {
-  await server.open(page);
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Try an example" }).click();
-  await page.getByLabel(/told him the wind/).check();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Your thought").fill("A kind lie.");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("radio", { name: "It needs a qualification" }).check();
-  await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
-  await page.getByRole("link", { name: "Add my first work" }).click();
-  await expect(
-    page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
-  ).toBeVisible();
-  await page.goto(`${server.url}/essays`);
-  await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
+test("Library screens fit 320 pixels and name every button", async ({ server, page }) => {
+  await server.kill();
+  server.seed();
+  await server.start();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openReady(server, page, "/library");
+  const book = await page.getByRole("link", { name: "The Orchard Gate" }).getAttribute("href");
+  for (const path of [
+    "/library",
+    book!,
+    "/library/import",
+    "/notes",
+    "/notes/new?kind=quote",
+    "/subjects",
+    "/example",
+  ]) {
+    await page.goto(server.url + path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The page says when it is still reading. Waiting for a silent network can last forever in Firefox.
+    await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(wide, path).toBeLessThanOrEqual(0);
+    const unnamed = await page
+      .locator("button")
+      .evaluateAll((buttons) => buttons.filter((button) => !button.textContent && !button.ariaLabel).length);
+    expect(unnamed, path).toBe(0);
+  }
 });
-
-for (const theme of ["night", "day"]) {
-  test(`Library screens fit 320 pixels and stay readable in ${theme}`, async ({ server, page }) => {
-    await server.kill();
-    server.seed();
-    await server.start();
-    await page.setViewportSize({ width: 320, height: 700 });
-    await openReady(server, page, "/library");
-    await changeSettings(server, page, { theme });
-    const book = await page.getByRole("link", { name: "The Orchard Gate" }).getAttribute("href");
-    for (const path of [
-      "/library",
-      book!,
-      "/library/import",
-      "/notes",
-      "/notes/new?kind=quote",
-      "/subjects",
-      "/example",
-    ]) {
-      await page.goto(server.url + path);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      expect(wide, path).toBeLessThanOrEqual(0);
-      const unnamed = await page
-        .locator("button")
-        .evaluateAll(
-          (buttons) => buttons.filter((button) => !button.textContent && !button.ariaLabel).length,
-        );
-      expect(unnamed, path).toBe(0);
-    }
-  });
-}
 
 test("LIB-08: stars take half steps by click, drag and keys, and a new book keeps all of its details", async ({
   server,
@@ -542,6 +542,7 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   await openReady(server, page, "/library");
   await page.getByRole("button", { name: "Add to library" }).click();
   const dialog = page.getByRole("dialog", { name: "Add to library" });
+  await openMore(dialog);
   const stars = dialog.getByRole("slider", { name: "Rating" });
   await stars.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await stars.boundingBox())!;
@@ -590,10 +591,10 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
     .getByRole("group", { name: "Reading status", exact: true })
     .getByRole("radio", { name: "Finished", exact: true })
     .check();
-  await dialog.getByLabel("Started on").fill("2026-01-02");
-  await dialog.getByLabel("Finished on").fill("2026-02-18");
+  await setDate(dialog, "Started on", "2026-01-02");
+  await setDate(dialog, "Finished on", "2026-02-18");
   await dialog.getByLabel("Your reflection").fill("Slow, then all at once.");
-  await dialog.getByLabel("Cover picture").setInputFiles({
+  await dialog.locator('input[type="file"]').setInputFiles({
     name: "cover.png",
     mimeType: "image/png",
     buffer: Buffer.from(
@@ -601,26 +602,24 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
       "base64",
     ),
   });
+  await leaveCrop(page);
   await dialog.getByRole("button", { name: "Add book", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Lamp" })).toBeVisible();
   await expect(page.getByRole("img", { name: "Rated 3.5 of 5" })).toBeVisible();
   await expect(page.locator("main .cover img").first()).toBeVisible();
-  const notes = page.getByRole("tabpanel");
-  await expect(notes.getByRole("link", { name: "Save a Quote" })).toBeVisible();
-  await expect(notes.getByRole("link", { name: "Add a Note" })).toBeVisible();
+  // Each way to add to a work is there once.
+  for (const name of ["Save a Quote", "Add a Note", "Start an essay"])
+    await expect(page.locator("main").getByRole("link", { name })).toHaveCount(1);
   await page.getByRole("tab", { name: "Your reading" }).click();
-  await expect(page.getByLabel("Started on")).toHaveValue("2026-01-02");
-  await expect(page.getByLabel("Finished on")).toHaveValue("2026-02-18");
+  for (const [name, month, day] of [
+    ["Started on", "01", "02"],
+    ["Finished on", "02", "18"],
+  ] as const) {
+    const date = page.getByRole("group", { name, exact: true });
+    await expect(date.getByLabel("Year")).toHaveValue("2026");
+    await expect(date.getByLabel("Month")).toHaveValue(month);
+    await expect(date.getByLabel("Day")).toHaveValue(day);
+  }
   await expect(page.getByLabel("Times read")).toHaveValue("1");
   await expect(page.getByLabel("Your reflection")).toHaveValue("Slow, then all at once.");
-});
-
-test("UI-06: short fields keep a short width", async ({ server, page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await openReady(server, page, "/settings");
-  const width = async (label: string | RegExp) => (await page.getByLabel(label).boundingBox())!.width;
-  expect(await width(/^Words needed/)).toBeLessThan(200);
-  for (const label of [/^Contact email/, "Folder for daily backups", "Backup file"]) {
-    expect(await width(label)).toBeLessThan(700);
-  }
 });

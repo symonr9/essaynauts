@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { type ComponentProps, useEffect, useState } from "react";
 import { api } from "@/ui/api";
+import { afterPress } from "@/ui/press";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
-import { useOpensDiscovery } from "./discovery-open";
 import { settleAll } from "./settling";
 
 /**
@@ -21,6 +21,7 @@ function useArt<T>(path: string, version: string): { data: T | null; busy: boole
     settleAll()
       .catch(() => {})
       .then(() => api<T>("GET", path, undefined, request.signal))
+      .finally(afterPress)
       .then((next) => !request.signal.aborted && setFound({ data: next, seen: wanted }))
       .catch(() => !request.signal.aborted && setFound((last) => ({ ...last, seen: wanted })));
     return () => request.abort();
@@ -51,10 +52,28 @@ export function BookWorldLink({ bookId, version = "" }: { bookId: string; versio
   return found?.world ? <WorldLink world={found.world} label={`The world of ${found.world.title}`} /> : null;
 }
 
+interface BookWorldArtProps {
+  bookId: string;
+  version: string;
+  /** The reader has revealed this world, so its place is kept while it loads. */
+  expected: boolean;
+}
+
 /** A book's world and who lives there, in one row. Each leads to its own page. */
-export function BookWorldArt({ bookId, version }: { bookId: string; version: string }) {
-  const world = useArt<BookWorld>(`/worlds/${bookId}`, version).data?.world;
-  if (!world) return null;
+export function BookWorldArt({ bookId, version, expected }: BookWorldArtProps) {
+  const { data, busy } = useArt<BookWorld>(`/worlds/${bookId}`, version);
+  const world = data?.world;
+  if (!world) {
+    return expected && busy ? (
+      <div className="sky row book-worldly" aria-hidden="true">
+        <span className="art-link">
+          <span className="sky">
+            <Globe recipe={null} stage={0} />
+          </span>
+        </span>
+      </div>
+    ) : null;
+  }
   return (
     <div className="sky row book-worldly" role="group" aria-label="This world">
       <WorldLink world={world} label={`The world of ${world.title}`} />
@@ -67,14 +86,12 @@ export function BookWorldArt({ bookId, version }: { bookId: string; version: str
 
 /** A small picture of a resident that opens its entry. */
 function ResidentLink({ specimen }: { specimen: Specimen }) {
-  const opens = useOpensDiscovery(specimen.id);
   return (
     <Link
       className="art-link"
       href={`/journal/${specimen.id}`}
       aria-label={shownName(specimen)}
       title={shownName(specimen)}
-      onClick={opens}
     >
       <Portrait specimen={specimen} />
     </Link>

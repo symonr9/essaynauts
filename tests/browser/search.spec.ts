@@ -136,15 +136,16 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await expect(results).toContainText("contains “mercy”, “punishment”");
   await results.getByRole("link", { name: /^Open/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: "Back to Search" }).click();
+  const shown = page.getByRole("dialog", { name: "Quote" });
+  await shown.getByRole("button", { name: "Close" }).click();
+  await expect(shown).toHaveCount(0);
   await expect(results.getByRole("article")).toHaveCount(1);
   await expect(box(page)).toHaveValue("mercy punishment");
   // What was removed since is not shown again.
   await results.getByRole("link", { name: /^Open/ }).click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Move to Trash" }).click();
-  await expect(page).not.toHaveURL(/\/notes\/[^/]+$/);
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Search" }).click();
+  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await shown.getByRole("button", { name: "Close" }).click();
   await expect(box(page)).toHaveValue("mercy punishment");
   await expect(page.getByText("Nothing you saved matches that. Try other words.")).toBeVisible();
   await expect(results).toHaveCount(0);
@@ -370,7 +371,9 @@ test("NET-SEARCH the download says what went wrong, or finds by meaning when it 
     await expect(page.getByRole("button", { name: "Try the download again" })).toBeVisible();
     return;
   }
-  await expect(page.getByText(/^On\. \d+ passages read\.$/)).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/^Ready\. Search can find \d+ passages by meaning\.$/)).toBeVisible({
+    timeout: 90_000,
+  });
   await page.goto(`${server.url}/search`);
   await box(page).fill("forgiving a thief");
   await box(page).press("Enter");

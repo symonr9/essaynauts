@@ -43,6 +43,7 @@ const SHELF: Record<Medium, string> = {
   show: "TV shows",
   game: "Games",
   article: "Articles",
+  talk: "Talks",
 };
 
 /** Read ratings, or a list, exported from IMDb. A rated title counts as finished. */

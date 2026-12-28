@@ -24,6 +24,8 @@ export const settingsChange = z.strictObject({
   bookSearch: z.boolean().optional(),
   lookupContact: lookupContact.optional(),
   imageSearch: imageSearch.optional(),
+  quoteCovers: z.boolean().optional(),
+  noteCovers: z.boolean().optional(),
   worlds: tuning.optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
@@ -44,6 +46,9 @@ export interface Settings {
   lookupContact: string | null;
   /** Where the reader looks for covers: a search engine's name or an address with %s in it. */
   imageSearch: string;
+  /** Whether a Quote, and any other Note, shows the cover of its work. */
+  quoteCovers: boolean;
+  noteCovers: boolean;
   /** How new planets, Flora and Fauna are made. */
   worlds: Tuning;
 }

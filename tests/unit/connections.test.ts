@@ -200,7 +200,16 @@ describe("1D review", () => {
     });
     await ok("POST", `/notes/${cited.id}/trash`);
     for (const name of ["../../x", "C:\\x", "NUL", "\u202ehidden"]) await ok("POST", "/subjects", { name });
+    const day = { kind: "anecdote", text: "We moved to the coast.", happenedOn: "2019-07" };
+    const moved = await ok("POST", "/notes", day);
     const files = await unpack();
+    // A file to read says a date in words, and the record beside it is exact.
+    const [, coast] = [...files].find(([, words]) => words.includes(day.text))!;
+    expect(coast).toContain("Happened: Jul 2019");
+    expect(coast).not.toContain(moved.createdAt);
+    expect(JSON.parse(files.get("relationships.json")!).notes).toContainEqual(
+      expect.objectContaining({ id: moved.id, happenedOn: "2019-07", recordedAt: moved.createdAt }),
+    );
     for (const name of files.keys()) {
       expect(name).toMatch(
         /^(?:(?:notes|essays|subjects)\/[\p{L}\p{N}-]+-[0-9a-f]{8}\.md|relationships\.json)$/u,
@@ -209,7 +218,7 @@ describe("1D review", () => {
     const all = [...files.values()].join("\n");
     expect(all).not.toContain("BINNED-THOUGHT");
     expect(all).not.toContain("DROPPED-CITATION");
-    const [page] = [...files].find(([name]) => name.startsWith("notes/"))!.slice(1);
+    const [, page] = [...files].find(([name, words]) => name.startsWith("notes/") && words !== coast)!;
     const { doc } = fromSource(page!);
     const quoted = doc.content!.find((node) => node.type === "blockquote")!;
     expect(plainText(quoted)).toBe(verse.trim());

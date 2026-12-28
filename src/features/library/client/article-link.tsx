@@ -6,8 +6,10 @@ import type { ArticleReply, FoundArticle } from "@/features/lookup/shared/lookup
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
 import { MAX_ADDRESS } from "../shared/address";
+import { oneOf, type Paged } from "../shared/media";
 
 interface ArticleLinkProps {
+  medium: Paged;
   value: string;
   /** Without lookups the address is kept and nothing is asked. */
   canAsk: boolean;
@@ -17,8 +19,16 @@ interface ArticleLinkProps {
   onBusy: (isBusy: boolean) => void;
 }
 
-/** The address of an article, and a button that asks its page for the details. */
-export function ArticleLink({ value, canAsk, disabled, onChange, onFound, onBusy }: ArticleLinkProps) {
+/** The address of an article or a talk, and a button that asks its page for the details. */
+export function ArticleLink({
+  medium,
+  value,
+  canAsk,
+  disabled,
+  onChange,
+  onFound,
+  onBusy,
+}: ArticleLinkProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [known, setKnown] = useState<ArticleReply["inLibrary"]>(null);
@@ -33,7 +43,7 @@ export function ArticleLink({ value, canAsk, disabled, onChange, onFound, onBusy
     if (isBusy || disabled) return;
     setError(null);
     setKnown(null);
-    if (!value.trim()) return setError("Paste the web address of an article first.");
+    if (!value.trim()) return setError(`Paste the web address of ${oneOf(medium)} first.`);
     const controller = new AbortController();
     running.current = controller;
     work(true);
@@ -41,7 +51,7 @@ export function ArticleLink({ value, canAsk, disabled, onChange, onFound, onBusy
       const { found, inLibrary } = await api<ArticleReply>(
         "POST",
         "/lookup/article",
-        { url: value, again },
+        { url: value, medium, again },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -51,7 +61,7 @@ export function ArticleLink({ value, canAsk, disabled, onChange, onFound, onBusy
       if (controller.signal.aborted) return;
       // Another tab asked about a link since. This one can be asked again.
       const isReplaced = reason instanceof ApiError && reason.code === "lookup_replaced";
-      setError(isReplaced ? "Another tab asked for an article. Try again." : messageOf(reason));
+      setError(isReplaced ? "Another tab asked for a page. Try again." : messageOf(reason));
     }
     work(false);
   };
@@ -69,7 +79,11 @@ export function ArticleLink({ value, canAsk, disabled, onChange, onFound, onBusy
         label="Web address"
         hint={
           canAsk
-            ? "Paste a link, then choose Get details to fill in the form."
+            ? `Paste a link, then choose Get details to fill in the form.${
+                medium === "talk"
+                  ? " For a podcast, use the page of the show. Each Note can name its episode."
+                  : ""
+              }`
             : "Library search is off in Settings, so fill in the details yourself."
         }
         error={error}
@@ -105,7 +119,7 @@ export function ArticleLink({ value, canAsk, disabled, onChange, onFound, onBusy
         {known && (
           <Message>
             <p>
-              {known.hidden ? "You hid this article: " : "This article is already in your library: "}
+              {known.hidden ? "You hid this one: " : "This is already in your library: "}
               <Link href={`/library/${known.id}`}>{known.title}</Link>
             </p>
           </Message>

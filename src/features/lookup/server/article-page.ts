@@ -1,7 +1,7 @@
 import "server-only";
 import { Parser } from "htmlparser2";
 import { cleanAddress, siteOf } from "@/features/library/shared/address";
-import { isCalendarDate, type WorkFacts } from "@/features/library/shared/media";
+import { isCalendarDate, type Paged, type WorkFacts } from "@/features/library/shared/media";
 import type { FoundDetails } from "../shared/lookup";
 import { clean, decode, NO_FOUND_EDITION, readHtml, whole } from "./describe";
 
@@ -116,11 +116,15 @@ const isFields = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const listOf = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
-const isArticle = (item: Fields) =>
-  listOf(item["@type"]).some((type) => typeof type === "string" && /(Article|Posting|Report)$/.test(type));
+const KINDS: Record<Paged, RegExp> = {
+  article: /(Article|Posting|Report)$/,
+  talk: /^(Podcast(Series|Season|Episode)|RadioSeries|RadioEpisode|VideoObject|AudioObject)$/,
+};
+const typesOf = (item: Fields) =>
+  listOf(item["@type"]).filter((type): type is string => typeof type === "string");
 
-/** The first article the page describes in its structured data, wherever it is nested. */
-function structured(scripts: string[]): Fields {
+/** The first article or talk the page describes in its structured data, wherever it is nested. */
+function structured(scripts: string[], medium: Paged): Fields {
   let left = MOST_NODES;
   for (const script of scripts) {
     let queue: unknown[];
@@ -133,7 +137,7 @@ function structured(scripts: string[]): Fields {
       const item = queue.shift();
       if (Array.isArray(item)) queue.push(...item.slice(0, left));
       else if (isFields(item)) {
-        if (isArticle(item)) return item;
+        if (typesOf(item).some((type) => KINDS[medium].test(type))) return item;
         queue.push(...[item["@graph"], item.mainEntity, item.mainEntityOfPage].filter(Boolean));
       }
     }
@@ -206,10 +210,37 @@ function addressOf(canonical: string, asked: string, reached: string): string {
   return siteOf(here) === siteOf(asked) ? asked : here;
 }
 
-/** Everything a page says about its article. `asked` is the link and `reached` is where it led. */
-export function readPage(html: string, asked: string, reached: string): PageFacts {
+/** Minutes from a length such as PT1H2M31S, or from a number of seconds. */
+function minutesOf(values: unknown[]): number | null {
+  for (const value of values) {
+    const length = text(value, 40);
+    const parts = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?$/.exec(length);
+    const [days, hours, minutes, seconds] = (parts?.slice(1) ?? []).map((part) => Number(part ?? 0));
+    const all = parts
+      ? days! * 86_400 + hours! * 3600 + minutes! * 60 + seconds!
+      : /^\d+$/.test(length)
+        ? Number(length)
+        : 0;
+    if (all > 0 && all <= 10_000 * 60) return Math.ceil(all / 60);
+  }
+  return null;
+}
+
+/** What only a talk has. A video of a sermon is a sermon, so the reader has the last word on its kind. */
+function talkFacts(types: string[], meta: (...names: string[]) => string[], duration: unknown): WorkFacts {
+  const form = types.some((type) => type.startsWith("Podcast"))
+    ? "podcast"
+    : types.includes("VideoObject") || meta("og:type").some((type) => /^video\b/i.test(type))
+      ? "video"
+      : null;
+  const minutes = minutesOf([duration, ...meta("og:video:duration", "video:duration", "music:duration")]);
+  return { ...(form && { kind: form }), ...(minutes && { runtime: minutes }) };
+}
+
+/** Everything a page says about its article or talk. `asked` is the link and `reached` is where it led. */
+export function readPage(html: string, asked: string, reached: string, medium: Paged = "article"): PageFacts {
   const page = collect(html);
-  const data = structured(page.scripts);
+  const data = structured(page.scripts, medium);
   const meta = (...names: string[]) => names.flatMap((name) => page.metas.get(name) ?? []);
   const site =
     [text(meta("og:site_name")[0], 200), nameOf(listOf(data.publisher)[0])].find(isName) ?? siteOf(reached);
@@ -222,9 +253,12 @@ export function readPage(html: string, asked: string, reached: string): PageFact
   ];
   const title = titles.map((one) => text(one, 500)).find(Boolean) ?? "";
   const described = [data.description, ...meta("og:description", "description", "twitter:description")];
-  const named = listOf(data.author).slice(0, 50).map(nameOf);
+  const named = listOf(data.author ?? data.creator)
+    .slice(0, 50)
+    .map(nameOf);
   const published = dayOf([
     data.datePublished,
+    data.uploadDate,
     ...meta("article:published_time", "citation_publication_date", "citation_date", "datepublished", "date"),
   ]);
   const words = page.articleWords >= FEWEST_WORDS ? page.articleWords : page.words;
@@ -232,7 +266,9 @@ export function readPage(html: string, asked: string, reached: string): PageFact
   const facts: WorkFacts = {
     site,
     ...(published && { published }),
-    ...(counted && { minutes: Math.max(1, Math.round(counted / PACE)) }),
+    ...(medium === "talk"
+      ? talkFacts(typesOf(data), meta, data.duration)
+      : counted && { minutes: Math.max(1, Math.round(counted / PACE)) }),
   };
   const pictures = [
     ...meta("og:image:secure_url", "og:image", "og:image:url", "twitter:image", "twitter:image:src"),

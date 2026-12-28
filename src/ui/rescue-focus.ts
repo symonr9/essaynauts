@@ -10,15 +10,24 @@ export function rescueFocus(find: () => HTMLElement | null | undefined, frames =
     const isLost = !held || held === document.body || (target && held !== target && held.contains(target));
     // The control may disappear a few frames after the action finishes.
     if (isLost) target?.focus();
-    else if (frames > 0) rescueFocus(find, frames - 1);
+    // A dialog that is still closing, or a button that is still busy, takes no focus yet.
+    const isMissed = isLost && target && document.activeElement !== target;
+    if ((!isLost || isMissed) && frames > 0) rescueFocus(find, frames - 1);
   });
 }
+
+/** About two seconds, for a list that is read again before the button that emptied it leaves. */
+export const SLOW_LIST = 120;
+
+/** What the reader can reach now: the last open dialog, or else the whole page. */
+export const inFront = (): ParentNode => [...document.querySelectorAll("dialog:modal")].at(-1) ?? document;
 
 /** Focus an element that is about to appear, such as the sidebar after it opens. */
 export function focusSoon(selector: string, frames = 10): void {
   requestAnimationFrame(() => {
-    const element = document.querySelector<HTMLElement>(selector);
-    if (element) element.focus();
-    else if (frames > 1) focusSoon(selector, frames - 1);
+    const element = inFront().querySelector<HTMLElement>(selector);
+    element?.focus();
+    // It may be there and still hidden, as in a section that is just opening.
+    if ((!element || document.activeElement !== element) && frames > 1) focusSoon(selector, frames - 1);
   });
 }

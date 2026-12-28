@@ -1,6 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { useWindow } from "./in-window";
+import { inFront } from "./rescue-focus";
 
 const keyOf = (id: string) => `essaynauts-folded:${id}`;
 /** Which sections are folded is remembered in this browser. It says nothing about what is in them. */
@@ -22,6 +24,13 @@ const remembered = {
   },
 };
 
+/** Open a section the reader just asked to see, whether it is on the page already or about to be. */
+export function unfold(id: string) {
+  remembered.write(id, false);
+  const section = inFront().querySelector(`[data-fold="${id}"]`)?.closest("details");
+  if (section) section.open = true;
+}
+
 interface FoldProps {
   /** Names the heading, so a link can lead here, and remembers whether the section is folded. */
   id: string;
@@ -34,7 +43,10 @@ interface FoldProps {
 /** A section with a heading that opens and closes it. It starts open and stays as the reader left it. */
 export function Fold({ id, title, panel, children }: FoldProps) {
   const section = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
+  // The page under a window may have a section with this name.
+  const name = useWindow() ? `window-${id}` : id;
+  // Before the browser reports the section as open, because that report would erase what is remembered.
+  useLayoutEffect(() => {
     const element = section.current!;
     const isWanted = () => location.hash === `#${id}`;
     if (remembered.isFolded(id) && !isWanted()) element.open = false;
@@ -46,7 +58,7 @@ export function Fold({ id, title, panel, children }: FoldProps) {
     return () => window.removeEventListener("hashchange", arrive);
   }, [id]);
   return (
-    <section className={panel ? "panel" : undefined} aria-labelledby={id}>
+    <section className={panel ? "panel" : undefined} aria-labelledby={name}>
       <details
         ref={section}
         className="fold"
@@ -56,7 +68,9 @@ export function Fold({ id, title, panel, children }: FoldProps) {
         }}
       >
         <summary>
-          <h2 id={id}>{title}</h2>
+          <h2 id={name} data-fold={id}>
+            {title}
+          </h2>
         </summary>
         <div className="stack fold-body">{children}</div>
       </details>

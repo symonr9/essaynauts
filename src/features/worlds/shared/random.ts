@@ -42,11 +42,9 @@ export const TIERS = ["common", "rare", "mythical"] as const;
 export type Tier = (typeof TIERS)[number];
 export const TIER_LABEL: Record<Tier, string> = { common: "Common", rare: "Rare", mythical: "Mythical" };
 
-/** 78 in 100 are Common, 20 Rare and 2 Mythical. */
-export const tierOf = (draw: number): Tier => (draw < 78 ? "common" : draw < 98 ? "rare" : "mythical");
 /**
- * Drawn once from the event's own seed, so no retry or relink can change it. Luck multiplies the chance of Rare and
- * Mythical, and 1 leaves the odds above.
+ * 78 in 100 are Common, 20 Rare and 2 Mythical. Drawn once from the event's own seed, so no retry or relink can change
+ * it. Luck multiplies the chance of Rare and Mythical, and 1 leaves these odds.
  */
 export function drawTier(seed: string, luck = 1): Tier {
   const draw = random(seed, "tier").next() * (78 + 22 * luck);

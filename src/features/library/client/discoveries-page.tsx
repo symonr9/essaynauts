@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
+import { settleAll } from "@/features/worlds/client/settling";
 import { api, messageOf } from "@/ui/api";
+import { readAgain } from "@/ui/changes";
 import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
 import { focusRow } from "@/ui/paged";
+import { InWindowPart } from "@/ui/page-top";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import type { Discovery, DiscoveryPage } from "../shared/library";
@@ -41,6 +44,8 @@ export function DiscoveriesPage() {
       );
       resource.set(next);
       if (one) setRevealed((current) => [one, ...current]);
+      // A page under the window shows them once they have designs, also when the reader has closed it by then.
+      settleAll().then(readAgain, () => {});
       setNotice(
         one
           ? `${FOUND[one.kind]} ${one.title}.`
@@ -61,17 +66,21 @@ export function DiscoveriesPage() {
         headingRef={heading}
         back="/library"
       />
-      {error && <Message tone="bad">{error}</Message>}
-      <Notice>{notice}</Notice>
+      <InWindowPart slot="say">
+        {error && <Message tone="bad">{error}</Message>}
+        <Notice>{notice}</Notice>
+      </InWindowPart>
       <Loaded resource={resource} what="discoveries">
         {({ discoveries, planets, flora }) =>
           planets + flora ? (
             <>
               <div className="row row-between">
                 <p>{things(planets, flora)} from your library. They are yours already.</p>
-                <Button kind="primary" onClick={() => void reveal(null, 0)}>
-                  Reveal all
-                </Button>
+                <InWindowPart slot="foot">
+                  <Button kind="primary" onClick={() => void reveal(null, 0)}>
+                    Reveal all
+                  </Button>
+                </InWindowPart>
               </div>
               <ul ref={list} tabIndex={-1} className="stack-tight focus-target">
                 {discoveries.map((item, position) => (

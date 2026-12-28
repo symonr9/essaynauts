@@ -1,0 +1,136 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import type { z } from "zod";
+import { importSource } from "@/server/db/schema";
+import { AppError } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import {
+  isComing,
+  type OpenedReview,
+  type Proposal,
+  type reviewInput,
+  type sortInput,
+} from "../shared/import";
+import { MOST_REVIEWS } from "../shared/sources";
+import {
+  type Book,
+  booksOf,
+  isSaved,
+  knownNotes,
+  matched,
+  propose,
+  reviewMoved,
+  savedTexts,
+  titleOf,
+} from "./import";
+import { gone, listSources, own } from "./sources";
+
+/** Sort a paste and keep its review, so that nothing a model was paid for is lost with the tab. */
+export async function startReview(
+  app: App,
+  input: z.output<typeof sortInput>,
+  request: Request,
+): Promise<Proposal & { id: string }> {
+  if (listSources(app).reviews.length >= MOST_REVIEWS) {
+    throw new AppError(
+      "reviews_full",
+      409,
+      `You have ${MOST_REVIEWS} reviews in progress. Finish or delete one of them first.`,
+    );
+  }
+  const proposal = await propose(app, input, request);
+  const id = randomUUID();
+  // The reader pressed Stop or left, so nobody waits for this.
+  if (request.signal.aborted) return { ...proposal, id };
+  await app.write((tx) => {
+    tx.insert(importSource)
+      .values({
+        id,
+        ownerId: app.ownerId,
+        isAlone: true,
+        place: 0,
+        title: titleOf(proposal, input.text),
+        person: "",
+        show: "",
+        medium: null,
+        text: input.text,
+        lines: 0,
+        state: "sorted",
+        proposal: JSON.stringify(proposal),
+        notes: proposal.notes.filter(isComing).length,
+        createdAt: app.timestamp(),
+      })
+      .run();
+    app.audit(tx, "note_import.review", null, `Notes ${proposal.notes.length}`);
+  });
+  return { ...proposal, id };
+}
+
+/**
+ * What one became, with the reader's changes. Works and words are looked up again, because another review may have added
+ * them since. From now on only this tab can change it.
+ */
+export async function openReview(app: App, id: string, editor: string): Promise<OpenedReview> {
+  const row = await app.write((tx) => {
+    const found = tx.select().from(importSource).where(own(app, id)).get();
+    if (!found?.proposal) throw gone();
+    tx.update(importSource).set({ editor }).where(own(app, id)).run();
+    return found;
+  });
+  const isSameTab = row.editor === editor;
+  const proposal = JSON.parse(row.proposal!) as Proposal;
+  const books = booksOf(app);
+  const saved = savedTexts(app);
+  return {
+    proposal: {
+      ...proposal,
+      works: proposal.works.map((work) => ({ ...work, ...found(books, work) })),
+      notes: proposal.notes.map((one) =>
+        isComing(one) && !one.isIn && isSaved(saved, one) ? { ...one, out: "saved" as const } : one,
+      ),
+    },
+    text: row.isAlone ? row.text : "",
+    added: row.added,
+    isSameTab,
+  };
+}
+
+/** The reader may have chosen a book by another name, so that choice comes before a search by title. */
+function found(books: Book[], work: Proposal["works"][number]): Pick<Proposal["works"][number], "book"> {
+  const chosen = work.book && books.find(({ id }) => id === work.book!.id);
+  // The reader has seen the medium by now, so a film is not taken for the book of the same name.
+  const alike = books.filter(({ medium }) => medium === work.medium);
+  if (!chosen) return { book: matched(alike, work).book };
+  const { id, title, author, medium } = chosen;
+  return { book: { id, title, author, medium } };
+}
+
+/** Keep the reader's changes. */
+export async function saveReview(
+  app: App,
+  id: string,
+  { editor, proposal }: z.output<typeof reviewInput>,
+): Promise<{ notes: number }> {
+  return app.write((tx) => {
+    const row = tx
+      .select({ editor: importSource.editor, state: importSource.state })
+      .from(importSource)
+      .where(own(app, id))
+      .get();
+    if (row?.state !== "sorted") throw gone();
+    if (row.editor !== editor) throw reviewMoved();
+    // The page may not know yet that some were added, because the answer never reached it.
+    const known = knownNotes(
+      app,
+      tx,
+      proposal.notes.map((one) => one.id),
+    );
+    const left = proposal.notes.filter((one) => !known.has(one.id));
+    const notes = left.filter(isComing).length;
+    tx.update(importSource)
+      .set({ proposal: JSON.stringify({ ...proposal, notes: left }), notes })
+      .where(own(app, id))
+      .run();
+    return { notes };
+  });
+}

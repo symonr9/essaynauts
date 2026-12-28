@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Medium, wordsFor } from "./media";
+import { hasPage, type Medium, wordsFor } from "./media";
 
 /** Where a reader can look for a picture. Their browser opens it, and Essaynauts never reads the page. */
 export const ENGINES = [
@@ -42,14 +42,10 @@ export interface CoverSubject {
   medium: Medium;
 }
 
-/** A book or an article is found by its writer. Anything else is found by its year. */
+/** A book, an article or a talk is found by whose it is. Anything else is found by its year. */
 export function coverSearchUrl(setting: string, { title, creator, year, medium }: CoverSubject): string {
   const address = engineOf(setting)?.address ?? (isAddress(setting) ? setting : ENGINES[0].address);
-  const words = [
-    title,
-    medium === "book" || medium === "article" ? creator : year,
-    wordsFor(medium).coverSearch,
-  ]
+  const words = [title, medium === "book" || hasPage(medium) ? creator : year, wordsFor(medium).coverSearch]
     .map((part) => part.trim())
     .filter(Boolean)
     .join(" ")

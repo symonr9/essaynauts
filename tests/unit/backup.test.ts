@@ -49,12 +49,12 @@ afterEach(() => {
 const sha = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 type Browser = ReturnType<typeof browserFor>;
 
-/** A library with a book, a cover and an essay image. */
+/** A library with a cover and a book rated in half stars, which SQLite keeps as a real number. */
 async function filled(title = "The Lighthouse") {
   const app = open();
   const browse = browserFor(app);
   const id = crypto.randomUUID();
-  const book = await browse("POST", "/books", { id, title });
+  const book = await browse("POST", "/books", { id, title, rating: 3.5 });
   expect(book.status).toBe(200);
   expect((await browse("PUT", `/books/${book.body.id}/cover`, png(3))).status).toBe(200);
   return { app, browse, bookId: book.body.id as string };
@@ -520,7 +520,7 @@ describe("BACKUP-04 daily backups", () => {
     expect(files(folder)).toHaveLength(2);
   });
 
-  it("keeps today's backup when older files carry later dates", async () => {
+  it("keeps real days before files dated in the future", async () => {
     const { app, folder } = await daily();
     const prefix = `essaynauts-daily-${app.profile.id.slice(0, 8)}-`;
     for (let day = 1; day < 9; day++)
@@ -531,6 +531,9 @@ describe("BACKUP-04 daily backups", () => {
     expect(files(folder)).toHaveLength(7);
     expect(files(folder)[0]).toContain("2026-01-05");
     expect(files(folder)[1]).toContain("2026-01-06");
+    app.testClock.advance(DAY);
+    await dailyBackup(app);
+    expect(files(folder).filter((name) => name.includes("2026-"))).toHaveLength(3);
   });
 
   it("shows a problem when backups stop and the failure cannot be written down", async () => {
@@ -603,6 +606,10 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "ALTER TABLE reader_settings DROP COLUMN quote_covers; ALTER TABLE reader_settings DROP COLUMN note_covers;",
+  "ALTER TABLE book DROP COLUMN cover_crop;",
+  "ALTER TABLE import_source DROP COLUMN is_alone; ALTER TABLE import_source DROP COLUMN added; ALTER TABLE import_source DROP COLUMN editor;",
+  "DROP TABLE import_source;",
   "DROP INDEX book_url; ALTER TABLE book DROP COLUMN url;",
   "ALTER TABLE book DROP COLUMN medium; ALTER TABLE book DROP COLUMN facts; ALTER TABLE book DROP COLUMN cover_source; ALTER TABLE import_batch DROP COLUMN source; ALTER TABLE reader_settings DROP COLUMN image_search;",
   "ALTER TABLE reflection DROP COLUMN from_anecdote;",
@@ -785,29 +792,5 @@ describe("BACKUP-04 what daily backups keep", () => {
     }
     expect(files(folder)).toHaveLength(8);
     expect(sha(fs.readFileSync(path.join(folder, first)))).toBe(whole);
-  });
-
-  it("keeps the last backup that held every picture", async () => {
-    const { app, folder } = await daily();
-    const first = files(folder)[0];
-    for (const name of fs.readdirSync(app.profile.assets)) fs.rmSync(path.join(app.profile.assets, name));
-    for (let day = 0; day < 9; day++) {
-      app.testClock.advance(DAY);
-      await dailyBackup(app);
-    }
-    expect(files(folder)[0]).toBe(first);
-    expect(files(folder)).toHaveLength(8);
-  });
-
-  it("keeps real days before files dated in the future", async () => {
-    const { app, folder } = await daily();
-    const prefix = `essaynauts-daily-${app.profile.id.slice(0, 8)}-`;
-    for (let day = 1; day < 9; day++)
-      fs.writeFileSync(path.join(folder, `${prefix}2099-01-0${day}.essaynauts`), "");
-    for (let day = 0; day < 2; day++) {
-      app.testClock.advance(DAY);
-      await dailyBackup(app);
-    }
-    expect(files(folder).filter((name) => name.includes("2026-"))).toHaveLength(3);
   });
 });

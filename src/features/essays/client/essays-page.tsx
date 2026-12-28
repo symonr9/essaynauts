@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
+import { shownDay } from "@/features/library/shared/dates";
 import { newKey } from "@/features/connections/client/reflections";
 import { NewPrompt, SavedPrompts } from "@/features/prompts/client/prompts";
 import { useArrivingArt } from "@/features/worlds/client/settling";
@@ -11,17 +12,18 @@ import { draftsUnder, forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { iconFor } from "@/app/shell/destinations";
-import { Button, Dialog, Message, Notice, Tabs } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Message, Notice, Tabs } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { Icon } from "@/ui/icon";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { PageHeader } from "@/features/help/client/page-header";
+import { InPageTop } from "@/ui/page-top";
 import { Loaded } from "@/ui/loaded";
-import { SLOW_LIST } from "@/ui/paged";
-import { rescueFocus } from "@/ui/rescue-focus";
-import { type Direction, IconSwitch, type SortOption, SortSwitch, type SwitchOption } from "@/ui/switch";
+import { rescueFocus, SLOW_LIST } from "@/ui/rescue-focus";
+import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
 import { leaveFor, useKept } from "@/ui/use-kept";
 import { useTab } from "@/ui/use-tab";
 import { useResource } from "@/ui/use-resource";
@@ -49,7 +51,7 @@ const EMPTY: Record<EssayView, string> = {
 const SORTS: readonly SortOption<EssaySort>[] = ESSAY_SORTS.map((option) => ({
   ...option,
   icon: option.value === "recent" ? "clock" : "a-z",
-  first: option.value === "recent" ? "desc" : "asc",
+  by: option.value === "recent" ? "date" : "name",
 }));
 type Layout = "grid" | "list";
 const LAYOUTS: readonly SwitchOption<Layout>[] = [
@@ -76,10 +78,12 @@ export function EssaysPage() {
         help="essays"
         actions={
           <>
-            <Button onClick={() => setStarting(true)}>Type or outline</Button>
+            <Button icon="outline" iconOnly="Type or outline" onClick={() => setStarting(true)} />
             <Link className="button" data-kind="primary" href="/essays/new">
               <Icon name="plus" />
-              New essay
+              <span>
+                New<span className="phone-hidden"> essay</span>
+              </span>
             </Link>
           </>
         }
@@ -101,25 +105,29 @@ export function EssaysPage() {
 function StartDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog title="New essay" open={open} onClose={onClose}>
-      <StartForm onClose={onClose} />
+      <StartForm />
     </Dialog>
   );
 }
 
-function StartForm({ onClose }: { onClose: () => void }) {
+function StartForm() {
   const create = useCreate();
   const router = useRouter();
   const [type, setType] = useState("");
   const [mini, setMini] = useState(false);
   const [outline, setOutline] = useState("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEntered({ busy });
   const start = async () => {
+    setBusy(true);
     setError(null);
     try {
       const essay = await create<Essay>("/essays", { type: type || null, mini, outline: outline || null });
       router.push(`/essays/${essay.id}`);
     } catch (reason) {
       setError(messageOf(reason));
+      setBusy(false);
     }
   };
   return (
@@ -155,10 +163,10 @@ function StartForm({ onClose }: { onClose: () => void }) {
       </label>
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
-        <Button kind="primary" onClick={() => void start()}>
+        <Button kind="primary" busy={busy} onClick={() => void start()}>
           Start writing
         </Button>
-        <Button onClick={onClose}>Cancel</Button>
+        <CancelButton busy={busy} />
       </div>
     </>
   );
@@ -275,7 +283,7 @@ function EssayList({ view }: { view: EssayView }) {
         }
         end={
           <>
-            <SortSwitch
+            <SortMenu
               value={sort}
               dir={dir}
               options={SORTS}
@@ -291,6 +299,11 @@ function EssayList({ view }: { view: EssayView }) {
       >
         {view !== "trash" && <TagSelect value={tagChoice} onChange={setTagChoice} />}
       </FilterBar>
+      <InPageTop slot="list">
+        <p role="status" className="small quiet list-count">
+          {page.data && `${page.data.total} ${page.data.total === 1 ? "essay" : "essays"}`}
+        </p>
+      </InPageTop>
       <Loaded resource={page} what="essays">
         {({ essays, next }) => (
           <div ref={list} tabIndex={-1} className="stack focus-target">
@@ -331,9 +344,15 @@ function EssayList({ view }: { view: EssayView }) {
               {essays.map((essay) => {
                 const name = displayTitle(essay.title);
                 return (
-                  <li key={essay.id} className="essay-card">
+                  <li key={essay.id} className="card essay-card">
                     <h2 className="serif">
-                      {view === "trash" ? name : <Link href={`/essays/${essay.id}`}>{name}</Link>}
+                      {view === "trash" ? (
+                        name
+                      ) : (
+                        <Link className="card-link" href={`/essays/${essay.id}`}>
+                          {name}
+                        </Link>
+                      )}
                     </h2>
                     <p className="essay-meta small quiet">
                       <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
@@ -341,7 +360,7 @@ function EssayList({ view }: { view: EssayView }) {
                         {[
                           typeLabel(essay.type),
                           `${essay.wordCount} ${essay.wordCount === 1 ? "word" : "words"}`,
-                          `Changed ${new Date(essay.modifiedAt).toLocaleDateString()}`,
+                          `Changed ${shownDay(essay.modifiedAt)}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -350,7 +369,7 @@ function EssayList({ view }: { view: EssayView }) {
                     {essay.preview && <p className="essay-preview small">{essay.preview}</p>}
                     {essay.art && <EssayArtwork art={essay.art} />}
                     <ActionMenu
-                      className="essay-actions"
+                      className="card-menu essay-actions"
                       label={`Actions for ${name}`}
                       items={actions(essay)}
                     />
@@ -396,6 +415,7 @@ interface DeleteProps {
 
 function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
   const [keep, setKeep] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const creatures = (essays ?? []).filter((essay) => essay.unlocked);
   const undecided = creatures.some((essay) => keep[essay.id] === undefined);
@@ -405,6 +425,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
     onClose();
   };
   const remove = async () => {
+    setBusy(true);
     setError(null);
     try {
       const items = essays!.map(({ id }) => ({ id, keepCreature: keep[id] ?? false }));
@@ -418,10 +439,12 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
       await onDone(items.length, pendingImages);
     } catch (reason) {
       setError(messageOf(reason));
+    } finally {
+      setBusy(false);
     }
   };
   return (
-    <Dialog title="Delete forever" open={essays !== null} onClose={close}>
+    <Dialog title="Delete forever" open={essays !== null} onClose={close} busy={busy}>
       <p>
         This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
         uses. Its links and tags go too. Linked Notes and subjects stay, and your reflections stay without the
@@ -457,9 +480,12 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
       {undecided && <p className="small quiet">Choose what happens to each Fauna first.</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
-        <Button onClick={close}>Cancel</Button>
+        <Button busy={busy} onClick={close}>
+          Cancel
+        </Button>
         <Button
           kind="danger"
+          busy={busy}
           aria-disabled={undecided}
           onClick={() => {
             if (!undecided) void remove();

@@ -1,12 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { findBook } from "@/features/library/server/books";
-import { attachTag, hasTag, tagsOf } from "@/features/library/server/tags";
+import { readCrop } from "@/features/library/shared/cover-crop";
+import { attachTag, hasTag, tagsOf, tagsOfAll } from "@/features/library/server/tags";
 import { describeEdition } from "@/features/library/shared/library";
 import type { Db } from "@/server/db/library";
-import { contains, pageOf, readCursor } from "@/server/db/query";
+import { checked, contains, pageOf, readCursor } from "@/server/db/query";
 import {
   auditEvent,
   book,
@@ -20,6 +21,7 @@ import {
   note,
   noteBook,
   noteRevision,
+  reflection,
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -27,6 +29,7 @@ import { EMPTY_BATCH, type EmptyTrash } from "@/server/trash";
 import type { Emptied, TrashCount } from "@/ui/empty-trash";
 import { follow, isRange } from "../shared/anchor";
 import {
+  type CoveredWork,
   describePlace,
   type highlightChange,
   type highlightInput,
@@ -85,28 +88,33 @@ function linkBooks(app: App, tx: Db, noteId: string, books: string[]) {
   }
 }
 
+/** Add a Note inside a transaction the caller holds. A repeated ID changes nothing. Returns whether it was new. */
+export function insertNote(app: App, tx: Db, input: z.output<typeof noteInput> & { id: string }): boolean {
+  const { books, tags, id, ...values } = input;
+  if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return false;
+  const now = app.timestamp();
+  // Remember the edition at hand, so changing the preferred one later leaves this source alone.
+  const atHand =
+    values.kind === "quote" && values.bookId ? findBook(app, tx, values.bookId).preferredEditionId : null;
+  const row = {
+    ...values,
+    editionId: values.editionId ?? atHand,
+    id,
+    ownerId: app.ownerId,
+    revision: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+  check(app, tx, row);
+  tx.insert(note).values(row).run();
+  linkBooks(app, tx, id, books);
+  for (const name of tags) attachTag(app, tx, "notes", id, name);
+  return true;
+}
+
 export async function createNote(app: App, input: z.output<typeof noteInput>): Promise<Note> {
-  const { books, tags, id = randomUUID(), ...values } = input;
-  await app.write((tx) => {
-    if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return;
-    const now = app.timestamp();
-    // Remember the edition at hand, so changing the preferred one later leaves this source alone.
-    const atHand =
-      values.kind === "quote" && values.bookId ? findBook(app, tx, values.bookId).preferredEditionId : null;
-    const row = {
-      ...values,
-      editionId: values.editionId ?? atHand,
-      id,
-      ownerId: app.ownerId,
-      revision: 1,
-      createdAt: now,
-      updatedAt: now,
-    };
-    check(app, tx, row);
-    tx.insert(note).values(row).run();
-    linkBooks(app, tx, id, books);
-    for (const name of tags) attachTag(app, tx, "notes", id, name);
-  });
+  const { id = randomUUID() } = input;
+  await app.write((tx) => insertNote(app, tx, { ...input, id }));
   return getNote(app, id);
 }
 
@@ -141,19 +149,44 @@ export async function changeNote(app: App, id: string, input: z.output<typeof no
   return getNote(app, id);
 }
 
-const sourceBook = { id: book.id, title: book.title, author: book.author, medium: book.medium };
+/** What each Note on one page of a list is about, read at once. */
+function booksOfAll(app: App, ids: string[]): Map<string, CoveredWork[]> {
+  const found = new Map<string, CoveredWork[]>();
+  const rows = app.db
+    .select({ noteId: noteBook.noteId, ...sourceBook })
+    .from(noteBook)
+    .innerJoin(book, eq(book.id, noteBook.bookId))
+    .where(and(inArray(noteBook.noteId, ids), checked(book.ownerId, app.ownerId)))
+    .orderBy(asc(book.title))
+    .all();
+  for (const { noteId, ...one } of rows) found.set(noteId, [...(found.get(noteId) ?? []), withCrop(one)]);
+  return found;
+}
 
-export function getNote(app: App, id: string): Note {
+const sourceBook = {
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  medium: book.medium,
+  cover: book.coverFile,
+  coverCrop: book.coverCrop,
+};
+const withCrop = <T extends { coverCrop: string | null }>(work: T) => ({
+  ...work,
+  coverCrop: readCrop(work.coverCrop),
+});
+
+/** What a Note holds itself, without looking up what else leads to it. */
+export function readNote(app: App, id: string): Omit<Note, "hasLinks" | "hasReflections" | "essays"> {
   const db = app.db;
   const row = find(app, db, id);
-  const source = row.bookId
-    ? (db.select(sourceBook).from(book).where(eq(book.id, row.bookId)).get() ?? null)
-    : null;
+  const found = row.bookId
+    ? db.select(sourceBook).from(book).where(eq(book.id, row.bookId)).get()
+    : undefined;
+  const source = found ? withCrop(found) : null;
   const from = row.editionId
     ? db.select().from(edition).where(eq(edition.id, row.editionId)).get()
     : undefined;
-  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id})`;
-  const began = sql`exists (select 1 from ${essayNote} where ${essayNote.essayId} = ${essay.id} and ${essayNote.noteId} = ${id})`;
   return {
     id: row.id,
     kind: row.kind,
@@ -177,7 +210,8 @@ export function getNote(app: App, id: string): Note {
       .innerJoin(book, eq(book.id, noteBook.bookId))
       .where(eq(noteBook.noteId, id))
       .orderBy(asc(book.title))
-      .all(),
+      .all()
+      .map(withCrop),
     tags: tagsOf(app, "notes", id),
     highlights: db
       .select({
@@ -192,6 +226,24 @@ export function getNote(app: App, id: string): Note {
       .where(eq(highlight.noteId, id))
       .orderBy(asc(highlight.start), asc(highlight.createdAt))
       .all(),
+  };
+}
+
+export function getNote(app: App, id: string): Note {
+  const db = app.db;
+  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id})`;
+  const has = (rows: SQL) => Boolean(db.get<{ found: number }>(sql`select exists (${rows}) as found`)?.found);
+  const began = sql`exists (select 1 from ${essayNote} where ${essayNote.essayId} = ${essay.id} and ${essayNote.noteId} = ${id})`;
+  return {
+    ...readNote(app, id),
+    hasLinks: has(
+      sql`select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId} and (${connection.noteId} = ${id} or ${connection.otherNoteId} = ${id})
+        and not exists (select 1 from ${note} where ${note.id} in (${connection.noteId}, ${connection.otherNoteId}) and ${note.id} <> ${id} and ${note.trashedAt} is not null)
+        and not exists (select 1 from ${essay} where ${essay.id} = ${connection.essayId} and ${essay.trashedAt} is not null)`,
+    ),
+    hasReflections: has(
+      sql`select 1 from ${reflection} where ${reflection.ownerId} = ${app.ownerId} and ${reflection.noteId} = ${id}`,
+    ),
     essays: db
       .select({ id: essay.id, title: essay.title, cites })
       .from(essay)
@@ -213,26 +265,27 @@ export interface NoteQuery {
   bookId: string | null;
   view: NoteView;
   after: string | null;
+  /** Fewer than a whole page, for a card that shows only the newest. */
+  limit?: number;
 }
 
 /** A long passage opens in full on its own page. */
 const PREVIEW = 1200;
 
 export function listNotes(app: App, query: NoteQuery): NotePage {
-  const { bookId, search } = query;
+  const { bookId, search, limit = PAGE_SIZE } = query;
   const searched = [note.text, note.commentary, note.attribution, note.url, book.title, book.author];
   const down = query.down ?? true;
   const by = query.sort === "added" ? note.createdAt : note.updatedAt;
   const matching = and(
-    eq(note.ownerId, app.ownerId),
+    // The whole list is sorted by the owner index. One book has its own.
+    (bookId ? checked : eq)(note.ownerId, app.ownerId),
     query.view === "trash" ? isNotNull(note.trashedAt) : isNull(note.trashedAt),
     query.kind ? eq(note.kind, query.kind) : undefined,
     query.tagId ? hasTag("notes", note.id, query.tagId) : undefined,
     bookId
-      ? or(
-          eq(note.bookId, bookId),
-          sql`exists (select 1 from ${noteBook} where ${noteBook.noteId} = ${note.id} and ${noteBook.bookId} = ${bookId})`,
-        )
+      ? sql`${note.id} in (select ${note.id} from ${note} where ${note.bookId} = ${bookId}
+          union select ${noteBook.noteId} from ${noteBook} where ${noteBook.bookId} = ${bookId})`
       : undefined,
     search ? or(...searched.map((column) => contains(column, search))) : undefined,
   );
@@ -254,22 +307,31 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
     .leftJoin(book, eq(book.id, note.bookId))
     .where(and(matching, readCursor(query.after, by, note.id, down)))
     .orderBy(down ? desc(by) : asc(by), down ? desc(note.id) : asc(note.id))
-    .limit(PAGE_SIZE + 1)
+    .limit(limit + 1)
     .all();
-  const { items, next } = pageOf(rows, PAGE_SIZE);
+  const { items, next } = pageOf(rows, limit);
+  const ids = items.map(({ id }) => id);
+  const [books, tags] = [booksOfAll(app, ids), tagsOfAll(app, "notes", ids)];
   return {
     notes: items.map(({ chapter, page, ...item }) => ({
       ...item,
+      source: item.source && withCrop(item.source),
       text: item.text.length > PREVIEW ? `${item.text.slice(0, PREVIEW)}…` : item.text,
       place: describePlace(chapter, page, item.source?.medium ?? "book"),
+      books: books.get(item.id) ?? [],
+      tags: tags.get(item.id) ?? [],
     })),
     next,
-    total: app.db
-      .select({ count: sql<number>`count(*)` })
-      .from(note)
-      .leftJoin(book, eq(book.id, note.bookId))
-      .where(matching)
-      .get()!.count,
+    // A list that fits on its first page is its own count, so a search with few results reads every Note once.
+    total:
+      query.after || next
+        ? app.db
+            .select({ count: sql<number>`count(*)` })
+            .from(note)
+            .leftJoin(book, eq(book.id, note.bookId))
+            .where(matching)
+            .get()!.count
+        : items.length,
   };
 }
 
@@ -339,7 +401,7 @@ function quoteItem(row: QuoteRow): QuoteItem {
   return {
     id,
     noteId,
-    book: source,
+    book: source && withCrop(source),
     attribution,
     start,
     text,
@@ -386,16 +448,6 @@ export function listQuotes(
       : undefined;
   const inPassages = and(eligible, matching(note.text, note.commentary));
   const inMarked = and(eligible, eq(highlight.unplaced, false), matching(highlight.text, highlight.comment));
-  const count = { count: sql<number>`count(*)` };
-  const total =
-    app.db.select(count).from(note).leftJoin(book, eq(book.id, note.bookId)).where(inPassages).get()!.count +
-    app.db
-      .select(count)
-      .from(highlight)
-      .innerJoin(note, eq(note.id, highlight.noteId))
-      .leftJoin(book, eq(book.id, note.bookId))
-      .where(inMarked)
-      .get()!.count;
   const passages = quotePassages(app)
     .where(and(inPassages, readCursor(after, note.createdAt, note.id, true)))
     .orderBy(desc(note.createdAt), desc(note.id))
@@ -409,10 +461,22 @@ export function listQuotes(
   const rank = (item: { key: string; id: string }) => `${item.key} ${item.id}`;
   const merged = [...passages, ...marked].sort((a, b) => (rank(a) < rank(b) ? 1 : -1));
   const { items, next } = pageOf(merged, PAGE_SIZE);
+  const count = { count: sql<number>`count(*)` };
   return {
     quotes: items.map(quoteItem),
     next,
-    total,
+    total:
+      after || next
+        ? app.db.select(count).from(note).leftJoin(book, eq(book.id, note.bookId)).where(inPassages).get()!
+            .count +
+          app.db
+            .select(count)
+            .from(highlight)
+            .innerJoin(note, eq(note.id, highlight.noteId))
+            .leftJoin(book, eq(book.id, note.bookId))
+            .where(inMarked)
+            .get()!.count
+        : items.length,
   };
 }
 
@@ -498,6 +562,25 @@ export async function moveNote(app: App, id: string, move: "trash" | "restore"):
     app.audit(tx, `note.${move}`, id);
   });
   return getNote(app, id);
+}
+
+/** Move several Notes at once. If one is not the reader's, none move. Those already there stay as they are. */
+export async function moveNotes(app: App, ids: string[], move: "trash" | "restore") {
+  const moved = await app.write((tx) => {
+    let count = 0;
+    for (const id of new Set(ids)) {
+      const isThere = find(app, tx, id).trashedAt !== null;
+      if (isThere === (move === "trash")) continue;
+      tx.update(note)
+        .set({ trashedAt: move === "trash" ? app.timestamp() : null })
+        .where(own(app, id))
+        .run();
+      app.audit(tx, `note.${move}`, id);
+      count++;
+    }
+    return count;
+  });
+  return { moved };
 }
 
 /** Remove Notes from Trash for good. Essays keep the words they already cite. */

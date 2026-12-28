@@ -5,10 +5,15 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  createContext,
+  useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
+  useState,
 } from "react";
+import { type Entered, Surrounding } from "./entered";
 import { Icon, type IconName } from "./icon";
 import { InPageTop } from "./page-top";
 
@@ -25,6 +30,7 @@ interface ButtonProps extends ComponentProps<"button"> {
 
 export function Button({ kind, icon, iconOnly, busy, children, className, ...props }: ButtonProps) {
   // An unavailable button keeps its place in the tab order and does nothing.
+  const tip = (props as { "data-tip"?: string })["data-tip"];
   const unavailable = busy || props["aria-disabled"] === true || undefined;
   return (
     <button
@@ -34,7 +40,7 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
       data-kind={kind}
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
-      data-tip={iconOnly}
+      data-tip={iconOnly ?? tip}
       aria-disabled={unavailable}
       onClick={unavailable ? (event) => event.preventDefault() : props.onClick}
     >
@@ -116,6 +122,8 @@ interface CardChoiceProps<Value extends string> {
   disabled?: boolean;
   /** Keep the legend for screen readers only, when the page already says what is being chosen. */
   quietLegend?: boolean;
+  /** A dialog starts at the chosen one. */
+  first?: boolean;
 }
 
 /** One row of small cards, each with an icon and a name. They are radio buttons underneath. */
@@ -132,6 +140,7 @@ export function CardChoice<Value extends string>(props: CardChoiceProps<Value>) 
               name={props.name}
               value={option.value}
               checked={option.value === props.value}
+              data-autofocus={(props.first && option.value === props.value) || undefined}
               onChange={() => props.onChange(option.value)}
             />
             <Icon name={option.icon} />
@@ -230,61 +239,184 @@ export function Notice({ children }: { children: ReactNode }) {
   );
 }
 
+const Leave = createContext<() => void>(() => {});
+
+/** Close the dialog around this. It asks first when the reader entered something. */
+export const useLeave = () => useContext(Leave);
+
 interface DialogProps {
   title: string;
+  /** What is in it names it, as an item in its window does. */
+  titleId?: string;
+  /** One item with a top and a foot of its own, which stay while its middle scrolls. */
+  isItem?: boolean;
   open: boolean;
   onClose: () => void;
   wide?: boolean;
-  /** Close when the reader clicks outside. Only for something to read, never for words they typed. */
-  dismissible?: boolean;
+  /** Work is under way, so the dialog stays. */
+  busy?: boolean;
   children: ReactNode;
 }
 
-/** Native modal dialog. The browser contains focus, handles Escape and returns focus when it closes. */
-export function Dialog({ title, open, onClose, wide, dismissible, children }: DialogProps) {
+/**
+ * Native modal dialog. The browser contains focus and returns it on closing. Escape, the X and a press outside close
+ * it, and ask first when the reader entered something. A form in it uses CancelButton, which does the same.
+ */
+export function Dialog({ title, titleId, isItem = false, open, onClose, wide, busy, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
+  const ownId = useId();
+  const id = titleId ?? ownId;
+  /** Null until the first question, so that a question holds no question of its own. */
+  const [asking, setAsking] = useState<boolean | null>(null);
+  const isLeaving = useRef(false);
+  const isTouched = useRef(false);
+  const entered = useRef(new Map<string, Entered>());
+  const opener = useRef<HTMLElement | null>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  /** This closing was allowed, or the page asked for it. */
+  const mayClose = useRef(false);
+  const surrounding = useMemo(
+    () => ({
+      isItem,
+      report: (form: string, next: Entered | null) =>
+        void (next ? entered.current.set(form, next) : entered.current.delete(form)),
+    }),
+    [isItem],
+  );
+  const close = () => {
+    mayClose.current = true;
+    ref.current?.close();
+  };
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
+      mayClose.current = false;
+      isTouched.current = false;
+      opener.current = document.activeElement as HTMLElement | null;
       dialog.showModal();
       // Start at the marked control or in the form. Without either, the browser starts at the first button.
-      dialog.querySelector<HTMLElement>("[data-autofocus], form :is(input, textarea, select)")?.focus();
+      dialog
+        .querySelector<HTMLElement>("[data-autofocus], form :is(input:not([hidden]), textarea, select)")
+        ?.focus();
     }
-    if (!open && dialog.open) dialog.close();
+    if (!open && dialog.open) {
+      mayClose.current = true;
+      dialog.close();
+    }
   }, [open]);
-  // Safari has no closedby yet, so a press outside is found by hand there.
-  const outside = (event: MouseEvent<HTMLDialogElement>) => {
-    if (!dismissible || "closedBy" in HTMLDialogElement.prototype || event.target !== ref.current) return;
+  useEffect(() => {
+    // The question has closed by now. While it was open, the browser could not return focus to the page.
+    if (asking || !isLeaving.current) return;
+    isLeaving.current = false;
+    for (const { discard } of entered.current.values()) discard?.();
+    close();
+  }, [asking]);
+  const holds = (): "work" | "words" | null => {
+    const forms = [...entered.current.values()];
+    if (busy || forms.some((form) => form.busy)) return "work";
+    const told = forms.map(({ dirty }) => dirty).filter((dirty) => dirty !== undefined);
+    if (!told.length) return isTouched.current && !isItem ? "words" : null;
+    return told.some((dirty) => (typeof dirty === "function" ? dirty() : dirty)) ? "words" : null;
+  };
+  /** Whether the dialog may close now. If the reader entered something, ask. */
+  const isFree = () => {
+    const held = holds();
+    if (held === "words") setAsking(true);
+    return held === null;
+  };
+  const leave = () => {
+    if (isFree()) close();
+  };
+  // Safari has no closedby yet, so a press outside is found by hand there. It has to begin and end outside.
+  const pressedOutside = useRef(false);
+  const isOutside = (event: MouseEvent<HTMLDialogElement>) => {
+    if ("closedBy" in HTMLDialogElement.prototype || event.target !== ref.current) return false;
     const { left, right, top, bottom } = ref.current.getBoundingClientRect();
     const { clientX: x, clientY: y } = event;
-    if (x < left || x > right || y < top || y > bottom) ref.current.close();
+    return x < left || x > right || y < top || y > bottom;
   };
   return (
     <dialog
       ref={ref}
-      closedby={dismissible ? "any" : undefined}
-      onClick={outside}
-      className="dialog"
+      closedby="any"
+      onPointerDown={(event) => (pressedOutside.current = isOutside(event))}
+      onClick={(event) => pressedOutside.current && isOutside(event) && leave()}
+      className={isItem ? "dialog item-window" : "dialog"}
       data-wide={wide ? "" : undefined}
       aria-labelledby={id}
+      // Until what is in it has loaded, it has no title to take its name from.
+      aria-label={titleId ? title : undefined}
+      onInput={(event) => {
+        // Words to search for are nothing to lose. A dialog inside this one looks after itself.
+        const field = event.target as HTMLInputElement;
+        if (field.type !== "search" && field.closest("dialog") === ref.current) isTouched.current = true;
+      }}
+      onFocus={({ target }) => {
+        if (target !== ref.current && target.closest("dialog") === ref.current) lastFocus.current = target;
+      }}
+      onCancel={(event) => {
+        // React passes on what happens to a dialog inside this one, and a file box has a cancel event too.
+        if (event.target === event.currentTarget && !isFree()) event.preventDefault();
+      }}
       onClose={(event) => {
-        // React passes on the closing of a dialog inside this one.
-        if (event.target === event.currentTarget) onClose();
+        // The event comes a moment after the closing. A dialog opened again meanwhile stays.
+        if (event.target !== event.currentTarget || event.currentTarget.open) return;
+        // Chrome lets a second Escape close the question and this dialog together. What was entered stays, as with
+        // the first Escape.
+        if (open && !mayClose.current && holds()) {
+          setAsking((asked) => asked && false);
+          const field = lastFocus.current;
+          ref.current?.showModal();
+          field?.focus();
+          return;
+        }
+        // After such a return the browser may have forgotten who opened the dialog, and leave focus in here.
+        const now = document.activeElement;
+        if (now === document.body || ref.current?.contains(now)) opener.current?.focus();
+        onClose();
       }}
     >
       {open && (
-        <div className="stack">
-          <div className="row row-between">
-            <h2 id={id}>{title}</h2>
-            {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
-            <Button kind="quiet" icon="close" iconOnly="Close" onClick={() => ref.current?.close()} />
-          </div>
-          {children}
-        </div>
+        <Surrounding value={surrounding}>
+          {isItem ? (
+            <Leave value={leave}>{children}</Leave>
+          ) : (
+            <div className="stack">
+              <div className="row row-between">
+                <h2 id={id}>{title}</h2>
+                {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
+                <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />
+              </div>
+              <Leave value={leave}>{children}</Leave>
+            </div>
+          )}
+        </Surrounding>
+      )}
+      {asking !== null && (
+        <Confirm
+          title="Are you sure you want to close this?"
+          // A save that ends meanwhile closes the dialog, and the question goes with it.
+          open={open && asking}
+          action="Discard and close"
+          cancel="Keep editing"
+          onClose={() => setAsking(false)}
+          onConfirm={() => (isLeaving.current = true)}
+        >
+          <p>What you entered is not saved. It will be lost.</p>
+        </Confirm>
       )}
     </dialog>
+  );
+}
+
+/** Cancel for a form in a dialog. Like Escape, it asks first when the reader entered something. */
+export function CancelButton({ busy, label = "Cancel" }: { busy?: boolean; label?: string }) {
+  const leave = useLeave();
+  return (
+    <Button busy={busy} onClick={leave}>
+      {label}
+    </Button>
   );
 }
 
@@ -324,6 +456,43 @@ export function Confirm(props: ConfirmProps) {
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+interface DiscardButtonProps {
+  /** Something here would be lost, so the button asks first. */
+  dirty: boolean;
+  label: string;
+  /** Its name while nothing is entered. Without one, the button is there only when something is. */
+  idle?: string;
+  busy?: boolean;
+  onDiscard: () => void;
+  /** What stays, or that it cannot be undone. */
+  children: ReactNode;
+}
+
+/** Let go of what was typed in a form on a page. */
+export function DiscardButton({ dirty, label, idle, busy, onDiscard, children }: DiscardButtonProps) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      {(dirty || idle) && (
+        <Button busy={busy} onClick={() => (dirty ? setAsking(true) : onDiscard())}>
+          {dirty ? label : idle}
+        </Button>
+      )}
+      <Confirm
+        title="Discard what you typed?"
+        // A save that ends meanwhile leaves nothing to ask about.
+        open={asking && dirty}
+        action="Discard"
+        cancel="Keep editing"
+        onClose={() => setAsking(false)}
+        onConfirm={onDiscard}
+      >
+        <p>{children}</p>
+      </Confirm>
+    </>
   );
 }
 

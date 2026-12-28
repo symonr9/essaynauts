@@ -4,6 +4,7 @@ import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
 import { AnswerSetup, MeaningSetup } from "@/features/answers/client/answer-settings";
+import { ImportSetup } from "@/features/note-import/client/import-setup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Field, Message } from "@/ui/controls";
@@ -19,21 +20,26 @@ const SECTIONS = [
   ["completion", "Essays"],
   ["worlds", "Worlds"],
   ["answers", "Search and summaries"],
+  ["note-import", "Importing notes"],
   ["book-search", "Library search"],
   ["cover-search", "Cover search"],
   ["backup", "Backup"],
   ["export-writing", "Your files"],
 ] as const;
 
-type Choice = "sidebarStartsOpen" | "railCollapsed" | "bookSearch";
+type Choice = "sidebarStartsOpen" | "railCollapsed" | "bookSearch" | "quoteCovers" | "noteCovers";
 const LAYOUT: { key: Choice; label: string }[] = [
   { key: "sidebarStartsOpen", label: "Start new essays with the writing sidebar shown" },
   { key: "railCollapsed", label: "Show the navigation rail as icons only" },
+  { key: "quoteCovers", label: "Show the cover of the work on Quotes" },
+  { key: "noteCovers", label: "Show the cover of the work on other Notes" },
 ];
 
 export function SettingsPage() {
   const { settings, change } = useSettings();
   const [result, setResult] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
+  /** Rises when the reader changes the model, which another section shows too. */
+  const [modelTurn, setModelTurn] = useState(0);
   const [minimum, setMinimum] = useState(String(settings.completionMinimum));
   const [contact, setContact] = useState(settings.lookupContact ?? "");
   const [contactError, setContactError] = useState<string | null>(null);
@@ -152,7 +158,10 @@ export function SettingsPage() {
       </Fold>
       <Fold panel id="answers" title="Search and summaries">
         <MeaningSetup />
-        <AnswerSetup />
+        <AnswerSetup onSaved={() => setModelTurn((turn) => turn + 1)} />
+      </Fold>
+      <Fold panel id="note-import" title="Importing notes">
+        <ImportSetup turn={modelTurn} />
       </Fold>
       <Fold panel id="book-search" title="Library search">
         <label className="choice">
@@ -165,7 +174,7 @@ export function SettingsPage() {
           <span>
             <strong>Search for details when adding to your library</strong>
             <span id="book-search-hint" className="choice-hint small quiet">
-              Fill in the details from a search, or from the page of an article, in Add to library.
+              Fill in the details from a search, or from the page of an article or a talk, in Add to library.
             </span>
           </span>
         </label>

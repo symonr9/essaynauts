@@ -119,6 +119,9 @@ test("SAVE-02: text from a tab that lost its turn never replaces newer text", as
   await expect(body(page)).toHaveText("First. New tab. More.");
   await expect(page.getByText("A newer version was saved")).toBeVisible();
   await page.getByRole("button", { name: "Discard it" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
+  // The text can be read-only for a moment here, and then the title takes focus.
+  await expect(page.locator(".essay-title:focus, .essay-text:focus")).toHaveCount(1);
   await saved(page);
   await page.reload();
   await expect(body(page)).toHaveText("First. New tab. More.");
@@ -154,10 +157,17 @@ test("SAVE-01: leaving again before the essay reopens does not stop its save", a
   await page.goBack();
   await page.getByRole("link", { name: "Gate" }).click();
   await page.waitForURL(/\/essays\/[0-9a-f-]{36}$/);
+  const essay = page.url();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
   await server.fault("clear");
-  await page.waitForTimeout(2500);
+  const id = new URL(essay).pathname.split("/").at(-1);
+  const stored = () =>
+    page.evaluate(async (path) => {
+      const headers = { "x-essaynauts-key": localStorage.getItem("essaynauts-key") ?? "" };
+      return JSON.stringify(await (await fetch(path, { headers })).json());
+    }, `/api/essays/${id}`);
+  await expect.poll(stored).toContain("ABC");
   // A forced stop proves that the server had the text, not only the tab.
   await server.kill();
   await server.start();
@@ -166,7 +176,11 @@ test("SAVE-01: leaving again before the essay reopens does not stop its save", a
   await expect(body(page)).toHaveText("ABC");
 });
 
-test("SAVE-02: a reading tab cannot change the essay", async ({ server, page, context }) => {
+test("SAVE-02: a reading tab cannot change the essay until it takes over", async ({
+  server,
+  page,
+  context,
+}) => {
   await write(server, page, "First.");
   const second = await context.newPage();
   const writes: string[] = [];
@@ -182,6 +196,10 @@ test("SAVE-02: a reading tab cannot change the essay", async ({ server, page, co
   await second.waitForTimeout(800);
   await expect(second.getByLabel("Essay text in Markdown")).toHaveCount(0);
   expect(writes).toEqual([]);
+  await expect(body(second)).toHaveAttribute("contenteditable", "false");
+  await second.getByRole("button", { name: "Write here instead" }).click();
+  await expect(body(second)).toHaveAttribute("contenteditable", "true");
+  await expect(page.getByText("Another tab is writing")).toBeVisible();
 });
 
 test("ED-07: a lost reply to Mark complete can be retried and writing continues", async ({

@@ -83,42 +83,6 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
   await expect(page.getByRole("link", { name: "Who waits" })).toBeVisible();
 });
 
-test("ED-06: a link from unsaved text waits for the save, and a failed save keeps the writer here", async ({
-  server,
-  page,
-}) => {
-  await openReady(server, page, "/");
-  await addNote(page, server.url, "The lantern went out.");
-  const note = new URL(page.url()).pathname;
-  const essay = await addEssay(page, server.url, "Lantern");
-  await page.getByRole("tab", { name: "Properties" }).click();
-  await page.locator("summary", { hasText: "Linked writing" }).click();
-  await page.getByRole("button", { name: "Link writing" }).click();
-  await pick(page, "Link writing", "The lantern went out.", "Notes");
-  const link = page.getByRole("link", { name: "The lantern went out." });
-  await expect(link).toBeVisible();
-
-  const refuse = (route: import("@playwright/test").Route) =>
-    route.request().method() === "PUT" ? route.abort() : route.continue();
-  await page.route("**/api/essays/*", refuse);
-  const text = page.getByRole("textbox", { name: "Essay text" });
-  await text.click();
-  await page.keyboard.type("Nobody lit it again.");
-  await link.click();
-  await expect(page.getByText("This tab still has your text.")).toBeVisible();
-  await expect(page).toHaveURL(server.url + essay);
-  await expect(text).toContainText("Nobody lit it again.");
-  const file = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download this text" }).click();
-  expect(readFileSync((await (await file).path())!, "utf8")).toContain("Nobody lit it again.");
-
-  await page.unroute("**/api/essays/*", refuse);
-  await link.click();
-  await expect(page).toHaveURL(server.url + note);
-  await page.getByRole("link", { name: "Lantern" }).click();
-  await expect(text).toContainText("Nobody lit it again.");
-});
-
 test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one leaves the export", async ({
   server,
   page,

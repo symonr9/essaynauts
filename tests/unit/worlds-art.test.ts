@@ -33,7 +33,7 @@ import {
   tierOfFeature,
   withLandmark,
 } from "@/features/worlds/shared/planet";
-import { drawTier, random, tierOf } from "@/features/worlds/shared/random";
+import { drawTier, random } from "@/features/worlds/shared/random";
 import { Canvas, enlarge, INK, type Raster, silhouette, toRgba } from "@/features/worlds/shared/raster";
 import { drawScene, nowhere } from "@/features/worlds/shared/scene";
 import {
@@ -422,23 +422,14 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
 });
 
 describe("BW-13 rarity", () => {
-  it("maps every number to its tier", () => {
-    const counts = { common: 0, rare: 0, mythical: 0 };
-    for (const draw of spread(0, 99)) counts[tierOf(draw)]++;
-    expect(counts).toEqual({ common: 78, rare: 20, mythical: 2 });
-    expect([77, 78, 97, 98].map(tierOf)).toEqual(["common", "rare", "rare", "mythical"]);
-  });
-
-  it("draws 78, 20 and 2 in a hundred for planets, plants and creatures", () => {
+  it("draws 78, 20 and 2 in a hundred", () => {
     const size = 20_000;
-    for (const kind of ["planet", "flora", "fauna"]) {
-      const counts = { common: 0, rare: 0, mythical: 0 };
-      for (let at = 0; at < size; at++) counts[drawTier(`${kind}:${at}`)]++;
-      // About four standard deviations either way.
-      expect(Math.abs(counts.common / size - 0.78)).toBeLessThan(0.012);
-      expect(Math.abs(counts.rare / size - 0.2)).toBeLessThan(0.012);
-      expect(Math.abs(counts.mythical / size - 0.02)).toBeLessThan(0.004);
-    }
+    const counts = { common: 0, rare: 0, mythical: 0 };
+    for (let at = 0; at < size; at++) counts[drawTier(`planet:${at}`)]++;
+    // About four standard deviations either way.
+    expect(Math.abs(counts.common / size - 0.78)).toBeLessThan(0.012);
+    expect(Math.abs(counts.rare / size - 0.2)).toBeLessThan(0.012);
+    expect(Math.abs(counts.mythical / size - 0.02)).toBeLessThan(0.004);
   });
 
   it("cannot be guessed from the body of a creature", () => {

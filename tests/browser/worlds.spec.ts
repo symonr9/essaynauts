@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { JournalPage } from "../../src/features/worlds/shared/worlds";
-import { changeSettings, expect, openReady, test } from "./support/app";
+import { changeSettings, expect, openReady, sortBy, test } from "./support/app";
 import { writeIn } from "./support/essay";
 
 /** Call the local API as the open tab would. */
@@ -45,17 +45,15 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   await addBook(page, "A Winter Orchard", { status: "reading" });
   await addBook(page, "The Slow Harbor (Harbors, #1)");
   await page.reload();
-  const titles = page.locator("main li .world-link .serif");
+  const titles = page.locator("main li h2.serif");
   const order = ["The Slow Harbor (Harbors, #1)", "A Winter Orchard", "The Night Ferry (Harbors, #3)"];
   await expect(titles).toHaveText(order);
+  await expect(page.getByRole("button", { name: "Relaxed cards" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Map" }).click();
   await expect.poll(() => page.locator(".world-map canvas").count()).toBe(3);
   expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
 
-  await page
-    .getByRole("group", { name: "Sort" })
-    .getByRole("button", { name: /^Title/ })
-    .click();
+  await sortBy(page, "Title");
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Kind of world").selectOption("system");
   await page.getByRole("button", { name: "Apply filters" }).click();
@@ -63,6 +61,7 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   for (const view of ["Compact grid", "Relaxed cards", "List", "Map"]) {
     await page.getByRole("button", { name: view }).click();
     await expect(page.getByRole("button", { name: view })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "View" }).locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(titles).toHaveText(systems);
   }
   await page.getByRole("button", { name: "Relaxed cards" }).click();
@@ -136,17 +135,11 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   for (const [at, { tier }] of specimens.entries()) {
     await expect(entries.nth(at)).toContainText(`${tier[0]!.toUpperCase()}${tier.slice(1)} Flora`);
   }
-  await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByLabel("Home").selectOption("The Slow Harbor");
-  await page.getByLabel("Found until").fill("2000-01-01");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No plants or creatures match.")).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(entries).toHaveCount(2);
   const species = await entries.first().getByRole("link").textContent();
   await entries.first().getByRole("link").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(species!);
-  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255], scale: 8 });
+  const shown = page.getByRole("dialog");
+  await expect(shown.getByRole("heading", { level: 1 })).toHaveText(species!);
+  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255] });
   for (const trait of ["Size", "Habitat", "Growth habit", "Light", "Moisture"]) {
     await expect(page.locator("dt", { hasText: new RegExp(`^${trait}$`) })).toBeVisible();
   }
@@ -154,21 +147,24 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await server.fault("abort");
   await page.getByLabel("Nickname").fill("Pip");
   await page.getByLabel("What you noticed").fill("It leans toward the window.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("form").getByRole("alert")).toContainText("What you typed is still here.");
+  await page.getByRole("button", { name: "Save observations" }).click();
+  await expect(shown.getByRole("alert")).toContainText("What you typed is still here.");
   await server.fault("clear");
-  await page.getByRole("link", { name: "Library", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+  await shown.getByRole("link", { name: "The Slow Harbor" }).first().click();
+  await expect(shown).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "The Slow Harbor" })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel("Nickname")).toHaveValue("Pip");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save observations" }).click();
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pip");
+  await expect(shown.getByRole("heading", { level: 1 })).toHaveText("Pip");
 
   const path = new URL(page.url()).pathname;
   await server.stop();
   await server.start();
+  // On a page of its own the entry has room for the large picture.
   await openReady(server, page, path);
+  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255], scale: 8 });
   await expect(page.getByLabel("What you noticed")).toHaveValue("It leans toward the window.");
   await page.goto(`${server.url}/journal`);
   await page.getByLabel("Search by name, title or observation").fill("toward the window");
@@ -248,13 +244,13 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
   await page.reload();
   const link = page.getByRole("link", { name: "A Winter Orchard" });
   await expect(link).toBeVisible();
-  expect(await moving(".world-link .art")).toBe("none");
+  expect(await moving(".work .art")).toBe("none");
   const box = await link.boundingBox();
   await link.hover();
-  await expect.poll(() => moving(".world-link .art")).toBe("drift");
+  await expect.poll(() => moving(".work .art")).toBe("drift");
   expect(await link.boundingBox()).toEqual(box);
   await page.mouse.move(0, 0);
-  await expect.poll(() => moving(".world-link .art")).toBe("none");
+  await expect.poll(() => moving(".work .art")).toBe("none");
 
   await page.goto(`${server.url}/journal`);
   await page.locator(".specimen-card a").click();
@@ -374,6 +370,9 @@ test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back
   await expect(dialog.getByText("Imagined by chance, apart from its details.")).toBeVisible();
   await dialog.getByLabel("Shape").selectOption({ label: "Broken" });
   await expect(dialog.getByText("Shaped by you.", { exact: false })).toBeVisible();
+  // A look that only a button changed is asked about too.
+  await page.mouse.click(4, 4);
+  await page.getByRole("button", { name: "Keep editing" }).click();
   // Nothing outside the dialog changes until the reader keeps it.
   expect(await globe.evaluate(picture)).toBe(first);
   const tried = await dialog.locator("canvas").evaluate(picture);

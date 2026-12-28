@@ -13,6 +13,7 @@ import "./styles/shell.css";
 import "./styles/essay.css";
 import "./styles/home.css";
 import "./styles/journal.css";
+import "./styles/note-import.css";
 import { SettingsProvider } from "@/features/settings/client/settings-context";
 import { getSettings } from "@/features/settings/server/settings";
 import { getStartup } from "@/server/platform/app";
@@ -34,7 +35,13 @@ function Gate({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+interface LayoutProps {
+  children: ReactNode;
+  /** The @window folder: one item shown over the page the reader came from. */
+  window: ReactNode;
+}
+
+export default async function RootLayout({ children, window: item }: LayoutProps) {
   const startup = getStartup();
   const session = (await cookies()).get(startup.sessions.cookie)?.value;
   const allowed = startup.sessions.isActive(session);
@@ -51,6 +58,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           bookSearch: true,
           lookupContact: null,
           imageSearch: "google",
+          quoteCovers: true,
+          noteCovers: true,
           worlds: BALANCED,
         } as const);
   return (
@@ -81,7 +90,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </Gate>
         ) : (
           <SettingsProvider initial={settings}>
-            <Shell profileLabel={startup.profile.label}>{children}</Shell>
+            <Shell profileLabel={startup.profile.label} item={item}>
+              {children}
+            </Shell>
           </SettingsProvider>
         )}
       </body>

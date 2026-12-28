@@ -41,7 +41,9 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
     await page.goto(`${server.url}/library`);
     await expect(
-      page.getByText("Books, movies, TV shows, games and articles will appear here.", { exact: false }),
+      page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", {
+        exact: false,
+      }),
     ).toBeVisible();
     await preview(page, server.url);
     await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
@@ -71,12 +73,12 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("link", { name: "Save a Quote" }).first().click();
     await page.getByLabel("Exact words (required)").fill(QUOTE);
     await page.getByLabel("Page", { exact: true }).fill("17");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText(/p\. 17/)).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Quote" }).getByText(/p\. 17/)).toBeVisible();
     await openBook();
     await page.getByRole("link", { name: "Add a Note" }).first().click();
     await page.getByLabel("Your thought (required)").fill("Who was expected to return?");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.goto(`${server.url}/journal`);
     await expect(page.locator(".specimen-card")).toHaveCount(1);
@@ -174,7 +176,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.locator(".specimen-card")).toHaveCount(4);
     await page.getByRole("link", { name: creature, exact: true }).click();
     await page.getByLabel("What you noticed").fill("It waits by the gate.");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save observations" }).click();
     await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
     const entry = new URL(page.url()).pathname;
     await server.kill();
@@ -198,7 +200,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   expect(external).toEqual([]);
 });
 
-test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guided example to a failed save", async ({
+test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from the guided example to a failed save", async ({
   server,
   page,
 }) => {
@@ -235,6 +237,12 @@ test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guid
     await page.getByRole("radio", { name: "It needs a qualification" }).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
+    await page.getByRole("link", { name: "Add my first work" }).click();
+    await expect(
+      page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", {
+        exact: false,
+      }),
+    ).toBeVisible();
     await page.goto(`${server.url}/essays`);
     await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
   });
@@ -330,9 +338,8 @@ test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guid
       page.getByRole("button", { name: "Download this text" }).click(),
     ]);
     expect(fs.readFileSync(await file.path(), "utf8")).toContain("Trust always returns in April. Or in May.");
+    // The link saves again by itself, so Retry is not needed first.
     await server.fault("clear");
-    await page.getByRole("button", { name: "Retry" }).click();
-    await saved(page);
     await back.click();
     await expect(page).toHaveURL(server.url + note);
     await server.kill();

@@ -1,27 +1,13 @@
 "use client";
 
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, type Ref } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
-import { messageOf } from "@/ui/api";
-import { Button, Field } from "@/ui/controls";
+import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
-import { type CoverSubject, coverSearchUrl, engineName, ENGINES, isOwnAddress } from "../shared/cover-search";
+import { PictureButtons } from "@/ui/picture";
+import { type CoverSubject, coverSearchUrl, engineName } from "../shared/cover-search";
 
 const WIDTH = 720;
-const NO_PICTURE = "There is no picture to paste. Copy the picture itself, not its link, then try again.";
-const REFUSED = "This browser did not allow that. Press Ctrl+V, or Command+V on a Mac, to paste the picture.";
-
-/** Pictures in a paste or a drop. A copied picture often comes with its address, which is not used. */
-export const pictureIn = (data: DataTransfer): File | null =>
-  Array.from(data.files).find((file) => file.type.startsWith("image/")) ?? null;
-
-async function copiedPicture(): Promise<File | null> {
-  for (const item of await navigator.clipboard.read()) {
-    const type = item.types.find((one) => one.startsWith("image/"));
-    if (type) return new File([await item.getType(type)], "cover", { type });
-  }
-  return null;
-}
 
 /** Open the search in a small window at the right edge, so the reader can see both. A phone opens a tab. */
 function openBeside(event: MouseEvent<HTMLAnchorElement>) {
@@ -40,36 +26,15 @@ function openBeside(event: MouseEvent<HTMLAnchorElement>) {
 interface CoverToolsProps {
   subject: CoverSubject;
   busy: boolean;
+  /** Takes focus when another button goes away. */
+  uploadRef?: Ref<HTMLButtonElement>;
   onPicture: (file: File) => void;
   onProblem: (text: string) => void;
 }
 
-/** Find a cover on the web and bring it in with one press. */
-export function CoverTools({ subject, busy, onPicture, onProblem }: CoverToolsProps) {
-  const { settings, change } = useSettings();
-  const [engine, setEngine] = useState<string | null>(null);
-  const chosen = engine ?? settings.imageSearch;
-  /** Stays in the list after another engine is picked, so the reader can go back to it. */
-  const [own] = useState(isOwnAddress(settings.imageSearch) ? settings.imageSearch : null);
-  const paste = async () => {
-    let file: File | null;
-    try {
-      file = await copiedPicture();
-    } catch {
-      return onProblem(REFUSED);
-    }
-    if (file) onPicture(file);
-    else onProblem(NO_PICTURE);
-  };
-  const choose = async (next: string) => {
-    setEngine(next);
-    try {
-      await change({ imageSearch: next });
-    } catch (error) {
-      onProblem(messageOf(error));
-    }
-    setEngine(null);
-  };
+/** Find a cover on the web, paste one or choose a file. Settings hold the search engine. */
+export function CoverTools({ subject, busy, uploadRef, onPicture, onProblem }: CoverToolsProps) {
+  const { imageSearch: chosen } = useSettings().settings;
   return (
     <div className="stack-tight">
       <div className="row row-end">
@@ -93,21 +58,13 @@ export function CoverTools({ subject, busy, onPicture, onProblem }: CoverToolsPr
             Search the web
           </Button>
         )}
-        <Button icon="image" busy={busy} onClick={() => void paste()}>
-          Paste cover
-        </Button>
-        <Field label="Search with">
-          {(control) => (
-            <select {...control} value={chosen} onChange={(event) => void choose(event.target.value)}>
-              {ENGINES.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-              {own && <option value={own}>Your own address</option>}
-            </select>
-          )}
-        </Field>
+        <PictureButtons
+          noun="cover"
+          busy={busy}
+          uploadRef={uploadRef}
+          onPicture={onPicture}
+          onProblem={onProblem}
+        />
       </div>
       <p className="small quiet">
         In the search, open a picture and choose Copy image. Then come back and choose Paste cover.

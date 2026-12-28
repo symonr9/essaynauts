@@ -5,6 +5,7 @@ import { displayTitle, type EssayPage } from "@/features/essays/shared/essays";
 import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import { cleanName, type Linkable, nameKey, type Subject, type SubjectPage } from "../shared/connections";
@@ -50,6 +51,8 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Nothing is written here. A choice closes the dialog.
+  useEntered({ dirty: false });
   const choose = (id: string) => {
     onPick({ kind, id });
     onClose();
