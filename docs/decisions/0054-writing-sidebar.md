@@ -26,6 +26,8 @@ While the Sources tab is open, a pause of 1.5 seconds in a paragraph of eight wo
 
 Results never move under the pointer or keyboard focus, and screen readers are not told about them. A failure is quiet and the next pause tries again.
 
+The maintainer then found the tab cluttered. It has one row for search, with **Look in** as a menu behind an icon, and one row for the paragraph, with a switch that keeps its place. Only one list shows: what fits the paragraph, a search or a chosen place. Every saved Quote was listed below the results before, so the same card could show twice, and results that arrived pushed it down. Cards have one row of icons with tooltips. A touch screen shows no tooltips, which is the cost. Results also appear when the tab opens, and the list drops a Quote as soon as the essay cites it.
+
 ## Threats and checks
 
 Scope covers the word lookup, the Quote scopes and dragging. Sessions and requests are covered in [0049](0049-local-session.md) and citations in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.

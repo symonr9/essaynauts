@@ -501,15 +501,22 @@ describe("SIDE-09 sources while writing", () => {
       "Grudges are heavy.": near(0.6, 3),
       "The door was painted green.": near(0.5, 4),
       "I once forgave my brother.": near(0.65, 5),
+      "From it.": near(0.63, 6),
+      "On its own.": near(0.62, 7),
+      "So be it.": near(0.1, 8),
     });
     const kept = await quote("Mercy is a lantern.");
     const own = await thought("Grudges are heavy.");
     // It shares a word with the paragraph and is a weak match in meaning.
     await thought("The door was painted green.");
-    await ok("POST", "/notes", { kind: "anecdote", text: "I once forgave my brother." });
+    const secret = await ok("POST", "/notes", { kind: "anecdote", text: "I once forgave my brother." });
+    const say = (claim: string, from?: object) =>
+      ok("POST", "/reflections", { claim, text: "So be it.", from });
+    await say("From it.", { kind: "note", id: secret.id });
+    const free = await say("On its own.");
     await ready();
     const { results, quotes } = await beside(essay);
-    expect(results.map(({ root }) => root.id)).toEqual([kept.id, own.id]);
+    expect(results.map(({ root }) => root.id)).toEqual([kept.id, free.id, own.id]);
     expect(Object.values(quotes)).toMatchObject([{ noteId: kept.id }]);
     // Asked for by the reader, an Anecdote is found as before.
     const asked = await ok("POST", "/search/beside", { text: paragraph, essay });

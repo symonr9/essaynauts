@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
+import { Button } from "@/ui/controls";
 import { Icon, type IconName } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import {
   explain,
   type Found,
@@ -21,8 +23,23 @@ const ICONS: Record<Found["root"]["kind"], IconName> = {
 };
 
 /** One passage of the reader's library, with where it is from and why it is here. */
-export function FoundCard({ found, number, action }: { found: Found; number?: number; action?: ReactNode }) {
+interface FoundCardProps {
+  found: Found;
+  number?: number;
+  action?: ReactNode;
+  /** One row of icons instead of words, where the card is narrow. */
+  compact?: boolean;
+}
+
+export function FoundCard({ found, number, action, compact }: FoundCardProps) {
   const { root, label, text, source, isThought, quote, why, more } = found;
+  const reason = useWhy(why);
+  const opens = root.kind === "reflection" ? "All reflections" : "Open";
+  const others = more > 0 && (
+    <span className="quiet small">
+      {more} more {more === 1 ? "passage" : "passages"} there
+    </span>
+  );
   return (
     <article className="card stack-tight found">
       <p className="row small">
@@ -45,20 +62,57 @@ export function FoundCard({ found, number, action }: { found: Found; number?: nu
           {quote}
         </blockquote>
       )}
-      <div className="row small">
-        {action}
-        <Link href={hrefOf(root)} aria-label={`Open: ${text.slice(0, 60)}`}>
-          {root.kind === "reflection" ? "All reflections" : "Open"}
-        </Link>
-        {more > 0 && (
-          <span className="quiet">
-            {more} more {more === 1 ? "passage" : "passages"} there
-          </span>
-        )}
-        <Why reasons={why} />
-      </div>
+      {compact ? (
+        <>
+          <div className="card-tools">
+            {action}
+            <IconLink
+              icon="external"
+              label={`Open: ${text.slice(0, 60)}`}
+              data-tip={opens}
+              href={hrefOf(root)}
+            />
+            {reason.button}
+            {others}
+          </div>
+          {reason.text}
+        </>
+      ) : (
+        <div className="row small">
+          {action}
+          <Link href={hrefOf(root)} aria-label={`Open: ${text.slice(0, 60)}`}>
+            {opens}
+          </Link>
+          {others}
+          <Why reasons={why} />
+        </div>
+      )}
     </article>
   );
+}
+
+/** An icon that shows why a passage was found, and the words it shows. */
+export function useWhy(reasons: Reason[]): { button: ReactNode; text: ReactNode } {
+  const id = useId();
+  const [isOpen, setOpen] = useState(false);
+  const reason = explain(reasons);
+  if (!reason) return { button: null, text: null };
+  return {
+    button: (
+      <Button
+        icon="info"
+        iconOnly="Why this match?"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? id : undefined}
+        onClick={() => setOpen(!isOpen)}
+      />
+    ),
+    text: isOpen && (
+      <p id={id} className="small quiet">
+        {reason}
+      </p>
+    ),
+  };
 }
 
 export function Why({ reasons }: { reasons: Reason[] }) {
@@ -88,17 +142,20 @@ export function FoundList({ results, label }: { results: Found[]; label: string 
 export function FoundGroups({
   results,
   label = "Results",
+  heading: Heading = "h2",
   children,
 }: {
   results: Found[];
   label?: string;
+  /** The heading each group has, where the list is part of a section. */
+  heading?: "h2" | "h3";
   children: (found: Found) => ReactNode;
 }) {
   return (
     <section className="stack" aria-label={label}>
       {grouped(results).map((group) => (
         <div key={group.value} className="stack-tight">
-          <h2 className="found-group">{group.label}</h2>
+          <Heading className="found-group">{group.label}</Heading>
           <ul className="stack-tight" aria-label={group.label}>
             {group.results.map(children)}
           </ul>

@@ -22,6 +22,8 @@ interface PagedProps<T> {
   one?: string;
   /** The page's own list, so its count stands beside the search. */
   main?: boolean;
+  /** Put the count into a line of the page's own. */
+  line?: (count: ReactNode) => ReactNode;
   /** "first" shows the first page again, where new items appear. */
   children: (data: T, resource: Resource<T>, first: () => Promise<void>) => ReactNode;
 }
@@ -29,7 +31,7 @@ interface PagedProps<T> {
 /** A list that loads one page at a time, with the same buttons and focus everywhere. */
 export function Paged<T extends ListPage>(props: PagedProps<T>) {
   const [total, setTotal] = useState<number | undefined>();
-  const { path, what, main, one = what.replace(/s(?= |$)/, "") } = props;
+  const { path, what, main, line, one = what.replace(/s(?= |$)/, "") } = props;
   const count = (
     <p role="status" className="small quiet list-count">
       {total !== undefined && `${total} ${total === 1 ? one : what}`}
@@ -37,7 +39,7 @@ export function Paged<T extends ListPage>(props: PagedProps<T>) {
   );
   return (
     <>
-      {main ? <InPageTop slot="list">{count}</InPageTop> : count}
+      {main ? <InPageTop slot="list">{count}</InPageTop> : line ? line(count) : count}
       {/* A new filter starts again at the first page. */}
       <Pages key={path} {...props} onTotal={setTotal} />
     </>

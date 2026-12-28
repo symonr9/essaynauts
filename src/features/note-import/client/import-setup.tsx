@@ -100,7 +100,14 @@ const ALWAYS: Setting[] = [
 ];
 
 /** How pasted notes are sorted. Each choice holds for the next import. It reads the model again when `turn` rises. */
-export function ImportSetup({ turn }: { turn: number }) {
+interface ImportSetupProps {
+  /** Goes up when the answer settings above change. */
+  turn: number;
+  /** Show where a model is chosen. */
+  onChooseModel: () => void;
+}
+
+export function ImportSetup({ turn, onChooseModel }: ImportSetupProps) {
   const { data, error, set, reload } = useResource<AnswerSettings>("/answers");
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -149,8 +156,10 @@ export function ImportSetup({ turn }: { turn: number }) {
       <div className="grid">{ALWAYS.map(choice)}</div>
       {data.provider === "off" ? (
         <p className="small">
-          <a href="#answers">Choose a model</a> to find works, speakers and tags, and to set how it reads your
-          notes.
+          <a href="#answers" onClick={onChooseModel}>
+            Choose a model
+          </a>{" "}
+          to find works, speakers and tags, and to set how it reads your notes.
         </p>
       ) : (
         <>

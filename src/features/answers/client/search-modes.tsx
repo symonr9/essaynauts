@@ -11,7 +11,7 @@ import { type Resource, useResource } from "@/ui/use-resource";
 import { type AnswerSettings, canAnswer } from "../shared/answers";
 import { AnswerSetup, MeaningSetup } from "./answer-settings";
 
-type Mode = "words" | "meaning" | "answers";
+export type Mode = "words" | "meaning" | "answers";
 const MODES: { value: Mode; label: string }[] = [
   { value: "words", label: "Words" },
   { value: "meaning", label: "Meaning" },
@@ -31,7 +31,7 @@ const ABOUT: Record<Mode, { lead: string; steps: string[]; facts: [name: string,
   },
   meaning: {
     lead: "Finds the same idea in other words. This is vector search.",
-    steps: ["Your search", "Numbers for its meaning", "Closest passages", "Results"],
+    steps: ["Your search", "Numbers for its meaning (a vector)", "Closest passages", "Results"],
     facts: [
       ["You get", "Search by meaning, related passages, and sources as you write."],
       ["It takes", "One download of 34 MB, and about 250 MB of memory while in use."],
@@ -52,12 +52,36 @@ const ABOUT: Record<Mode, { lead: string; steps: string[]; facts: [name: string,
   },
 };
 
+type ModelState = SearchStatus["model"]["state"];
+/** What would help answers find more, while they rest on words. */
+const WITHOUT: Record<Exclude<ModelState, "ready">, string> = {
+  none: "Add the search model to find more.",
+  failed: "The search model did not download. Try again to find more.",
+  downloading: "They can find more when the search model has downloaded.",
+  unavailable: "Search by meaning does not work in this copy of Essaynauts.",
+};
+const CHOICE_HINTS: Record<ModelState, string> = {
+  ready: "Open Sources beside an essay to see what fits your paragraph.",
+  none: "Download the search model to use this.",
+  failed: "Download the search model to use this.",
+  downloading: "You can use this when the download is done.",
+  unavailable: "This needs search by meaning, which does not work in this copy.",
+};
+const nameOf = (mode: Mode) => MODES.find(({ value }) => value === mode)!.label;
+
 /** Which mode works now. It follows from what is set up, so nothing stored can disagree with it. */
 const activeMode = (status: SearchStatus, answers: AnswerSettings): Mode =>
   canAnswer(answers) ? "answers" : status.model.state === "ready" ? "meaning" : "words";
 
 /** The three ways to search, what each one means, and how to turn it on. */
-export function SearchModes({ onSaved }: { onSaved?: () => void }) {
+interface SearchModesProps {
+  /** The tab that shows. Null until the reader, or a link on this page, chooses one. */
+  mode: Mode | null;
+  onMode: (mode: Mode) => void;
+  onSaved?: () => void;
+}
+
+export function SearchModes({ onSaved, ...chosen }: SearchModesProps) {
   const search = useResource<SearchStatus>("/search/status");
   const answers = useResource<AnswerSettings>("/answers");
   if (!search.data || !answers.data) {
@@ -77,6 +101,7 @@ export function SearchModes({ onSaved }: { onSaved?: () => void }) {
       search={{ ...search, data: search.data }}
       answers={{ ...answers, data: answers.data }}
       onSaved={onSaved}
+      {...chosen}
     />
   );
 }
@@ -87,15 +112,17 @@ function Modes({
   search,
   answers,
   onSaved,
-}: {
+  mode,
+  onMode: setOpen,
+}: SearchModesProps & {
   search: Loaded<SearchStatus>;
   answers: Loaded<AnswerSettings>;
-  onSaved?: () => void;
 }) {
   const active = activeMode(search.data, answers.data);
   const asked = useSearchParams().get("search");
   // The tab the reader is in stays open when what they do there makes another mode active.
-  const [open, setOpen] = useState<Mode>(MODES.find(({ value }) => value === asked)?.value ?? active);
+  const [first] = useState<Mode>(MODES.find(({ value }) => value === asked)?.value ?? active);
+  const open = mode ?? first;
   const { state } = search.data.model;
   const { lead, steps, facts } = ABOUT[open];
   return (
@@ -106,6 +133,10 @@ function Modes({
       options={MODES.map((mode) => ({ ...mode, mark: mode.value === active ? "Active" : null }))}
     >
       <p>{lead}</p>
+      {/* On a narrow screen the tab with the mark can be out of view. */}
+      <p className="small quiet" role="status">
+        {open === active ? "You use this now." : `You use ${nameOf(active)} now.`}
+      </p>
       <ol className="mode-steps small" aria-label="How it works">
         {steps.map((step, at) => (
           <li key={step}>
@@ -132,17 +163,19 @@ function Modes({
       {open === "meaning" && (
         <>
           <MeaningSetup resource={search} />
-          <WritingChoice isReady={state === "ready"} />
+          <WritingChoice state={state} />
         </>
       )}
       {open === "answers" && (
         <>
           {state !== "ready" && (
             <Message>
-              <p>Answers use passages found by words. Add the search model to find more.</p>
-              <div>
-                <Button onClick={() => setOpen("meaning")}>Open Meaning</Button>
-              </div>
+              <p>Answers use passages found by words. {WITHOUT[state]}</p>
+              {state !== "unavailable" && (
+                <div>
+                  <Button onClick={() => setOpen("meaning")}>Open Meaning</Button>
+                </div>
+              )}
             </Message>
           )}
           <AnswerSetup resource={answers} onSaved={onSaved} />
@@ -153,7 +186,7 @@ function Modes({
 }
 
 /** Whether the writing sidebar looks for sources by itself. The Sources tab has the same choice. */
-function WritingChoice({ isReady }: { isReady: boolean }) {
+function WritingChoice({ state }: { state: ModelState }) {
   const { settings, change } = useSettings();
   const [pending, setPending] = useState<boolean | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -173,16 +206,14 @@ function WritingChoice({ isReady }: { isReady: boolean }) {
         <input
           type="checkbox"
           aria-describedby="auto-sources-hint"
-          disabled={!isReady}
+          disabled={state !== "ready"}
           checked={pending ?? settings.autoSources}
           onChange={(event) => void choose(event.target.checked)}
         />
         <span>
           <strong>Show sources as I write</strong>
           <span id="auto-sources-hint" className="choice-hint small quiet">
-            {isReady
-              ? "Open Sources beside an essay to see what fits your paragraph."
-              : "Download the search model to use this."}
+            {CHOICE_HINTS[state]}
           </span>
         </span>
       </label>

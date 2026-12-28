@@ -40,7 +40,7 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
       data-kind={kind}
       data-icon-only={iconOnly ? "" : undefined}
       aria-label={iconOnly ?? props["aria-label"]}
-      data-tip={iconOnly ?? tip}
+      data-tip={tip ?? iconOnly}
       aria-disabled={unavailable}
       onClick={unavailable ? (event) => event.preventDefault() : props.onClick}
     >

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { QuoteItem } from "@/features/notes/shared/notes";
-import { FoundCard, FoundGroups, Reach, Unmatched, Why } from "@/features/search/client/found";
+import { FoundCard, FoundGroups, Reach, Unmatched } from "@/features/search/client/found";
 import type { BesideReply } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { onChanged } from "@/ui/changes";
@@ -81,31 +81,30 @@ interface BesideResultsProps {
 /** What was found, by whose words it is. A Quote can go into the essay from its card. */
 export function BesideResults({ reply, label, readOnly, onInsert }: BesideResultsProps) {
   return (
-    <FoundGroups results={reply.results} label={label}>
+    <FoundGroups results={reply.results} label={label} heading="h3">
       {(found) => {
         const quote = reply.quotes[found.id];
         if (quote && !found.isThought) {
           return (
-            <li key={found.id} className="card stack-tight">
-              <SourceCard quote={quote} readOnly={readOnly} onInsert={onInsert} />
-              <Why reasons={found.why} />
+            <li key={found.id} className="card">
+              <SourceCard quote={quote} why={found.why} readOnly={readOnly} onInsert={onInsert} />
             </li>
           );
         }
         return (
           <li key={found.id}>
             <FoundCard
+              compact
               found={found}
               action={
                 quote && (
                   <Button
                     icon="quote"
-                    aria-label={`Insert Quote: ${quote.text.slice(0, 60)}`}
+                    iconOnly={`Insert Quote: ${quote.text.slice(0, 60)}`}
+                    data-tip="Insert Quote"
                     aria-disabled={readOnly}
                     onClick={() => !readOnly && onInsert(quote)}
-                  >
-                    Insert Quote
-                  </Button>
+                  />
                 )
               }
             />

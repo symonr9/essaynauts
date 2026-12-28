@@ -246,6 +246,9 @@ export interface DiscoveryPage {
   flora: number;
 }
 
+/** What a book's edition is called when nothing is recorded about it. */
+export const NO_DETAILS = "Edition without details";
+
 /** A version of anything but a book with nothing recorded has no words, because most works have only one. */
 export function describeEdition(edition: Edition, kind: Medium): string {
   const parts = [
@@ -255,7 +258,7 @@ export function describeEdition(edition: Edition, kind: Medium): string {
     edition.language,
     edition.isbn && `ISBN ${edition.isbn}`,
   ].filter(Boolean);
-  return parts.join(", ") || (kind === "book" ? "Edition without details" : "");
+  return parts.join(", ") || (kind === "book" ? NO_DETAILS : "");
 }
 
 export const tagInput = z.strictObject({

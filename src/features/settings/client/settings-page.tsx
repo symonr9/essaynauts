@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
-import { SearchModes } from "@/features/answers/client/search-modes";
+import { type Mode, SearchModes } from "@/features/answers/client/search-modes";
 import { ImportSetup } from "@/features/note-import/client/import-setup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
@@ -40,6 +40,7 @@ export function SettingsPage() {
   const [result, setResult] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
   /** Rises when the reader changes the model, which another section shows too. */
   const [modelTurn, setModelTurn] = useState(0);
+  const [searchMode, setSearchMode] = useState<Mode | null>(null);
   const [minimum, setMinimum] = useState(String(settings.completionMinimum));
   const [contact, setContact] = useState(settings.lookupContact ?? "");
   const [contactError, setContactError] = useState<string | null>(null);
@@ -157,10 +158,14 @@ export function SettingsPage() {
         <WorldTuner />
       </Fold>
       <Fold panel id="answers" title="Search and summaries">
-        <SearchModes onSaved={() => setModelTurn((turn) => turn + 1)} />
+        <SearchModes
+          mode={searchMode}
+          onMode={setSearchMode}
+          onSaved={() => setModelTurn((turn) => turn + 1)}
+        />
       </Fold>
       <Fold panel id="note-import" title="Importing notes">
-        <ImportSetup turn={modelTurn} />
+        <ImportSetup turn={modelTurn} onChooseModel={() => setSearchMode("answers")} />
       </Fold>
       <Fold panel id="book-search" title="Library search">
         <label className="choice">

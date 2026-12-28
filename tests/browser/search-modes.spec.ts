@@ -83,7 +83,9 @@ test("SEARCH-05 and SIDE-08: the choice is shared with the sidebar, and removing
   await openReady(server, page, "/settings");
   const choice = page.getByRole("checkbox", { name: "Show sources as I write" });
   await expect(choice).toBeChecked();
+  const kept = page.waitForResponse((reply) => reply.request().method() === "PATCH");
   await choice.uncheck();
+  await kept;
   await page.reload();
   await expect(choice).not.toBeChecked();
   await page.getByRole("button", { name: "Remove the model" }).click();
@@ -94,3 +96,54 @@ test("SEARCH-05 and SIDE-08: the choice is shared with the sidebar, and removing
   await expect(page.getByRole("button", { name: /^Download the search model/ })).toBeVisible();
   await expect(choice).not.toBeChecked();
 });
+
+test("SEARCH-05 says what is in use while another writer is being set up, and import leads to the choice", async ({
+  page,
+  server,
+}) => {
+  await openReady(server, page);
+  await useOllama(server, page);
+  await page.goto(`${server.url}/settings`);
+  await page.getByRole("radio", { name: /^Claude/ }).check();
+  const state = page.getByText("Claude is not on yet.").locator("..");
+  await expect(state).toHaveText("Claude is not on yet. Save a key to use it. Ollama is still in use.");
+  await page.getByRole("radio", { name: /^Off/ }).check();
+  await expect(state).toHaveCount(0);
+  await expect(page.getByText("You use Words now.")).toBeVisible();
+  // The link works again after the reader looks at another mode.
+  for (let time = 0; time < 2; time++) {
+    await modes(page)
+      .getByRole("tab", { name: /^Words/ })
+      .click();
+    await expect(page.getByText("You use this now.")).toBeVisible();
+    await page.getByRole("link", { name: "Choose a model" }).click();
+    await expect(selected(page)).toHaveAccessibleName("Meaning and answers");
+  }
+});
+
+for (const [state, hint, answers] of [
+  ["downloading", "You can use this when the download is done.", "They can find more when"],
+  [
+    "unavailable",
+    "This needs search by meaning, which does not work in this copy.",
+    "Search by meaning does not work",
+  ],
+] as const) {
+  test(`SEARCH-05 gives advice that fits a model that is ${state}`, async ({ page, server }) => {
+    await page.route("**/api/search/status", async (route) => {
+      const status = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...status, model: { ...status.model, state } } });
+    });
+    await openReady(server, page, "/settings?search=meaning");
+    await expect(page.getByRole("checkbox", { name: "Show sources as I write" })).toHaveAccessibleDescription(
+      hint,
+    );
+    await modes(page)
+      .getByRole("tab", { name: /answers/ })
+      .click();
+    await expect(page.getByText(answers, { exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open Meaning" })).toHaveCount(
+      state === "unavailable" ? 0 : 1,
+    );
+  });
+}

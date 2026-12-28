@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
@@ -10,7 +10,8 @@ import { TagEditor } from "@/features/library/client/tags";
 import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/essay-worlds";
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
-import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { Button, Message, Notice, Tabs } from "@/ui/controls";
+import { ActionMenu } from "@/ui/menu";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -20,11 +21,10 @@ import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
-import { AsYouWrite } from "./as-you-write";
+import { ForParagraph, useWritingSources } from "./as-you-write";
 import { EssayBooks } from "./essay-books";
 import { LibraryFind } from "./library-find";
 import { SourceCard } from "./source-card";
-import { Suggested } from "./suggested";
 import { type EssayText, WordTools } from "./word-tools";
 
 interface SidebarProps {
@@ -142,12 +142,46 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   const scope = isGone ? "" : chosen;
   // Everything is searched by words and meaning. The other places list Quotes that hold the exact words.
   const isEverything = !scope;
+  const places = [
+    { value: "", label: "Everything you saved" },
+    { value: "quotes", label: "All quotes" },
+    { value: "books", label: "Works in this essay" },
+    { value: "links", label: "Quotes linked to this essay" },
+    ...subjects.map((item) => ({ value: item.recordId, label: `Subject: ${item.title}` })),
+  ];
+  const place = places.find(({ value }) => value === scope)?.label ?? "Subject";
+  const isFiltered = Boolean(scope || query);
+  const sources = useWritingSources();
+  /** One list at a time. What fits the paragraph takes the place of the list of Quotes. */
+  const showsList =
+    isFiltered || (sources.isKnown && (readOnly || !sources.isOn || sources.model?.state !== "ready"));
   const filters = new URLSearchParams({ q: query });
   if (scope && scope !== "quotes") {
     for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
     // The server ignores this. A new address makes the list load again when what the scope rests on changes.
     filters.set("seen", `${props.linked}-${props.essay.books.length}`);
   }
+  /** Says what the list shows, with the way back to the paragraph. */
+  const placeLine = (count?: ReactNode) => (
+    <div className="row source-bar">
+      <div className="row">
+        <p className="small" dir="auto">
+          {query ? `“${query}” in ${place}` : place}
+        </p>
+        {count}
+      </div>
+      <Button
+        icon="close"
+        iconOnly="Back to this paragraph"
+        onClick={() => {
+          setSearch("");
+          setQuery("");
+          setScope("");
+          document.querySelector<HTMLElement>("#essay-sidebar .search-box input")?.focus();
+        }}
+      />
+    </div>
+  );
   const quotes = useResource<QuotePage>("/quotes");
   const loose = useMemo(
     () => (quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : []),
@@ -229,18 +263,9 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           </ul>
         </section>
       )}
-      <AsYouWrite
-        essayId={props.essay.id}
-        text={props.text}
-        citations={citations}
-        readOnly={readOnly}
-        onInsert={insert}
-      />
-      <Suggested essayId={props.essay.id} text={props.text} readOnly={readOnly} onInsert={insert} />
       <section className="stack-tight" aria-label="Find a source">
-        <h2 className="small">Find a source</h2>
         <form
-          className="row row-end"
+          className="row source-bar"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(search.trim());
@@ -250,28 +275,39 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
             label={isEverything ? "Search your library" : "Search saved Quotes"}
             value={search}
             onChange={setSearch}
-            wide
+          />
+          <ActionMenu
+            label={`Look in: ${place}`}
+            icon="filter"
+            items={places.map(({ value, label }) => ({
+              label,
+              checked: value === scope,
+              onSelect: () => setScope(value),
+            }))}
           />
         </form>
-        <Field label="Look in">
-          {(control) => (
-            <select {...control} value={scope} onChange={(event) => setScope(event.target.value)}>
-              <option value="">Everything you saved</option>
-              <option value="quotes">All quotes</option>
-              <option value="books">Works in this essay</option>
-              <option value="links">Quotes linked to this essay</option>
-              {subjects.map((item) => (
-                <option key={item.id} value={item.recordId}>
-                  Subject: {item.title}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {!isFiltered && (
+          <ForParagraph
+            sources={sources}
+            essayId={props.essay.id}
+            text={props.text}
+            citations={citations}
+            readOnly={readOnly}
+            onInsert={insert}
+            onBrowse={() => setScope("quotes")}
+          />
+        )}
         {isEverything && query ? (
-          <LibraryFind essayId={props.essay.id} query={query} readOnly={readOnly} onInsert={insert} />
-        ) : (
-          <Paged<QuotePage> path={`/quotes?${filters}`} what="Quotes">
+          <>
+            {placeLine()}
+            <LibraryFind essayId={props.essay.id} query={query} readOnly={readOnly} onInsert={insert} />
+          </>
+        ) : showsList ? (
+          <Paged<QuotePage>
+            path={`/quotes?${filters}`}
+            what="Quotes"
+            line={isFiltered ? placeLine : undefined}
+          >
             {(data) =>
               data.quotes.length ? (
                 <ul className="stack-tight">
@@ -286,7 +322,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
               )
             }
           </Paged>
-        )}
+        ) : null}
       </section>
     </>
   );

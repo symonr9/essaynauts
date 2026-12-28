@@ -159,7 +159,7 @@
       flex: 1 0 auto;
       justify-items: center;
       gap: 2px;
-      padding: var(--gap-1) var(--gap-2);
+      padding: var(--gap-1) 2px;
       font-size: 0.75rem;
     }
   }
@@ -207,13 +207,47 @@
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
   }
-  .as-you-write {
+  /* One line of words or a search, with its icons at the end. */
+  .source-bar {
     flex-wrap: nowrap;
-    justify-content: space-between;
-    /* The heading beside it says what is shown. */
-    & .switch-caption {
-      display: none;
+    gap: 0;
+    & > :first-child {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      margin-inline-end: var(--gap-2);
     }
+    & .button[aria-pressed="true"] {
+      background: var(--selected);
+      border-color: var(--accent);
+    }
+  }
+  .essay-sidebar {
+    & .card {
+      --card-pad: var(--gap-3);
+    }
+    & .found-group {
+      font-size: var(--text-small);
+      color: var(--quiet);
+    }
+    & .source-card .clamp,
+    & .found .clamp {
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+  }
+  /* The icons line up with the words above them, and the space inside each one is not doubled at the foot. */
+  .card-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: calc(-1 * var(--gap-1)) -0.6rem -0.6rem;
+    & .drag-handle {
+      margin-inline-start: auto;
+    }
+  }
+  /* Without a message it takes no room. */
+  .sidebar-notice:not(:has(:not(:empty))):not(:focus) {
+    position: absolute;
   }
   /* Stays in view beside whichever card was used. */
   .sidebar-notice {

@@ -8,6 +8,7 @@ import { type Resource, useResource } from "@/ui/use-resource";
 import {
   type AnswersChange,
   type AnswerSettings,
+  canAnswer,
   CLAUDE_MODELS,
   type ClaudeModel,
   hasKeyFor,
@@ -197,6 +198,20 @@ export function AnswerSetup({
           { value: "ollama", label: "Ollama", hint: "Uses a model that runs on this computer." },
         ]}
       />
+      {shown !== settings.provider && isKeyed(shown) && (
+        <p className="small">
+          <strong>{providerLabel(shown)} is not on yet.</strong> Save a key to use it.
+          {canAnswer(settings) && ` ${providerLabel(settings.provider)} is still in use.`}
+        </p>
+      )}
+      {shown === settings.provider && shown !== "off" && !canAnswer(settings) && (
+        <p className="small">
+          <strong>{providerLabel(shown)} is not on yet.</strong>{" "}
+          {isKeyed(shown) && !hasKeyFor(settings, shown)
+            ? "Save a key to use it."
+            : "Choose a model to use it."}
+        </p>
+      )}
       {isKeyed(shown) && (
         <>
           <p className="small">

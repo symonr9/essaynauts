@@ -18,16 +18,16 @@ Your essay saves as you type. At the end of the toolbar, switch between **Visual
 ## Cite a Quote
 
 1. Open the sidebar and choose **Sources**.
-2. Search for a word from the Quote.
+2. Search for a word from the Quote. The filter icon, **Look in**, narrows where to look.
 3. Insert all of it or part of it.
 
-The essay gets the exact words and a reference. If you change those words later, Sources tells you they no longer match. **Quotes for this paragraph** looks for saved Quotes that fit what you are writing.
+The essay gets the exact words and a reference. If you change those words later, Sources tells you they no longer match. **Quotes for this paragraph**, the quotation mark at the top, looks for saved Quotes that fit what you are writing or have selected.
 
 ## See sources as you write
 
 With the [search model](Search-and-summaries.md#search-by-meaning), Sources shows up to six things you saved that are close to your paragraph. They appear when you pause. Insert a Quote from there, or open a Note, an earlier essay or a book.
 
-To see them only when you ask, choose **When I ask** at the top of Sources. Anecdotes never appear by themselves. You can still find them with a search.
+To turn this off, press the sparkles, **Sources as you write**. Every saved Quote is listed there instead. Anecdotes never appear by themselves. You can still find them with a search.
 
 ## Test a claim
 

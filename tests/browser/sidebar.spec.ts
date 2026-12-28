@@ -37,6 +37,11 @@ async function drag(page: Page, from: { x: number; y: number }, to: Locator) {
   await page.mouse.up();
 }
 
+async function lookIn(side: Locator, place: string) {
+  await side.getByRole("button", { name: /^Look in/ }).click();
+  await side.getByRole("menuitemradio", { name: place }).click();
+}
+
 test("SIDE-01: whole or selected words go in by button, keyboard or drag, and lead back to the source", async ({
   server,
   page,
@@ -162,7 +167,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
     await route.continue();
   });
   await side.getByRole("tab", { name: "Sources" }).click();
-  await side.getByLabel("Look in").selectOption({ label: "All quotes" });
+  await lookIn(side, "All quotes");
   await side.getByLabel("Search saved Quotes").fill("lantern");
   await side.getByRole("button", { name: "Search" }).click();
   await text.click();
@@ -180,7 +185,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
   await expect(side.getByText("No Quote matches that.")).toBeVisible();
   await side.getByLabel("Search saved Quotes").fill("");
   await side.getByRole("button", { name: "Search" }).click();
-  await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
+  await lookIn(side, "Quotes linked to this essay");
   await expect(
     side.getByText("No Quote is linked to this essay yet. Link one under Properties."),
   ).toBeVisible();
@@ -192,7 +197,7 @@ test("S-04 and PATH-01: a slow or failed search never disturbs typing, and scope
   await picker.getByRole("button", { name: "The lantern went out." }).click();
   await expect(page.getByText("Linked. It shows on both.")).toBeVisible();
   await side.getByRole("tab", { name: "Sources" }).click();
-  await side.getByLabel("Look in").selectOption({ label: "Quotes linked to this essay" });
+  await lookIn(side, "Quotes linked to this essay");
   await expect(side.getByText("The lantern went out.")).toBeVisible();
   await page.route("**/api/quotes?*", (route) => route.abort());
   await side.getByLabel("Search saved Quotes").fill("rope");

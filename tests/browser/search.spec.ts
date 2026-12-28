@@ -313,7 +313,7 @@ test("SIDE-03 finds Quotes for the paragraph being written and cites one", async
   if (await show.isVisible()) await show.click();
   await page.getByRole("tab", { name: "Sources" }).click();
   await page.getByRole("button", { name: "Quotes for this paragraph" }).click();
-  const found = page.getByRole("region", { name: "Quotes for this paragraph" });
+  const found = page.getByRole("list", { name: "Quotes for this paragraph" });
   await expect(found).toContainText("here are your candlesticks");
   await found.getByRole("button", { name: /^Insert Quote/ }).click();
   await expect(paper).toContainText("My friend, before you go");
