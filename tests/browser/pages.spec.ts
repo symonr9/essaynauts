@@ -110,26 +110,13 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("2 works", { exact: true })).toBeVisible();
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
-  await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
-});
-
-test("UI-03: a click outside closes a guide, and never a form", async ({ server, page }) => {
-  await openReady(server, page, "/library");
-  const help = page.getByRole("button", { name: "About Library" });
-  const border = (button: typeof help) => button.evaluate((one) => getComputedStyle(one).borderTopColor);
-  expect(await border(help)).toBe("rgba(0, 0, 0, 0)");
-  await help.click();
-  const guide = page.getByRole("dialog", { name: "Library" });
-  await expect(guide).toBeVisible();
-  await guide.getByRole("heading", { name: "Library" }).click();
-  await expect(guide).toBeVisible();
-  await page.mouse.click(5, 5);
-  await expect(guide).toBeHidden();
-  await page.getByRole("button", { name: "Add to library" }).click();
-  const form = page.getByRole("dialog", { name: "Add to library" });
-  await form.getByLabel("Title (required)").fill("Half typed");
-  await page.mouse.click(5, 5);
-  await expect(form.getByLabel("Title (required)")).toHaveValue("Half typed");
+  // A filter narrows the search, and clearing drops both.
+  await page.getByLabel("Status", { exact: true }).selectOption("Finished");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect.poll(() => titles(books)).toEqual(["Alpha Orchard"]);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(search).toHaveValue("");
+  await expect(page.getByText("3 works", { exact: true })).toBeVisible();
 });
 
 test("LIB-07: paging keeps the filters, and a new sort starts again at the first page", async ({
@@ -204,7 +191,7 @@ test("LIB-07: Notes filter by kind behind Filters and keep their order in every 
   await expect(sortOrder(page)).toHaveAccessibleName("Oldest first. Reverse the order");
 });
 
-test("LIB-07: subjects sit with Notes and prompts with essays, with search alone in view", async ({
+test("LIB-07 and UI-15: subjects and the import sit with Notes, and prompts with essays", async ({
   server,
   page,
 }) => {
@@ -222,6 +209,10 @@ test("LIB-07: subjects sit with Notes and prompts with essays, with search alone
   await page.getByRole("button", { name: "Add subject" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "The sea" })).toBeVisible();
   const main = page.getByRole("navigation", { name: "Main" });
+  await expect(main.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
+  // The older address of the import leads to the new one.
+  await page.goto(`${server.url}/notes/import?view=sources`);
+  await expect(page).toHaveURL(/\/import\/notes\?view=sources$/);
   await expect(main.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
   await page.goto(`${server.url}/subjects`);
   // Subjects have nothing to filter but their names.

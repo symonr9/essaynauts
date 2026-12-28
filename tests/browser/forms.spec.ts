@@ -74,11 +74,18 @@ test("LIB-29: the cover art shows the picture that will be saved, the newest fir
   await expect(area.getByRole("button", { name: "Upload cover" })).toBeFocused();
 });
 
-test("UI-10: a click outside closes a window, and asks first when something was entered", async ({
+test("UI-03 and UI-10: a click outside closes a guide or a window, and asks first when something was entered", async ({
   server,
   page,
 }) => {
   await openReady(server, page, "/library");
+  await page.getByRole("button", { name: "About Library" }).click();
+  const guide = page.getByRole("dialog", { name: "Library", exact: true });
+  await guide.getByRole("heading", { name: "Library" }).click();
+  await expect(guide).toBeVisible();
+  await outside(page);
+  await expect(guide).toBeHidden();
+
   let dialog = await openAdd(page);
   await outside(page);
   await expect(dialog).toBeHidden();
@@ -140,36 +147,6 @@ test("UI-10: a window asks again when it is closed the moment its question was a
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Slow Tide");
 });
 
-test("UI-10: a window without a draft asks too, and one that saves as it goes does not", async ({
-  server,
-  page,
-}) => {
-  await openReady(server, page, "/essays");
-  await page.getByRole("button", { name: "Type or outline" }).click();
-  const essay = page.getByRole("dialog", { name: "New essay" });
-  await essay.getByRole("radio").nth(2).check();
-  await outside(page);
-  await asks(page).getByRole("button", { name: "Discard and close" }).click();
-  await expect(essay).toBeHidden();
-
-  await page.goto(`${server.url}/library`);
-  const dialog = await openAdd(page);
-  await dialog.getByLabel("Title (required)").fill("The Slow Tide");
-  const tag = dialog.getByRole("combobox", { name: "Tags" });
-  await tag.fill("sea");
-  await tag.press("Enter");
-  await dialog.getByRole("button", { name: "Add book", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "The Slow Tide" })).toBeVisible();
-  await page.goto(`${server.url}/library`);
-  await page.getByRole("button", { name: "Edit tags" }).click();
-  const tags = page.getByRole("dialog", { name: "Tags" });
-  await tags.getByLabel(/^Name of sea/).fill("ocean");
-  await tags.getByRole("button", { name: "Rename sea" }).click();
-  await expect(tags.getByLabel(/^Name of ocean/)).toHaveValue("ocean");
-  await outside(page);
-  await expect(tags).toBeHidden();
-});
-
 test("UI-10: a window stays while its save runs, and leaves the page free afterwards", async ({
   server,
   page,
@@ -198,10 +175,19 @@ test("UI-10: a window stays while its save runs, and leaves the page free afterw
   await expect(page.getByLabel("Your reflection")).toBeVisible();
 });
 
-test("UI-10: a new essay cannot be left halfway through its start", async ({ server, page }) => {
+test("UI-10: a new essay asks before its choice is dropped, and cannot be left halfway through its start", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/essays");
   await page.getByRole("button", { name: "Type or outline" }).click();
   const dialog = page.getByRole("dialog", { name: "New essay" });
+  await dialog.getByRole("radio").nth(2).check();
+  // This window has no draft to keep, so it asks as well.
+  await outside(page);
+  await asks(page).getByRole("button", { name: "Discard and close" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Type or outline" }).click();
   await dialog.getByRole("radio").nth(2).check();
   let send = () => {};
   const held = new Promise<void>((resolve) => (send = resolve));

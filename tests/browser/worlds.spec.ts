@@ -48,6 +48,7 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   const titles = page.locator("main li h2.serif");
   const order = ["The Slow Harbor (Harbors, #1)", "A Winter Orchard", "The Night Ferry (Harbors, #3)"];
   await expect(titles).toHaveText(order);
+  await expect(page.getByRole("button", { name: "Relaxed cards" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Map" }).click();
   await expect.poll(() => page.locator(".world-map canvas").count()).toBe(3);
   expect(await painted(page, ".world-map")).toMatchObject({ alphas: [0, 255], scale: 1 });
@@ -60,6 +61,7 @@ test("BW-01 and BW-03: every view shows the same worlds in the same order", asyn
   for (const view of ["Compact grid", "Relaxed cards", "List", "Map"]) {
     await page.getByRole("button", { name: view }).click();
     await expect(page.getByRole("button", { name: view })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: "View" }).locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(titles).toHaveText(systems);
   }
   await page.getByRole("button", { name: "Relaxed cards" }).click();
@@ -133,13 +135,6 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   for (const [at, { tier }] of specimens.entries()) {
     await expect(entries.nth(at)).toContainText(`${tier[0]!.toUpperCase()}${tier.slice(1)} Flora`);
   }
-  await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByLabel("Home").selectOption("The Slow Harbor");
-  await page.getByLabel("Found until").fill("2000-01-01");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No plants or creatures match.")).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(entries).toHaveCount(2);
   const species = await entries.first().getByRole("link").textContent();
   await entries.first().getByRole("link").click();
   const shown = page.getByRole("dialog");

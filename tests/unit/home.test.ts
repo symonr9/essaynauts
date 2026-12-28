@@ -217,35 +217,6 @@ describe("UI-04 Home summary", () => {
         modifiedAt: "2026-12-01T00:00:00.000Z",
       })
       .run();
-    for (let index = 0; index < 30; index++) await addBook(`Book ${index}`);
-
-    const summary = await home("since=2025-12-29T00:00:00.000Z");
-    expect(summary.counts).toEqual({ books: 30, notes: 0, essays: 0, fauna: 0 });
-    expect(summary.latest).toBeNull();
-    expect(summary.worlds).toHaveLength(4);
-    expect(summary.weeks.reduce((total, week) => total + week.notes, 0)).toBe(0);
-    expect(JSON.stringify(summary)).not.toMatch(/Secret|marker|their-|Their draft/);
-  });
-
-  it("keeps another reader's Fauna and creatures out of the journal counts", async () => {
-    const at = "2026-01-05T09:00:00.000Z";
-    app.db.insert(owner).values({ id: "stranger", createdAt: at }).run();
-    app.db
-      .insert(essay)
-      .values({
-        id: "their-essay",
-        ownerId: "stranger",
-        title: "Their draft",
-        revision: 1,
-        content: "{}",
-        contentHash: "",
-        state: "draft",
-        wordCount: 9,
-        sidebarOpen: true,
-        createdAt: at,
-        modifiedAt: at,
-      })
-      .run();
     app.db
       .insert(creature)
       .values({
@@ -253,7 +224,7 @@ describe("UI-04 Home summary", () => {
         ownerId: "stranger",
         essayId: "their-essay",
         seed: "s",
-        reservedAt: at,
+        reservedAt: shared.createdAt,
       })
       .run();
     app.db
@@ -272,10 +243,15 @@ describe("UI-04 Home summary", () => {
         foundAt: "2026-12-01T00:00:00.000Z",
       })
       .run();
+    for (let index = 0; index < 30; index++) await addBook(`Book ${index}`);
 
-    const { counts, journal } = await home();
-    expect(counts.fauna).toBe(0);
-    expect(journal).toMatchObject({ fauna: 0, waiting: 0, newest: null });
+    const summary = await home("since=2025-12-29T00:00:00.000Z");
+    expect(summary.counts).toEqual({ books: 30, notes: 0, essays: 0, fauna: 0 });
+    expect(summary.latest).toBeNull();
+    expect(summary.worlds).toHaveLength(4);
+    expect(summary.weeks.reduce((total, week) => total + week.notes, 0)).toBe(0);
+    expect(summary.journal).toMatchObject({ fauna: 0, waiting: 0, newest: null });
+    expect(JSON.stringify(summary)).not.toMatch(/Secret|marker|their-|Their draft/);
   });
 
   it("leaves a hidden book's name off the newest discovery", async () => {

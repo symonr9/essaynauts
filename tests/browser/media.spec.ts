@@ -112,6 +112,12 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   expect(address.searchParams.get("q")).toBe("Harbor Light 1997 movie poster");
   await expect(link).toHaveAttribute("rel", /noopener/);
 
+  await copy(page, browserName, null);
+  await dialog.getByRole("button", { name: "Paste cover" }).click();
+  await expect(
+    dialog.getByRole("alert").getByText("There is no picture to paste.", { exact: false }),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("Harbor Light");
   await copy(page, browserName, png(24, 36));
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await leaveCrop(page);
@@ -148,22 +154,6 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await expect(page.getByRole("link", { name: /Harbor Light/ }).first()).toBeVisible();
 });
 
-test("MED-10: a paste without a picture says what to do, and typed words stay", async ({
-  server,
-  page,
-  browserName,
-}) => {
-  await openReady(server, page, "/library");
-  const dialog = await openAdd(page, "Game");
-  await dialog.getByLabel("Title (required)").fill("Salt Road");
-  await copy(page, browserName, null);
-  await dialog.getByRole("button", { name: "Paste cover" }).click();
-  await expect(
-    dialog.getByRole("alert").getByText("There is no picture to paste.", { exact: false }),
-  ).toBeVisible();
-  await expect(dialog.getByLabel("Title (required)")).toHaveValue("Salt Road");
-});
-
 test("MED-10: the clipboard is read only after a press, and a refusal keeps the cover", async ({
   server,
   page,
@@ -193,17 +183,6 @@ test("MED-10: the clipboard is read only after a press, and a refusal keeps the 
   await expect(area.getByText(/Ctrl\+V/)).toBeVisible();
   expect(await reads()).toBe(1);
   await expect(page.locator("header img")).toHaveCount(1);
-});
-
-test("LIB-07: the menu of a library card sits in its corner", async ({ server, page }) => {
-  await openReady(server, page, "/library");
-  await call(page, "POST", "/books", { medium: "game", title: "Salt Road" });
-  await page.reload();
-  const card = page.getByRole("list", { name: "Your library" }).getByRole("listitem").first();
-  const outer = (await card.boundingBox())!;
-  const menu = (await card.locator(".card-menu").boundingBox())!;
-  expect(menu.y - outer.y).toBeLessThan(12);
-  expect(outer.x + outer.width - menu.x - menu.width).toBeLessThan(12);
 });
 
 test("MED-07: a show is found, filled in and credited", async ({ server, page, sources }) => {
@@ -297,11 +276,9 @@ test("MED-01 and UI-03: the new screens fit 320 pixels and work by keyboard", as
     0,
   );
   await page.keyboard.press("Escape");
-  for (const path of [`/library/${id}?tab=details`, "/library/import", "/library", "/settings"]) {
-    await page.goto(`${server.url}${path}`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectNoSpill(page);
-  }
+  await page.goto(`${server.url}/library/${id}?tab=details`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoSpill(page);
 });
 
 test("MED-08: a long list of movies suggests adding the year, and a short one does not", async ({

@@ -10,9 +10,9 @@ const sender = async (page: Page, server: TestServer) => {
     return reply.json();
   };
 };
-const itemWindow = (page: Page) => page.locator("dialog.item-window[open]");
+const itemWindow = (page: Page) => page.locator("dialog.item-window:modal");
 
-test("UI-15 a Note opens over its list, and closing it keeps the reader's place", async ({
+test("UI-07 and UI-15 a Note opens over its list, and closing it keeps the reader's place", async ({
   server,
   page,
 }) => {
@@ -134,16 +134,32 @@ test("UI-15 a new Note, a subject and one item after another share the window", 
   // Deleting the subject closes its window, and the list is read again.
   await page.getByRole("tab", { name: "All subjects" }).click();
   await page.getByRole("link", { name: "Harbors" }).click();
-  await shown.getByRole("button", { name: "Delete" }).click();
-  await page
-    .getByRole("dialog", { name: /^Delete/ })
-    .getByRole("button", { name: "Delete subject" })
-    .click();
+  const remove = async () => {
+    await shown.getByRole("button", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog", { name: /^Delete/ })
+      .getByRole("button", { name: "Delete subject" })
+      .click();
+  };
+  // A delete that fails says so, and the subject stays open.
+  let refuse = true;
+  await page.route("**/api/subjects/*", (route) => {
+    if (route.request().method() !== "DELETE" || !refuse) return route.fallback();
+    refuse = false;
+    return route.fulfill({
+      status: 500,
+      json: { error: { code: "storage_failed", message: "Still here." } },
+    });
+  });
+  await remove();
+  await expect(shown.locator(".window-say").getByRole("alert")).toContainText("Still here.");
+  await expect(shown.getByRole("heading", { level: 1, name: "Harbors" })).toBeVisible();
+  await remove();
   await expect(shown).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Harbors" })).toHaveCount(0);
 });
 
-test("UI-15 a long Note scrolls between a fixed title and fixed actions, also at 320 pixels", async ({
+test("UI-15 a long Note scrolls between a fixed title and fixed actions, and at high zoom all of it scrolls", async ({
   server,
   page,
 }) => {
@@ -169,6 +185,11 @@ test("UI-15 a long Note scrolls between a fixed title and fixed actions, also at
     for (const button of await note.locator(".window-foot :is(button, a)").all())
       await expect(button).toBeInViewport({ ratio: 1 });
   }
+  // At high zoom there is no room for fixed parts, so the whole window scrolls and nothing is cut off.
+  await page.setViewportSize({ width: 320, height: 200 });
+  const last = note.getByRole("link", { name: "Start an essay from this" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
 });
 
 test("UI-16 the Field Journal can be read entry by entry in the window", async ({ server, page }) => {
@@ -287,6 +308,8 @@ test("UI-15 going to a page from a window and Back keeps the list, its tab and o
   // One item leads to another and back, and Close goes all the way out.
   await shown.getByRole("link", { name: /Ropes remember/ }).click();
   await expect(shown.getByRole("heading", { level: 1, name: "Thought" })).toBeVisible();
+  // The link is gone with its item, so focus goes to the new one.
+  await expect(shown.locator(".window-body")).toBeFocused();
   await page.goBack();
   await expect(shown.getByRole("heading", { level: 1, name: "Harbors" })).toBeVisible();
   await shown.getByRole("button", { name: "Close" }).click();
@@ -327,6 +350,25 @@ test("UI-15 a change that lands after its window closed still reaches the list",
   await expect(page.getByRole("link", { name: /Rain first/ })).toBeVisible();
   await expect(shown).toHaveCount(0);
   await expect(page).toHaveURL(/\/notes$/);
+  // A page for a new Note was left too, so its reply must not take the reader away.
+  let answer = () => {};
+  const late = new Promise<void>((resolve) => (answer = resolve));
+  await page.route("**/api/notes", async (route) => {
+    if (route.request().method() === "POST") await late;
+    await route.fallback();
+  });
+  await page.goto(`${server.url}/notes/new`);
+  await page.getByLabel("Your thought (required)").fill("Then sun.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(`${server.url}/`);
+  const made = page.waitForResponse(
+    (one) => one.request().method() === "POST" && one.url().endsWith("/api/notes"),
+  );
+  answer();
+  await made;
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(`${server.url}/`);
 });
 
 test("UI-15 every action in the foot works again on a Note that already has what it adds", async ({
@@ -370,18 +412,6 @@ test("UI-15 every action in the foot works again on a Note that already has what
   await expect(shown.locator(".message[role=alert]")).toBeInViewport({ ratio: 1 });
 });
 
-test("UI-15 at high zoom the whole window scrolls and nothing is cut off", async ({ server, page }) => {
-  await openReady(server, page);
-  const send = await sender(page, server);
-  await send("POST", "/notes", { kind: "quote", text: "Tides keep their own hours. ".repeat(40) });
-  await page.setViewportSize({ width: 320, height: 200 });
-  await page.goto(`${server.url}/notes`);
-  await page.getByRole("link", { name: /Tides keep/ }).click();
-  const last = itemWindow(page).getByRole("link", { name: "Start an essay from this" });
-  await last.scrollIntoViewIfNeeded();
-  await expect(last).toBeInViewport({ ratio: 1 });
-});
-
 test("UI-15 a window from a page with a tab in its address opens once and then rests", async ({
   server,
   page,
@@ -411,14 +441,6 @@ test("UI-15 a window from a page with a tab in its address opens once and then r
   await expect(page.getByRole("tab", { name: "Your reading" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("UI-15 the older address of the import leads to the new one", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import?view=sources");
-  await expect(page).toHaveURL(/\/import\/notes\?view=sources$/);
-  await expect(
-    page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Notes" }),
-  ).toHaveAttribute("aria-current", "page");
-});
-
 test("UI-15 Close leaves a second new Note that Alt+N opened", async ({ server, page }) => {
   await openReady(server, page);
   const send = await sender(page, server);
@@ -435,28 +457,6 @@ test("UI-15 Close leaves a second new Note that Alt+N opened", async ({ server, 
   await expect(page).toHaveURL(new RegExp(`/library/${book.id}`));
   await page.getByRole("link", { name: "Add a Note" }).first().click();
   await expect(shown.getByRole("heading", { level: 1, name: "New Note" })).toBeVisible();
-});
-
-test("UI-07 Back on a page leads on after a window showed two items over it", async ({ server, page }) => {
-  await openReady(server, page);
-  const send = await sender(page, server);
-  const book = await send("POST", "/books", { title: "Harbor Clock", author: "A. Vale" });
-  const note = await send("POST", "/notes", { kind: "quote", text: "Bells answer.", bookId: book.id });
-  const subject = await send("POST", "/subjects", { name: "Bells" });
-  await send("POST", `/linked/note/${note.id}`, { kind: "subject", id: subject.id });
-  await page.goto(`${server.url}/library`);
-  await page
-    .getByRole("link", { name: /Harbor Clock/ })
-    .first()
-    .click();
-  await page.getByRole("tab", { name: /Notes/ }).click();
-  await page.getByRole("link", { name: /Bells answer/ }).click();
-  const shown = itemWindow(page);
-  await shown.getByRole("link", { name: "Bells", exact: true }).click();
-  await expect(shown.getByRole("heading", { level: 1, name: "Bells" })).toBeVisible();
-  await shown.getByRole("button", { name: "Close" }).click();
-  await expect(shown).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Back to Library" })).toBeVisible();
 });
 
 test("UI-15 a subject that is deleted after its window closed leaves the page alone", async ({
@@ -577,12 +577,37 @@ test("UI-15 each form in a window keeps its words and says so once", async ({ se
   });
   const thoughts = shown.getByLabel("Your thoughts about it");
   await thoughts.fill("Mine.");
+  // These words have no form of their own, and the window still asks before it closes over them.
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: /Are you sure/ })
+    .getByRole("button", { name: "Keep editing" })
+    .click();
+  await expect(thoughts).toHaveValue("Mine.");
   await shown.getByRole("button", { name: "Save thoughts" }).dblclick();
   await expect(shown.getByRole("button", { name: "Save thoughts" })).toHaveCount(0);
   await expect(shown.locator(".window-say [role=alert]")).toHaveCount(0);
   expect(saves).toBe(1);
+  // Words typed while a save runs are not part of it, so they stay and can be saved.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/highlights/*", async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    await route.fallback();
+  });
+  await thoughts.fill("Mine, and");
+  await shown.getByRole("button", { name: "Save thoughts" }).click();
+  await thoughts.press("End");
+  await thoughts.pressSequentially(" more.");
+  const reply = page.waitForResponse((one) => one.request().method() === "PATCH");
+  release();
+  await reply;
+  await expect(shown.getByRole("button", { name: "Save thoughts" })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(thoughts).toHaveValue("Mine, and more.");
   // Words of a highlight that was removed are gone, so the tab does not warn about them.
-  await thoughts.fill("Mine, and more.");
   await shown.getByRole("button", { name: /Remove highlight/ }).click();
   await expect(thoughts).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -612,7 +637,10 @@ test("UI-15 keys and closing do not answer for a form that is asking or saving",
   await shown.getByRole("button", { name: "Cancel" }).click();
   const discard = page.getByRole("dialog", { name: "Discard what you typed?" });
   await expect(discard).toBeVisible();
-  await page.keyboard.press("Control+Enter");
+  // Only the event, because Firefox also presses the focused button with these keys.
+  await discard
+    .getByRole("button", { name: "Discard" })
+    .dispatchEvent("keydown", { key: "Enter", ctrlKey: true });
   await discard.getByRole("button", { name: "Discard" }).click();
   await expect(shown).toHaveCount(0);
   expect(made).toBe(0);
@@ -626,7 +654,10 @@ test("UI-15 keys and closing do not answer for a form that is asking or saving",
   await shown.getByRole("button", { name: "Rename" }).click();
   await shown.getByRole("textbox", { name: "Name" }).fill("Tides");
   await page.keyboard.press("Enter");
-  // The new name is on its way, so nothing says that it will be lost.
+  // The new name is on its way. The form takes no more, because it would drop what came after.
+  await page.keyboard.type(" x");
+  await expect(shown.getByRole("textbox", { name: "Name" })).toHaveValue("Tides");
+  // Nothing says that it will be lost either.
   await page.keyboard.press("Escape");
   await expect(shown).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: /Are you sure/ })).toHaveCount(0);
@@ -654,6 +685,34 @@ test("UI-15 keys and closing do not answer for a form that is asking or saving",
   const claim = shown.getByLabel("The claim (required)");
   await claim.fill("Another.");
   await expect(claim).toHaveValue("Another.");
+});
+
+test("UI-15 a Note changed elsewhere is not replaced in silence from its window", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page);
+  const send = await sender(page, server);
+  const note = await send("POST", "/notes", { kind: "thought", text: "Clocks drift." });
+  await page.goto(`${server.url}/notes`);
+  await page.getByRole("link", { name: /Clocks drift/ }).click();
+  const shown = itemWindow(page);
+  await shown.getByRole("button", { name: "Edit", exact: true }).click();
+  const thought = shown.getByLabel("Your thought (required)");
+  await thought.fill("Mine");
+  await send("PATCH", `/notes/${note.id}`, { baseRevision: note.revision, text: "From another tab." });
+  await shown.getByRole("button", { name: "Save", exact: true }).click();
+  await shown.getByRole("button", { name: "Load the newer version" }).click();
+  // The words stay, and the warning outlasts the next key.
+  const warning = shown.getByText("was also changed elsewhere", { exact: false });
+  await expect(warning).toBeVisible();
+  await thought.press("End");
+  await thought.pressSequentially("!");
+  await expect(thought).toHaveValue("Mine!");
+  await expect(warning).toBeVisible();
+  await shown.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(shown.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await expect(shown).toContainText("Mine!");
 });
 
 test("UI-15 an item reached again through another offers no second way out", async ({ server, page }) => {

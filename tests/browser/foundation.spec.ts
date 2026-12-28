@@ -86,6 +86,10 @@ test("W-02: a failed settings save keeps the typed value, and the last confirmed
   await openReady(server, page, "/settings");
   const contact = page.getByLabel("Contact email for Open Library (optional)");
   const save = page.getByRole("button", { name: "Save the email" });
+  await contact.fill("not an address");
+  await contact.blur();
+  await expect(page.getByText("Use an email address, such as name@example.com.")).toBeVisible();
+  await expect(contact).toHaveAttribute("aria-invalid", "true");
   await contact.fill("april@example.com");
   await save.click();
   await expect(page.getByText(/^Saved\.$/)).toBeVisible();

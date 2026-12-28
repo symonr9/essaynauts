@@ -2,11 +2,12 @@ import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { crc32, deflateSync, gunzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { cleanImage, tidyImages } from "@/features/essays/server/images";
 import type { Essay } from "@/features/essays/shared/essays";
 import { auditEvent, creature, essay, image as imageRow, recoveryPoint } from "@/server/db/schema";
 import { seed } from "@/server/fixtures/fixtures";
+import { png } from "./support/images";
 import { browserFor, FakeClock, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
 const TAB = "tab-first";
@@ -47,29 +48,6 @@ const reopen = () => {
   app = openTestApp(app.root, clock);
   browse = browserFor(app);
 };
-
-/** A real 1 by 1 PNG with a private comment inside. */
-function png(width = 1, extra = "synthetic-camera-location") {
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type), data]);
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(data.length);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc32(body));
-    return Buffer.concat([size, body, sum]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(1, 4);
-  header[8] = 8;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
-    chunk("tEXt", Buffer.from(`Comment\0${extra}`)),
-    chunk("IDAT", deflateSync(Buffer.from([0, 120]))),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
 
 describe("ED-01, ED-02 and W-01 essays", () => {
   it("keeps two essays apart through restarts and reserves one creature each", async () => {

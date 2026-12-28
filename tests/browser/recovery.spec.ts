@@ -280,20 +280,6 @@ test("IMP-01: a large export arrives whole", async ({ server, page }) => {
   await expect(page.getByRole("button", { name: "Import 143 books", exact: true })).toBeVisible();
 });
 
-test("W-01: an essay can be found by its title", async ({ server, page }) => {
-  await openReady(server, page);
-  await startEssay(page, server.url, "The harbor lamp", "One.");
-  await startEssay(page, server.url, "Who waits", "Two.");
-  await page.goto(`${server.url}/essays`);
-  await page.getByLabel("Search titles").fill("LAMP");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Who waits" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "The harbor lamp" })).toBeVisible();
-  await page.getByLabel("Search titles").fill("nothing");
-  await page.getByLabel("Search titles").press("Enter");
-  await expect(page.getByText("No essay here matches.", { exact: false })).toBeVisible();
-});
-
 test("ED-01: a Quote can be inserted again after its reply was lost", async ({ server, page }) => {
   await server.kill();
   server.seed();

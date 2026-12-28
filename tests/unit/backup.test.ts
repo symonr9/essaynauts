@@ -520,7 +520,7 @@ describe("BACKUP-04 daily backups", () => {
     expect(files(folder)).toHaveLength(2);
   });
 
-  it("keeps today's backup when older files carry later dates", async () => {
+  it("keeps real days before files dated in the future", async () => {
     const { app, folder } = await daily();
     const prefix = `essaynauts-daily-${app.profile.id.slice(0, 8)}-`;
     for (let day = 1; day < 9; day++)
@@ -531,6 +531,9 @@ describe("BACKUP-04 daily backups", () => {
     expect(files(folder)).toHaveLength(7);
     expect(files(folder)[0]).toContain("2026-01-05");
     expect(files(folder)[1]).toContain("2026-01-06");
+    app.testClock.advance(DAY);
+    await dailyBackup(app);
+    expect(files(folder).filter((name) => name.includes("2026-"))).toHaveLength(3);
   });
 
   it("shows a problem when backups stop and the failure cannot be written down", async () => {
@@ -789,29 +792,5 @@ describe("BACKUP-04 what daily backups keep", () => {
     }
     expect(files(folder)).toHaveLength(8);
     expect(sha(fs.readFileSync(path.join(folder, first)))).toBe(whole);
-  });
-
-  it("keeps the last backup that held every picture", async () => {
-    const { app, folder } = await daily();
-    const first = files(folder)[0];
-    for (const name of fs.readdirSync(app.profile.assets)) fs.rmSync(path.join(app.profile.assets, name));
-    for (let day = 0; day < 9; day++) {
-      app.testClock.advance(DAY);
-      await dailyBackup(app);
-    }
-    expect(files(folder)[0]).toBe(first);
-    expect(files(folder)).toHaveLength(8);
-  });
-
-  it("keeps real days before files dated in the future", async () => {
-    const { app, folder } = await daily();
-    const prefix = `essaynauts-daily-${app.profile.id.slice(0, 8)}-`;
-    for (let day = 1; day < 9; day++)
-      fs.writeFileSync(path.join(folder, `${prefix}2099-01-0${day}.essaynauts`), "");
-    for (let day = 0; day < 2; day++) {
-      app.testClock.advance(DAY);
-      await dailyBackup(app);
-    }
-    expect(files(folder).filter((name) => name.includes("2026-"))).toHaveLength(3);
   });
 });

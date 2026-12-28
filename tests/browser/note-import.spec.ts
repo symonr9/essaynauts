@@ -796,8 +796,14 @@ test("NF-13 filters show one kind of Note, and tags go on many at once", async (
   await expect(heading(page)).toHaveText("4 Notes added");
 });
 
-test("NF-14 the page names the model and leads to its settings", async ({ server, page }) => {
+test("NF-14 the page names the model, can read it again and leads to its settings", async ({
+  server,
+  page,
+}) => {
+  await page.route("**/api/answers", (route) => route.fulfill({ status: 500, json: {} }), { times: 1 });
   await openReady(server, page, "/import/notes");
+  await expect(problem(page)).toContainText("Something went wrong.");
+  await page.getByRole("button", { name: "Try again" }).click();
   const how = page.getByRole("group", { name: "How it is sorted" });
   await expect(how).toContainText("Model: None");
   await chooseModel(page, server.url);
@@ -894,12 +900,4 @@ test("NF-13 the keyboard keeps its place, and the bar says what a change did", a
   await page.getByRole("button", { name: "Change 2 selected" }).click();
   await page.getByRole("menuitem", { name: "Leave out", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 Notes left out." })).toBeVisible();
-});
-
-test("NF-14 a model that cannot be read is no dead end", async ({ server, page }) => {
-  await page.route("**/api/answers", (route) => route.fulfill({ status: 500, json: {} }), { times: 1 });
-  await openReady(server, page, "/import/notes");
-  await expect(problem(page)).toContainText("Something went wrong.");
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Model: None")).toBeVisible();
 });

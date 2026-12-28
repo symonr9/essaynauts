@@ -200,7 +200,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
   expect(external).toEqual([]);
 });
 
-test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guided example to a failed save", async ({
+test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from the guided example to a failed save", async ({
   server,
   page,
 }) => {
@@ -237,6 +237,12 @@ test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guid
     await page.getByRole("radio", { name: "It needs a qualification" }).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
+    await page.getByRole("link", { name: "Add my first work" }).click();
+    await expect(
+      page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", {
+        exact: false,
+      }),
+    ).toBeVisible();
     await page.goto(`${server.url}/essays`);
     await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
   });
@@ -332,9 +338,8 @@ test("DESK-01, CHAL-02, ED-03 and W-02: the journey's other steps, from the guid
       page.getByRole("button", { name: "Download this text" }).click(),
     ]);
     expect(fs.readFileSync(await file.path(), "utf8")).toContain("Trust always returns in April. Or in May.");
+    // The link saves again by itself, so Retry is not needed first.
     await server.fault("clear");
-    await page.getByRole("button", { name: "Retry" }).click();
-    await saved(page);
     await back.click();
     await expect(page).toHaveURL(server.url + note);
     await server.kill();

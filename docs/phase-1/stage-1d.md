@@ -15,7 +15,7 @@ Use synthetic writing until the maintainer approves the [stored records and expo
 | Task | Status | Evidence and remaining work |
 | --- | --- | --- |
 | D01 subjects, links and main essay | Verified | WIKI-02 in `connections.test.ts` and `connections.spec.ts`. Renaming, unlinking, Trash and permanent deletion keep every other record. |
-| D02 follow a backlink from unsaved text | Verified | ED-06 in `connections.spec.ts`. The link waits for the save. A failed save keeps the writer on the page. |
+| D02 follow a backlink from unsaved text | Verified | ED-06 in `journey.spec.ts`. The link waits for the save. A failed save keeps the writer on the page. |
 | D03 dated reflections and export | Verified | WIKI-03 and WIKI-04. Starting a reflection from a highlight arrives in 1F. |
 
 Separate reliability, security and interface reviews found no way to reach another reader's records. Their main findings are fixed:

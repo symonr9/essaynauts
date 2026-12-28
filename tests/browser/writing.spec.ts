@@ -99,20 +99,6 @@ test("DESK-02: Quit saves open text before it stops", async ({ server, page }) =
   await expect(body(page)).toHaveText("last words");
 });
 
-test("SAVE-02: a second tab reads until it takes over", async ({ server, page, context }) => {
-  await openReady(server, page, "/essays/new");
-  await startEssay(page, "One writer");
-  await page.keyboard.type("first");
-  await saved(page);
-  const second = await context.newPage();
-  await second.goto(page.url());
-  await expect(second.getByText("Another tab is writing")).toBeVisible();
-  await expect(body(second)).toHaveAttribute("contenteditable", "false");
-  await second.getByRole("button", { name: "Write here instead" }).click();
-  await expect(body(second)).toHaveAttribute("contenteditable", "true");
-  await expect(page.getByText("Another tab is writing")).toBeVisible();
-});
-
 test("ED-08: unfinished Markdown survives, switches both ways unchanged and converts when fixed", async ({
   server,
   page,

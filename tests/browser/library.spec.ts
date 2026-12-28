@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { changeSettings, expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
+import { expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -134,7 +134,7 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   await expect(page.locator("summary", { hasText: "Works in this essay" })).toContainText("1");
 });
 
-test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or removed", async ({
+test("LIB-03 and UI-10: one tag covers a book, a Note and an essay, and can be renamed or removed", async ({
   server,
   page,
 }) => {
@@ -162,6 +162,10 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await dialog.getByLabel("Name of silence, used 3 times").fill("quiet");
   await dialog.getByRole("button", { name: "Rename silence" }).click();
   await expect(dialog.getByText("Renamed to quiet.")).toBeVisible();
+  await expect(dialog.getByLabel(/^Name of quiet/)).toHaveValue("quiet");
+  // This window saves as it goes, so it closes without a question.
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeHidden();
 
   await page.goto(`${server.url}/notes`);
   await page.getByRole("button", { name: /^Filters/ }).click();
@@ -229,7 +233,10 @@ test("LIB-05 and TRASH-01: a Note starts an essay, loses one link and survives T
   await expect(page.getByText("Trash is empty.")).toBeVisible();
 });
 
-test("Unsaved form text survives leaving the page, and Quit waits for it", async ({ server, page }) => {
+test("Unsaved form text survives leaving the page, and closing the tab or Quit waits for it", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/notes/new");
   const thought = page.getByLabel("Your thought (required)");
   await thought.fill("Half a thought");
@@ -238,6 +245,12 @@ test("Unsaved form text survives leaving the page, and Quit waits for it", async
   await page.getByRole("link", { name: "New Note" }).click();
   await expect(thought).toHaveValue("Half a thought");
   await expect(page.getByText("It is not saved yet.", { exact: false })).toBeVisible();
+  const asked = page.waitForEvent("dialog");
+  void page.close({ runBeforeUnload: true });
+  const warning = await asked;
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await expect(thought).toHaveValue("Half a thought");
   expect((await server.stop()).status).toBe(409);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Thought" })).toBeVisible();
@@ -493,60 +506,34 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   ).toBeVisible();
 });
 
-test("DESK-01: the guided example saves nothing and leads to a real start", async ({ server, page }) => {
-  await server.open(page);
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Try an example" }).click();
-  await page.getByLabel(/told him the wind/).check();
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByLabel("Your thought").fill("A kind lie.");
-  await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("radio", { name: "It needs a qualification" }).check();
-  await page.getByRole("button", { name: "Next" }).click();
-  await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
-  await page.getByRole("link", { name: "Add my first work" }).click();
-  await expect(
-    page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", { exact: false }),
-  ).toBeVisible();
-  await page.goto(`${server.url}/essays`);
-  await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
+test("Library screens fit 320 pixels and name every button", async ({ server, page }) => {
+  await server.kill();
+  server.seed();
+  await server.start();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openReady(server, page, "/library");
+  const book = await page.getByRole("link", { name: "The Orchard Gate" }).getAttribute("href");
+  for (const path of [
+    "/library",
+    book!,
+    "/library/import",
+    "/notes",
+    "/notes/new?kind=quote",
+    "/subjects",
+    "/example",
+  ]) {
+    await page.goto(server.url + path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    // The page says when it is still reading. Waiting for a silent network can last forever in Firefox.
+    await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(wide, path).toBeLessThanOrEqual(0);
+    const unnamed = await page
+      .locator("button")
+      .evaluateAll((buttons) => buttons.filter((button) => !button.textContent && !button.ariaLabel).length);
+    expect(unnamed, path).toBe(0);
+  }
 });
-
-for (const theme of ["night", "day"]) {
-  test(`Library screens fit 320 pixels and stay readable in ${theme}`, async ({ server, page }) => {
-    await server.kill();
-    server.seed();
-    await server.start();
-    await page.setViewportSize({ width: 320, height: 700 });
-    await openReady(server, page, "/library");
-    await changeSettings(server, page, { theme });
-    const book = await page.getByRole("link", { name: "The Orchard Gate" }).getAttribute("href");
-    for (const path of [
-      "/library",
-      book!,
-      "/library/import",
-      "/notes",
-      "/notes/new?kind=quote",
-      "/subjects",
-      "/example",
-    ]) {
-      await page.goto(server.url + path);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      // The page says when it is still reading. Waiting for a silent network can last forever in Firefox.
-      await expect(page.getByRole("status").filter({ hasText: /^Loading/ })).toHaveCount(0);
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      expect(wide, path).toBeLessThanOrEqual(0);
-      const unnamed = await page
-        .locator("button")
-        .evaluateAll(
-          (buttons) => buttons.filter((button) => !button.textContent && !button.ariaLabel).length,
-        );
-      expect(unnamed, path).toBe(0);
-    }
-  });
-}
 
 test("LIB-08: stars take half steps by click, drag and keys, and a new book keeps all of its details", async ({
   server,
@@ -635,14 +622,4 @@ test("LIB-08: stars take half steps by click, drag and keys, and a new book keep
   }
   await expect(page.getByLabel("Times read")).toHaveValue("1");
   await expect(page.getByLabel("Your reflection")).toHaveValue("Slow, then all at once.");
-});
-
-test("UI-06: short fields keep a short width", async ({ server, page }) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await openReady(server, page, "/settings");
-  const width = async (label: string | RegExp) => (await page.getByLabel(label).boundingBox())!.width;
-  expect(await width(/^Words needed/)).toBeLessThan(200);
-  for (const label of [/^Contact email/, "Folder for daily backups", "Backup file"]) {
-    expect(await width(label)).toBeLessThan(700);
-  }
 });

@@ -208,7 +208,7 @@ test("UI-14 Home sets what is being read beside the newest Notes", async ({ page
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]+$/);
 });
 
-test("UI-13 a Library card opens from its picture, its words and its foot in every view", async ({
+test("LIB-07 and UI-13 a Library card keeps its menu in its corner and opens from its picture, its words and its foot in every view", async ({
   page,
   server,
 }) => {
@@ -216,6 +216,10 @@ test("UI-13 a Library card opens from its picture, its words and its foot in eve
   const { id } = await call<Book>(page, "POST", "/books", { title: "Harbor Lights", author: "A. Vale" });
   await page.goto(`${server.url}/library`);
   const card = page.locator(".work");
+  const outer = (await card.boundingBox())!;
+  const menu = (await card.locator(".card-menu").boundingBox())!;
+  expect(menu.y - outer.y).toBeLessThan(12);
+  expect(outer.x + outer.width - menu.x - menu.width).toBeLessThan(12);
   for (const view of ["Compact grid", "Relaxed cards", "List"]) {
     await page.getByRole("button", { name: view }).click();
     await expect(card.locator("canvas").first()).toBeVisible();

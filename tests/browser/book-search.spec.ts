@@ -345,16 +345,6 @@ test("Details that arrive late never land on another book", async ({ server, pag
   await expect(dialog.getByRole("group", { name: "Tags" })).not.toContainText("Late");
 });
 
-test("Says when no book matches", async ({ server, page }) => {
-  await openReady(server, page, "/library");
-  const dialog = await openAdd(page);
-  await search(dialog, "no such book");
-  await expect(
-    dialog.getByRole("status").getByText("No books match. Try fewer words, or add the book by hand."),
-  ).toBeVisible();
-  await expect(dialog.getByRole("list", { name: "Search results" })).toHaveCount(0);
-});
-
 test("Shows only the form when book search is off", async ({ server, page, openLibrary }) => {
   await openReady(server, page, "/settings");
   const box = page.getByLabel("Search for details when adding to your library");
@@ -370,28 +360,23 @@ test("Shows only the form when book search is off", async ({ server, page, openL
   expect(openLibrary.asked).toHaveLength(0);
 });
 
-test("Keeps the contact email only when it is an address", async ({ server, page }) => {
-  await openReady(server, page, "/settings");
-  const field = page.getByLabel("Contact email for Open Library");
-  await field.fill("not an address");
-  await field.blur();
-  await expect(page.getByText("Use an email address, such as name@example.com.")).toBeVisible();
-  await expect(field).toHaveAttribute("aria-invalid", "true");
-  await field.fill("reader@example.com");
-  await page.getByRole("button", { name: "Save the email" }).click();
-  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel("Contact email for Open Library")).toHaveValue("reader@example.com");
-});
-
-test("Says search needs a connection and still adds a book by hand", async ({
+test("Says when a search is empty, finds nothing or has no connection, and still adds a book by hand", async ({
   server,
   page,
   openLibrary,
 }) => {
   await openReady(server, page, "/library");
-  await openLibrary.stop();
   const dialog = await openAdd(page);
+  await search(dialog, "   ");
+  await expect(dialog.getByText("Type a title, an author or an ISBN.")).toBeVisible();
+  await expect(dialog.getByLabel("Search Open Library")).toHaveAttribute("aria-invalid", "true");
+  expect(openLibrary.asked).toHaveLength(0);
+  await search(dialog, "no such book");
+  await expect(
+    dialog.getByRole("status").getByText("No books match. Try fewer words, or add the book by hand."),
+  ).toBeVisible();
+  await expect(dialog.getByRole("list", { name: "Search results" })).toHaveCount(0);
+  await openLibrary.stop();
   await search(dialog, "left hand of darkness");
   await expect(
     dialog.getByText("Library search needs a connection. You can still add the book by hand."),
@@ -560,7 +545,7 @@ async function bookWithCover(server: TestServer, page: Page) {
   return { book, essay: (await made.json()) as { id: string } };
 }
 
-test("Shows a book's cover on its world and in the book picker", async ({ server, page }) => {
+test("Shows a book's cover on its world, in an essay and in the book picker", async ({ server, page }) => {
   const { book, essay } = await bookWithCover(server, page);
   await page.goto(`${server.url}/library/${book.id}?tab=world`);
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Clock" })).toBeVisible();
@@ -569,23 +554,24 @@ test("Shows a book's cover on its world and in the book picker", async ({ server
   await page.goto(`${server.url}/essays/${essay.id}`);
   const side = page.getByRole("complementary", { name: "Writing sidebar" });
   await side.getByRole("tab", { name: "Properties" }).click();
-  await side.locator("details.essay-books").getByRole("button", { name: "Change works" }).click();
+  const books = side.locator("details.essay-books");
+  // A cover loads once it is near the part of the sidebar in view.
+  await books.scrollIntoViewIfNeeded();
+  await drawn(books.locator("img"), 1);
+  await books.getByRole("button", { name: "Change works" }).click();
   const picker = page.getByRole("dialog", { name: "What is this essay about?" });
   await drawn(picker.getByRole("listitem").filter({ hasText: "The Harbor Clock" }).locator("img"), 1);
 });
 
-test("Shows a book's cover among the books in an essay", async ({ server, page }) => {
-  const { essay } = await bookWithCover(server, page);
-  await page.goto(`${server.url}/essays/${essay.id}`);
-  const side = page.getByRole("complementary", { name: "Writing sidebar" });
-  await side.getByRole("tab", { name: "Properties" }).click();
-  // A cover loads once it is near the part of the sidebar in view.
-  await side.locator("details.essay-books").scrollIntoViewIfNeeded();
-  await drawn(side.locator("details.essay-books").locator("img"), 1);
-});
-
-test("Says when a paste holds no picture", async ({ server, page }) => {
+test("Refuses a file or a paste without a picture, and takes a pasted cover", async ({ server, page }) => {
   const area = await details(server, page);
+  await area.locator('input[type="file"]').setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not a picture"),
+  });
+  await expect(area.getByRole("alert")).toHaveText("Choose a PNG, JPEG or WebP picture.");
+  await expect(area.locator("img")).toHaveCount(0);
   await area.focus();
   await area.evaluate((element) => {
     const transfer = new DataTransfer();
@@ -597,20 +583,6 @@ test("Says when a paste holds no picture", async ({ server, page }) => {
   await expect(area.getByRole("alert")).toHaveText(
     "The clipboard has no picture. Copy a PNG, JPEG or WebP picture and paste again.",
   );
-});
-
-test("Asks for words before searching", async ({ server, page, openLibrary }) => {
-  await openReady(server, page, "/library");
-  const dialog = await openAdd(page);
-  await search(dialog, "   ");
-  await expect(dialog.getByText("Type a title, an author or an ISBN.")).toBeVisible();
-  await expect(dialog.getByLabel("Search Open Library")).toHaveAttribute("aria-invalid", "true");
-  expect(openLibrary.asked).toHaveLength(0);
-});
-
-test("Pastes a cover into the cover area", async ({ server, page }) => {
-  const area = await details(server, page);
-  await area.focus();
   const bytes = [...png(24, 36)];
   await area.evaluate((element, data) => {
     const transfer = new DataTransfer();
@@ -622,17 +594,6 @@ test("Pastes a cover into the cover area", async ({ server, page }) => {
   }, bytes);
   await expect(area.getByText("Cover saved.")).toBeVisible();
   await drawn(area.locator("img"), 1);
-});
-
-test("Refuses a file that is not a picture", async ({ server, page }) => {
-  const area = await details(server, page);
-  await area.locator('input[type="file"]').setInputFiles({
-    name: "notes.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("not a picture"),
-  });
-  await expect(area.getByRole("alert")).toHaveText("Choose a PNG, JPEG or WebP picture.");
-  await expect(area.locator("img")).toHaveCount(0);
 });
 
 test("Keeps the book when its chosen cover cannot be added", async ({ server, page }) => {

@@ -31,6 +31,11 @@ test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides e
   await send("POST", "/notes", { kind: "quote", text: "No picture here.", bookId: bare.id });
   await send("POST", "/notes", { kind: "thought", text: "Bells carry over water.", books: [talk.id] });
 
+  const about = { kind: "quote", books: [book.id] };
+  await send("POST", "/notes", { ...about, text: "About it." });
+  await send("POST", "/notes", { ...about, text: "Named by hand.", attribution: "A letter" });
+  await send("POST", "/notes", { ...about, text: "Only a page.", page: "17" });
+
   const asked: string[] = [];
   page.on("request", (one) => one.url().endsWith("/cover") && asked.push(one.url()));
   await page.goto(`${server.url}/notes`);
@@ -41,9 +46,16 @@ test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides e
   // A work without a cover leaves no empty place.
   await expect(card("No picture here.")).toBeVisible();
   await expect(card("No picture here.").locator(".cover")).toHaveCount(0);
-  // Two Quotes from one work load its picture once.
+  // A cover never stands beside a line about something else.
+  await expect(card("About it.").locator(".cover img")).toBeVisible();
+  await expect(card("Named by hand.")).toContainText("A letter");
+  await expect(card("Named by hand.").locator(".cover")).toHaveCount(0);
+  await expect(card("Only a page.")).toContainText("p. 17");
+  await expect(card("Only a page.").locator(".cover")).toHaveCount(0);
+  // Three Quotes from one work load its picture once.
   expect(asked.filter((url) => url.includes(book.id))).toHaveLength(1);
   // The whole card still opens the Note, its cover included.
+  await card("Clocks drift.").locator(".cover").scrollIntoViewIfNeeded();
   const spot = (await card("Clocks drift.").locator(".cover").boundingBox())!;
   await page.mouse.click(spot.x + spot.width / 2, spot.y + spot.height / 2);
   await expect(page).toHaveURL(new RegExp(`/notes/${quote.id}$`));
@@ -88,24 +100,6 @@ test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides e
   await expect(card("Two works.")).toContainText("About The Harbor Hour");
   await expect(card("Two works.").locator('.cover[data-shape="wide"] img')).toBeVisible();
   await expect(card("Two works and a page.").locator(".cover")).toHaveCount(0);
-});
-
-test("LIB-38 a cover never stands beside a line about something else", async ({ server, page }) => {
-  await openReady(server, page);
-  const send = await sender(page, server.url);
-  const book = await send("POST", "/books", { title: "The Harbor Clock", author: "R. Moss" });
-  await send("PUT", `/books/${book.id}/cover`, png(40, 60));
-  const quote = { kind: "quote", books: [book.id] };
-  await send("POST", "/notes", { ...quote, text: "Named by hand.", attribution: "A letter" });
-  await send("POST", "/notes", { ...quote, text: "Only a page.", page: "17" });
-  await send("POST", "/notes", { ...quote, text: "About it." });
-  await page.goto(`${server.url}/notes`);
-  const card = (words: string) => cards(page).filter({ hasText: words });
-  await expect(card("About it.").locator(".cover img")).toBeVisible();
-  await expect(card("Named by hand.")).toContainText("A letter");
-  await expect(card("Named by hand.").locator(".cover")).toHaveCount(0);
-  await expect(card("Only a page.")).toContainText("p. 17");
-  await expect(card("Only a page.").locator(".cover")).toHaveCount(0);
 });
 
 test("LIB-38 choosing the same source again leaves nothing to save", async ({ server, page }) => {
@@ -204,6 +198,10 @@ test("LIB-38 fast presses on the covers button end on the last one", async ({ se
   await expect.poll(() => held.length).toBe(3);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.locator(".message[role=alert]")).toHaveCount(0);
+  const third = page.waitForResponse("**/api/settings");
   held[2]!();
+  await third;
+  await page.unroute("**/api/settings");
+  await page.reload();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
 });
