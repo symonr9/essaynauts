@@ -56,6 +56,7 @@ const SHIPPED: Record<string, string> = {
   "0018_saved_reviews.sql": "9885163309e66ca8",
   "0019_cover_crop.sql": "42052e44b08583bd",
   "0020_note_covers.sql": "33ba98249f1c70ef",
+  "0021_auto_sources.sql": "834b1511e0bfff91",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */
@@ -314,6 +315,35 @@ describe("LOCAL-02 damaged and unfinished files", () => {
     expect(app.library.sqlite.pragma("journal_mode", { simple: true })).toBe("wal");
     expect(app.library.sqlite.pragma("foreign_keys", { simple: true })).toBe(1);
     app.close();
+  });
+
+  it("SIDE-08 turns sources while writing on in an older library and keeps its other settings", () => {
+    const location = place(temporaryRoot());
+    const before = openAtRelease(location, 21);
+    before.sqlite
+      .prepare(
+        "INSERT INTO reader_settings (owner_id, revision, theme, motion, completion_minimum, note_covers, updated_at) VALUES (?, 4, 'day', 'reduced', 750, 0, '2026-01-01T00:00:00.000Z')",
+      )
+      .run(before.ownerId);
+    before.close();
+    const after = openLibrary(location);
+    expect(
+      after.sqlite
+        .prepare(
+          "SELECT revision, theme, motion, completion_minimum, note_covers, auto_sources FROM reader_settings",
+        )
+        .all(),
+    ).toEqual([
+      {
+        revision: 4,
+        theme: "day",
+        motion: "reduced",
+        completion_minimum: 750,
+        note_covers: 0,
+        auto_sources: 1,
+      },
+    ]);
+    after.close();
   });
 
   it("applies every migration whatever its date, rejects broken references and keeps one copy", async () => {

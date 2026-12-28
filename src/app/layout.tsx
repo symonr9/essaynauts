@@ -60,6 +60,7 @@ export default async function RootLayout({ children, window: item }: LayoutProps
           imageSearch: "google",
           quoteCovers: true,
           noteCovers: true,
+          autoSources: true,
           worlds: BALANCED,
         } as const);
   return (

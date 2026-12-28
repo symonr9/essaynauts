@@ -20,6 +20,8 @@ A writer wants a softer word for "anger", the half of a Quote that matters and a
 
 **Revised on 2026-12-22.** The maintainer asked for search in the sidebar. **Find a source** now searches the whole library by words and meaning, in the same groups as the [search page](0065-library-search.md#decision), and leaves out the essay being written. This changes item 5: matching stays exact only when **Look in** names Quotes. A Quote found by the thoughts on it can be inserted. A Thought or another essay opens and is not inserted, because a citation needs a Quote behind it. One box with a wider first choice was kept over a fifth tab, which the narrow row has no room for. Summaries stay on the search page.
 
+**Revised on 2026-12-28.** The maintainer asked for sources that appear while writing, with a choice to see them only when asked. The choice is the setting `autoSources`, stored with the other settings and on at first. It has an effect only when the [search model](0065-library-search.md) is there, so downloading the model is the one step a writer takes. Turning it off lasts, even if the model is removed and downloaded again.
+
 ## Threats and checks
 
 Scope covers the word lookup, the Quote scopes and dragging. Sessions and requests are covered in [0049](0049-local-session.md) and citations in [0051](0051-essay-content.md). Scores use DREAD out of 50 and describe the risk before the control.

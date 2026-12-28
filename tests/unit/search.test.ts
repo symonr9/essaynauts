@@ -393,6 +393,20 @@ describe("SEARCH-04 comparing numbers in the index", () => {
   });
 });
 
+describe("SIDE-08 the choice to show sources while writing", () => {
+  it("is on for everyone at first and keeps an answer, whatever happens to the model", async () => {
+    const finder = finderOf(app, new RecordedEmbedder(app));
+    expect(await ok("GET", "/settings")).toMatchObject({ autoSources: true });
+    expect(await ok("PATCH", "/settings", { autoSources: false })).toMatchObject({ autoSources: false });
+    await finder.removeModel();
+    app.close();
+    app = openTestApp(app.root);
+    browse = browserFor(app);
+    expect(await ok("GET", "/settings")).toMatchObject({ autoSources: false, sidebarStartsOpen: true });
+    expect((await browse("PATCH", "/settings", { autoSources: "no" })).status).toBe(400);
+  });
+});
+
 describe("RANK-01 the order of results", () => {
   const all = { meaning: true, wording: true, emphasis: true, tags: true, context: true };
   it("gives the example in the search design its stated score", () => {

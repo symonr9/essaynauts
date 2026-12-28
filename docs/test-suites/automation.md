@@ -169,6 +169,7 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 
 | Case | Test layer and controlled input | Assert in code |
 | --- | --- | --- |
+| SIDE-08 | Jest over an older library and through the settings route. | Assert the value after the upgrade, after the model is removed and after a restart. |
 | SEARCH-01 | Jest over a temporary library, and Playwright. | Assert the matching passage of every record kind, no trace of a deleted marker in the index file, a rebuilt index and results kept after Back. |
 | SEARCH-03 | Jest over a temporary library, and Playwright. | Assert the count in each group, the order of groups, the unmatched words and that no request leaves. |
 | SEARCH-02 | Jest with recorded vectors for two sets of labeled queries, one of single lines and one of an ordinary library. | Assert the recorded counts of right answers first and in five for each set, at most one stray result in the first set and no vectors after removal. |

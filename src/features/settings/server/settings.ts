@@ -25,6 +25,7 @@ const defaults = (app: App): Row => ({
   worldTuning: null,
   quoteCovers: true,
   noteCovers: true,
+  autoSources: true,
   updatedAt: app.timestamp(),
 });
 
@@ -51,6 +52,7 @@ const present = (row: Row): Settings => ({
   imageSearch: row.imageSearch,
   quoteCovers: row.quoteCovers,
   noteCovers: row.noteCovers,
+  autoSources: row.autoSources,
   worlds: tuningIn(row.worldTuning),
 });
 

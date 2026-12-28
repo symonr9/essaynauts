@@ -20,6 +20,7 @@ Help writers find passages and improve wording while their draft stays editable 
 
 | ID | What to try | Expected outcome | How to implement |
 | --- | --- | --- | --- |
+| SIDE-08 | Open a library made before the choice existed. Turn off sources while writing. Remove the search model and start again. | The choice starts on and other settings stay. Turned off, it stays off. | Jest. |
 | SEARCH-01 | Search for words in every kind of record. Edit, trash and delete some. Rename a linked book. Open a result, trash it and go back. Damage the index. | Each record appears once with the passage that matched. Removed words are gone from results and from the index file. Back looks again and shows the same place. A damaged index is made again. | Jest and Playwright. |
 | SEARCH-03 | Search for a word that a Quote, the thoughts on another Quote, a Thought and an essay share, with one word nothing holds. | Passages stand under **From your books**, **What you thought** and **From your essays**, the group with the best match first. The page names the word nothing holds. No writing model is needed. | Jest and Playwright. |
 | SEARCH-02 | Search with exact words, paraphrases and things the library does not hold. Let the model fail on one passage, then remove it. | Exact words come first. Most paraphrases find a right answer in five. Nonsense finds little. Without the model, words still work and the page says so. | Jest with recorded numbers from the real model. |

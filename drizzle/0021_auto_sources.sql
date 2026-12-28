@@ -1,0 +1,1 @@
+ALTER TABLE `reader_settings` ADD `auto_sources` integer DEFAULT true NOT NULL;

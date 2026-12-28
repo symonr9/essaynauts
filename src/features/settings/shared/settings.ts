@@ -26,6 +26,7 @@ export const settingsChange = z.strictObject({
   imageSearch: imageSearch.optional(),
   quoteCovers: z.boolean().optional(),
   noteCovers: z.boolean().optional(),
+  autoSources: z.boolean().optional(),
   worlds: tuning.optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
@@ -49,6 +50,8 @@ export interface Settings {
   /** Whether a Quote, and any other Note, shows the cover of its work. */
   quoteCovers: boolean;
   noteCovers: boolean;
+  /** Whether the writing sidebar looks for sources by itself, once the search model is here. */
+  autoSources: boolean;
   /** How new planets, Flora and Fauna are made. */
   worlds: Tuning;
 }
