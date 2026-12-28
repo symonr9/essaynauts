@@ -33,7 +33,7 @@ Each entry in the browser's history holds the address of the page underneath and
 
 ## Consequences
 
-The page underneath stays in memory while a window is open, one page at most. It is read again after a change, with the same bounded request as before. Two copies of a part can be on the page at once, so their IDs are made for each copy. A page underneath reads its address through `usePageSearch`, because the browser's address belongs to the window.
+The page underneath stays in memory while a window is open, one page at most. It is read again after a change, with the same bounded request as before. A search, a sign that an essay is open and a request for designs are no change. After a reveal in Discoveries it is read once more when the designs are done. Two copies of a part can be on the page at once, so their IDs are made for each copy. A page underneath reads its address through `usePageSearch`, because the browser's address belongs to the window.
 
 The import of notes moved from `/notes/import` to `/import/notes`, because the old address reads like the one of a Note and opened a window. Older links lead to the new address.
 

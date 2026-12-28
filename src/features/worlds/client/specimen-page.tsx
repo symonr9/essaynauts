@@ -100,7 +100,7 @@ function SpecimenDetails(props: ObservationProps) {
 export const JOURNAL_ORDER = "journal:order";
 
 /** The step that led to the entry shown now. Its button keeps focus, so the reader can press it again. */
-let lastStep: string | null = null;
+let lastStep: { label: string; to: string } | null = null;
 
 /** The discoveries before and after this one, while its window is over the Field Journal. */
 function Neighbors({ id }: { id: string }) {
@@ -110,7 +110,11 @@ function Neighbors({ id }: { id: string }) {
   useEffect(() => {
     const step = lastStep;
     lastStep = null;
-    if (step) rescueFocus(() => steps.current?.querySelector<HTMLElement>(`[aria-label="${step}"]`));
+    // The window moved focus to its middle while the entry loaded. A reader who went elsewhere since stays there.
+    if (step?.to === id && document.activeElement?.matches("body, .window-body"))
+      steps.current
+        ?.querySelector<HTMLElement>(`[aria-label="${step.label}"]`)
+        ?.focus({ preventScroll: true });
   }, [id]);
   if (around?.under !== "/journal") return null;
   const order = keptAt<string[]>(JOURNAL_ORDER) ?? [];
@@ -126,7 +130,7 @@ function Neighbors({ id }: { id: string }) {
       aria-describedby={WINDOW_TITLE}
       onClick={() => {
         if (!to) return;
-        lastStep = label;
+        lastStep = { label, to };
         replace(`/journal/${to}`);
       }}
     />

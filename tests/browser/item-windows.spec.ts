@@ -189,8 +189,10 @@ test("UI-16 the Field Journal can be read entry by entry in the window", async (
     shown.getByRole("button", { name }),
   );
   await expect(previous!).toHaveAttribute("aria-disabled", "true");
-  await next!.click();
+  // The button keeps focus, so a keyboard can press it again.
+  await next!.press("Enter");
   await expect(title).toHaveText(second!);
+  await expect(next!).toBeFocused();
   await next!.click();
   await expect(title).toHaveText(third!);
   await expect(next!).toHaveAttribute("aria-disabled", "true");
@@ -212,6 +214,18 @@ test("UI-16 the Field Journal can be read entry by entry in the window", async (
   await expect(shown).toHaveCount(0);
   await expect(page).toHaveURL(/\/journal$/);
   await expect(page.getByText("It hums.")).toBeVisible();
+  // Looking changes nothing, so the journal is not read again.
+  await names.first().getByRole("link").click();
+  await expect(title).toHaveText(first!);
+  await expect(noticed).toBeVisible();
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/journal\?/.test(request.url())) reads.push(request.url());
+  });
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(reads).toEqual([]);
 });
 
 test("UI-16 discoveries open over the page and an essay keeps its words under a Note", async ({
@@ -476,7 +490,11 @@ test("UI-15 a subject that is deleted after its window closed leaves the page al
   await expect(page).toHaveURL(/\/notes\?tab=subjects$/);
 });
 
-test("UI-15 Forward opens the window over the tab the page has now", async ({ server, page }) => {
+test("UI-15 Forward opens the window over the tab the page has now", async ({
+  server,
+  page,
+  browserName,
+}) => {
   await openReady(server, page);
   const send = await sender(page, server);
   await send("POST", "/subjects", { name: "Bells" });
@@ -486,8 +504,12 @@ test("UI-15 Forward opens the window over the tab the page has now", async ({ se
   await expect(shown).toHaveCount(1);
   await page.goBack();
   await expect(shown).toHaveCount(0);
+  // On a slow computer Forward comes before the router has said that the tab changed.
+  const session = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+  await session?.send("Emulation.setCPUThrottlingRate", { rate: 20 });
   await page.getByRole("tab", { name: "All quotes" }).click();
   await page.goForward();
+  await session?.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await expect(shown).toHaveCount(1);
   await expect(page.locator("main").getByRole("tab", { name: "All quotes" })).toHaveAttribute(
     "aria-selected",
@@ -527,4 +549,159 @@ test("UI-15 the form for a subject is ready again after its window, and a late r
   await expect(shown.getByRole("heading", { level: 1, name: "Bells" })).toBeVisible();
   await shown.getByRole("button", { name: "Close" }).click();
   await expect(page.locator("main").getByRole("link", { name: "Fog" })).toBeVisible();
+});
+
+test("UI-15 each form in a window keeps its words and says so once", async ({ server, page }) => {
+  await openReady(server, page);
+  const send = await sender(page, server);
+  const note = await send("POST", "/notes", { kind: "quote", text: "Clocks drift slowly." });
+  await send("POST", `/notes/${note.id}/highlights`, {
+    revision: note.revision,
+    start: 0,
+    end: 6,
+    comment: "",
+  });
+  await page.goto(`${server.url}/notes`);
+  const shown = itemWindow(page);
+  const foot = shown.locator(".window-foot");
+  await page.getByRole("link", { name: /Clocks drift/ }).click();
+  // Nothing is linked yet, so the section comes with the question. Focus still returns to the button.
+  await foot.getByRole("button", { name: "Link writing" }).press("Enter");
+  await expect(page.getByRole("dialog", { name: "Link writing" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(foot.getByRole("button", { name: "Link writing" })).toBeFocused();
+  // Two quick presses save once.
+  let saves = 0;
+  page.on("request", (request) => {
+    if (request.method() === "PATCH") saves++;
+  });
+  const thoughts = shown.getByLabel("Your thoughts about it");
+  await thoughts.fill("Mine.");
+  await shown.getByRole("button", { name: "Save thoughts" }).dblclick();
+  await expect(shown.getByRole("button", { name: "Save thoughts" })).toHaveCount(0);
+  await expect(shown.locator(".window-say [role=alert]")).toHaveCount(0);
+  expect(saves).toBe(1);
+  // Words of a highlight that was removed are gone, so the tab does not warn about them.
+  await thoughts.fill("Mine, and more.");
+  await shown.getByRole("button", { name: /Remove highlight/ }).click();
+  await expect(thoughts).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes$/);
+  const warnings: string[] = [];
+  page.on("dialog", (dialog) => {
+    warnings.push(dialog.type());
+    void dialog.accept();
+  });
+  await page.reload();
+  expect(warnings).toEqual([]);
+});
+
+test("UI-15 keys and closing do not answer for a form that is asking or saving", async ({ server, page }) => {
+  await openReady(server, page);
+  const send = await sender(page, server);
+  await send("POST", "/subjects", { name: "Bells" });
+  await page.goto(`${server.url}/notes?tab=subjects`);
+  const shown = itemWindow(page);
+  let made = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/notes")) made++;
+  });
+  await page.getByRole("link", { name: "New Note" }).click();
+  await shown.getByLabel("Your thought (required)").fill("Half an idea");
+  await shown.getByRole("button", { name: "Cancel" }).click();
+  const discard = page.getByRole("dialog", { name: "Discard what you typed?" });
+  await expect(discard).toBeVisible();
+  await page.keyboard.press("Control+Enter");
+  await discard.getByRole("button", { name: "Discard" }).click();
+  await expect(shown).toHaveCount(0);
+  expect(made).toBe(0);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/subjects/*", async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    await route.fallback();
+  });
+  await page.getByRole("link", { name: "Bells" }).first().click();
+  await shown.getByRole("button", { name: "Rename" }).click();
+  await shown.getByRole("textbox", { name: "Name" }).fill("Tides");
+  await page.keyboard.press("Enter");
+  // The new name is on its way, so nothing says that it will be lost.
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: /Are you sure/ })).toHaveCount(0);
+  release();
+  await expect(shown.getByRole("heading", { level: 1, name: "Tides" })).toBeVisible();
+  // Reflect pressed again during a save leaves a form that still takes words.
+  let accept = () => {};
+  const waiting = new Promise<void>((resolve) => (accept = resolve));
+  await page.route("**/api/reflections", async (route) => {
+    if (route.request().method() === "POST") await waiting;
+    await route.fallback();
+  });
+  const reflect = shown.locator(".window-foot").getByRole("button", { name: /^Reflect/ });
+  await reflect.click();
+  await shown.getByLabel("The claim (required)").fill("Tides wait.");
+  await shown.getByLabel("What you think (required)").fill("They do not.");
+  await shown.getByRole("button", { name: "Save reflection" }).click();
+  await reflect.click();
+  accept();
+  await expect(shown.getByText("Reflection saved with today’s date.")).toBeVisible();
+  await expect(shown.getByRole("button", { name: "Save reflection" })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  const claim = shown.getByLabel("The claim (required)");
+  await claim.fill("Another.");
+  await expect(claim).toHaveValue("Another.");
+});
+
+test("UI-15 an item reached again through another offers no second way out", async ({ server, page }) => {
+  await openReady(server, page);
+  const send = await sender(page, server);
+  const note = await send("POST", "/notes", { kind: "thought", text: "Clocks drift." });
+  const subject = await send("POST", "/subjects", { name: "Bells" });
+  await send("POST", `/linked/note/${note.id}`, { kind: "subject", id: subject.id });
+  await page.goto(`${server.url}/notes`);
+  const shown = itemWindow(page);
+  await page.getByRole("link", { name: /Clocks drift/ }).click();
+  await shown.getByRole("link", { name: "Bells" }).click();
+  await expect(shown.getByRole("link", { name: "Back to the Note" })).toBeVisible();
+  await shown.getByRole("link", { name: /Clocks drift/ }).click();
+  await expect(shown.getByRole("heading", { level: 1, name: "Thought" })).toBeVisible();
+  await expect(shown.getByRole("link", { name: "Back to Notes" })).toHaveCount(0);
+  await shown.getByRole("button", { name: "Close" }).click();
+  await expect(shown).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notes$/);
+});
+
+test("UI-16 what Reveal all found is in the Field Journal under it", async ({ server, page }) => {
+  await openReady(server, page, "/library/import");
+  await page.getByLabel("Exported file (CSV)").setInputFiles({
+    name: "goodreads.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Book Id,Title,Author,My Rating,Date Read,Exclusive Shelf,Read Count\n" +
+        "101,The Harbor Clock,R. Moss,4,2025/02/03,read,1",
+    ),
+  });
+  await page.getByLabel("When you exported it").fill("2026-05-01");
+  await page.getByRole("button", { name: "Preview the import" }).click();
+  await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();
+  await page.goto(`${server.url}/journal`);
+  await page.getByRole("link", { name: "New discoveries from your import" }).click();
+  const shown = itemWindow(page);
+  // The reader closes the window before the answer comes.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/discoveries/reveal", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await shown.getByRole("button", { name: "Reveal all" }).click();
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+  release();
+  await expect(page.locator("main .specimen-card .journal-name").first()).toBeVisible();
 });

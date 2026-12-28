@@ -28,13 +28,14 @@ interface BackLinkProps {
 export function BackLink({ home, iconOnly }: BackLinkProps) {
   const router = useRouter();
   const around = useWindow();
-  const previous = usePrevious(usePagePath());
+  const here = usePagePath();
+  const previous = usePrevious(here);
   const name = (previous && placeName(previous)) || null;
   const path = name ? previous! : home;
   const label = name ?? placeName(home.replace(/\?.*/, "")) ?? "the list";
   const tip = `Back to ${label}`;
   // A window has its own way out. This leads back to an item that was open in it before.
-  if (around && !around.hasBefore) return null;
+  if (around && (!around.hasBefore || [previous, here].includes(around.under))) return null;
   const go = (event: MouseEvent) => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (!name || !isBehind(path)) return;

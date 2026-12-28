@@ -29,7 +29,7 @@ import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Near } from "@/features/search/client/near";
 import { focusSoon, inFront, rescueFocus } from "@/ui/rescue-focus";
-import { hasDraft, useDraft, useHasDraft } from "@/ui/use-draft";
+import { forgetDraft, hasDraft, useDraft, useHasDraft } from "@/ui/use-draft";
 import { leaveFor, useKept } from "@/ui/use-kept";
 import { useReady } from "@/ui/use-ready";
 import { useResource } from "@/ui/use-resource";
@@ -72,9 +72,9 @@ function NewNote() {
       <InWindowPart slot="say">
         <Notice>
           {saved && (
-            <>
+            <p>
               Saved. <Link href={`/notes/${saved.id}`}>Open it</Link> or write the next one.
-            </>
+            </p>
           )}
         </Notice>
       </InWindowPart>
@@ -194,7 +194,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
   const move = async (name: "trash" | "restore", done: string) => {
     if (!(await run(() => api<Note>("POST", `/notes/${note.id}/${name}`), done))) return;
     // The button that was pressed is gone. The one that takes it back is in its place.
-    rescueFocus(() => actions.current?.querySelector(name === "trash" ? "button" : "button:last-of-type"));
+    rescueFocus(() => actions.current?.querySelector(name === "trash" ? "button" : "[data-last]"));
   };
   const unplaced = note.highlights.filter((item) => item.unplaced).length;
   /** The section stays for this visit, also when nothing was added after all. */
@@ -232,13 +232,16 @@ function Detail({ note, onChange, onReload }: DetailProps) {
     <Button icon="trash" iconOnly="Move to Trash" data-last="" onClick={() => void move("trash", "")} />
   );
   const own = note.trashed ? (
-    <Button onClick={() => void move("restore", "This Note is restored.")}>Restore</Button>
+    <Button key="restore" onClick={() => void move("restore", "This Note is restored.")}>
+      Restore
+    </Button>
   ) : (
     <Button
       icon={around ? "edit" : undefined}
       iconOnly={around ? "Edit" : undefined}
       onClick={() => {
         setNotice(null);
+        setError(null);
         setLinking(false);
         setEditing(true);
       }}
@@ -632,7 +635,11 @@ function Highlights(props: HighlightsProps) {
             {note.highlights.map((item) => (
               <li key={item.id} className="card">
                 <blockquote className="serif prose">{item.text}</blockquote>
-                <HighlightComment item={item} readOnly={note.trashed} run={run} />
+                {!note.trashed ? (
+                  <HighlightComment item={item} run={run} />
+                ) : (
+                  item.comment && <p className="small prose">{item.comment}</p>
+                )}
                 {!note.trashed && (
                   <div className="row">
                     {item.unplaced && (
@@ -658,7 +665,10 @@ function Highlights(props: HighlightsProps) {
                         void run(
                           () => api<Note>("DELETE", `/highlights/${item.id}`),
                           "Highlight removed. The Quote is unchanged.",
-                        ).then(toHeading)
+                        ).then((ok) => {
+                          if (ok) forgetDraft(`highlight:${item.id}`);
+                          toHeading();
+                        })
                       }
                     />
                   </div>
@@ -729,21 +739,24 @@ function HighlightDraft(props: { dirty: boolean; discard: () => void }) {
   return null;
 }
 
-function HighlightComment(props: { item: Highlight; readOnly: boolean; run: HighlightsProps["run"] }) {
-  const { item, readOnly, run } = props;
+function HighlightComment({ item, run }: { item: Highlight; run: HighlightsProps["run"] }) {
   const draft = useDraft(`highlight:${item.id}`, { comment: item.comment });
   const { comment } = draft.value;
-  if (readOnly) return item.comment ? <p className="small prose">{item.comment}</p> : null;
+  const [busy, setBusy] = useState(false);
+  useEntered({ busy });
   return (
     <form
       className="stack-tight"
       onSubmit={(event) => {
         event.preventDefault();
+        if (busy) return;
+        setBusy(true);
         const box = event.currentTarget.querySelector("textarea");
         void run(
           () => api<Note>("PATCH", `/highlights/${item.id}`, { comment, baseComment: item.comment }),
           "Saved.",
         ).then((ok) => {
+          setBusy(false);
           if (!ok) return;
           draft.clear({ comment });
           rescueFocus(() => box);
@@ -769,7 +782,9 @@ function HighlightComment(props: { item: Highlight; readOnly: boolean; run: High
       )}
       {draft.dirty && (
         <div className="row">
-          <Button type="submit">Save thoughts</Button>
+          <Button type="submit" busy={busy}>
+            Save thoughts
+          </Button>
           <span className="small quiet">Not saved yet</span>
         </div>
       )}

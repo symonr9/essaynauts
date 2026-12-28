@@ -185,7 +185,7 @@ export function NoteForm({
             return;
           // A question on top of the form has its own answers.
           const inner = (event.target as HTMLElement).closest("dialog");
-          if (inner && event.currentTarget.contains(inner)) return;
+          if (inner !== event.currentTarget.closest("dialog")) return;
           event.preventDefault();
           if (!event.repeat) event.currentTarget.requestSubmit();
         }}

@@ -8,6 +8,7 @@ import { useWindow } from "@/ui/in-window";
 import { InWindowPart, PageTop } from "@/ui/page-top";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, DiscardButton, Field, Message, Notice } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
 import { focusSoon, inFront, rescueFocus } from "@/ui/rescue-focus";
@@ -92,7 +93,10 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
       {renaming && (
         <Rename
           subject={subject}
-          onClose={() => setRenaming(false)}
+          onClose={() => {
+            setError(null);
+            setRenaming(false);
+          }}
           onSave={(name) => change({ name }, "Subject renamed. Its links are unchanged.")}
         />
       )}
@@ -240,6 +244,7 @@ interface RenameProps {
 function Rename({ subject, onClose, onSave }: RenameProps) {
   const draft = useDraft(`subject:${subject.id}`, { name: subject.name });
   const [busy, setBusy] = useState(false);
+  useEntered({ busy });
   const input = useRef<HTMLInputElement>(null);
   const formId = useId();
   useEffect(() => input.current?.focus(), []);

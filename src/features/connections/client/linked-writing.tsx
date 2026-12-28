@@ -37,7 +37,7 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
   const list = useRef<HTMLUListElement>(null);
   const area = useRef<HTMLDivElement>(null);
   // The button that asked for this section is gone, so focus waits here while the list loads.
-  const wasAsked = useRef(picking);
+  const wasAsked = useRef(picking && !isInFoot);
   useEffect(() => {
     if (wasAsked.current) area.current?.focus();
   }, []);

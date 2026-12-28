@@ -414,6 +414,7 @@ interface CorrectProps {
 function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
   const draft = useDraft(`reflection:${item.id}`, { claim: item.claim, text: item.text });
   const [busy, setBusy] = useState(false);
+  useEntered({ busy });
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const save = async () => {
@@ -508,6 +509,7 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
   const isEarlier =
     draft.restored && Boolean(start.claim || start.evidence) && draft.value.claim !== start.claim;
   const [busy, setBusy] = useState(false);
+  useEntered({ busy });
   const [picking, setPicking] = useState(false);
   const evidence = useRef<HTMLUListElement>(null);
   const add = useRef<HTMLDivElement>(null);
@@ -539,9 +541,10 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
       await onSaved();
     } catch (reason) {
       setError(messageOf(reason));
-      setBusy(false);
       onFailed();
     }
+    // Also after a save, because the form stays when the reader began another one meanwhile.
+    setBusy(false);
   };
   const asking = useRef<HTMLDivElement>(null);
   const question = useId();

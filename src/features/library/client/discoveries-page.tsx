@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
+import { settleAll } from "@/features/worlds/client/settling";
 import { api, messageOf } from "@/ui/api";
+import { readAgain } from "@/ui/changes";
 import { Button, Message, Notice } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -42,6 +44,8 @@ export function DiscoveriesPage() {
       );
       resource.set(next);
       if (one) setRevealed((current) => [one, ...current]);
+      // A page under the window shows them once they have designs, also when the reader has closed it by then.
+      settleAll().then(readAgain, () => {});
       setNotice(
         one
           ? `${FOUND[one.kind]} ${one.title}.`
