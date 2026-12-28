@@ -74,7 +74,7 @@ export const searchRoutes = [
   /** Begin the download and answer at once. The page asks for the status to follow it. */
   route("POST /search/model", {}, async ({ app }) => {
     const finder = finderOf(app);
-    const { state } = finder.embedder.status();
+    const { state } = finder.status().model;
     if (state === "none" || state === "failed") {
       await app.write((tx) => app.audit(tx, "search.model_download", null, "started"));
       void finder.embedder.fetchModel().then(

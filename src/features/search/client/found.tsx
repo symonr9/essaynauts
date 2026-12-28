@@ -156,7 +156,9 @@ export function Reach({
         <Link href="/settings#answers">
           {status.model.state === "downloading"
             ? "The search model is downloading"
-            : "Turn on search by meaning"}
+            : status.model.state === "unavailable"
+              ? "Search by meaning does not work here"
+              : "Turn on search by meaning"}
         </Link>
       )}
     </p>

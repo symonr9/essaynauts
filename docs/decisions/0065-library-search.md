@@ -2,6 +2,8 @@
 
 **Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for semantic search in Phase 2 on 2026-12-21 and chose a model that the app downloads when asked. Settles the local parts of [0014](0014-retrieval.md), [0020](0020-ranking.md), [0021](0021-indexing.md) and [0024](0024-evaluation.md).
 
+**Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md).
+
 ## Context
 
 A reader remembers that the bishop chose mercy and not the word "candlesticks". Notes could be searched by their words, one list at a time. PostgreSQL and pgvector, the first plan, do not exist in a desktop app.
@@ -26,7 +28,7 @@ Reading each passage together with its book's title was tried and left out. A ri
 
 ## Trade-offs
 
-A larger model would find more and take longer to download and run. A vector extension would be faster on a very large library and adds native code to the package. Comparing every number in turn is enough for the sizes [measured so far](../scalability.md#measured-library-search).
+A larger model would find more and take longer to download and run. A vector extension adds native code to the package. [0077](0077-sqlite-vec.md) accepts that.
 
 ## Threats and checks
 

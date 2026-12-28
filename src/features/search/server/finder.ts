@@ -6,7 +6,6 @@ import {
   CLOSE,
   LAG,
   LEAST_LIKENESS,
-  likeness,
   meaningOf,
   scoreOf,
   type Signals,
@@ -151,6 +150,11 @@ export class Finder {
     }
   }
 
+  /** Meaning needs the model, which turns a text into numbers, and SQLite's way to compare them. */
+  private readsMeaning(): boolean {
+    return this.store.comparesNumbers && this.embedder.isReady();
+  }
+
   private givenUp = (hash: string) => (this.failures.get(hash) ?? 0) >= MOST_TRIES;
   private skipped = () => [...this.failures.keys()].filter(this.givenUp);
   private waiting(): UnitRow[] {
@@ -159,12 +163,12 @@ export class Finder {
 
   /** Read waiting passages for meaning, a few at a time, until none are left. */
   async readPassages(): Promise<void> {
-    if (this.reading || this.closed || !this.embedder.isReady()) return;
+    if (this.reading || this.closed || !this.readsMeaning()) return;
     this.reading = true;
     try {
       for (;;) {
         const waiting = this.closed ? [] : this.waiting();
-        if (!waiting.length || !this.embedder.isReady()) return;
+        if (!waiting.length || !this.readsMeaning()) return;
         const done = [];
         const records = new Map<string, LiveRecord | null>();
         const behind: UnitRow[] = [];
@@ -231,7 +235,12 @@ export class Finder {
 
   status(): SearchStatus {
     const { passages, waiting } = this.store.counts(this.skipped());
-    return { model: this.embedder.status(), passages, waiting };
+    const model = this.embedder.status();
+    return {
+      model: this.store.comparesNumbers ? model : { ...model, state: "unavailable" },
+      passages,
+      waiting,
+    };
   }
 
   /** Look for a text. Results come one for each record, best first. */
@@ -258,7 +267,7 @@ export class Finder {
   ): Promise<{ hits: Hit[]; byMeaning: boolean }> {
     await this.sync();
     let vector: Int8Array | null = null;
-    if (search.style !== "exact" && this.embedder.isReady()) {
+    if (search.style !== "exact" && this.readsMeaning()) {
       // A model that fails leaves the search by words.
       vector = await this.embedder.embed(search.text, true).catch(() => null);
     }
@@ -268,13 +277,10 @@ export class Finder {
   /** What is closest to one saved record, judged by its first passages. Nothing is read by the model for this. */
   async near(kind: RootKind, id: string, most = 5): Promise<Hit[]> {
     await this.sync();
-    const { units, vectors } = this.store.all();
-    const own = units.flatMap((unit, at) =>
-      unit.kind === kind && unit.record === id && vectors[at] ? [vectors[at]] : [],
-    );
+    const own = this.store.comparesNumbers ? this.store.vectorsOf(kind, id, 12) : [];
     if (!own.length) return [];
     const middle = new Float64Array(own[0]!.length);
-    for (const one of own.slice(0, 12)) {
+    for (const one of own) {
       const length = Math.hypot(...one) || 1;
       for (let at = 0; at < one.length; at++) middle[at]! += one[at]! / length;
     }
@@ -291,7 +297,8 @@ export class Finder {
     except: { kind: RootKind; id: string } | null,
     wide = false,
   ): Hit[] {
-    const { units, vectors } = this.store.all();
+    const { units } = this.store.all();
+    const likenesses = vector ? this.store.likenesses(vector) : null;
     const terms = termsOf(search.text);
     const inText = terms.map((term) => this.store.withWord(term, "text"));
     const inAbout = terms.map((term) => this.store.withWord(term, "about"));
@@ -302,7 +309,7 @@ export class Finder {
     const eligible = this.scope(search, except);
     const pool: { unit: UnitRow; wording: number; meaning: number; alike: number }[] = [];
     let closest = 0;
-    for (const [at, unit] of units.entries()) {
+    for (const unit of units) {
       if (!eligible(unit)) continue;
       let wording = 0;
       for (let term = 0; term < terms.length; term++) {
@@ -310,7 +317,7 @@ export class Finder {
         else if (inAbout[term]!.has(unit.id)) wording += worth[term]! * 0.8;
       }
       wording = phrase.has(unit.id) ? 1 : wording / total;
-      const alike = vector && vectors[at] ? likeness(vector, vectors[at]) : 0;
+      const alike = likenesses?.get(unit.id) ?? 0;
       closest = Math.max(closest, alike);
       if (wording || alike >= (wide ? WIDE.least : LEAST_LIKENESS))
         pool.push({ unit, wording, alike, meaning: meaningOf(alike) });

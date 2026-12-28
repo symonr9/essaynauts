@@ -87,7 +87,8 @@ export interface Found {
   more: number;
 }
 
-export type ModelState = "none" | "downloading" | "ready" | "failed";
+/** "unavailable" means that this copy of Essaynauts lacks a part it needs, so a download would not help. */
+export type ModelState = "none" | "downloading" | "ready" | "failed" | "unavailable";
 export interface SearchStatus {
   model: { state: ModelState; bytes: number; received: number; problem: string | null };
   /** Passages still to be read for meaning. */

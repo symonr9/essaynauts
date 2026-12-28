@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Embedder, type ModelFile } from "@/features/search/server/embedder";
 import { finderOf } from "@/features/search/server/finder";
+import { Store } from "@/features/search/server/store";
 import { likeness, passagesOf, scoreOf, termsOf, WEIGHTS } from "@/features/search/shared/ranking";
 import type { BesideReply, Found, SearchInput, SearchReply } from "@/features/search/shared/search";
 import { explain, grouped } from "@/features/search/shared/search";
@@ -290,6 +291,105 @@ describe("SEARCH-02 finding meaning", () => {
     await finder.removeModel();
     const { passages, waiting } = finder.status();
     expect(waiting).toBe(passages);
+  });
+});
+
+describe("SEARCH-04 comparing numbers in the index", () => {
+  const SIZE = 384;
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const numbers = () => Int8Array.from({ length: SIZE }, () => Math.round(random() * 254 - 127));
+  const emptyFolder = () => fs.mkdtempSync(path.join(app.root, "vectors-"));
+  /** Passages with these numbers, or with none, in an index of their own. */
+  function indexOf(vectors: (Int8Array | null)[]) {
+    const store = new Store(emptyFolder());
+    const passages = vectors.map((_, at) => `Passage ${at}`);
+    store.apply([{ kind: "note", id: "one", stamp: "1", passages, about: "" }], []);
+    const { units } = store.all();
+    store.setVectors(
+      units.flatMap(({ id, hash }, at) => (vectors[at] ? [{ id, hash, vector: vectors[at] }] : [])),
+    );
+    return { store, units };
+  }
+
+  it("agrees with the plain comparison for every passage", () => {
+    const vectors = Array.from({ length: 300 }, numbers);
+    const { store, units } = indexOf(vectors);
+    for (const query of [numbers(), vectors[5]!, Int8Array.from(vectors[9]!, (value) => -value)]) {
+      const alike = store.likenesses(query);
+      expect(alike.size).toBe(300);
+      for (const [at, { id }] of units.entries()) {
+        expect(alike.get(id)).toBeCloseTo(likeness(query, vectors[at]!), 5);
+      }
+    }
+    store.close();
+  });
+
+  it("leaves out passages it cannot compare, and takes nothing as close to nothing", () => {
+    const query = numbers();
+    const { store, units } = indexOf([query, null, new Int8Array(SIZE), Int8Array.from([1, 2])]);
+    const alike = store.likenesses(query);
+    expect(alike.get(units[0]!.id)).toBeCloseTo(1, 5);
+    expect(alike.has(units[1]!.id)).toBe(false);
+    expect(alike.get(units[2]!.id) ?? 0).toBe(0);
+    expect(alike.has(units[3]!.id)).toBe(false);
+    expect([...store.likenesses(new Int8Array(SIZE)).values()].every((one) => one === 0)).toBe(true);
+    store.close();
+  });
+
+  it("follows new numbers, a changed passage and the removal of the model", () => {
+    const [first, second] = [numbers(), numbers()];
+    const { store, units } = indexOf([first, null]);
+    store.setVectors([{ id: units[1]!.id, hash: units[1]!.hash, vector: second }]);
+    expect(store.likenesses(second).get(units[1]!.id)).toBeCloseTo(1, 5);
+    // A record that is read again keeps the numbers of what did not change.
+    store.apply([{ kind: "note", id: "one", stamp: "2", passages: ["Passage 0", "Other"], about: "" }], []);
+    const [kept, other] = store.all().units;
+    expect(store.likenesses(first).get(kept!.id)).toBeCloseTo(1, 5);
+    expect(store.likenesses(first).has(other!.id)).toBe(false);
+    store.dropVectors();
+    expect(store.likenesses(first).size).toBe(0);
+    store.close();
+  });
+
+  it("gives the numbers of one record in the order of its passages", () => {
+    const vectors = [numbers(), null, numbers(), numbers()];
+    const { store } = indexOf(vectors);
+    expect(store.vectorsOf("note", "one", 2)).toEqual([vectors[0], vectors[2]]);
+    expect(store.vectorsOf("note", "other", 2)).toEqual([]);
+    store.close();
+  });
+
+  it("lets no query load more native code", () => {
+    const { store } = indexOf([]);
+    const { db } = store as unknown as { db: Database.Database };
+    expect(() => db.prepare("SELECT load_extension('vec0')").get()).toThrow(/not authorized/);
+    store.close();
+  });
+
+  it("still finds words, and says so, when the extension is missing", async () => {
+    // A package whose search folder lacks the one file.
+    const folder = emptyFolder();
+    fs.writeFileSync(path.join(folder, "worker.mjs"), "");
+    process.env.ESSAYNAUTS_SEARCH = folder;
+    try {
+      app.close();
+      app = openTestApp(app.root);
+      browse = browserFor(app);
+      const embedder = new RecordedEmbedder(app);
+      const finder = finderOf(app, embedder);
+      const { id } = await thought("A lantern at the gate.");
+      await finder.sync();
+      await finder.readPassages();
+      const reply = await search({ text: "lantern" });
+      expect(reply.results).toHaveLength(1);
+      expect(reply.byMeaning).toBe(false);
+      expect(reply.status.model.state).toBe("unavailable");
+      expect(embedder.asked).toEqual([]);
+      expect(await finder.near("note", id)).toEqual([]);
+    } finally {
+      delete process.env.ESSAYNAUTS_SEARCH;
+    }
   });
 });
 

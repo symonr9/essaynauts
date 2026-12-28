@@ -38,6 +38,10 @@ The router shows it as a second page beside the first. The folder `src/app/@wind
 
 The authors of bge-small suggest reading only its first output, with a prefix for queries. On our [22 paraphrased queries](../decisions/0065-library-search.md#evidence), averaging all outputs without a prefix found a right answer in the first five for 64% and the suggested way for 61%. Without the prefix, the first output alone reached 54%. The set is small and synthetic. Compare again before changing the model.
 
+## What do vector search, sqlite-vec and RAG each do here?
+
+A model turns every passage into 384 numbers, so that passages about the same idea get similar numbers. **Vector search** finds the passages whose numbers are closest to those of a search. [sqlite-vec](../decisions/0077-sqlite-vec.md) is the part of the index that compares them, and it checks every passage. Search then adds four other signals, such as shared words. **RAG** begins after that. **Summarize** hands the best passages to a writing model and [checks its reply against them](../decisions/0066-grounded-answers.md). SEARCH-04 in `tests/unit/search.test.ts` checks the comparison.
+
 ## Book Worlds and prompts
 
 ### What happens when I import books I already finished?

@@ -80,6 +80,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0074. Saved reviews](0074-saved-reviews.md) | Accepted as a direction, details proposed | How can a reader add some notes now and review the others later? |
 | [0075. Cover shapes](0075-cover-shapes.md) | Accepted as a direction, details proposed | How can one card suit a book cover and the wide picture of an article? |
 | [0076. Item windows](0076-item-windows.md) | Accepted as a direction, details proposed | Which things open over the list they came from? |
+| [0077. sqlite-vec](0077-sqlite-vec.md) | Accepted as a direction, details proposed | What compares a search with the meaning of every passage? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

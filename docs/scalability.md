@@ -80,6 +80,8 @@ Record debounce and queue delays separately, along with elapsed time from the la
 
 ## Measured library search
 
+These figures are from before [sqlite-vec](decisions/0077-sqlite-vec.md).
+
 Measured once on 2026-12-22 on a laptop with an i7-1165G7 and 16 GB. The library had 12,000 synthetic Notes of 60 words. The numbers that stand for meaning were random, which costs the same to compare as real ones.
 
 | Operation | Samples | Median | p95 | Target p95 |
