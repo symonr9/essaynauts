@@ -318,7 +318,10 @@ test("WIKI-03: a highlight, a Note and a subject can each start a challenge", as
   await page.goto(`${server.url}/subjects`);
   await page.getByLabel("New subject").fill("Trust");
   await page.getByRole("button", { name: "Add subject" }).click();
-  await region(page, "Reflections").getByRole("button", { name: "Challenge my thinking" }).click();
+  await page
+    .getByRole("dialog", { name: "Trust" })
+    .getByRole("button", { name: "Challenge my thinking" })
+    .click();
   await page.getByRole("button", { name: "Write down what you think" }).click();
   await expect(form.getByLabel("The claim (required)")).toHaveValue("");
   await expect(region(page, "A question about the claim").locator("p")).not.toBeEmpty();
@@ -340,6 +343,7 @@ test("PRM-02: a Quote moved to Trash is gone from Prompts", async ({ server, pag
   await page.getByRole("link", { name: "Open the Quote" }).click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
   await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await page.getByRole("dialog", { name: "Quote" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   await page.getByRole("tab", { name: "New prompt" }).click();
   await expect(text).not.toBeEmpty();

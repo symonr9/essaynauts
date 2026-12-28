@@ -2,7 +2,8 @@
 
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react";
 import { apiFile, messageOf } from "@/ui/api";
-import { Button, CancelButton, CardChoice, Dialog, useEntered } from "@/ui/controls";
+import { Button, CancelButton, CardChoice, Dialog } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Slider } from "@/ui/slider";
 import {
   centered,

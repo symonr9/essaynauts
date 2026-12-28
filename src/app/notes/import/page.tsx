@@ -1,8 +1,7 @@
-import type { Metadata } from "next";
-import { NoteImportPage } from "@/features/note-import/client/import-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Import notes" };
-
-export default function Page() {
-  return <NoteImportPage />;
+/** The import moved, because this address reads like the one of a Note. Older links keep what they opened. */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const query = new URLSearchParams(await searchParams).toString();
+  redirect(`/import/notes${query && `?${query}`}`);
 }

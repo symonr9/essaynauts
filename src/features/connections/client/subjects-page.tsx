@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
+import { readAgain } from "@/ui/changes";
 import { Button, Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
@@ -22,16 +23,20 @@ export function AllSubjects() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const create = async () => {
+    const from = window.location.pathname;
     setBusy(true);
     setError(null);
     try {
       const made = await api<Subject>("POST", "/subjects", { name });
       draft.clear();
-      router.push(`/subjects/${made.id}`);
+      // The list stays on the page under the window, so it has to show the new one.
+      readAgain();
+      // Only if the reader is still here. The subject opens over this form, which is then ready for the next one.
+      if (window.location.pathname === from) router.push(`/subjects/${made.id}`);
     } catch (reason) {
       setError(messageOf(reason));
-      setBusy(false);
     }
+    setBusy(false);
   };
   return (
     <>

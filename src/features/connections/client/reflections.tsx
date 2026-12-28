@@ -5,21 +5,13 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { api, ApiError, messageOf } from "@/ui/api";
-import {
-  Button,
-  ChoiceGroup,
-  Confirm,
-  Dialog,
-  DiscardButton,
-  Field,
-  Message,
-  Notice,
-  useEntered,
-} from "@/ui/controls";
+import { Button, ChoiceGroup, Confirm, Dialog, DiscardButton, Field, Message, Notice } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
+import { useWindow } from "@/ui/in-window";
 import { focusRow, Paged } from "@/ui/paged";
 import { shownDay } from "@/features/library/shared/dates";
 import { SearchBox } from "@/ui/search-box";
-import { rescueFocus } from "@/ui/rescue-focus";
+import { inFront, rescueFocus } from "@/ui/rescue-focus";
 import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import {
   type Decision,
@@ -34,6 +26,8 @@ import { Bearing } from "./bearing";
 import { ADDRESS } from "./linked-writing";
 import type { Picked } from "./writing-picker";
 
+/** The first field of a new reflection, for a button elsewhere that leads to it. */
+export const NEW_REFLECTION = "form[aria-label='New reflection'] textarea";
 export const newKey = ({ kind, id }: Picked) => `reflection:new:${kind}:${id}`;
 
 /** What a new reflection begins with. An empty one is a plain reflection. */
@@ -88,11 +82,14 @@ export function Reflections({
     if (wasAsked.current) section.current?.focus();
   }, []);
   const toQuestion = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-question]"));
-  const toWrite = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-write]"));
+  // The foot of a window holds the buttons that begin something here.
+  const isInWindow = useWindow() !== null;
+  const toWrite = () =>
+    rescueFocus(() => (isInWindow ? inFront() : section.current)?.querySelector<HTMLElement>("[data-write]"));
   return (
     <div className="stack focus-target" ref={section} tabIndex={-1}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
-      {from && !asked && (
+      {from && !asked && !isInWindow && (
         <div>
           <Button
             icon="challenge"
@@ -153,7 +150,8 @@ export function Reflections({
               kind="quiet"
               onClick={() => {
                 setAsked(null);
-                rescueFocus(() => section.current?.querySelector("button"));
+                if (isInWindow) toWrite();
+                else rescueFocus(() => section.current?.querySelector("button"));
               }}
             >
               Done
@@ -186,7 +184,7 @@ export function Reflections({
                 ))}
               </ul>
             )}
-            {from && !shown && (
+            {from && !shown && !isInWindow && (
               <div className="row">
                 {hasDraft(newKey(from)) ? (
                   <Button icon="plus" data-write onClick={() => setWriting({})}>

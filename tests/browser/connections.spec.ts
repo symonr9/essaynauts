@@ -115,7 +115,7 @@ test("ED-06: a link from unsaved text waits for the save, and a failed save keep
   await page.unroute("**/api/essays/*", refuse);
   await link.click();
   await expect(page).toHaveURL(server.url + note);
-  await page.getByRole("link", { name: "Lantern" }).click();
+  await page.getByRole("dialog", { name: "Thought" }).getByRole("link", { name: "Lantern" }).click();
   await expect(text).toContainText("Nobody lit it again.");
 });
 

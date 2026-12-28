@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
+import { ItemWindow } from "@/ui/item-window";
 import { isGuarded, mayLeave } from "@/ui/leave-guard";
+import { useOverNotes, useWaitingItem } from "@/ui/over-notes";
+import { PageAddress, usePagePath } from "@/ui/page-address";
 import { PageSlots } from "@/ui/page-top";
 import { TooltipLayer } from "@/ui/tooltip";
 import { visit } from "@/ui/trail";
@@ -16,9 +19,9 @@ import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
 type Report = (error: string | null) => void;
 
 function RailLink({ href, label, long = "", icon, also, collapsed }: Destination & { collapsed: boolean }) {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const current =
-    href === "/" ? pathname === "/" : pathname.startsWith(href) || Boolean(also && pathname.startsWith(also));
+    href === "/" ? pathname === "/" : [href, ...(also ?? [])].some((start) => pathname.startsWith(start));
   return (
     <Link
       className="rail-link"
@@ -97,10 +100,13 @@ function useSafeLinks() {
 }
 
 /** Remember the pages opened in this tab, for their Back buttons. */
-function useTrail() {
+function useTrail(under: string | null) {
   const pathname = usePathname();
-  useEffect(() => visit(pathname), [pathname]);
+  useEffect(() => visit(pathname, under), [pathname, under]);
 }
+
+/** A dialog holds something unfinished. The window of an item does not, because its drafts stay in this tab. */
+const isBusyDialog = () => document.querySelector("dialog:modal:not(.item-window)") !== null;
 
 /** Ctrl+K or Command+K opens search from anywhere, and goes to its box when it is open. */
 function useSearchKey() {
@@ -110,10 +116,9 @@ function useSearchKey() {
       if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey)) return;
       if (event.altKey || event.shiftKey || event.defaultPrevented) return;
       event.preventDefault();
-      // A dialog holds something unfinished.
-      if (document.querySelector("dialog:modal")) return;
+      if (isBusyDialog()) return;
       const box = document.querySelector<HTMLElement>("[data-search-library]");
-      if (box) box.focus();
+      if (box && !document.querySelector("dialog:modal")) box.focus();
       else
         void mayLeave().then((safe) => {
           if (safe) router.push("/search");
@@ -136,27 +141,50 @@ const isN = ({ key, code }: KeyboardEvent) =>
 /** Alt+N starts a Note from anywhere but a text field, where some keyboards type a letter with it. */
 function useNoteKey() {
   const router = useRouter();
+  const overNotes = useOverNotes();
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       if (!isN(event) || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.defaultPrevented || event.repeat || isTyping(event.target)) return;
       event.preventDefault();
-      // A dialog holds something unfinished.
-      if (document.querySelector("dialog:modal")) return;
+      if (isBusyDialog() || location.pathname + location.search === "/notes/new") return;
       void mayLeave().then((safe) => {
-        if (safe) router.push("/notes/new");
+        if (!safe) return;
+        // The page of a new Note makes room for the next one.
+        if (location.pathname === "/notes/new" && !document.querySelector("dialog:modal"))
+          overNotes("/notes/new");
+        else router.push("/notes/new");
       });
     };
     document.addEventListener("keydown", press);
     return () => document.removeEventListener("keydown", press);
-  }, [router]);
+  }, [router, overNotes]);
 }
 
-export function Shell({ profileLabel, children }: { profileLabel: string | null; children: ReactNode }) {
+interface ShellProps {
+  profileLabel: string | null;
+  /** One item shown over the page the reader came from. */
+  item: ReactNode;
+  children: ReactNode;
+}
+
+export function Shell(props: ShellProps) {
+  // The router marks a page shown over another one with a dot in brackets.
+  const isCovered = useSelectedLayoutSegments("window").some((part) => part.startsWith("(.)"));
+  return (
+    <PageAddress isCovered={isCovered}>
+      <Frame {...props} isCovered={isCovered} />
+    </PageAddress>
+  );
+}
+
+function Frame({ profileLabel, item, isCovered, children }: ShellProps & { isCovered: boolean }) {
+  const under = usePagePath();
   useSafeLinks();
-  useTrail();
+  useTrail(isCovered ? under : null);
   useSearchKey();
   useNoteKey();
+  useWaitingItem();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, toggle] = useRailCollapsed(setError);
   const profile = profileLabel && `${profileLabel} profile`;
@@ -209,6 +237,9 @@ export function Shell({ profileLabel, children }: { profileLabel: string | null;
           <PageSlots>{children}</PageSlots>
         </main>
       </div>
+      <ItemWindow open={isCovered} under={under}>
+        {item}
+      </ItemWindow>
       <TooltipLayer />
     </div>
   );

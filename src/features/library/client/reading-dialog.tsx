@@ -3,7 +3,8 @@
 import { useId, useState } from "react";
 import { settleAll, useLatest } from "@/features/worlds/client/settling";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, CancelButton, Dialog, Field, Message, StagePicker, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Field, Message, StagePicker } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Loaded } from "@/ui/loaded";
 import { RatingInput } from "@/ui/rating";
 import { useResource } from "@/ui/use-resource";

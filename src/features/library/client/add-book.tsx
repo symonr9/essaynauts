@@ -13,7 +13,8 @@ import {
 } from "@/features/lookup/shared/lookup";
 import { api, ApiError, apiFile, messageOf } from "@/ui/api";
 import { isPictureType, PICTURE_TYPE_ERROR, pictureIn } from "@/ui/picture";
-import { Button, CancelButton, CardChoice, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
+import { Button, CancelButton, CardChoice, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useCreate } from "@/ui/use-create";
 import { useDraft } from "@/ui/use-draft";

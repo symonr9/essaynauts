@@ -33,6 +33,11 @@ export function proxy(request: NextRequest) {
   headers.set("x-nonce", nonce);
   headers.set("content-security-policy", policy);
   const response = NextResponse.next({ request: { headers } });
+  // Next says that a page shown in a window was given no query, even when it was. The router then loads everything again,
+  // or leaves the page under the window. This is the query as it was asked for.
+  const query = new URLSearchParams(request.nextUrl.search);
+  query.delete("_rsc");
+  if (query.size) response.headers.set("x-nextjs-rewritten-query", query.toString());
   response.headers.set("content-security-policy", policy);
   response.headers.set("referrer-policy", "no-referrer");
   response.headers.set("x-content-type-options", "nosniff");

@@ -1,3 +1,5 @@
+import { beginWrite } from "./changes";
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -70,6 +72,19 @@ async function request(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
+  if (method === "GET") return send(method, path, body, signal);
+  const end = beginWrite();
+  let isDone = false;
+  try {
+    const response = await send(method, path, body, signal);
+    isDone = true;
+    return response;
+  } finally {
+    end(isDone);
+  }
+}
+
+async function send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const raw = body instanceof Blob;
   const key = sessionKey();
   await confirmServer(signal);

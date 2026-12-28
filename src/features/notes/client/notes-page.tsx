@@ -12,7 +12,8 @@ import { EmptyTrash } from "@/ui/empty-trash";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { PageHeader } from "@/features/help/client/page-header";
-import { focusRow, Paged, SLOW_LIST } from "@/ui/paged";
+import { focusRow, Paged } from "@/ui/paged";
+import { SLOW_LIST } from "@/ui/rescue-focus";
 import { Icon } from "@/ui/icon";
 import { IconLink } from "@/ui/icon-link";
 import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
@@ -51,7 +52,7 @@ export function NotesPage() {
         help="notes"
         actions={
           <>
-            <IconLink icon="paste" label="Import notes" href="/notes/import" />
+            <IconLink icon="paste" label="Import notes" href="/import/notes" />
             <Link
               className="button"
               data-kind="primary"

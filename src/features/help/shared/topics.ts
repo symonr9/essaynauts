@@ -87,6 +87,7 @@ export const HELP_TOPICS = {
         body: [
           "A Note is a Thought, a Quote, an Anecdote or a Link. Save one whenever something is worth keeping, and link it to works and subjects. Press Alt+N outside a text field to start one, and Ctrl+Enter to save it.",
           "A Quote keeps the exact words from the source and where they came from. Your own thoughts about it stay separate. All quotes lists every Quote and highlight once, newest first.",
+          "A Note opens in a window over the list, with everything you can do to it along the bottom. Close the window or go back, and the list is where you left it.",
         ],
         example:
           "Save a Quote with page 17, then write why it matters in Your thoughts about it. Later, cite it in an essay and the essay keeps those exact words.",
@@ -244,7 +245,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "The Field Journal keeps every Flora and Fauna you have found, with when you found it.",
-          "Search by name, title or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same.",
+          "Search by name, title or observation, and filter by kind, home and date. Open an entry to see its traits and habitat, give it a nickname and write what you noticed. Its species name stays the same. The arrows lead to the entry before and after.",
         ],
       },
       {

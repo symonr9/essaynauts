@@ -139,7 +139,7 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   page,
 }) => {
   const add = async (name: string) => {
-    await page.getByLabel("Add a tag").fill(name);
+    await page.getByRole("combobox", { name: "Add a tag" }).fill(name);
     await page.getByRole("button", { name: "Add tag" }).click();
     await expect(page.getByRole("button", { name: /^Remove tag/ })).toHaveCount(1);
   };
@@ -169,7 +169,7 @@ test("LIB-03: one tag covers a book, a Note and an essay, and can be renamed or 
   await page.getByRole("button", { name: "Apply filters" }).click();
   await page.getByRole("link", { name: /Nobody says it/ }).click();
   await page.getByRole("button", { name: "Remove tag quiet" }).click();
-  await expect(page.getByLabel("Add a tag")).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Add a tag" })).toBeFocused();
   await page.goto(`${server.url}/essays`);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Tag", { exact: true }).selectOption({ label: "quiet" });
@@ -281,7 +281,7 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await expect(page.getByText("2 Flora from your library.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Reveal all" }).click();
   await expect(page.getByText("You have seen everything you found.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Discoveries" })).toBeFocused();
 
   await page.goto(`${server.url}/library`);
   await page.getByRole("link", { name: "The Harbor Clock" }).click();

@@ -14,7 +14,7 @@ import { IconLink } from "@/ui/icon-link";
 import { PageHeader } from "@/features/help/client/page-header";
 import { Paged } from "@/ui/paged";
 import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
-import { useKept } from "@/ui/use-kept";
+import { leaveFor, useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
 import {
@@ -34,8 +34,8 @@ import {
 } from "../shared/worlds";
 import { type Wonder, WONDER_LABEL, type WonderPage } from "../shared/wonders";
 import { Portrait, Unshaped, WonderArt } from "./art";
-import { useOpensDiscovery } from "./discovery-open";
 import { Settling } from "./settling";
+import { JOURNAL_ORDER } from "./specimen-page";
 
 interface Filters {
   q: string;
@@ -322,12 +322,19 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
   );
   return (
     <div className="journal-book" data-pages={sections.length}>
+      <Order ids={sections.flatMap(({ entries }) => entries.map(({ id }) => id))} />
       {ribbon}
       {sections.map((section) => (
         <Section key={section.title} {...section} view={view} />
       ))}
     </div>
   );
+}
+
+/** Left for the window of one discovery, which steps through them in this order. */
+function Order({ ids }: { ids: string[] }) {
+  useEffect(() => leaveFor(JOURNAL_ORDER, ids));
+  return null;
 }
 
 interface SectionProps {
@@ -474,7 +481,6 @@ export function SpecimenList({ specimens }: { specimens: Specimen[] }) {
 }
 
 function ResidentEntry({ specimen }: { specimen: Specimen }) {
-  const opens = useOpensDiscovery(specimen.id);
   return (
     <li className="card resident-entry">
       <span className="sky journal-frame">
@@ -482,9 +488,7 @@ function ResidentEntry({ specimen }: { specimen: Specimen }) {
       </span>
       <div className="journal-text">
         <p className="journal-name serif">
-          <Link href={`/journal/${specimen.id}`} onClick={opens}>
-            {shownName(specimen)}
-          </Link>
+          <Link href={`/journal/${specimen.id}`}>{shownName(specimen)}</Link>
         </p>
         {specimen.nickname && <p className="small quiet">{specimen.name}</p>}
         <p className="small quiet">

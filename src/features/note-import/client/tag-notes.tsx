@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { TagChips, withTags } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
-import { Button, CancelButton, Dialog, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import type { ImportNote } from "../shared/import";
 
 export interface TagChange {

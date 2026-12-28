@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, CancelButton, Field, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Field } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { LOCAL_IMAGE } from "../shared/document";
 import { loadImage } from "./files";
 import { isPictureType, PICTURE_TYPE_ERROR, pictureIn, PictureButtons } from "@/ui/picture";

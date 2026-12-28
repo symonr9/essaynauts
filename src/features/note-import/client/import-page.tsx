@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useIsCovered, usePageSearch } from "@/ui/page-address";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { type AnswerSettings, canAnswer, modelLabel, providerLabel } from "@/features/answers/shared/answers";
@@ -55,7 +55,7 @@ interface Added {
 }
 const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
 
-const HOME = "/notes/import";
+const HOME = "/import/notes";
 const SOURCES = `${HOME}?view=sources`;
 const reviewUrl = (id: string) => `${HOME}?review=${id}`;
 
@@ -68,7 +68,7 @@ export function NoteImportPage() {
   const saved = useResource<SavedSources>("/note-import/sources");
   const run = useRun(saved);
   // The address says what is open, so Back and a reload lead to the same place.
-  const search = useSearchParams().toString();
+  const search = usePageSearch().toString();
   /** Where this page is going. The router says so a moment later, and what is on the page must fit until then. */
   const [target, setTarget] = useState<string | null>(null);
   if (target === search) setTarget(null);
@@ -101,8 +101,19 @@ export function NoteImportPage() {
       window.removeEventListener("popstate", moved);
     };
   }, []);
+  /** With a window over this page the address is the window's. The change waits until it closes. */
+  const isCovered = useIsCovered();
+  const covered = useRef(isCovered);
+  const waiting = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    covered.current = isCovered;
+    if (isCovered) return;
+    waiting.current?.();
+    waiting.current = null;
+  }, [isCovered]);
   const go = (url: string, isReplaced = false) => {
     if (!isHere.current) return;
+    if (covered.current) return void (waiting.current = () => go(url, isReplaced));
     setTarget(url.split("?")[1] ?? "");
     window.history[isReplaced ? "replaceState" : "pushState"](null, "", url);
   };

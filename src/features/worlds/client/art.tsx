@@ -9,7 +9,7 @@ import { drawScene, nowhere } from "../shared/scene";
 import { drawSpecimen } from "../shared/specimens";
 import { drawWonder, type WonderRecipe } from "../shared/wonders";
 import { shownName, type Specimen, type World } from "../shared/worlds";
-import { useOpensDiscovery, useOpensWorld } from "./discovery-open";
+import { useOpensWorld } from "./world-open";
 
 interface PixelsProps {
   raster: Raster;
@@ -129,9 +129,8 @@ export function Scene({ home, residents, label, small }: SceneProps) {
 
 /** A small picture and name that lead to the Field Journal. */
 export function SpecimenLink({ specimen }: { specimen: Specimen }) {
-  const opens = useOpensDiscovery(specimen.id);
   return (
-    <Link className="art-link" href={`/journal/${specimen.id}`} onClick={opens}>
+    <Link className="art-link" href={`/journal/${specimen.id}`}>
       <span className="sky">
         <Portrait specimen={specimen} />
       </span>

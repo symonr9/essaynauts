@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { type KeyboardEvent as KeyPress, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api, apiBeacon, ApiError, messageOf } from "@/ui/api";
+import { onChanged } from "@/ui/changes";
 import { BackLink } from "@/ui/back-link";
 import { Button, DiscardButton, Message } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -111,7 +112,7 @@ export function EssayEditor({ id }: { id: string }) {
 }
 
 function OpenedEssay({ id, first }: { id: string; first: Unsaved | null }) {
-  const essay = useResource<Essay>(`/essays/${id}`);
+  const essay = useResource<Essay>(`/essays/${id}`, { still: true });
   const [version, setVersion] = useState(0);
   const [waiting, setWaiting] = useState(first);
   const reload = async () => {
@@ -465,6 +466,25 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     setReviewed({ doc: asDoc(initial), citations: citations.current });
     return () => clearTimeout(review.current);
   }, [initial]);
+  useEffect(
+    () =>
+      // A window over the essay may have changed a Quote it cites. Only that is read into the open text.
+      onChanged(() => {
+        void api<Essay>("GET", `/essays/${loaded.id}`).then(
+          (next) => {
+            const saved = new Map(next.citations.map((item) => [item.id, item.saved]));
+            citations.current = citations.current.map((item) => ({
+              ...item,
+              saved: saved.get(item.id) ?? item.saved,
+            }));
+            setReviewed((now) => now && { ...now, citations: citations.current });
+          },
+          // The next visit checks again.
+          () => {},
+        );
+      }),
+    [loaded.id],
+  );
 
   const show = (next: EssayDocument) => {
     open.current.document = next;

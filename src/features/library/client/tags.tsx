@@ -2,7 +2,8 @@
 
 import { useId, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, Confirm, Field, useEntered } from "@/ui/controls";
+import { Button, Confirm, Field } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { focusRow } from "@/ui/paged";
 import { useKept } from "@/ui/use-kept";
 import { useProblem } from "@/ui/use-problem";

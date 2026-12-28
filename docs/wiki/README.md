@@ -30,6 +30,10 @@ It finds first and writes second. [Library search](../decisions/0065-library-sea
 
 A dialog can refuse to close, but Chrome lets a page refuse only so often. After that, a second Escape can close the question and the form under it together, with no chance to refuse. The shared `Dialog` in `src/ui/controls.tsx` checks again once it has closed. If something is unsaved, it opens again as it was. Its form is removed only after a closing that was allowed. UI-10 in `tests/browser/forms.spec.ts` presses Escape six times in Chromium. [Decision 0058](../decisions/0058-focused-layout.md) says when a window asks.
 
+## How can a Note open over its list and still have an address?
+
+The router shows it as a second page beside the first. The folder `src/app/@window` holds a copy of each address that may open this way, named with `(.)` in front. A link inside the app uses that copy, so the list stays where it is under the window. A reload or a new tab has no page to show it over and uses the normal one. Three things were easy to miss. An address such as `/notes/import` also matches the pattern for a Note's ID, so the import moved to `/import/notes`. Next.js 16.5.3 reports an empty query for an address shown this way and then reloads, so `src/proxy.ts` sends the query itself. The page underneath must keep reading its own address, and `src/ui/page-address.tsx` holds it still while the window is open. UI-15 in `tests/browser/item-windows.spec.ts` checks all three. [Decision 0076](../decisions/0076-item-windows.md) lists what opens this way.
+
 ## Why is averaging better than the model's own advice here?
 
 The authors of bge-small suggest reading only its first output, with a prefix for queries. On our [22 paraphrased queries](../decisions/0065-library-search.md#evidence), averaging all outputs without a prefix found a right answer in the first five for 64% and the suggested way for 61%. Without the prefix, the first output alone reached 54%. The set is small and synthetic. Compare again before changing the model.

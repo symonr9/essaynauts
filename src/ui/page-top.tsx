@@ -11,14 +11,24 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { useWindow } from "./in-window";
 
-type SlotName = "head" | "tabs" | "tools" | "list";
+type SlotName = "head" | "tabs" | "tools" | "list" | "top" | "say" | "foot";
+/** Names the title of the open window, so the window takes its name from it. */
+export const WINDOW_TITLE = "window-title";
 type Slots = Partial<Record<SlotName, HTMLElement | null>>;
 interface SlotsValue {
   slots: Slots;
   setSlot: (name: SlotName, element: HTMLElement | null) => void;
 }
 const SlotsContext = createContext<SlotsValue | null>(null);
+
+/** A place that something rendered elsewhere can join. */
+export function PageSlot({ name, className = "page-top-slot" }: { name: SlotName; className?: string }) {
+  const setSlot = useContext(SlotsContext)?.setSlot;
+  const onSlot = useCallback((element: HTMLDivElement | null) => setSlot?.(name, element), [setSlot, name]);
+  return <div className={className} ref={onSlot} />;
+}
 
 /** Lets a page's tabs and toolbar join the sticky top of the page from wherever they are rendered. */
 export function PageSlots({ children }: { children: ReactNode }) {
@@ -43,11 +53,21 @@ interface PageTopProps {
  * Only one belongs on a page.
  */
 export function PageTop({ back, children }: PageTopProps) {
-  const setSlot = useContext(SlotsContext)?.setSlot;
-  // Stable, so React does not detach and attach the slots on every render.
-  const onHead = useCallback((element: HTMLDivElement | null) => setSlot?.("head", element), [setSlot]);
-  const onTabs = useCallback((element: HTMLDivElement | null) => setSlot?.("tabs", element), [setSlot]);
-  const onTools = useCallback((element: HTMLDivElement | null) => setSlot?.("tools", element), [setSlot]);
+  const isInWindow = useWindow() !== null;
+  const bar = (
+    <div className="page-top-bar">
+      {back}
+      <PageSlot name="head" />
+      {children}
+      <PageSlot name="tabs" />
+      <PageSlot name="tools" />
+    </div>
+  );
+  // A window has a top of its own.
+  return isInWindow ? <InWindowPart slot="top">{bar}</InWindowPart> : <StickyTop>{bar}</StickyTop>;
+}
+
+function StickyTop({ children }: { children: ReactNode }) {
   const top = useRef<HTMLDivElement>(null);
   // Scrolling to a focused item leaves room for the top, however tall its tabs, filters or search box make it.
   useEffect(() => {
@@ -67,26 +87,29 @@ export function PageTop({ back, children }: PageTopProps) {
   }, []);
   return (
     <div className="page-top" ref={top}>
-      <div className="page-top-bar">
-        {back}
-        <div className="page-top-slot" ref={onHead} />
-        {children}
-        <div className="page-top-slot" ref={onTabs} />
-        <div className="page-top-slot" ref={onTools} />
-      </div>
+      {children}
     </div>
   );
 }
 
 /** Where a list shows its count and its Select button: beside the search, or beside the heading above the list. */
 export function ListSlot() {
-  const setSlot = useContext(SlotsContext)?.setSlot;
-  const onSlot = useCallback((element: HTMLDivElement | null) => setSlot?.("list", element), [setSlot]);
-  return <div className="list-slot" ref={onSlot} />;
+  return <PageSlot name="list" className="list-slot" />;
 }
 
 /** Show these in the sticky top of the page. Without one, they stay where they are. */
 export function InPageTop({ slot = "tools", children }: { slot?: SlotName; children: ReactNode }) {
   const target = useContext(SlotsContext)?.slots[slot];
   return target ? createPortal(children, target) : children;
+}
+
+/**
+ * A part of an item that stands in a fixed place in its window: what an action did ("say") or its actions ("foot"). On a
+ * page of its own the part stays where it is written.
+ */
+export function InWindowPart({ slot, children }: { slot: "top" | "say" | "foot"; children: ReactNode }) {
+  const isInWindow = useWindow() !== null;
+  const target = useContext(SlotsContext)?.slots[slot];
+  if (!isInWindow) return children;
+  return target ? createPortal(children, target) : null;
 }

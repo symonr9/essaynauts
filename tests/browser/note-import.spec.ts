@@ -122,7 +122,7 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
 });
 
 test("NF-10 a formatted copy keeps its bullets and headings", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   const paste = (html: string, plain: string) =>
     box(page).evaluate(
       (element, [rich, text]) => {
@@ -191,7 +191,7 @@ test("NF-06 a lost reply is asked again, and nothing changes or doubles meanwhil
   server,
   page,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
   // The server saves the Notes, but its answer never arrives.
@@ -223,7 +223,7 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
   await expect(
     page.getByRole("region", { name: "Importing notes" }).getByText("Saved.", { exact: true }),
   ).toBeVisible();
-  await page.goto(`${server.url}/notes/import`);
+  await page.goto(`${server.url}/import/notes`);
   await expect(page.getByText(/Ollama.* reads your notes/)).toBeVisible();
 
   const scan = keyOf(NOTES.find(({ id }) => id === "scan-mistakes")!);
@@ -277,7 +277,7 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
 
 test("NF-08 the review fits a narrow window", async ({ server, page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(`# ${"Averylongwordwithoutspaces".repeat(3)}\n\n${PASTED}`);
   await sort(page);
   await expect(cards(page)).toHaveCount(3);
@@ -351,7 +351,7 @@ const chooseModel = async (page: Page, url: string) => {
   );
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   expect((await saved).ok()).toBe(true);
-  await page.goto(`${url}/notes/import`);
+  await page.goto(`${url}/import/notes`);
 };
 const sources = (page: Page) => page.getByRole("list", { name: "Your sources" }).locator("> li");
 
@@ -458,7 +458,7 @@ test("SRC-07 sources are corrected by hand without a model, at the width of a ph
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
   await sort(page);
   await expect(sources(page)).toHaveCount(3);
@@ -504,7 +504,7 @@ test("SRC-07 sources are corrected by hand without a model, at the width of a ph
 });
 
 test("SRC-01 notes from one work can stay whole", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
   await sort(page);
   await page.getByRole("button", { name: "They are all from one work" }).click();
@@ -517,7 +517,7 @@ test("SRC-08 a range is picked with Shift, and what was left out can all come ba
   server,
   page,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   const names = ["The Slow Tide", "Salt", "Lamps", "Oil"];
   await box(page).fill(names.map((name) => `${name} - A. Vale\n\n- The sea.\n- The sand.`).join("\n\n"));
   await sort(page);
@@ -558,7 +558,7 @@ test("SRC-05 leaving while a source is added leaves nothing behind, and an old e
   server,
   page,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
   await sort(page);
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
@@ -599,7 +599,7 @@ test("SRC-05 leaving while a source is added leaves nothing behind, and an old e
 });
 
 test("NF-11 finishing one new work says nothing about another", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill("One.\n\nTwo.");
   const works = ["The Slow Tide", "Salt"].map((title) => ({ title, author: "", medium: "book", book: null }));
   await page.route("**/api/note-import/sources/*/open", async (route) => {
@@ -625,7 +625,7 @@ test("SRC-06 a run waits when the account reached a limit, goes on, and then ask
   server,
   page,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await page.clock.install();
   await box(page).fill(MANY);
   await sort(page);
@@ -664,7 +664,7 @@ test("NF-12 a review waits under Review in progress, and some of its Notes are a
   server,
   page,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await expect(page.getByRole("heading", { name: "Review in progress" })).toHaveCount(0);
   await box(page).fill(PASTED);
   await sort(page);
@@ -696,7 +696,7 @@ test("NF-12 a review waits under Review in progress, and some of its Notes are a
   await expect(heading(page)).toHaveText("1 Note added");
   await page.getByRole("link", { name: "See your Notes" }).click();
   await expect(page.getByText("2 Notes", { exact: true })).toBeVisible();
-  await page.goto(`${server.url}/notes/import`);
+  await page.goto(`${server.url}/import/notes`);
   await expect(box(page)).toBeVisible();
   await expect(progress(page)).toHaveCount(0);
 });
@@ -706,7 +706,7 @@ test("NF-12 a save that fails says so and is made again, and another tab takes o
   page,
   context,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
   const path = /note-import\/sources\/[-\da-f]{36}$/;
@@ -733,7 +733,7 @@ test("NF-12 the text comes back when a review is dropped for it, and a review ca
   server,
   page,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
   await page.getByRole("button", { name: "Back to the text" }).click();
@@ -748,7 +748,7 @@ test("NF-12 the text comes back when a review is dropped for it, and a review ca
 });
 
 test("NF-13 filters show one kind of Note, and tags go on many at once", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill("# Tides\n## sea\n\nOne.\n\nTwo.\n\nThree.\n\nFour.");
   await sort(page);
   await expect(cards(page)).toHaveCount(4);
@@ -797,7 +797,7 @@ test("NF-13 filters show one kind of Note, and tags go on many at once", async (
 });
 
 test("NF-14 the page names the model and leads to its settings", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   const how = page.getByRole("group", { name: "How it is sorted" });
   await expect(how).toContainText("Model: None");
   await chooseModel(page, server.url);
@@ -812,7 +812,7 @@ test("NF-14 the page names the model and leads to its settings", async ({ server
 const SAVE = /note-import\/sources\/[-\da-f]{36}$/;
 
 test("NF-12 nothing changes while an add waits for its save", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
   let release = () => {};
@@ -833,7 +833,7 @@ test("NF-12 nothing changes while an add waits for its save", async ({ server, p
 });
 
 test("NF-12 after a lost answer, Back and Forward show what is really left", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
   await page.getByRole("button", { name: "Put in Note 1" }).click();
@@ -859,7 +859,7 @@ test("NF-12 an old change that could not be saved does not replace newer ones", 
   page,
   context,
 }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
   await page.route(SAVE, (route) => route.abort());
@@ -878,7 +878,7 @@ test("NF-12 an old change that could not be saved does not replace newer ones", 
 });
 
 test("NF-13 the keyboard keeps its place, and the bar says what a change did", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await box(page).fill("One.\n\nTwo.\n\nThree.");
   await sort(page);
   const show = (name: string) => page.getByRole("group", { name: "Show" }).getByRole("radio", { name });
@@ -898,7 +898,7 @@ test("NF-13 the keyboard keeps its place, and the bar says what a change did", a
 
 test("NF-14 a model that cannot be read is no dead end", async ({ server, page }) => {
   await page.route("**/api/answers", (route) => route.fulfill({ status: 500, json: {} }), { times: 1 });
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   await expect(problem(page)).toContainText("Something went wrong.");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Model: None")).toBeVisible();

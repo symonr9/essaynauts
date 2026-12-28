@@ -1,13 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { BackLink } from "@/ui/back-link";
-import { PageTop } from "@/ui/page-top";
+import { useWindow } from "@/ui/in-window";
+import { useReplace } from "@/ui/item-window";
+import type { IconName } from "@/ui/icon";
+import { InWindowPart, PageTop, WINDOW_TITLE } from "@/ui/page-top";
+import { keptAt } from "@/ui/use-kept";
+import { PageHeader } from "@/features/help/client/page-header";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { shownDay } from "@/features/library/shared/dates";
-import { Button, DiscardButton, Field, Message, useEntered } from "@/ui/controls";
+import { Button, DiscardButton, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
@@ -77,18 +83,59 @@ function originsOf({ roots = [] }: SpecimenRecipe): Record<string, string> {
   return { ...(essay && { "From the essay": essay }), ...(book && { "From its sources": book }) };
 }
 
-interface DetailsProps extends ObservationProps {
-  /** Smaller pictures, and no heading of its own, for a modal that already names it. */
-  compact?: boolean;
-}
-
 /** Everything about one discovery, with the reader's own observations below. */
-export function SpecimenDetails({ compact, ...props }: DetailsProps) {
+function SpecimenDetails(props: ObservationProps) {
+  const isInWindow = useWindow() !== null;
   return (
     <>
-      <Spread specimen={props.specimen} compact={compact} />
+      {isInWindow && <PageHeader title={shownName(props.specimen)} joined />}
+      {/* A window already names it, and has room for smaller pictures. */}
+      <Spread specimen={props.specimen} compact={isInWindow} />
       <Observation {...props} />
     </>
+  );
+}
+
+/** The discoveries as the Field Journal shows them now, for stepping from one to the next. */
+export const JOURNAL_ORDER = "journal:order";
+
+/** The step that led to the entry shown now. Its button keeps focus, so the reader can press it again. */
+let lastStep: string | null = null;
+
+/** The discoveries before and after this one, while its window is over the Field Journal. */
+function Neighbors({ id }: { id: string }) {
+  const around = useWindow();
+  const replace = useReplace();
+  const steps = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const step = lastStep;
+    lastStep = null;
+    if (step) rescueFocus(() => steps.current?.querySelector<HTMLElement>(`[aria-label="${step}"]`));
+  }, [id]);
+  if (around?.under !== "/journal") return null;
+  const order = keptAt<string[]>(JOURNAL_ORDER) ?? [];
+  const at = order.indexOf(id);
+  if (at < 0 || order.length < 2) return null;
+  const step = (label: string, icon: IconName, to: string | undefined) => (
+    <Button
+      kind="quiet"
+      icon={icon}
+      iconOnly={label}
+      aria-disabled={!to}
+      // Read with the button, so a screen reader hears which entry a step led to.
+      aria-describedby={WINDOW_TITLE}
+      onClick={() => {
+        if (!to) return;
+        lastStep = label;
+        replace(`/journal/${to}`);
+      }}
+    />
+  );
+  return (
+    <div ref={steps} className="item-steps" role="group" aria-label="Other discoveries">
+      {step("Previous discovery", "back", order[at - 1])}
+      {step("Next discovery", "next", order[at + 1])}
+    </div>
   );
 }
 
@@ -159,8 +206,8 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
         />
       )}
       {encounters.length > 0 && (
-        <section className="stack-tight" aria-labelledby="encounters-title">
-          <h2 id="encounters-title">Seen together</h2>
+        <section className="stack-tight" aria-labelledby={`${specimen.id}-encounters`}>
+          <h2 id={`${specimen.id}-encounters`}>Seen together</h2>
           <ul className="stack-tight">
             {encounters.map(({ text, partner }) => (
               <li key={`${partner.id}:${text}`} className="row">
@@ -202,6 +249,9 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
   useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
   const [done, setDone] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
+  const saveButton = useRef<HTMLDivElement>(null);
+  const isInWindow = useWindow() !== null;
   const set = (change: Partial<typeof draft.value>) => {
     setDone(false);
     draft.set(change);
@@ -225,12 +275,13 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
   const reload = async () => {
     await onReload();
     setError(null);
-    rescueFocus(() => form.current?.querySelector<HTMLElement>("[type=submit]"));
+    rescueFocus(() => saveButton.current?.querySelector<HTMLElement>("[type=submit]"));
   };
   return (
     <form
       ref={form}
-      className="panel stack"
+      id={formId}
+      className={isInWindow ? "stack" : "panel stack"}
       aria-label="Your observations"
       onSubmit={(event) => {
         event.preventDefault();
@@ -267,36 +318,48 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
           Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
         </Message>
       )}
-      {error && (
-        <Message tone="bad">
-          <p>{error.text} What you typed is still here.</p>
-          {error.stale && (
-            <div>
-              <Button onClick={() => void reload()}>Load the newer version</Button>
-            </div>
-          )}
-        </Message>
-      )}
-      <div className="row">
-        <Button type="submit" kind="primary" busy={busy}>
-          Save
-        </Button>
-        <DiscardButton
-          dirty={draft.dirty}
-          label="Discard changes"
-          busy={busy}
-          onDiscard={() => {
-            draft.clear();
-            setError(null);
-            rescueFocus(() => form.current?.querySelector<HTMLElement>("[type=submit]"));
-          }}
-        >
-          What you saved before stays as it is.
-        </DiscardButton>
-        <span role="status" className="small">
-          {draft.dirty ? "Not saved yet" : done ? "Saved" : ""}
-        </span>
-      </div>
+      <InWindowPart slot="say">
+        {error && (
+          <Message tone="bad">
+            <p>{error.text} What you typed is still here.</p>
+            {error.stale && (
+              <div>
+                <Button onClick={() => void reload()}>Load the newer version</Button>
+              </div>
+            )}
+          </Message>
+        )}
+      </InWindowPart>
+      <InWindowPart slot="foot">
+        <div ref={saveButton} className="row">
+          <Button
+            type="submit"
+            form={formId}
+            kind="primary"
+            busy={busy}
+            aria-label={isInWindow ? "Save observations" : undefined}
+            data-tip={isInWindow ? "Save observations" : undefined}
+          >
+            Save
+          </Button>
+          <DiscardButton
+            dirty={draft.dirty}
+            label="Discard changes"
+            busy={busy}
+            onDiscard={() => {
+              draft.clear();
+              setError(null);
+              rescueFocus(() => saveButton.current?.querySelector<HTMLElement>("[type=submit]"));
+            }}
+          >
+            What you saved before stays as it is.
+          </DiscardButton>
+          <span role="status" className="small">
+            {draft.dirty ? "Not saved yet" : done ? "Saved" : ""}
+          </span>
+          <Neighbors id={specimen.id} />
+        </div>
+      </InWindowPart>
     </form>
   );
 }

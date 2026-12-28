@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, CancelButton, Dialog, Field, Message, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Slider } from "@/ui/slider";
 import { CLIMATES, MOTIF_KEYS, type MotifKey, motifOf, TERRAINS } from "../shared/motifs";
 import {

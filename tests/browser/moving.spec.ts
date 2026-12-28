@@ -21,7 +21,10 @@ test("UI-07 Back names and opens the page the reader came from, step by step", a
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
   await page.getByRole("link", { name: /^Open Quote/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
-  await page.getByRole("link", { name: /^Back to/ }).click();
+  // A Quote opens in a window over the book, so closing it leads back.
+  await page.getByRole("dialog", { name: "Quote" }).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(`${server.url}/library/${book.id}`);
   await expect(page.getByRole("heading", { name: "The Orchard Gate", level: 1 })).toBeVisible();
   await back(page, "Library").click();
   await expect(page).toHaveURL(`${server.url}/library`);
@@ -41,7 +44,9 @@ test("UI-07 a long list is where the reader left it", async ({ page, server }) =
   const place = await page.evaluate(() => scrollY);
   expect(place).toBeGreaterThan(200);
   await link.click();
-  await back(page, "Notes").click();
+  await page.getByRole("dialog", { name: "Thought" }).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(place);
   await expect(link).toBeInViewport();
 });
 

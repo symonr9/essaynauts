@@ -6,7 +6,8 @@ import { TagChips, withTags } from "@/features/library/client/tags";
 import { tagKey } from "@/features/library/shared/library";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { messageOf } from "@/ui/api";
-import { Button, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
+import { Button, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { type MenuItem } from "@/ui/menu";
 import { rescueFocus } from "@/ui/rescue-focus";
 import {

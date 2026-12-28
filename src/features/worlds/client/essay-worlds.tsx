@@ -7,7 +7,6 @@ import { afterPress } from "@/ui/press";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
-import { useOpensDiscovery } from "./discovery-open";
 import { settleAll } from "./settling";
 
 /**
@@ -87,14 +86,12 @@ export function BookWorldArt({ bookId, version, expected }: BookWorldArtProps) {
 
 /** A small picture of a resident that opens its entry. */
 function ResidentLink({ specimen }: { specimen: Specimen }) {
-  const opens = useOpensDiscovery(specimen.id);
   return (
     <Link
       className="art-link"
       href={`/journal/${specimen.id}`}
       aria-label={shownName(specimen)}
       title={shownName(specimen)}
-      onClick={opens}
     >
       <Portrait specimen={specimen} />
     </Link>

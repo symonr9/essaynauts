@@ -47,7 +47,9 @@ export const overtakenText = (id: string): Unsaved[] => overtaken.get(id) ?? [];
 
 export function keepOvertaken(id: string, text: Unsaved): void {
   const kept = overtakenText(id);
-  if (!kept.includes(text)) overtaken.set(id, [...kept, text]);
+  // Two checks can find the newer version at once, and each hands over the same text.
+  const same = JSON.stringify(text);
+  if (!kept.some((item) => JSON.stringify(item) === same)) overtaken.set(id, [...kept, text]);
   watchTab();
 }
 

@@ -8,23 +8,14 @@ import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteList } from "@/features/notes/client/note-list";
 import { BookWorldView } from "@/features/worlds/client/book-world";
 import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
-import { DiscoveryModals } from "@/features/worlds/client/discovery-modal";
+import { WorldModals } from "@/features/worlds/client/world-modal";
 import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
 import { ListSlot, PageTop } from "@/ui/page-top";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
-import {
-  Button,
-  CancelButton,
-  Dialog,
-  DiscardButton,
-  Field,
-  Message,
-  Notice,
-  Tabs,
-  useEntered,
-} from "@/ui/controls";
+import { Button, CancelButton, Dialog, DiscardButton, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Icon } from "@/ui/icon";
 import { IconLink } from "@/ui/icon-link";
 import { ActionMenu } from "@/ui/menu";
@@ -107,7 +98,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
     }
   };
   return (
-    <DiscoveryModals>
+    <WorldModals>
       <PageTop back={<BackLink home="/library" />} />
       <header className="panel stack book-header">
         <div className="row row-between">
@@ -238,7 +229,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           </>
         )}
       </Tabs>
-    </DiscoveryModals>
+    </WorldModals>
   );
 }
 

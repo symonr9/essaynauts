@@ -652,7 +652,7 @@ test("Keeps the book when its chosen cover cannot be added", async ({ server, pa
 });
 
 test("NF-09: a book found while importing notes is added and gets every Note", async ({ server, page }) => {
-  await openReady(server, page, "/notes/import");
+  await openReady(server, page, "/import/notes");
   const source = page.getByRole("group", { name: "Book (optional)" });
   const box = page.getByLabel("Your notes");
   await box.fill("> Light is a question.\n\nI like this.");
@@ -669,7 +669,7 @@ test("NF-09: a book found while importing notes is added and gets every Note", a
 
   // The reader stays here with the new book chosen and the text in place.
   await expect(dialog).toBeHidden();
-  await expect(page).toHaveURL(/\/notes\/import$/);
+  await expect(page).toHaveURL(/\/import\/notes$/);
   await expect(source.getByRole("button", { name: "Add a new book" })).toBeFocused();
   await expect(source.getByRole("status")).toContainText("the left hand of darkness · Harold Bloom");
   await expect(box).toHaveValue(/Light is a question/);

@@ -5,7 +5,8 @@ import { HelpButton } from "./help-button";
 import type { HelpTopicId } from "../shared/topics";
 import { BackLink } from "@/ui/back-link";
 import { Icon, type IconName } from "@/ui/icon";
-import { InPageTop, PageTop } from "@/ui/page-top";
+import { useWindow } from "@/ui/in-window";
+import { InPageTop, PageTop, WINDOW_TITLE } from "@/ui/page-top";
 
 interface PageHeaderProps {
   title: ReactNode;
@@ -28,11 +29,17 @@ interface PageHeaderProps {
 /** The title row every page starts with. It stays at the top of the window while the page scrolls. */
 export function PageHeader(props: PageHeaderProps) {
   const { title, icon, help, actions, lead, headingRef, back, tools, joined } = props;
+  const around = useWindow();
   const content = (
     <>
       <header className="page-header">
         <div className="page-title-row">
-          <h1 className="page-title" ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
+          <h1
+            id={around ? WINDOW_TITLE : undefined}
+            className="page-title"
+            ref={headingRef}
+            tabIndex={headingRef ? -1 : undefined}
+          >
             {icon && <Icon name={icon} />}
             <span>{title}</span>
           </h1>

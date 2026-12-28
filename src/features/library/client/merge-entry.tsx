@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { api, ApiError, messageOf } from "@/ui/api";
-import { Button, Dialog, Message, useEntered } from "@/ui/controls";
+import { Button, Dialog, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Loaded } from "@/ui/loaded";
 import { draftsUnder } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";

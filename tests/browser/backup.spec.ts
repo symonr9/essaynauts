@@ -114,7 +114,9 @@ test("BACKUP-02: a stored address that is not a web address is shown and never l
   await openReady(server, page, "/notes/new?kind=link");
   await page.getByRole("textbox", { name: /address/i }).fill("https://example.com/gate");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  const link = page.getByRole("link", { name: "https://example.com/gate" });
+  const link = page
+    .getByRole("dialog", { name: "Link" })
+    .getByRole("link", { name: "https://example.com/gate" });
   await expect(link).toBeVisible();
   // Forms refuse such an address, so only a changed library can hold one.
   await page.route(/\/api\/notes\/[^/?]+$/, async (route) => {

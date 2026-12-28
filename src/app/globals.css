@@ -671,6 +671,126 @@
     }
   }
 
+  /* One item over the page it came from. Its top and its actions stay, and only the middle scrolls. */
+  .item-window {
+    --content-inline: var(--gap-5);
+    inline-size: min(48rem, calc(100vw - 2rem));
+    padding: 0;
+    overflow: hidden;
+    &[open] {
+      display: flex;
+      flex-direction: column;
+    }
+    /* A phone gives it the whole screen. */
+    @media (max-width: 40rem) {
+      --content-inline: var(--gap-4);
+      inline-size: 100%;
+      max-inline-size: none;
+      block-size: 100dvh;
+      max-block-size: none;
+      border: 0;
+      border-radius: 0;
+    }
+  }
+  .window-head {
+    display: flex;
+    align-items: start;
+    justify-content: end;
+    gap: var(--gap-2);
+    padding: var(--gap-4) var(--content-inline) var(--gap-3);
+    border-block-end: 1px solid var(--line);
+    & > .page-top-slot {
+      flex: 1;
+      min-inline-size: 0;
+    }
+    & .page-top-bar {
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    & .page-title {
+      font-size: var(--text-title);
+      overflow-wrap: anywhere;
+    }
+  }
+  .window-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--gap-5);
+    /* It keeps some height while an item loads. */
+    min-block-size: min(12rem, 40dvh);
+    padding: var(--gap-4) var(--content-inline) var(--gap-5);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    outline: none;
+  }
+  /* It is always there, so that a screen reader hears what appears in it. */
+  .window-say:has(.message) {
+    display: grid;
+    gap: var(--gap-2);
+    padding: var(--gap-2) var(--content-inline);
+  }
+  .window-foot {
+    @media (max-width: 48rem) {
+      & > .row {
+        gap: var(--gap-2);
+      }
+      & > .row > .button {
+        padding-inline: var(--gap-2);
+      }
+    }
+    padding: var(--gap-2) var(--content-inline);
+    border-block-start: 1px solid var(--line);
+    background: var(--surface);
+    &:empty {
+      display: none;
+    }
+  }
+  .item-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    /* Removing an item stands apart from the actions that add to it. */
+    & > [data-last] {
+      margin-inline-start: auto;
+    }
+    /* A narrow window shows actions as icons, at one distance from each other. Large text wraps them. */
+    @media (max-width: 48rem) {
+      margin-inline: calc(var(--gap-2) * -1);
+      & > .add-row {
+        display: contents;
+      }
+      & .button:is([data-icon-only], :has(> span)) {
+        flex: 1 1 2rem;
+        max-inline-size: 3rem;
+        min-inline-size: 2rem;
+        padding-inline: 0;
+      }
+      & .button > span {
+        display: none;
+      }
+    }
+  }
+  /* On a short screen or at high zoom the whole window scrolls, so nothing in it is out of reach. */
+  @media (max-height: 30rem) {
+    .item-window {
+      overflow: auto;
+      &[open] {
+        display: block;
+      }
+    }
+    .window-body {
+      overflow: visible;
+    }
+  }
+  /* The way to the item before and after stands apart from what is done to this one. */
+  .item-steps {
+    display: flex;
+    margin-inline-start: auto;
+  }
+
   .content {
     /* The sticky top of a page reaches the edges of this padding. */
     --content-inline: var(--gap-6);

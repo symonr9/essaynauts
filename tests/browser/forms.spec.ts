@@ -265,7 +265,7 @@ test("UI-10: renaming a subject asks, and a reflection stays while its save runs
   await page.getByLabel("New subject").fill("Trust");
   await page.getByRole("button", { name: "Add subject" }).click();
   const rename = page.getByRole("form", { name: "Rename subject" });
-  const cancel = rename.getByRole("button", { name: "Cancel" });
+  const cancel = page.getByRole("dialog", { name: "Trust" }).getByRole("button", { name: "Cancel" });
   await page.getByRole("button", { name: "Rename", exact: true }).click();
   await cancel.click();
   await expect(rename).toBeHidden();

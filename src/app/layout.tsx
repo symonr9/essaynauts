@@ -35,7 +35,13 @@ function Gate({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+interface LayoutProps {
+  children: ReactNode;
+  /** The @window folder: one item shown over the page the reader came from. */
+  window: ReactNode;
+}
+
+export default async function RootLayout({ children, window: item }: LayoutProps) {
   const startup = getStartup();
   const session = (await cookies()).get(startup.sessions.cookie)?.value;
   const allowed = startup.sessions.isActive(session);
@@ -84,7 +90,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </Gate>
         ) : (
           <SettingsProvider initial={settings}>
-            <Shell profileLabel={startup.profile.label}>{children}</Shell>
+            <Shell profileLabel={startup.profile.label} item={item}>
+              {children}
+            </Shell>
           </SettingsProvider>
         )}
       </body>

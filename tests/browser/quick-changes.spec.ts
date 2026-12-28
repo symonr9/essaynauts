@@ -207,7 +207,10 @@ test("LIB-33 one Quote after another keeps the book and the chapter", async ({ p
   await words.fill("The second words.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/);
-  await expect(page.getByText(/The Orchard Gate.*Four/)).toBeVisible();
+  const quote = page.getByRole("dialog", { name: "Quote" });
+  await expect(quote.getByText(/The Orchard Gate.*Four/)).toBeVisible();
+  await quote.getByRole("button", { name: "Close" }).click();
+  await expect(quote).toHaveCount(0);
   // A Thought written later takes nothing from that Quote, however the reader gets to it.
   const nav = page.getByRole("navigation", { name: "Main" });
   const open = async () => {
@@ -220,9 +223,13 @@ test("LIB-33 one Quote after another keeps the book and the chapter", async ({ p
   await page.getByLabel("Chapter").fill("Nine");
   await page.getByRole("button", { name: "Save and add another" }).click();
   await expect(words).toHaveValue("");
+  await page.getByRole("dialog", { name: "New Note" }).getByRole("button", { name: "Close" }).click();
   await open();
   const thought = page.getByLabel("Your thought (required)");
   await thought.fill("Only a thought");
+  // Back leaves without a question, because the words wait in this tab.
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await open();
   await expect(thought).toHaveValue("Only a thought");
   // A new Quote later starts empty.

@@ -96,7 +96,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
                 onSelect: () => router.push("/essays?tab=prompt"),
                 divided: true,
               },
-              { label: "Import notes", icon: "paste", onSelect: () => router.push("/notes/import") },
+              { label: "Import notes", icon: "paste", onSelect: () => router.push("/import/notes") },
             ]}
           />
         }
@@ -145,7 +145,7 @@ function Summary({ summary, reload, onAddBook }: SummaryProps) {
             ) : (
               <span>
                 <Link href="/notes/new">Save your first Note</Link> or{" "}
-                <Link href="/notes/import">import some</Link>
+                <Link href="/import/notes">import some</Link>
               </span>
             )}
           </li>

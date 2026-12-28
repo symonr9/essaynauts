@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { ReadingDate } from "@/features/library/client/reading-date";
 import { type Book, type BookPage, describeEdition } from "@/features/library/shared/library";
@@ -9,7 +9,10 @@ import { wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, CardChoice, DiscardButton, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Icon } from "@/ui/icon";
+import { useWindow } from "@/ui/in-window";
+import { InWindowPart } from "@/ui/page-top";
 import { isMac } from "@/ui/keys";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { type Draft, useDraft } from "@/ui/use-draft";
@@ -122,12 +125,20 @@ export function NoteForm({
   onReload,
 }: NoteFormProps) {
   const create = useCreate(draftKey);
+  const around = useWindow();
   const draft = useDraft<NoteValues>(draftKey, initial);
   const { value } = draft;
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
+  useEntered({ dirty: draft.dirty, discard: draft.clear, busy });
+  // A window for a new Note is opened to write in.
+  const isToWrite = around !== null && !note;
+  useEffect(() => {
+    if (isToWrite) rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
+  }, [isToWrite]);
   const dateHint = useId();
   const [picking, setPicking] = useState<"source" | "books" | null>(null);
   // Nothing typed during a save can be lost, because the form takes no changes until it ends.
@@ -166,7 +177,8 @@ export function NoteForm({
     <>
       <form
         ref={form}
-        className="panel stack"
+        id={formId}
+        className={around ? "stack" : "panel stack"}
         aria-label={note ? "Edit Note" : "New Note"}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing)
@@ -309,51 +321,56 @@ export function NoteForm({
             onChange={(tags, tag = value.tag) => set({ tags, tag })}
           />
         )}
-        {error && (
-          <Message tone="bad">
-            <p>{error} What you typed is still here.</p>
-            {stale && onReload && (
-              <div>
-                <Button onClick={() => void onReload().then(() => setError(null))}>
-                  Load the newer version
-                </Button>
-              </div>
-            )}
-          </Message>
-        )}
-        <div className="row">
-          <Button
-            type="submit"
-            kind="primary"
-            busy={busy}
-            data-tip={isMac() ? "⌘ Enter" : "Ctrl+Enter"}
-            aria-keyshortcuts="Control+Enter Meta+Enter"
-          >
-            Save
-          </Button>
-          {onAnother && (
-            <Button type="submit" value="another" busy={busy}>
-              Save and add another
-            </Button>
+        <InWindowPart slot="say">
+          {error && (
+            <Message tone="bad">
+              <p>{error} What you typed is still here.</p>
+              {stale && onReload && (
+                <div>
+                  <Button onClick={() => void onReload().then(() => setError(null))}>
+                    Load the newer version
+                  </Button>
+                </div>
+              )}
+            </Message>
           )}
-          <DiscardButton
-            dirty={draft.dirty}
-            label={onCancel ? "Cancel" : "Clear"}
-            idle={onCancel && "Cancel"}
-            busy={busy}
-            onDiscard={() => {
-              draft.clear();
-              onCancel?.();
-              rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
-            }}
-          >
-            {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be
-            undone.
-          </DiscardButton>
-          <span className="small quiet" role="status">
-            {draft.dirty ? "Not saved yet" : ""}
-          </span>
-        </div>
+        </InWindowPart>
+        <InWindowPart slot="foot">
+          <div className="row">
+            <Button
+              type="submit"
+              form={formId}
+              kind="primary"
+              busy={busy}
+              data-tip={isMac() ? "⌘ Enter" : "Ctrl+Enter"}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+            >
+              Save
+            </Button>
+            {onAnother && (
+              <Button type="submit" form={formId} value="another" busy={busy}>
+                Save and add another
+              </Button>
+            )}
+            <DiscardButton
+              dirty={draft.dirty}
+              label={onCancel ? "Cancel" : "Clear"}
+              idle={onCancel && "Cancel"}
+              busy={busy}
+              onDiscard={() => {
+                draft.clear();
+                onCancel?.();
+                rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
+              }}
+            >
+              {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be
+              undone.
+            </DiscardButton>
+            <span className="small quiet" role="status">
+              {draft.dirty ? "Not saved yet" : ""}
+            </span>
+          </div>
+        </InWindowPart>
       </form>
       <BookPicker
         title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, CancelButton, Confirm, Dialog, Field, Message, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Confirm, Dialog, Field, Message } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { useCreate } from "@/ui/use-create";
 import { useResource } from "@/ui/use-resource";
 import { MAX_SECTIONS, type Outline, type Section, STARTERS } from "../shared/outlines";

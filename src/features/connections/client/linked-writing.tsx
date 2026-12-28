@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
 import { focusRow, Paged } from "@/ui/paged";
-import { rescueFocus } from "@/ui/rescue-focus";
+import { inFront, rescueFocus } from "@/ui/rescue-focus";
+import { useWindow } from "@/ui/in-window";
 import { useProblem } from "@/ui/use-problem";
 import type { Resource } from "@/ui/use-resource";
 import { LINKABLE, type Linkable, type LinkedItem, type LinkedPage } from "../shared/connections";
@@ -17,8 +18,8 @@ interface LinkedWritingProps {
   kind: Linkable;
   id: string;
   readOnly?: boolean;
-  /** Begin with the question of what to link. */
-  isPicking?: boolean;
+  /** Lets the page open the question of what to link from its own button. */
+  asking?: [boolean, (isAsking: boolean) => void];
   /** Something was linked or unlinked. */
   onChange?: () => void;
   /** Shows a failure that arrives after this list has closed. */
@@ -26,21 +27,17 @@ interface LinkedWritingProps {
 }
 
 /** What this record is linked to. The same link shows on the other record too. */
-export function LinkedWriting({
-  kind,
-  id,
-  readOnly,
-  isPicking = false,
-  onChange,
-  onLate,
-}: LinkedWritingProps) {
-  const [picking, setPicking] = useState(isPicking);
+export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: LinkedWritingProps) {
+  const own = useState(false);
+  const [picking, setPicking] = asking ?? own;
+  // The foot of a window holds that button.
+  const isInFoot = useWindow() !== null && asking !== undefined;
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useProblem(onLate);
   const list = useRef<HTMLUListElement>(null);
   const area = useRef<HTMLDivElement>(null);
   // The button that asked for this section is gone, so focus waits here while the list loads.
-  const wasAsked = useRef(isPicking);
+  const wasAsked = useRef(picking);
   useEffect(() => {
     if (wasAsked.current) area.current?.focus();
   }, []);
@@ -93,7 +90,7 @@ export function LinkedWriting({
                 </li>
               ))}
             </ul>
-            {!readOnly && (
+            {!readOnly && !isInFoot && (
               <div>
                 <Button icon="link" data-link-writing="" onClick={() => setPicking(true)}>
                   Link writing
@@ -107,7 +104,9 @@ export function LinkedWriting({
               self={{ kind, id }}
               onClose={() => {
                 setPicking(false);
-                rescueFocus(() => area.current?.querySelector("[data-link-writing]"));
+                rescueFocus(() =>
+                  (isInFoot ? inFront() : area.current)?.querySelector("[data-link-writing]"),
+                );
               }}
               onPick={(picked) => void add(first, picked)}
             />

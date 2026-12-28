@@ -142,8 +142,9 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await expect(entries).toHaveCount(2);
   const species = await entries.first().getByRole("link").textContent();
   await entries.first().getByRole("link").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(species!);
-  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255], scale: 8 });
+  const shown = page.getByRole("dialog");
+  await expect(shown.getByRole("heading", { level: 1 })).toHaveText(species!);
+  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255] });
   for (const trait of ["Size", "Habitat", "Growth habit", "Light", "Moisture"]) {
     await expect(page.locator("dt", { hasText: new RegExp(`^${trait}$`) })).toBeVisible();
   }
@@ -151,21 +152,24 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await server.fault("abort");
   await page.getByLabel("Nickname").fill("Pip");
   await page.getByLabel("What you noticed").fill("It leans toward the window.");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("form").getByRole("alert")).toContainText("What you typed is still here.");
+  await page.getByRole("button", { name: "Save observations" }).click();
+  await expect(shown.getByRole("alert")).toContainText("What you typed is still here.");
   await server.fault("clear");
-  await page.getByRole("link", { name: "Library", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+  await shown.getByRole("link", { name: "The Slow Harbor" }).first().click();
+  await expect(shown).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "The Slow Harbor" })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel("Nickname")).toHaveValue("Pip");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save observations" }).click();
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pip");
+  await expect(shown.getByRole("heading", { level: 1 })).toHaveText("Pip");
 
   const path = new URL(page.url()).pathname;
   await server.stop();
   await server.start();
+  // On a page of its own the entry has room for the large picture.
   await openReady(server, page, path);
+  expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255], scale: 8 });
   await expect(page.getByLabel("What you noticed")).toHaveValue("It leans toward the window.");
   await page.goto(`${server.url}/journal`);
   await page.getByLabel("Search by name, title or observation").fill("toward the window");

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog, useEntered } from "@/ui/controls";
+import { Button, Dialog } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";

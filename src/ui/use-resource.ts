@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "./api";
+import { onChanged } from "./changes";
 import { afterPress } from "./press";
 
 export interface Resource<T> {
@@ -26,8 +27,9 @@ function keepList(path: string, data: unknown) {
  * arrives during a press shows once the press ends.
  * A list that is kept shows its last answer while it is read again. Forms never use this, because they start from what
  * they are given.
+ * After a window changed something, the page under it reads again. Say still for what the reader is writing in.
  */
-export function useResource<T>(path: string | null, { keep = false } = {}): Resource<T> {
+export function useResource<T>(path: string | null, { keep = false, still = false } = {}): Resource<T> {
   const [state, setState] = useState<{
     path: string | null;
     data?: T;
@@ -64,6 +66,7 @@ export function useResource<T>(path: string | null, { keep = false } = {}): Reso
     void load();
     return () => request.current?.abort();
   }, [load]);
+  useEffect(() => (still ? undefined : onChanged(() => void load())), [load, still]);
   const set = useCallback(
     (data: T) => {
       // An answer that is under way is older than this.

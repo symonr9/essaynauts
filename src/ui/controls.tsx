@@ -6,13 +6,14 @@ import {
   type MouseEvent,
   type ReactNode,
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { type Entered, Surrounding } from "./entered";
 import { Icon, type IconName } from "./icon";
 import { InPageTop } from "./page-top";
 
@@ -238,34 +239,17 @@ export function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-/** What a form tells the dialog around it. */
-interface Entered {
-  /**
-   * Something here would be lost. A function is asked when the reader closes the dialog. Without this, the dialog
-   * notices by itself what is typed or chosen in a field.
-   */
-  dirty?: boolean | (() => boolean);
-  /** Forget it, for a form that would bring it back later. */
-  discard?: () => void;
-  /** Work is under way, so the dialog stays. */
-  busy?: boolean;
-}
-const Surrounding = createContext<((entered: Entered | null) => void) | null>(null);
 const Leave = createContext<() => void>(() => {});
 
-/**
- * Say what the reader entered in the dialog around this form, so that it asks before it closes. Without this, a dialog
- * asks once anything in it was typed or chosen in a field. Use it for a draft, for what a button changes, for what is
- * saved at once and while a save runs.
- */
-export function useEntered(entered: Entered): void {
-  const report = useContext(Surrounding);
-  useEffect(() => report?.(entered));
-  useEffect(() => () => report?.(null), [report]);
-}
+/** Close the dialog around this. It asks first when the reader entered something. */
+export const useLeave = () => useContext(Leave);
 
 interface DialogProps {
   title: string;
+  /** What is in it names it, as an item in its window does. */
+  titleId?: string;
+  /** One item with a top and a foot of its own, which stay while its middle scrolls. */
+  isItem?: boolean;
   open: boolean;
   onClose: () => void;
   wide?: boolean;
@@ -278,19 +262,27 @@ interface DialogProps {
  * Native modal dialog. The browser contains focus and returns it on closing. Escape, the X and a press outside close
  * it, and ask first when the reader entered something. A form in it uses CancelButton, which does the same.
  */
-export function Dialog({ title, open, onClose, wide, busy, children }: DialogProps) {
+export function Dialog({ title, titleId, isItem = false, open, onClose, wide, busy, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
-  const id = useId();
+  const ownId = useId();
+  const id = titleId ?? ownId;
   /** Null until the first question, so that a question holds no question of its own. */
   const [asking, setAsking] = useState<boolean | null>(null);
   const isLeaving = useRef(false);
   const isTouched = useRef(false);
-  const entered = useRef<Entered | null>(null);
+  const entered = useRef(new Map<string, Entered>());
   const opener = useRef<HTMLElement | null>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
   /** This closing was allowed, or the page asked for it. */
   const mayClose = useRef(false);
-  const report = useCallback((next: Entered | null) => void (entered.current = next), []);
+  const surrounding = useMemo(
+    () => ({
+      isItem,
+      report: (form: string, next: Entered | null) =>
+        void (next ? entered.current.set(form, next) : entered.current.delete(form)),
+    }),
+    [isItem],
+  );
   const close = () => {
     mayClose.current = true;
     ref.current?.close();
@@ -317,13 +309,15 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
     // The question has closed by now. While it was open, the browser could not return focus to the page.
     if (asking || !isLeaving.current) return;
     isLeaving.current = false;
-    entered.current?.discard?.();
+    for (const { discard } of entered.current.values()) discard?.();
     close();
   }, [asking]);
   const holds = (): "work" | "words" | null => {
-    if (busy || entered.current?.busy) return "work";
-    const dirty = entered.current?.dirty ?? isTouched.current;
-    return (typeof dirty === "function" ? dirty() : dirty) ? "words" : null;
+    const forms = [...entered.current.values()];
+    if (busy || forms.some((form) => form.busy)) return "work";
+    const told = forms.map(({ dirty }) => dirty).filter((dirty) => dirty !== undefined);
+    if (!told.length) return isTouched.current && !isItem ? "words" : null;
+    return told.some((dirty) => (typeof dirty === "function" ? dirty() : dirty)) ? "words" : null;
   };
   /** Whether the dialog may close now. If the reader entered something, ask. */
   const isFree = () => {
@@ -348,9 +342,11 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
       closedby="any"
       onPointerDown={(event) => (pressedOutside.current = isOutside(event))}
       onClick={(event) => pressedOutside.current && isOutside(event) && leave()}
-      className="dialog"
+      className={isItem ? "dialog item-window" : "dialog"}
       data-wide={wide ? "" : undefined}
       aria-labelledby={id}
+      // Until what is in it has loaded, it has no title to take its name from.
+      aria-label={titleId ? title : undefined}
       onInput={(event) => {
         // Words to search for are nothing to lose. A dialog inside this one looks after itself.
         const field = event.target as HTMLInputElement;
@@ -382,15 +378,19 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
       }}
     >
       {open && (
-        <Surrounding value={report}>
-          <div className="stack">
-            <div className="row row-between">
-              <h2 id={id}>{title}</h2>
-              {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
-              <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />
-            </div>
+        <Surrounding value={surrounding}>
+          {isItem ? (
             <Leave value={leave}>{children}</Leave>
-          </div>
+          ) : (
+            <div className="stack">
+              <div className="row row-between">
+                <h2 id={id}>{title}</h2>
+                {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
+                <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />
+              </div>
+              <Leave value={leave}>{children}</Leave>
+            </div>
+          )}
         </Surrounding>
       )}
       {asking !== null && (
@@ -412,7 +412,7 @@ export function Dialog({ title, open, onClose, wide, busy, children }: DialogPro
 
 /** Cancel for a form in a dialog. Like Escape, it asks first when the reader entered something. */
 export function CancelButton({ busy, label = "Cancel" }: { busy?: boolean; label?: string }) {
-  const leave = useContext(Leave);
+  const leave = useLeave();
   return (
     <Button busy={busy} onClick={leave}>
       {label}

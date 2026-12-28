@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, CancelButton, Dialog, Field, useEntered } from "@/ui/controls";
+import { Button, CancelButton, Dialog, Field } from "@/ui/controls";
+import { useEntered } from "@/ui/entered";
 import { Loaded } from "@/ui/loaded";
 import { useResource } from "@/ui/use-resource";
 import { cleanTag, MAX_TAG, type Tagged } from "../shared/library";

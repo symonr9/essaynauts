@@ -73,12 +73,12 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("link", { name: "Save a Quote" }).first().click();
     await page.getByLabel("Exact words (required)").fill(QUOTE);
     await page.getByLabel("Page", { exact: true }).fill("17");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText(/p\. 17/)).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Quote" }).getByText(/p\. 17/)).toBeVisible();
     await openBook();
     await page.getByRole("link", { name: "Add a Note" }).first().click();
     await page.getByLabel("Your thought (required)").fill("Who was expected to return?");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
     await page.goto(`${server.url}/journal`);
     await expect(page.locator(".specimen-card")).toHaveCount(1);
@@ -176,7 +176,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.locator(".specimen-card")).toHaveCount(4);
     await page.getByRole("link", { name: creature, exact: true }).click();
     await page.getByLabel("What you noticed").fill("It waits by the gate.");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Save observations" }).click();
     await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
     const entry = new URL(page.url()).pathname;
     await server.kill();
