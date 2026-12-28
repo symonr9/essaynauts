@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
-import { useResource } from "@/ui/use-resource";
+import { type Resource, useResource } from "@/ui/use-resource";
 import {
   type AnswersChange,
   type AnswerSettings,
@@ -19,8 +19,8 @@ import {
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 /** Download the model that finds passages by meaning, and follow how far it has read. */
-export function MeaningSetup() {
-  const { data: status, error, reload, set } = useResource<SearchStatus>("/search/status");
+export function MeaningSetup({ resource }: { resource: Resource<SearchStatus> }) {
+  const { data: status, error, reload, set } = resource;
   const [failure, setFailure] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const isMoving =
@@ -45,8 +45,6 @@ export function MeaningSetup() {
   const read = passages - waiting;
   return (
     <div className="stack-tight">
-      <h3>Search by meaning</h3>
-      <p className="small quiet">Finds passages about the same idea in other words. Works best in English.</p>
       {model.state === "unavailable" && (
         <>
           <Message tone="bad">
@@ -144,8 +142,14 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
 
 /** Choose who writes about the library, if anyone. */
-export function AnswerSetup({ onSaved }: { onSaved?: () => void }) {
-  const { data: settings, error, set } = useResource<AnswerSettings>("/answers");
+export function AnswerSetup({
+  resource,
+  onSaved,
+}: {
+  resource: Resource<AnswerSettings>;
+  onSaved?: () => void;
+}) {
+  const { data: settings, error, set } = resource;
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [chosen, setChosen] = useState<ProviderName | null>(null);

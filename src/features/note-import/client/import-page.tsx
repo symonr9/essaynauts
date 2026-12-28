@@ -643,7 +643,7 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
               <Link className="button" href="/settings#note-import">
                 Review import settings
               </Link>
-              <Link className="button" data-kind="quiet" href="/settings#answers">
+              <Link className="button" data-kind="quiet" href="/settings?search=answers#answers">
                 {hasModel ? "Change the model" : "Choose a model"}
               </Link>
             </div>

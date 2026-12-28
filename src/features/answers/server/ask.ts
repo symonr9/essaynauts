@@ -374,7 +374,7 @@ export async function suggestQuestion(
     throw new AppError(
       "anecdote_kept",
       409,
-      "These words come from an Anecdote. Allow Anecdotes under Answers in Settings to ask about them.",
+      "These words come from an Anecdote. Allow Anecdotes in Settings, under Meaning and answers, to ask about them.",
     );
   }
   const claim = plain(passage);

@@ -247,6 +247,19 @@ async function readKept(address) {
   await page.close();
   return text;
 }
+/** Settings offers the search model only when the SQLite extension of this version loads over the index that is there. */
+async function comparesMeaning(address) {
+  const page = await newPage();
+  await page.goto(address);
+  await page.goto(new URL("/settings?search=meaning", address).href);
+  const offer = page.getByRole("button", { name: /Download the search model/ });
+  const isOffered = await offer.waitFor({ timeout: 15_000 }).then(
+    () => true,
+    () => false,
+  );
+  await page.close();
+  return isOffered;
+}
 async function freshBrowser() {
   await context.close();
   context = await browser.newContext();
@@ -735,6 +748,7 @@ try {
     current = await launch();
     must(runningVersion() === newVersion, "The new version did not start");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
+    must(await comparesMeaning(current.address), "Search by meaning does not work after the upgrade");
   });
   await step("DESK-01", "recovers after an upgrade is interrupted", async () => {
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
@@ -765,6 +779,7 @@ try {
     current = await launch();
     must(runningVersion() !== "9.9.9", "The newer version is still in use");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
+    must(await comparesMeaning(current.address), "Search by meaning does not work in the earlier version");
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
   });
   await step("DESK-01", "uninstalls the program and keeps the library", async () => {

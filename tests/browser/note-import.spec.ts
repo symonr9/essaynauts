@@ -213,7 +213,7 @@ test("NF-06 a lost reply is asked again, and nothing changes or doubles meanwhil
 });
 
 test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, page, model }) => {
-  await openReady(server, page, "/settings");
+  await openReady(server, page, "/settings?search=answers");
   await expect(page.getByLabel("A Quote with several paragraphs")).toBeVisible();
   await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
@@ -343,7 +343,7 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
         repairs: [],
       };
 const chooseModel = async (page: Page, url: string) => {
-  await page.goto(`${url}/settings`);
+  await page.goto(`${url}/settings?search=answers`);
   await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
   // The rest of the page only waits for the provider. Leaving before the model is saved would sort without one.
   const saved = page.waitForResponse(

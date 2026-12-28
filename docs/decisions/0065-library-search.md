@@ -2,7 +2,7 @@
 
 **Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for semantic search in Phase 2 on 2026-12-21 and chose a model that the app downloads when asked. Settles the local parts of [0014](0014-retrieval.md), [0020](0020-ranking.md), [0021](0021-indexing.md) and [0024](0024-evaluation.md).
 
-**Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md).
+**Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md). Settings shows three modes in tabs: Words, Meaning, and Meaning and answers. The active one follows from what is set up, so no stored choice can disagree with it. Opening a tab changes nothing.
 
 ## Context
 

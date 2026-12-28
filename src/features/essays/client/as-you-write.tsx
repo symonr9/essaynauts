@@ -119,7 +119,7 @@ export function AsYouWrite(props: AsYouWriteProps) {
             {Math.round(status.model.bytes / 1_000_000)} MB download.
           </p>
           <div>
-            <Link className="button" href="/settings#answers">
+            <Link className="button" href="/settings?search=meaning#answers">
               Set it up
             </Link>
           </div>

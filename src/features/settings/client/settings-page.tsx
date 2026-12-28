@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
-import { AnswerSetup, MeaningSetup } from "@/features/answers/client/answer-settings";
+import { SearchModes } from "@/features/answers/client/search-modes";
 import { ImportSetup } from "@/features/note-import/client/import-setup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { messageOf } from "@/ui/api";
@@ -157,8 +157,7 @@ export function SettingsPage() {
         <WorldTuner />
       </Fold>
       <Fold panel id="answers" title="Search and summaries">
-        <MeaningSetup />
-        <AnswerSetup onSaved={() => setModelTurn((turn) => turn + 1)} />
+        <SearchModes onSaved={() => setModelTurn((turn) => turn + 1)} />
       </Fold>
       <Fold panel id="note-import" title="Importing notes">
         <ImportSetup turn={modelTurn} />

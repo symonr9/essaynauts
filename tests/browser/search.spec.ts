@@ -160,7 +160,7 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   providers,
 }) => {
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings?search=answers`);
   await page.getByRole("radio", { name: /^Claude/ }).check();
   await expect(page.getByText("is sent to Anthropic", { exact: false })).toBeVisible();
   const key = page.getByRole("textbox", { name: "Claude API key" });
@@ -217,7 +217,10 @@ test("SEARCH-03 groups passages by whose words they are, with no model", async (
   await add(server, page, "/notes", { kind: "quote", text: "Mercy, said the bishop.", bookId: book.id });
   await add(server, page, "/essays", { title: "On mercy" });
   await page.goto(`${server.url}/search`);
-  await expect(page.getByRole("link", { name: "Set up summaries" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set up summaries" })).toHaveAttribute(
+    "href",
+    "/settings?search=answers#answers",
+  );
   await box(page).fill("mercy resentment");
   await box(page).press("Enter");
   const results = page.getByRole("region", { name: "Results" });
@@ -236,7 +239,7 @@ test("SEARCH-03 groups passages by whose words they are, with no model", async (
 
 test("ASK-02 sets up Ollama Cloud with a key and a model", async ({ page, server, providers }) => {
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings?search=answers`);
   await page.getByRole("radio", { name: /^Ollama Cloud/ }).check();
   await page.getByRole("textbox", { name: "Ollama API key" }).fill(KEY);
   await page.getByRole("button", { name: "Save the key" }).click();
@@ -255,7 +258,7 @@ test("ASK-02 sets up Ollama Cloud with a key and a model", async ({ page, server
 
 test("ASK-01 can stop Ollama and still search", async ({ page, server, providers }) => {
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings?search=answers`);
   await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.")).toBeVisible();
@@ -279,7 +282,7 @@ test("GROUND-01 sets a claim beside saved passages and asks a question that rest
     kind: "thought",
     text: "A theft always deserves punishment and never mercy.",
   });
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings?search=answers`);
   await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.")).toBeVisible();
@@ -364,7 +367,7 @@ test("NET-SEARCH the download says what went wrong, or finds by meaning when it 
 }) => {
   test.setTimeout(120_000);
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings?search=meaning`);
   await page.getByRole("button", { name: /^Download the search model/ }).click();
   if (!providers.model) {
     await expect(problem(page)).toContainText("The download needs a connection");

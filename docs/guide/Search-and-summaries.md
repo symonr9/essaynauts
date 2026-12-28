@@ -16,13 +16,23 @@ Until you [download the search model](#search-by-meaning), **Words and meaning**
 
 Results are grouped into words from your library, what you thought, and your essays. **Why this match?** explains each one.
 
+## See which mode you use
+
+Open **Settings**, then **Search and summaries**. Each tab is a mode and builds on the one before. The one you use now is marked **Active**.
+
+| Mode | What it adds | What it needs |
+| --- | --- | --- |
+| Words | Finds the words you type | Nothing |
+| Meaning | The same idea in other words, and [sources as you write](Essays.md#see-sources-as-you-write) | The search model |
+| Meaning and answers | Summaries, and questions from your Notes | Claude, Ollama Cloud or Ollama |
+
 ## Search by meaning
 
-Meaning needs a search model, a download of about 34 MB. Open **Settings**, then **Search and summaries**. Essaynauts then goes through your library in the background. The model runs on your computer.
+Meaning needs a search model, a download of about 34 MB. Choose **Meaning** in the tabs above and download it. Essaynauts then goes through your library in the background. The model runs on your computer and uses about 250 MB of memory while it works.
 
 ## Summarize what you saved
 
-Summaries are optional. Choose Claude, Ollama Cloud or Ollama in **Settings**, under **Search and summaries**. Search then has a **Summarize** button.
+Summaries are optional. Choose Claude, Ollama Cloud or Ollama under **Meaning and answers**. Search then has a **Summarize** button.
 
 A summary uses at most ten passages and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.
 

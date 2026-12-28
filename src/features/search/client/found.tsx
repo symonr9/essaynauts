@@ -155,7 +155,7 @@ export function Reach({
         ? "Only the words were compared this time."
         : "Only the words were compared. "}
       {status.model.state !== "ready" && (
-        <Link href="/settings#answers">
+        <Link href="/settings?search=meaning#answers">
           {status.model.state === "downloading"
             ? "The search model is downloading"
             : status.model.state === "unavailable"

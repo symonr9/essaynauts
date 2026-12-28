@@ -40,8 +40,8 @@ export const HELP_TOPICS = {
       {
         body: [
           "Results come in groups: words from your library, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
-          "To search by meaning, download the search model in Settings, under Search and summaries. Essaynauts then goes through your library in the background, one short passage at a time.",
-          "Summaries are optional. Choose Claude, Ollama Cloud or Ollama there, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
+          "Settings shows three modes under Search and summaries: Words, Meaning, and Meaning and answers. To search by meaning, open Meaning there and download the search model. Essaynauts then goes through your library in the background, one short passage at a time.",
+          "Summaries are optional. Choose Claude, Ollama Cloud or Ollama under Meaning and answers, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.",
         ],
       },
     ],

@@ -440,6 +440,38 @@
       border-color: var(--accent);
     }
   }
+  /* How a search mode works, one step after another. It wraps where there is no room. */
+  .mode-steps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & li {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-2);
+    }
+    & span {
+      padding: var(--gap-1) var(--gap-3);
+      border: 1px solid var(--line);
+      border-radius: var(--round-control);
+    }
+  }
+  .mode-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--gap-2) var(--gap-4);
+    margin: 0;
+    & dt {
+      font-weight: 600;
+    }
+    & dd {
+      margin: 0;
+    }
+  }
   .found-group {
     font-size: var(--text-body);
   }

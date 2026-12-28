@@ -499,7 +499,8 @@ export function DiscardButton({ dirty, label, idle, busy, onDiscard, children }:
 interface TabsProps<Value extends string> {
   label: string;
   value: Value;
-  options: { value: Value; label: string; icon?: IconName }[];
+  /** A mark is a short word about the tab, such as Active. */
+  options: { value: Value; label: string; icon?: IconName; mark?: string | null }[];
   onChange: (value: Value) => void;
   children: ReactNode;
   /** Keep the row of tabs in the page's sticky top. */
@@ -588,6 +589,7 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
         >
           {option.icon && <Icon name={option.icon} />}
           {option.label}
+          {option.mark && <span className="badge">{option.mark}</span>}
         </button>
       ))}
     </div>
