@@ -112,6 +112,7 @@ The terminal prints a link that works once. Open it within a minute. `dev:demo` 
 
 | Read this | To learn about |
 | --- | --- |
+| [User guide](https://github.com/symonr9/essaynauts/wiki) | How to use each part of the app |
 | [Roadmap](docs/roadmap.md) and [current status](docs/phase-1/README.md#stage-handoff) | What works, what people still need to check, and what comes next |
 | [Architecture](docs/architecture.md) | How Next.js, SQLite and Drizzle run on one computer |
 | [Decision records](docs/decisions/README.md) | Why the app works the way it does |

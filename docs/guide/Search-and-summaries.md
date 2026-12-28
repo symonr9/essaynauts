@@ -1,0 +1,42 @@
+# Search and summaries
+
+Search looks through your Notes, highlights, essays, reflections and library at once. Press Ctrl+K on any page.
+
+![Search results grouped by whose words they are.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/search.webp)
+
+## Choose how to match
+
+| Match by | What you get |
+| --- | --- |
+| Words and meaning | Your words, and ideas close to them |
+| Exact words | Only results with every word |
+| Themes | Ideas that match, whatever the wording |
+
+Until you [download the search model](#search-by-meaning), **Words and meaning** and **Themes** compare words only.
+
+Results are grouped into words from your library, what you thought, and your essays. **Why this match?** explains each one.
+
+## Search by meaning
+
+Meaning needs a search model, a download of about 34 MB. Open **Settings**, then **Search and summaries**. Essaynauts then goes through your library in the background. The model runs on your computer.
+
+## Summarize what you saved
+
+Summaries are optional. Choose Claude, Ollama Cloud or Ollama in **Settings**, under **Search and summaries**. Search then has a **Summarize** button.
+
+A summary uses at most ten passages and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.
+
+## What a service receives
+
+With Claude or Ollama Cloud, these go to that service when you use them:
+
+| You choose | It receives |
+| --- | --- |
+| Summarize | Your search and up to ten passages |
+| Question from my Notes | Your claim and up to six passages |
+| Research this world | A work's title, creator and year |
+| Sorting imported notes | [The notes and a few names](Import-notes.md#use-a-model) |
+
+Saved Anecdotes are left out of passages unless you choose **Use my Anecdotes too**.
+
+You use your own account with it, which may cost money. Ollama can run on your own computer.
