@@ -19,7 +19,9 @@ const version = option("--version") ?? JSON.parse(fs.readFileSync("package.json"
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Use a version such as 1.2.3.");
 const wantedNode = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "");
 if (process.versions.node !== wantedNode) throw new Error(`Run this build with Node.js ${wantedNode}.`);
-if (!fs.existsSync("dist/app/server.js")) throw new Error("Run npm run build first.");
+for (const file of ["server.js", "search/vec0.dll"]) {
+  if (!fs.existsSync(path.join("dist/app", file))) throw new Error("Run npm run build first.");
+}
 
 // PowerShell 7 hands its module folders to child processes, and Windows PowerShell cannot load them.
 for (const name of Object.keys(process.env)) if (/^psmodulepath$/i.test(name)) delete process.env[name];

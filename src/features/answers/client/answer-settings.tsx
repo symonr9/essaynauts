@@ -48,10 +48,17 @@ export function MeaningSetup() {
       <h3>Search by meaning</h3>
       <p className="small quiet">Finds passages about the same idea in other words. Works best in English.</p>
       {model.state === "unavailable" && (
-        <Message tone="bad">
-          This copy of Essaynauts cannot search by meaning, because one of its files is missing or does not
-          work here. Search still finds words. Installing Essaynauts again may repair it.
-        </Message>
+        <>
+          <Message tone="bad">
+            This copy of Essaynauts cannot search by meaning, because one of its files is missing or does not
+            work here. Search still finds words. Installing Essaynauts again may repair it.
+          </Message>
+          {model.received > 0 && (
+            <div>
+              <Button onClick={() => setRemoving(true)}>Remove the model</Button>
+            </div>
+          )}
+        </>
       )}
       {model.state === "none" && (
         <div>

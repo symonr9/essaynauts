@@ -87,7 +87,10 @@ export interface Found {
   more: number;
 }
 
-/** "unavailable" means that this copy of Essaynauts lacks a part it needs, so a download would not help. */
+/**
+ * "unavailable" means that this copy of Essaynauts lacks a part it needs, so a download would not help. `received` then
+ * says whether a model from before is still here.
+ */
 export type ModelState = "none" | "downloading" | "ready" | "failed" | "unavailable";
 export interface SearchStatus {
   model: { state: ModelState; bytes: number; received: number; problem: string | null };

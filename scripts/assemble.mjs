@@ -35,7 +35,7 @@ fs.copyFileSync("packaging/start.cjs", path.join(target, "start.cjs"));
 const here = process.cwd();
 const spellings = [here.replaceAll("\\", "\\\\"), here, here.replaceAll("\\", "/")];
 for (const entry of fs.readdirSync(target, { recursive: true, withFileTypes: true })) {
-  if (!entry.isFile() || entry.name.endsWith(".node") || entry.name === path.basename(vectors)) continue;
+  if (!entry.isFile() || /\.(node|wasm)$/.test(entry.name) || entry.name === path.basename(vectors)) continue;
   const file = path.join(entry.parentPath, entry.name);
   // These lists name the files a build looked at. Nothing reads them after the build.
   if (entry.name.endsWith(".nft.json")) {

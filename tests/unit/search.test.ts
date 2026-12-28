@@ -292,6 +292,51 @@ describe("SEARCH-02 finding meaning", () => {
     const { passages, waiting } = finder.status();
     expect(waiting).toBe(passages);
   });
+
+  it("leaves no numbers in its files when the model is removed while passages are read", async () => {
+    const embedder = new RecordedEmbedder(app);
+    const finder = finderOf(app, embedder);
+    await thought("The first bell.");
+    await thought("The second bell.");
+    await finder.sync();
+    const numbers = Int8Array.from({ length: 384 }, (_, at) => (at % 200) - 100);
+    let fail = (): void => {};
+    let begun = 0;
+    jest.spyOn(embedder, "embed").mockImplementation(() => {
+      begun++;
+      if (begun === 1) return Promise.resolve(numbers);
+      return new Promise((_, reject) => (fail = () => reject(new Error("The model is gone."))));
+    });
+    const reading = finder.readPassages();
+    while (begun < 2) await new Promise((resolve) => setImmediate(resolve));
+    await finder.removeModel();
+    fail();
+    await reading;
+    const { passages, waiting } = finder.status();
+    expect([passages, waiting]).toEqual([2, 2]);
+  });
+
+  it("leaves no numbers of a deleted passage or a removed model in its files", async () => {
+    const chosen = Array.from({ length: 384 }, (_, at) => ((at * 7) % 251) - 125);
+    const finder = finderOf(app, new RecordedEmbedder(app, { "A bell.": chosen, "A door.": chosen }));
+    const isHeld = () =>
+      [indexFile(), `${indexFile()}-wal`]
+        .filter((file) => fs.existsSync(file))
+        .some((file) => fs.readFileSync(file).includes(Buffer.from(Int8Array.from(chosen).buffer)));
+    const first = await thought("A bell.");
+    await finder.sync();
+    await finder.readPassages();
+    expect(isHeld()).toBe(true);
+    await ok("POST", `/notes/${first.id}/trash`);
+    await finder.sync();
+    expect(isHeld()).toBe(false);
+    await thought("A door.");
+    await finder.sync();
+    await finder.readPassages();
+    expect(isHeld()).toBe(true);
+    await finder.removeModel();
+    expect(isHeld()).toBe(false);
+  });
 });
 
 describe("SEARCH-04 comparing numbers in the index", () => {
@@ -367,7 +412,17 @@ describe("SEARCH-04 comparing numbers in the index", () => {
     store.close();
   });
 
+  it("keeps the extension out of the library", () => {
+    expect(() => app.library.sqlite.prepare("SELECT vec_version()").get()).toThrow(/no such function/);
+  });
+
   it("still finds words, and says so, when the extension is missing", async () => {
+    const chosen = numbers();
+    const made = finderOf(app, new RecordedEmbedder(app, { "A lantern at the gate.": [...chosen] }));
+    const { id } = await thought("A lantern at the gate.");
+    await made.sync();
+    await made.readPassages();
+    expect(made.status().waiting).toBe(0);
     // A package whose search folder lacks the one file.
     const folder = emptyFolder();
     fs.writeFileSync(path.join(folder, "worker.mjs"), "");
@@ -378,7 +433,6 @@ describe("SEARCH-04 comparing numbers in the index", () => {
       browse = browserFor(app);
       const embedder = new RecordedEmbedder(app);
       const finder = finderOf(app, embedder);
-      const { id } = await thought("A lantern at the gate.");
       await finder.sync();
       await finder.readPassages();
       const reply = await search({ text: "lantern" });
@@ -387,6 +441,14 @@ describe("SEARCH-04 comparing numbers in the index", () => {
       expect(reply.status.model.state).toBe("unavailable");
       expect(embedder.asked).toEqual([]);
       expect(await finder.near("note", id)).toEqual([]);
+      // A model that was here before can still be removed, and another is not fetched.
+      const { bytes, received } = reply.status.model;
+      expect(received).toBe(bytes);
+      const fetched = jest.spyOn(embedder, "fetchModel");
+      embedder.ready = false;
+      expect((await ok("POST", "/search/model")).model).toMatchObject({ state: "unavailable", received: 0 });
+      expect(fetched).not.toHaveBeenCalled();
+      expect((await ok("DELETE", "/search/model")).waiting).toBe(1);
     } finally {
       delete process.env.ESSAYNAUTS_SEARCH;
     }

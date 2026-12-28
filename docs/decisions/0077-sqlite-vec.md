@@ -38,11 +38,14 @@ Scores use DREAD out of 50 and describe the risk before the control.
 
 | Threat | Score | Control | Check |
 | --- | --- | --- | --- |
-| Elevation. A changed extension file runs its own code in the server. | 24 | The npm lock file pins its hash and the build copies that one file. Only a fixed path is loaded. Someone who can replace it can replace the whole app. | The installer check starts the packaged files |
+| Elevation. A changed extension file runs its own code in the server. | 24 | The npm lock file pins the hash of its package, and the build copies that one file. The installed launcher drops inherited settings, so the app loads only the file beside it. In a checkout, `ESSAYNAUTS_SEARCH` can name another folder. Someone who can change either can already run code there. | The installer check shows that the file loads. No check compares its hash after `npm ci`. |
 | Elevation. A query loads other native code. | 18 | SQLite refuses `load_extension` in SQL | SEARCH-04 in `search.test.ts` |
-| Tampering. A fault in native code harms the library. | 20 | The extension is loaded for the index alone, which can be made again. It shares the process with the server, so a crash still stops the app. | [Recovery checks](../test-suites/01-private-writing.md) cover a stopped server |
-| Denial of service. Damaged numbers make each search fail. | 14 | Numbers of another length are left out | SEARCH-04 in `search.test.ts` |
+| Tampering. A fault in native code harms the library. | 20 | The extension is loaded for the index alone, which can be made again. It shares the process with the server, so a memory fault could reach the library and a crash stops the app. The version is pinned and the function reads only numbers the app stored. | [Recovery checks](../test-suites/01-private-writing.md) cover a stopped server |
+| Denial of service. Numbers from another model make each search fail. | 14 | Numbers of another length are left out. An index that cannot open is made again. Damage found later can still make a search fail. | SEARCH-04 in `search.test.ts` |
 | Disclosure. An error names a folder of the reader. | 10 | The log gets a fixed code | The code passes no text to the log |
+| Repudiation. Nobody can tell why search by meaning stopped. | 6 | A failed load writes one line with the code `vectors`, and Settings says so. The version is the one in the package. | SEARCH-04 in `search.test.ts` |
+
+Spoofing does not apply. The extension answers to no one and opens no connection.
 
 ## Limits
 

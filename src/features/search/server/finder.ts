@@ -62,6 +62,8 @@ export class Finder {
   /** How often reading a passage for meaning has failed, by the hash of its text. */
   private readonly failures = new Map<string, number>();
   private closed = false;
+  /** How often the reader removed the model. */
+  private removals = 0;
 
   constructor(
     private readonly app: App,
@@ -167,6 +169,7 @@ export class Finder {
     this.reading = true;
     try {
       for (;;) {
+        const { removals } = this;
         const waiting = this.closed ? [] : this.waiting();
         if (!waiting.length || !this.readsMeaning()) return;
         const done = [];
@@ -185,7 +188,8 @@ export class Finder {
             done.push({ id: unit.id, hash: unit.hash, vector });
           }
         }
-        if (this.closed) return;
+        // Numbers that were ready when the reader removed the model go with it.
+        if (this.closed || removals !== this.removals) return;
         this.store.setVectors(done);
         if (failed) {
           // One passage that always fails must not hold back the others for good.
@@ -218,8 +222,11 @@ export class Finder {
   }
 
   async removeModel(): Promise<void> {
+    this.removals++;
     await this.embedder.remove();
+    if (this.closed) return;
     this.store.dropVectors();
+    this.store.forget();
   }
 
   private live(kind: RecordKind, id: string, records: Map<string, LiveRecord | null>): LiveRecord | null {
@@ -237,7 +244,9 @@ export class Finder {
     const { passages, waiting } = this.store.counts(this.skipped());
     const model = this.embedder.status();
     return {
-      model: this.store.comparesNumbers ? model : { ...model, state: "unavailable" },
+      model: this.store.comparesNumbers
+        ? model
+        : { ...model, state: "unavailable", received: model.state === "ready" ? model.bytes : 0 },
       passages,
       waiting,
     };
