@@ -65,7 +65,7 @@ export function NotesPage() {
             >
               <Icon name="plus" />
               <span>
-                New<span className="phone-hidden"> Note</span>
+                New<span className="phone-hidden"> note</span>
               </span>
             </Link>
           </>
