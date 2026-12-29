@@ -37,7 +37,7 @@ The [Release workflow](../../.github/workflows/release.yml) runs by hand from `m
 
 ## Consequences and open work
 
-The installer is unsigned, so Windows will warn readers until the project has a signing certificate. The compiler supports an older C# version. macOS and Linux need their own launchers.
+The installer is unsigned, so Windows will warn readers. The project plans to apply for free signing under a proposed [code signing policy](../code-signing.md). A signed release can still show the warning until enough people have downloaded it. The compiler supports an older C# version. macOS and Linux need their own launchers.
 
 ## Verification
 

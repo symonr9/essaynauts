@@ -28,6 +28,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | Local storage, sessions and packaging | [SQLite driver](decisions/0048-sqlite-driver.md), [local session](decisions/0049-local-session.md) and [Windows package](decisions/0050-windows-package.md) |
 | Implementation | [Code, storage, and service conventions](code-conventions.md) and [accessibility checks](accessibility.md) |
 | User guide | [Pages of the GitHub wiki](guide/Home.md) and [how they are published](development.md#update-the-user-guide) |
+| Code signing and privacy | [Proposed policy for signed releases](code-signing.md) |
 | Releases | [Version 0.1.0](releases/0.1.0.md) and [how to publish one](development.md#publish-a-release) |
 | Repository workflow | [Branches and commits](git-conventions.md), [development checks](development.md), and [Git safety](git-safety.md) |
 | Assistant setup | [Shared skills](../.agents/skills/THIRD_PARTY.md) and [hooks](development.md#assistant-hooks) |

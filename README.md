@@ -119,6 +119,8 @@ The terminal prints a link that works once. Open it within a minute. `dev:demo` 
 | [Project wiki](docs/wiki/README.md) | Research and answers to common questions |
 | [Documentation guide](docs/README.md) | Everything else, including test plans |
 
+The [code signing policy](docs/code-signing.md) explains how releases will be signed and lists every service the app can contact.
+
 Bug reports and suggestions are welcome. Please [discuss substantial changes](CONTRIBUTING.md) before you start, and report security problems [privately](SECURITY.md).
 
 The screenshots show a sample library, not the one `dev:demo` opens. Its covers were drawn for this page.
