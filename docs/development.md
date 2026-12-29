@@ -123,7 +123,7 @@ Use the [Git conventions](git-conventions.md) for branches and commits. [Dependa
 For changes affected by data volume or concurrency, use the [scalability plan](scalability.md#how-to-test-a-change). Report what grows with the workload, what bounds it, and which [scale cases](test-suites/10-scalability.md) you ran or deferred.
 
 1. Find the closest [test case](test-suites/README.md). Reproduce a bug with the smallest useful failing check before fixing it.
-2. Update the behavior and rerun the check. Add a regression case for a new failure mode. Keep the case ID and [automation plan](test-suites/automation.md) in sync.
+2. Update the behavior and rerun the check. Add a regression case for a new failure mode. Keep the case ID and [automation plan](test-suites/automation.md) in sync. When you change a label or control, also search `packaging/windows/verify.mjs` for it. Only the pull request checks and `npm run package:test` run that script.
 3. Review the affected data flows. For a permissions change, demonstrate both authorized access and rejection. For a storage change, demonstrate recovery after an interrupted write.
 4. Record the commit, checks, results, and remaining risks. Review significant changes independently at each phase and again as a whole.
 

@@ -247,12 +247,12 @@ async function readKept(address) {
   await page.close();
   return text;
 }
-/** Settings offers the search model only when the SQLite extension of this version loads over the index that is there. */
+/** Settings offers smart search only when the SQLite extension of this version loads over the index that is there. */
 async function comparesMeaning(address) {
   const page = await newPage();
   await page.goto(address);
   await page.goto(new URL("/settings?search=meaning", address).href);
-  const offer = page.getByRole("button", { name: /Download the search model/ });
+  const offer = page.getByRole("button", { name: "Turn on smart search" });
   const isOffered = await offer.waitFor({ timeout: 15_000 }).then(
     () => true,
     () => false,
@@ -306,13 +306,14 @@ try {
       "The installed library shows a development label",
     );
     await page.goto(new URL("/settings", current.address).href);
-    await page.getByRole("radio", { name: /Day/ }).click();
+    await page.getByLabel("Theme", { exact: true }).selectOption("day");
     await page.getByText("Saved.", { exact: true }).waitFor();
+    await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
     await keptField(page).fill(KEPT);
     const saved = page.waitForResponse(
       (reply) => reply.url().endsWith("/api/settings") && reply.request().method() !== "GET",
     );
-    await page.getByRole("button", { name: "Save the email" }).click();
+    await page.getByRole("button", { name: "Save contact email" }).click();
     must((await saved).ok(), "The setting was not saved");
     await page.close();
     observe();
