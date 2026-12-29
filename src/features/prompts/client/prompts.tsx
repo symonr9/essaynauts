@@ -497,7 +497,9 @@ export function SavedPrompts() {
                       onError={setError}
                     />
                     <Button
-                      aria-label={`Remove: ${prompt.text}`}
+                      icon="trash"
+                      iconOnly={`Remove: ${prompt.text}`}
+                      data-tip="Remove"
                       onClick={() =>
                         void (async () => {
                           setError(null);
@@ -512,9 +514,7 @@ export function SavedPrompts() {
                           }
                         })()
                       }
-                    >
-                      Remove
-                    </Button>
+                    />
                   </div>
                 </li>
               ))}

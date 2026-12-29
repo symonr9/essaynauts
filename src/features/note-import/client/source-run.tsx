@@ -140,14 +140,21 @@ export function SourceRun(props: RunProps) {
                         : `${notesOf(notes)} added`}
                 </span>
                 {state === "sorted" && (
-                  <Button aria-label={`Review ${name}`} busy={opening !== null} onClick={() => onOpen(id)}>
-                    Review
-                  </Button>
+                  <Button
+                    icon="next"
+                    iconOnly={`Review ${name}`}
+                    data-tip="Review"
+                    busy={opening !== null}
+                    onClick={() => onOpen(id)}
+                  />
                 )}
                 {state !== "added" && !isRunning && (
-                  <Button kind="quiet" aria-label={`Drop ${name}`} onClick={() => setDropping(source)}>
-                    Drop
-                  </Button>
+                  <Button
+                    icon="close"
+                    iconOnly={`Drop ${name}`}
+                    data-tip="Drop"
+                    onClick={() => setDropping(source)}
+                  />
                 )}
               </span>
             </li>

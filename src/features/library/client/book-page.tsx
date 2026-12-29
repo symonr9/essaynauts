@@ -651,13 +651,19 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
               </div>
               <div className="row">
                 {!isPreferred && (
-                  <Button aria-label={`Prefer ${label}`} onClick={() => void prefer(edition)}>
-                    Prefer
-                  </Button>
+                  <Button
+                    icon="star"
+                    iconOnly={`Prefer ${label}`}
+                    data-tip="Prefer"
+                    onClick={() => void prefer(edition)}
+                  />
                 )}
-                <Button aria-label={`Edit ${label}`} onClick={() => setEditing(edition)}>
-                  Edit
-                </Button>
+                <Button
+                  icon="edit"
+                  iconOnly={`Edit ${label}`}
+                  data-tip="Edit"
+                  onClick={() => setEditing(edition)}
+                />
               </div>
             </li>
           );

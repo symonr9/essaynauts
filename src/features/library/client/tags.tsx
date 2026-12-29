@@ -84,7 +84,7 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
       )}
       {!readOnly && (
         <form
-          className="row row-end"
+          className="row line-end"
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim()) return;
@@ -93,11 +93,12 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
             void addAll(withTags([], name));
           }}
         >
-          <Field label="Add a tag" error={error}>
+          <Field label="Add a tag" hideLabel error={error}>
             {(control) => (
               <input
                 {...control}
                 data-tag-name=""
+                placeholder="Add a tag"
                 list={`tags-${id}`}
                 value={name}
                 maxLength={MAX_TYPED}
@@ -111,7 +112,7 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
               <option key={tag.id} value={tag.name} />
             ))}
           </datalist>
-          <Button type="submit">Add tag</Button>
+          <Button type="submit" icon="plus" iconOnly="Add tag" />
         </form>
       )}
       <p role="status" className="visually-hidden">
@@ -149,7 +150,7 @@ export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
   };
   return (
     <div className="stack-tight" role="group" aria-label="Tags">
-      <div className="row row-end">
+      <div className="row line-end">
         <Field label="Tags">
           {(control) => (
             <input
@@ -177,7 +178,7 @@ export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
             <option key={tag.id} value={tag.name} />
           ))}
         </datalist>
-        <Button onClick={add}>Add tag</Button>
+        <Button icon="plus" iconOnly="Add tag" onClick={add} />
       </div>
       {tags.length > 0 && (
         <ul className="row" role="list">
@@ -283,12 +284,13 @@ export function TagManager() {
                   />
                 )}
               </Field>
-              <Button type="submit" aria-label={`Rename ${tag.name}`}>
-                Rename
-              </Button>
-              <Button kind="danger" aria-label={`Delete tag ${tag.name}`} onClick={() => setRemoving(tag)}>
-                Delete
-              </Button>
+              <Button type="submit" icon="check" iconOnly={`Rename ${tag.name}`} data-tip="Rename" />
+              <Button
+                icon="trash"
+                iconOnly={`Delete tag ${tag.name}`}
+                data-tip="Delete"
+                onClick={() => setRemoving(tag)}
+              />
             </form>
           </li>
         ))}

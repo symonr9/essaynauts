@@ -111,7 +111,7 @@ export function ForParagraph({ sources, ...props }: ParagraphProps & { sources: 
   };
   return (
     <section className="stack-tight" aria-labelledby="for-paragraph">
-      <div className="row source-bar">
+      <div className="row line-end">
         <h2 id="for-paragraph" className="small">
           For this paragraph
         </h2>
@@ -168,7 +168,7 @@ export function ForParagraph({ sources, ...props }: ParagraphProps & { sources: 
         {asking.problem && <Message>{asking.problem}</Message>}
         {asking.found && (
           <>
-            <div className="row source-bar">
+            <div className="row line-end">
               <p className="small quiet">
                 {asking.found.length ? "Quotes close to it" : "No saved Quote is close to it."}
               </p>

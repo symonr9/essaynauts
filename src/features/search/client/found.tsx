@@ -131,7 +131,7 @@ export function FoundList({ results, label }: { results: Found[]; label: string 
     <ul className="stack-tight" aria-label={label}>
       {results.map((found) => (
         <li key={found.id}>
-          <FoundCard found={found} />
+          <FoundCard compact found={found} />
         </li>
       ))}
     </ul>

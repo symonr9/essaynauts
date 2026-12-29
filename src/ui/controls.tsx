@@ -52,18 +52,22 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
 
 interface FieldProps {
   label: string;
+  /** Only assistive technology gets the label, because the place or a placeholder says the same. */
+  hideLabel?: boolean;
   hint?: ReactNode;
   error?: string | null;
   children: (control: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 }
 
 /** Connect a label, hint and error to one control. */
-export function Field({ label, hint, error, children }: FieldProps) {
+export function Field({ label, hideLabel, hint, error, children }: FieldProps) {
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? "visually-hidden" : undefined}>
+        {label}
+      </label>
       {children({ id, "aria-describedby": described, "aria-invalid": error ? true : undefined })}
       {hint && (
         <p id={`${id}-hint`} className="small quiet">

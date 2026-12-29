@@ -92,16 +92,6 @@
   }
 
   /* What the essay is, then finishing it. */
-  .essay-state {
-    display: grid;
-    gap: var(--gap-2);
-  }
-  .essay-finish {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-2);
-  }
 
   /* Small art on its own night sky, so its colors read the same in both themes. */
   .essay-pill {
@@ -207,21 +197,10 @@
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
   }
-  /* One line of words or a search, with its icons at the end. */
-  .source-bar {
-    flex-wrap: nowrap;
-    gap: 0;
-    & > :first-child {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-      margin-inline-end: var(--gap-2);
-    }
-    & .button[aria-pressed="true"] {
-      background: var(--selected);
-      border-color: var(--accent);
-    }
-  }
   .essay-sidebar {
+    & .line-end > :first-child {
+      flex-grow: 1;
+    }
     & .card {
       --card-pad: var(--gap-3);
     }
@@ -233,16 +212,6 @@
     & .found .clamp {
       -webkit-line-clamp: 4;
       line-clamp: 4;
-    }
-  }
-  /* The icons line up with the words above them, and the space inside each one is not doubled at the foot. */
-  .card-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    margin: calc(-1 * var(--gap-1)) -0.6rem -0.6rem;
-    & .drag-handle {
-      margin-inline-start: auto;
     }
   }
   /* Without a message it takes no room. */

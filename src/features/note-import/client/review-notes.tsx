@@ -464,19 +464,22 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
           {work.book && isNamedOtherwise(work, work.book) && ` · Your notes say ${bookLabel(work)}`}
         </span>
       </span>
-      <Button aria-label={`Choose from your library: ${work.title}`} onClick={() => setOpen("pick")}>
-        Choose from your library
-      </Button>
+      <Button
+        icon="library"
+        iconOnly={`Choose from your library: ${work.title}`}
+        data-tip="Choose from your library"
+        onClick={() => setOpen("pick")}
+      />
       {!work.book && (
         <Button
-          aria-label={`Edit ${work.title}`}
+          icon="edit"
+          iconOnly={`Edit ${work.title}`}
+          data-tip="Edit"
           onClick={() => {
             setDraft(work);
             setOpen("edit");
           }}
-        >
-          Edit
-        </Button>
+        />
       )}
       {!work.book && (
         <label className="row">
@@ -616,22 +619,21 @@ function NoteCard(props: CardProps) {
           <Button kind="quiet" icon="essay" iconOnly={`Edit Note ${number}`} onClick={() => onEdit(id)} />
           {!out && (
             <Button
-              icon={isIn ? "check" : undefined}
-              aria-label={`Put in Note ${number}`}
+              icon="check"
+              iconOnly={`Put in Note ${number}`}
+              data-tip="Put in"
               aria-pressed={isIn}
               data-decide="in"
               onClick={() => onDecide(id, isIn ? () => ({ isIn: undefined }) : putIn, "in")}
-            >
-              Put in
-            </Button>
+            />
           )}
           <Button
-            aria-label={`${out ? "Put back" : "Leave out"} Note ${number}`}
+            icon={out ? "restore" : "close"}
+            iconOnly={`${out ? "Put back" : "Leave out"} Note ${number}`}
+            data-tip={out ? "Put back" : "Leave out"}
             data-decide="out"
             onClick={() => onDecide(id, out ? putBack : leaveOut, "out")}
-          >
-            {out ? "Put back" : "Leave out"}
-          </Button>
+          />
         </span>
       </div>
       {out && <p className="small">{OUT[out]}</p>}

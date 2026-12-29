@@ -143,11 +143,11 @@ test("SIDE-02: word tools leave the draft alone until the writer chooses a word"
   await side.getByRole("button", { name: "Show 2 of 2: “tenderness” in the essay" }).click();
   await expect(side.getByText("The essay changed there. Look again.")).toBeVisible();
 
-  await side.getByLabel("Or type a word").fill("qqzzqq");
+  await side.getByLabel("Word to look up").fill("qqzzqq");
   await side.getByRole("button", { name: "Look up", exact: true }).click();
   await expect(side.getByText("Nothing for “qqzzqq”.", { exact: false })).toBeVisible();
   await page.route("**/api/words", (route) => route.abort());
-  await side.getByLabel("Or type a word").fill("gate");
+  await side.getByLabel("Word to look up").fill("gate");
   await side.getByRole("button", { name: "Look up", exact: true }).click();
   await expect(side.getByRole("alert")).toBeVisible();
 });

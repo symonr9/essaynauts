@@ -188,7 +188,9 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
               {mainLabel}
             </Button>
           )}
-          {subject.mainEssay && <Button onClick={() => void choose(null)}>Remove as main essay</Button>}
+          {subject.mainEssay && (
+            <Button icon="close" iconOnly="Remove as main essay" onClick={() => void choose(null)} />
+          )}
         </div>
       </section>
       <section className="panel stack-tight" aria-labelledby={`${ids}-linked-writing`}>

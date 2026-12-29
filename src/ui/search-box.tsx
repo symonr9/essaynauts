@@ -11,6 +11,8 @@ interface SearchBoxProps {
   /** Shown inside the empty box. */
   placeholder?: string;
   maxLength?: number;
+  /** What the button does, when it is not a search. */
+  action?: string;
   error?: string | null;
   /** Fill the row, for a page or dialog that is about searching. */
   wide?: boolean;
@@ -20,7 +22,17 @@ interface SearchBoxProps {
 
 /** One compact search box with its button inside. The form around it decides what a search does. */
 export function SearchBox(props: SearchBoxProps) {
-  const { label, value, onChange, placeholder = "Search", maxLength = 200, error, wide, first } = props;
+  const {
+    label,
+    value,
+    onChange,
+    placeholder = "Search",
+    maxLength = 200,
+    action = "Search",
+    error,
+    wide,
+    first,
+  } = props;
   const id = useId();
   return (
     <div className="search-field" data-wide={wide ? "" : undefined}>
@@ -40,7 +52,7 @@ export function SearchBox(props: SearchBoxProps) {
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
-        <button type="submit" aria-label="Search" data-tip="Search">
+        <button type="submit" aria-label={action} data-tip={action}>
           <Icon name="search" />
         </button>
       </div>

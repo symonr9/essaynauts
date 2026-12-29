@@ -75,42 +75,47 @@ export function EssayBooks(props: EssayBooksProps) {
         <strong>Works in this essay</strong> <span className="quiet">({books.length})</span>
       </summary>
       <div className="stack-tight">
-        {books.length > 0 && (
-          <ul className="row">
-            {books.map((book) => {
-              const world = worlds?.worlds.find((item) => item.bookId === book.id);
-              return (
-                <li key={book.id} className="row">
-                  {world && <WorldLink world={world} label={`The world of ${book.title}`} />}
-                  {book.cover !== undefined && (
-                    <BookCover
-                      id={book.id}
-                      cover={book.cover}
-                      crop={book.coverCrop ?? null}
-                      size="tiny"
-                      medium={book.medium}
-                    />
-                  )}
-                  <span className="badge">
-                    <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
-                    {book.cited && <span className="quiet">cited</span>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <div className="row line-end">
+          {books.length === 0 ? (
+            <p className="small quiet">No works yet.</p>
+          ) : (
+            <ul className="row">
+              {books.map((book) => {
+                const world = worlds?.worlds.find((item) => item.bookId === book.id);
+                return (
+                  <li key={book.id} className="row">
+                    {world && <WorldLink world={world} label={`The world of ${book.title}`} />}
+                    {book.cover !== undefined && (
+                      <BookCover
+                        id={book.id}
+                        cover={book.cover}
+                        crop={book.coverCrop ?? null}
+                        size="tiny"
+                        medium={book.medium}
+                      />
+                    )}
+                    <span className="badge">
+                      <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
+                      {book.cited && <span className="quiet">cited</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button
+            icon={chosen.length ? "edit" : "plus"}
+            iconOnly={chosen.length ? "Change works" : "Add works"}
+            aria-disabled={readOnly}
+            onClick={() => !readOnly && setPicking(true)}
+          />
+        </div>
         {startedFrom.map((note) => (
           <p key={note.id} className="small">
             Began from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a Note"}</Link>
           </p>
         ))}
         {error && <Message tone="bad">{error}</Message>}
-        <div>
-          <Button icon="plus" aria-disabled={readOnly} onClick={() => !readOnly && setPicking(true)}>
-            {chosen.length ? "Change works" : "Add works"}
-          </Button>
-        </div>
       </div>
       <BookPicker
         title="What is this essay about?"

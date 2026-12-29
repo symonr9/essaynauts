@@ -47,6 +47,8 @@ interface ReflectionsProps {
   material?: () => Material;
   /** Says whose words the question is about. */
   words?: string;
+  /** What a question is for, beside the button that asks one. */
+  hint?: string;
 }
 
 const NOTHING: Material = { texts: [] };
@@ -61,6 +63,7 @@ export function Reflections({
   asked: askedOutside,
   material = () => NOTHING,
   words,
+  hint = "Get a question about this.",
 }: ReflectionsProps) {
   const ownAsked = useState<Challenge | null>(null);
   const [asked, setAsked] = askedOutside ?? ownAsked;
@@ -90,72 +93,70 @@ export function Reflections({
     <div className="stack focus-target" ref={section} tabIndex={-1}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
       {from && !asked && !isInWindow && (
-        <div>
+        <div className="row line-end">
+          <p className="small quiet">{hint}</p>
           <Button
             icon="challenge"
+            iconOnly="Challenge my thinking"
             onClick={() => {
               setAsked(challenge(material(), MAX_CLAIM));
               toQuestion();
             }}
-          >
-            Challenge my thinking
-          </Button>
+          />
         </div>
       )}
       {asked && (
         <section className="panel stack-tight challenge" aria-label="A question for you">
-          <div className="stack-tight focus-target" tabIndex={-1} data-question aria-live="polite">
-            {asked.passage && (
-              <figure>
-                <figcaption className="small quiet">
-                  {words ?? (asked.chosen ? "You selected" : "You wrote")}
-                </figcaption>
-                <blockquote className="serif clamp" dir="auto">
-                  {asked.passage}
-                </blockquote>
-              </figure>
-            )}
-            <p className="serif challenge-question">{asked.question}</p>
-          </div>
-          <div className="row">
-            <Button icon="random" onClick={() => setAsked(askAgain(asked))}>
-              Another question
-            </Button>
-            {asked.passage && (
-              <Button onClick={() => setAsked(challenge({ texts: material().texts }, MAX_CLAIM, asked))}>
-                Another passage
-              </Button>
-            )}
-          </div>
-          {asked.passage && (
-            <Bearing
-              key={asked.passage}
-              asked={asked}
-              essay={from?.kind === "essay" ? from.id : null}
-              note={from?.kind === "note" ? from.id : null}
-              onQuestion={(question) => setAsked({ ...asked, question })}
-            />
-          )}
-          <div className="row">
+          <div className="row line-end">
+            <p className="small quiet">
+              {asked.passage
+                ? (words ?? (asked.chosen ? "You selected" : "You wrote"))
+                : "A question for you"}
+            </p>
             <Button
-              icon="essay"
-              onClick={() => {
-                setWriting({ claim: asked.passage, question: asked.question });
-                setAsked(null);
-              }}
-            >
-              Write down what you think
-            </Button>
-            <Button
-              kind="quiet"
+              icon="close"
+              iconOnly="Done"
               onClick={() => {
                 setAsked(null);
                 if (isInWindow) toWrite();
                 else rescueFocus(() => section.current?.querySelector("button"));
               }}
-            >
-              Done
-            </Button>
+            />
+          </div>
+          <div className="stack-tight focus-target" tabIndex={-1} data-question aria-live="polite">
+            {asked.passage && (
+              <blockquote className="serif clamp" dir="auto">
+                {asked.passage}
+              </blockquote>
+            )}
+            <p className="serif challenge-question">{asked.question}</p>
+          </div>
+          <div className="card-tools">
+            <Button icon="random" iconOnly="Another question" onClick={() => setAsked(askAgain(asked))} />
+            {asked.passage && (
+              <Button
+                icon="next"
+                iconOnly="Another passage"
+                onClick={() => setAsked(challenge({ texts: material().texts }, MAX_CLAIM, asked))}
+              />
+            )}
+            <Button
+              icon="essay"
+              iconOnly="Write down what you think"
+              onClick={() => {
+                setWriting({ claim: asked.passage, question: asked.question });
+                setAsked(null);
+              }}
+            />
+            {asked.passage && (
+              <Bearing
+                key={asked.passage}
+                asked={asked}
+                essay={from?.kind === "essay" ? from.id : null}
+                note={from?.kind === "note" ? from.id : null}
+                onQuestion={(question) => setAsked({ ...asked, question })}
+              />
+            )}
           </div>
         </section>
       )}
@@ -163,6 +164,22 @@ export function Reflections({
       <Paged<ReflectionPage>
         path={`/reflections${from ? `?kind=${from.kind}&id=${from.id}` : ""}`}
         what="reflections"
+        line={
+          from &&
+          ((count) => (
+            <div className="row line-end">
+              {count}
+              {!shown && !isInWindow && (
+                <Button
+                  icon="reflect"
+                  iconOnly={hasDraft(newKey(from)) ? "Continue your reflection" : "Write a reflection"}
+                  data-write
+                  onClick={() => setWriting({})}
+                />
+              )}
+            </div>
+          ))
+        }
       >
         {({ reflections }, { reload }, first) => (
           <>
@@ -183,19 +200,6 @@ export function Reflections({
                   </li>
                 ))}
               </ul>
-            )}
-            {from && !shown && !isInWindow && (
-              <div className="row">
-                {hasDraft(newKey(from)) ? (
-                  <Button icon="plus" data-write onClick={() => setWriting({})}>
-                    Continue your reflection
-                  </Button>
-                ) : (
-                  <Button icon="plus" data-write onClick={() => setWriting({})}>
-                    Write a reflection
-                  </Button>
-                )}
-              </div>
             )}
             {from && shown && (
               <NewReflection
@@ -278,9 +282,24 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
   }
   return (
     <div className="stack-tight" ref={card}>
-      <h3>
-        <time dateTime={item.createdAt}>{shownDay(item.createdAt)}</time>
-      </h3>
+      <div className="row line-end">
+        <h3>
+          <time dateTime={item.createdAt}>{shownDay(item.createdAt)}</time>
+        </h3>
+        <Button
+          data-correct
+          icon="edit"
+          iconOnly={`Correct wording, ${shownDay(item.createdAt)}`}
+          data-tip="Correct wording"
+          onClick={() => setEditing(true)}
+        />
+        <Button
+          icon="trash"
+          iconOnly={`Remove reflection, ${shownDay(item.createdAt)}`}
+          data-tip="Remove"
+          onClick={() => setRemoving(true)}
+        />
+      </div>
       <p className="serif prose" dir="auto">
         {item.claim}
       </p>
@@ -330,21 +349,6 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
       )}
       {item.correctedAt && <p className="small quiet">Wording corrected {shownDay(item.correctedAt)}</p>}
       {error && <Message tone="bad">{error}</Message>}
-      <div className="row">
-        <Button
-          data-correct
-          aria-label={`Correct wording, ${shownDay(item.createdAt)}`}
-          onClick={() => setEditing(true)}
-        >
-          Correct wording
-        </Button>
-        <Button
-          aria-label={`Remove reflection, ${shownDay(item.createdAt)}`}
-          onClick={() => setRemoving(true)}
-        >
-          Remove
-        </Button>
-      </div>
       <Confirm
         title="Remove this reflection?"
         open={removing}
@@ -565,22 +569,28 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
         )}
         <Words claim={value.claim} text={value.text} onChange={set} describedBy={question}>
           <section className="stack-tight" aria-label="A question about the claim">
-            <div aria-live="polite" id={question}>
-              {value.question && <p className="serif">{value.question}</p>}
-            </div>
-            <div className="row" ref={asking}>
-              <Button onClick={() => set({ question: nextChallenge(value.question) })}>
-                {value.question ? "Ask another question" : "Add a question about the claim"}
-              </Button>
+            <div className="row line-end" ref={asking}>
+              <div aria-live="polite" id={question}>
+                {value.question ? (
+                  <p className="serif">{value.question}</p>
+                ) : (
+                  <p className="small quiet">A question can help you weigh it.</p>
+                )}
+              </div>
+              <Button
+                icon={value.question ? "random" : "challenge"}
+                iconOnly={value.question ? "Ask another question" : "Add a question about the claim"}
+                onClick={() => set({ question: nextChallenge(value.question) })}
+              />
               {value.question && (
                 <Button
+                  icon="close"
+                  iconOnly="Leave the question out"
                   onClick={() => {
                     set({ question: "" });
                     rescueFocus(() => asking.current?.querySelector("button"));
                   }}
-                >
-                  Leave the question out
-                </Button>
+                />
               )}
             </div>
           </section>
@@ -593,35 +603,33 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
           options={[{ value: "", label: "Leave it open" }, ...DECISIONS]}
         />
         <section className="stack-tight" aria-label="Evidence">
-          <h3>Passages to weigh</h3>
+          <div className="row line-end" ref={add}>
+            <h3>Passages to weigh</h3>
+            {value.evidence.length < MAX_EVIDENCE && (
+              <Button icon="quote" iconOnly="Add a Quote" onClick={() => setPicking(true)} />
+            )}
+          </div>
           <p className="small quiet">
             Add passages that support the claim and passages that do not. You decide what they show.
           </p>
           {value.evidence.length > 0 && (
             <ul className="stack-tight" ref={evidence}>
               {value.evidence.map((part, position) => (
-                <li key={part.id} className="row row-between">
+                <li key={part.id} className="row line-end">
                   <q className="serif clamp">{part.text}</q>
                   <Button
-                    aria-label={`Leave out: ${part.text.slice(0, 60)}`}
+                    icon="close"
+                    iconOnly={`Leave out: ${part.text.slice(0, 60)}`}
+                    data-tip="Leave out"
                     onClick={() => {
                       set({ evidence: value.evidence.filter((other) => other.id !== part.id) });
                       if (value.evidence.length > 1) focusRow(evidence.current, position);
                       else rescueFocus(() => add.current?.querySelector("button"));
                     }}
-                  >
-                    Leave out
-                  </Button>
+                  />
                 </li>
               ))}
             </ul>
-          )}
-          {value.evidence.length < MAX_EVIDENCE && (
-            <div ref={add}>
-              <Button icon="quote" onClick={() => setPicking(true)}>
-                Add a Quote
-              </Button>
-            </div>
           )}
         </section>
         {error && <Message tone="bad">{error} What you typed is still here.</Message>}

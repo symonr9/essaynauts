@@ -157,9 +157,12 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
                 </span>
               </label>
               <span className="row">
-                <Button aria-label={`Edit ${name}`} onClick={() => setOpen({ id: source.id, what: "edit" })}>
-                  Edit
-                </Button>
+                <Button
+                  icon="edit"
+                  iconOnly={`Edit ${name}`}
+                  data-tip="Edit"
+                  onClick={() => setOpen({ id: source.id, what: "edit" })}
+                />
                 <ActionMenu
                   label={`Actions for ${name}`}
                   items={[

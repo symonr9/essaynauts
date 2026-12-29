@@ -208,7 +208,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Select a word in your essay, or type one, to see its meanings and other words to use. Choose one to replace the word you looked up. Undo brings the old word back.",
-          "Check this essay finds doubled words and words that return soon in one paragraph. Whether to change them is up to you.",
+          "Under Repeated words, the magnifier checks this essay for doubled words and words that return soon in one paragraph. Whether to change them is up to you.",
         ],
         example:
           "Look up “gates” and you see choices for “gate”, such as “entrance”. Fix the ending yourself after you choose.",
