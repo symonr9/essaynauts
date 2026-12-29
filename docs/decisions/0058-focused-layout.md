@@ -39,6 +39,8 @@ Alt+N does nothing while a text field has focus, because some keyboards type a l
 
 The full-width text makes long lines on a wide screen. The maintainer prefers the room. Revisit if readers find long lines tiring.
 
+**Revised on 2026-12-29, a second time.** Every row of tabs looks like folder tabs. The chosen one opens onto the page below it, and the others are filled. The maintainer asked for this after [trying tabs at the left](0079-theme-grounds.md#tried-and-left-out).
+
 ## Alternatives
 
 | Option | Reason against it now |

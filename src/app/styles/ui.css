@@ -523,10 +523,6 @@
     margin-block-start: calc(-1 * var(--content-start, 0px));
     margin-inline: calc(-1 * var(--content-inline, 0px));
   }
-  .side-top .filter-panel {
-    max-block-size: 45dvh;
-    overflow-y: auto;
-  }
   .page-top-bar {
     display: grid;
     gap: var(--gap-3);
@@ -565,9 +561,7 @@
     }
     /* Focus moved by the keyboard lands below the top, not under it. */
     html:has(.page-top) {
-      scroll-padding-block-start: calc(
-        var(--page-top-size, 12rem) + var(--side-top-size, 0px) + var(--gap-3)
-      );
+      scroll-padding-block-start: calc(var(--page-top-size, 12rem) + var(--gap-3));
     }
     /* A line under the top once the page has scrolled under it. Without support the top still stays in view. */
     @container page-top scroll-state(stuck: block-start) {

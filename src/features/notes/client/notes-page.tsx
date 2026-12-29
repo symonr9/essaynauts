@@ -38,11 +38,11 @@ import { noteTitle as titleOf } from "./note-menu";
 const shownTitle = (note: NoteSummary) => titleOf(note).replace(/^./, (first) => first.toUpperCase());
 
 const VIEWS = [
-  { value: "all", label: "All notes", icon: "thought" },
-  { value: "quotes", label: "All quotes", icon: "quote" },
-  { value: "subjects", label: "All subjects", icon: "subject" },
-  { value: "reflections", label: "All reflections", icon: "reflect" },
-  { value: "trash", label: "Trash", icon: "trash" },
+  { value: "all", label: "All notes" },
+  { value: "quotes", label: "All quotes" },
+  { value: "subjects", label: "All subjects" },
+  { value: "reflections", label: "All reflections" },
+  { value: "trash", label: "Trash" },
 ] as const;
 
 export function NotesPage() {
@@ -71,7 +71,7 @@ export function NotesPage() {
           </>
         }
       />
-      <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop side>
+      <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop>
         {view === "all" && <AllNotes />}
         {view === "quotes" && <AllQuotes />}
         {view === "subjects" && <AllSubjects />}

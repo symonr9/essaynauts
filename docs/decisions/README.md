@@ -82,7 +82,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0076. Item windows](0076-item-windows.md) | Accepted as a direction, details proposed | Which things open over the list they came from? |
 | [0077. sqlite-vec](0077-sqlite-vec.md) | Accepted as a direction, details proposed | What compares a search with the meaning of every passage? |
 | [0078. Simple settings](0078-simple-settings.md) | Accepted as a direction, details proposed | How can Settings and its words stay easy for a new reader? |
-| [0079. Side tabs and theme grounds](0079-side-tabs.md) | Proposed | Where do left tabs help, and what follows Day and Night? |
+| [0079. Theme grounds](0079-theme-grounds.md) | Proposed | What follows Day and Night? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

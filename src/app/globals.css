@@ -629,9 +629,14 @@
     text-align: center;
   }
 
+  /* Folder tabs on one line. The chosen one opens onto what is below it, so it has the color of the ground there. */
   .tabs {
+    --tab-ground: var(--page);
+    :is(.panel, .dialog) & {
+      --tab-ground: var(--surface);
+    }
     display: flex;
-    gap: var(--gap-4);
+    gap: var(--gap-1);
     /* One row that scrolls sideways when there is no room, with a fade where more tabs wait. */
     overflow-x: auto;
     scrollbar-width: none;
@@ -639,7 +644,8 @@
     overscroll-behavior-x: contain;
     /* A mouse can drag the row, so dragging selects no words. */
     user-select: none;
-    border-block-end: 1px solid var(--line);
+    /* A shadow, because a tab cannot cover a border of the row that scrolls it. */
+    box-shadow: inset 0 -1px var(--edge);
     @supports (animation-timeline: scroll()) {
       mask-image: linear-gradient(
         to right,
@@ -657,100 +663,33 @@
       align-items: center;
       gap: var(--gap-1);
       white-space: nowrap;
-      padding: var(--gap-2) 0;
+      padding: var(--gap-2) var(--gap-3);
       min-block-size: 2.5rem;
-      border: 0;
-      border-block-end: 2px solid transparent;
-      background: none;
+      border: 1px solid transparent;
+      border-block-start-width: 3px;
+      border-block-end: 0;
+      border-radius: var(--round-control) var(--round-control) 0 0;
+      background: color-mix(in oklab, var(--tab-ground), var(--ink) 7%);
+      background-clip: padding-box;
+      /* The line of the row runs on under the tabs that are not chosen. */
+      box-shadow: inset 0 -1px var(--edge);
       color: var(--quiet);
       font-weight: 600;
       cursor: pointer;
+      &:hover {
+        color: var(--ink);
+        background-color: var(--selected);
+      }
       &:focus-visible {
         outline-offset: -2px;
       }
     }
-    & [aria-selected="true"] {
+    & [role="tab"][aria-selected="true"] {
+      border-color: var(--edge);
+      border-block-start-color: var(--accent);
+      background: var(--tab-ground);
+      box-shadow: none;
       color: var(--accent);
-      border-block-end-color: var(--accent);
-    }
-  }
-  /*
-   * Tabs down the left of their panel, where the window has room for both. SIDE_TABS in controls.tsx has the same width.
-   * Anywhere narrower they are the usual row, without icons.
-   */
-  .side-tabs {
-    display: grid;
-    gap: var(--gap-4);
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    & > * {
-      min-inline-size: 0;
-    }
-  }
-  .side-column {
-    display: grid;
-    gap: var(--gap-4);
-    grid-template-columns: minmax(0, 1fr);
-    &:not(:has(> :not([hidden]))) {
-      display: none;
-    }
-  }
-  .side-tab-icon {
-    display: none;
-  }
-  @media (min-width: 70rem) {
-    .side-tabs {
-      grid-template-columns: 13rem minmax(0, 1fr);
-      gap: var(--gap-5);
-    }
-    .side-tab-icon {
-      display: contents;
-    }
-    .side-column > .tabs {
-      display: grid;
-      gap: var(--gap-1);
-      overflow: visible;
-      border: 0;
-      mask-image: none;
-      animation: none;
-      & [role="tab"] {
-        display: flex;
-        gap: var(--gap-2);
-        min-block-size: var(--target);
-        padding-inline: var(--gap-3);
-        border: 1px solid transparent;
-        border-radius: var(--round-control);
-        color: var(--ink);
-        font-weight: 400;
-        text-align: start;
-        &:hover {
-          background: var(--selected);
-        }
-        &[aria-selected="true"] {
-          border-color: var(--accent);
-          background: var(--selected);
-          font-weight: 600;
-        }
-      }
-    }
-  }
-  /* The column and the panel's toolbar stay in view under the top of the page. */
-  @media (min-width: 70rem) and (min-height: 34rem) {
-    .side-column {
-      position: sticky;
-      inset-block-start: calc(var(--page-top-size, 0px) + var(--gap-2));
-      max-block-size: calc(100dvh - var(--page-top-size, 0px) - var(--gap-4));
-      overflow-y: auto;
-    }
-    .side-top {
-      position: sticky;
-      inset-block-start: var(--page-top-size, 0px);
-      z-index: 19;
-      background: var(--page);
-      padding-block-end: var(--gap-2);
-      &:not(:has(.page-top-slot > *)) {
-        display: none;
-      }
     }
   }
 
@@ -925,7 +864,7 @@
   @media (forced-colors: active) {
     .rail-link[aria-current="page"],
     .settings-nav a[aria-current],
-    .side-column [aria-selected="true"],
+    .tabs [role="tab"][aria-selected="true"],
     .choice:has(:checked),
     .button[aria-pressed="true"] {
       border: 2px solid Highlight;

@@ -67,14 +67,14 @@ export function PageTop({ back, children }: PageTopProps) {
   return isInWindow ? <InWindowPart slot="top">{bar}</InWindowPart> : <StickyTop>{bar}</StickyTop>;
 }
 
-/** Scrolling to a focused item leaves room for a sticky top, however tall its tabs, filters or search box make it. */
-function useMeasuredTop(name: `--${string}`) {
+function StickyTop({ children }: { children: ReactNode }) {
   const top = useRef<HTMLDivElement>(null);
+  // Scrolling to a focused item leaves room for the top, however tall its tabs, filters or search box make it.
   useEffect(() => {
     const element = top.current;
     if (!element) return;
     const root = document.documentElement;
-    const measure = (height: number) => root.style.setProperty(name, `${Math.ceil(height)}px`);
+    const measure = (height: number) => root.style.setProperty("--page-top-size", `${Math.ceil(height)}px`);
     measure(element.getBoundingClientRect().height);
     const observer = new ResizeObserver(([entry]) =>
       measure(entry?.borderBoxSize[0]?.blockSize ?? element.offsetHeight),
@@ -82,49 +82,15 @@ function useMeasuredTop(name: `--${string}`) {
     observer.observe(element);
     return () => {
       observer.disconnect();
-      root.style.removeProperty(name);
+      root.style.removeProperty("--page-top-size");
     };
-  }, [name]);
-  return top;
-}
-
-function StickyTop({ children }: { children: ReactNode }) {
+  }, []);
   return (
-    <div className="page-top" ref={useMeasuredTop("--page-top-size")}>
+    <div className="page-top" ref={top}>
       {children}
     </div>
   );
 }
-
-/**
- * The panel beside a column of tabs. It holds the toolbar of its list, so the tabs keep their place when one list has a
- * toolbar and the next has none. Where the tabs are a row, the toolbar joins the top of the page as usual.
- */
-export function SidePanel({ isBeside, children }: { isBeside: boolean; children: ReactNode }) {
-  const page = useContext(SlotsContext);
-  const [own, setOwn] = useState<Slots>({});
-  const setSlot = useCallback(
-    (name: SlotName, element: HTMLElement | null) =>
-      setOwn((now) => (now[name] === element ? now : { ...now, [name]: element })),
-    [],
-  );
-  const beside = useMemo(
-    () => ({ slots: { ...page?.slots, tools: own.tools, list: own.list }, setSlot }),
-    [page, own, setSlot],
-  );
-  return (
-    <SlotsContext value={isBeside ? beside : page}>
-      {isBeside && <SideTop />}
-      {children}
-    </SlotsContext>
-  );
-}
-
-const SideTop = () => (
-  <div className="side-top" ref={useMeasuredTop("--side-top-size")}>
-    <PageSlot name="tools" />
-  </div>
-);
 
 /** Where a list shows its count and its Select button: beside the search, or beside the heading above the list. */
 export function ListSlot() {

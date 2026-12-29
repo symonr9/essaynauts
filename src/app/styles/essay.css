@@ -151,7 +151,7 @@
       flex: 1 0 auto;
       justify-items: center;
       gap: 2px;
-      padding: var(--gap-1) 2px;
+      padding: var(--gap-1) 1px;
       font-size: 0.75rem;
     }
   }

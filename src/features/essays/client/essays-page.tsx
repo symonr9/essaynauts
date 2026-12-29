@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { TagSelect } from "@/features/library/client/tags";
 import { shownDay } from "@/features/library/shared/dates";
 import { newKey } from "@/features/connections/client/reflections";
-import { NewPrompt, PromptCard, SavedPrompts } from "@/features/prompts/client/prompts";
+import { NewPrompt, SavedPrompts } from "@/features/prompts/client/prompts";
 import { useArrivingArt } from "@/features/worlds/client/settling";
 import { draftsUnder, forgetDraft, hasDraft } from "@/ui/use-draft";
 import { api, messageOf } from "@/ui/api";
@@ -60,18 +60,15 @@ const LAYOUTS: readonly SwitchOption<Layout>[] = [
 ];
 
 const VIEWS = [
-  { value: "active", label: "Essays", icon: "essay" },
-  { value: "prompt", label: "New prompt", icon: "prompt" },
-  { value: "saved", label: "Saved prompts", icon: "save" },
-  { value: "archive", label: "Archive", icon: "archive" },
-  { value: "trash", label: "Trash", icon: "trash" },
+  { value: "active", label: "Essays" },
+  { value: "prompt", label: "New prompt" },
+  { value: "saved", label: "Saved prompts" },
+  { value: "archive", label: "Archive" },
+  { value: "trash", label: "Trash" },
 ] as const;
 
 export function EssaysPage() {
   const [view, setView] = useTab<(typeof VIEWS)[number]["value"]>("essays:view", VIEWS);
-  // The small prompt is drawn once the list shows, and waits behind the other tabs with the same quote.
-  const [hasPrompt, setHasPrompt] = useState(view === "active");
-  if (view === "active" && !hasPrompt) setHasPrompt(true);
   const [starting, setStarting] = useState(false);
   return (
     <>
@@ -91,15 +88,7 @@ export function EssaysPage() {
           </>
         }
       />
-      <Tabs
-        label="Essays"
-        value={view}
-        onChange={setView}
-        options={[...VIEWS]}
-        inTop
-        side
-        beside={hasPrompt && <PromptCard hidden={view !== "active"} />}
-      >
+      <Tabs label="Essays" value={view} onChange={setView} options={[...VIEWS]} inTop>
         {view === "prompt" ? (
           <NewPrompt />
         ) : view === "saved" ? (

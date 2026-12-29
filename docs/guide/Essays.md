@@ -7,7 +7,6 @@
 Open **Essays** and choose **New essay** for a blank page. If you want help starting:
 
 - **Type or outline** lets you pick a type such as Review or Personal essay, a Mini-essay, or an outline for a close reading, a comparison or a personal reflection.
-- **Writing prompt**, the small card beside your essays, has a question to start from. Its arrow opens the same one under **New prompt**.
 - **New prompt** shows a question or a small exercise beside something from your library.
 
 A Mini-essay aims for 500 words. You can write past it or remove the target.

@@ -28,32 +28,6 @@
   .prompt-tools {
     gap: 0;
   }
-  /* Room for a usual question is kept, so little moves when it arrives. */
-  .prompt-small {
-    & .card-head h2 {
-      font-weight: 600;
-    }
-    & .prompt-small-words {
-      min-block-size: 4.5rem;
-    }
-    & .clamp {
-      -webkit-line-clamp: 3;
-      line-clamp: 3;
-    }
-    & .field-error {
-      color: var(--bad);
-    }
-    /* Both fit beside each other in the column of tabs. */
-    & .prompt-small-foot {
-      flex-wrap: nowrap;
-      gap: 0;
-      margin-inline-end: -0.6rem;
-      & > button {
-        white-space: nowrap;
-        padding-inline: 0.75rem;
-      }
-    }
-  }
   .prompt-book {
     flex: 0 1 24rem;
     display: flex;
