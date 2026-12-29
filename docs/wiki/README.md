@@ -102,7 +102,7 @@ Yes. Paste up to 500,000 characters in Import notes. When most parts begin with 
 
 ### Can I hide covers on Quotes and Notes?
 
-Yes. In Settings, **Appearance** has one choice for Quotes and one for other Notes. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
+Yes. Settings has one choice for Quotes under **General** and one for other Notes under **Advanced**. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
 
 ### Can I change how a cover is cropped?
 

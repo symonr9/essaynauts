@@ -36,4 +36,4 @@ A page can hold notes from many works. Leave an empty line before each work and 
 
 A model is optional and usually sorts better without the marks. It can also find works and speakers, and suggest tags. Your words stay as you pasted them unless you accept a repair.
 
-Choose a model in **Settings**, under **Search and summaries**. If you choose Claude or Ollama Cloud, the notes you import are sent there to be sorted, with the names of your tags, the works they mention and the sources you named.
+Choose a model in **Settings**, under **Search and AI**. If you choose Claude or Ollama Cloud, the notes you import are sent there to be sorted, with the names of your tags, the works they mention and the sources you named.

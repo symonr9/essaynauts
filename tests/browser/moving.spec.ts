@@ -63,27 +63,3 @@ test("UI-08 a Note can be moved to Trash and back from any list, and a book hidd
   await page.getByRole("menuitem", { name: "Hide from my library" }).click();
   await expect(page.getByText("This book is hidden from your library.")).toBeVisible();
 });
-
-test("UI-06 and UI-09 Settings keeps short fields short, and its sections fold, stay folded and open for a link", async ({
-  page,
-  server,
-}) => {
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await openReady(server, page, "/settings");
-  const width = async (label: string | RegExp) => (await page.getByLabel(label).boundingBox())!.width;
-  expect(await width(/^Words needed/)).toBeLessThan(200);
-  for (const label of [/^Contact email/, "Folder for daily backups", "Backup file"])
-    expect(await width(label)).toBeLessThan(700);
-  const worlds = page.getByRole("region", { name: "Planets, Flora and Fauna" });
-  await expect(worlds.getByRole("button", { name: "Another sample" })).toBeVisible();
-  await worlds.getByRole("heading", { name: "Planets, Flora and Fauna" }).click();
-  await expect(worlds.getByRole("button", { name: "Another sample" })).toBeHidden();
-  await page.reload();
-  await expect(worlds.getByRole("heading", { name: "Planets, Flora and Fauna" })).toBeVisible();
-  await expect(worlds.getByRole("button", { name: "Another sample" })).toBeHidden();
-  await page
-    .getByRole("navigation", { name: "Settings sections" })
-    .getByRole("link", { name: "Worlds" })
-    .click();
-  await expect(worlds.getByRole("button", { name: "Another sample" })).toBeVisible();
-});

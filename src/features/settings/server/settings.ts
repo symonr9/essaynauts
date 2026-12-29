@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { readerSettings } from "@/server/db/schema";
 import { route } from "@/server/http/api";
 import type { App } from "@/server/platform/app";
-import { type Settings, settingsChange, type SettingsChange } from "../shared/settings";
+import { DEFAULT_MINIMUM, type Settings, settingsChange, type SettingsChange } from "../shared/settings";
 import { readTuning } from "@/features/worlds/shared/tuning";
 import { forgetArticles } from "@/features/lookup/server/article";
 import { forgetLookups } from "@/features/lookup/server/open-library";
@@ -15,7 +15,7 @@ const defaults = (app: App): Row => ({
   revision: 0,
   theme: "night",
   motion: "system",
-  completionMinimum: 500,
+  completionMinimum: DEFAULT_MINIMUM,
   welcomedAt: null,
   railCollapsed: false,
   sidebarStartsOpen: true,

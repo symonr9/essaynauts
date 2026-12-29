@@ -40,8 +40,8 @@ export const HELP_TOPICS = {
       {
         body: [
           "Results come in one collection, best match first. Each card names its type, and All types can show one type alone. The page also tells you when nothing you saved contains one of your words.",
-          "Settings shows three modes under Search and summaries: Words, Meaning, and Meaning and answers. To search by meaning, open Meaning there and download the search model. Essaynauts then goes through your library in the background, one short passage at a time.",
-          "Summaries are optional. Choose Claude, Ollama Cloud or Ollama under Meaning and answers, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. Point at one, or tap it, to see its passages outlined. The summary can still misread them, so open a source before you rely on it.",
+          "Turn on smart search in Settings, under Search and AI, to find ideas even when the words are different. It’s a one-time download.",
+          "Summaries are optional. Choose an AI provider in Settings, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. Point at one, or tap it, to see its passages outlined. The summary can still misread them, so open a source before you rely on it.",
         ],
       },
     ],
@@ -140,7 +140,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "A model is optional and usually sorts better. You do not need the marks then. It also finds works and speakers, and suggests tags and repairs of scanning mistakes. Your words stay as you pasted them unless you accept a repair.",
-          "Choose a model under Search and summaries in Settings. Then use Importing notes in Settings to say how you write and what it may suggest.",
+          "Turn on AI in Settings, under Search and AI. To change how notes are sorted, open Your data, then Advanced.",
         ],
       },
     ],
@@ -194,7 +194,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Sources lists the Quotes your essay cites and whether each still matches what you saved. It also points out quoted words that match a Quote but are not linked to it.",
-          "Sources as you write shows what you saved that is close to the paragraph you are in, once you pause. It compares meaning, so it needs the search model from Settings. Anecdotes never appear there by themselves. Press the sparkles to turn it on or off.",
+          "Sources as you write shows what you saved that is close to the paragraph you are in, once you pause. It needs smart search, which you can turn on in Settings. Anecdotes never appear there by themselves. Press the sparkles to turn it on or off.",
           "The quotation mark, Quotes for this paragraph, looks for saved Quotes that bear on the words you are in or have selected.",
           "Search everything you saved at the top. A Quote can go into your essay, whole or in part, with its source. Use the button, the keyboard or drag it in. Your thoughts and other essays open instead.",
           "The filter icon, Look in, narrows the search to Quotes that hold your exact words, from your whole library, this essay's works or what you linked.",
@@ -221,7 +221,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Press Challenge my thinking to get a question about something you wrote. Is it true in every circumstance? What does it leave out? Select words first to choose what the question is about.",
-          "What I saved about this sets your own Notes, Quotes and essays beside the claim. If you chose who writes under Search and summaries in Settings, Question from my Notes asks one that rests on them.",
+          "What I saved about this sets your own Notes, Quotes and essays beside the claim. With AI summaries on, Question from my Notes asks one based on them.",
           "Then change your essay, or ask another question. To keep your answer, choose Write down what you think. There you can weigh saved passages and say where that leaves the claim. The reflection is saved with the date.",
         ],
         example:
@@ -262,26 +262,25 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Choose the theme, how much the pages move, whether the navigation shows only icons and whether new essays open with the sidebar. Set how many words an essay needs before you can unlock its Fauna or mark it complete. The default is 500 and the lowest is 100.",
-          "Quotes and other Notes show the cover of their work when it has one. Turn either off under Appearance, or with Show covers on the Notes page.",
-          "Download your writing as a ZIP of Markdown files to read or use elsewhere. Essaynauts cannot read it back in.",
+          "Settings are grouped into General, Writing, Search and AI, Worlds, and Your data. You’ll find less common options under Advanced.",
+          "Changes save right away. If something has a Save button, choose it when you’re done typing.",
         ],
       },
       {
         body: [
-          "Planets, Flora and Fauna sets how natural or strange new finds are and how often rare ones appear. A sample shows what to expect. What you already have stays the same.",
+          "Under Worlds, choose a style for new worlds, plants and creatures. Everything you’ve already found stays the same.",
         ],
       },
       {
         body: [
-          "To back up your library, choose Download a backup and move the file to another drive or device. Anyone who has the file can read it.",
-          "For daily backups, enter a folder and turn them on. Essaynauts saves one each day it is open and keeps the last seven. If one fails, Home and Settings tell you.",
+          "Your library lives on this computer, so back it up. Under Your data, download a backup or choose a folder for daily ones. Essaynauts keeps the last seven.",
+          "Anyone who has a backup file can open it, so keep it somewhere safe.",
         ],
       },
       {
         body: [
-          "To restore, choose a backup file and then Check this backup. You see what it holds beside what you have now. Choose Replace my library to go ahead.",
-          "To move to another computer, install Essaynauts there and restore your backup from its Settings. The library you replace is kept, and Bring back returns to it.",
+          "To restore a backup, choose the file and compare it with what you have now. Then choose Replace my library.",
+          "Changed your mind? You’ll find your previous libraries under Advanced. To move to a new computer, install Essaynauts there and restore your backup.",
         ],
       },
     ],

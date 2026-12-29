@@ -385,29 +385,30 @@ test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back
 });
 
 test("BW-28: sliders and styles show a sample and are kept", async ({ server, page }) => {
-  await openReady(server, page, "/settings");
+  await openReady(server, page, "/settings#worlds");
   const sample = page
-    .getByRole("img", { name: /^A sample world/ })
+    .getByRole("img", { name: /^An example world/ })
     .locator("canvas")
     .first();
   const before = await sample.evaluate(picture);
   await page.getByRole("radio", { name: /^Dreamlike/ }).check();
   await expect.poll(() => sample.evaluate(picture)).not.toBe(before);
-  await page.getByText("Fine-tune").click();
-  const luck = page.getByRole("slider", { name: "Fauna luck" });
+  await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
+  const luck = page.getByRole("slider", { name: "Chance of rare Fauna" });
   // Passing through a style's own values keeps the controls open and the slider in hand.
-  const fantasy = page.getByRole("slider", { name: "Realistic or fantastical" });
+  const fantasy = page.getByRole("slider", { name: "Realism" });
   await fantasy.focus();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await expect(fantasy).toBeFocused();
   await luck.focus();
   await page.keyboard.press("End");
-  await expect(luck).toHaveAttribute("aria-valuetext", /^×10\. Rare 67%, Mythical 7%$/);
+  await expect(luck).toHaveAttribute("aria-valuetext", /^Rare 67%, Mythical 7%$/);
   await expect(page.getByRole("radio", { name: /^Your own/ })).toBeChecked();
   await expect
     .poll(async () => (await call<{ worlds: object }>(page, "GET", "/settings")).worlds)
     .toMatchObject({ fantasy: 90, faunaLuck: 10 });
   await page.reload();
+  await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
   await expect(luck).toHaveValue("10");
 });

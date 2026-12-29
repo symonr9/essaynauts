@@ -447,7 +447,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         <BookSearch key={medium} medium={medium} chosen={lookupKey} onChoose={choose} />
       ) : (
         <p className="small quiet">
-          Library search is off. You can turn it on in <Link href="/settings">Settings</Link>.
+          Online search is off. Turn it on in <Link href="/settings#book-search">Settings</Link>.
         </p>
       )}
       <form

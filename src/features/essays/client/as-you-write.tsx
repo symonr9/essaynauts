@@ -49,7 +49,7 @@ interface ParagraphProps {
   onBrowse: () => void;
 }
 
-const SETTINGS = "/settings?search=meaning#answers";
+const SETTINGS = "/settings#answers";
 const HIDDEN = "essaynauts-about-writing-sources";
 const offer = {
   isHidden() {

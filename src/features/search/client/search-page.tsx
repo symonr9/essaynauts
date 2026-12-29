@@ -284,8 +284,7 @@ export function SearchPage() {
       )}
       {!reply && !kept && !asking.busy && !canAsk && settings && (
         <p className="small quiet">
-          <Link href="/settings?search=answers#answers">Set up summaries</Link> to read what your passages add
-          up to.
+          <Link href="/settings#answers">Set up summaries</Link> to read what your passages add up to.
         </p>
       )}
     </>

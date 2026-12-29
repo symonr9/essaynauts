@@ -15,10 +15,10 @@ async function addBook(page: Page, server: TestServer, title: string) {
 }
 
 test("BACKUP-01: a downloaded backup is checked, restored and can be undone", async ({ page, server }) => {
-  await openReady(server, page, "/settings");
+  await openReady(server, page, "/settings#data");
   await addBook(page, server, "The Lighthouse");
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download a backup" }).click();
+  await page.getByRole("button", { name: "Download backup" }).click();
   const file = await downloading;
   expect(file.suggestedFilename()).toMatch(/^essaynauts-backup-\d{4}-\d{2}-\d{2}\.essaynauts$/);
   const saved = path.join(server.root, "saved.essaynauts");
@@ -28,9 +28,8 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
 
   // Another page that stays open must not write into the restored library.
   const other = await page.context().newPage();
-  await other.goto(`${server.url}/settings`);
-  await expect(other.getByLabel("Start new essays with the writing sidebar shown")).toBeVisible();
-  await expect(other.getByRole("button", { name: "Turn on daily backups" })).toBeVisible();
+  await other.goto(`${server.url}/settings#data`);
+  await expect(other.getByRole("button", { name: "Turn on" })).toBeVisible();
 
   // An essay left open says what happened instead of staying quiet or claiming that Essaynauts is closing.
   const writing = await page.context().newPage();
@@ -38,9 +37,9 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   await expect(writing.getByRole("textbox", { name: "Essay text" })).toBeVisible();
 
   await page.getByLabel("Backup file").setInputFiles(saved);
-  await page.getByRole("button", { name: "Check this backup" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   const dialog = page.getByRole("dialog", { name: "Replace your library?" });
-  await expect(dialog.getByRole("row", { name: "Works 2 1" })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: "Books and more 2 1" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Keep my library" })).toBeFocused();
   await dialog.getByRole("button", { name: "Replace my library" }).click();
   await page.waitForURL(`${server.url}/`);
@@ -49,7 +48,8 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   await expect(page.getByText("The Lighthouse").first()).toBeVisible();
   await expect(page.getByText("Added after the backup")).toHaveCount(0);
 
-  await other.getByLabel("Start new essays with the writing sidebar shown").click();
+  await other.getByRole("link", { name: "Writing" }).click();
+  await other.getByLabel("Open the sidebar in new essays").click();
   await expect(other.getByText("Your library was restored in another tab.")).toBeVisible();
   await other.close();
   await expect(writing.getByText("Your library was restored in another tab.").first()).toBeVisible({
@@ -58,8 +58,9 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
   await expect(writing.getByText("Essaynauts is closing")).toHaveCount(0);
   await writing.close();
 
-  await page.goto(`${server.url}/settings`);
-  await page.getByRole("button", { name: /^Bring back the library replaced on/ }).click();
+  await page.goto(`${server.url}/settings#data`);
+  await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
+  await page.getByRole("button", { name: /^Restore the library replaced on/ }).click();
   await dialog.getByRole("button", { name: "Replace my library" }).click();
   await page.waitForURL(`${server.url}/`);
   await page.goto(`${server.url}/library`);
@@ -67,31 +68,31 @@ test("BACKUP-01: a downloaded backup is checked, restored and can be undone", as
 });
 
 test("BACKUP-02: another file is refused and the library stays", async ({ page, server }) => {
-  await openReady(server, page, "/settings");
-  await page.getByRole("button", { name: "Check this backup" }).click();
+  await openReady(server, page, "/settings#data");
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Choose a backup file first.")).toBeVisible();
   await page.getByLabel("Backup file").setInputFiles({
     name: "notes.essaynauts",
     mimeType: "application/octet-stream",
     buffer: Buffer.from("not a backup ".repeat(100)),
   });
-  await page.getByRole("button", { name: "Check this backup" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("This is not an Essaynauts backup.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("BACKUP-04: daily backups start at once, and a failure shows on Home", async ({ page, server }) => {
   const folder = path.join(server.root, "my backups");
-  await openReady(server, page, "/settings");
-  await page.getByLabel("Folder for daily backups").fill(folder);
-  await page.getByRole("button", { name: "Turn on daily backups" }).click();
+  await openReady(server, page, "/settings#data");
+  await page.getByLabel("Backup folder").fill(folder);
+  await page.getByRole("button", { name: "Turn on" }).click();
   await expect(page.getByText("That folder does not exist.")).toBeVisible();
   // The test library is the root itself, so use a folder beside it.
   const beside = `${server.root}-backups`;
   fs.mkdirSync(beside);
   try {
-    await page.getByLabel("Folder for daily backups").fill(beside);
-    await page.getByRole("button", { name: "Turn on daily backups" }).click();
+    await page.getByLabel("Backup folder").fill(beside);
+    await page.getByRole("button", { name: "Turn on" }).click();
     await expect(page.getByText("On. Last backup:")).toBeVisible();
     expect(fs.readdirSync(beside)).toHaveLength(1);
     const settings = path.join(server.root, "daily-backup.json");
@@ -101,7 +102,7 @@ test("BACKUP-04: daily backups start at once, and a failure shows on Home", asyn
     await page.getByRole("link", { name: "See why in Settings" }).click();
     await expect(page.getByText("The drive is not connected.")).toBeVisible();
     await page.getByRole("button", { name: "Turn off" }).click();
-    await expect(page.getByRole("button", { name: "Turn on daily backups" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
   } finally {
     fs.rmSync(beside, { recursive: true, force: true });
   }

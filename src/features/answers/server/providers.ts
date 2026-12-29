@@ -32,11 +32,7 @@ const SHORT_MS = 150_000;
 const REPLY_BYTES = 8 * 1024 * 1024;
 
 const off = () =>
-  new AppError(
-    "answers_off",
-    409,
-    "Nothing is set up to write this. Choose who writes in Settings, under Search and summaries.",
-  );
+  new AppError("answers_off", 409, "AI summaries are off. Turn them on in Settings, under Search and AI.");
 const failed = (code: string, status: number, message: string) => new AppError(code, status, message);
 export const unusable = () =>
   failed("answer_unusable", 502, "The reply did not rest on your passages, so it was dropped. Try again.");

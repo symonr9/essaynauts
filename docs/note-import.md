@@ -5,7 +5,7 @@ Paste notes from another app, check what they became and add them. **Import note
 ## What happens
 
 1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. [Bullets and headings](#lists-and-headings) of a formatted copy are kept. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game, article or talk works the same way.
-2. **Sort.** The model chosen under **Search and summaries** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it. The page names the model below the box and links to the settings for importing.
+2. **Sort.** The model chosen under **Search and AI** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it. The page names the model below the box and links to the settings for importing.
 3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note and choose the work. **Change all** acts on every Note that is coming in, or on the ones left out when nothing is. **Put back** then brings back what the reader left out, before anything the app did. Holding Shift selects a range. A new work starts as not started, and a box beside it marks it as finished, which also counts for its [discoveries](decisions/0067-other-media.md). The box never starts ticked.
 4. **Add.** All approved Notes and the works they need are saved together or not at all. The reader can add [a part first](#review-in-parts). **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
 
@@ -82,20 +82,20 @@ Claude and Ollama Cloud get up to ten minutes for one reply. A model on this com
 
 ## Settings
 
-**Importing notes** in Settings keeps these for the next import. The first three also work without a model.
+**Sorting imported notes**, in Settings under **Your data** and **Advanced**, keeps these for the next import. The first three also work without a model.
 
 | Setting | Choices | First |
 | --- | --- | --- |
-| A heading below another heading | A tag, or part of the chapter | A tag |
-| A bulleted list | A Note for each bullet, or one Note | Each bullet |
-| A Quote with several paragraphs | One Quote, or one for each paragraph | One Quote |
-| Words that could be the book’s or the reader’s | Go by how they sound, a Quote, or a Thought. The review marks them | How they sound |
-| Suggested tags | None, up to 1, 2, 3, 5 or 10 for each Note | Up to 5 |
-| Which tags | Any that fit, or only tags I already have | Any that fit |
-| A short line above a Quote | A comment on it, or a Thought | A comment |
-| Scanning mistakes | Suggest repairs, or leave the text alone | Suggest |
-| Lines that belong to nothing | Suggest leaving them out, or keep them as Thoughts | Suggest |
-| Anything else about how you write | Up to 500 characters for the model | Empty |
+| Bulleted lists | One Note per bullet, or one for the whole list | Per bullet |
+| Long quotes | Keep in one piece, or split into paragraphs | One piece |
+| Subheadings | Use as a tag, or as part of the chapter | Tag |
+| Suggest tags | No, or up to 1, 2, 3, 5 or 10 per Note | Up to 5 |
+| Tags to choose from | Any that fit, or only tags already in use | Any that fit |
+| When it’s unclear who wrote something | A best guess, a Quote, or a Thought. The review marks them | Best guess |
+| A short line above a Quote | Keep it with the Quote, or save it as a Thought | With the Quote |
+| Scanning mistakes | Suggest fixes, or leave them | Suggest |
+| Leftover lines | Suggest leaving them out, or save them as Thoughts | Suggest |
+| Anything else to know about your notes | Up to 500 characters for the model | Empty |
 
 ## Threats
 

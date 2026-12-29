@@ -180,10 +180,10 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   expect((await saved).url()).not.toContain("from=page");
   await expect(page.getByRole("heading", { level: 1, name: "The Slow Tide" })).toBeVisible();
 
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings#book-search`);
   await Promise.all([
     page.waitForResponse((reply) => reply.request().method() === "PATCH" && reply.ok()),
-    page.getByRole("checkbox", { name: /Search for details when adding/ }).uncheck(),
+    page.getByRole("switch", { name: "Look up details online" }).uncheck(),
   ]);
   await page.goto(`${server.url}/library`);
   const off = await openAdd(page);

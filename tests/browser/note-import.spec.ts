@@ -213,15 +213,16 @@ test("NF-06 a lost reply is asked again, and nothing changes or doubles meanwhil
 });
 
 test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, page, model }) => {
-  await openReady(server, page, "/settings?search=answers");
-  await expect(page.getByLabel("A Quote with several paragraphs")).toBeVisible();
-  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await openReady(server, page, "/settings#note-import");
+  await expect(page.getByLabel("Long quotes")).toBeVisible();
+  await page.getByRole("link", { name: "Turn on AI" }).click();
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
-  await expect(page.getByLabel("Suggested tags")).toBeVisible();
-  await page.getByLabel("Suggested tags").selectOption("Up to 3 for each Note");
-  // The section with the model says so too.
+  // The rules for imported notes follow the choice at once.
+  await page.goBack();
+  await page.getByLabel("Suggest tags").selectOption("Up to 3 per note");
   await expect(
-    page.getByRole("region", { name: "Importing notes" }).getByText("Saved.", { exact: true }),
+    page.getByRole("region", { name: "Sorting imported notes" }).getByText("Saved.", { exact: true }),
   ).toBeVisible();
   await page.goto(`${server.url}/import/notes`);
   await expect(page.getByText(/Ollama.* reads your notes/)).toBeVisible();
@@ -343,8 +344,8 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
         repairs: [],
       };
 const chooseModel = async (page: Page, url: string) => {
-  await page.goto(`${url}/settings?search=answers`);
-  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await page.goto(`${url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("ollama");
   // The rest of the page only waits for the provider. Leaving before the model is saved would sort without one.
   const saved = page.waitForResponse(
     (reply) => reply.request().method() === "PATCH" && !!reply.request().postData()?.includes("small:latest"),
@@ -810,7 +811,7 @@ test("NF-14 the page names the model, can read it again and leads to its setting
   await expect(how).toContainText("Model: small:latest (Ollama)");
   await box(page).fill("One.");
   await how.getByRole("link", { name: "Review import settings" }).click();
-  await expect(page.getByLabel("Suggested tags")).toBeVisible();
+  await expect(page.getByLabel("Suggest tags")).toBeVisible();
   await page.goBack();
   await expect(box(page)).toHaveValue("One.");
 });

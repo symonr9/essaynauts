@@ -26,7 +26,7 @@ const off = () =>
   new AppError(
     "lookup_off",
     409,
-    "Library search is off. Turn it on in Settings, or fill in the details by hand.",
+    "Online search is off. Turn it on in Settings, or fill in the details by hand.",
   );
 const notAddress = () =>
   new AppError("invalid_input", 400, "Paste the web address of a page, such as https://example.com/story.");

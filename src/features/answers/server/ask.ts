@@ -390,7 +390,7 @@ export async function suggestQuestion(
     throw new AppError(
       "anecdote_kept",
       409,
-      "These words come from an Anecdote. Allow Anecdotes in Settings, under Meaning and answers, to ask about them.",
+      "This comes from an anecdote. To ask about it, turn on Include anecdotes in Settings, under Search and AI.",
     );
   }
   const claim = plain(passage);

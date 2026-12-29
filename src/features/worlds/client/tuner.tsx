@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Message } from "@/ui/controls";
+import { Advanced } from "@/ui/setting-row";
 import { Slider } from "@/ui/slider";
 import { shapeFrom } from "../shared/fauna";
 import { drawGlobe, makePlanet, planetColors } from "../shared/planet";
@@ -23,14 +24,14 @@ export const vividness = (color: number) =>
           : "Vivid";
 const fancy = (fantasy: number) =>
   fantasy < 20
-    ? "True to nature"
+    ? "Very realistic"
     : fantasy < 45
-      ? "Mostly natural"
+      ? "Mostly realistic"
       : fantasy <= 55
-        ? "A mix of both"
+        ? "A mix"
         : fantasy <= 80
-          ? "Often strange"
-          : "Rarely natural";
+          ? "Mostly fantastical"
+          : "Very fantastical";
 /** How closely new discoveries take after their work or essay. */
 const closeness = (source: number) =>
   source < 20
@@ -45,7 +46,7 @@ const closeness = (source: number) =>
 const percent = (value: number) => `${value > 0 && value < 1 ? "under 1" : Math.round(value)}%`;
 function chances(luck: number): string {
   const { rare, mythical } = oddsOf(luck);
-  return `×${luck}. Rare ${percent(rare)}, Mythical ${percent(mythical)}`;
+  return `Rare ${percent(rare)}, Mythical ${percent(mythical)}`;
 }
 
 /** Invented books, so the preview shows what details do without reading the library. */
@@ -80,13 +81,9 @@ export function WorldTuner() {
     onChange: (value: number) => setTuning((now) => ({ ...now, [key]: value })),
   });
   const preset = PRESETS.find((one) => isSame(one.tuning, tuning))?.value ?? "custom";
-  const [isFine, setIsFine] = useState(preset === "custom");
   return (
     <div className="stack">
-      <p className="quiet">
-        These guide what you find next. Everything you already have stays as it is, and you can change a world
-        from its own page.
-      </p>
+      <p>Choose how new worlds, plants and creatures look. The ones you already have won’t change.</p>
       <ChoiceGroup
         legend="Style"
         name="world-style"
@@ -101,28 +98,23 @@ export function WorldTuner() {
           {
             value: "natural",
             label: "Naturalist",
-            hint: "Round worlds, soft colors and animals you might know.",
+            hint: "Soft colors and animals you might recognize.",
           },
-          { value: "balanced", label: "Balanced", hint: "Mostly natural, with something odd now and then." },
-          { value: "dream", label: "Dreamlike", hint: "Broken worlds, bright skies and walking houses." },
+          { value: "balanced", label: "Balanced", hint: "Mostly natural, with the odd surprise." },
+          { value: "dream", label: "Dreamlike", hint: "Bright skies, broken worlds and walking houses." },
           ...(preset === "custom"
-            ? [{ value: "custom", label: "Your own", hint: "Set with the controls below." }]
+            ? [{ value: "custom", label: "Your own", hint: "Your choices from Advanced." }]
             : []),
         ]}
       />
       <Preview tuning={tuning} sample={sample} />
       <div>
-        <Button icon="random" onClick={() => setSample((now) => now + 1)}>
-          Another sample
-        </Button>
+        <Button icon="random" iconOnly="Show another example" onClick={() => setSample((now) => now + 1)} />
       </div>
-      <details className="card" open={isFine} onToggle={(event) => setIsFine(event.currentTarget.open)}>
-        <summary>
-          <strong>Fine-tune</strong>
-        </summary>
+      <Advanced isChanged={preset === "custom"}>
         <div className="tuner-controls">
           <Slider
-            label="Realistic or fantastical"
+            label="Realism"
             min={0}
             max={100}
             step={5}
@@ -142,26 +134,26 @@ export function WorldTuner() {
             onCommit={() => save()}
           />
           <Slider
-            label="Follow the source"
+            label="Match to the book or essay"
             min={0}
             max={100}
             step={5}
             text={closeness(tuning.source)}
-            ends={["Anything goes", "Close"]}
+            ends={["Loose", "Close"]}
             {...slider("source")}
             onCommit={() => save()}
           />
           <Slider
-            label="Details from the work"
+            label="Places and objects in each world"
             min={0}
             max={4}
-            text={tuning.detail ? `Up to ${tuning.detail + 2}` : "The main two"}
+            text={`Up to ${tuning.detail + 2}`}
             ends={["Fewer", "More"]}
             {...slider("detail")}
             onCommit={() => save()}
           />
           <Slider
-            label="Planet luck"
+            label="Chance of rare worlds"
             min={0}
             max={10}
             step={0.5}
@@ -170,7 +162,7 @@ export function WorldTuner() {
             onCommit={() => save()}
           />
           <Slider
-            label="Flora luck"
+            label="Chance of rare Flora"
             min={0}
             max={10}
             step={0.5}
@@ -179,7 +171,7 @@ export function WorldTuner() {
             onCommit={() => save()}
           />
           <Slider
-            label="Fauna luck"
+            label="Chance of rare Fauna"
             min={0}
             max={10}
             step={0.5}
@@ -188,7 +180,7 @@ export function WorldTuner() {
             onCommit={() => save()}
           />
         </div>
-      </details>
+      </Advanced>
       {error && <Message tone="bad">{error}</Message>}
     </div>
   );
@@ -233,7 +225,7 @@ function Preview({ tuning, sample }: { tuning: Tuning; sample: number }) {
     <div
       className="sky row tuner-preview"
       role="img"
-      aria-label="A sample world with one Flora and three Fauna"
+      aria-label="An example world with one Flora and three Fauna"
     >
       <Pixels {...art.globe} className="art-globe-medium" />
       {art.lives.map((life, at) => (

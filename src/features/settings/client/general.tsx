@@ -1,0 +1,215 @@
+"use client";
+
+import { useState } from "react";
+import { ENGINES, isOwnAddress } from "@/features/library/shared/cover-search";
+import { messageOf } from "@/ui/api";
+import { Button } from "@/ui/controls";
+import { Advanced, SettingRow } from "@/ui/setting-row";
+import type { Settings } from "../shared/settings";
+import { type Saving, SettingSwitch } from "./saving";
+import { useSettings } from "./settings-context";
+
+const THEMES: { value: Settings["theme"]; label: string }[] = [
+  { value: "night", label: "Night (dark)" },
+  { value: "day", label: "Day (light)" },
+];
+const MOTIONS: { value: Settings["motion"]; label: string }[] = [
+  { value: "system", label: "Use device setting" },
+  { value: "reduced", label: "Reduced" },
+  { value: "paused", label: "Off" },
+];
+
+export function GeneralSettings({ saving }: { saving: Saving }) {
+  const { settings } = useSettings();
+  const isChanged =
+    !settings.noteCovers ||
+    !settings.bookSearch ||
+    settings.lookupContact !== null ||
+    settings.imageSearch !== ENGINES[0].value;
+  return (
+    <>
+      <SettingRow label="Theme">
+        {(control) => (
+          <select
+            {...control}
+            value={settings.theme}
+            onChange={(event) => void saving.save({ theme: event.target.value as Settings["theme"] })}
+          >
+            {THEMES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </SettingRow>
+      <SettingRow label="Animations">
+        {(control) => (
+          <select
+            {...control}
+            value={settings.motion}
+            onChange={(event) => void saving.save({ motion: event.target.value as Settings["motion"] })}
+          >
+            {MOTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </SettingRow>
+      <SettingSwitch saving={saving} name="railCollapsed" label="Compact menu" hint="Show only icons." />
+      <SettingSwitch saving={saving} name="quoteCovers" label="Show covers on quotes" />
+      <Advanced isChanged={isChanged}>
+        <SettingSwitch saving={saving} name="noteCovers" label="Show covers on other notes" />
+        <div id="book-search" tabIndex={-1}>
+          <SettingSwitch
+            saving={saving}
+            name="bookSearch"
+            label="Look up details online"
+            hint="Search for titles, covers and dates when you add something to your library."
+          />
+        </div>
+        <Contact saving={saving} />
+        <div id="cover-search" tabIndex={-1}>
+          <CoverSearch saving={saving} />
+        </div>
+      </Advanced>
+    </>
+  );
+}
+
+function Contact({ saving }: { saving: Saving }) {
+  const { settings, change } = useSettings();
+  const [contact, setContact] = useState(settings.lookupContact ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    if (contact.trim() === (settings.lookupContact ?? "")) return;
+    setError(null);
+    saving.say(null);
+    try {
+      await change({ lookupContact: contact });
+      saving.say({ tone: "good", text: "Saved." });
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <form
+      // The server explains a wrong address in the same words after a blur or a submit.
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <SettingRow
+        label="Contact email for Open Library (optional)"
+        hint="Sent with your book searches, so Open Library can reach you about heavy use."
+        error={error}
+      >
+        {(control) => (
+          <div className="setting-entry">
+            <input
+              {...control}
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={254}
+              value={contact}
+              onChange={(event) => {
+                setContact(event.target.value);
+                setError(null);
+              }}
+              onBlur={() => void save()}
+            />
+            <Button type="submit" aria-label="Save contact email">
+              Save
+            </Button>
+          </div>
+        )}
+      </SettingRow>
+    </form>
+  );
+}
+
+/** Choose where Search the web looks for a cover. */
+function CoverSearch({ saving }: { saving: Saving }) {
+  const { settings, change } = useSettings();
+  const isOwn = isOwnAddress(settings.imageSearch);
+  const [own, setOwn] = useState(isOwn);
+  const [address, setAddress] = useState(isOwn ? settings.imageSearch : "");
+  const [error, setError] = useState<string | null>(null);
+  const save = async (imageSearch: string) => {
+    setError(null);
+    saving.say(null);
+    try {
+      await change({ imageSearch });
+      saving.say({ tone: "good", text: "Saved." });
+    } catch (reason) {
+      setError(messageOf(reason));
+    }
+  };
+  return (
+    <form
+      className="stack"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(address);
+      }}
+    >
+      <SettingRow label="Search for covers on" error={own ? null : error}>
+        {(control) => (
+          <select
+            {...control}
+            value={own ? "own" : settings.imageSearch}
+            onChange={(event) => {
+              const isNext = event.target.value === "own";
+              setOwn(isNext);
+              if (!isNext) void save(event.target.value);
+            }}
+          >
+            {ENGINES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+            <option value="own">Another site</option>
+          </select>
+        )}
+      </SettingRow>
+      {own && (
+        <SettingRow
+          label="Search address"
+          hint="Use %s where the search words go, like https://example.com/images?q=%s."
+          error={error}
+        >
+          {(control) => (
+            <div className="setting-entry">
+              <input
+                {...control}
+                type="url"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={500}
+                value={address}
+                onChange={(event) => {
+                  setAddress(event.target.value);
+                  setError(null);
+                }}
+              />
+              <Button type="submit" aria-label="Save search address">
+                Save
+              </Button>
+            </div>
+          )}
+        </SettingRow>
+      )}
+    </form>
+  );
+}

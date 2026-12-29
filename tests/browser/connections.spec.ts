@@ -137,9 +137,9 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   await expect(cards.first()).toContainText("Not when it saved him.");
 
   const unpack = async () => {
-    await page.goto(`${server.url}/settings`);
+    await page.goto(`${server.url}/settings#data`);
     const file = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download your writing" }).click();
+    await page.getByRole("button", { name: "Download files" }).click();
     return readFileSync((await (await file).path())!, "utf8");
   };
   expect(await unpack()).toContain("Not when it saved him.");

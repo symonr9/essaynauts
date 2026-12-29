@@ -63,7 +63,7 @@ test("DESK-01 and UI-01: the tour works by keyboard and remembers that it finish
 
 test("ED-04: Day survives a forced stop and stays in its own profile", async ({ server, page }) => {
   await openReady(server, page, "/settings");
-  await page.getByRole("radio", { name: /Day/ }).click();
+  await page.getByLabel("Theme", { exact: true }).selectOption("day");
   await expect(page.getByText(/^Saved\.$/)).toBeVisible();
   await server.kill();
   await server.start();
@@ -83,9 +83,9 @@ test("W-02: a failed settings save keeps the typed value, and the last confirmed
   server,
   page,
 }) => {
-  await openReady(server, page, "/settings");
+  await openReady(server, page, "/settings#book-search");
   const contact = page.getByLabel("Contact email for Open Library (optional)");
-  const save = page.getByRole("button", { name: "Save the email" });
+  const save = page.getByRole("button", { name: "Save contact email" });
   await contact.fill("not an address");
   await contact.blur();
   await expect(page.getByText("Use an email address, such as name@example.com.")).toBeVisible();
@@ -103,14 +103,14 @@ test("W-02: a failed settings save keeps the typed value, and the last confirmed
 
   await server.kill();
   await server.start();
-  await server.open(page, "/settings");
+  await server.open(page, "/settings#book-search");
   await expect(contact).toHaveValue("april@example.com");
   for (const secret of ["april@", "may@", server.secret, server.root])
     expect(server.output).not.toContain(secret);
 });
 
 test("W-02: quick changes to one setting are saved in the order they were made", async ({ server, page }) => {
-  await openReady(server, page, "/settings");
+  await openReady(server, page, "/settings#worlds");
   // The first save is slow to leave. The second must still be the one that stays.
   let isFirst = true;
   await page.route("**/api/settings", async (route) => {
@@ -184,7 +184,7 @@ for (const theme of ["night", "day"] as const) {
     page,
   }, info) => {
     await openReady(server, page, "/settings");
-    if (theme === "day") await page.getByRole("radio", { name: /Day/ }).click();
+    if (theme === "day") await page.getByLabel("Theme", { exact: true }).selectOption("day");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     for (const selector of ["h1", ".quiet", ".rail-link", ".button", ".message", ".profile-label"]) {
       if (selector === ".message" && theme === "night") continue;

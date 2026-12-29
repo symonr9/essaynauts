@@ -84,7 +84,7 @@ export function ArticleLink({
                   ? " For a podcast, use the page of the show. Each Note can name its episode."
                   : ""
               }`
-            : "Library search is off in Settings, so fill in the details yourself."
+            : "Online search is off in Settings, so fill in the details yourself."
         }
         error={error}
       >

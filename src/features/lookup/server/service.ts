@@ -39,13 +39,13 @@ export function problems({ name, noun }: Service) {
       new AppError(
         "lookup_off",
         409,
-        `Library search is off. Turn it on in Settings, or add the ${noun} by hand.`,
+        `Online search is off. Turn it on in Settings, or add the ${noun} by hand.`,
       ),
     offline: () =>
       new AppError(
         "lookup_offline",
         503,
-        `${noun === "book" ? "Library search" : name} needs a connection. You can still add the ${noun} by hand.`,
+        `${noun === "book" ? "Online search" : name} needs a connection. You can still add the ${noun} by hand.`,
       ),
     busy: () =>
       new AppError("lookup_busy", 503, `${name} is busy. Try again in a minute, or add the ${noun} by hand.`),

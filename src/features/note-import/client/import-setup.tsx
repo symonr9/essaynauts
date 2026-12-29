@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { AnswerSettings } from "@/features/answers/shared/answers";
 import { api, messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice } from "@/ui/controls";
-import { useResource } from "@/ui/use-resource";
-import type { ImportRules } from "../shared/import";
+import { SettingRow } from "@/ui/setting-row";
+import type { Resource } from "@/ui/use-resource";
+import { DEFAULT_IMPORT, type ImportRules } from "../shared/import";
 
 type Name = Exclude<keyof ImportRules, "wishes">;
 interface Setting {
@@ -17,106 +18,101 @@ interface Setting {
 /** These need a model. Without one, nothing here suggests anything. */
 const SUGGESTED: Setting[] = [
   {
-    name: "unclear",
-    label: "Words that could be the book’s or yours",
-    hint: "The review marks these for you to check.",
-    options: [
-      ["sound", "Go by how they sound"],
-      ["quote", "Make them a Quote"],
-      ["thought", "Make them a Thought"],
-    ],
-  },
-  {
     name: "topics",
-    label: "Suggested tags",
-    hint: "For what a Note is about. A short remark gets fewer than a long passage.",
+    label: "Suggest tags",
     options: [
-      [0, "None"],
-      [1, "Up to 1 for each Note"],
-      [2, "Up to 2 for each Note"],
-      [3, "Up to 3 for each Note"],
-      [5, "Up to 5 for each Note"],
-      [10, "Up to 10 for each Note"],
+      [0, "No"],
+      [1, "Up to 1 per note"],
+      [2, "Up to 2 per note"],
+      [3, "Up to 3 per note"],
+      [5, "Up to 5 per note"],
+      [10, "Up to 10 per note"],
     ],
   },
   {
     name: "knownTagsOnly",
-    label: "Which tags",
+    label: "Tags to choose from",
     options: [
       [false, "Any that fit"],
-      [true, "Only tags I already have"],
+      [true, "Only tags I already use"],
+    ],
+  },
+  {
+    name: "unclear",
+    label: "When it’s unclear who wrote something",
+    hint: "You can check these before you import.",
+    options: [
+      ["sound", "Make a best guess"],
+      ["quote", "Save it as a quote"],
+      ["thought", "Save it as my thought"],
     ],
   },
   {
     name: "label",
-    label: "A short line above a Quote, such as “To her”",
+    label: "A short line above a quote, like “To her”",
     options: [
-      ["comment", "Is a comment on the Quote"],
-      ["thought", "Is a Thought of its own"],
+      ["comment", "Keep it with the quote"],
+      ["thought", "Save it as a thought"],
     ],
   },
   {
     name: "repairs",
     label: "Scanning mistakes",
     options: [
-      [true, "Suggest repairs"],
-      [false, "Leave the text alone"],
+      [true, "Suggest fixes"],
+      [false, "Leave them"],
     ],
   },
   {
     name: "leaveOut",
-    label: "Lines that belong to nothing",
+    label: "Leftover lines",
     options: [
       [true, "Suggest leaving them out"],
-      [false, "Keep them as Thoughts"],
+      [false, "Save them as thoughts"],
     ],
   },
 ];
 const ALWAYS: Setting[] = [
   {
-    name: "lowerHeading",
-    label: "A heading below another heading",
-    options: [
-      ["tag", "Is a tag"],
-      ["chapter", "Is part of the chapter"],
-    ],
-  },
-  {
     name: "bullets",
-    label: "A bulleted list",
+    label: "Bulleted lists",
     options: [
-      ["each", "Each bullet is a Note"],
-      ["together", "The list is one Note"],
+      ["each", "One note per bullet"],
+      ["together", "One note for the whole list"],
     ],
   },
   {
     name: "longQuotes",
-    label: "A Quote with several paragraphs",
+    label: "Long quotes",
     options: [
-      ["one", "Stays one Quote"],
-      ["paragraphs", "Is divided into its paragraphs"],
+      ["one", "Keep in one piece"],
+      ["paragraphs", "Split into paragraphs"],
+    ],
+  },
+  {
+    name: "lowerHeading",
+    label: "Subheadings",
+    options: [
+      ["tag", "Use as a tag"],
+      ["chapter", "Use as part of the chapter"],
     ],
   },
 ];
 
-/** How pasted notes are sorted. Each choice holds for the next import. It reads the model again when `turn` rises. */
-interface ImportSetupProps {
-  /** Goes up when the answer settings above change. */
-  turn: number;
-  /** Show where a model is chosen. */
-  onChooseModel: () => void;
-}
+/** Whether the reader changed how imported notes are sorted. */
+export const isImportChanged = (settings: AnswerSettings) =>
+  (Object.keys(DEFAULT_IMPORT) as (keyof ImportRules)[]).some(
+    (name) => settings.sorting[name] !== DEFAULT_IMPORT[name],
+  );
 
-export function ImportSetup({ turn, onChooseModel }: ImportSetupProps) {
-  const { data, error, set, reload } = useResource<AnswerSettings>("/answers");
+/** How pasted notes are sorted. Each choice holds for the next import. */
+export function ImportSetup({ resource }: { resource: Resource<AnswerSettings> }) {
+  const { data, error, set } = resource;
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** One save after the other, so that an earlier reply never shows over a later choice. */
   const last = useRef<Promise<void>>(Promise.resolve());
-  useEffect(() => {
-    if (turn) void reload();
-  }, [turn, reload]);
   if (!data) return error ? <Message tone="bad">{error}</Message> : null;
   const { sorting } = data;
   const save = (change: Partial<ImportRules>) => {
@@ -132,7 +128,7 @@ export function ImportSetup({ turn, onChooseModel }: ImportSetupProps) {
     });
   };
   const choice = ({ name, label, hint, options }: Setting) => (
-    <Field key={name} label={label} hint={hint}>
+    <SettingRow key={name} label={label} hint={hint}>
       {(control) => (
         <select
           {...control}
@@ -149,21 +145,18 @@ export function ImportSetup({ turn, onChooseModel }: ImportSetupProps) {
           ))}
         </select>
       )}
-    </Field>
+    </SettingRow>
   );
   return (
     <div className="stack">
-      <div className="grid">{ALWAYS.map(choice)}</div>
+      {ALWAYS.map(choice)}
       {data.provider === "off" ? (
         <p className="small">
-          <a href="#answers" onClick={onChooseModel}>
-            Choose a model
-          </a>{" "}
-          to find works, speakers and tags, and to set how it reads your notes.
+          <a href="#answers">Turn on AI</a> to get suggested tags, titles and speakers.
         </p>
       ) : (
         <>
-          <div className="grid">{SUGGESTED.map(choice)}</div>
+          {SUGGESTED.map(choice)}
           <form
             className="stack-tight import-wishes"
             onSubmit={(event) => {
@@ -172,8 +165,8 @@ export function ImportSetup({ turn, onChooseModel }: ImportSetupProps) {
             }}
           >
             <Field
-              label="Anything else about how you write (optional)"
-              hint="Such as: Lines in brackets are my own thoughts."
+              label="Anything else to know about your notes? (optional)"
+              hint="For example: Lines in brackets are my own thoughts."
             >
               {(control) => (
                 <textarea

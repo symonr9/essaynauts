@@ -346,16 +346,19 @@ test("Details that arrive late never land on another book", async ({ server, pag
 });
 
 test("Shows only the form when book search is off", async ({ server, page, openLibrary }) => {
-  await openReady(server, page, "/settings");
-  const box = page.getByLabel("Search for details when adding to your library");
+  await openReady(server, page, "/settings#book-search");
+  const box = page.getByLabel("Look up details online");
   await expect(box).toBeChecked();
   await box.uncheck();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.goto(`${server.url}/library`);
   const dialog = await openAdd(page);
   await expect(dialog.getByLabel("Search Open Library")).toHaveCount(0);
-  await expect(dialog.getByText("Library search is off.")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+  await expect(dialog.getByText("Online search is off.")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    "href",
+    "/settings#book-search",
+  );
   await expect(dialog.getByLabel("Title (required)")).toBeFocused();
   expect(openLibrary.asked).toHaveLength(0);
 });
@@ -379,7 +382,7 @@ test("Says when a search is empty, finds nothing or has no connection, and still
   await openLibrary.stop();
   await search(dialog, "left hand of darkness");
   await expect(
-    dialog.getByText("Library search needs a connection. You can still add the book by hand."),
+    dialog.getByText("Online search needs a connection. You can still add the book by hand."),
   ).toBeVisible();
   await dialog.getByLabel("Title (required)").fill("The Harbor Clock");
   await dialog.getByRole("button", { name: "Add book" }).click();

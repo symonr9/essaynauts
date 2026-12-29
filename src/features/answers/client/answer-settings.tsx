@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
+import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
+import { Advanced, SettingRow, StateHeading, SwitchRow } from "@/ui/setting-row";
 import { type Resource, useResource } from "@/ui/use-resource";
 import {
   type AnswersChange,
@@ -19,9 +20,44 @@ import {
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
-/** Download the model that finds passages by meaning, and follow how far it has read. */
-export function MeaningSetup({ resource }: { resource: Resource<SearchStatus> }) {
-  const { data: status, error, set } = resource;
+/** The numbers behind smart search, read again while they move. */
+export function useSearchStatus(): Resource<SearchStatus> {
+  const resource = useResource<SearchStatus>("/search/status");
+  const { data: status, reload } = resource;
+  const isMoving =
+    status !== undefined &&
+    (status.model.state === "downloading" || (status.model.state === "ready" && status.waiting > 0));
+  useEffect(() => {
+    if (!isMoving) return;
+    const timer = setInterval(() => void reload(), 1500);
+    return () => clearInterval(timer);
+  }, [isMoving, reload]);
+  return resource;
+}
+
+const SMART: Record<SearchStatus["model"]["state"], string> = {
+  none: "Off",
+  failed: "Off",
+  downloading: "Downloading",
+  ready: "On",
+  unavailable: "Not available",
+};
+
+function Problem({ resource }: { resource: { error: string | null; reload: () => Promise<void> } }) {
+  if (!resource.error) return null;
+  return (
+    <Message tone="bad">
+      <p>{resource.error}</p>
+      <div>
+        <Button onClick={() => void resource.reload()}>Try again</Button>
+      </div>
+    </Message>
+  );
+}
+
+/** Turn search by meaning on or off, and follow its download. */
+export function SmartSearch({ resource }: { resource: Resource<SearchStatus> }) {
+  const { data: status, set } = resource;
   const [failure, setFailure] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
   const run = async (method: "POST" | "DELETE") => {
@@ -32,45 +68,42 @@ export function MeaningSetup({ resource }: { resource: Resource<SearchStatus> })
       setFailure(messageOf(reason));
     }
   };
-  if (!status) return error ? <Message tone="bad">{error}</Message> : null;
+  if (!status) return <Problem resource={resource} />;
   const { model, passages, waiting } = status;
   const size = megabytes(model.bytes);
   const read = passages - waiting;
   return (
-    <div className="stack-tight">
+    <section className="stack-tight" aria-labelledby="smart-search">
+      <StateHeading id="smart-search" title="Smart search" state={SMART[model.state]} />
+      <p>Finds related ideas in your library, even when the words are different. Works best in English.</p>
       {model.state === "unavailable" && (
         <>
           <Message tone="bad">
-            This copy of Essaynauts cannot search by meaning, because one of its files is missing or does not
-            work here. Search still finds words. Installing Essaynauts again may repair it.
+            Smart search can’t start because a file is missing or damaged. Reinstall Essaynauts to fix it. You
+            can still search for exact words.
           </Message>
           {model.received > 0 && (
             <div>
-              <Button onClick={() => setRemoving(true)}>Remove the model</Button>
+              <Button onClick={() => setRemoving(true)}>Remove the download</Button>
             </div>
           )}
         </>
       )}
-      {model.state === "none" && (
-        <div>
-          <Button icon="download" onClick={() => void run("POST")}>
-            Download the search model ({size} MB)
-          </Button>
-          <p className="small quiet">From huggingface.co, once.</p>
-        </div>
-      )}
-      {model.state === "failed" && (
+      {(model.state === "none" || model.state === "failed") && (
         <>
-          <Message tone="bad">{model.problem}</Message>
+          {model.state === "failed" && <Message tone="bad">{model.problem}</Message>}
           <div>
-            <Button onClick={() => void run("POST")}>Try the download again</Button>
+            <Button icon="download" onClick={() => void run("POST")}>
+              {model.state === "failed" ? "Try the download again" : "Turn on smart search"}
+            </Button>
           </div>
+          <p className="small quiet">Downloads {size} MB once, from huggingface.co.</p>
         </>
       )}
       {model.state === "downloading" && (
         <div className="row">
           <label className="small progress-label">
-            Downloading, {megabytes(model.received)} of {size} MB
+            Downloading {megabytes(model.received)} of {size} MB
             <progress max={model.bytes} value={model.received} />
           </label>
           <Button onClick={() => void run("DELETE")}>Stop</Button>
@@ -78,42 +111,32 @@ export function MeaningSetup({ resource }: { resource: Resource<SearchStatus> })
       )}
       {model.state === "ready" && (
         <>
-          <div className="row">
-            {waiting > 0 ? (
-              <label className="small progress-label">
-                Getting your library ready: {read.toLocaleString()} of {passages.toLocaleString()} passages
-                done
-                <progress max={passages} value={read} aria-describedby="passages-meaning" />
-              </label>
-            ) : (
-              <p className="small">
-                {passages > 0
-                  ? `Ready. Search can find ${passages.toLocaleString()} ${passages === 1 ? "passage" : "passages"} by meaning.`
-                  : "Ready. What you add to your library is included by itself."}
-              </p>
-            )}
-            <Button onClick={() => setRemoving(true)}>Remove the model</Button>
+          {waiting > 0 && (
+            <label className="small progress-label">
+              Getting your library ready, {Math.floor((100 * read) / passages)}% done. You can keep working.
+              <progress max={passages} value={read} />
+            </label>
+          )}
+          <div>
+            <Button onClick={() => setRemoving(true)}>Turn off smart search</Button>
           </div>
-          <p id="passages-meaning" className="small quiet">
-            A passage is a short piece of your library, such as one Note or a few paragraphs of an essay. The
-            search model goes through each one once, so that Search can find it by meaning.
-            {waiting > 0 &&
-              " This happens by itself while Essaynauts is open. You can keep working, and Search still finds the others by their words."}
-          </p>
         </>
       )}
       {failure && <Message tone="bad">{failure}</Message>}
       <Confirm
-        title="Remove the search model?"
+        title="Turn off smart search?"
         open={removing}
-        action="Remove"
+        action="Turn off"
         tone="primary"
         onClose={() => setRemoving(false)}
         onConfirm={() => void run("DELETE")}
       >
-        <p>Search will compare words only. You can download the model again.</p>
+        <p>
+          Search will only find exact words. This also removes the {size} MB download. You can turn it on
+          again any time.
+        </p>
       </Confirm>
-    </div>
+    </section>
   );
 }
 
@@ -122,38 +145,37 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
   claude: {
     label: "Claude API key",
     where: "https://platform.claude.com/settings/keys",
-    link: "Create a key in the Claude Console",
-    sent: "to Anthropic with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags, the works they mention and the sources you named. Your Claude account is billed for what it reads and writes.",
+    link: "Get a key from the Claude Console",
+    sent: "Sends your question and up to ten matching passages to Anthropic, which bills your account. Importing notes sends the notes, your tag names, and the titles and sources they mention. World research sends a title, creator and year.",
   },
   "ollama-cloud": {
     label: "Ollama API key",
     where: "https://ollama.com/settings/keys",
-    link: "Create a key at Ollama",
-    sent: "to Ollama’s servers with up to ten passages found for it. World research sends a work’s title, creator and year. Notes you import go too, with the names of your tags, the works they mention and the sources you named. It counts toward the usage of your Ollama account.",
+    link: "Get a key from Ollama",
+    sent: "Sends your question and up to ten matching passages to Ollama and counts toward your account’s usage. Importing notes sends the notes, your tag names, and the titles and sources they mention. World research sends a title, creator and year.",
   },
 };
+const PROVIDER_CHOICES: { value: ProviderName; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "claude", label: "Claude" },
+  { value: "ollama-cloud", label: "Ollama Cloud" },
+  { value: "ollama", label: "Ollama on this computer" },
+];
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
 
-/** Choose who writes about the library, if anyone. */
-export function AnswerSetup({
-  resource,
-  onSaved,
-}: {
-  resource: Resource<AnswerSettings>;
-  onSaved?: () => void;
-}) {
-  const { data: settings, error, set } = resource;
+/** Choose which AI writes summaries, if any. */
+export function AiSummaries({ resource }: { resource: Resource<AnswerSettings> }) {
+  const { data: settings, set } = resource;
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [chosen, setChosen] = useState<ProviderName | null>(null);
-  if (!settings) return error ? <Message tone="bad">{error}</Message> : null;
+  if (!settings) return <Problem resource={resource} />;
   const run = async (work: () => Promise<AnswerSettings>, done = "Saved.") => {
     setProblem(null);
     setNotice(null);
     try {
       set(await work());
       setNotice(done);
-      onSaved?.();
       return true;
     } catch (reason) {
       setProblem(messageOf(reason));
@@ -164,51 +186,47 @@ export function AnswerSetup({
   // A provider that needs a key only opens its form until it has one.
   const shown = chosen ?? settings.provider;
   return (
-    <div className="stack">
-      <ChoiceGroup
-        legend="Summaries and questions"
-        name="provider"
-        value={shown}
-        onChange={(provider) => {
-          setChosen(provider);
-          if (!isKeyed(provider) || hasKeyFor(settings, provider)) {
-            void change({ provider }).then(() => setChosen(null));
-          }
-        }}
-        options={[
-          {
-            value: "off",
-            label: "Off",
-            hint: "Search groups your passages, imported notes are split at empty lines, and nothing is written for you.",
-          },
-          { value: "claude", label: "Claude", hint: "Uses your own Claude API key. Needs a connection." },
-          {
-            value: "ollama-cloud",
-            label: "Ollama Cloud",
-            hint: "Uses your own Ollama key and its larger models. Needs a connection.",
-          },
-          { value: "ollama", label: "Ollama", hint: "Uses a model that runs on this computer." },
-        ]}
-      />
-      {shown !== settings.provider && isKeyed(shown) && (
-        <p className="small">
-          <strong>{providerLabel(shown)} is not on yet.</strong> Save a key to use it.
-          {canAnswer(settings) && ` ${providerLabel(settings.provider)} is still in use.`}
+    <section className="stack" aria-labelledby="ai-summaries">
+      <div className="stack-tight">
+        <StateHeading id="ai-summaries" title="AI summaries" state={canAnswer(settings) ? "On" : "Off"} />
+        <p>
+          Get a short answer from your notes, with links to the originals. AI can also sort notes you import
+          and add detail to your worlds.
         </p>
-      )}
-      {shown === settings.provider && shown !== "off" && !canAnswer(settings) && (
+      </div>
+      <SettingRow label="AI provider">
+        {(control) => (
+          <select
+            {...control}
+            value={shown}
+            onChange={(event) => {
+              const provider = event.target.value as ProviderName;
+              setChosen(provider);
+              if (!isKeyed(provider) || hasKeyFor(settings, provider))
+                void change({ provider }).then(() => setChosen(null));
+            }}
+          >
+            {PROVIDER_CHOICES.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </SettingRow>
+      {shown !== "off" && (shown !== settings.provider || !canAnswer(settings)) && (
         <p className="small">
-          <strong>{providerLabel(shown)} is not on yet.</strong>{" "}
           {isKeyed(shown) && !hasKeyFor(settings, shown)
-            ? "Save a key to use it."
-            : "Choose a model to use it."}
+            ? `Add your key to start using ${providerLabel(shown)}.`
+            : "Choose a model to finish."}
+          {shown !== settings.provider &&
+            canAnswer(settings) &&
+            ` Until then, you’re still using ${providerLabel(settings.provider)}.`}
         </p>
       )}
       {isKeyed(shown) && (
         <>
-          <p className="small">
-            Each search you summarize and each claim you ask about is sent {KEYED[shown].sent}
-          </p>
+          <p className="small quiet">{KEYED[shown].sent}</p>
           <KeyForm
             key={shown}
             provider={shown}
@@ -242,23 +260,18 @@ export function AnswerSetup({
         <OllamaModels key={shown} provider={shown} settings={settings} change={change} />
       )}
       {shown !== "off" && (
-        <label className="choice">
-          <input
-            type="checkbox"
+        <Advanced isChanged={settings.anecdotes}>
+          <SwitchRow
+            label="Include anecdotes"
+            hint="Let AI use notes about things that happened to you."
             checked={settings.anecdotes}
-            onChange={(event) => void change({ anecdotes: event.target.checked })}
+            onChange={(anecdotes) => void change({ anecdotes })}
           />
-          <span>
-            <strong>Use my Anecdotes too</strong>
-            <span className="choice-hint small quiet">
-              Off, Notes about things that happened to you are left out.
-            </span>
-          </span>
-        </label>
+        </Advanced>
       )}
       <Notice>{notice}</Notice>
       {problem && <Message tone="bad">{problem}</Message>}
-    </div>
+    </section>
   );
 }
 
@@ -281,7 +294,7 @@ function KeyForm({ provider, settings, run, onDone }: KeyFormProps) {
       <div className="row">
         <p className="small">Your key is saved.</p>
         <Button onClick={() => void run(() => api("DELETE", path), "Key removed.").then(onDone)}>
-          Remove the key
+          Remove key
         </Button>
       </div>
     );
@@ -326,7 +339,7 @@ function KeyForm({ provider, settings, run, onDone }: KeyFormProps) {
         )}
       </Field>
       <Button type="submit" busy={busy}>
-        {busy ? "Checking…" : "Save the key"}
+        {busy ? "Checking…" : "Save"}
       </Button>
     </form>
   );
@@ -358,7 +371,7 @@ function OllamaModels({
           )}
         </p>
         <div>
-          <Button onClick={() => void found.reload()}>Look again</Button>
+          <Button onClick={() => void found.reload()}>Try again</Button>
         </div>
       </Message>
     );
@@ -368,15 +381,15 @@ function OllamaModels({
       <Message tone="warn">
         <p>
           {isCloud ? (
-            "Ollama Cloud lists no models for you now."
+            "Ollama Cloud has no models for your account right now."
           ) : (
             <>
-              Ollama has no models yet. Add one in Ollama, such as <code>qwen3:4b</code>, then look again.
+              Ollama doesn’t have any models yet. Add one, such as <code>qwen3:4b</code>, then try again.
             </>
           )}
         </p>
         <div>
-          <Button onClick={() => void found.reload()}>Look again</Button>
+          <Button onClick={() => void found.reload()}>Try again</Button>
         </div>
       </Message>
     );
@@ -385,8 +398,8 @@ function OllamaModels({
   return (
     <Field
       label={`${providerLabel(provider)} model`}
-      hint="Small models answer sooner. Larger ones follow the passages more closely."
-      error={isMissing ? "Ollama no longer has this model. Choose another." : null}
+      hint="Smaller models are faster. Larger ones are usually more accurate."
+      error={isMissing ? "Ollama doesn’t have this model anymore. Choose another." : null}
     >
       {(control) => (
         <select

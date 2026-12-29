@@ -355,7 +355,7 @@ test("DESK-01 and SEARCH-04: the packaged files can compare passages by meaning"
   page,
 }) => {
   await server.open(page);
-  await page.goto(`${server.url}/settings?search=meaning#answers`);
+  await page.goto(`${server.url}/settings#answers`);
   // Without its SQLite extension, the app says that it cannot search by meaning and offers no download.
-  await expect(page.getByRole("button", { name: /Download the search model/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Turn on smart search/ })).toBeVisible();
 });

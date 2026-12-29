@@ -56,5 +56,6 @@ export interface Settings {
   worlds: Tuning;
 }
 
+export const DEFAULT_MINIMUM = 500;
 export const LOWEST_MINIMUM = 100;
 export const effectiveMinimum = (setting: number) => Math.max(LOWEST_MINIMUM, setting);

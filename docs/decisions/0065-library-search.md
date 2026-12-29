@@ -4,7 +4,7 @@
 
 **Revised on 2026-12-29.** The search page shows one collection with the best match first, as a grid or a list, and each card names its type. The maintainer preferred that to groups. A filter shows one type alone, and Thoughts, Anecdotes and Links are now separate choices in it. The writing sidebar keeps its groups.
 
-**Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md). Settings shows three modes in tabs: Words, Meaning, and Meaning and answers. The active one follows from what is set up, so no stored choice can disagree with it. Opening a tab changes nothing.
+**Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md). Settings shows three modes in tabs: Words, Meaning, and Meaning and answers. The active one follows from what is set up, so no stored choice can disagree with it. Opening a tab changes nothing. [0078](0078-simple-settings.md) replaced the tabs on 2026-12-29.
 
 ## Context
 
