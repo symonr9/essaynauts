@@ -7,12 +7,15 @@ import type { Db } from "@/server/db/library";
 import { book, creature, milestone, planet, specimen } from "@/server/db/schema";
 import type { App } from "@/server/platform/app";
 import { shapeFrom } from "../shared/fauna";
+import { type Keyword, keyword, MOST_KEYWORDS } from "../shared/keywords";
 import { MOTIF_KEYS, type MotifKey } from "../shared/motifs";
 import { makePlanet, type PlanetRecipe, planetRecipe } from "../shared/planet";
 import { random } from "../shared/random";
 import {
+  type FaunaRecipe,
   makeFauna,
   makeFlora,
+  makeKeywordFauna,
   type Neighborhood,
   type Roots,
   signatureOf,
@@ -91,9 +94,13 @@ interface Found {
   foundAt: string;
   /** What the essay dwelt on, for a creature. */
   themes?: MotifKey[];
+  /** Its essay's keywords. A creature unlocked before they were kept has none. */
+  keywords?: Keyword[];
   /** The other books its essay was about. */
   alsoAbout?: string[];
 }
+
+const bodyOf = ({ look, outline }: FaunaRecipe): string => look?.body ?? outline.plan;
 
 interface Recent {
   quirks: string[];
@@ -154,6 +161,13 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
     tuning,
   };
   const motifs = roots.map(({ motif }) => motif);
+  const design = (attempt: number): { recipe: SpecimenRecipe; isNamed?: boolean } => {
+    const { seed } = found;
+    if (found.kind === "flora") return { recipe: makeFlora(seed, attempt, home) };
+    if (found.keywords?.length) return makeKeywordFauna(seed, attempt, home, found.keywords);
+    const outline = shapeFrom(seed, attempt, motifs, tuning.fantasy, tuning.source);
+    return { recipe: makeFauna(seed, attempt, home, outline) };
+  };
   const isTaken = (same: ReturnType<typeof eq>) =>
     tx
       .select({ id: specimen.id })
@@ -166,18 +180,10 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
   let namesake: Choice | null = null;
   for (let attempt = 0; attempt < TRIES; attempt++) {
     if ((chosen && attempt >= VARIED) || (namesake && attempt >= NAMED)) break;
-    const recipe =
-      found.kind === "flora"
-        ? makeFlora(found.seed, attempt, home)
-        : makeFauna(
-            found.seed,
-            attempt,
-            home,
-            shapeFrom(found.seed, attempt, motifs, tuning.fantasy, tuning.source),
-          );
+    const { recipe, isNamed } = design(attempt);
     const isFresh =
       !recent.quirks.includes(recipe.quirk) &&
-      (recipe.kind === "flora" || !recent.bodies.includes(recipe.outline.plan));
+      (recipe.kind === "flora" || isNamed || !recent.bodies.includes(bodyOf(recipe)));
     if (chosen && !isFresh) continue;
     const isNamesake = isTaken(eq(specimen.name, recipe.name));
     // Comparing shapes means drawing them, so skip it when the result could not be used.
@@ -215,8 +221,7 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
     })
     .run();
   recent.quirks = [recipe.quirk, ...recent.quirks].slice(0, RECENT);
-  if (recipe.kind === "fauna")
-    recent.bodies = [recipe.outline.plan, ...recent.bodies].slice(0, RECENT_BODIES);
+  if (recipe.kind === "fauna") recent.bodies = [bodyOf(recipe), ...recent.bodies].slice(0, RECENT_BODIES);
   return true;
 }
 
@@ -232,7 +237,7 @@ function recentOf(app: App, tx: Db): Recent {
   return {
     quirks: recipes.map(({ quirk }) => quirk),
     bodies: recipes
-      .flatMap((recipe) => (recipe.kind === "fauna" ? [recipe.outline.plan] : []))
+      .flatMap((recipe) => (recipe.kind === "fauna" ? [bodyOf(recipe)] : []))
       .slice(0, RECENT_BODIES),
   };
 }
@@ -240,17 +245,21 @@ function recentOf(app: App, tx: Db): Recent {
 interface Context {
   bookIds: unknown[];
   themes: MotifKey[];
+  keywords: Keyword[];
 }
-function readContext(stored: string | null): Context {
+export function readContext(stored: string | null): Context {
   const list = (value: unknown) => (Array.isArray(value) ? (value as unknown[]) : []);
   try {
-    const found = JSON.parse(stored ?? "null") as { bookIds?: unknown; themes?: unknown } | null;
+    const found = JSON.parse(stored ?? "null") as Partial<Record<keyof Context, unknown>> | null;
     return {
       bookIds: list(found?.bookIds),
       themes: list(found?.themes).flatMap((theme) => readMotif(String(theme)) ?? []),
+      keywords: list(found?.keywords)
+        .slice(0, MOST_KEYWORDS)
+        .flatMap((one) => keyword.safeParse(one).data ?? []),
     };
   } catch {
-    return { bookIds: [], themes: [] };
+    return { bookIds: [], themes: [], keywords: [] };
   }
 }
 
@@ -286,7 +295,16 @@ function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): Found {
   const homes = worlds.length ? worlds : books;
   const bookId = homes.length ? random(seed, "origin").pick(homes) : null;
   const alsoAbout = books.filter((other) => other !== bookId);
-  return { id, kind: "fauna", seed, bookId, foundAt: unlockedAt!, themes: context.themes, alsoAbout };
+  return {
+    id,
+    kind: "fauna",
+    seed,
+    bookId,
+    foundAt: unlockedAt!,
+    themes: context.themes,
+    keywords: context.keywords,
+    alsoAbout,
+  };
 }
 
 /** Settle one essay's creature now, before its link goes away. Returns false if its design is still owed. */

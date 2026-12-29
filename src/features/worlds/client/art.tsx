@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef } from "react";
+import { describeHabitat, drawHabitat, type Look } from "../shared/menagerie/creatures";
 import type { MotifKey } from "../shared/motifs";
 import { drawGlobe, type PlanetRecipe, planetColors, type Stage } from "../shared/planet";
 import { type Raster, toRgba } from "../shared/raster";
 import { drawScene, nowhere } from "../shared/scene";
-import { drawSpecimen } from "../shared/specimens";
+import { drawSpecimen, specimenColors } from "../shared/specimens";
+import { tint } from "../shared/tuning";
 import { drawWonder, type WonderRecipe } from "../shared/wonders";
 import { shownName, type Specimen, type World } from "../shared/worlds";
 import { useOpensWorld } from "./world-open";
@@ -75,18 +77,33 @@ interface PortraitProps {
 }
 
 export function Portrait({ specimen: { recipe }, size = "small", label, moving }: PortraitProps) {
-  const poses = useMemo(
-    () => recipe && ([drawSpecimen(recipe, 0), drawSpecimen(recipe, 1)] as const),
+  const [poses, palette] = useMemo(
+    () =>
+      recipe
+        ? ([[drawSpecimen(recipe, 0), drawSpecimen(recipe, 1)], specimenColors(recipe)] as const)
+        : [null, []],
     [recipe],
   );
   const className = `art-sprite-${size}`;
   if (!recipe || !poses) return <span className={`art-missing ${className}`} aria-hidden="true" />;
-  const still = <Pixels raster={poses[0]} palette={recipe.colors} className={className} label={label} />;
+  const still = <Pixels raster={poses[0]} palette={palette} className={className} label={label} />;
   if (!moving) return still;
   return (
     <span className="gesture">
       {still}
-      <Pixels raster={poses[1]} palette={recipe.colors} className={className} />
+      <Pixels raster={poses[1]} palette={palette} className={className} />
+    </span>
+  );
+}
+
+/** A creature made from an essay's keywords, where it lives. */
+export function Habitat({ look, small }: { look: Look; small?: boolean }) {
+  const [still, moved] = useMemo(() => [drawHabitat(look, tint), drawHabitat(look, tint, 1)], [look]);
+  const className = small ? "art-habitat art-habitat-small" : "art-habitat";
+  return (
+    <span className="gesture">
+      <Pixels {...still} className={className} label={describeHabitat(look)} />
+      <Pixels {...moved} className={className} />
     </span>
   );
 }

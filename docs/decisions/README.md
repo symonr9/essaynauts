@@ -83,6 +83,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0077. sqlite-vec](0077-sqlite-vec.md) | Accepted as a direction, details proposed | What compares a search with the meaning of every passage? |
 | [0078. Simple settings](0078-simple-settings.md) | Accepted as a direction, details proposed | How can Settings and its words stay easy for a new reader? |
 | [0079. Theme grounds](0079-theme-grounds.md) | Proposed | What follows Day and Night? |
+| [0080. Keyword Fauna](0080-keyword-fauna.md) | Accepted as a direction, details proposed | How does a creature match its essay, and which words are kept? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

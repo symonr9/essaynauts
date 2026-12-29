@@ -1,4 +1,5 @@
 import { describeOutline, type FaunaPlan } from "./fauna";
+import { describeLook } from "./menagerie/creatures";
 import { describeGrowth, type Growth, hasFlowers, hasLeaves, hasSeeds } from "./flora";
 import type { Wonder } from "./landmarks";
 import { KIN } from "./life";
@@ -401,7 +402,7 @@ export function reworded(recipe: SpecimenRecipe, signature = ""): SpecimenRecipe
   return {
     ...recipe,
     ...both,
-    shape: describeOutline(recipe.outline),
+    shape: recipe.look ? describeLook(recipe.look) : describeOutline(recipe.outline),
     habit: choose("habit", recipe.habit, placed(FAUNA_HABITS, motif)),
     quirk: quirkOf([...kin.faunaQuirks, ...FAUNA_QUIRKS], ALL_FAUNA_QUIRKS),
     movement: choose("movement", recipe.movement, MOVES[recipe.outline.plan]),

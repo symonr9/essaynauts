@@ -134,6 +134,8 @@ export interface SpecimenPage extends Specimen {
   revision: number;
   observation: string;
   essay: { id: string; title: string } | null;
+  /** The words of its essay that it came from, strongest first. Gone when the essay is. */
+  keywords: string[];
   home: { recipe: PlanetRecipe; influence: MotifKey | null; stage: Stage } | null;
   /** What it shares with neighbors the reader has also found. */
   encounters: { text: string; partner: Specimen }[];

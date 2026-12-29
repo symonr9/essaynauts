@@ -7,7 +7,7 @@ import { MOTIF_KEYS, motifOf } from "../src/features/worlds/shared/motifs";
 import { drawGlobe, FEATURES, makePlanet, planetColors } from "../src/features/worlds/shared/planet";
 import { drawTier, random, TIERS } from "../src/features/worlds/shared/random";
 import { drawScene } from "../src/features/worlds/shared/scene";
-import { drawSpecimen, makeFauna, makeFlora } from "../src/features/worlds/shared/specimens";
+import { drawSpecimen, makeFauna, makeFlora, specimenColors } from "../src/features/worlds/shared/specimens";
 import { enlarge, type Raster, silhouette, toRgba } from "../src/features/worlds/shared/raster";
 
 /** Draw contact sheets for looking at by eye. Run: npx tsx scripts/gallery.ts [folder] */
@@ -220,7 +220,10 @@ answers.push("", "## Plants and creatures", "");
   answers.push(`${at + 1}. ${item.name}, ${item.tier} ${item.kind}. ${item.shape}`),
 );
 answers.push("", "Picture 25 is picture 5 in other colors.", "");
-const pictures = [...found, repeated].map((item) => ({ raster: drawSpecimen(item), palette: item.colors }));
+const pictures = [...found, repeated].map((item) => ({
+  raster: drawSpecimen(item),
+  palette: specimenColors(item),
+}));
 sheet("blind-specimens", pictures, 5, 4);
 sheet(
   "blind-shapes",

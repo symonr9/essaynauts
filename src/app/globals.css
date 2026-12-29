@@ -1141,6 +1141,23 @@
     image-rendering: pixelated;
     max-inline-size: none;
   }
+  /* Newer creatures are 48 pixels wide. Padding keeps their place the same size and each pixel a whole square. */
+  .art-sprite-tiny[width="48"] {
+    image-rendering: auto;
+  }
+  .art-sprite-small[width="48"],
+  .art-sprite-large[width="48"] {
+    padding: 8px;
+  }
+  /* A creature where it lives, 120 pixels by 68. */
+  .art-habitat {
+    inline-size: 360px;
+    block-size: 204px;
+  }
+  .art-habitat-small {
+    inline-size: 240px;
+    block-size: 136px;
+  }
   .art-missing,
   .art-gap {
     display: inline-block;
@@ -1438,6 +1455,13 @@
     .art-sprite-large {
       inline-size: 192px;
       block-size: 192px;
+    }
+    .art-sprite-large[width="48"] {
+      padding: 0;
+    }
+    .art-habitat {
+      inline-size: 240px;
+      block-size: 136px;
     }
   }
 }

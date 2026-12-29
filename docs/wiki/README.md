@@ -64,6 +64,10 @@ You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#w
 
 Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
 
+### Why did my essay get this creature?
+
+Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words can choose what it carries, where it lives and its pattern. The creature's entry lists them under **From your words**. Longer essays give more keywords. They stay with the creature until you permanently delete the essay. [Decision 0080](../decisions/0080-keyword-fauna.md) explains the choices, and BW-34 in `tests/unit/keyword-fauna.test.ts` checks them.
+
 ### Will my creature evolve?
 
 [Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).

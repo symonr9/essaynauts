@@ -18,12 +18,14 @@ import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
+import { type Part, reasonsFor } from "../shared/menagerie/choose";
+import type { Look } from "../shared/menagerie/creatures";
 import { motifOf } from "../shared/motifs";
 import { naturalHistoryOf } from "../shared/natural-history";
 import { TIER_LABEL } from "../shared/random";
 import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
-import { Portrait, Scene, SpecimenLink, worldPath } from "./art";
+import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
 import { KIND_LABEL } from "./journal-page";
 import { Settling } from "./settling";
 
@@ -142,11 +144,16 @@ function Neighbors({ id }: { id: string }) {
 function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boolean }) {
   const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
+  const look = recipe?.kind === "fauna" ? recipe.look : undefined;
   return (
     <article className={compact ? "stack" : "panel stack"}>
       <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
-          <Portrait specimen={specimen} size={compact ? "medium" : "large"} moving label={recipe?.shape} />
+          {look ? (
+            <Habitat look={look} small={compact} />
+          ) : (
+            <Portrait specimen={specimen} size={compact ? "medium" : "large"} moving label={recipe?.shape} />
+          )}
         </div>
         <div className="stack">
           <div className="stack-tight">
@@ -188,6 +195,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           </p>
         </div>
       </div>
+      {look && specimen.keywords.length > 0 && <Origins look={look} specimen={specimen} />}
       {recipe && (
         <section className="stack-tight" aria-labelledby={`${specimen.id}-history`}>
           <h2 id={`${specimen.id}-history`}>Natural history</h2>
@@ -218,6 +226,35 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
         </section>
       )}
     </article>
+  );
+}
+
+const PART_LABEL: Record<Part, string> = {
+  creature: "Creature",
+  head: "Head",
+  item: "Carries",
+  beside: "Beside it",
+  place: "Lives",
+  pattern: "Pattern",
+};
+/** Which of the essay's words led to each part of its picture, then all of them. */
+function Origins({ look, specimen: { id, keywords } }: { look: Look; specimen: SpecimenPage }) {
+  const reasons = Object.entries(reasonsFor(look, keywords)) as [Part, string[]][];
+  return (
+    <section className="stack-tight" aria-labelledby={`${id}-words`}>
+      <h2 id={`${id}-words`}>From your words</h2>
+      {reasons.length > 0 && (
+        <Traits
+          traits={Object.fromEntries(
+            reasons.map(([part, words]) => [PART_LABEL[part], words.slice(0, 6).join(", ")]),
+          )}
+        />
+      )}
+      <details>
+        <summary>All {keywords.length} keywords</summary>
+        <p className="small">{keywords.join(", ")}</p>
+      </details>
+    </section>
   );
 }
 

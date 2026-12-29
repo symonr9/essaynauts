@@ -41,7 +41,7 @@ import type {
   WaitingFauna,
 } from "../shared/worlds";
 import { OBSERVATION_EXCERPT } from "../shared/worlds";
-import { readMotif, readPlanet, readSpecimen } from "./settle";
+import { readContext, readMotif, readPlanet, readSpecimen } from "./settle";
 
 const PAGE_SIZE = 48;
 const PREVIEWS = 3;
@@ -484,7 +484,7 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     : undefined;
   const recipe = world ? readPlanet(world.recipe) : null;
   const from = app.db
-    .select({ id: essay.id, title: essay.title })
+    .select({ id: essay.id, title: essay.title, context: creature.context })
     .from(creature)
     .innerJoin(essay, eq(essay.id, creature.essayId))
     .where(and(eq(creature.id, id), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
@@ -493,7 +493,8 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     ...present({ ...row, bookTitle: home?.title ?? null }),
     revision: row.revision,
     observation: row.observation,
-    essay: from ?? null,
+    essay: from ? { id: from.id, title: from.title } : null,
+    keywords: from ? readContext(from.context).keywords.map(({ word }) => word) : [],
     home: world && recipe ? { recipe, influence: readMotif(world.influence), stage: stageOf(world) } : null,
     encounters: encountersOf(app, row),
   };

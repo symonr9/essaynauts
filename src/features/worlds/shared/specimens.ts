@@ -20,8 +20,20 @@ import {
   type Growth,
   growthOf,
 } from "./flora";
+import { type Keyword } from "./keywords";
 import { WONDERS } from "./landmarks";
 import { KIN } from "./life";
+import { chooseLook } from "./menagerie/choose";
+import {
+  CREATURE_KEYS,
+  describeLook,
+  drawLook,
+  type Look,
+  nameOf,
+  outlineFor,
+  paletteOf,
+} from "./menagerie/creatures";
+import { IDEAS, ITEM_KEYS, PATTERNS, PLACE_KEYS } from "./menagerie/words";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { drawTier, random, type Random, type Tier, TIERS } from "./random";
 import type { Raster } from "./raster";
@@ -90,6 +102,20 @@ export const outlineShape = z.strictObject({
   lift: z.int().min(0).max(6),
 });
 
+const creatureKey = z.enum(CREATURE_KEYS as [string, ...string[]]);
+/** What a creature from keywords was made from. Holds the names of drawings, and none of the writer's words. */
+export const lookShape = z.strictObject({
+  v: z.literal(1),
+  body: creatureKey,
+  head: creatureKey.nullable(),
+  item: z.enum(ITEM_KEYS).nullable(),
+  beside: z.enum(ITEM_KEYS).nullable(),
+  place: z.enum(PLACE_KEYS).nullable(),
+  pattern: z.enum(PATTERNS).nullable(),
+  ideas: z.array(z.enum(IDEAS)).min(1).max(2),
+  color: z.int().min(0).max(100),
+});
+
 /**
  * One plant or creature, complete and saved once. Its words are stored with it. When a line is rewritten later,
  * `reworded` shows a new one in its place and leaves what is saved alone.
@@ -113,6 +139,8 @@ export const specimenRecipe = z.discriminatedUnion("kind", [
     ...shared,
     kind: z.literal("fauna"),
     outline: outlineShape,
+    /** Its picture, when it came from an essay's keywords. One found before those has only an outline. */
+    look: lookShape.optional(),
     marking: z.enum(MARKINGS),
     movement: words,
     temperament: words,
@@ -238,8 +266,14 @@ export function shapeKey(raster: Raster): string {
   return [hash(false), hash(true)].sort()[0]!;
 }
 
+/** A creature from keywords is named by its parts, which say as much as its pixels and cost nothing to compare. */
+const lookKey = ({ body, head, item, pattern }: Look) =>
+  ["look", body, head ?? "", item ?? "", pattern ?? ""].join("/");
+
 /** What makes a species distinct: its shape and markings, what it does and what it offers. Never its name or color. */
 export function signatureOf(recipe: SpecimenRecipe): string {
+  if (recipe.kind === "fauna" && recipe.look)
+    return [recipe.kind, lookKey(recipe.look), recipe.offers, quirkNumber(recipe)].join(":");
   const bare = recipe.kind === "fauna" ? drawFauna(recipe.outline) : drawFlora(recipe.growth);
   const marking = recipe.kind === "fauna" ? recipe.marking : "";
   return [recipe.kind, shapeKey(bare), marking, recipe.offers, quirkNumber(recipe)].join(":");
@@ -367,7 +401,38 @@ export function makeFauna(seed: string, attempt: number, home: Neighborhood, out
   };
 }
 
+/**
+ * A creature made from an essay's keywords. Its picture comes from them, and its habits from the same themes as any
+ * other. The second value says whether the essay names this animal.
+ */
+export function makeKeywordFauna(
+  seed: string,
+  attempt: number,
+  home: Neighborhood,
+  words: readonly Keyword[],
+): { recipe: FaunaRecipe; isNamed: boolean } {
+  const { look, isNamed } = chooseLook(seed, attempt, words, home.tuning ?? BALANCED);
+  const made = makeFauna(seed, attempt, home, outlineFor(look.body));
+  const { name } = common(seed, attempt, home, [nameOf(look)], null);
+  const recipe = {
+    ...made,
+    name,
+    look,
+    // Kept beside the look, so whatever reads a creature's colors finds its own.
+    colors: paletteOf(look, tint).slice(0, made.colors.length),
+    shape: describeLook(look),
+  };
+  return { recipe, isNamed };
+}
+
 export const drawSpecimen = (recipe: SpecimenRecipe, pose: 0 | 1 = 0): Raster =>
-  recipe.kind === "fauna" ? drawFauna(recipe.outline, recipe.marking, pose) : drawFlora(recipe.growth, pose);
+  recipe.kind === "flora"
+    ? drawFlora(recipe.growth, pose)
+    : recipe.look
+      ? drawLook(recipe.look, pose)
+      : drawFauna(recipe.outline, recipe.marking, pose);
+/** The colors of its picture, in ink order. */
+export const specimenColors = (recipe: SpecimenRecipe): string[] =>
+  recipe.kind === "fauna" && recipe.look ? paletteOf(recipe.look, tint) : recipe.colors;
 
 export { SPRITE };

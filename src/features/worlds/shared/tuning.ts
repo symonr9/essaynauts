@@ -18,6 +18,13 @@ export const tuning = z.strictObject({
   planetLuck: luck,
   floraLuck: luck,
   faunaLuck: luck,
+  /** How many keywords an essay gives for every 100 words. They decide what its Fauna is. */
+  keywordRate: z.int().min(4).max(16).default(8),
+  /** How much more a word in the title counts, and one that names an idea such as grief. */
+  titleWeight: z.int().min(0).max(6).default(2),
+  ideaWeight: z.int().min(1).max(6).default(3),
+  /** The largest share of keywords that can be verbs, out of 100. */
+  verbShare: z.int().min(0).max(60).default(33),
 });
 export type Tuning = z.infer<typeof tuning>;
 
@@ -29,6 +36,10 @@ export const BALANCED: Tuning = {
   planetLuck: 1,
   floraLuck: 1,
   faunaLuck: 1,
+  keywordRate: 8,
+  titleWeight: 2,
+  ideaWeight: 3,
+  verbShare: 33,
 };
 export const PRESETS = [
   { value: "natural", label: "Naturalist", tuning: { ...BALANCED, fantasy: 5, color: 30 } },

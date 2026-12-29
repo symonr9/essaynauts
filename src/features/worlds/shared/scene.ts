@@ -3,7 +3,7 @@ import type { MotifKey } from "./motifs";
 import { type PlanetRecipe, placeLandmark, planetColors, type Stage } from "./planet";
 import { random } from "./random";
 import { Canvas, type Raster } from "./raster";
-import { drawSpecimen, type SpecimenRecipe, SPRITE } from "./specimens";
+import { drawSpecimen, specimenColors, type SpecimenRecipe } from "./specimens";
 
 export const SCENE = { width: 176, height: 88 } as const;
 const GROUND_LINE = 68;
@@ -78,16 +78,18 @@ export function drawScene(
   if (main?.wonder) drawWonder(art, main.wonder, main.size === "vast" ? 134 : 125, GROUND_LINE + 1);
   residents.slice(0, 3).forEach((resident, at) => {
     const offset = palette.length;
-    palette.push(...resident.colors);
+    palette.push(...specimenColors(resident));
     const sprite = drawSpecimen(resident, at === 0 ? pose : 0);
-    const scale = at === 0 && resident.size === "vast" ? 2 : 1;
+    const side = sprite.width;
+    // A larger picture is already as tall as this view allows.
+    const scale = at === 0 && resident.size === "vast" && side * 2 < GROUND_LINE ? 2 : 1;
     const rise = at === 0 && resident.adaptation === "float" ? 6 : 0;
-    const left = spots[at]! - (SPRITE * scale) / 2;
-    const top = GROUND_LINE + 6 + at * 2 - SPRITE * scale - rise;
+    const left = spots[at]! - (side * scale) / 2;
+    const top = GROUND_LINE + 6 + at * 2 - side * scale - rise;
     if (at === 0 && resident.adaptation) drawAdaptation(art, home, resident, spots[at]!, sprite, offset);
-    for (let y = 0; y < SPRITE * scale; y++) {
-      for (let x = 0; x < SPRITE * scale; x++) {
-        const ink = sprite.data[Math.floor(y / scale) * SPRITE + Math.floor(x / scale)]!;
+    for (let y = 0; y < side * scale; y++) {
+      for (let x = 0; x < side * scale; x++) {
+        const ink = sprite.data[Math.floor(y / scale) * side + Math.floor(x / scale)]!;
         if (ink) art.put(left + x, top + y, ink + offset);
       }
     }
@@ -104,6 +106,7 @@ function drawAdaptation(
   offset: number,
 ) {
   const ground = GROUND_LINE + 7;
+  const side = sprite.width;
   if (adaptation === "glow") {
     for (const [dx, dy] of [
       [-20, 12],
@@ -118,9 +121,9 @@ function drawAdaptation(
   } else if (adaptation === "mirror") {
     art.part(art.mask().ellipse(x, ground + 6, 22, 7), SEA, LAND.landShade);
     for (let y = 0; y < 14; y++) {
-      for (let column = 0; column < SPRITE; column++) {
-        const ink = sprite.data[(SPRITE - 1 - y * 2) * SPRITE + column]!;
-        if (ink && (column + y) % 2) art.put(x - 14 + column, ground + y, ink + offset);
+      for (let column = 0; column < side; column++) {
+        const ink = sprite.data[(side - 1 - y * 2) * side + column]!;
+        if (ink && (column + y) % 2) art.put(x + 2 - side / 2 + column, ground + y, ink + offset);
       }
     }
   } else if (adaptation === "float") {

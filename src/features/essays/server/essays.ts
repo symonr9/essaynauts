@@ -44,6 +44,8 @@ import {
   isEssayDocument,
   ownWords,
 } from "../shared/document";
+import { readCandidates } from "@/features/words/server/keywords";
+import { pickKeywords } from "@/features/worlds/shared/keywords";
 import { readThemes } from "@/features/worlds/shared/motifs";
 import {
   type changeInput,
@@ -462,31 +464,36 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
       modifiedAt: changed ? now : current.modifiedAt,
     };
     if (input.action === "unlock" || input.action === "complete") {
-      const minimum = effectiveMinimum(getSettings(app).completionMinimum);
+      const settings = getSettings(app);
+      const minimum = effectiveMinimum(settings.completionMinimum);
       if (wordCount < minimum) {
         throw new AppError("below_minimum", 409, `This essay needs ${minimum} words. It has ${wordCount}.`, {
           wordCount,
           minimum,
         });
       }
-      // The condition makes a repeated request find nothing left to unlock.
-      const bookIds = booksOf(app, id).map((item) => item.id);
-      const opened = tx
-        .update(creature)
-        .set({
-          unlockedAt: now,
-          context: JSON.stringify({
-            v: 1,
-            type: current.type,
-            bookIds,
-            wordCount,
-            // Names of themes only, such as "tide". None of the writing is kept here.
-            themes: readThemes([input.title, ...ownWords(doc)].join(" ")),
-          }),
-        })
-        .where(and(eq(creature.essayId, id), isNull(creature.unlockedAt)))
-        .run();
-      if (opened.changes) app.audit(tx, "creature.unlock", id);
+      // Completing an essay later finds nothing left to unlock.
+      if (!isUnlocked(app, id)) {
+        const own = ownWords(doc).join(" ");
+        const bookIds = booksOf(app, id).map((item) => item.id);
+        const opened = tx
+          .update(creature)
+          .set({
+            unlockedAt: now,
+            context: JSON.stringify({
+              v: 1,
+              type: current.type,
+              bookIds,
+              wordCount,
+              // Names of themes, such as "tide", and the essay's nouns and verbs one by one. They go when the essay does.
+              themes: readThemes([input.title, own].join(" ")),
+              keywords: pickKeywords(readCandidates(input.title, own), wordCount, settings.worlds),
+            }),
+          })
+          .where(and(eq(creature.essayId, id), isNull(creature.unlockedAt)))
+          .run();
+        if (opened.changes) app.audit(tx, "creature.unlock", id);
+      }
     }
     if (input.action === "complete" && current.state !== "complete") {
       next.state = "complete";
@@ -591,7 +598,13 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
         // Keep the day it was found and nothing that points back to the writing. Its books stay only while it still
         // needs them to choose a home.
         tx.update(creature)
-          .set({ essayId: null, ...(settled && { context: null }) })
+          .set({
+            essayId: null,
+            // Its words go with the essay in any case.
+            context: settled
+              ? null
+              : sql`iif(json_valid(${creature.context}), json_remove(${creature.context}, '$.keywords'), null)`,
+          })
           .where(eq(creature.essayId, id))
           .run();
       } else {
