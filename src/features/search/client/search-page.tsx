@@ -28,7 +28,7 @@ import {
   type SearchStyle,
   STYLES,
 } from "../shared/search";
-import { FoundGroups, Numbered, Reach, Unmatched } from "./found";
+import { Numbered, Reach, Unmatched } from "./found";
 
 const STYLE_ICONS = { balanced: "adjust", exact: "a-z", themes: "worlds" } as const;
 const STYLE_OPTIONS = STYLES.map(({ value, label }) => ({
@@ -37,10 +37,18 @@ const STYLE_OPTIONS = STYLES.map(({ value, label }) => ({
   icon: STYLE_ICONS[value],
 })) satisfies SwitchOption<SearchStyle>[];
 
+/** Cards side by side, or one row for each passage. */
+type Layout = "grid" | "rows";
+const LAYOUTS = [
+  { value: "grid", label: "Grid", icon: "grid" },
+  { value: "rows", label: "List", icon: "rows" },
+] as const satisfies readonly SwitchOption<Layout>[];
+
 export function SearchPage() {
   const [text, setText] = useKept("search:text", "");
   const [style, setStyle] = useKept<SearchStyle>("search:style", "balanced");
   const [place, setPlace] = useKept<Place>("search:place", "");
+  const [layout, setLayout] = useKept<Layout>("search:layout", "grid");
   // Results are looked up again on the way back, because the reader may have changed what was found.
   const [asked, setAsked] = useKept<SearchInput | null>("search:asked", null);
   const [height, setHeight] = useKept("search:height", 0);
@@ -152,25 +160,25 @@ export function SearchPage() {
             <label className="visually-hidden" htmlFor="search-library">
               Search your library
             </label>
-            <textarea
-              id="search-library"
-              data-search-library=""
-              ref={box}
-              rows={1}
-              dir="auto"
-              maxLength={MAX_ASKED}
-              placeholder="Words, an idea or a question"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                void search();
-              }}
-            />
-            <Button type="submit" kind="primary" icon="search" busy={searching}>
-              Search
-            </Button>
+            <div className="search-box">
+              <textarea
+                id="search-library"
+                data-search-library=""
+                ref={box}
+                rows={1}
+                dir="auto"
+                maxLength={MAX_ASKED}
+                placeholder="Words, an idea or a question"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  void search();
+                }}
+              />
+              <Button type="submit" kind="quiet" icon="search" iconOnly="Search" busy={searching} />
+            </div>
             {canAsk && (
               <Button
                 icon="list"
@@ -178,10 +186,15 @@ export function SearchPage() {
                 data-tip={`${nameOf(settings)} says what the passages add up to`}
                 onClick={() => void summarize()}
               >
-                Summarize
+                <span className="phone-hidden">Summarize</span>
               </Button>
             )}
-            <span className="row search-options">
+            <div className="search-options">
+              <p className="small quiet list-count phone-hidden" role="status">
+                {reply &&
+                  !searching &&
+                  `${reply.results.length} ${reply.results.length === 1 ? "result" : "results"}`}
+              </p>
               <IconSwitch
                 label="Match by"
                 value={style}
@@ -192,7 +205,8 @@ export function SearchPage() {
                 }}
               />
               <select
-                aria-label="Look in"
+                aria-label="Type"
+                data-tip="Type"
                 value={place}
                 onChange={(event) => {
                   const next = event.target.value as Place;
@@ -206,7 +220,8 @@ export function SearchPage() {
                   </option>
                 ))}
               </select>
-            </span>
+              <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+            </div>
           </form>
         }
       />
@@ -224,9 +239,6 @@ export function SearchPage() {
           box.current?.focus();
         }}
       />
-      <p className="visually-hidden" role="status">
-        {reply && !searching ? `${reply.results.length} results` : ""}
-      </p>
       {!reply && asked && searching && <div style={{ minHeight: height }} aria-hidden="true" />}
       {reply && (
         <div
@@ -237,17 +249,19 @@ export function SearchPage() {
           onClickCapture={() => setHeight(results.current?.offsetHeight ?? 0)}
         >
           {reply.results.length ? (
-            <FoundGroups results={reply.results}>
-              {(found) => (
-                <Numbered
-                  key={found.id}
-                  found={found}
-                  number={numbers.get(found.id)}
-                  linked={linked}
-                  isRead={read.has(`${found.root.kind} ${found.root.id}`)}
-                />
-              )}
-            </FoundGroups>
+            <section aria-label="Results">
+              <ul className={layout === "grid" ? "grid" : "found-rows"} role="list">
+                {reply.results.map((found) => (
+                  <Numbered
+                    key={found.id}
+                    found={found}
+                    number={numbers.get(found.id)}
+                    linked={linked}
+                    isRead={read.has(`${found.root.kind} ${found.root.id}`)}
+                  />
+                ))}
+              </ul>
+            </section>
           ) : (
             <p className="empty quiet">
               {style === "exact"

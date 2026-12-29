@@ -124,7 +124,10 @@ describe("SEARCH-01 finding words", () => {
     await quote("Silence fell on the ridge.", { bookId: two.id });
     await thought("Silence in both books is chosen.");
     expect(await texts({ text: "silence", book: one.id })).toEqual(["Silence is a kind of answer."]);
-    expect(await texts({ text: "silence", place: "note" })).toEqual(["Silence in both books is chosen."]);
+    await ok("POST", "/notes", { kind: "anecdote", text: "Silence met me on the stairs." });
+    expect(await texts({ text: "silence", place: "thought" })).toEqual(["Silence in both books is chosen."]);
+    expect(await texts({ text: "silence", place: "anecdote" })).toEqual(["Silence met me on the stairs."]);
+    expect(await texts({ text: "silence", place: "link" })).toEqual([]);
     expect(await texts({ text: "silence", place: "quote" })).toHaveLength(2);
     expect(await texts({ text: "silence answer", style: "exact" })).toEqual(["Silence is a kind of answer."]);
     await ok("POST", "/notes", { kind: "thought", text: `"silence" OR 1=1 NEAR(answer) *` });

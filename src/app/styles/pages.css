@@ -399,41 +399,66 @@
 
 /* Search, its results and written answers. */
 @layer features {
-  .search-form :is(textarea, select) {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--edge);
-    border-radius: var(--round-control);
-    background: var(--page);
-    color: var(--ink);
-    &::placeholder {
-      color: var(--quiet);
-      opacity: 1;
-    }
-  }
-  /* A box as wide as the page looks like a banner. Its buttons sit beside it and the options at the far end. */
+  /* One row of controls as tall as those above any other list. The box grows with a long question. */
   .search-form {
     display: flex;
     flex-wrap: wrap;
     align-items: start;
     gap: var(--gap-2);
-  }
-  .search-form textarea {
-    flex: 0 1 30rem;
-    min-inline-size: min(100%, 14rem);
-    min-block-size: 3.25rem;
-    max-block-size: 12rem;
-    padding: var(--gap-3) var(--gap-4);
-    font-size: 1.1rem;
-    resize: none;
-    field-sizing: content;
+    /* A box as wide as the page looks like a banner. */
+    & .search-box {
+      /* It takes the room first, so it stays as wide when the count of results appears. */
+      flex: 100 1 16rem;
+      max-inline-size: 30rem;
+    }
+    & select {
+      inline-size: auto;
+      max-inline-size: 11rem;
+      min-block-size: 2.5rem;
+      padding: 0 var(--gap-3);
+      border: 1px solid var(--edge);
+      border-radius: var(--round-control);
+      background: var(--page);
+      color: var(--ink);
+    }
   }
   .search-options {
-    margin-inline-start: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap-1) var(--gap-3);
+    flex: 1 1 auto;
+    & > .list-count {
+      margin-inline-end: auto;
+    }
   }
-  .search-form > .button {
-    min-block-size: 3.25rem;
+  @media (max-width: 40rem) {
+    .search-options {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+      min-inline-size: 0;
+      justify-content: space-between;
+      & .switch-caption {
+        display: none;
+      }
+      & .switch-button {
+        min-inline-size: 2.25rem;
+      }
+      & .switch-field {
+        flex: none;
+      }
+      & select {
+        flex: 0 1 8rem;
+        min-inline-size: 0;
+        padding-inline: var(--gap-2);
+      }
+    }
   }
   .found {
+    display: grid;
+    align-content: start;
+    gap: var(--gap-2);
     transition: border-color 120ms ease-out;
     &:focus-within,
     &:hover {
@@ -480,11 +505,67 @@
     border-inline-start: 3px solid var(--line);
     color: var(--quiet);
   }
-  .found-kind {
-    display: inline-flex;
-    gap: var(--gap-1);
+  .found-head {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    font-weight: 600;
+    gap: var(--gap-1) var(--gap-2);
+    min-inline-size: 0;
+  }
+  .found-words {
+    display: grid;
+    gap: var(--gap-2);
+    min-inline-size: 0;
+  }
+  .found-from {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--gap-3);
+  }
+  /* The icons share the first line with the kind. Beside an essay they stay below, as on the other cards there. */
+  .found:not(.essay-sidebar *) {
+    grid-template: "head tools" auto "words words" 1fr / minmax(0, 1fr) auto;
+    & > .found-head {
+      grid-area: head;
+    }
+    & > .found-words {
+      grid-area: words;
+    }
+    & > .card-tools {
+      grid-area: tools;
+      flex-wrap: nowrap;
+      margin-block: -0.6rem;
+    }
+  }
+  /* Cards of one row are as tall as the tallest, with their sources on one line. */
+  .grid > li > .found {
+    block-size: 100%;
+    & .found-words {
+      display: flex;
+      flex-direction: column;
+    }
+    & .found-from {
+      margin-block-start: auto;
+    }
+  }
+  .found-rows {
+    display: grid;
+    gap: var(--gap-2);
+    container-type: inline-size;
+    & .found {
+      padding-block: var(--gap-3);
+    }
+    @container (min-width: 40rem) {
+      & .found {
+        grid-template: "head words tools" auto / 8rem minmax(0, 1fr) auto;
+        column-gap: var(--gap-4);
+        align-items: start;
+      }
+      & .found-words {
+        gap: var(--gap-1);
+      }
+    }
   }
   .summary-title {
     display: inline;
@@ -578,9 +659,6 @@
     /* The arrow lines up with the page's own edge. */
     margin-inline-start: -1rem;
     color: var(--quiet);
-  }
-  .search-options select {
-    min-block-size: 2.5rem;
   }
 
   /* A card's menu sits in its corner and takes no more room than its dots. */

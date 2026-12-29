@@ -21,6 +21,8 @@ A writer scrolling a long essay lost the title and the sidebar, while a top bar,
 
 **Revised on 2026-12-24.** The Filters panel is one row of small controls on every list page, and it wraps on a narrow screen. Reading status is a plain list there. The large status picker stays in the form where a reader records their progress. The maintainer found the old panel too big.
 
+**Revised on 2026-12-29.** The maintainer asked for less empty space on the search page and a choice of grid or list. Its results are cards side by side at first, with the same **View** switch as Notes and Essays. They are [one collection](0065-library-search.md), no longer divided by type. The toolbar is one row, or two on a phone, and every control in it is 40 pixels high. Icons in the toolbar and on the cards have one size. The box still stops at a readable width, as the maintainer asked before.
+
 **Revised on 2026-12-25.** Every dialog closes on a click outside, Escape and its X. A dialog asks first when the reader typed or chose something that is not saved, because one stray click would lose it. Discarding there also lets go of the draft, so the words do not return in the next empty form. A form's own **Cancel** asks the same question. It closed at once until later that day, when the maintainer asked for a question before anything typed is dropped. On a page, **Discard changes** asks too. While a save runs, the window stays until it ends. Text from a page the reader left without closing the form comes back as before. **New prompt** and **Import notes** moved into **New** on Home. The maintainer asked for this. UI-10 covers it.
 
 **Revised on 2026-12-25, a second time.** The maintainer found the app cluttered and approved a list of changes from a review of every page.

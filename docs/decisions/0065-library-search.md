@@ -2,6 +2,8 @@
 
 **Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for semantic search in Phase 2 on 2026-12-21 and chose a model that the app downloads when asked. Settles the local parts of [0014](0014-retrieval.md), [0020](0020-ranking.md), [0021](0021-indexing.md) and [0024](0024-evaluation.md).
 
+**Revised on 2026-12-29.** The search page shows one collection with the best match first, as a grid or a list, and each card names its type. The maintainer preferred that to groups. A filter shows one type alone, and Thoughts, Anecdotes and Links are now separate choices in it. The writing sidebar keeps its groups.
+
 **Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md). Settings shows three modes in tabs: Words, Meaning, and Meaning and answers. The active one follows from what is set up, so no stored choice can disagree with it. Opening a tab changes nothing.
 
 ## Context
@@ -16,7 +18,7 @@ A reader remembers that the bishop chose mercy and not the word "candlesticks". 
 4. **Each passage is read on its own.** Long writing is cut at sentences. Thoughts on a Quote are a passage that leads back to the Quote, so an idea in the reader's words finds the author's.
 5. **Five signals order the results.** Meaning 45, wording 25, highlighting 15, tags 10 and the essay's books 5. **Exact words** and **Themes** weigh them differently. A signal that is not available is left out for every result. A highlight counts as far as its passage matches, so highlighting alone never lifts it. In a question, words such as "say", "think" and "notes" are not searched for. **Why this match?** names the signals in words.
 6. **Every result is read again from the library before it is shown.** A passage that was edited, moved to Trash or deleted cannot appear. Going back to a search looks again, and a kept summary goes when one of its passages has changed.
-7. **Results are grouped by whose words they are.** Books, the reader's own thoughts and essays stand apart. This follows from the kind of record and is never guessed. The group with the best match comes first. A word of the search that no passage or source contains is named, because the results then rest on the other words. One plain list was the alternative. It keeps the exact order across groups, but leaves the reader to tell an author's words from their own.
+7. **The writing sidebar groups results by whose words they are.** The search page did too until 2026-12-29. Books, the reader's own thoughts and essays stand apart. This follows from the kind of record and is never guessed. The group with the best match comes first. A word of the search that no passage or source contains is named, because the results then rest on the other words. One plain list was the alternative. It keeps the exact order across groups, but leaves the reader to tell an author's words from their own.
 
 ## Evidence
 

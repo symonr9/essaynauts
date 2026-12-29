@@ -1,6 +1,7 @@
 import "server-only";
 import { setImmediate as pause } from "node:timers/promises";
 import type { App } from "@/server/platform/app";
+import { KINDS } from "@/features/notes/shared/notes";
 import { report } from "@/server/platform/diagnostics";
 import {
   CLOSE,
@@ -460,16 +461,18 @@ export class Finder {
           .pluck()
           .all({ owner: this.app.ownerId, ...params }) as string[],
       );
+    const { place } = search;
+    const noteKind = KINDS.find(({ value }) => value === place)?.value;
     const kinds = new Set<RecordKind>(
-      search.place === "quote" ? ["note", "highlight"] : search.place ? [search.place] : RECORD_KINDS,
+      noteKind
+        ? noteKind === "quote"
+          ? ["note", "highlight"]
+          : ["note"]
+        : RECORD_KINDS.filter((kind) => !place || kind === place),
     );
-    const notes =
-      search.place === "quote" || search.place === "note"
-        ? ids(
-            `SELECT id FROM note WHERE owner_id = @owner AND kind ${search.place === "quote" ? "=" : "<>"} 'quote'`,
-            {},
-          )
-        : null;
+    const notes = noteKind
+      ? ids("SELECT id FROM note WHERE owner_id = @owner AND kind = @noteKind", { noteKind })
+      : null;
     const inBook = search.book
       ? ids(
           `SELECT 'note:' || id FROM note WHERE owner_id = @owner AND (book_id = @book OR id IN (SELECT note_id FROM note_book WHERE book_id = @book))

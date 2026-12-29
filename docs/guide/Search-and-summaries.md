@@ -2,7 +2,7 @@
 
 Search looks through your Notes, highlights, essays, reflections and library at once. Press Ctrl+K on any page.
 
-![Search results grouped by whose words they are.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/search.webp)
+![Search results in a grid, each with its type.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/search.webp)
 
 ## Choose how to match
 
@@ -14,7 +14,7 @@ Search looks through your Notes, highlights, essays, reflections and library at 
 
 Until you [download the search model](#search-by-meaning), **Words and meaning** and **Themes** compare words only.
 
-Results are grouped into words from your library, what you thought, and your essays. **Why this match?** explains each one.
+Results come in one collection, best match first, and each card names its type. **All types** can show one type alone. **Why this match?** explains each one. **View** shows them as a grid or a list.
 
 ## See which mode you use
 

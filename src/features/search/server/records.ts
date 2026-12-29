@@ -132,7 +132,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       root: { kind: "note", id },
       label: kindLabel(noteKind),
       source: sourceOf(row),
-      place: noteKind === "quote" ? "quote" : "note",
+      place: noteKind,
       isPrivate: noteKind === "anecdote",
       ...mediumOf(row),
       books: [...bookOf(row), ...about],

@@ -327,11 +327,11 @@
     &:has([aria-invalid="true"]) {
       border-color: var(--bad);
     }
-    &:has(input:focus-visible) {
+    &:has(:is(input, textarea):focus-visible) {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
-    & input {
+    & :is(input, textarea) {
       flex: 1;
       /* A percentage lets the box shrink. Firefox otherwise holds a grid open to the input's own width. */
       inline-size: 100%;
@@ -349,11 +349,20 @@
         opacity: 1;
       }
     }
+    & textarea {
+      block-size: auto;
+      min-block-size: 2.4rem;
+      max-block-size: 12rem;
+      padding-block: calc((2.4rem - 1lh) / 2);
+      resize: none;
+      field-sizing: content;
+    }
     & button {
       display: grid;
       place-items: center;
       flex: none;
       inline-size: 2.4rem;
+      min-block-size: 0;
       block-size: 2.4rem;
       border: 0;
       border-radius: var(--round-control);

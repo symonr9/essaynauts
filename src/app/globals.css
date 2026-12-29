@@ -211,7 +211,7 @@
     min-inline-size: 0;
   }
   /* A place for a notice takes no room, and adds no gap, until there is one. */
-  :is(.stack, .stack-tight, .content) > [role="status"]:empty {
+  :is(.stack, .stack-tight, .content) > :is([role="status"], [aria-live]):empty {
     position: absolute;
   }
   .stack-tight {

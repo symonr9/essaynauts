@@ -123,9 +123,11 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await library(server, page);
   await page.keyboard.press("Control+K");
   await expect(box(page)).toBeFocused();
+  await expect(box(page).locator("..")).toHaveCSS("outline-style", "solid");
   // The box keeps a readable width however wide the window is, and uses the room there is on a phone.
   const widths = async () => {
-    const [field, main] = await Promise.all([box(page).boundingBox(), page.getByRole("main").boundingBox()]);
+    const field = await box(page).locator("..").boundingBox();
+    const main = await page.getByRole("main").boundingBox();
     return field!.width / main!.width;
   };
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -217,7 +219,7 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   await expect(results.getByRole("article")).toHaveCount(1);
 });
 
-test("SEARCH-03 groups passages by whose words they are, with no model", async ({
+test("SEARCH-03 shows every type in one grid or list and filters by type, with no model", async ({
   page,
   server,
   providers,
@@ -234,16 +236,57 @@ test("SEARCH-03 groups passages by whose words they are, with no model", async (
   await box(page).fill("mercy resentment");
   await box(page).press("Enter");
   const results = page.getByRole("region", { name: "Results" });
-  await expect(results.getByRole("list", { name: "From your library" })).toContainText("said the bishop");
-  const own = results.getByRole("list", { name: "What you thought" });
-  await expect(own).toContainText("Mercy is a habit.");
-  await expect(own).toContainText("mercy instead of punishment");
-  await expect(results.getByRole("list", { name: "From your essays" })).toContainText("On mercy");
+  // One collection, with the type on each card.
+  const cards = results.getByRole("article");
+  await expect(results.getByRole("list")).toHaveCount(1);
+  await expect(results.getByRole("heading")).toHaveCount(0);
+  await expect(cards).toHaveCount(4);
+  const card = (words: string) => cards.filter({ hasText: words });
+  await expect(card("said the bishop")).toContainText("Quote");
+  await expect(card("Mercy is a habit.")).toContainText("Thought");
+  await expect(card("mercy instead of punishment")).toContainText("Your thoughts");
+  await expect(card("On mercy")).toContainText("Essay");
+  // Only the words of others have the typeface of a Quote.
+  await expect(card("said the bishop").locator(".prose")).toHaveClass(/serif/);
+  await expect(card("mercy instead of punishment").locator(".prose")).not.toHaveClass(/serif/);
+  // Cards stand beside each other, or in rows, and the choice stays.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+  expect(second.y).toBe(first.y);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const [above, below] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+  expect(below.y).toBeGreaterThan(above.y);
+  // Every icon in the toolbar and on a card has one size.
+  const sizes = await page
+    .locator(".search-form .icon, .found .icon")
+    .evaluateAll((icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().width)));
+  expect(new Set(sizes).size).toBe(1);
+  await page.getByRole("link", { name: "Essays", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Essays", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "List", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const list = (await page.getByRole("button", { name: "List", exact: true }).boundingBox())!;
+    expect(list.x + list.width).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(card("On mercy")).toHaveCount(1);
   await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Look in" }).selectOption("essay");
-  await expect(results.getByRole("article")).toHaveCount(1);
-  await expect(own).toHaveCount(0);
+  const type = page.getByRole("combobox", { name: "Type" });
+  await type.selectOption("essay");
+  await expect(cards).toHaveCount(1);
+  await expect(card("On mercy")).toHaveCount(1);
+  await type.selectOption({ label: "Thoughts" });
+  await expect(card("Mercy is a habit.")).toHaveCount(1);
+  await expect(cards).toHaveCount(1);
+  await type.selectOption({ label: "All types" });
+  await expect(cards).toHaveCount(4);
   expect(providers.asked).toEqual([]);
 });
 
@@ -310,6 +353,13 @@ test("ASK-05 shows which passages a point rests on, and which points rest on a p
   await expect(source(2)).toBeFocused();
   await expect(source(1)).not.toHaveAttribute("data-lit");
   await box(page).focus();
+  await expect(lit).toHaveCount(0);
+
+  // The same holds with one passage to a row.
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await point("Only one").hover();
+  await expect(source(1).getByRole("article")).toHaveCSS("outline-style", "solid");
+  await box(page).hover();
   await expect(lit).toHaveCount(0);
 
   // A finger has no hover. A tap shows it, and a tap elsewhere ends it.

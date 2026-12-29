@@ -32,14 +32,14 @@ export const HELP_TOPICS = {
       {
         body: [
           "Search looks through your Notes, highlights, essays, reflections and library at once. Press Ctrl+K on any page to open it.",
-          "Match by Words and meaning finds your words and ideas close to them. Exact words keeps only results with every word. Themes looks past the wording. Each result can tell you why it is there.",
+          "Match by Words and meaning finds your words and ideas close to them. Exact words keeps only results with every word. Themes looks past the wording. Each result can tell you why it is there. View shows results as a grid or a list.",
         ],
         example:
           "Search for “mercy instead of punishment” and you can find a Quote about candlesticks, because you once wrote why it stayed with you.",
       },
       {
         body: [
-          "Results come in groups: words from your library, what you thought, and your essays. The page also tells you when nothing you saved contains one of your words.",
+          "Results come in one collection, best match first. Each card names its type, and All types can show one type alone. The page also tells you when nothing you saved contains one of your words.",
           "Settings shows three modes under Search and summaries: Words, Meaning, and Meaning and answers. To search by meaning, open Meaning there and download the search model. Essaynauts then goes through your library in the background, one short passage at a time.",
           "Summaries are optional. Choose Claude, Ollama Cloud or Ollama under Meaning and answers, and Search gets a Summarize button. A summary uses only passages you saved and numbers them, so you can check each point. Point at one, or tap it, to see its passages outlined. The summary can still misread them, so open a source before you rely on it.",
         ],

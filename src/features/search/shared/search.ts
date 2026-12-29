@@ -12,9 +12,11 @@ export const STYLES = [
 export type SearchStyle = (typeof STYLES)[number]["value"];
 
 export const PLACES = [
-  { value: "", label: "Everything" },
+  { value: "", label: "All types" },
   { value: "quote", label: "Quotes and highlights" },
-  { value: "note", label: "Thoughts, Anecdotes and Links" },
+  { value: "thought", label: "Thoughts" },
+  { value: "anecdote", label: "Anecdotes" },
+  { value: "link", label: "Links" },
   { value: "essay", label: "Essays" },
   { value: "reflection", label: "Reflections" },
   { value: "book", label: "Your library" },
@@ -27,7 +29,7 @@ export const MAX_CITED = 500;
 export const searchInput = z.strictObject({
   text: z.string().trim().min(1).max(MAX_ASKED),
   style: z.enum(["balanced", "exact", "themes"]).default("balanced"),
-  place: z.enum(["", "quote", "note", "essay", "reflection", "book"]).default(""),
+  place: z.enum(["", "quote", "thought", "anecdote", "link", "essay", "reflection", "book"]).default(""),
   /** Only what belongs to this book. */
   book: id.nullable().default(null),
   /** The essay being written. Its own books count for more and its own text is left out. */
