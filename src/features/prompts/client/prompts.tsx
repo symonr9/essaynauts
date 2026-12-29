@@ -13,7 +13,7 @@ import { LateGlobe } from "@/features/worlds/client/essay-worlds";
 import { climateLabel } from "@/features/worlds/shared/planet";
 import type { WorldBook } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
-import { Button, ChoiceGroup, Field, Message, Notice } from "@/ui/controls";
+import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { focusRow, Paged } from "@/ui/paged";
 import { Stars } from "@/ui/rating";
@@ -475,6 +475,7 @@ export function SavedPrompts() {
   const [notice, setNotice] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const rest = useRef<HTMLDivElement>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   return (
     <div ref={rest} tabIndex={-1} className="stack focus-target">
       {error && <Message tone="bad">{error}</Message>}
@@ -500,8 +501,16 @@ export function SavedPrompts() {
                       icon="trash"
                       iconOnly={`Remove: ${prompt.text}`}
                       data-tip="Remove"
-                      onClick={() =>
+                      onClick={() => setRemoving(prompt.id)}
+                    />
+                    <Confirm
+                      title="Remove this prompt?"
+                      open={removing === prompt.id}
+                      action="Remove prompt"
+                      onClose={() => setRemoving(null)}
+                      onConfirm={() =>
                         void (async () => {
+                          setRemoving(null);
                           setError(null);
                           try {
                             await api("DELETE", `/prompts/saved/${prompt.id}`);
@@ -514,7 +523,9 @@ export function SavedPrompts() {
                           }
                         })()
                       }
-                    />
+                    >
+                      <p>Essays that began from it stay as they are.</p>
+                    </Confirm>
                   </div>
                 </li>
               ))}

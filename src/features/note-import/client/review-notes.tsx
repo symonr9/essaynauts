@@ -616,7 +616,7 @@ function NoteCard(props: CardProps) {
           </span>
         </label>
         <span className="row">
-          <Button kind="quiet" icon="essay" iconOnly={`Edit Note ${number}`} onClick={() => onEdit(id)} />
+          <Button kind="quiet" icon="edit" iconOnly={`Edit Note ${number}`} onClick={() => onEdit(id)} />
           {!out && (
             <Button
               icon="check"

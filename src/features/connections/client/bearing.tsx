@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { isReady, nameOf, useAnswers, useAsking } from "@/features/answers/client/answer";
 import type { Suggestion } from "@/features/answers/shared/answers";
 import { FoundList } from "@/features/search/client/found";
@@ -49,20 +49,26 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
     if (suggestion) onQuestion(suggestion.question);
   };
   const { answer } = asking;
+  const reads = useId();
   return (
     <>
       <Button icon="search" iconOnly="What I saved about this" busy={busy} onClick={() => void find()} />
       {isReady(settings) &&
         (asking.busy ? (
-          <Button icon="close" iconOnly={`Stop ${nameOf(settings)}`} onClick={asking.stop} />
+          <Button icon="stop" iconOnly={`Stop ${nameOf(settings)}`} onClick={asking.stop} />
         ) : (
           <Button
             icon="new"
             iconOnly="Question from my Notes"
-            data-tip={`Question from my Notes. ${nameOf(settings)} reads what you saved about this`}
+            aria-describedby={reads}
             onClick={() => void suggest()}
           />
         ))}
+      {isReady(settings) && !asking.busy && (
+        <p id={reads} className="small quiet">
+          {nameOf(settings)} reads what you saved
+        </p>
+      )}
       <div className="stack-tight tools-result" aria-live="polite">
         {asking.busy && (
           <p className="row small quiet">

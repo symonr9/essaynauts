@@ -317,7 +317,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await expect(asked).toContainText("Trust always returns in April.");
     await expect(asked).not.toContainText("Who was expected to return?");
     await expect(asked).not.toContainText(QUOTE);
-    await asked.getByRole("button", { name: "Done" }).click();
+    await asked.getByRole("button", { name: "Close this question" }).click();
     return new URL(page.url()).pathname;
   });
 

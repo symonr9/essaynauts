@@ -611,6 +611,8 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
         }),
       );
       onNotice(`New Quotes will use this ${words.version}. Quotes you saved keep theirs.`);
+      // The button that was pressed is gone, and the one beside it stays.
+      rescueFocus(() => document.querySelector(`[data-edit-edition="${edition.id}"]`));
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -652,7 +654,7 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
               <div className="row">
                 {!isPreferred && (
                   <Button
-                    icon="star"
+                    icon="check"
                     iconOnly={`Prefer ${label}`}
                     data-tip="Prefer"
                     onClick={() => void prefer(edition)}
@@ -660,6 +662,7 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
                 )}
                 <Button
                   icon="edit"
+                  data-edit-edition={edition.id}
                   iconOnly={`Edit ${label}`}
                   data-tip="Edit"
                   onClick={() => setEditing(edition)}

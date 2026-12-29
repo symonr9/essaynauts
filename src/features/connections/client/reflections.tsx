@@ -115,7 +115,7 @@ export function Reflections({
             </p>
             <Button
               icon="close"
-              iconOnly="Done"
+              iconOnly="Close this question"
               onClick={() => {
                 setAsked(null);
                 if (isInWindow) toWrite();
@@ -141,7 +141,7 @@ export function Reflections({
               />
             )}
             <Button
-              icon="essay"
+              icon="reflect"
               iconOnly="Write down what you think"
               onClick={() => {
                 setWriting({ claim: asked.passage, question: asked.question });
@@ -169,7 +169,7 @@ export function Reflections({
           ((count) => (
             <div className="row line-end">
               {count}
-              {!shown && !isInWindow && (
+              {!shown && !isInWindow && !asked && (
                 <Button
                   icon="reflect"
                   iconOnly={hasDraft(newKey(from)) ? "Continue your reflection" : "Write a reflection"}

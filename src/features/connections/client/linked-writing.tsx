@@ -91,7 +91,7 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
           <>
             <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Linked writing">
               {links.map((item, position) => (
-                <li key={item.id} className="row row-between">
+                <li key={item.id} className="row line-end">
                   <span className="clamp">
                     <Link href={`${ADDRESS[item.kind]}/${item.recordId}`}>{item.title}</Link>
                     <span className="small quiet"> {item.detail}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { useId, type ReactNode, useMemo, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
@@ -365,64 +365,67 @@ function emptyText(query: string, scope: string): string {
 function Details(props: SidebarProps & { attempt: Attempt }) {
   const { essay, wordCount, readOnly, onChange, onAction, attempt, worlds, isArtBusy } = props;
   const short = essay.minimum - wordCount;
+  const rest = useId();
+  const isUnfinished = essay.state === "draft" || !essay.unlocked;
+  const needs =
+    short > 0 &&
+    isUnfinished &&
+    `${short} more ${short === 1 ? "word" : "words"} before you can ${[
+      !essay.unlocked && "unlock Fauna",
+      essay.state === "draft" && "mark it complete",
+    ]
+      .filter(Boolean)
+      .join(" or ")}. Saving and downloading always work.`;
   const act = (action: "unlock" | "complete" | "draft", done: string) => () => {
     if (!readOnly) void attempt(() => onAction(action), done);
   };
   return (
     <>
       <section className="stack-tight" aria-label="Progress">
-        <div className="row line-end">
-          <Field label="Essay type" hideLabel>
-            {(control) => (
-              <select
-                {...control}
-                data-tip="Essay type"
-                value={essay.type ?? ""}
-                disabled={readOnly}
-                onChange={(event) => void attempt(() => onChange({ type: event.target.value || null }))}
-              >
-                <option value="">No essay type</option>
-                {ESSAY_TYPES.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          {!essay.unlocked && (
-            <Button
-              icon="fauna"
-              iconOnly="Unlock Fauna"
-              aria-disabled={readOnly || short > 0}
-              onClick={
-                short > 0 ? undefined : act("unlock", "Fauna unlocked. This essay is still yours to edit.")
-              }
-            />
+        <Field label="Essay type">
+          {(control) => (
+            <select
+              {...control}
+              value={essay.type ?? ""}
+              disabled={readOnly}
+              onChange={(event) => void attempt(() => onChange({ type: event.target.value || null }))}
+            >
+              <option value="">No essay type</option>
+              {ESSAY_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
           )}
+        </Field>
+        <div className="row line-end">
+          <p>
+            <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
+          </p>
           {essay.state === "draft" ? (
             <Button
               kind="primary"
-              icon="complete"
-              iconOnly="Mark complete"
+              aria-describedby={needs ? rest : undefined}
               aria-disabled={readOnly || short > 0}
               onClick={short > 0 ? undefined : act("complete", "Marked complete.")}
-            />
+            >
+              Mark complete
+            </Button>
           ) : (
             <Button
-              icon="edit"
+              icon="restore"
               iconOnly="Return to Draft"
               aria-disabled={readOnly}
               onClick={act("draft", "Returned to Draft.")}
             />
           )}
         </div>
-        <p className="small quiet">
-          <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>{" "}
-          {short > 0 &&
-            (essay.state === "draft" || !essay.unlocked) &&
-            `${short} more ${short === 1 ? "word" : "words"} to reach your minimum of ${essay.minimum}. Saving and downloading always work.`}
-        </p>
+        {needs && (
+          <p id={rest} className="small quiet">
+            {needs}
+          </p>
+        )}
       </section>
       <section className="card stack-tight" aria-label="Flora and Fauna">
         {worlds ? (
@@ -436,6 +439,21 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
               </span>
             </div>
           )
+        )}
+        {/* It happens once and stays, so it is named in words. */}
+        {!essay.unlocked && (
+          <div>
+            <Button
+              icon="fauna"
+              aria-describedby={needs ? rest : undefined}
+              aria-disabled={readOnly || short > 0}
+              onClick={
+                short > 0 ? undefined : act("unlock", "Fauna unlocked. This essay is still yours to edit.")
+              }
+            >
+              Unlock Fauna
+            </Button>
+          </div>
         )}
         <EssayEvent event={worlds?.event ?? null} />
         {worlds && <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />}
@@ -471,9 +489,14 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
         </p>
         <Button
           icon={essay.wordTarget ? "close" : "target"}
-          iconOnly={essay.wordTarget ? "Expand to essay" : "Set a 500-word target"}
+          iconOnly={essay.wordTarget ? "Remove the word target" : "Set a 500-word target"}
           aria-disabled={readOnly}
-          onClick={() => void attempt(() => onChange({ mini: !essay.wordTarget }))}
+          onClick={() =>
+            void attempt(
+              () => onChange({ mini: !essay.wordTarget }),
+              essay.wordTarget ? "Word target removed." : "Word target set to 500.",
+            )
+          }
         />
       </section>
       <TagEditor

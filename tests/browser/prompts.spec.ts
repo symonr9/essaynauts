@@ -63,6 +63,7 @@ test("PRM-01 and PRM-02: a prompt is there at once, beside its book, and starts 
 
   await page.goto(`${server.url}/essays?tab=saved`);
   await saved.getByRole("button", { name: /^Remove/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove prompt" }).click();
   await expect(page.getByText("Prompts you save for later appear here.")).toBeVisible();
 });
 
@@ -225,7 +226,7 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
   const asked = region(page, "A question for you");
   await expect(asked).toContainText("Loyalty has a price.");
   await expect(asked).not.toContainText("The soup was cold.");
-  await asked.getByRole("button", { name: "Done" }).click();
+  await asked.getByRole("button", { name: "Close this question" }).click();
   await expect(asked).toHaveCount(0);
   await expect(start).toBeFocused();
   const form = page.getByRole("form", { name: "New reflection" });
@@ -364,7 +365,7 @@ test("CHAL-01: a question is about the writer's words, never a cited passage or 
   const start = region(page, "Challenge my thinking").getByRole("button", { name: "Challenge my thinking" });
   await start.click();
   await expect(asked.locator("blockquote")).toHaveText("The gate stood open last night.");
-  await asked.getByRole("button", { name: "Done" }).click();
+  await asked.getByRole("button", { name: "Close this question" }).click();
   await writeIn(page, "Visual");
   await start.click();
   await expect(asked.locator("blockquote")).toHaveText("The gate stood open last night.");

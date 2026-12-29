@@ -139,7 +139,7 @@ test("ED-06 and ED-05: each essay keeps its sidebar, type and target", async ({ 
   await page.getByRole("button", { name: "Start writing" }).click();
   await page.getByRole("tab", { name: "Properties" }).click();
   await expect(page.getByLabel("Essay type")).toHaveValue("review");
-  await page.getByRole("button", { name: "Expand to essay" }).click();
+  await page.getByRole("button", { name: "Remove the word target" }).click();
   await expect(page.getByRole("button", { name: "Set a 500-word target" })).toBeVisible();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   await page.getByRole("link", { name: "Closed" }).click();

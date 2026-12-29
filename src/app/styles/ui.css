@@ -272,6 +272,13 @@
     & > .button {
       flex: none;
     }
+    /* Beside the input, and not beside its label or the message below it. */
+    &:has(> .field > label:not(.visually-hidden)) {
+      align-items: end;
+    }
+    &:has(> .field > .field-error) {
+      align-items: start;
+    }
   }
   /* The icons line up with the words above them, and the space inside each one is not doubled at the foot. */
   .card-tools {
