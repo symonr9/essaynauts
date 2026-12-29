@@ -21,6 +21,8 @@
       "knownTagsOnly": false,
       "repairs": true,
       "leaveOut": true,
+      "nested": 3,
+      "nestedWords": 60,
       "wishes": ""
     },
     "lines": [
@@ -35,11 +37,15 @@
       "",
       "He used to say that a letter should be posted before it is finished. When I visited, Tomas made the clerks laugh so loudly that the visit was cut short.",
       "",
-      "He could not dance at all, though he believed that this was the fault of the floor in my parents' house."
+      "He could not dance at all, though he believed that this was the fault of the floor in my parents' house.",
+      "",
+      "- The rooms in the letters",
+      "  - The kitchen is always warm. He writes about it as if someone were still sitting there, and I wonder whether the blue door was ever painted or only promised.",
+      "  - The office is where nobody laughs until Tomas does. That is the same week in which the cousin’s letters stop, and no page says why."
     ]
   },
   "reply": {
-    "version": 1,
+    "version": 2,
     "works": [
       {
         "title": {
@@ -76,6 +82,7 @@
           6
         ],
         "speaker": null,
+        "under": null,
         "flags": []
       },
       {
@@ -93,6 +100,7 @@
           "line": 4,
           "text": "Mara von Example"
         },
+        "under": null,
         "flags": []
       },
       {
@@ -110,7 +118,42 @@
           "line": 4,
           "text": "Mara von Example"
         },
+        "under": null,
         "flags": []
+      },
+      {
+        "kind": "thought",
+        "start": 15,
+        "end": 15,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": null,
+        "under": 14,
+        "flags": [
+          "check_parts"
+        ]
+      },
+      {
+        "kind": "thought",
+        "start": 16,
+        "end": 16,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": null,
+        "under": 14,
+        "flags": [
+          "check_parts"
+        ]
       }
     ],
     "leftOut": [],

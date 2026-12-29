@@ -27,6 +27,7 @@ import {
   type SavedReview as WaitingReview,
   type SourceName,
 } from "../shared/sources";
+import { withShows } from "../shared/source-questions";
 import { EditSources, lineCount, nameOf } from "./edit-sources";
 import { markedText } from "./pasted";
 import { InProgress } from "./in-progress";
@@ -593,7 +594,7 @@ function Paste({
           const guess = names[index]!;
           if (!one) return guess;
           return one.title || one.show
-            ? one
+            ? { ...one, url: one.medium === "article" ? guess.url : null }
             : { ...one, title: guess.title, person: one.person || guess.person };
         });
         read.sources.forEach((one, index) => one ?? missed.add(index));
@@ -605,13 +606,15 @@ function Paste({
     setRunning(null);
     setIsAsking(null);
     if (control.signal.aborted) return;
-    const found = parts.map((words, index) => ({
-      ...names[index]!,
-      id: crypto.randomUUID(),
-      text: words,
-      isOut: false,
-      isGuess: missed.has(index),
-    }));
+    const found = withShows(
+      parts.map((words, index) => ({
+        ...names[index]!,
+        id: crypto.randomUUID(),
+        text: words,
+        isOut: false,
+        isGuess: missed.has(index),
+      })),
+    );
     if (isHere.current) onSources(found, problem);
     // The reader finds them on return.
     else if (isSaved) await saveLater(base, { text, book, sources: found, isEdited: false }).catch(() => {});

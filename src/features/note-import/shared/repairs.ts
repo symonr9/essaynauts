@@ -83,7 +83,7 @@ function isNear(word: string, wanted: string): boolean {
 }
 
 /** How many letters differ. Both words are short. */
-function distance(one: string, other: string): number {
+export function distance(one: string, other: string): number {
   let row = Array.from({ length: other.length + 1 }, (_, index) => index);
   for (let i = 1; i <= one.length; i++) {
     const next = [i];

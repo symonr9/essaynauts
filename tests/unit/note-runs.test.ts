@@ -25,7 +25,7 @@ const keep = ({ lines = [] }: (typeof asked)[number]) =>
   json({
     message: {
       content: JSON.stringify({
-        version: 1,
+        version: 2,
         works: [],
         headings: [],
         notes: lines.map(([line]) => ({
@@ -38,6 +38,7 @@ const keep = ({ lines = [] }: (typeof asked)[number]) =>
           topics: [],
           comment: [],
           speaker: null,
+          under: null,
           flags: [],
         })),
         leftOut: [],

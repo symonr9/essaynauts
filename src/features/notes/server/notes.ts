@@ -93,10 +93,17 @@ function linkBooks(app: App, tx: Db, noteId: string, books: string[]) {
 }
 
 /** Add a Note inside a transaction the caller holds. A repeated ID changes nothing. Returns whether it was new. */
-export function insertNote(app: App, tx: Db, input: z.output<typeof noteInput> & { id: string }): boolean {
+export function insertNote(
+  app: App,
+  tx: Db,
+  input: z.output<typeof noteInput> & { id: string },
+  /** The day an imported one was written. */
+  written: string | null = null,
+): boolean {
   const { books, tags, id, ...values } = input;
   if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return false;
-  const now = app.timestamp();
+  // Noon is the same day in nearly every time zone.
+  const now = written === null ? app.timestamp() : `${written}T12:00:00.000Z`;
   // Remember the edition at hand, so changing the preferred one later leaves this source alone.
   const atHand =
     values.kind === "quote" && values.bookId ? findBook(app, tx, values.bookId).preferredEditionId : null;

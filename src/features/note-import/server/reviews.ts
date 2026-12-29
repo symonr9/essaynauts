@@ -16,7 +16,8 @@ import {
 } from "../shared/import";
 import { MOST_REVIEWS } from "../shared/sources";
 import { type Book, booksOf, isSaved, knownNotes, matched, reviewMoved, savedTexts, titleOf } from "./import";
-import { giveBack, takeText } from "./drafts";
+import { withKnown } from "../shared/questions";
+import { giveBack, readHabits, saveHabits, takeText } from "./drafts";
 import { isStoppedEarly, listSources, readerOf, sortAlone } from "./runs";
 import { gone, own } from "./sources";
 
@@ -91,7 +92,9 @@ export async function openReview(app: App, id: string, editor: string): Promise<
     return found;
   });
   const isSameTab = row.editor === editor;
-  const proposal = JSON.parse(row.proposal!) as Proposal;
+  const stored = JSON.parse(row.proposal!) as Proposal;
+  // Another source has answered some of its questions since.
+  const proposal = row.isAlone ? stored : withKnown(stored, readHabits(app));
   const books = booksOf(app);
   const saved = savedTexts(app);
   return {
@@ -122,11 +125,11 @@ function found(books: Book[], work: Proposal["works"][number]): Pick<Proposal["w
 export async function saveReview(
   app: App,
   id: string,
-  { editor, proposal }: z.output<typeof reviewInput>,
+  { editor, proposal, habits }: z.output<typeof reviewInput>,
 ): Promise<{ notes: number }> {
   return app.write((tx) => {
     const row = tx
-      .select({ editor: importSource.editor, state: importSource.state })
+      .select({ editor: importSource.editor, state: importSource.state, isAlone: importSource.isAlone })
       .from(importSource)
       .where(own(app, id))
       .get();
@@ -144,6 +147,7 @@ export async function saveReview(
       .set({ proposal: JSON.stringify({ ...proposal, notes: left }), notes })
       .where(own(app, id))
       .run();
+    if (habits && !row.isAlone) saveHabits(app, tx, habits);
     return { notes };
   });
 }

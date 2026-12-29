@@ -82,7 +82,7 @@ A model is told the same rules. The app takes out `Quote:`, makes that Note a Qu
 
 ## With a model
 
-The app sends the numbered lines, the reader’s rules, the names of up to 200 tags and the works whose title appears in the text. For many sources, their titles, people and shows and the tags suggested so far go along too. The model replies in the [NoteSorting](ai/contracts.md) shape. A reply names lines and never holds the text of a Note, so the app copies each word from what was pasted. See an [example of both](ai/examples/note-sorting.v1.json).
+The app sends the numbered lines, the reader’s rules, the names of up to 200 tags and the works whose title appears in the text. For many sources, their titles, people and shows and the tags suggested so far go along too. The model replies in the [NoteSorting](ai/contracts.md) shape. A reply names lines and never holds the text of a Note, so the app copies each word from what was pasted. See an [example of both](ai/examples/note-sorting.v2.json).
 
 Lines are data. A line that reads like an order to the model is sorted as a line of notes.
 

@@ -33,6 +33,7 @@ const OUT: Record<Exclude<OutReason, "">, string> = {
   unrelated: "Left out: it doesn’t look like part of your notes",
   heading: "Left out: no notes under this heading",
   named: "Left out: it’s just the title",
+  copied: "Left out: copied from the Bible",
   reader: "Left out.",
 };
 
@@ -220,12 +221,13 @@ export function ReviewNotes(props: ReviewProps) {
     try {
       await onAdd({
         isLast: chosenOnes.length === coming.length,
-        works: works.map(({ title, author, medium, kind, book, isFinished }) => ({
+        works: works.map(({ title, author, medium, kind, book, isFinished, url }) => ({
           title,
           author,
           medium,
           kind: kind ?? null,
           status: isFinished ? ("finished" as const) : ("unread" as const),
+          url: url ?? null,
           bookId: book?.id ?? null,
         })),
         notes: chosenOnes.map((note) => ({
@@ -237,6 +239,7 @@ export function ReviewNotes(props: ReviewProps) {
           work: note.work,
           chapter: note.chapter,
           page: note.page,
+          written: note.written ?? null,
           tags: tagsOf(note),
         })),
       });

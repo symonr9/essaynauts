@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MEDIA } from "@/features/library/shared/media";
 import type { BookLabel } from "@/features/notes/shared/notes";
+import { type Asked, asked } from "./questions";
 import { MOST_LETTERS, MOST_SOURCES, type PastedSource, sourceName } from "./sources";
 
 /** What the reader is about to import: the text, and the sources it was divided into. */
@@ -10,6 +11,8 @@ export interface PasteDraft {
   sources: PastedSource[] | null;
   /** The reader changed a source, so going back to the text would lose something. */
   isEdited: boolean;
+  /** What to ask before the reader sees the sources. */
+  asked?: Asked | null;
 }
 export interface SavedDraft extends PasteDraft {
   revision: number;
@@ -44,4 +47,5 @@ export const draftInput = z.strictObject({
     .refine((all) => all.reduce((sum, { text }) => sum + text.length, 0) <= MOST_DRAFTED)
     .nullable(),
   isEdited: z.boolean(),
+  asked: asked.nullish(),
 });

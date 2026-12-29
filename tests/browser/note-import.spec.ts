@@ -354,7 +354,7 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
         ),
       }
     : {
-        version: 1,
+        version: 2,
         works: [],
         headings: [],
         notes: lines.map(([line]) => ({
@@ -367,6 +367,7 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
           topics: [],
           comment: [],
           speaker: null,
+          under: null,
           flags: [],
         })),
         leftOut: [],

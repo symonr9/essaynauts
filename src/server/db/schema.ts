@@ -611,6 +611,10 @@ export const importSource = sqliteTable(
     show: text("show").notNull(),
     medium: text("medium", { enum: ["book", "film", "show", "game", "article", "talk"] }),
     kind: text("kind"),
+    /** Where an article is, when its first lines say so. */
+    url: text("url"),
+    /** What the reader said that passages without a mark are. */
+    unmarked: text("unmarked", { enum: ["quote", "thought"] }),
     /** The pasted words. Private. */
     text: text("text").notNull(),
     lines: integer("lines").notNull(),

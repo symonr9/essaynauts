@@ -1,5 +1,6 @@
 import { bulletOf } from "./bullets";
-import { creditIn, labelOf } from "./labels";
+import { creditIn, type Labeled, labelOf } from "./labels";
+import { creditOf, isItalic, isPerson, linkIn, namedIn, passageOf } from "./marks";
 import { headingWords, isDivider, type Sorting, type SortRules } from "./sorting";
 import { isPlace } from "./sources";
 
@@ -9,26 +10,88 @@ const LONGEST_HEADING = 90;
 const LONGEST_TAG = 60;
 const MARKED = /^\s*>/;
 const isQuoted = (text: string) => /^\s*["“„«].+["”“»][.,]?\s*$/.test(text);
+/** A few words without the end of a sentence only name what stands below them. */
+const isTopic = (words: string) =>
+  words.trim().split(/\s+/).length <= 8 && !/[.!?…][”"’)]?$/.test(words.trim());
+const wordCount = (text: string) => text.match(/\S+/g)?.length ?? 0;
+/** A comment holds this many lines. */
+const MOST_COMMENTS = 5;
 /** The author on the line below a title. */
 const BY = /^\s*by\s+(\p{Lu}.{0,80})$/u;
+
+/** A title that no label marks. The reader is asked about it. */
+interface Guess extends Labeled {
+  person?: string;
+  isGuess?: boolean;
+}
+/** Find a title and a person that stand alone, on one line at the start or on two lines of their own. */
+function guessTitles(lines: string[], labels: (Guess | null)[]): { links: Set<number> } {
+  const links = new Set<number>();
+  const first = lines.findIndex((line) => line.trim());
+  const hasMore = (index: number) => lines.slice(index).some((line) => /[\p{L}\p{N}]/u.test(line));
+  const isFree = (index: number) => !labels[index] && !passageOf(lines[index] ?? "");
+  lines.forEach((line, index) => {
+    if (!line.trim() || lines[index - 1]?.trim() || !isFree(index)) return;
+    const level = HEADING.exec(line)?.[1]!.length ?? 0;
+    const words = headingWords(line);
+    if (words.length > LONGEST_HEADING || bulletOf(line) || MARKED.test(line)) return;
+    const work = (title: string, medium: Labeled["medium"], person = ""): Guess => ({
+      ...{ label: "work", words: title, medium, person, isGuess: true },
+    });
+    const next = lines[index + 1] ?? "";
+    if (linkIn(next) === next.trim() && next.trim() && hasMore(index + 2)) {
+      const named = namedIn(words);
+      labels[index] = work(named?.title ?? words, "article", named?.person);
+      links.add(index + 1);
+      return;
+    }
+    const isBlock = !lines[index + 2]?.trim() || HEADING.test(lines[index + 2]!);
+    const isName = !/[.!”"]$/.test(words) && /\p{L}/u.test(words);
+    if (isName && isBlock && isFree(index + 1) && isPerson(next, true) && hasMore(index + 2)) {
+      labels[index] = work(words, "book");
+      labels[index + 1] = { label: "author", words: next.trim(), medium: "book" };
+      return;
+    }
+    if (index !== first && level !== 1) return;
+    const named = namedIn(words);
+    if (named && hasMore(index + 1)) labels[index] = work(named.title, "book", named.person);
+  });
+  // Beside a heading that names a work, the others like it name one too. The notes below them are not from the first.
+  const isTop = (line: string) => HEADING.exec(line)?.[1]!.length === 1;
+  if (lines.some((line, index) => isTop(line) && labels[index]?.isGuess))
+    lines.forEach((line, index) => {
+      const words = headingWords(line);
+      if (isTop(line) && isFree(index) && words && !isPlace(words) && hasMore(index + 1))
+        labels[index] = { label: "work", words, medium: "book", isGuess: true };
+    });
+  return { links };
+}
 
 type SortedNote = Sorting["notes"][number];
 type SortedWork = Sorting["works"][number];
 
+interface PlainInput {
+  rules: Pick<SortRules, "lowerHeading" | "bullets"> & Partial<Pick<SortRules, "nested" | "nestedWords">>;
+  /** A heading with the name of the work stood above these lines, so "##" can be a chapter. */
+  isUnderTitle?: boolean;
+  /** The app knows what these lines are from. */
+  isNamed?: boolean;
+  /** What a passage without a mark is, when the reader said so for all of them. */
+  unmarked?: SortedNote["kind"];
+}
+
 /**
  * Sort without a model, for a reader who chose none. An empty line starts a new Note, "#" is a heading, and lines with
- * ">", "Quote:" or quotation marks around them are Quotes. "Book:" and "Author:" name a work, and "Context:" stays with
+ * ">", "Quote:", slanted letters or quotation marks around them are Quotes. "Book:" and "Author:" name a work, and "Context:" stays with
  * the Note beside it. Each bullet is a Note with the ones below it. Everything else is a Thought, and the reader decides
  * the rest.
  */
 export function sortPlainly(
   lines: string[],
-  rules: Pick<SortRules, "lowerHeading" | "bullets">,
-  /** A heading with the name of the work stood above these lines, so "##" can be a chapter. */
-  isUnderTitle = false,
+  { rules, isUnderTitle = false, isNamed = false, unmarked = "thought" }: PlainInput,
 ): Sorting {
   const reply: Sorting = {
-    version: 1,
+    version: 2,
     works: [],
     headings: [],
     notes: [],
@@ -36,7 +99,8 @@ export function sortPlainly(
     joins: [],
     repairs: [],
   };
-  const labels = lines.map(labelOf);
+  const labels: (Guess | null)[] = lines.map(labelOf);
+  const { links } = isNamed ? { links: new Set<number>() } : guessTitles(lines, labels);
   const isTitle = (index: number) => labels[index]?.label === "work";
   const levelOf = (text: string) =>
     headingWords(text).length > LONGEST_HEADING ? 0 : (HEADING.exec(text)?.[1]!.length ?? 0);
@@ -45,7 +109,10 @@ export function sortPlainly(
   /** "##" stands below a chapter, even one that the notes do not name. */
   const isBelow = top === 2 && !isUnderTitle && !levels.some((level, index) => level === 1 && isTitle(index));
   const isMark = (index: number) =>
-    labels[index]?.label === "quote" || MARKED.test(lines[index]!) || isQuoted(lines[index]!);
+    labels[index]?.label === "quote" ||
+    MARKED.test(lines[index]!) ||
+    isQuoted(lines[index]!) ||
+    passageOf(lines[index]!) !== null;
 
   let chapters: { line: number; level: number }[] = [];
   let tag: number | null = null;
@@ -132,18 +199,25 @@ export function sortPlainly(
   /** "Quote:" can stand alone above its passage. */
   const isBare = () =>
     open?.by === "label" && open.note.start === open.note.end && !labels[open.note.start - 1]!.words;
+  /** Titles that the reader is asked about. */
+  const guessed = new Set<number>();
   const nameWork = (index: number) => {
-    const { words, medium } = labels[index]!;
+    const { words, medium, person: known = "", isGuess } = labels[index]!;
     const line = index + 1;
     const next = lines[index + 1] ?? "";
     const isNamed = author !== null || labels[index + 1]?.label === "author" || BY.test(next);
-    const { title, person } = isNamed ? { title: words, person: "" } : creditIn(words);
+    const { title, person } = isGuess
+      ? { title: words, person: known }
+      : isNamed
+        ? { title: words, person: "" }
+        : creditIn(words);
     const named: SortedWork = {
       title: { line, text: title || words },
       author: author ?? (person && title ? { line, text: person } : null),
       medium,
     };
     reply.works.push(named);
+    if (isGuess) guessed.add(line);
     unnamed = named.author ? null : named;
     author = null;
     // A title can also be the credit below a Quote.
@@ -182,6 +256,7 @@ export function sortPlainly(
       [beside, hasTitle, context] = [null, false, null];
       return;
     }
+    if (links.has(index)) return;
     if (label === "work") {
       nameWork(index);
       if (level) reply.headings.push({ line, role: "work" });
@@ -231,7 +306,18 @@ export function sortPlainly(
       }
       return;
     }
-    const by = label === "quote" ? "label" : MARKED.test(text) ? "mark" : null;
+    // A name or a place in the Bible right below a Quote says who or what that is.
+    const credit =
+      beside?.kind === "quote" && beside.end === line - 1 && !isMark(index) && (!isEach || started === null)
+        ? creditOf(text)
+        : null;
+    if (credit && (credit.verse || !beside!.speaker)) {
+      if (credit.person) beside!.speaker = { line, text: credit.person };
+      if (credit.verse || credit.hasMore) beside!.comment.push(line);
+      [open, context] = [null, null];
+      return;
+    }
+    const by = label === "quote" ? "label" : MARKED.test(text) || isItalic(text) ? "mark" : null;
     if (isDivider(text) && !label && !(open?.by === "mark" && by === "mark")) {
       [open, last, beside, context] = [null, null, null, null];
       reply.leftOut.push({ start: line, end: line, reason: "divider" });
@@ -240,15 +326,23 @@ export function sortPlainly(
     if (context && !isMark(index) && !(isEach && isOver)) return context(line);
     context = null;
     const isSame = open?.by === by || (open?.by === "label" && (by === null || isBare()));
+    if (isEach && open && bullet && started !== null && bullet.indent > started) {
+      open.note.end = line;
+      beside = open.note;
+      return;
+    }
     if (open && isSame && label !== "quote") {
       open.note.end = line;
       beside = open.note;
       // The marks go on from here.
       if (by === "mark") open.by = by;
-      if (open.by === null && open.note.kind === "quote") open.note.kind = "thought";
+      if (open.by === null && open.note.kind === "quote") {
+        open.note.kind = "thought";
+        open.note.speaker = null;
+      }
       return;
     }
-    const kind = by || isQuoted(bullet?.words ?? text) ? "quote" : "thought";
+    const kind = by || isQuoted(bullet?.words ?? text) || passageOf(text) ? "quote" : "thought";
     // A Thought holds its context in its text, in the order of the lines.
     const isWhole = kind === "thought" && waiting.length > 0 && isNext(waiting[0]!, line, waiting);
     const note: SortedNote = {
@@ -260,7 +354,8 @@ export function sortPlainly(
       headingTags: tag === null ? [] : [tag],
       topics: [],
       comment: isWhole ? [] : waiting,
-      speaker: null,
+      speaker: labels[index]?.person ? { line, text: labels[index]!.person! } : null,
+      under: null,
       flags: [],
     };
     for (const heading of [...note.chapters, ...note.headingTags]) used.add(heading);
@@ -287,10 +382,23 @@ export function sortPlainly(
       ...{ kind: "thought", start: line, end: line, work: work ? (work as SortedWork).title.line : null },
       chapters: chapters.map((one) => one.line),
       headingTags: tag === null ? [] : [tag],
-      ...{ topics: [], comment: [], speaker: null, flags: [] },
+      ...{ topics: [], comment: [], speaker: null, under: null, flags: [] },
     });
     for (const { line: heading } of chapters) used.add(heading);
     if (tag !== null) used.add(tag);
+  }
+  if (rules.bullets === "each")
+    reply.notes = reply.notes.flatMap((note) =>
+      partBullets(lines, note, rules.nested ?? 3, rules.nestedWords ?? 60),
+    );
+  for (const note of reply.notes) {
+    if (note.work !== null && guessed.has(note.work)) note.flags.push("check_work");
+    if (note.kind === "thought" && unmarked === "quote") note.kind = unmarked;
+    const passage = note.kind === "quote" ? passageOf(lines[note.start - 1]!) : null;
+    // A few slanted words can also be a title or a word the reader leaned on.
+    if (passage?.isItalic && note.start === note.end && isTopic(passage.words)) note.flags.push("check_kind");
+    const { speaker } = note;
+    if (speaker && !speaker.text.includes(" ")) note.flags.push("check_speaker");
   }
   // A heading or a title that nothing stands below is only a heading.
   for (const heading of reply.headings)
@@ -307,4 +415,62 @@ export function sortPlainly(
   ];
   reply.works = reply.works.filter(({ title }) => named.has(title.line));
   return reply;
+}
+
+/**
+ * A bullet keeps a few small ones below it. When they are many or long, each is a Note of its own under the line above.
+ * A slanted one below the reader's own words is always a Quote of its own.
+ */
+function partBullets(lines: string[], note: SortedNote, most: number, mostWords: number): SortedNote[] {
+  const own = bulletOf(lines[note.start - 1]!);
+  if (!own || note.start === note.end) return [note];
+  const all: { line: number; indent: number }[] = [];
+  for (let line = note.start + 1; line <= note.end; line++) {
+    const bullet = bulletOf(lines[line - 1]!);
+    if (bullet) all.push({ line, indent: bullet.indent });
+  }
+  if (!all.length) return [note];
+  const least = Math.min(...all.map(({ indent }) => indent));
+  const starts = all.filter(({ indent }) => indent === least).map(({ line }) => line);
+  const parts = starts.map((start, at) => ({ start, end: (starts[at + 1] ?? note.end + 1) - 1 }));
+  const isQuote = ({ start }: { start: number }) => passageOf(lines[start - 1]!)?.isItalic ?? false;
+  const wordsIn = (start: number, end: number) => wordCount(lines.slice(start - 1, end).join(" "));
+  const isSmall = all.length <= most && wordsIn(starts[0]!, note.end) <= mostWords;
+  const head = { ...note, end: starts[0]! - 1 };
+  if (note.kind === "quote" && !parts.some(isQuote)) {
+    const count = note.end - starts[0]! + 1;
+    if (isSmall && note.comment.length + count <= MOST_COMMENTS)
+      return [
+        { ...head, comment: [...note.comment, ...Array.from({ length: count }, (_, at) => starts[0]! + at)] },
+      ];
+  }
+  const firstQuote = parts.findIndex((part) => note.kind === "thought" && isQuote(part));
+  if (isSmall && firstQuote < 0) return [note];
+  // The small ones before the first Quote can stay where they are.
+  const kept = isSmall && firstQuote > 0 ? firstQuote : 0;
+  const below = parts.slice(kept).flatMap((part): SortedNote[] =>
+    partBullets(
+      lines,
+      {
+        ...note,
+        ...part,
+        kind: isQuote(part) ? "quote" : "thought",
+        comment: [],
+        speaker: null,
+        under: note.start,
+        flags: isQuote(part) || isSmall ? [] : ["check_parts"],
+      },
+      most,
+      mostWords,
+    ),
+  );
+  if (kept) return [{ ...note, end: parts[kept]!.start - 1 }, ...below];
+  const words = lines
+    .slice(note.start - 1, head.end)
+    .join(" ")
+    .trim();
+  // A few words such as "Endings" say what the others are about and are no Note themselves.
+  const isOnlyTopic =
+    note.kind === "thought" && isTopic(own.words) && head.start === head.end && words.length <= 200;
+  return isOnlyTopic ? below : [head, ...below];
 }

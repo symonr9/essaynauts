@@ -12,7 +12,7 @@ Use one JSON document per response or example file. They use [JSON Schema 2020-1
 | GroundedAnswer | [Schema](schemas/grounded-answer.v1.schema.json) | [Example](examples/grounded-answer.v1.json) |
 | BookResearch | [Schema](schemas/book-research.v1.schema.json) | [Example](examples/book-research.v1.json) |
 | FaunaDesign | [Schema](schemas/fauna-design.v1.schema.json) | [Example](examples/fauna-design.v1.json) |
-| NoteSorting | [Schema](schemas/note-sorting.v1.schema.json) | [Example](examples/note-sorting.v1.json) |
+| NoteSorting | [Schema](schemas/note-sorting.v2.schema.json) | [Example](examples/note-sorting.v2.json) |
 | SourceNames | [Schema](schemas/source-names.v1.schema.json) | [Example](examples/source-names.v1.json) |
 | Search reply | [Schema](schemas/search-reply.v1.schema.json) | [Example](examples/search-reply.v1.json) |
 

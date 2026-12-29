@@ -458,6 +458,7 @@ describe("NF-02 sorting with a model", () => {
       topics: [],
       comment: [],
       speaker: null,
+      under: null,
       flags: [],
     });
     const work = (line: number) => ({
@@ -467,7 +468,7 @@ describe("NF-02 sorting with a model", () => {
     });
     replies = [
       {
-        version: 1,
+        version: 2,
         works: [work(2), work(5)],
         headings: [],
         notes: [quote(1), quote(4)],
@@ -488,7 +489,7 @@ describe("NF-02 sorting with a model", () => {
     const [first] = lines;
     replies = [
       {
-        version: 1,
+        version: 2,
         works: [work(3)],
         headings: [{ line: 1, role: "chapter" }],
         notes: [{ ...quote(2), chapters: [1] }],
@@ -720,6 +721,7 @@ describe("NF-09 a book chosen before sorting", () => {
     topics: [],
     comment: [],
     speaker: null,
+    under: null,
     flags: [],
   });
   const named = (line: number, title: string, author: string | null) => ({
@@ -728,7 +730,7 @@ describe("NF-09 a book chosen before sorting", () => {
     medium: "book",
   });
   const reply = (works: object[], made: object[]) => ({
-    version: 1,
+    version: 2,
     works,
     headings: [],
     notes: made,
@@ -923,11 +925,12 @@ describe("NF-05 fine-tuning in Settings", () => {
       topics: [],
       comment: [],
       speaker: null,
+      under: null,
       flags: [],
       ...more,
     });
     const good = {
-      version: 1,
+      version: 2,
       works: [],
       headings: [],
       notes: [one(1), one(3)],

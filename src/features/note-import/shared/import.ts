@@ -2,7 +2,8 @@ import { z } from "zod";
 import { cleanTag, MAX_TAG } from "@/features/library/shared/library";
 import { MEDIA, type Medium } from "@/features/library/shared/media";
 import type { BookLabel } from "@/features/notes/shared/notes";
-import { sortRules } from "./sorting";
+import { type Asked, asked, habits } from "./questions";
+import { NOTE_FLAGS, sortRules } from "./sorting";
 
 /** The most letters in one paste. A model reads the whole of it at once. */
 export const MOST_PASTED = 100_000;
@@ -35,7 +36,8 @@ export const sortInput = z.strictObject({
 });
 
 /** Why a Note starts out of the import. The reader can put it back. */
-export type OutReason = "" | "saved" | "repeated" | "unrelated" | "heading" | "named" | "reader";
+export type OutReason = "" | "saved" | "repeated" | "unrelated" | "heading" | "named" | "copied" | "reader";
+const FLAGS = [...NOTE_FLAGS, "parted", "copied"] as const;
 
 /** One Note on the review page. */
 export interface ImportNote {
@@ -60,6 +62,14 @@ export interface ImportNote {
   out: OutReason;
   /** The reader looked at it and wants it. Without this and without a reason to leave it out, it waits for a review. */
   isIn?: boolean;
+  /** The day it was written, when the notes say so. */
+  written?: string | null;
+  /** What was unclear, for the questions. */
+  flags?: (typeof FLAGS)[number][];
+  /** The line it began on. */
+  line?: number;
+  /** The line above that it belongs under. */
+  under?: { line: number; text: string } | null;
 }
 
 export interface ImportWork {
@@ -70,6 +80,8 @@ export interface ImportWork {
   kind?: string | null;
   /** Whether a new work is finished, once the reader has said so. */
   isFinished?: boolean;
+  /** Where an article is, when the notes say so. */
+  url?: string | null;
   /** The same work in the library. Without one, it is added. Its title can differ from what the notes say. */
   book: BookLabel | null;
 }
@@ -79,6 +91,8 @@ export interface Proposal {
   notes: ImportNote[];
   /** The model that sorted it, or nothing when it was split by empty lines. */
   by: string;
+  /** What to ask before the review. It goes once the reader is through. */
+  asked?: Asked;
 }
 
 /** Notes on one page of the review. Dividing Quotes can still add some. */
@@ -110,6 +124,8 @@ export const TOO_MANY = "You can review up to 2,000 notes at once. Add some of t
 /** A review as the page sends it back. The reader's changes are in it. */
 export const reviewInput = z.strictObject({
   editor: z.uuid(),
+  /** What the reader answered about how they write, for the other sources of a long import. */
+  habits: habits.optional(),
   proposal: z
     .strictObject({
       works: z
@@ -120,6 +136,7 @@ export const reviewInput = z.strictObject({
             medium: z.enum(MEDIA),
             kind: z.string().max(40).nullable().optional(),
             isFinished: z.boolean().optional(),
+            url: z.string().max(2000).nullable().optional(),
             book: z.strictObject({ id, title: words, author: words, medium: z.enum(MEDIA) }).nullable(),
           }),
         )
@@ -140,12 +157,17 @@ export const reviewInput = z.strictObject({
             tags: names,
             suggested: names,
             checks: z.array(words).max(100),
-            out: z.enum(["", "saved", "repeated", "unrelated", "heading", "named", "reader"]),
+            out: z.enum(["", "saved", "repeated", "unrelated", "heading", "named", "copied", "reader"]),
             isIn: z.boolean().optional(),
+            written: z.iso.date().nullable().optional(),
+            flags: z.array(z.enum(FLAGS)).max(FLAGS.length).optional(),
+            line: z.int().positive().optional(),
+            under: z.strictObject({ line: z.int().positive(), text: words }).nullable().optional(),
           }),
         )
         .max(MOST_REVIEWED, TOO_MANY),
       by: label,
+      asked: asked.optional(),
     })
     .refine(
       ({ works, notes }) => notes.every(({ work }) => work === null || work < works.length),
@@ -180,6 +202,7 @@ export const addInput = z.strictObject({
         kind: z.string().max(40).nullable().default(null),
         /** For a work that is added now. One in the library keeps its own. */
         status: z.enum(["unread", "finished"]).default("unread"),
+        url: z.string().max(2000).nullable().default(null),
         bookId: z.string().min(1).max(64).nullable(),
       }),
     )
@@ -197,6 +220,7 @@ export const addInput = z.strictObject({
         work: z.int().nonnegative().nullable(),
         chapter: short,
         page: short,
+        written: z.iso.date().nullable().default(null),
         tags: z.array(z.string().transform(cleanTag).pipe(z.string().min(1).max(MAX_TAG))).max(50),
       }),
     )

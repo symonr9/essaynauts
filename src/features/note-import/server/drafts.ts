@@ -5,6 +5,7 @@ import type { Db } from "@/server/db/library";
 import { book as bookTable, importDraft } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
+import type { Habits } from "../shared/questions";
 import { type draftInput, NO_DRAFT, type SavedDraft } from "../shared/draft";
 
 const own = (app: App) => eq(importDraft.ownerId, app.ownerId);
@@ -19,13 +20,13 @@ export function readDraft(app: App): SavedDraft {
     book: row.book === null ? null : (JSON.parse(row.book) as SavedDraft["book"]),
     ...(row.sources === null
       ? { sources: null, isEdited: false }
-      : (JSON.parse(row.sources) as Pick<SavedDraft, "sources" | "isEdited">)),
+      : (JSON.parse(row.sources) as Pick<SavedDraft, "sources" | "isEdited" | "asked">)),
   };
 }
 
 export async function saveDraft(
   app: App,
-  { base, text, book, sources, isEdited }: z.output<typeof draftInput>,
+  { base, text, book, sources, isEdited, asked }: z.output<typeof draftInput>,
 ): Promise<{ revision: number }> {
   const revision = await app.write((tx) => {
     const now = find(app, tx);
@@ -34,7 +35,7 @@ export async function saveDraft(
       revision: base + 1,
       text,
       book: book && JSON.stringify(book),
-      sources: sources && JSON.stringify({ sources, isEdited }),
+      sources: sources && JSON.stringify({ sources, isEdited, ...(asked && { asked }) }),
       updatedAt: app.timestamp(),
     };
     tx.insert(importDraft)
@@ -55,6 +56,22 @@ const empty = (app: App, tx: Db, revision: number) =>
     .set({ revision: revision + 1, text: "", book: null, sources: null, updatedAt: app.timestamp() })
     .where(own(app))
     .run();
+/** What the reader answered about how they write. It holds for every source of the long import. */
+export const readHabits = (app: App): Habits => {
+  const stored = find(app, app.db)?.answers;
+  return stored ? (JSON.parse(stored) as Habits) : {};
+};
+export function saveHabits(app: App, tx: Db, habits: Habits): void {
+  const stored = find(app, tx)?.answers;
+  const answers = JSON.stringify({ ...(stored ? (JSON.parse(stored) as Habits) : {}), ...habits });
+  tx.insert(importDraft)
+    .values({ ownerId: app.ownerId, revision: 0, text: "", answers, updatedAt: app.timestamp() })
+    .onConflictDoUpdate({ target: importDraft.ownerId, set: { answers } })
+    .run();
+}
+export const forgetHabits = (app: App, tx: Db): void => {
+  tx.update(importDraft).set({ answers: null }).where(own(app)).run();
+};
 /** The words move into an import. A box that holds other words by now keeps them. */
 export function takeText(app: App, tx: Db, text: string): void {
   const now = find(app, tx);

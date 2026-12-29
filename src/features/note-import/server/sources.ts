@@ -6,11 +6,13 @@ import { consentOf, readJson, withModel } from "@/features/answers/server/ask";
 import { answersOff, type Reply, type Task } from "@/features/answers/server/providers";
 import { present, readAnswers, turnOf } from "@/features/answers/server/settings";
 import { canAnswer } from "@/features/answers/shared/answers";
+import { cleanAddress } from "@/features/library/shared/address";
 import { MEDIA } from "@/features/library/shared/media";
 import { importSource } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { isComing, type Proposal } from "../shared/import";
+import { datedIn, latestDay, withoutDated } from "../shared/dated";
 import { labelOf } from "../shared/labels";
 import { sortPlainly } from "../shared/plain";
 import { cut, isOnlyNames, type Sorting, sortRules } from "../shared/sorting";
@@ -24,7 +26,7 @@ import {
   savedTexts,
   wordsOf,
 } from "./import";
-import { takeSources } from "./drafts";
+import { forgetHabits, readHabits, takeSources } from "./drafts";
 import { schemaFor, sortWith } from "./sort";
 
 /** Letters in one request. More at once is no cheaper, and one mistake would then spoil more. */
@@ -100,7 +102,7 @@ export async function saveSources(
       );
     }
     tx.delete(importSource).where(mine(app)).run();
-    sources.forEach(({ text, medium, kind, ...names }, place) => {
+    sources.forEach(({ text, medium, kind, url, unmarked, ...names }, place) => {
       tx.insert(importSource)
         .values({
           ...names,
@@ -109,6 +111,8 @@ export async function saveSources(
           place,
           medium,
           kind: medium === "talk" ? kind : null,
+          url: medium === "article" && url ? cleanAddress(url) : null,
+          unmarked: unmarked ?? null,
           text,
           lines: text.split("\n").filter((line) => line.trim()).length,
           state: "waiting",
@@ -117,6 +121,8 @@ export async function saveSources(
         .run();
     });
     if (draft !== undefined) takeSources(app, tx, draft);
+    // The answers were about the import before this one.
+    forgetHabits(app, tx);
     app.audit(tx, "note_import.sources", null, `Sources ${sources.length}`);
   });
   // What was left out is gone for good.
@@ -134,6 +140,7 @@ export async function dropSource(app: App, id: string): Promise<void> {
 export async function clearSources(app: App): Promise<void> {
   await app.write((tx) => {
     const { changes } = tx.delete(importSource).where(mine(app)).run();
+    forgetHabits(app, tx);
     app.audit(tx, "note_import.drop", null, `Sources ${changes}`);
   });
   app.library.forget();
@@ -269,11 +276,11 @@ function linesOf(row: Row): string[] {
 }
 
 /** What the reader named is what its Notes are from, whatever else the lines mention. */
-function originOf({ title, person, show, medium, kind }: Row): Origin | null {
+function originOf({ title, person, show, medium, kind, url }: Row): Origin | null {
   if (medium === null) return null;
   return show
     ? { work: { title: show, author: "", medium, kind, book: null }, episode: title, speaker: person }
-    : { work: { title, author: person, medium, kind, book: null }, episode: "", speaker: "" };
+    : { work: { title, author: person, medium, kind, url, book: null }, episode: "", speaker: "" };
 }
 /** Works that a line names count only for a source without a name. Such a line stays in view. */
 function withoutWorks(reply: Sorting): Sorting {
@@ -291,7 +298,16 @@ function withoutWorks(reply: Sorting): Sorting {
     if (!used.has(line) && !headings.some((heading) => heading.line === line))
       headings.push({ line, role: "ignored" });
   }
-  return { ...reply, works: [], headings, notes: reply.notes.map((note) => ({ ...note, work: null })) };
+  return {
+    ...reply,
+    works: [],
+    headings,
+    notes: reply.notes.map((note) => ({
+      ...note,
+      work: null,
+      flags: note.flags.filter((flag) => flag !== "check_work"),
+    })),
+  };
 }
 
 /** What a provider says about one request. The others can go on. */
@@ -353,22 +369,23 @@ export async function sortSources(
         .run(),
     );
   const saved = savedTexts(app);
+  const today = latestDay(app.timestamp());
   const fail = (row: Row, problem: Row["problem"]) =>
     settle(row, { state: "failed", problem, sorting: null });
   const keep = async (row: Row, lines: string[], reply: Sorting, by: string) => {
     const origin = originOf(row);
     try {
-      const proposal = presentNotes(
-        app,
+      const proposal = presentNotes(app, {
         lines,
-        origin ? withoutWorks(reply) : reply,
+        reply: origin ? withoutWorks(reply) : reply,
+        dated: datedIn(lines, today),
         rules,
-        booksOf(app),
-        null,
+        books: booksOf(app),
         by,
         origin,
         saved,
-      );
+        habits: readHabits(app),
+      });
       await settle(row, {
         state: "sorted",
         sorting: null,
@@ -386,9 +403,19 @@ export async function sortSources(
     // An empty line begins a source here, so inside one that has no marks either, each line is a Note.
     const isBare =
       !own.some(labelOf) && !/\n\s*\n|^\s*(?:[>#]|[-*•]\s|\d+[.)]\s)/m.test(own.join("\n").trim());
-    const lines = isBare ? own.flatMap((line) => [line, ""]) : own;
+    const lines = isBare && !datedIn(own, today).length ? own.flatMap((line) => [line, ""]) : own;
     const isUnderTitle = row.text.split(/\r\n?|\n/).some((line, at) => /^\s*#(?!#)/.test(line) && !own[at]);
-    return keep(row, lines, sortPlainly(lines, rules, isUnderTitle), "");
+    return keep(
+      row,
+      lines,
+      sortPlainly(withoutDated(lines, datedIn(lines, today)), {
+        rules,
+        isUnderTitle,
+        isNamed: row.medium !== null,
+        unmarked: row.unmarked ?? undefined,
+      }),
+      "",
+    );
   };
   if (isPlain) {
     for (const row of rows) {
@@ -402,7 +429,8 @@ export async function sortSources(
   const most = provider === "ollama" ? MOST_FOR_OLLAMA : MOST_ALONE;
   const waiting: Row[] = [];
   for (const row of rows) {
-    if (!hasWords(withoutNames(row))) await split(row);
+    const own = withoutNames(row);
+    if (!hasWords(withoutDated(own, datedIn(own, today)))) await split(row);
     else if (row.text.length > most) await fail(row, "long");
     else waiting.push(row);
   }
@@ -426,18 +454,20 @@ export async function sortSources(
     const parts = batch.map((row) => {
       if (lines.length) lines.push("");
       const [from, own] = [lines.length + 1, linesOf(row)];
-      for (const line of own) lines.push(line);
+      // The app reads numbered thoughts itself.
+      for (const line of withoutDated(own, datedIn(own, today))) lines.push(line);
       return { row, from, lines: own };
     });
     const input = {
       known: knownFor(app, booksOf(app), lines.join("\n"), rules.knownTagsOnly ? [] : tagsSoFar(app)),
       rules: sortRules.strip().parse(rules),
       lines,
-      sources: parts.map(({ row: { title, person, show, medium }, from }) => ({
+      sources: parts.map(({ row: { title, person, show, medium, unmarked }, from }) => ({
         from,
         title: medium === null ? "" : title,
         person,
         show,
+        ...(unmarked && { unmarked }),
       })),
     };
     const sorted = await sortWith((task) => {

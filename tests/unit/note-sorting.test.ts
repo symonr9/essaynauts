@@ -21,8 +21,8 @@ describe("SORT-01 the contract", () => {
   const read = (file: string) => JSON.parse(fs.readFileSync(path.resolve("docs/ai", file), "utf8"));
 
   it("is the one in the documentation, and its example can be used", () => {
-    expect(read("schemas/note-sorting.v1.schema.json")).toEqual(z.toJSONSchema(sorting));
-    const { request, reply } = read("examples/note-sorting.v1.json");
+    expect(read("schemas/note-sorting.v2.schema.json")).toEqual(z.toJSONSchema(sorting));
+    const { request, reply } = read("examples/note-sorting.v2.json");
     expect(sorting.parse(reply)).toEqual(reply);
     expect(faultsOf(request.lines, reply, request)).toEqual([]);
     for (const key of Object.keys(reply)) {
@@ -438,7 +438,7 @@ describe("SORT-04 asking a model", () => {
       "another shape",
       JSON.stringify({ ...best, notes: best.notes.map((note) => ({ ...note, text: "Made up." })) }),
     ],
-    ["another version", JSON.stringify({ ...best, version: 2 })],
+    ["another version", JSON.stringify({ ...best, version: 1 })],
   ])("gives up after %s twice", async (_name, reply) => {
     const { ask, asked } = model(reply, reply, good);
     expect(await sortWith(ask, input)).toBeNull();

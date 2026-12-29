@@ -332,7 +332,7 @@ export function keyOf(note: MarkedNote): Key {
     return { code: row.slice(0, at).trim(), text: row.slice(at + 1) };
   });
   const best: Sorting = {
-    version: 1,
+    version: 2,
     works: [],
     headings: [],
     notes: [],
@@ -384,6 +384,7 @@ export function keyOf(note: MarkedNote): Key {
           topics: [],
           comment: [],
           speaker: null,
+          under: null,
           flags: [],
         };
         made.set(Number(number), next);

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cleanTag, MAX_TAG, tagKey } from "@/features/library/shared/library";
 import { MEDIA } from "@/features/library/shared/media";
 import { bulletOf } from "./bullets";
+import { creditOf, isPerson, onlyWords, passageOf, withoutMarks } from "./marks";
 import { labelOf, withoutQuoteLabel } from "./labels";
 import { isSmall } from "./repairs";
 
@@ -26,6 +27,9 @@ export const sortRules = z.strictObject({
   repairs: z.boolean().default(true),
   /** Suggest leaving out lines that belong to nothing else. */
   leaveOut: z.boolean().default(true),
+  /** Up to this many smaller bullets stay with the one above them, as long as they have few words together. */
+  nested: z.number().int().min(0).max(20).default(3),
+  nestedWords: z.number().int().min(10).max(1000).default(60),
   /** What else the reader says about how they write, in their own words. */
   wishes: z.string().trim().max(500).default(""),
 });
@@ -37,7 +41,14 @@ export interface SortInput {
   rules: SortRules;
   lines: string[];
   /** Where each source begins, when the lines are from several. The app knows their names already. */
-  sources?: { from: number; title: string; person: string; show: string }[];
+  sources?: {
+    from: number;
+    title: string;
+    person: string;
+    show: string;
+    /** What the reader said that passages without a mark are. */
+    unmarked?: "quote" | "thought";
+  }[];
 }
 
 /** Lines count from 1, as in the request. */
@@ -45,12 +56,22 @@ const line = z.number().int().min(1).max(1_000_000);
 const words = (most: number) => z.string().min(1).max(most);
 const named = z.strictObject({ line, text: words(300) });
 
+/** What the reader should look at, or is asked about. */
+export const NOTE_FLAGS = [
+  "several_paragraphs",
+  "cut_off",
+  "check_speaker",
+  "check_kind",
+  "check_work",
+  "check_parts",
+] as const;
+
 /**
  * What a model must send back. It holds places and names, never the words of a Note, so the app copies those from the
  * file. The shape is in docs/ai.
  */
 export const sorting = z.strictObject({
-  version: z.literal(1),
+  version: z.literal(2),
   works: z.array(z.strictObject({ title: named, author: named.nullable(), medium: z.enum(MEDIA) })).max(50),
   headings: z.array(z.strictObject({ line, role: z.enum(["work", "chapter", "tag", "ignored"]) })).max(2000),
   notes: z
@@ -71,7 +92,9 @@ export const sorting = z.strictObject({
         comment: z.array(line).max(5),
         /** Whoever said it, unless that is the author. */
         speaker: named.nullable(),
-        flags: z.array(z.enum(["several_paragraphs", "cut_off", "check_speaker", "check_kind"])).max(4),
+        /** The line above that this one belongs under, when it is a smaller bullet with a Note of its own. */
+        under: line.nullable(),
+        flags: z.array(z.enum(NOTE_FLAGS)).max(NOTE_FLAGS.length),
       }),
     )
     .max(2000),
@@ -95,7 +118,8 @@ export function headingWords(text: string): string {
   const inner = text.trim().replace(/^#{1,6}\s*/, "");
   let end = inner.length;
   while (inner[end - 1] === "#") end--;
-  return (end === 0 || /\s/.test(inner[end - 1]!) ? inner.slice(0, end) : inner).trim();
+  const words = (end === 0 || /\s/.test(inner[end - 1]!) ? inner.slice(0, end) : inner).trim();
+  return withoutMarks(words).trim();
 }
 /** Without the empty lines around it. Counted by hand, so that many empty lines inside stay quick. */
 function withoutEdges(text: string): string {
@@ -229,6 +253,8 @@ export function faultsOf(
     }
   }
 
+  /** Lines that some Note belongs under. */
+  const unders = new Set<number>();
   /** Works and headings that some Note uses. */
   const used = new Set<number>();
   const inside = new Map<number, number>();
@@ -267,7 +293,16 @@ export function faultsOf(
       while (other < to && to - from <= NEAR && isBeside(other)) other++;
       if (other < to) say(`Line ${number} is not beside ${what}, so it is no comment on it.`);
     }
-    const uses = [note.work, ...note.chapters, ...note.headingTags, ...note.comment, note.speaker?.line];
+    const uses = [
+      ...[note.work, ...note.chapters, ...note.headingTags, ...note.comment],
+      ...[note.speaker?.line, note.under],
+    ];
+    // The line above can be a Note of its own, and several can belong under it.
+    if (note.under !== null && exists(note.under, `The line above ${what}`)) {
+      if (note.under >= start) say(`${what} has to stand below line ${note.under}.`);
+      if (roles.has(note.under)) say(`Line ${note.under} is a heading, so ${what} is not under it.`);
+      unders.add(note.under);
+    }
     if (!isOne(start, end, ...uses)) say(`${what} uses lines of more than one source.`);
     if (note.comment.length && note.kind !== "quote") say(`${what} is a thought, so it has no comment.`);
     if (rules.label === "thought" && note.comment.some((number) => number < start)) {
@@ -315,6 +350,10 @@ export function faultsOf(
   }
   // A line such as “-Ada Example” only names the speaker. One inside a Note can do both.
   for (const { speaker } of reply.notes) if (speaker && !taken.has(speaker.line)) naming.add(speaker.line);
+  for (const number of unders) {
+    if (dropped.has(number)) say(`Line ${number} has Notes under it, so it cannot be left out.`);
+    if (!taken.has(number)) naming.add(number);
+  }
   for (const { title } of reply.works) {
     if (!used.has(title.line)) say(`Line ${title.line} names a work that no Note uses.`);
   }
@@ -405,7 +444,7 @@ export function cut(reply: Sorting, from: number, to: number): Sorting {
   const at = (number: number) => number - from + 1;
   const place = <T extends { line: number }>(one: T): T => ({ ...one, line: at(one.line) });
   return {
-    version: 1,
+    version: 2,
     works: reply.works
       .filter(({ title }) => isIn(title.line))
       .map((work) => ({ ...work, title: place(work.title), author: work.author && place(work.author) })),
@@ -420,6 +459,7 @@ export function cut(reply: Sorting, from: number, to: number): Sorting {
         chapters: note.chapters.map(at),
         headingTags: note.headingTags.map(at),
         comment: note.comment.map(at),
+        under: note.under === null ? null : at(note.under),
         speaker: note.speaker && place(note.speaker),
       })),
     // What is left out can go on from one source into the next.
@@ -445,14 +485,20 @@ export interface Made {
   /** Suggested by the model. */
   topics: string[];
   speaker: string;
+  /** The line above that it belongs under. */
+  under: { line: number; text: string } | null;
   flags: SortedNote["flags"];
   lines: [number, number];
 }
+
+/** What a line says, without the mark of its bullet. */
+const wordsAt = (line: string) => withoutMarks(bulletOf(line)?.words ?? line).trim();
 
 /** Make the Notes that a reply without faults describes. Every word of them is copied from the file. */
 export function makeNotes(lines: string[], reply: Sorting): Made[] {
   const at = (number: number) => lines[number - 1]!;
   const joins = new Set(reply.joins);
+  const titles = new Set(reply.works.map(({ title }) => title.line));
   const dropped = new Set<number>();
   for (const { start, end } of reply.leftOut)
     for (let number = start; number <= end; number++) dropped.add(number);
@@ -482,6 +528,23 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
     const context: number[] = [];
     for (let number = note.start; kind === "quote" && number <= note.end; number++)
       if (!dropped.has(number) && labelOf(at(number))?.label === "context") context.push(number);
+    /** What stands around the words on their own lines: names, places in the Bible and labels. */
+    const around: string[] = [];
+    let speaker = note.speaker?.text ?? "";
+    for (let number = note.start; kind === "quote" && number <= note.end; number++) {
+      const passage = dropped.has(number) || context.includes(number) ? null : passageOf(at(number));
+      // The line can name the work as well, and then it stays whole.
+      if (!passage || titles.has(number)) continue;
+      const { before, credit } = passage;
+      const names = [isPerson(before) ? before : "", credit?.person ?? ""].filter(Boolean);
+      speaker ||= names[0] ?? "";
+      // Nobody who said a part of it gets lost.
+      around.push(...names.filter((name) => name !== speaker));
+      if (before && !isPerson(before)) around.push(before);
+      if (credit?.verse) around.push(`Context: ${credit.verse}`);
+      if (credit?.hasMore) around.push(credit.words);
+    }
+    if (kind === "quote") speaker ||= (firsts.length && labelOf(at(firsts[0]!))?.person) || "";
     // The mark of a bullet goes when the Note is that bullet. The ones below it keep theirs.
     const own = bulletOf(at(note.start));
     const below: number[] = [];
@@ -503,7 +566,10 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
           isJoined ||= joins.has(before);
           continue;
         }
-        const line = kind === "quote" ? read(number).replace(/^ {0,3}> ?/, "") : read(number);
+        const line =
+          kind === "quote" && !titles.has(number)
+            ? onlyWords(read(number).replace(/^ {0,3}> ?/, ""))
+            : withoutMarks(read(number));
         const bullet = bulletOf(line);
         const words =
           bullet && isBullet && number === note.start
@@ -523,11 +589,18 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
       kind,
       text: write(at),
       repaired: write(mend),
-      comment: [...context, ...note.comment].map((number) => at(number).trim()).join("\n"),
+      comment: [
+        ...around,
+        ...[...context, ...note.comment].map((number) => {
+          const verse = creditOf(at(number))?.verse;
+          return verse ? `Context: ${verse}` : withoutMarks(at(number)).trim();
+        }),
+      ].join("\n"),
       chapter: note.chapters.map((number) => headingWords(at(number))).join(", "),
       tags: note.headingTags.map((number) => cleanTag(headingWords(at(number)))),
       topics: note.topics.map(cleanTag),
-      speaker: note.speaker?.text ?? "",
+      speaker,
+      under: note.under === null ? null : { line: note.under, text: wordsAt(at(note.under)) },
       flags: note.flags,
       lines: [note.start, note.end],
     };

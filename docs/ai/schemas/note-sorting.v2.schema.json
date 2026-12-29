@@ -4,7 +4,7 @@
   "properties": {
     "version": {
       "type": "number",
-      "const": 1
+      "const": 2
     },
     "works": {
       "maxItems": 50,
@@ -205,8 +205,20 @@
               }
             ]
           },
+          "under": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "flags": {
-            "maxItems": 4,
+            "maxItems": 6,
             "type": "array",
             "items": {
               "type": "string",
@@ -214,7 +226,9 @@
                 "several_paragraphs",
                 "cut_off",
                 "check_speaker",
-                "check_kind"
+                "check_kind",
+                "check_work",
+                "check_parts"
               ]
             }
           }
@@ -229,6 +243,7 @@
           "topics",
           "comment",
           "speaker",
+          "under",
           "flags"
         ],
         "additionalProperties": false

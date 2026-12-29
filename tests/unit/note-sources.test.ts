@@ -157,11 +157,12 @@ const NOTE: Sorting["notes"][number] = {
   topics: [],
   comment: [],
   speaker: null,
+  under: null,
   flags: [],
 };
 /** Every line is a Thought. */
 const keep = ({ lines = [] }: (typeof asked)[number]): Sorting => ({
-  version: 1,
+  version: 2,
   works: [],
   headings: [],
   notes: lines.map(([line, text]) => ({

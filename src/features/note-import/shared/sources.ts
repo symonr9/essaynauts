@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { MEDIA, type Medium, TALK_KINDS, wordsFor } from "@/features/library/shared/media";
+import { bulletOf } from "./bullets";
+import { datedIn, withoutDated } from "./dated";
 import { creditIn, labelOf } from "./labels";
+import { isPerson, linkIn, namedIn } from "./marks";
 
 /** The most letters in one paste of many sources. They are sorted a few at a time. */
 export const MOST_LETTERS = 500_000;
@@ -24,6 +27,10 @@ export interface SourceName {
   medium: Medium | null;
   /** The kind of a talk. */
   kind: string | null;
+  /** Where an article is. */
+  url?: string | null;
+  /** What passages without a mark are, once the reader has said so. */
+  unmarked?: "quote" | "thought" | null;
 }
 export interface PastedSource extends SourceName {
   id: string;
@@ -40,6 +47,8 @@ export const sourceName = {
   show: name,
   medium: z.enum(MEDIA).nullable(),
   kind: z.enum(KINDS).nullable(),
+  url: z.string().max(2000).nullable().optional(),
+  unmarked: z.enum(["quote", "thought"]).nullable().optional(),
 };
 export const sourcesInput = z.strictObject({
   /** The saved box that they are from, which is emptied with this. */
@@ -146,6 +155,7 @@ const isName = (line: string) => {
     /[\p{L}\p{N}]/u.test(words) &&
     words.length <= 120 &&
     !/[.!,;][)"”’]?$/.test(words) &&
+    !bulletOf(line) &&
     !/^(?:[-*•>"“„«]|\d+[.)]\s)/.test(words)
   );
 };
@@ -170,6 +180,28 @@ function partsOf(text: string): string[][] {
 
 /** A heading on its own belongs to what follows. So does anything that does not begin with a name, to what came before. */
 export function divide(text: string): string[] {
+  const lines = text.split(/\r\n?|\n/);
+  const dated = datedIn(lines, LAST_DAY);
+  if (!dated.length) return divideRest(text);
+  // Numbered thoughts are one source together, whatever stands inside them.
+  const sources: string[] = [];
+  let from = 0;
+  dated.forEach(({ start, end }, at) => {
+    const before = lines.slice(from, start - 1).join("\n");
+    const isNext = at > 0 && !before.trim();
+    if (before.trim()) sources.push(...divideRest(before));
+    const own = lines.slice(start - 1, end).join("\n");
+    if (isNext) sources[sources.length - 1] += `\n\n${own}`;
+    else sources.push(own);
+    from = end;
+  });
+  const after = lines.slice(from).join("\n");
+  return after.trim() ? [...sources, ...divideRest(after)] : sources;
+}
+/** Where a day falls matters only once the thought is kept. */
+const LAST_DAY = "9999-12-31";
+const isDated = (text: string) => datedIn(text.split("\n"), LAST_DAY)[0]?.start === 1;
+function divideRest(text: string): string[] {
   const sources: string[][] = [];
   let isOpen = false;
   for (const part of partsOf(text)) {
@@ -199,7 +231,9 @@ function isNamedAlone(text: string): boolean {
 
 /** Most parts begin with a name and go on for a while. Notes from one book have many short parts and few names. */
 const SHARE = 0.6;
-export function isFromMany(text: string): boolean {
+export function isFromMany(whole: string): boolean {
+  const lines = whole.split(/\r\n?|\n/);
+  const text = withoutDated(lines, datedIn(lines, LAST_DAY)).join("\n");
   const parts = partsOf(text);
   const named = parts.filter((lines) => lines.length >= HEAD_LINES && isNamed(lines));
   if (parts.length < 3) return false;
@@ -219,13 +253,26 @@ export const headOf = (text: string): string[] =>
 
 /** Read "Title - Person" from the first line, or "Book:" and "Author:". */
 export function nameFrom(text: string): SourceName {
+  if (isDated(text)) return { title: "Numbered thoughts", person: "", show: "", medium: null, kind: null };
   const head = headOf(text);
   const labels = head.map(labelOf);
   const named = labels.find((one) => one?.label === "work");
   const person = labels.find((one) => one?.label === "author")?.words;
   const words = named?.words ?? (head[0] ?? "").replace(/^#{1,6}\s*/, "");
-  const name = person ? { title: words, person } : creditIn(words);
-  return { ...name, show: "", medium: named?.medium ?? "book", kind: null };
+  const name = person ? { title: words, person } : (namedIn(words) ?? creditIn(words));
+  const isLink = (line = "") => linkIn(line) === line && line !== "";
+  const url = named ? null : (head.slice(0, 2).find(isLink) ?? null);
+  // The author can stand on a line of their own, right below the title.
+  const next = text.trimStart().split("\n")[1]?.trim() ?? "";
+  if (!name.person && next && !labelOf(next) && isPerson(next, true)) name.person = next;
+  if (url && url === head[0]) name.title = url.replace(/^https?:\/\/(?:www\.)?/i, "").split("/")[0]!;
+  return {
+    ...name,
+    show: "",
+    medium: named?.medium ?? (url ? "article" : "book"),
+    kind: null,
+    ...(url && { url }),
+  };
 }
 
 /** What the reader sees as one choice: a medium, a kind of talk, or nothing. */
