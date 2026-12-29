@@ -75,11 +75,7 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
     () => setNotice(""),
   );
   const shown = books.length ? (
-    <ul
-      className={`library-list ${isMap ? "sky world-map" : `world-${view}`}`}
-      data-theme={isMap ? "night" : undefined}
-      aria-label="Your library"
-    >
+    <ul className={`library-list ${isMap ? "sky world-map" : `world-${view}`}`} aria-label="Your library">
       {books.map((book) => {
         const { id, medium, form, title, author, status, rating, cover, coverCrop, world, finishedOn } = book;
         const words = wordsFor(medium);

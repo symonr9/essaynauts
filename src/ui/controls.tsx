@@ -12,10 +12,11 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { type Entered, Surrounding } from "./entered";
 import { Icon, type IconName } from "./icon";
-import { InPageTop } from "./page-top";
+import { InPageTop, SidePanel } from "./page-top";
 
 type Kind = "primary" | "quiet" | "danger";
 
@@ -509,11 +510,31 @@ interface TabsProps<Value extends string> {
   children: ReactNode;
   /** Keep the row of tabs in the page's sticky top. */
   inTop?: boolean;
+  /** Stand the tabs in a column at the left where the window has room. Give each an icon. */
+  side?: boolean;
+  /** Something small for the foot of that column. A narrow window shows it above the panel. */
+  beside?: ReactNode;
 }
+
+/** The width from which tabs can stand beside their panel. globals.css has the same one. */
+const SIDE_TABS = "(min-width: 70rem)";
+const onWidth = (changed: () => void) => {
+  const query = window.matchMedia(SIDE_TABS);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+/** The server cannot know the width, so it leaves the tabs beside their panel and the style sheet lays them out. */
+const useHasSide = () =>
+  useSyncExternalStore(
+    onWidth,
+    () => window.matchMedia(SIDE_TABS).matches,
+    () => true,
+  );
 
 /** Tabs with arrow key movement. The panel belongs to the selected tab. */
 export function Tabs<Value extends string>(props: TabsProps<Value>) {
-  const { label, value, options, onChange, children, inTop } = props;
+  const { label, value, options, onChange, children, inTop, side, beside } = props;
+  const isBeside = useHasSide() && side === true;
   const id = useId();
   const list = useRef<HTMLDivElement>(null);
   // The row scrolls sideways when it is narrow, so the chosen tab always comes into view.
@@ -540,6 +561,7 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
       className="tabs"
       role="tablist"
       aria-label={label}
+      aria-orientation={isBeside ? "vertical" : undefined}
       ref={list}
       onPointerDown={(event) => {
         const tabs = list.current;
@@ -573,8 +595,8 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
         event.stopPropagation();
       }}
       onKeyDown={(event) => {
-        if (event.key === "ArrowRight") move(1);
-        else if (event.key === "ArrowLeft") move(-1);
+        if (event.key === (isBeside ? "ArrowDown" : "ArrowRight")) move(1);
+        else if (event.key === (isBeside ? "ArrowUp" : "ArrowLeft")) move(-1);
         else return;
         event.preventDefault();
       }}
@@ -591,19 +613,38 @@ export function Tabs<Value extends string>(props: TabsProps<Value>) {
           tabIndex={option.value === value ? 0 : -1}
           onClick={() => onChange(option.value)}
         >
-          {option.icon && <Icon name={option.icon} />}
+          {option.icon &&
+            (side ? (
+              <span className="side-tab-icon">
+                <Icon name={option.icon} />
+              </span>
+            ) : (
+              <Icon name={option.icon} />
+            ))}
           {option.label}
           {option.mark && <span className="badge">{option.mark}</span>}
         </button>
       ))}
     </div>
   );
-  return (
-    <div className="stack">
-      {inTop ? <InPageTop slot="tabs">{tabs}</InPageTop> : tabs}
-      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${value}`} className="stack">
-        {children}
+  const row = inTop && !isBeside ? <InPageTop slot="tabs">{tabs}</InPageTop> : tabs;
+  const panel = (
+    <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${value}`} className="stack">
+      {side ? <SidePanel isBeside={isBeside}>{children}</SidePanel> : children}
+    </div>
+  );
+  return side ? (
+    <div className="side-tabs">
+      <div className="side-column">
+        {row}
+        {beside}
       </div>
+      {panel}
+    </div>
+  ) : (
+    <div className="stack">
+      {row}
+      {panel}
     </div>
   );
 }

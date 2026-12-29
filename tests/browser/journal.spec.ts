@@ -199,7 +199,7 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
     expect({ theme, fits }).toEqual({ theme, fits: true });
-    // The paper and its words differ in each theme, and the art keeps its night sky.
+    // The paper and its words differ in each theme, and the art stands on the paper.
     const colors = await page
       .locator(".journal-leaf")
       .first()

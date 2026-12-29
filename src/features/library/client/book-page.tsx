@@ -16,7 +16,7 @@ import { api, ApiError, messageOf } from "@/ui/api";
 import { useCreate } from "@/ui/use-create";
 import { Button, CancelButton, Dialog, DiscardButton, Field, Message, Notice, Tabs } from "@/ui/controls";
 import { useEntered } from "@/ui/entered";
-import { Icon } from "@/ui/icon";
+import { Icon, type IconName } from "@/ui/icon";
 import { IconLink } from "@/ui/icon-link";
 import { ActionMenu } from "@/ui/menu";
 import { Loaded } from "@/ui/loaded";
@@ -45,17 +45,18 @@ import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
 type View = "notes" | "world" | "reading" | "details";
-const VIEWS: Record<Medium, { value: View; label: string }[]> = Object.fromEntries(
+type ViewOption = { value: View; label: string; icon: IconName };
+const VIEWS: Record<Medium, ViewOption[]> = Object.fromEntries(
   MEDIUM_OPTIONS.map(({ value, label }) => [
     value,
     [
-      { value: "notes", label: "Quotes and notes" },
-      { value: "world", label: "World" },
-      { value: "reading", label: wordsFor(value).own },
-      { value: "details", label: `${label} details` },
+      { value: "notes", label: "Quotes and notes", icon: "quote" },
+      { value: "world", label: "World", icon: "worlds" },
+      { value: "reading", label: wordsFor(value).own, icon: "clock" },
+      { value: "details", label: `${label} details`, icon: "info" },
     ],
   ]),
-) as Record<Medium, { value: View; label: string }[]>;
+) as Record<Medium, ViewOption[]>;
 
 export function BookPageView({ id }: { id: string }) {
   const resource = useResource<Book>(`/books/${id}`);
@@ -186,7 +187,13 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         }}
       />
       {error && <Message tone="bad">{error}</Message>}
-      <Tabs label={`About this ${words.noun}`} value={view} onChange={setView} options={VIEWS[book.medium]}>
+      <Tabs
+        label={`About this ${words.noun}`}
+        value={view}
+        onChange={setView}
+        options={VIEWS[book.medium]}
+        side
+      >
         {view === "notes" && <BookNotes key={merges} book={book} />}
         {view === "world" && (
           <>

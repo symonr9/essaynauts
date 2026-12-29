@@ -80,6 +80,14 @@
     --warn: #f3c887;
     --bad: #ffa9a4;
     --shade: rgb(0 0 0 / 55%);
+    /* What planets, Flora and Fauna stand on where they have a sky of their own. */
+    --sky: #11101a;
+    --sky-star: #d9d4e6;
+    --sky-dust: #9a93b0;
+    --sun: #ffe27a;
+    --sun-glow: #e0a040;
+    --unshaped: #37334d;
+    --unshaped-end: #221f33;
     --paper: #f1e9d8;
     --paper-ink: #2c2433;
     --paper-quiet: #5f5462;
@@ -100,6 +108,13 @@
     --warn: #7a4b00;
     --bad: #a52824;
     --shade: rgb(30 22 50 / 40%);
+    --sky: #e4e1f2;
+    --sky-star: #8a80ad;
+    --sky-dust: #78718f;
+    --sun: #f5b52e;
+    --sun-glow: #f7cf73;
+    --unshaped: #d3cde6;
+    --unshaped-end: #bdb5d6;
   }
 }
 
@@ -659,6 +674,85 @@
       border-block-end-color: var(--accent);
     }
   }
+  /*
+   * Tabs down the left of their panel, where the window has room for both. SIDE_TABS in controls.tsx has the same width.
+   * Anywhere narrower they are the usual row, without icons.
+   */
+  .side-tabs {
+    display: grid;
+    gap: var(--gap-4);
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    & > * {
+      min-inline-size: 0;
+    }
+  }
+  .side-column {
+    display: grid;
+    gap: var(--gap-4);
+    grid-template-columns: minmax(0, 1fr);
+    &:not(:has(> :not([hidden]))) {
+      display: none;
+    }
+  }
+  .side-tab-icon {
+    display: none;
+  }
+  @media (min-width: 70rem) {
+    .side-tabs {
+      grid-template-columns: 13rem minmax(0, 1fr);
+      gap: var(--gap-5);
+    }
+    .side-tab-icon {
+      display: contents;
+    }
+    .side-column > .tabs {
+      display: grid;
+      gap: var(--gap-1);
+      overflow: visible;
+      border: 0;
+      mask-image: none;
+      animation: none;
+      & [role="tab"] {
+        display: flex;
+        gap: var(--gap-2);
+        min-block-size: var(--target);
+        padding-inline: var(--gap-3);
+        border: 1px solid transparent;
+        border-radius: var(--round-control);
+        color: var(--ink);
+        font-weight: 400;
+        text-align: start;
+        &:hover {
+          background: var(--selected);
+        }
+        &[aria-selected="true"] {
+          border-color: var(--accent);
+          background: var(--selected);
+          font-weight: 600;
+        }
+      }
+    }
+  }
+  /* The column and the panel's toolbar stay in view under the top of the page. */
+  @media (min-width: 70rem) and (min-height: 34rem) {
+    .side-column {
+      position: sticky;
+      inset-block-start: calc(var(--page-top-size, 0px) + var(--gap-2));
+      max-block-size: calc(100dvh - var(--page-top-size, 0px) - var(--gap-4));
+      overflow-y: auto;
+    }
+    .side-top {
+      position: sticky;
+      inset-block-start: var(--page-top-size, 0px);
+      z-index: 19;
+      background: var(--page);
+      padding-block-end: var(--gap-2);
+      &:not(:has(.page-top-slot > *)) {
+        display: none;
+      }
+    }
+  }
 
   .dialog {
     inline-size: min(36rem, calc(100vw - 2rem));
@@ -831,6 +925,7 @@
   @media (forced-colors: active) {
     .rail-link[aria-current="page"],
     .settings-nav a[aria-current],
+    .side-column [aria-selected="true"],
     .choice:has(:checked),
     .button[aria-pressed="true"] {
       border: 2px solid Highlight;
@@ -1110,7 +1205,7 @@
   .art-missing,
   .art-gap {
     display: inline-block;
-    border: 2px dashed #77738f;
+    border: 2px dashed var(--edge);
     border-radius: 50%;
   }
   /* A picture takes the same room as the empty place it fills, so nothing below it moves. */
@@ -1125,7 +1220,7 @@
   .art-unshaped {
     display: inline-block;
     border-radius: var(--round-control);
-    background: linear-gradient(160deg, #37334d, #221f33);
+    background: linear-gradient(160deg, var(--unshaped), var(--unshaped-end));
   }
   /* Whole multiples only, so each pixel stays a square. A tiny globe is half size, so it is smoothed instead. */
   .art-globe-tiny {
@@ -1169,7 +1264,7 @@
   .scene {
     container-type: inline-size;
     border-radius: var(--round-card);
-    background: #11101a;
+    background: var(--sky);
     overflow: hidden;
     & .art {
       inline-size: 176px;
@@ -1214,10 +1309,10 @@
     align-items: start;
     padding: var(--gap-6) var(--gap-4);
     background:
-      radial-gradient(circle at 18% 24%, #d9d4e6 0 1px, transparent 1.5px),
-      radial-gradient(circle at 72% 12%, #9a93b0 0 1px, transparent 1.5px),
-      radial-gradient(circle at 44% 68%, #d9d4e6 0 1px, transparent 1.5px),
-      radial-gradient(circle at 88% 82%, #9a93b0 0 1px, transparent 1.5px), #11101a;
+      radial-gradient(circle at 18% 24%, var(--sky-star) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 72% 12%, var(--sky-dust) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 44% 68%, var(--sky-star) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 88% 82%, var(--sky-dust) 0 1px, transparent 1.5px), var(--sky);
     background-size:
       190px 170px,
       230px 210px,
@@ -1240,7 +1335,7 @@
   /* A ring marks a world that belongs to a system. */
   .orbit {
     padding: var(--gap-2);
-    border: 1px dashed #9a93b0;
+    border: 1px dashed var(--sky-dust);
     border-radius: 50%;
   }
   /* A cover beside the planet it grew into. */
@@ -1280,9 +1375,8 @@
       border-inline-start-color: var(--accent);
     }
   }
-  /* A system keeps its night sky in both themes, like the library map, because its star and labels need it. */
   .system {
-    background: #11101a;
+    background: var(--sky);
     grid-template-columns: auto minmax(0, 1fr);
     justify-items: start;
     gap: var(--gap-5);
@@ -1305,8 +1399,8 @@
     inline-size: 2.5rem;
     block-size: 2.5rem;
     border-radius: 50%;
-    background: #ffe27a;
-    box-shadow: 0 0 24px 6px #e0a040;
+    background: var(--sun);
+    box-shadow: 0 0 24px 6px var(--sun-glow);
   }
   .specimen-card {
     grid-template-columns: auto minmax(0, 1fr);

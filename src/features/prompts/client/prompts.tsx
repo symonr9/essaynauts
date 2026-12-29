@@ -13,13 +13,14 @@ import { LateGlobe } from "@/features/worlds/client/essay-worlds";
 import { climateLabel } from "@/features/worlds/shared/planet";
 import type { WorldBook } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
+import { IconLink } from "@/ui/icon-link";
 import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
 import { focusRow, Paged } from "@/ui/paged";
 import { Stars } from "@/ui/rating";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useCreate } from "@/ui/use-create";
-import { useKept } from "@/ui/use-kept";
+import { keptAt, leaveFor, useKept } from "@/ui/use-kept";
 import type { OfferPage, Prompt, SavedPromptPage, Selection } from "../shared/prompts";
 
 type Scope = "any" | "books" | "period" | "none";
@@ -43,6 +44,9 @@ interface Keep {
   not?: string;
 }
 
+/** The offer that the small card hands over, so the page opens with the same prompt. */
+const HANDED = "prompts:handed";
+
 /** A prompt at once, beside the book it is about. Either can be drawn again, and Custom narrows the choice. */
 export function NewPrompt() {
   const [choice, setChoice] = useKept<Choice>("prompts:choice", ANYTHING);
@@ -51,10 +55,11 @@ export function NewPrompt() {
   const [customizing, setCustomizing] = useState(false);
   const [picking, setPicking] = useState(false);
   // Never kept after leaving the page, because its Quote could be moved to Trash meanwhile.
-  const [offer, setOffer] = useState<OfferPage | null>(null);
+  const [handed] = useState(() => keptAt<OfferPage | null>(HANDED) ?? null);
+  const [offer, setOffer] = useState<OfferPage | null>(handed);
   /** The prompt on screen when it was saved. The next one starts unsaved, however late the answer comes. */
   const [kept, setKept] = useState<Prompt | null>(null);
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(handed === null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** The prompt just set aside, while that can be undone. */
@@ -77,10 +82,12 @@ export function NewPrompt() {
   }, []);
   const first = useRef(choice);
   useEffect(() => {
+    leaveFor(HANDED, null);
+    if (handed) return;
     // After this render, so the page and its place for the prompt come first. Leaving at once asks for nothing.
     const soon = setTimeout(() => void draw(first.current));
     return () => clearTimeout(soon);
-  }, [draw]);
+  }, [draw, handed]);
 
   const again = (keep: Keep) => {
     setNotice(null);
@@ -283,6 +290,79 @@ export function NewPrompt() {
         </section>
       )}
     </>
+  );
+}
+
+/** One prompt in small, for the essays page. It keeps its question while the app stays open. */
+export function PromptCard({ hidden }: { hidden: boolean }) {
+  const [kept, setKept] = useKept<Keep>("prompts:card", {});
+  const [offer, setOffer] = useState<OfferPage | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const latest = useRef(0);
+  const draw = async (keep: Keep) => {
+    const turn = ++latest.current;
+    setBusy(true);
+    setError(null);
+    try {
+      const selection = selectionOf(keptAt<Choice>("prompts:choice") ?? ANYTHING);
+      const next = await api<OfferPage>("POST", "/prompts/next", { selection, ...keep });
+      if (turn !== latest.current) return;
+      setOffer(next);
+      setKept(next.prompt ? { prompt: next.prompt.key, book: next.prompt.books[0]?.id } : {});
+    } catch (reason) {
+      if (turn === latest.current) setError(messageOf(reason));
+    }
+    if (turn === latest.current) setBusy(false);
+  };
+  const first = useRef(() => draw(kept));
+  useEffect(() => {
+    const soon = setTimeout(() => void first.current());
+    return () => clearTimeout(soon);
+  }, []);
+  const prompt = offer?.prompt;
+  return (
+    <section className="card prompt-small" aria-label="Writing prompt" hidden={hidden}>
+      <div className="card-head">
+        <h2 className="small quiet">Writing prompt</h2>
+        <Button icon="random" iconOnly="Another prompt" busy={busy} onClick={() => void draw({})} />
+      </div>
+      <div className="stack-tight prompt-small-words" aria-live="polite" aria-busy={busy}>
+        {prompt ? (
+          <>
+            <p className="serif">{prompt.text}</p>
+            {prompt.quote && (
+              <blockquote className="serif small quiet clamp" dir="auto">
+                {prompt.quote.text}
+              </blockquote>
+            )}
+            {prompt.books.length > 0 && (
+              <p className="small quiet">About {prompt.books.map((book) => book.title).join(" and ")}</p>
+            )}
+          </>
+        ) : (
+          offer && <p className="small quiet">No prompts fit. Open the prompt page to try something else.</p>
+        )}
+      </div>
+      {error && (
+        <p className="small field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="row row-between prompt-small-foot">
+        {prompt ? <StartButton prompt={prompt} books={prompt.books} onError={setError} /> : <span />}
+        <IconLink
+          icon="next"
+          label="Open the prompt page"
+          href="/essays?tab=prompt"
+          onClick={(event) => {
+            // A new tab or window draws its own.
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            leaveFor(HANDED, prompt ? offer : null);
+          }}
+        />
+      </div>
+    </section>
   );
 }
 

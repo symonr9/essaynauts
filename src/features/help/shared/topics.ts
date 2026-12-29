@@ -150,7 +150,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Not sure what to write about? Choose New prompt for a question based on something in your library. Choose Custom to pick the topic, or save a prompt for later.",
+          "Not sure what to write about? The small card on this page has a prompt. Choose New prompt for a question based on something in your library. Choose Custom to pick the topic, or save a prompt for later.",
         ],
       },
     ],

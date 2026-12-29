@@ -305,7 +305,7 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
     <section className="stack-tight" aria-label={title}>
       <h2>{title}</h2>
       <p className="small quiet">In order, from the star outward.</p>
-      <div className="sky system" data-theme="night">
+      <div className="sky system">
         <span className="star" aria-hidden="true" />
         <ol>
           {slots.map((slot, at) => {

@@ -19,6 +19,8 @@ A reader opened a book in the library to rate it, then opened the same book unde
 9. **The same actions wherever a thing appears.** A Note can start an essay, be copied or go to Trash from the Notes list and from a book. A book can gain a Quote, a Note or an essay from its page and from every view of the library except Map.
 10. **Long sections fold.** Settings and the lower half of a Note open and close by heading and stay as the reader left them. Settings begins with links to its sections.
 
+**Revised on 2026-12-29.** In a wide window the tabs of Essays, Notes and a work [stand down the left](0079-side-tabs.md).
+
 ## Alternatives
 
 Keeping both pages and linking them more clearly would leave two lists of the same books to filter and sort. Showing planets only on the book page would lose the map of a whole library.
