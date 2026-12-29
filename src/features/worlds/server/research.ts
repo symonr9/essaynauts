@@ -42,7 +42,7 @@ export async function research(app: App, bookId: string, request: Request): Prom
   );
   const names = [...found.settings, ...found.objects, ...found.themes];
   if (!found.known || !names.length) {
-    throw new AppError("book_unknown", 409, `${by} does not know this ${words.noun} well enough to help.`);
+    throw new AppError("book_unknown", 409, `${by} doesn’t know enough about this ${words.noun}.`);
   }
   const now = findBook(app, app.db, bookId);
   const isSame = (["medium", "title", "author"] as const).every((field) => now[field] === asked[field]);
@@ -51,8 +51,8 @@ export async function research(app: App, bookId: string, request: Request): Prom
       "answer_stale",
       409,
       medium === "book"
-        ? "The book’s title or author changed meanwhile. Try again."
-        : `The ${words.noun}’s details changed meanwhile. Try again.`,
+        ? "The book’s title or author just changed. Try again."
+        : `The ${words.noun}’s details just changed. Try again.`,
     );
   }
   return setResearch(app, bookId, names.join(", "));

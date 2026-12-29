@@ -39,7 +39,7 @@ async function prepare(app: App): Promise<PreparedBackup> {
 function send(app: App, id: string): Response {
   const file = path.join(workFolder(app), id + BACKUP_EXTENSION);
   if (!RESTORE_ID.test(id) || !fs.existsSync(file)) {
-    throw new AppError("not_found", 404, "This backup is no longer available. Make a new one.");
+    throw new AppError("not_found", 404, "This backup isn’t available anymore. Make a new one.");
   }
   const stream = fs.createReadStream(file);
   stream.once("close", () => fs.rm(file, { force: true }, () => {}));

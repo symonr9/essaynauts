@@ -26,27 +26,26 @@ const off = () =>
   new AppError(
     "lookup_off",
     409,
-    "Library search is off. Turn it on in Settings, or fill in the details by hand.",
+    "Online search is off. Turn it on in Settings, or fill in the details by hand.",
   );
 const notAddress = () =>
-  new AppError("invalid_input", 400, "Paste the web address of a page, such as https://example.com/story.");
-const notPublic = () => new AppError("not_public", 400, `That address is not on the public web. ${BY_HAND}`);
+  new AppError("invalid_input", 400, "Paste a web address, like https://example.com/story.");
+const notPublic = () => new AppError("not_public", 400, `That page isn’t on the public web. ${BY_HAND}`);
 const noReply = () =>
   new AppError(
     "article_offline",
     503,
-    `That site did not answer. Check the link and your connection. ${BY_HAND}`,
+    `Couldn’t reach that site. Check the link and your connection. ${BY_HAND}`,
   );
 const refused = () =>
-  new AppError("article_refused", 502, `That site did not share the page with Essaynauts. ${BY_HAND}`);
+  new AppError("article_refused", 502, `Couldn’t get the details from that site. ${BY_HAND}`);
 const missing = () =>
-  new AppError("article_missing", 404, `That site has no page at this address. Check the link. ${BY_HAND}`);
-const notPage = () =>
-  new AppError("article_unreadable", 415, `That link does not lead to a web page. ${BY_HAND}`);
+  new AppError("article_missing", 404, `Couldn’t find that page. Check the link. ${BY_HAND}`);
+const notPage = () => new AppError("article_unreadable", 415, `That link isn’t a web page. ${BY_HAND}`);
 const nameless = () =>
-  new AppError("article_unreadable", 502, `That page does not say what it is. ${BY_HAND}`);
-const replaced = () => new AppError("lookup_replaced", 409, "A newer link replaced this one.");
-const noPicture = () => new AppError("not_found", 404, "That page has no picture Essaynauts can use.");
+  new AppError("article_unreadable", 502, `Couldn’t find any details on that page. ${BY_HAND}`);
+const replaced = () => new AppError("lookup_replaced", 409, "You entered a new link.");
+const noPicture = () => new AppError("not_found", 404, "Couldn’t find a picture on that page.");
 
 interface State {
   /** Stops the page being read now. A newer link, or turning search off, does that. */

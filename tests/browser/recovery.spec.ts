@@ -78,7 +78,7 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   await page.bringToFront();
   await page.keyboard.type(" A private thought.");
   // The editor says so, and so does the Properties panel when it was still loading.
-  await expect(page.getByText("This tab is no longer connected, so nothing was sent.").first()).toBeVisible();
+  await expect(page.getByText("This tab lost its connection, so nothing was sent.").first()).toBeVisible();
   await form.close({ runBeforeUnload: false });
   expect(heard.some((line) => line.startsWith("GET /api/proof?nonce="))).toBe(true);
   expect(heard.join()).not.toMatch(/private|First line|Harbor/i);
@@ -92,7 +92,7 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   await server.open(second);
   await second.waitForURL(`${server.url}/`);
   await second.close();
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await saved(page);
   await page.goto(server.url + essay);
   await expect(body(page)).toHaveText("First line. A private thought.");
@@ -168,18 +168,18 @@ test("SAVE-01: a save whose reply was lost is recognized after Essaynauts opens 
     await server.kill();
   });
   await page.keyboard.type(" Two.");
-  await expect(page.getByText("This tab still has your text.")).toBeVisible();
+  await expect(page.getByText("Your text is still in this tab.")).toBeVisible();
   await server.start();
   // The old tab tries before the reader has opened a new session.
   await page.keyboard.type(" Three.");
-  await expect(page.getByText("This tab is no longer connected")).toBeVisible();
+  await expect(page.getByText("This tab lost its connection")).toBeVisible();
   const second = await page.context().newPage();
   await server.open(second);
   await second.waitForURL(`${server.url}/`);
   await second.close();
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await saved(page);
-  await expect(page.getByText("A newer version was saved")).toHaveCount(0);
+  await expect(page.getByText("This essay was changed somewhere else")).toHaveCount(0);
   await page.goto(server.url + essay);
   await expect(body(page)).toHaveText("One. Two. Three.");
 });
@@ -196,7 +196,7 @@ test("LIB-01: adding a book again after a lost reply adds it once", async ({ ser
     return loseReply(route);
   });
   await dialog.getByRole("button", { name: "Add book" }).click();
-  await expect(dialog.getByText("Essaynauts is not running.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Essaynauts isn’t running.", { exact: false })).toBeVisible();
   // Going on after the question keeps the text, so it has to keep the unanswered attempt too.
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Keep editing" }).click();
@@ -219,12 +219,12 @@ test("SCALE-09 and SAVE-01: when nothing can be written, the text can be copied"
   await server.fault("abort");
   await page.keyboard.type(" May");
   await page.getByRole("button", { name: "Copy this text" }).click();
-  await expect(page.getByText(/^(Copied as Markdown|The browser did not allow copying)/)).toBeVisible();
+  await expect(page.getByText(/^(Copied\.|Your browser blocked copying)/)).toBeVisible();
   if (browserName === "chromium") {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("April May");
   }
   await server.fault("clear");
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await saved(page);
 });
 
@@ -276,11 +276,11 @@ test("IMP-01: a large export arrives whole", async ({ server, page }) => {
     .getByLabel("Exported file (CSV)")
     .setInputFiles({ name: "goodreads.csv", mimeType: "text/csv", buffer });
   await page.getByLabel("When you exported it").fill("2026-05-01");
-  await page.getByRole("button", { name: "Preview the import" }).click();
+  await page.getByRole("button", { name: "Preview import" }).click();
   await expect(page.getByRole("button", { name: "Import 143 books", exact: true })).toBeVisible();
 });
 
-test("ED-01: a Quote can be inserted again after its reply was lost", async ({ server, page }) => {
+test("ED-01: a quote can be inserted again after its reply was lost", async ({ server, page }) => {
   await server.kill();
   server.seed();
   await server.start();
@@ -293,12 +293,12 @@ test("ED-01: a Quote can be inserted again after its reply was lost", async ({ s
     return loseReply(route);
   });
   await page.getByRole("tab", { name: "Sources" }).click();
-  const insert = page.getByRole("button", { name: /^Insert Quote/ });
+  const insert = page.getByRole("button", { name: /^Insert quote/ });
   await insert.press("Enter");
-  await expect(page.getByText("Essaynauts is not running.", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("Essaynauts isn’t running.", { exact: false }).first()).toBeVisible();
   await insert.press("Enter");
   await expect(body(page).locator("blockquote")).toHaveCount(1);
-  await expect(page.locator("details", { hasText: "Quotations in this essay" })).toContainText(
+  await expect(page.locator("details", { hasText: "Quotes in this essay" })).toContainText(
     "Matches its source",
   );
 });
@@ -322,8 +322,8 @@ test("LOCAL-02: a failed upgrade names the checked copy and how to keep writing"
   forget.close();
   await server.start();
   await server.open(page);
-  await expect(page.getByRole("heading", { name: "Your library did not open" })).toBeVisible();
-  await expect(page.getByText("The checked copy is", { exact: false })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your library couldn’t be opened" })).toBeVisible();
+  await expect(page.getByText("There’s a checked copy", { exact: false })).toBeVisible();
   await expect(page.getByText("install the version you used before", { exact: false })).toBeVisible();
   // The version that made this library can still open it.
   await server.kill();

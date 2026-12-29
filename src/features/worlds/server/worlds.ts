@@ -20,7 +20,8 @@ import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { eventOf } from "./wonders";
 import { makePlanet, moonsFor, type Stage } from "../shared/planet";
-import { encounter, type Offer } from "../shared/specimens";
+import { encounter } from "../shared/specimen-words";
+import { type Offer } from "../shared/specimens";
 import type {
   BookWorld,
   EssayArt,
@@ -110,10 +111,11 @@ const specimenColumns = {
   bookId: specimen.bookId,
   bookTitle: visibleTitle,
   recipe: specimen.recipe,
+  signature: specimen.signature,
 };
 type SpecimenRow = Pick<
   typeof specimen.$inferSelect,
-  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe"
+  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe" | "signature"
 > & { bookTitle: string | null };
 
 const present = (row: SpecimenRow): Specimen => ({
@@ -125,7 +127,7 @@ const present = (row: SpecimenRow): Specimen => ({
   foundAt: row.foundAt,
   book: row.bookId && row.bookTitle !== null ? { id: row.bookId, title: row.bookTitle } : null,
   ...(row.bookId && row.bookTitle === null && { inHidden: true }),
-  recipe: readSpecimen(row.recipe),
+  recipe: readSpecimen(row),
 });
 
 /** The first few residents of each world, found in one query. */
@@ -233,10 +235,10 @@ export async function chooseInfluence(
     if (!row?.recipe || !row.revealedAt) throw notFound("world");
     if (row.influence === motif) return;
     if (row.influence) {
-      throw new AppError("already_chosen", 409, "You already chose something for this world. It keeps that.");
+      throw new AppError("already_chosen", 409, "You’ve already added something to this world.");
     }
     if (readPlanet(row.recipe)?.motif === motif) {
-      throw new AppError("already_there", 409, "This world already grew around that. Choose something else.");
+      throw new AppError("already_there", 409, "This world already has that. Choose something else.");
     }
     tx.update(planet).set({ influence: motif }).where(eq(planet.id, row.id)).run();
     app.audit(tx, "world.influence", bookId);
@@ -508,7 +510,7 @@ export async function observe(
       throw new AppError(
         "stale_revision",
         409,
-        "This changed somewhere else. Reload to see the newer version.",
+        "This was changed in another tab. Reload to see the latest version.",
       );
     }
     tx.update(specimen)

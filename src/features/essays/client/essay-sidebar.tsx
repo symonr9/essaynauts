@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useId, type ReactNode, useMemo, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
@@ -11,6 +11,7 @@ import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/e
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
+import { ActionMenu } from "@/ui/menu";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -20,10 +21,10 @@ import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
+import { ForParagraph, useQuotes, useWritingSources } from "./as-you-write";
 import { EssayBooks } from "./essay-books";
 import { LibraryFind } from "./library-find";
 import { SourceCard } from "./source-card";
-import { Suggested } from "./suggested";
 import { type EssayText, WordTools } from "./word-tools";
 
 interface SidebarProps {
@@ -141,19 +142,54 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   const scope = isGone ? "" : chosen;
   // Everything is searched by words and meaning. The other places list Quotes that hold the exact words.
   const isEverything = !scope;
+  const places = [
+    { value: "", label: "Everything you saved" },
+    { value: "quotes", label: "All quotes" },
+    { value: "books", label: "Works in this essay" },
+    { value: "links", label: "Quotes linked to this essay" },
+    ...subjects.map((item) => ({ value: item.recordId, label: `Subject: ${item.title}` })),
+  ];
+  const place = places.find(({ value }) => value === scope)?.label ?? "Subject";
+  const isFiltered = Boolean(scope || query);
+  const sources = useWritingSources();
+  const asking = useQuotes(props.essay.id, props.text);
+  /** One list at a time. What fits the paragraph takes the place of the list of Quotes. */
+  const showsList =
+    isFiltered ||
+    (!asking.found && sources.isKnown && (readOnly || !sources.isOn || sources.model?.state !== "ready"));
   const filters = new URLSearchParams({ q: query });
   if (scope && scope !== "quotes") {
     for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
     // The server ignores this. A new address makes the list load again when what the scope rests on changes.
     filters.set("seen", `${props.linked}-${props.essay.books.length}`);
   }
+  /** Says what the list shows, with the way back to the paragraph. */
+  const placeLine = (count?: ReactNode) => (
+    <div className="row line-end">
+      <div className="row">
+        <p className="small" dir="auto">
+          {query ? `“${query}” in ${place}` : place}
+        </p>
+        {count}
+      </div>
+      <Button
+        icon="close"
+        iconOnly="Back to this paragraph"
+        onClick={() => {
+          setSearch("");
+          setQuery("");
+          setScope("");
+          document.querySelector<HTMLElement>("#essay-sidebar .search-box input")?.focus();
+        }}
+      />
+    </div>
+  );
   const quotes = useResource<QuotePage>("/quotes");
   const loose = useMemo(
     () => (quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : []),
     [quotes.data, findLoose],
   );
-  const insert = (quote: QuoteItem) =>
-    void attempt(() => onCite(quote), "Quote added to your essay with its source.");
+  const insert = (quote: QuoteItem) => void attempt(() => onCite(quote), "Quote added.");
   const toCheck = citations.filter(
     ({ state, citation }) => state === "changed" || citation.saved !== "same",
   ).length;
@@ -162,7 +198,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
       {citations.length > 0 && (
         <details className="card">
           <summary>
-            Quotations in this essay: {citations.length}
+            Quotes in this essay: {citations.length}
             {toCheck > 0 && `, ${toCheck} to check`}
           </summary>
           <ul className="stack-tight">
@@ -178,21 +214,21 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                 <p dir="auto">{citation.source}</p>
                 {state === "changed" && (
                   <p>
-                    The essay no longer quotes the saved words: <q dir="auto">{citation.text}</q>
+                    Your essay no longer matches the saved quote: <q dir="auto">{citation.text}</q>
                   </p>
                 )}
                 {citation.saved !== "same" && (
                   <p>
                     {citation.saved === "gone"
-                      ? "The saved Quote is in Trash or was deleted."
-                      : "The saved Quote has changed since you cited it."}
-                    {state === "verified" && " Your essay keeps the words you cited."}
+                      ? "The saved quote was deleted or is in Trash."
+                      : "The saved quote has been edited since."}
+                    {state === "verified" && " Your essay hasn’t changed."}
                   </p>
                 )}
                 {citation.saved !== "gone" && (
                   <p>
-                    <Link href={`/notes/${citation.noteId}`} aria-label={`Open the Quote behind ${label}`}>
-                      Open the Quote
+                    <Link href={`/notes/${citation.noteId}`} aria-label={`Open the quote behind ${label}`}>
+                      Open the quote
                     </Link>
                   </p>
                 )}
@@ -202,13 +238,13 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
         </details>
       )}
       {loose.length > 0 && (
-        <section className="stack-tight" aria-label="Quotations without a source link">
+        <section className="stack-tight" aria-label="Quotes without a source">
           <h2 className="small">Not linked to a source</h2>
           <ul className="stack-tight">
             {loose.map((reference) => (
               <li key={reference.label} className="card small">
                 <p>
-                  The words at [{reference.label}] match a saved Quote:{" "}
+                  The text at [{reference.label}] matches a saved quote:{" "}
                   <q dir="auto">{quotes.data!.quotes.find((quote) => quote.id === reference.noteId)?.text}</q>
                 </p>
                 <div>
@@ -216,11 +252,9 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                     icon="link"
                     aria-label={`Link ${reference.label} to its source`}
                     aria-disabled={readOnly}
-                    onClick={() =>
-                      !readOnly && void attempt(() => onRelink(reference), "Linked to its source.")
-                    }
+                    onClick={() => !readOnly && void attempt(() => onRelink(reference), "Source linked.")}
                   >
-                    Link to its source
+                    Link source
                   </Button>
                 </div>
               </li>
@@ -228,42 +262,52 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           </ul>
         </section>
       )}
-      <Suggested essayId={props.essay.id} text={props.text} readOnly={readOnly} onInsert={insert} />
       <section className="stack-tight" aria-label="Find a source">
-        <h2 className="small">Find a source</h2>
         <form
-          className="row row-end"
+          className="row line-end"
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(search.trim());
           }}
         >
           <SearchBox
-            label={isEverything ? "Search your library" : "Search saved Quotes"}
+            label={isEverything ? "Search your library" : "Search saved quotes"}
             value={search}
             onChange={setSearch}
-            wide
+          />
+          <ActionMenu
+            label={`Look in: ${place}`}
+            icon="filter"
+            items={places.map(({ value, label }) => ({
+              label,
+              checked: value === scope,
+              onSelect: () => setScope(value),
+            }))}
           />
         </form>
-        <Field label="Look in">
-          {(control) => (
-            <select {...control} value={scope} onChange={(event) => setScope(event.target.value)}>
-              <option value="">Everything you saved</option>
-              <option value="quotes">All quotes</option>
-              <option value="books">Works in this essay</option>
-              <option value="links">Quotes linked to this essay</option>
-              {subjects.map((item) => (
-                <option key={item.id} value={item.recordId}>
-                  Subject: {item.title}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {!isFiltered && (
+          <ForParagraph
+            sources={sources}
+            asking={asking}
+            essayId={props.essay.id}
+            text={props.text}
+            citations={citations}
+            readOnly={readOnly}
+            onInsert={insert}
+            onBrowse={() => setScope("quotes")}
+          />
+        )}
         {isEverything && query ? (
-          <LibraryFind essayId={props.essay.id} query={query} readOnly={readOnly} onInsert={insert} />
-        ) : (
-          <Paged<QuotePage> path={`/quotes?${filters}`} what="Quotes">
+          <>
+            {placeLine()}
+            <LibraryFind essayId={props.essay.id} query={query} readOnly={readOnly} onInsert={insert} />
+          </>
+        ) : showsList ? (
+          <Paged<QuotePage>
+            path={`/quotes?${filters}`}
+            what="quotes"
+            line={isFiltered ? placeLine : undefined}
+          >
             {(data) =>
               data.quotes.length ? (
                 <ul className="stack-tight">
@@ -278,7 +322,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
               )
             }
           </Paged>
-        )}
+        ) : null}
       </section>
     </>
   );
@@ -294,14 +338,11 @@ export const essayMaterial = (text: EssayText): Material => ({
 function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: SidebarProps) {
   return (
     <section className="stack-tight" aria-label="Challenge my thinking">
-      <h2 className="small">Challenge my thinking</h2>
-      {!asked && (
-        <p className="small quiet">Get a question about something you wrote. Select words to choose which.</p>
-      )}
       <Reflections
         from={{ kind: "essay", id: essay.id }}
         form={[reflecting, onReflect]}
         asked={[asked, onAsk]}
+        hint="Get a question about your writing. Select some text to choose which part."
         material={() => essayMaterial(text)}
       />
     </section>
@@ -311,65 +352,81 @@ function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: Sidebar
 function emptyText(query: string, scope: string): string {
   if (query)
     return scope !== "quotes"
-      ? "No Quote matches that here. Try Everything you saved."
-      : "No Quote matches that.";
-  if (!scope || scope === "quotes") return "Quotes you save from your library appear here.";
+      ? "No matching quotes here. Try Everything you saved."
+      : "No quotes found. Try different words.";
+  if (!scope || scope === "quotes") return "Quotes you save will show up here.";
   if (scope === "books") {
-    return "No saved Quote comes from this essay’s works yet. Add a work to the essay, or choose All quotes.";
+    return "No quotes from the works in this essay yet. Add a work, or try All quotes.";
   }
-  if (scope === "links") return "No Quote is linked to this essay yet. Link one under Properties.";
-  return "No Quote is linked to this subject yet.";
+  if (scope === "links") return "No quotes linked to this essay yet. You can link one under Properties.";
+  return "No quotes linked to this subject yet.";
 }
 
 function Details(props: SidebarProps & { attempt: Attempt }) {
   const { essay, wordCount, readOnly, onChange, onAction, attempt, worlds, isArtBusy } = props;
   const short = essay.minimum - wordCount;
+  const rest = useId();
+  const isUnfinished = essay.state === "draft" || !essay.unlocked;
+  const needs =
+    short > 0 &&
+    isUnfinished &&
+    `${short} more ${short === 1 ? "word" : "words"} before you can ${[
+      !essay.unlocked && "unlock Fauna",
+      essay.state === "draft" && "mark it complete",
+    ]
+      .filter(Boolean)
+      .join(" or ")}.`;
   const act = (action: "unlock" | "complete" | "draft", done: string) => () => {
     if (!readOnly) void attempt(() => onAction(action), done);
   };
   return (
     <>
-      <div className="essay-state">
-        <div className="field">
-          <label htmlFor="essay-type">Essay type</label>
-          <select
-            id="essay-type"
-            value={essay.type ?? ""}
-            disabled={readOnly}
-            onChange={(event) => void attempt(() => onChange({ type: event.target.value || null }))}
-          >
-            <option value="">No type</option>
-            {ESSAY_TYPES.map((type) => (
-              <option key={type.value} value={type.value}>
-                {type.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <section className="essay-finish" aria-label="Progress">
-          <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
+      <section className="stack-tight" aria-label="Progress">
+        <Field label="Essay type">
+          {(control) => (
+            <select
+              {...control}
+              value={essay.type ?? ""}
+              disabled={readOnly}
+              onChange={(event) => void attempt(() => onChange({ type: event.target.value || null }))}
+            >
+              <option value="">No essay type</option>
+              {ESSAY_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <div className="row line-end">
+          <p>
+            <span className="badge">{essay.state === "complete" ? "Complete" : "Draft"}</span>
+          </p>
           {essay.state === "draft" ? (
             <Button
               kind="primary"
-              icon="complete"
+              aria-describedby={needs ? rest : undefined}
               aria-disabled={readOnly || short > 0}
-              onClick={short > 0 ? undefined : act("complete", "Marked complete.")}
+              onClick={short > 0 ? undefined : act("complete", "Essay complete. Nice work!")}
             >
               Mark complete
             </Button>
           ) : (
-            <Button aria-disabled={readOnly} onClick={act("draft", "Returned to Draft.")}>
-              Return to Draft
-            </Button>
+            <Button
+              icon="restore"
+              iconOnly="Back to draft"
+              aria-disabled={readOnly}
+              onClick={act("draft", "Back to draft.")}
+            />
           )}
-        </section>
-      </div>
-      {short > 0 && (essay.state === "draft" || !essay.unlocked) && (
-        <p className="small quiet">
-          {short} more {short === 1 ? "word" : "words"} to reach your minimum of {essay.minimum}. Saving and
-          downloading always work.
-        </p>
-      )}
+        </div>
+        {needs && (
+          <p id={rest} className="small quiet">
+            {needs}
+          </p>
+        )}
+      </section>
       <section className="card stack-tight" aria-label="Flora and Fauna">
         {worlds ? (
           <EssayCreature creature={worlds.creature} unlocked={essay.unlocked} busy={isArtBusy} announce />
@@ -383,13 +440,14 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
             </div>
           )
         )}
+        {/* It happens once and stays, so it is named in words. */}
         {!essay.unlocked && (
           <div>
             <Button
+              icon="fauna"
+              aria-describedby={needs ? rest : undefined}
               aria-disabled={readOnly || short > 0}
-              onClick={
-                short > 0 ? undefined : act("unlock", "Fauna unlocked. This essay is still yours to edit.")
-              }
+              onClick={short > 0 ? undefined : act("unlock", "You discovered a new creature!")}
             >
               Unlock Fauna
             </Button>
@@ -419,21 +477,25 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
           onLate={props.onLate}
         />
       </details>
-      <section className="row row-between" aria-label="Word target">
-        {essay.wordTarget ? (
-          <>
-            <p className="small">
-              Mini-essay: {wordCount} of {essay.wordTarget} words. You can keep writing past the target.
-            </p>
-            <Button aria-disabled={readOnly} onClick={() => void attempt(() => onChange({ mini: false }))}>
-              Expand to essay
-            </Button>
-          </>
-        ) : (
-          <Button aria-disabled={readOnly} onClick={() => void attempt(() => onChange({ mini: true }))}>
-            Set a 500-word target
-          </Button>
-        )}
+      <section className="row line-end" aria-label="Word target">
+        <p className="small">
+          {essay.wordTarget ? (
+            `Mini-essay: ${wordCount} of ${essay.wordTarget} words`
+          ) : (
+            <span className="quiet">No word target</span>
+          )}
+        </p>
+        <Button
+          icon={essay.wordTarget ? "close" : "target"}
+          iconOnly={essay.wordTarget ? "Remove the word target" : "Set a 500-word target"}
+          aria-disabled={readOnly}
+          onClick={() =>
+            void attempt(
+              () => onChange({ mini: !essay.wordTarget }),
+              essay.wordTarget ? "Word target removed." : "Word target set to 500.",
+            )
+          }
+        />
       </section>
       <TagEditor
         kind="essays"

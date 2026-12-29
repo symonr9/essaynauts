@@ -49,7 +49,7 @@ interface EditionField {
   numeric?: boolean;
 }
 const FIELDS: EditionField[] = [
-  { name: "isbn", label: "ISBN", hint: "10 or 13 digits. Leading zeros are kept." },
+  { name: "isbn", label: "ISBN", hint: "10 or 13 digits." },
   { name: "binding", label: "Format", hint: "For example Paperback or E-book." },
   { name: "publisher", label: "Publisher" },
   { name: "year", label: "Year of this edition", numeric: true },
@@ -90,7 +90,7 @@ export function EditionFields(props: EditionFieldsProps) {
               {...control}
               inputMode={numeric ? "numeric" : undefined}
               pattern={numeric ? "[0-9]*" : undefined}
-              title={numeric ? "Use digits only." : undefined}
+              title={numeric ? "Use numbers only." : undefined}
               maxLength={200}
               autoComplete="off"
               spellCheck={false}
@@ -101,7 +101,10 @@ export function EditionFields(props: EditionFieldsProps) {
         </Field>
       ))}
       {props.medium === "book" && (
-        <Field label="Works in this edition" hint="For an anthology. One title on each line, in order.">
+        <Field
+          label="Works in this edition"
+          hint="For anthologies. Put each title on its own line, in order."
+        >
           {(control) => (
             <textarea
               {...control}

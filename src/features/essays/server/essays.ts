@@ -75,7 +75,7 @@ const POINT_KEEP_MS = 24 * 60 * 60_000;
 
 const hashOf = (title: string, content: string) =>
   createHash("sha256").update(title).update("\0").update(content).digest("hex");
-const missing = () => new AppError("not_found", 404, "This essay is not in your library.");
+const missing = () => new AppError("not_found", 404, "Couldn’t find this essay.");
 
 function find(app: App, id: string): Row {
   const row = app.db
@@ -90,7 +90,7 @@ function find(app: App, id: string): Row {
 /** An essay in Trash can be restored or removed and nothing else. */
 function findUsable(app: App, id: string): Row {
   const row = find(app, id);
-  if (row.trashedAt) throw new AppError("in_trash", 409, "This essay is in Trash. Restore it to continue.");
+  if (row.trashedAt) throw new AppError("in_trash", 409, "This essay is in Trash. Restore it to open it.");
   return row;
 }
 
@@ -412,7 +412,7 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
     });
     if (current.lastOperation === input.operationId) return result(current);
     if (!app.writers.mayWrite(id, input.tab)) {
-      throw new AppError("not_writer", 409, "This essay is open for writing in another tab.", {
+      throw new AppError("not_writer", 409, "You’re editing this essay in another tab.", {
         revision: current.revision,
       });
     }
@@ -426,12 +426,16 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
       throw new AppError(
         "unsupported_format",
         409,
-        "A newer version of Essaynauts wrote this essay. It was left unchanged.",
+        "This essay was saved by a newer version of Essaynauts. Update the app to edit it.",
       );
     }
     if (stored.status === "damaged") {
       if (!input.repair) {
-        throw new AppError("damaged", 409, "The saved copy of this essay is damaged and was left unchanged.");
+        throw new AppError(
+          "damaged",
+          409,
+          "This essay’s file is damaged, so it can’t be opened. We haven’t changed it.",
+        );
       }
       addPoint(app, tx, current, "damaged");
     } else if (input.converting) addPoint(app, tx, current, "conversion");
@@ -578,7 +582,7 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
     for (const { id, keepCreature } of input.items) {
       const current = find(app, id);
       if (!current.trashedAt) {
-        throw new AppError("not_in_trash", 409, "Move an essay to Trash before removing it for good.");
+        throw new AppError("not_in_trash", 409, "Move the essay to Trash before you delete it forever.");
       }
       const unlocked = isUnlocked(app, id);
       if (keepCreature && unlocked) {
@@ -695,15 +699,15 @@ export function findWords(app: App, tx: Db, input: WordsInput) {
       ),
     )
     .get();
-  if (!found) throw new AppError("not_found", 404, "That Quote is not in your library.");
+  if (!found) throw new AppError("not_found", 404, "Couldn’t find that quote.");
   const start = input.start ?? 0;
   const end = input.end ?? found.note.text.length;
   const text = found.note.text.slice(start, end);
   if (input.words !== undefined && input.words !== text) {
-    throw new AppError("stale_revision", 409, "This Quote changed. Find it again, then add it.");
+    throw new AppError("stale_revision", 409, "This quote was edited. Find it again to add the new version.");
   }
   if (!isRange(found.note.text, { start, end }) || !text.trim()) {
-    throw new AppError("invalid_input", 400, "Select some words from the Quote.");
+    throw new AppError("invalid_input", 400, "Select some text from the quote.");
   }
   const source = describeSource(
     found.book

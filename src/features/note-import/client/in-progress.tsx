@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Confirm } from "@/ui/controls";
 import type { SavedReview, SavedSources } from "../shared/sources";
 
-const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+const count = (total: number) => `${total} ${total === 1 ? "note" : "notes"}`;
 
 interface InProgressProps {
   saved: SavedSources;
@@ -29,27 +29,28 @@ export function InProgress(props: InProgressProps) {
   ];
   return (
     <section className="stack-tight import-waiting-reviews" aria-labelledby="in-progress">
-      <h2 id="in-progress">Review in progress</h2>
+      <h2 id="in-progress">Continue your import</h2>
       <ul className="stack-tight" role="list" aria-labelledby="in-progress">
         {sources.length > 0 && (
-          <li className="panel stack-tight">
+          <li className="panel row line-end">
             <p>
               <strong>
                 {sources.length} {sources.length === 1 ? "source" : "sources"}
               </strong>
               <span className="small quiet"> · {progress.filter(Boolean).join(", ")}</span>
             </p>
-            <div>
-              <Button aria-label="Continue with your sources" onClick={onSources}>
-                Continue
-              </Button>
-            </div>
+            <Button
+              icon="next"
+              iconOnly="Continue with your sources"
+              data-tip="Continue"
+              onClick={onSources}
+            />
           </li>
         )}
         {reviews.map((review) => {
           const { id, title, notes, added } = review;
           return (
-            <li key={id} className="panel stack-tight">
+            <li key={id} className="panel row line-end">
               <p>
                 <strong>{title}</strong>
                 <span className="small quiet">
@@ -58,17 +59,14 @@ export function InProgress(props: InProgressProps) {
                   {added > 0 ? `${notes} left` : count(notes)}
                 </span>
               </p>
-              <div className="row">
-                <Button aria-label={`Continue ${title}`} busy={opening !== null} onClick={() => onOpen(id)}>
-                  Continue
-                </Button>
-                <Button
-                  kind="quiet"
-                  icon="trash"
-                  iconOnly={`Delete ${title}`}
-                  onClick={() => setDeleting(review)}
-                />
-              </div>
+              <Button
+                icon="next"
+                iconOnly={`Continue ${title}`}
+                data-tip="Continue"
+                busy={opening !== null}
+                onClick={() => onOpen(id)}
+              />
+              <Button icon="trash" iconOnly={`Delete ${title}`} onClick={() => setDeleting(review)} />
             </li>
           );
         })}
@@ -81,8 +79,8 @@ export function InProgress(props: InProgressProps) {
         onConfirm={() => onDelete(deleting!.id)}
       >
         <p>
-          {deleting?.title}: {count(deleting?.notes ?? 0)} not added yet. They are deleted. Notes you added
-          stay in your library.
+          {deleting?.title}: {count(deleting?.notes ?? 0)} not added yet and will be deleted. Notes you’ve
+          already added won’t change.
         </p>
       </Confirm>
     </section>

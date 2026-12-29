@@ -373,7 +373,8 @@ describe("BW-16 encounters", () => {
   it("tells the same story from both entries, in any order of arrival, and drops a missing partner", async () => {
     const made = await addBook("The Sea", { status: "finished" });
     const essays: string[] = [];
-    for (let at = 0; at < 10; at++) essays.push(await unlock([made.id]));
+    // Gifts are drawn at random. With this many residents, some always meet.
+    for (let at = 0; at < 20; at++) essays.push(await unlock([made.id]));
     await settleAll();
     const ids = (await journal()).specimens.map((item) => item.id);
     const pages = new Map<string, SpecimenPage>();
@@ -445,6 +446,30 @@ describe("BW-16 encounters", () => {
     expect(page.encounters.length).toBeLessThanOrEqual(4);
     // An unreadable design leaves the entry usable.
     expect(page).toMatchObject({ name: "Giver", recipe: null });
+  });
+});
+
+describe("BW-32 words written since a discovery", () => {
+  it("shows an older entry with new words and leaves what is saved alone", async () => {
+    await addBook("The Sea", { status: "reading" });
+    await settleAll();
+    const [found] = (await journal()).specimens;
+    const row = () => app.db.select().from(specimen).where(eq(specimen.id, found!.id)).get()!;
+    const old = "It rattles before rain and is usually wrong.";
+    const saved = JSON.stringify({ ...JSON.parse(row().recipe), quirk: old });
+    app.db.update(specimen).set({ recipe: saved }).where(eq(specimen.id, found!.id)).run();
+    const before = row();
+    const read = (): Promise<SpecimenPage> => ok("GET", `/journal/${found!.id}`);
+    const page = await read();
+    expect(page.recipe!.quirk).not.toBe(old);
+    expect(page.recipe).toEqual({ ...found!.recipe, quirk: page.recipe!.quirk });
+    await ok("PUT", `/journal/${found!.id}`, {
+      baseRevision: page.revision,
+      nickname: "Pip",
+      observation: "",
+    });
+    expect((await read()).recipe).toEqual(page.recipe);
+    expect(row()).toMatchObject({ recipe: before.recipe, signature: before.signature, name: before.name });
   });
 });
 

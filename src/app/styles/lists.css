@@ -352,7 +352,10 @@
     min-block-size: 1.5rem;
     font-weight: 600;
     white-space: nowrap;
+    /* As large as the icons in the same card that can be pressed, although the word is smaller. */
     & > .icon {
+      inline-size: calc(1.25 * var(--text-body));
+      block-size: calc(1.25 * var(--text-body));
       color: var(--accent);
     }
   }

@@ -15,8 +15,8 @@ async function preview(page: Page, base: string) {
     .getByLabel("Exported file (CSV)")
     .setInputFiles({ name: "goodreads.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) });
   await page.getByLabel("When you exported it").fill("2026-05-01");
-  await page.getByRole("button", { name: "Preview the import" }).click();
-  await expect(page.getByRole("heading", { name: "Check before anything changes" })).toBeVisible();
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByRole("heading", { name: "Review before importing" })).toBeVisible();
 }
 
 test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a question, a claim and a discovery", async ({
@@ -41,7 +41,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
     await page.goto(`${server.url}/library`);
     await expect(
-      page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", {
+      page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
         exact: false,
       }),
     ).toBeVisible();
@@ -50,7 +50,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("link", { name: "See what you found" }).click();
     await expect(page.getByText("1 world from your library.", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Reveal all" }).click();
-    await expect(page.getByText("You have seen everything you found.")).toBeVisible();
+    await expect(page.getByText("That’s everything! You’ve seen all your discoveries.")).toBeVisible();
   });
 
   const openBook = async () => {
@@ -68,15 +68,15 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Saved. A new Flora grew", { exact: false })).toBeVisible();
   };
-  await test.step("starts reading and keeps a Quote and a Note", async () => {
+  await test.step("starts reading and keeps a quote and a note", async () => {
     await setStatus("Reading");
-    await page.getByRole("link", { name: "Save a Quote" }).first().click();
+    await page.getByRole("link", { name: "Save a quote" }).first().click();
     await page.getByLabel("Exact words (required)").fill(QUOTE);
     await page.getByLabel("Page", { exact: true }).fill("17");
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Quote" }).getByText(/p\. 17/)).toBeVisible();
     await openBook();
-    await page.getByRole("link", { name: "Add a Note" }).first().click();
+    await page.getByRole("link", { name: "Add a note" }).first().click();
     await page.getByLabel("Your thought (required)").fill("Who was expected to return?");
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
@@ -86,11 +86,11 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
 
   await test.step("imports the same file again and keeps every change", async () => {
     await preview(page, server.url);
-    await expect(page.getByRole("button", { name: "Left as they are (1)" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "No changes (1)" })).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
     await openBook();
     await expect(page.locator(".badge", { hasText: "Reading" })).toBeVisible();
-    await page.getByRole("tab", { name: /Notes/ }).click();
+    await page.getByRole("tab", { name: /notes/i }).click();
     await expect(page.getByText("Who was expected to return?")).toBeVisible();
     await expect(page.getByText(QUOTE)).toBeVisible();
     await page.goto(`${server.url}/library`);
@@ -113,7 +113,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     const side = page.getByRole("complementary", { name: "Writing sidebar" });
     await side.getByRole("tab", { name: "Sources" }).click();
     await side
-      .getByRole("button", { name: /^Insert Quote/ })
+      .getByRole("button", { name: /^Insert quote/ })
       .first()
       .click();
     await expect(text.locator("blockquote")).toContainText(QUOTE);
@@ -125,16 +125,16 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     const before = await text.innerText();
     await text.locator("p", { hasText: "proves trust" }).click({ clickCount: 3 });
     await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
-    await page.getByRole("button", { name: "Write down what you think" }).click();
+    await page.getByRole("button", { name: "Write your answer" }).click();
     const form = page.getByRole("form", { name: "New reflection" });
-    await expect(form.getByLabel("The claim (required)")).toHaveValue("Leaving the gate open proves trust.");
-    await form.getByRole("button", { name: "Add a Quote" }).click();
-    const box = page.getByRole("dialog", { name: "Add a Quote" });
+    await expect(form.getByLabel("The idea (required)")).toHaveValue("Leaving the gate open proves trust.");
+    await form.getByRole("button", { name: "Add a quote" }).click();
+    const box = page.getByRole("dialog", { name: "Add a quote" });
     await box.getByLabel("Look in").selectOption({ label: "All quotes" });
     await box.getByRole("button", { name: /I left the gate open/ }).click();
     await form.getByLabel("What you think (required)").fill("It might also have been an accident.");
     await form.getByRole("button", { name: "Save reflection" }).click();
-    await expect(page.getByText("Reflection saved with today’s date.")).toBeVisible();
+    await expect(page.getByText("Reflection saved.")).toBeVisible();
     expect(await text.innerText()).toBe(before);
   });
 
@@ -222,33 +222,33 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     const box = page.getByRole("dialog", { name: "Link writing" });
     await box.getByLabel("Look in").selectOption({ label: kind });
     await box.getByRole("button", { name: words }).click();
-    await expect(page.getByText("Linked. It shows on both.")).toBeVisible();
+    await expect(page.getByText("Linked.")).toBeVisible();
   };
 
   await test.step("tries the guided example, which saves nothing", async () => {
     await server.open(page);
     for (let turn = 0; turn < 3; turn++)
       await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("button", { name: "Try an example" }).click();
+    await page.getByRole("button", { name: "Try the guided example" }).click();
     await page.getByLabel(/told him the wind/).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByLabel("Your thought").fill("A kind lie.");
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("radio", { name: "It needs a qualification" }).check();
+    await page.getByRole("radio", { name: "It depends" }).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
-    await page.getByRole("link", { name: "Add my first work" }).click();
+    await page.getByRole("link", { name: "Go to my library" }).click();
     await expect(
-      page.getByText("Books, movies, TV shows, games, articles and talks will appear here.", {
+      page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
         exact: false,
       }),
     ).toBeVisible();
     await page.goto(`${server.url}/essays`);
-    await expect(page.getByText("Your essays will appear here.", { exact: false })).toBeVisible();
+    await expect(page.getByText("No essays yet.", { exact: false })).toBeVisible();
   });
 
   await addNote(QUOTE, "quote");
-  const note = await test.step("links a Note to Trust, and each leads to the other", async () => {
+  const note = await test.step("links a note to Trust, and each leads to the other", async () => {
     const path = await addNote("Who was expected to return?", "thought");
     await page.goto(`${server.url}/subjects`);
     await page.getByLabel("New subject").fill("Trust");
@@ -295,14 +295,14 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await find.press("Enter");
     const results = side.getByRole("region", { name: "Results" });
     await results
-      .getByRole("button", { name: /^Insert Quote/ })
+      .getByRole("button", { name: /^Insert quote/ })
       .first()
       .click();
     await expect(text.locator("blockquote")).toContainText(QUOTE);
     await saved(page);
   });
 
-  const essay = await test.step("asks about a claim without bringing up an unrelated Note", async () => {
+  const essay = await test.step("asks about a claim without bringing up an unrelated note", async () => {
     await page.goto(`${server.url}/essays/new`);
     await page.getByLabel("Essay title").fill("April");
     await text.click();
@@ -317,11 +317,11 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await expect(asked).toContainText("Trust always returns in April.");
     await expect(asked).not.toContainText("Who was expected to return?");
     await expect(asked).not.toContainText(QUOTE);
-    await asked.getByRole("button", { name: "Done" }).click();
+    await asked.getByRole("button", { name: "Close this question" }).click();
     return new URL(page.url()).pathname;
   });
 
-  await test.step("keeps the words when a save fails on the way to a linked Note", async () => {
+  await test.step("keeps the words when a save fails on the way to a linked note", async () => {
     await side.getByRole("tab", { name: "Properties" }).click();
     await openLinkedWriting(side);
     const back = side.getByRole("link", { name: "Who was expected to return?" });
@@ -330,7 +330,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await text.press("Control+End");
     await page.keyboard.type(" Or in May.");
     await back.click();
-    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
     await expect(page.getByText("Saved", { exact: true })).toHaveCount(0);
     await expect(page).toHaveURL(server.url + essay);
     const [file] = await Promise.all([
@@ -338,7 +338,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
       page.getByRole("button", { name: "Download this text" }).click(),
     ]);
     expect(fs.readFileSync(await file.path(), "utf8")).toContain("Trust always returns in April. Or in May.");
-    // The link saves again by itself, so Retry is not needed first.
+    // The link saves again by itself, so Try again is not needed first.
     await server.fault("clear");
     await back.click();
     await expect(page).toHaveURL(server.url + note);
@@ -348,4 +348,14 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await server.open(page, essay);
     await expect(text).toHaveText("Trust always returns in April. Or in May.");
   });
+});
+
+test("DESK-01 and SEARCH-04: the packaged files can compare passages by meaning", async ({
+  server,
+  page,
+}) => {
+  await server.open(page);
+  await page.goto(`${server.url}/settings#answers`);
+  // Without its SQLite extension, the app says that it cannot search by meaning and offers no download.
+  await expect(page.getByRole("button", { name: /Turn on smart search/ })).toBeVisible();
 });

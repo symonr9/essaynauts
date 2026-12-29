@@ -34,7 +34,7 @@ export function listEarlier(app: App): { name: string; madeAt: string }[] {
 /** Save the request body to a file as it arrives, so a large backup never sits in memory. */
 async function receive(request: Request, target: string): Promise<void> {
   const promised = request.headers.get("content-length");
-  const tooLarge = () => new AppError("too_large", 413, "This file is larger than Essaynauts can restore.");
+  const tooLarge = () => new AppError("too_large", 413, "This file is too large to restore.");
   if (Number(promised ?? 0) > MAX_BACKUP_BYTES) throw tooLarge();
   // Room for the file and for the library built from it.
   await needSpace(path.dirname(target), Number(promised ?? 0) * 2);
@@ -50,7 +50,11 @@ async function receive(request: Request, target: string): Promise<void> {
     await file.close();
   }
   if (promised !== null && Number(promised) !== size) {
-    throw new AppError("incomplete", 400, "The file did not arrive in full. Nothing was changed. Retry.");
+    throw new AppError(
+      "incomplete",
+      400,
+      "The file didn’t load completely. Your library hasn’t changed. Try again.",
+    );
   }
 }
 
@@ -100,7 +104,11 @@ export function cancelRestore(app: App) {
 export async function applyRestore(app: App, id: string) {
   const { root, recovery } = app.profile;
   if (!RESTORE_ID.test(id) || !fs.existsSync(path.join(restoreFolder(root), id, "library.sqlite"))) {
-    throw new AppError("not_found", 404, "This check is no longer available. Choose the backup again.");
+    throw new AppError(
+      "not_found",
+      404,
+      "This backup isn’t ready to restore anymore. Your library hasn’t changed. Choose the backup again.",
+    );
   }
   let missing = 0;
   let kept = "";

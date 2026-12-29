@@ -43,17 +43,17 @@ test("TRASH-03: each move asks first, names the essay and cancel changes nothing
   await expect(page.locator("main .essay-card h2")).toHaveText(["First", "Second", "Third"]);
 
   const steps = [
-    { tab: "Essays", item: "Archive", title: 'Archive "Second"?', from: "active", to: "archive" },
-    { tab: "Archive", item: "Unarchive", title: 'Unarchive "Second"?', from: "archive", to: "active" },
-    { tab: "Essays", item: "Delete", title: 'Delete "Second"?', from: "active", to: "trash" },
-    { tab: "Trash", item: "Restore", title: 'Restore "Second"?', from: "trash", to: "active" },
+    { tab: "Essays", item: "Archive", title: "Archive “Second”?", from: "active", to: "archive" },
+    { tab: "Archive", item: "Unarchive", title: "Unarchive “Second”?", from: "archive", to: "active" },
+    { tab: "Essays", item: "Delete", title: "Delete “Second”?", from: "active", to: "trash" },
+    { tab: "Trash", item: "Restore", title: "Restore “Second”?", from: "trash", to: "active" },
   ] as const;
   for (const step of steps) {
     await page.getByRole("tab", { name: step.tab }).click();
     await choose(page, "Second", step.item);
     const dialog = page.getByRole("dialog", { name: step.title });
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Keep it here" }).click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toHaveCount(0);
     await expect(menuButton(page, "Second")).toBeFocused();
     expect(await stored(page, step.from)).toContain("Second");
@@ -95,7 +95,7 @@ test("TRASH-03 and UI-03: the essay menu works by keyboard and an untitled essay
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: 'Delete "Untitled essay"?' });
+  const dialog = page.getByRole("dialog", { name: "Delete “Untitled essay”?" });
   await expect(dialog).toContainText("Fauna");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -138,8 +138,8 @@ test("TRASH-04: a stopped Empty Trash updates the list, counts on retry and name
   // The draft lives in this tab, so every move from here stays inside the app.
   await page.goto(`${server.url}/essays/${ids[0]}`);
   await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
-  await page.getByRole("button", { name: "Write down what you think" }).click();
-  await page.getByLabel("The claim (required)").fill("An unsaved claim.");
+  await page.getByRole("button", { name: "Write your answer" }).click();
+  await page.getByLabel("The idea (required)").fill("An unsaved claim.");
   for (const id of ids) await call(page, "POST", `/essays/${id}/move/trash`);
   await page.getByRole("link", { name: "All essays" }).click();
   await page.getByRole("tab", { name: "Trash" }).click();
@@ -152,7 +152,7 @@ test("TRASH-04: a stopped Empty Trash updates the list, counts on retry and name
   await page.getByRole("button", { name: "Empty Trash" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Delete 101 essays forever?");
-  await expect(dialog).toContainText("A reflection you began on one of these was not saved.");
+  await expect(dialog).toContainText("You have an unsaved reflection on one of these.");
   await dialog.getByRole("button", { name: "Delete forever" }).click();
   await expect(dialog).toContainText("100 essays were deleted before it stopped.");
   await expect(dialog).toContainText("Delete 1 essay forever?");
@@ -202,14 +202,14 @@ test("W-01 and LIB-07: essays keep search in view and the same order in grid and
   await expect(titles).toHaveText(["Cove"]);
   await page.getByLabel("Search titles").fill("nothing");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No essay here matches.", { exact: false })).toBeVisible();
+  await expect(page.getByText("No essays found.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(titles).toHaveText(["Ash", "Bell", "Cove"]);
 
   await page.getByRole("tab", { name: "Trash" }).click();
   await expect(page.getByText("Trash is empty.")).toBeVisible();
   await page.getByRole("tab", { name: "Archive" }).click();
-  await expect(page.getByText("Archived essays keep their status and links.")).toBeVisible();
+  await expect(page.getByText("Essays you archive will show up here.")).toBeVisible();
 });
 
 test("BW-25: an essay's card shows its book, that world and its creature, with the menu in its corner", async ({

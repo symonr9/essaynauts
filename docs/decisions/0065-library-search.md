@@ -2,6 +2,10 @@
 
 **Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for semantic search in Phase 2 on 2026-12-21 and chose a model that the app downloads when asked. Settles the local parts of [0014](0014-retrieval.md), [0020](0020-ranking.md), [0021](0021-indexing.md) and [0024](0024-evaluation.md).
 
+**Revised on 2026-12-29.** The search page shows one collection with the best match first, as a grid or a list, and each card names its type. The maintainer preferred that to groups. A filter shows one type alone, and Thoughts, Anecdotes and Links are now separate choices in it. The writing sidebar keeps its groups.
+
+**Revised on 2026-12-28.** SQLite compares the numbers through an extension. See [0077](0077-sqlite-vec.md). Settings shows three modes in tabs: Words, Meaning, and Meaning and answers. The active one follows from what is set up, so no stored choice can disagree with it. Opening a tab changes nothing. [0078](0078-simple-settings.md) replaced the tabs on 2026-12-29.
+
 ## Context
 
 A reader remembers that the bishop chose mercy and not the word "candlesticks". Notes could be searched by their words, one list at a time. PostgreSQL and pgvector, the first plan, do not exist in a desktop app.
@@ -14,7 +18,7 @@ A reader remembers that the bishop chose mercy and not the word "candlesticks". 
 4. **Each passage is read on its own.** Long writing is cut at sentences. Thoughts on a Quote are a passage that leads back to the Quote, so an idea in the reader's words finds the author's.
 5. **Five signals order the results.** Meaning 45, wording 25, highlighting 15, tags 10 and the essay's books 5. **Exact words** and **Themes** weigh them differently. A signal that is not available is left out for every result. A highlight counts as far as its passage matches, so highlighting alone never lifts it. In a question, words such as "say", "think" and "notes" are not searched for. **Why this match?** names the signals in words.
 6. **Every result is read again from the library before it is shown.** A passage that was edited, moved to Trash or deleted cannot appear. Going back to a search looks again, and a kept summary goes when one of its passages has changed.
-7. **Results are grouped by whose words they are.** Books, the reader's own thoughts and essays stand apart. This follows from the kind of record and is never guessed. The group with the best match comes first. A word of the search that no passage or source contains is named, because the results then rest on the other words. One plain list was the alternative. It keeps the exact order across groups, but leaves the reader to tell an author's words from their own.
+7. **The writing sidebar groups results by whose words they are.** The search page did too until 2026-12-29. Books, the reader's own thoughts and essays stand apart. This follows from the kind of record and is never guessed. The group with the best match comes first. A word of the search that no passage or source contains is named, because the results then rest on the other words. One plain list was the alternative. It keeps the exact order across groups, but leaves the reader to tell an author's words from their own.
 
 ## Evidence
 
@@ -26,7 +30,7 @@ Reading each passage together with its book's title was tried and left out. A ri
 
 ## Trade-offs
 
-A larger model would find more and take longer to download and run. A vector extension would be faster on a very large library and adds native code to the package. Comparing every number in turn is enough for the sizes [measured so far](../scalability.md#measured-library-search).
+A larger model would find more and take longer to download and run. A vector extension adds native code to the package. [0077](0077-sqlite-vec.md) accepts that.
 
 ## Threats and checks
 
@@ -35,7 +39,7 @@ A larger model would find more and take longer to download and run. A vector ext
 | Tampering. The downloaded file is not the one that was tested. | A fixed revision, a size limit and a SHA-256 for each file. Only huggingface.co and its file servers are asked. A file that differs is deleted. | NET-SEARCH in `search.test.ts` |
 | Disclosure. Deleted words stay in the index. | Rows are overwritten when they go, and the log is emptied | SEARCH-01 in `search.test.ts` |
 | Disclosure. A search or passage reaches a log. | Neither is logged. The worker's output is dropped. | The code passes no text to the log. ASK-01 in `search.spec.ts` reads the log after a question. |
-| Denial of service. Reading a long library slows typing. | Meaning is read in a separate thread. Words are indexed on the main one in turns of about 15 ms, three seconds after the last save and at least every 20 seconds. A catch-up ends even while saves go on. | [Measured once](../scalability.md#measured-library-search). SEARCH-01 and SCALE-04 in `search.test.ts`. |
+| Denial of service. Reading a long library slows typing. | Meaning is read in a separate thread. Words are indexed on the main one in turns of about 15 ms, three seconds after the last save, at least every 20 seconds and before each search or look for sources. A catch-up ends even while saves go on. | [Measured once](../scalability.md#measured-library-search). SEARCH-01 and SCALE-04 in `search.test.ts`. |
 | Spoofing. Another page on the computer searches the library. | The [local session](0049-local-session.md) covers every address | LOCAL-01 in `request-boundary.test.ts` |
 
 ## Limits

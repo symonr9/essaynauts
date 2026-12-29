@@ -3,7 +3,9 @@ import Database from "better-sqlite3";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { report } from "@/server/platform/diagnostics";
 import { fold } from "../shared/ranking";
+import { parts } from "./parts";
 import type { RecordKind } from "./records";
 
 /** Raise this when passages are cut or stored another way. The index is then made again from the library. */
@@ -19,6 +21,8 @@ const TABLES = `
 
 export const hashOf = (text: string) => createHash("sha256").update(text).digest("base64url").slice(0, 22);
 
+const bytesOf = (vector: Int8Array) => Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength);
+
 export interface UnitRow {
   id: number;
   kind: RecordKind;
@@ -27,10 +31,9 @@ export interface UnitRow {
   hash: string;
 }
 
-/** Every passage with its numbers, kept in memory while searches come. */
+/** Every passage, kept in memory while searches come. */
 export interface Table {
   units: UnitRow[];
-  vectors: (Int8Array | null)[];
 }
 
 /**
@@ -41,10 +44,27 @@ export interface Table {
 export class Store {
   private readonly db: Database.Database;
   private table: Table | null = null;
+  /** Whether SQLite can compare numbers here. Without that, search has only words. */
+  readonly comparesNumbers: boolean;
 
   constructor(folder: string) {
     const file = path.join(folder, "index.sqlite");
     this.db = Store.open(file) ?? Store.replace(file);
+    this.comparesNumbers = this.loadVectors();
+  }
+
+  /** Teach this index, and never the library, to compare numbers with sqlite-vec. */
+  private loadVectors(): boolean {
+    const { vectors } = parts();
+    try {
+      if (!vectors) return false;
+      this.db.loadExtension(vectors);
+      return true;
+    } catch {
+      // The error can name a folder of the reader, so only its kind is recorded.
+      report({ event: "search_failed", code: "vectors" });
+      return false;
+    }
   }
 
   private static open(file: string): Database.Database | null {
@@ -79,7 +99,7 @@ export class Store {
   private static replace(file: string): Database.Database {
     for (const end of ["", "-wal", "-shm"]) fs.rmSync(`${file}${end}`, { force: true, maxRetries: 5 });
     const db = Store.open(file);
-    if (!db) throw new Error("The search index could not be made.");
+    if (!db) throw new Error("Couldn’t set up search.");
     return db;
   }
 
@@ -159,9 +179,35 @@ export class Store {
   setVectors(vectors: { id: number; hash: string; vector: Int8Array }[]): void {
     const set = this.db.prepare("UPDATE unit SET vector = ? WHERE id = ? AND hash = ?");
     this.db.transaction(() => {
-      for (const { id, hash, vector } of vectors) set.run(Buffer.from(vector.buffer), id, hash);
+      for (const { id, hash, vector } of vectors) set.run(bytesOf(vector), id, hash);
     })();
-    this.table = null;
+  }
+
+  /**
+   * How alike a text is to every passage that was read for meaning, from 1 down to -1, by the id of the passage. SQLite
+   * compares the numbers where they are stored. Numbers of another length belong to no current model and are left out.
+   */
+  likenesses(vector: Int8Array): Map<number, number> {
+    const bytes = bytesOf(vector);
+    const rows = this.db
+      .prepare(
+        "SELECT id, 1 - vec_distance_cosine(vec_int8(vector), vec_int8(?)) FROM unit WHERE length(vector) = ?",
+      )
+      .raw()
+      .all(bytes, bytes.length) as [id: number, alike: number | null][];
+    // Nothing has a direction in common with a row of zeros.
+    return new Map(rows.map(([id, alike]) => [id, alike ?? 0]));
+  }
+
+  /** The numbers of the first passages of one record. */
+  vectorsOf(kind: RecordKind, record: string, most: number): Int8Array[] {
+    const rows = this.db
+      .prepare(
+        "SELECT vector FROM unit WHERE kind = ? AND record = ? AND vector IS NOT NULL ORDER BY id LIMIT ?",
+      )
+      .pluck()
+      .all(kind, record, most) as Buffer[];
+    return rows.map((row) => new Int8Array(row));
   }
 
   /** Read these records again at the next catch-up. */
@@ -174,23 +220,12 @@ export class Store {
 
   dropVectors(): void {
     this.db.exec("UPDATE unit SET vector = NULL");
-    this.table = null;
   }
 
   all(): Table {
     if (this.table) return this.table;
-    const rows = this.db
-      .prepare("SELECT id, kind, record, place, hash, vector FROM unit")
-      .all() as (UnitRow & {
-      vector: Buffer | null;
-    })[];
-    this.table = {
-      units: rows.map(({ id, kind, record, place, hash }) => ({ id, kind, record, place, hash })),
-      vectors: rows.map(({ vector }) =>
-        vector ? new Int8Array(vector.buffer, vector.byteOffset, vector.length) : null,
-      ),
-    };
-    return this.table;
+    const units = this.db.prepare("SELECT id, kind, record, place, hash FROM unit").all() as UnitRow[];
+    return (this.table = { units });
   }
 
   /** Which passages have a word, in any of its forms, in their own text or in what surrounds them. */

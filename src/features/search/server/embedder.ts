@@ -7,6 +7,7 @@ import { needSpace } from "@/features/backup/server/file";
 import { AppError, storageError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import type { SearchStatus } from "../shared/search";
+import { parts } from "./parts";
 
 /** One fixed revision of one model. Changing either means reading every passage again, so raise the store's version. */
 const REVISION = "ea104dacec62c0de699686887e3f920caeb4f3e3";
@@ -39,21 +40,8 @@ const ANSWER_MS = 30_000;
 const IDLE_MS = 3 * 60_000;
 
 const offline = () =>
-  new AppError("model_offline", 503, "The download needs a connection. Check it, then try again.");
-const damaged = () =>
-  new AppError("model_damaged", 502, "The download did not arrive whole, so it was removed. Try again.");
-
-/** The runtime and the worker, copied beside the server by the build. A checkout uses its own packages. */
-function parts(): { worker: string; runtime: string } {
-  const folder = path.resolve(/* turbopackIgnore: true */ process.env.ESSAYNAUTS_SEARCH ?? "search");
-  const worker = path.join(folder, "worker.mjs");
-  if (fs.existsSync(worker)) return { worker, runtime: path.join(folder, "ort.node.min.mjs") };
-  const here = path.resolve(/* turbopackIgnore: true */ ".");
-  return {
-    worker: path.join(here, "packaging/search/worker.mjs"),
-    runtime: path.join(here, "node_modules/onnxruntime-web/dist/ort.node.min.mjs"),
-  };
-}
+  new AppError("model_offline", 503, "Couldn’t download. Check your internet connection, then try again.");
+const damaged = () => new AppError("model_damaged", 502, "The download didn’t finish. Try again.");
 
 interface Job {
   text: string;
@@ -286,7 +274,7 @@ function answerOf<T>(worker: Worker, limit: number, ask?: () => void): Promise<T
       work();
     };
     const heard = (message: T) => done(() => resolve(message));
-    const failed = () => done(() => reject(new Error("The search model stopped.")));
+    const failed = () => done(() => reject(new Error("Smart search stopped working. Try again.")));
     const timer = setTimeout(failed, limit);
     worker.on("message", heard);
     worker.on("error", failed);

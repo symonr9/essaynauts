@@ -57,7 +57,7 @@ export function WordsCard(props: WordsCardProps) {
         <Link
           className="card-link words-kind small"
           href={href}
-          aria-label={`Open ${label}: ${words.slice(0, 60)}`}
+          aria-label={`Open ${label.toLowerCase()}: ${words.slice(0, 60)}`}
         >
           <Icon name={icon} />
           {label}

@@ -120,7 +120,7 @@ export function walk(
 }
 
 let segmenter: Intl.Segmenter | undefined;
-const wordsIn = (text: string) => {
+export const wordsIn = (text: string) => {
   segmenter ??= new Intl.Segmenter(undefined, { granularity: "word" });
   let count = 0;
   for (const part of segmenter.segment(text)) if (part.isWordLike) count++;

@@ -19,6 +19,7 @@ import {
   type SpecimenRecipe,
   specimenRecipe,
 } from "../shared/specimens";
+import { reworded } from "../shared/specimen-words";
 import type { Settled } from "../shared/worlds";
 import { detailsOf } from "./details";
 
@@ -46,7 +47,11 @@ function read<Schema extends z.ZodType>(schema: Schema, stored: string | null): 
   }
 }
 export const readPlanet = (stored: string | null): PlanetRecipe | null => read(planetRecipe, stored);
-export const readSpecimen = (stored: string | null): SpecimenRecipe | null => read(specimenRecipe, stored);
+/** A saved discovery with today's words. What is saved stays as it was found. */
+export const readSpecimen = (row: { recipe: string; signature: string }): SpecimenRecipe | null => {
+  const recipe = read(specimenRecipe, row.recipe);
+  return recipe && reworded(recipe, row.signature);
+};
 export const readMotif = (stored: string | null): MotifKey | null =>
   MOTIF_KEYS.find((key) => key === stored) ?? null;
 
@@ -132,11 +137,11 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
   const neighbors =
     found.kind === "flora" && found.bookId
       ? tx
-          .select({ recipe: specimen.recipe })
+          .select({ recipe: specimen.recipe, signature: specimen.signature })
           .from(specimen)
           .where(and(eq(specimen.bookId, found.bookId), eq(specimen.kind, "flora")))
           .all()
-          .map(({ recipe }) => readSpecimen(recipe))
+          .map(readSpecimen)
       : [];
   const tuning = getSettings(app).worlds;
   const roots = rootsOf(app, tx, found, world?.recipe);
@@ -217,13 +222,13 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
 
 function recentOf(app: App, tx: Db): Recent {
   const recipes = tx
-    .select({ recipe: specimen.recipe })
+    .select({ recipe: specimen.recipe, signature: specimen.signature })
     .from(specimen)
     .where(eq(specimen.ownerId, app.ownerId))
     .orderBy(desc(specimen.foundAt), desc(specimen.id))
     .limit(RECENT)
     .all()
-    .flatMap(({ recipe }) => readSpecimen(recipe) ?? []);
+    .flatMap((row) => readSpecimen(row) ?? []);
   return {
     quirks: recipes.map(({ quirk }) => quirk),
     bodies: recipes

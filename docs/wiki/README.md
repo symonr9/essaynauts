@@ -24,7 +24,7 @@ No. The words come from a WordNet file on your device, and a lookup is never rec
 
 ## How does the app sum up what my library says?
 
-It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page groups what it found by whose words they are, with no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. The writing sidebar uses the same search and groups, without **Summarize**. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01 and ASK-03 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the groups.
+It finds first and writes second. [Library search](../decisions/0065-library-search.md) compares your words and their meaning with every passage you saved, on your computer. The page shows what it found in one collection, best match first, with the type on each card and no writing model. If you set up Claude, Ollama Cloud or Ollama, **Summarize** sends your search with at most ten of those passages. It can take several parts of one essay and puts a book you name first. The reply must name the passages behind each point, and a quotation that is not in them makes the app refuse the whole reply. The page shows each step as the server reports it, and none of the model's words before that check. The writing sidebar uses the same search in groups by whose words they are, without **Summarize**. [Decision 0066](../decisions/0066-grounded-answers.md) lists what is sent and what is not checked. ASK-01, ASK-03 and ASK-04 in `tests/unit/answers.test.ts` check it, and SEARCH-03 checks the collection, its filter and the groups.
 
 ## How does a window keep words when Escape is pressed twice?
 
@@ -37,6 +37,10 @@ The router shows it as a second page beside the first. The folder `src/app/@wind
 ## Why is averaging better than the model's own advice here?
 
 The authors of bge-small suggest reading only its first output, with a prefix for queries. On our [22 paraphrased queries](../decisions/0065-library-search.md#evidence), averaging all outputs without a prefix found a right answer in the first five for 64% and the suggested way for 61%. Without the prefix, the first output alone reached 54%. The set is small and synthetic. Compare again before changing the model.
+
+## What do vector search, sqlite-vec and RAG each do here?
+
+A model turns every passage into 384 numbers, so that passages about the same idea get similar numbers. **Vector search** finds the passages whose numbers are closest to those of a search. [sqlite-vec](../decisions/0077-sqlite-vec.md) is the part of the index that compares them, and it checks every passage. Search then adds four other signals, such as shared words. **RAG** begins after that. **Summarize** hands the best passages to a writing model and [checks its reply against them](../decisions/0066-grounded-answers.md). [Sources as you write](../decisions/0054-writing-sidebar.md) is vector search alone. It looks for passages close to a paragraph, and no model writes anything. SEARCH-04 and SIDE-09 in `tests/unit/search.test.ts` check the comparison and what may appear.
 
 ## Book Worlds and prompts
 
@@ -98,7 +102,7 @@ Yes. Paste up to 500,000 characters in Import notes. When most parts begin with 
 
 ### Can I hide covers on Quotes and Notes?
 
-Yes. In Settings, **Appearance** has one choice for Quotes and one for other Notes. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
+Yes. Settings has one choice for Quotes under **General** and one for other Notes under **Advanced**. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
 
 ### Can I change how a cover is cropped?
 

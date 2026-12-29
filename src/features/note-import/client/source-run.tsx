@@ -7,11 +7,11 @@ import type { SavedSource } from "../shared/sources";
 import { about, lineCount, nameOf } from "./edit-sources";
 
 const PROBLEMS = {
-  unusable: "The model could not sort this one. Try it again, or split it without the model.",
-  long: "This is too long for your model. Split it without the model, or choose another model in Settings.",
-  many: "This makes too many Notes for one review. Drop it here and paste it in parts.",
+  unusable: "AI couldn’t sort this one. Try again, or split it without AI.",
+  long: "This is too long for your AI model. Split it without AI, or choose another model in Settings.",
+  many: "This has too many notes for one review. Remove it, then paste it in smaller parts.",
 };
-const notesOf = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+const notesOf = (total: number) => `${total} ${total === 1 ? "note" : "notes"}`;
 
 interface RunProps {
   sources: SavedSource[];
@@ -62,12 +62,12 @@ export function SourceRun(props: RunProps) {
         </label>
         <p className="small quiet">
           {isRunning
-            ? "You can review the sorted ones meanwhile. If you leave this page it stops, and you can go on later."
+            ? "You can review the sorted ones while you wait. Leaving this page pauses sorting."
             : isDone
-              ? "Every source is added."
+              ? "All sources added."
               : waiting + failed
-                ? "What is sorted is saved. Go on whenever you like."
-                : "Review each source, then add its Notes."}
+                ? "Your progress is saved. Continue whenever you like."
+                : "Review each source, then add its notes."}
         </p>
       </div>
       <div className="row import-run">
@@ -94,7 +94,7 @@ export function SourceRun(props: RunProps) {
         )}
         {!isRunning && hasModel && failed > 0 && (
           <Button onClick={() => onSort(true)}>
-            Split {failed === 1 ? "the one" : `the ${failed}`} that failed without the model
+            Split {failed === 1 ? "the one" : `the ${failed}`} that failed without AI
           </Button>
         )}
         <Button kind="quiet" onClick={onLeave}>
@@ -140,14 +140,21 @@ export function SourceRun(props: RunProps) {
                         : `${notesOf(notes)} added`}
                 </span>
                 {state === "sorted" && (
-                  <Button aria-label={`Review ${name}`} busy={opening !== null} onClick={() => onOpen(id)}>
-                    Review
-                  </Button>
+                  <Button
+                    icon="next"
+                    iconOnly={`Review ${name}`}
+                    data-tip="Review"
+                    busy={opening !== null}
+                    onClick={() => onOpen(id)}
+                  />
                 )}
                 {state !== "added" && !isRunning && (
-                  <Button kind="quiet" aria-label={`Drop ${name}`} onClick={() => setDropping(source)}>
-                    Drop
-                  </Button>
+                  <Button
+                    icon="close"
+                    iconOnly={`Remove ${name}`}
+                    data-tip="Remove"
+                    onClick={() => setDropping(source)}
+                  />
                 )}
               </span>
             </li>
@@ -155,13 +162,13 @@ export function SourceRun(props: RunProps) {
         })}
       </ol>
       <Confirm
-        title={`Drop ${dropping ? nameOf(dropping) : ""}?`}
+        title={`Remove ${dropping ? nameOf(dropping) : ""}?`}
         open={dropping !== null}
-        action="Drop"
+        action="Remove"
         onClose={() => setDropping(null)}
         onConfirm={() => onDrop(dropping!.id)}
       >
-        <p>Its notes leave this import. Nothing in your library changes.</p>
+        <p>Its notes won’t be imported. Your library won’t change.</p>
       </Confirm>
       <Confirm
         title="End this import?"
@@ -172,7 +179,7 @@ export function SourceRun(props: RunProps) {
       >
         <p>
           {sources.length - added === 1 ? "One source is" : `${sources.length - added} sources are`} not added
-          yet. Their notes leave this import. Notes you added stay in your library.
+          yet. Their notes won’t be imported. Notes you’ve already added won’t change.
         </p>
       </Confirm>
     </div>

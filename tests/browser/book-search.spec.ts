@@ -186,7 +186,7 @@ test("Adds a book from a search result with its cover", async ({ server, page, o
   await expect(dialog.getByLabel("Title (required)")).toBeFocused();
   await expect(dialog.getByLabel("Author", { exact: true })).toHaveValue("Harold Bloom");
   // The rest follows by itself, and the form opens to show it.
-  await expect(dialog.getByLabel("What it is about")).toHaveValue(/^An envoy crosses the ice/);
+  await expect(dialog.getByLabel("What it’s about")).toHaveValue(/^An envoy crosses the ice/);
   for (const [label, value] of [
     ["Genre", "Science fiction"],
     ["Series", "Hainish"],
@@ -206,7 +206,9 @@ test("Adds a book from a search result with its cover", async ({ server, page, o
   await tags.getByLabel("Tags", { exact: true }).fill("Winter reading");
   await page.keyboard.press("Enter");
   await expect(tags.getByRole("listitem")).toHaveText([/^Science fiction/, /^Loyalty/, /^Winter reading/]);
-  await expect(dialog.getByText("Details from Open Library. Check the edition against yours.")).toBeVisible();
+  await expect(
+    dialog.getByText("Details from Open Library. Check that the edition matches yours."),
+  ).toBeVisible();
   const chosen = results.getByRole("button", { name: /^Choose Ursula K\. Le Guin's/ });
   await expect(chosen).toHaveAttribute("aria-pressed", "true");
   await expect(chosen.locator(".found-mark")).toBeVisible();
@@ -310,14 +312,14 @@ test("Fills what it can when the details do not arrive, and tries again", async 
   await search(dialog, "left hand of darkness");
   openLibrary.silent = true;
   await dialog.getByRole("button", { name: /^Choose The Left Hand of Darkness/ }).click();
-  await expect(dialog.getByText("The description and other details did not arrive.")).toBeVisible();
+  await expect(dialog.getByText("Couldn’t load the description and other details.")).toBeVisible();
   await expect(dialog.getByLabel("First published")).toHaveValue("1969");
-  await dialog.getByLabel("What it is about").fill("My own words");
+  await dialog.getByLabel("What it’s about").fill("My own words");
   openLibrary.silent = false;
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(dialog.getByLabel("Publisher")).toHaveValue("Ace");
   // What the reader wrote in the meantime stays.
-  await expect(dialog.getByLabel("What it is about")).toHaveValue("My own words");
+  await expect(dialog.getByLabel("What it’s about")).toHaveValue("My own words");
 });
 
 test("Details that arrive late never land on another book", async ({ server, page }) => {
@@ -337,7 +339,7 @@ test("Details that arrive late never land on another book", async ({ server, pag
   await dialog.getByRole("button", { name: /^Choose The Left Hand of Darkness/ }).click();
   await expect.poll(() => asked).toBe(1);
   await dialog.getByRole("button", { name: /^Choose Earthsea/ }).click();
-  const about = dialog.getByLabel("What it is about");
+  const about = dialog.getByLabel("What it’s about");
   await expect(about).toHaveValue(/^An envoy crosses/);
   release();
   await page.waitForTimeout(500);
@@ -346,16 +348,19 @@ test("Details that arrive late never land on another book", async ({ server, pag
 });
 
 test("Shows only the form when book search is off", async ({ server, page, openLibrary }) => {
-  await openReady(server, page, "/settings");
-  const box = page.getByLabel("Search for details when adding to your library");
+  await openReady(server, page, "/settings#book-search");
+  const box = page.getByLabel("Look up details online");
   await expect(box).toBeChecked();
   await box.uncheck();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.goto(`${server.url}/library`);
   const dialog = await openAdd(page);
   await expect(dialog.getByLabel("Search Open Library")).toHaveCount(0);
-  await expect(dialog.getByText("Library search is off.")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+  await expect(dialog.getByText("Online search is off.")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Settings" })).toHaveAttribute(
+    "href",
+    "/settings#book-search",
+  );
   await expect(dialog.getByLabel("Title (required)")).toBeFocused();
   expect(openLibrary.asked).toHaveLength(0);
 });
@@ -368,7 +373,7 @@ test("Says when a search is empty, finds nothing or has no connection, and still
   await openReady(server, page, "/library");
   const dialog = await openAdd(page);
   await search(dialog, "   ");
-  await expect(dialog.getByText("Type a title, an author or an ISBN.")).toBeVisible();
+  await expect(dialog.getByText("Enter a title, author or ISBN.")).toBeVisible();
   await expect(dialog.getByLabel("Search Open Library")).toHaveAttribute("aria-invalid", "true");
   expect(openLibrary.asked).toHaveLength(0);
   await search(dialog, "no such book");
@@ -379,7 +384,7 @@ test("Says when a search is empty, finds nothing or has no connection, and still
   await openLibrary.stop();
   await search(dialog, "left hand of darkness");
   await expect(
-    dialog.getByText("Library search needs a connection. You can still add the book by hand."),
+    dialog.getByText("Online search needs a connection. You can still add the book by hand."),
   ).toBeVisible();
   await dialog.getByLabel("Title (required)").fill("The Harbor Clock");
   await dialog.getByRole("button", { name: "Add book" }).click();
@@ -442,7 +447,7 @@ test("Asks before a result replaces a typed title, and leaves out a cover on req
   await title.press("End");
   await page.keyboard.type(", again");
   await expect(first).toHaveAttribute("aria-pressed", "true");
-  const about = dialog.getByLabel("What it is about");
+  const about = dialog.getByLabel("What it’s about");
   await expect(about).toHaveValue(/^An envoy crosses/);
   await title.press("Control+a");
   await page.keyboard.type("My own book");
@@ -478,14 +483,14 @@ test("Asks before a result replaces a typed title, and leaves out a cover on req
   await expect(title).toHaveValue("Earthsea & The Left Hand of Darkness");
   await expect(title).toBeFocused();
 
-  const leave = dialog.getByRole("button", { name: "Leave out the cover" });
+  const leave = dialog.getByRole("button", { name: "Don’t use the cover" });
   await leave.click();
   const use = dialog.getByRole("button", { name: "Use the cover" });
   await expect(use).toBeFocused();
   await expect(dialog.locator(".found-chosen .cover")).toHaveAttribute("data-cover", "missing");
   await use.click();
-  await expect(dialog.getByRole("button", { name: "Leave out the cover" })).toBeFocused();
-  await dialog.getByRole("button", { name: "Leave out the cover" }).click();
+  await expect(dialog.getByRole("button", { name: "Don’t use the cover" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Don’t use the cover" }).click();
   await dialog.getByRole("button", { name: "Add book" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Earthsea & The Left Hand of Darkness" }),
@@ -515,7 +520,7 @@ test("LIB-29: the cover art follows the result, the reader's own picture and wha
   await leaveCrop(page);
   await expect(art.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   // Nothing about the other cover can be chosen while it is not in use.
-  await expect(dialog.getByRole("button", { name: "Leave out the cover" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Don’t use the cover" })).toHaveCount(0);
   const choices = area.getByRole("group", { name: "Covers from Open Library" });
   if (await choices.count()) {
     // The newest choice wins.
@@ -523,7 +528,7 @@ test("LIB-29: the cover art follows the result, the reader's own picture and wha
     await expect(art.getByRole("img", { name: "The cover you chose" })).toHaveCount(0);
   } else await area.getByRole("button", { name: "Remove this picture" }).click();
   await drawn(art.locator("img"), 1);
-  await dialog.getByRole("button", { name: "Leave out the cover" }).click();
+  await dialog.getByRole("button", { name: "Don’t use the cover" }).click();
   await expect(art.locator(".cover")).toHaveAttribute("data-cover", "missing");
 });
 
@@ -581,7 +586,7 @@ test("Refuses a file or a paste without a picture, and takes a pasted cover", as
     );
   });
   await expect(area.getByRole("alert")).toHaveText(
-    "The clipboard has no picture. Copy a PNG, JPEG or WebP picture and paste again.",
+    "There’s no picture on your clipboard. Copy one and try again.",
   );
   const bytes = [...png(24, 36)];
   await area.evaluate((element, data) => {
@@ -606,13 +611,11 @@ test("Keeps the book when its chosen cover cannot be added", async ({ server, pa
   await expect(
     page.getByRole("heading", { level: 1, name: "Earthsea & The Left Hand of Darkness" }),
   ).toBeVisible();
-  await expect(
-    page.getByText("The cover could not be added. You can add one in Book details."),
-  ).toBeVisible();
+  await expect(page.getByText("Couldn’t add the cover. You can add one in Book details.")).toBeVisible();
   await expect(page.locator("header img")).toHaveCount(0);
 });
 
-test("NF-09: a book found while importing notes is added and gets every Note", async ({ server, page }) => {
+test("NF-09: a book found while importing notes is added and gets every note", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
   const source = page.getByRole("group", { name: "Book (optional)" });
   const box = page.getByLabel("Your notes");
@@ -625,7 +628,7 @@ test("NF-09: a book found while importing notes is added and gets every Note", a
     .getByRole("list", { name: "Search results" })
     .getByRole("button", { name: /^Choose Ursula K\. Le Guin's the left hand of darkness by Harold Bloom/ })
     .click();
-  await expect(dialog.getByLabel("What it is about")).toHaveValue(/^An envoy crosses the ice/);
+  await expect(dialog.getByLabel("What it’s about")).toHaveValue(/^An envoy crosses the ice/);
   await dialog.getByRole("button", { name: "Add book", exact: true }).click();
 
   // The reader stays here with the new book chosen and the text in place.
@@ -647,8 +650,8 @@ test("NF-09: a book found while importing notes is added and gets every Note", a
 
   await page.getByRole("button", { name: "Sort my notes" }).click();
   await expect(page.getByRole("region", { name: "Works" })).toContainText("In your library");
-  await page.getByRole("button", { name: "Add 2 Notes" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 Notes added");
+  await page.getByRole("button", { name: "Add 2 notes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 notes added");
   // The next part is usually from the same book.
   await page.getByRole("button", { name: "Import more" }).click();
   await expect(source.getByRole("status")).toContainText("Harold Bloom");

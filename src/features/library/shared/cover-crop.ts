@@ -30,7 +30,7 @@ export const coverCrop = z
   })
   // Sums of fractions can end a hair over the edge.
   .refine((crop) => crop.x + crop.width <= 1.0001 && crop.y + crop.height <= 1.0001, {
-    error: "That part lies outside the picture.",
+    error: "That crop goes outside the picture.",
   });
 export type CoverCrop = z.infer<typeof coverCrop>;
 /** Names the picture the crop was chosen for, so it never lands on another. */

@@ -85,8 +85,8 @@ test("CHAL-01: words selected a moment before the press still become the claim",
     getSelection()!.setBaseAndExtent(words, 0, words, words.textContent!.length);
     document.querySelector<HTMLElement>('.essay-header [aria-label="Challenge my thinking"]')!.click();
   });
-  await page.getByRole("button", { name: "Write down what you think" }).click();
-  await expect(page.getByLabel("The claim (required)")).toHaveValue("Leaving the gate open proves trust.");
+  await page.getByRole("button", { name: "Write your answer" }).click();
+  await expect(page.getByLabel("The idea (required)")).toHaveValue("Leaving the gate open proves trust.");
 });
 
 test("CHAL-01: a newer selection replaces one the editor already knew", async ({ server, page }) => {
@@ -101,6 +101,6 @@ test("CHAL-01: a newer selection replaces one the editor already knew", async ({
     getSelection()!.setBaseAndExtent(words, 8, words, 21);
     document.querySelector<HTMLElement>('.essay-header [aria-label="Challenge my thinking"]')!.click();
   });
-  await page.getByRole("button", { name: "Write down what you think" }).click();
-  await expect(page.getByLabel("The claim (required)")).toHaveValue("the gate open");
+  await page.getByRole("button", { name: "Write your answer" }).click();
+  await expect(page.getByLabel("The idea (required)")).toHaveValue("the gate open");
 });

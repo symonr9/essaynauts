@@ -30,7 +30,7 @@ export function readExport(rows: CsvRow[]): { source: ImportSource; rows: Parsed
     throw new UnknownFile(
       source === "letterboxd" && columns === "Rating"
         ? "This Letterboxd file has no ratings or dates. Choose ratings.csv or diary.csv."
-        : `This does not look like a ${SOURCES[source].name} export. Check the ${columns} column.`,
+        : `This doesn’t look like a file from ${SOURCES[source].name}. Check the ${columns} column.`,
     );
   }
 }

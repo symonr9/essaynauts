@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { apiFile, messageOf } from "@/ui/api";
 import { Button, Message, Notice } from "@/ui/controls";
-import { Fold } from "@/ui/fold";
 import { download } from "@/ui/download";
 
 /** Download everything the reader wrote or saved, with its links. */
@@ -18,7 +17,7 @@ export function ExportWriting() {
       download(await apiFile("POST", "/export/writing", {}), `essaynauts-writing-${day}.zip`);
       setResult({
         tone: "good",
-        text: "ZIP downloaded. If it has a problems.txt file, read that first: it lists anything left out.",
+        text: "Downloaded. If the ZIP has a problems.txt file, it lists anything that couldn’t be included.",
       });
     } catch (reason) {
       setResult({ tone: "bad", text: messageOf(reason) });
@@ -26,24 +25,24 @@ export function ExportWriting() {
     setBusy(false);
   };
   return (
-    <Fold panel id="export-writing" title="Your writing as files">
+    <section className="stack-tight" aria-labelledby="export-writing">
+      <h3 id="export-writing" tabIndex={-1}>
+        Download your writing
+      </h3>
       <p>
-        Get a ZIP of your Notes, essays, subjects and reflections in Markdown, with a list of how they are
-        linked. It includes private Anecdotes. It leaves out everything in Trash, but essays and reflections
-        keep the words they copied from a Quote, even if that Quote is in Trash or deleted. Essaynauts cannot
-        read this file back in. To keep a copy you can restore, download a backup.
+        Get your notes, essays, subjects and reflections as Markdown files. Anecdotes are included, and
+        anything in Trash is left out. Essays and reflections keep the words they quote, even from a deleted
+        quote. You can’t import this file again, so use a backup for that.
       </p>
       <Notice>
-        {busy
-          ? "Preparing your files. A large library takes a while."
-          : result?.tone === "good" && result.text}
+        {busy ? "Preparing your files. This can take a while." : result?.tone === "good" && result.text}
       </Notice>
       {result?.tone === "bad" && <Message tone="bad">{result.text}</Message>}
       <div>
         <Button icon="download" busy={busy} onClick={() => void run()}>
-          Download your writing
+          Download files
         </Button>
       </div>
-    </Fold>
+    </section>
   );
 }

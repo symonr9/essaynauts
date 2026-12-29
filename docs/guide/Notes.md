@@ -8,7 +8,7 @@ A Note opens in a window over the list. Close it and the list is where you left 
 
 ## Save a Quote
 
-1. Choose **New Note**, then **Quote**.
+1. Choose **New note**, then **Quote**.
 2. Type or paste the exact words.
 3. Choose the work it is from and add the place, such as a page.
 4. Write your own thoughts below it, if you have any. They stay separate from the source's words.
@@ -31,6 +31,6 @@ A reflection is a dated answer. **All reflections** shows what you thought and w
 
 ## Tidy up
 
-Choose **Select Notes** to tag or remove several at once. Notes you remove go to Trash, and you can undo that.
+Choose **Select notes** to tag or remove several at once. Notes you remove go to Trash, and you can undo that.
 
 To bring in notes you already have, see [Import notes](Import-notes.md).

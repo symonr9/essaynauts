@@ -53,7 +53,7 @@ test("UI-12 a phone has its places along the foot, and nothing hides under them"
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
-test("UI-13 the whole card opens a Note, and its menu and links stay their own", async ({ page, server }) => {
+test("UI-13 the whole card opens a note, and its menu and links stay their own", async ({ page, server }) => {
   await openReady(server, page);
   const { id } = await call<Book>(page, "POST", "/books", { title: "Harbor Lights", author: "A. Vale" });
   const text = "Fog is a kind of patience.";
@@ -77,7 +77,7 @@ test("UI-13 the whole card opens a Note, and its menu and links stay their own",
   await expect(page).toHaveURL(new RegExp(`/notes/${note!.id}$`));
 });
 
-test("LIB-34 a Quote picks its book, suggests a tag and saves from the keyboard", async ({
+test("LIB-34 a quote picks its book, suggests a tag and saves from the keyboard", async ({
   page,
   server,
 }) => {
@@ -136,7 +136,7 @@ test("LIB-35 adding a work shows every detail, and a correction opens the sectio
   await expect(form).toBeVisible();
 });
 
-test("LIB-36 a Note offers what it lacks in one row, and shows only what it has", async ({
+test("LIB-36 a note offers what it lacks in one row, and shows only what it has", async ({
   page,
   server,
 }) => {
@@ -144,7 +144,7 @@ test("LIB-36 a Note offers what it lacks in one row, and shows only what it has"
   await call(page, "POST", "/notes", { kind: "quote", text: "The lamp does not argue with the fog." });
   const [note] = (await call<{ notes: Note[] }>(page, "GET", "/notes")).notes;
   await page.goto(`${server.url}/notes/${note!.id}`);
-  const row = page.getByRole("group", { name: "Add to this Note" });
+  const row = page.getByRole("group", { name: "Add to this note" });
   await expect(row.getByRole("button")).toHaveText([
     "Highlight words",
     "Add a tag",
@@ -183,7 +183,7 @@ test("LIB-36 a Note offers what it lacks in one row, and shows only what it has"
   await expect(page.getByRole("heading", { name: "Linked writing" })).toHaveCount(0);
 });
 
-test("UI-14 Home sets what is being read beside the newest Notes", async ({ page, server }) => {
+test("UI-14 Home sets what is being read beside the newest notes", async ({ page, server }) => {
   await openReady(server, page);
   await call(page, "POST", "/books", { title: "Harbor Lights", status: "reading" });
   await call(page, "POST", "/notes", { kind: "thought", text: "Oldest" });
@@ -193,7 +193,7 @@ test("UI-14 Home sets what is being read beside the newest Notes", async ({ page
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
   const reading = page.getByRole("region", { name: "Reading now" });
-  const notes = page.getByRole("region", { name: "Recent Notes" });
+  const notes = page.getByRole("region", { name: "Recent notes" });
   await expect(notes.getByRole("listitem")).toHaveText([
     "Quote: The lamp does not argue with the fog.",
     "Thought: Fourth",
@@ -261,7 +261,7 @@ test("LIB-36 a folded section opens for a question about a highlight", async ({ 
   await expect(page.locator("[data-question]")).toBeFocused();
 });
 
-test("LIB-34 Alt+N leaves nothing of the Note before it", async ({ page, server }) => {
+test("LIB-34 Alt+N leaves nothing of the note before it", async ({ page, server }) => {
   await openReady(server, page);
   const { id } = await call<Book>(page, "POST", "/books", { title: "Harbor Lights" });
   await page.goto(`${server.url}/notes/new?kind=quote&book=${id}`);
@@ -311,7 +311,7 @@ test("LIB-36 a slow reply about tags keeps a later change, and focus waits while
       await route.continue();
     });
   await page.goto(`${server.url}/notes/${note!.id}`);
-  const row = page.getByRole("group", { name: "Add to this Note" });
+  const row = page.getByRole("group", { name: "Add to this note" });
   await row.getByRole("button", { name: "Write a reflection" }).click();
   expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
   await page.getByLabel("Add a tag").fill("fog");

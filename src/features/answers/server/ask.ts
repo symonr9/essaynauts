@@ -9,6 +9,7 @@ import type { App } from "@/server/platform/app";
 import {
   type Answer,
   type AskInput,
+  type AskStep,
   bookResearch,
   type BookResearch,
   type GroundedAnswer,
@@ -17,7 +18,7 @@ import {
   type SavedAnswers,
   type Suggestion,
 } from "../shared/answers";
-import { answersOff, askModel, type Reply, type Task, unusable } from "./providers";
+import { answersOff, askModel, type Reply, stopped, type Task, unusable } from "./providers";
 import { readAnswers, turnOf } from "./settings";
 
 /** Enough to answer from, and little enough to read. */
@@ -88,6 +89,8 @@ interface Purpose {
   purpose: string;
   /** The passages it rests on. */
   hits: Hit[];
+  /** Hears each step as it happens. */
+  tell?: (step: AskStep) => void;
 }
 interface Errand<T, R> extends Purpose {
   task: Task;
@@ -103,13 +106,17 @@ interface Errand<T, R> extends Purpose {
 export async function withModel<R>(
   app: App,
   { settings, turn }: Consent,
-  { purpose, hits }: Purpose,
+  { purpose, hits, tell }: Purpose,
   request: Request,
   work: (ask: (task: Task) => Promise<Reply>) => Promise<R | null>,
   refused: () => AppError = unusable,
 ): Promise<R> {
   if (running.has(app)) {
-    throw new AppError("answer_busy", 409, "Another answer is still being written. Wait for it or stop it.");
+    throw new AppError(
+      "answer_busy",
+      409,
+      "AI is still working on your last request. Wait for it to finish, or stop it.",
+    );
   }
   running.add(app);
   try {
@@ -120,17 +127,31 @@ export async function withModel<R>(
       if (!changed && hits.every((hit) => finderOf(app).isCurrent(hit))) return;
       await note("dropped");
       throw changed
-        ? new AppError("answer_stopped", 409, "Your answer settings changed, so this answer was dropped.")
-        : new AppError("answer_stale", 409, "A passage it used has changed since. Ask again.");
+        ? new AppError(
+            "answer_stopped",
+            409,
+            "Your AI settings changed, so we stopped this answer. Ask again.",
+          )
+        : new AppError("answer_stale", 409, "One of your notes changed while AI was answering. Ask again.");
+    };
+    /** Nothing is sent or shown for a reader who has left. */
+    const checkStop = async () => {
+      if (!request.signal.aborted) return;
+      await note("stopped");
+      throw stopped();
     };
     const result = await work(async (task) => {
+      await checkStop();
       await note("sent");
       await check();
+      tell?.({ at: "reading" });
       const reply = await askModel(app, settings, task, request.signal).catch(async (error: unknown) => {
-        const isStop = error instanceof AppError && error.code === "answer_stopped";
+        const isStop = request.signal.aborted;
         await note(isStop ? "stopped" : "failed").catch(() => {});
-        throw error;
+        throw isStop ? stopped() : error;
       });
+      await checkStop();
+      tell?.({ at: "checking" });
       await check();
       return reply;
     });
@@ -148,10 +169,10 @@ export async function withModel<R>(
 const run = <T, R>(
   app: App,
   consent: Consent,
-  { purpose, task, schema, hits, accept }: Errand<T, R>,
+  { purpose, task, schema, hits, tell, accept }: Errand<T, R>,
   request: Request,
 ): Promise<R> =>
-  withModel(app, consent, { purpose, hits }, request, async (ask) => {
+  withModel(app, consent, { purpose, hits, tell }, request, async (ask) => {
     const reply = await ask(task);
     const { data } = schema.safeParse(readJson(reply.text));
     return data === undefined ? null : accept(data, reply);
@@ -317,6 +338,7 @@ export async function askLibrary(
   app: App,
   { question, book, style, place }: AskInput,
   request: Request,
+  tell: (step: AskStep) => void,
 ): Promise<Answer> {
   const consent = consentOf(app);
   const hits = await gather(app, consent.settings, {
@@ -331,13 +353,14 @@ export async function askLibrary(
     return {
       points: [],
       missing: consent.settings.anecdotes
-        ? "Nothing you saved bears on this yet."
-        : "Nothing here can be summarized. Anecdotes stay out until you allow them in Settings.",
+        ? "You haven’t saved anything about this yet."
+        : "These results are all anecdotes. To summarize them, turn on Include anecdotes in Settings, under Search and AI.",
       passages: [],
       by: "",
       usage: null,
     };
   }
+  tell({ at: "found", passages: hits.map(({ found }) => found.root) });
   const input = JSON.stringify({ question, passages: evidence(hits) });
   return run(
     app,
@@ -347,6 +370,7 @@ export async function askLibrary(
       task: { system: ASK_SYSTEM, input, schema: ANSWER },
       schema: groundedAnswer,
       hits,
+      tell,
       accept: (value, reply) => {
         const points = ground(value, hits, question);
         return (
@@ -374,7 +398,7 @@ export async function suggestQuestion(
     throw new AppError(
       "anecdote_kept",
       409,
-      "These words come from an Anecdote. Allow Anecdotes under Answers in Settings to ask about them.",
+      "This is from an anecdote. To ask about it, turn on Include anecdotes in Settings, under Search and AI.",
     );
   }
   const claim = plain(passage);
@@ -391,7 +415,7 @@ export async function suggestQuestion(
     throw new AppError(
       "no_evidence",
       409,
-      "Nothing you saved bears on this yet. The other questions still work.",
+      "You haven’t saved anything about this yet. Try one of the other questions.",
     );
   }
   const input = JSON.stringify({ claim: passage, passages: evidence(hits) });

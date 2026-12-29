@@ -86,7 +86,11 @@ export function cropCover(app: App, bookId: string, { cover, crop }: z.infer<typ
     const now = tx.select({ cover: book.coverFile }).from(book).where(own(app, bookId)).get();
     if (!now) throw notFound("work");
     if (now.cover !== cover) {
-      throw new AppError("conflict", 409, "This cover changed in another tab. Reload the page to see it.");
+      throw new AppError(
+        "conflict",
+        409,
+        "This cover was changed in another tab. Reload the page to see it.",
+      );
     }
     tx.update(book)
       .set({ coverCrop: JSON.stringify(crop), updatedAt: app.timestamp() })
@@ -118,7 +122,7 @@ export function coverResponse(app: App, bookId: string): Response {
     .innerJoin(image, and(eq(image.fileName, book.coverFile), eq(image.ownerId, app.ownerId)))
     .where(and(own(app, bookId), isNotNull(book.coverFile)))
     .get();
-  const missing = new AppError("not_found", 404, "This has no cover.");
+  const missing = new AppError("not_found", 404, "Couldn’t find this cover.");
   if (!row) throw missing;
   let bytes: Buffer;
   try {

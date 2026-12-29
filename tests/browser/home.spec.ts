@@ -21,7 +21,7 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   page,
 }) => {
   await openReady(server, page);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Make something of what you read.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome back. What’s on your mind?");
   const header = page.locator(".page-header");
   // One button holds everything that can be begun.
   await header.getByRole("button", { name: /^New/ }).click();
@@ -34,7 +34,7 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   ]);
   await expect(header.getByRole("link", { name: /New prompt|Import notes/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Add your first work" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add your first book, movie or show" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start an essay" })).toBeVisible();
   await expect(page.locator("main").getByText(/^0$/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your last 8 weeks" })).toHaveCount(0);
@@ -69,7 +69,7 @@ test("UI-04: Home matches the seeded library and keeps names when pictures canno
   const counts = page.getByRole("list", { name: "Your library" });
   await expect(counts.getByRole("listitem")).toHaveText([
     /1\s*in your library/,
-    /1\s*Note/,
+    /1\s*note/,
     /1\s*essay/,
     /No Fauna yet/,
   ]);

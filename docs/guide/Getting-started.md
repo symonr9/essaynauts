@@ -9,7 +9,7 @@ A short tour opens the first time you start Essaynauts. You can take it again fr
 3. **Save a Quote.** Press Alt+N, choose **Quote** and type the exact words. Add the page, then write what you think of them.
 4. **Highlight the best part.** Open the Quote and highlight the sentence that matters most. You can cite it by itself.
 5. **Start an essay.** Open **Essays** and choose a blank page, an outline or a prompt. In the sidebar, **Sources** finds your Quote and inserts it with its reference.
-6. **Turn on daily backups.** Open **Settings** and choose a folder.
+6. **Turn on daily backups.** Open **Settings**, then **Your data**, and choose a folder.
 
 If you already track your reading somewhere else, [import it](Library.md#import-from-another-service).
 

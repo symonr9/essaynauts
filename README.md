@@ -52,9 +52,9 @@ A Note is a Quote, a Thought, an Anecdote or a Link. A Quote keeps the author's 
 
 ## Find it again
 
-One search covers your Notes, highlights, essays, reflections and library. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> on any page to open it. Results are grouped by whose words they are, and each can tell you why it matched.
+One search covers your Notes, highlights, essays, reflections and library. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> on any page to open it. Results come in one grid or list, best match first. Each names its type and can tell you why it matched.
 
-![Search results for "responsibility", grouped into words from the library and what the reader thought.](docs/images/search.webp)
+![Search results for "responsibility", in one grid of essays, Thoughts and thoughts on Quotes.](docs/images/search.webp)
 
 - **Search by idea.** Download the optional search model to find a passage when you remember the thought but not the words.
 - **Summaries you can check.** Connect Claude, Ollama Cloud or Ollama to sum up what you saved. Each point is numbered to its passages.

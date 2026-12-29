@@ -146,7 +146,7 @@ export function NoteForm({
   const own = value.kind === "thought" || value.kind === "anecdote";
   const leavesOut =
     (own && value.commentary.trim() && "Your thoughts about it") ||
-    (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the Quote is from");
+    (value.kind !== "quote" && (value.source || value.chapter || value.page) && "Where the quote is from");
   const save = async (isAnother: boolean) => {
     setBusy(true);
     setError(null);
@@ -179,7 +179,7 @@ export function NoteForm({
         ref={form}
         id={formId}
         className={around ? "stack" : "panel stack"}
-        aria-label={note ? "Edit Note" : "New Note"}
+        aria-label={note ? "Edit note" : "New note"}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.nativeEvent.isComposing)
             return;
@@ -195,17 +195,15 @@ export function NoteForm({
           if (!busy) void save(submitter?.getAttribute("value") === "another");
         }}
       >
-        {draft.restored && (
-          <Message>This is what you typed earlier in this tab. It is not saved yet.</Message>
-        )}
+        {draft.restored && <Message>We kept what you typed earlier. It isn’t saved yet.</Message>}
         {draft.outdated && (
           <Message tone="warn">
-            Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
+            This was also changed in another tab. Saving will replace that version.
           </Message>
         )}
         {!note && (
           <CardChoice
-            legend="Kind of Note"
+            legend="Type of note"
             name="kind"
             value={value.kind}
             options={KINDS.map((kind) => ({ ...kind, icon: iconOfKind(kind.value) }))}
@@ -214,12 +212,12 @@ export function NoteForm({
         )}
         {leavesOut && (
           <Message tone="warn">
-            {leavesOut} is not part of this kind of Note, so it will not be saved. Choose{" "}
+            {leavesOut} won’t be saved with this kind of note. Choose{" "}
             {own && value.commentary.trim() ? "Quote or Link" : "Quote"} to keep it.
           </Message>
         )}
         {value.kind === "link" && (
-          <Field label="Address (required)" hint="Essaynauts does not open or copy the page.">
+          <Field label="Address (required)" hint="Only the address is saved, not the page.">
             {(control) => (
               <input
                 {...control}
@@ -237,7 +235,7 @@ export function NoteForm({
         )}
         <Field
           label={TEXT_LABEL[value.kind]}
-          hint={value.kind === "quote" ? "Only the source’s words. Put your own thoughts below." : undefined}
+          hint={value.kind === "quote" ? "Copy it word for word. Your own thoughts go below." : undefined}
         >
           {(control) => (
             <textarea
@@ -263,7 +261,7 @@ export function NoteForm({
               onChange={(happenedOn) => set({ happenedOn })}
             />
             <p id={dateHint} className="small quiet">
-              Optional, and a year alone is enough.
+              Optional. You can enter just the year.
             </p>
           </div>
         )}
@@ -282,7 +280,9 @@ export function NoteForm({
         {(value.kind === "quote" || value.kind === "link") && (
           <Field
             label="Your thoughts about it"
-            hint="Kept apart from the source. Never included when you cite it."
+            hint={
+              value.kind === "quote" ? "These won’t show up when you use the quote in an essay." : undefined
+            }
           >
             {(control) => (
               <textarea
@@ -324,11 +324,11 @@ export function NoteForm({
         <InWindowPart slot="say">
           {error && (
             <Message tone="bad">
-              <p>{error} What you typed is still here.</p>
+              <p>{error} Your changes are still here.</p>
               {stale && onReload && (
                 <div>
                   <Button onClick={() => void onReload().then(() => setError(null))}>
-                    Load the newer version
+                    Load the latest, keep my changes
                   </Button>
                 </div>
               )}
@@ -363,17 +363,18 @@ export function NoteForm({
                 rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
               }}
             >
-              {note ? "The saved Note stays as it was." : "This Note has not been saved."} This cannot be
-              undone.
+              {note
+                ? "Your saved note won’t change. You can’t undo this."
+                : "This note hasn’t been saved, and you can’t undo this."}
             </DiscardButton>
             <span className="small quiet" role="status">
-              {draft.dirty ? "Not saved yet" : ""}
+              {draft.dirty ? "Unsaved changes" : ""}
             </span>
           </div>
         </InWindowPart>
       </form>
       <BookPicker
-        title={picking === "source" ? "Where is this Quote from?" : "What is this about?"}
+        title={picking === "source" ? "Where is this quote from?" : "What is this about?"}
         open={picking !== null}
         single={picking === "source"}
         picked={picking === "source" ? (value.source ? [value.source] : []) : value.books}
@@ -445,7 +446,7 @@ function Source({ draft, isNew, onPick }: SourceProps) {
   return (
     <fieldset className="stack">
       <legend className="small">
-        <strong>Where it is from</strong>
+        <strong>Where it’s from</strong>
       </legend>
       <div className="row">
         {value.source ? (
@@ -472,8 +473,7 @@ function Source({ draft, isNew, onPick }: SourceProps) {
         )}
       </div>
       <div className="grid">
-        {!value.source &&
-          text("attribution", "Who said it", "For words that are not from anything in your library.")}
+        {!value.source && text("attribution", "Who said it", "For quotes that aren’t from your library.")}
         {editions.length > 1 && (
           <Field label={words.version.replace(/^./, (first) => first.toUpperCase())}>
             {(control) => (

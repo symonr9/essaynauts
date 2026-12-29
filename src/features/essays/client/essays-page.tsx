@@ -43,8 +43,8 @@ import { type MoveName, moveEssay, moveItem, MoveQuestion, MOVES } from "./moves
 import { OutlineChoice } from "./outlines";
 
 const EMPTY: Record<EssayView, string> = {
-  active: "Your essays will appear here. Start with a blank page.",
-  archive: "Archived essays keep their status and links.",
+  active: "No essays yet. Start your first one.",
+  archive: "Essays you archive will show up here.",
   trash: "Trash is empty.",
 };
 
@@ -73,7 +73,7 @@ export function EssaysPage() {
   return (
     <>
       <PageHeader
-        title="My essays"
+        title="Essays"
         icon={iconFor("/essays")}
         help="essays"
         actions={
@@ -135,7 +135,7 @@ function StartForm() {
       <OutlineChoice value={outline} onChange={setOutline} />
       <fieldset className="stack-tight">
         <legend>Essay type</legend>
-        {[{ value: "", label: "No type", example: "Decide later, or never." }, ...ESSAY_TYPES].map(
+        {[{ value: "", label: "No type", example: "You can choose one later." }, ...ESSAY_TYPES].map(
           (option) => (
             <label key={option.value} className="choice">
               <input
@@ -156,9 +156,7 @@ function StartForm() {
         <input type="checkbox" checked={mini} onChange={(event) => setMini(event.target.checked)} />
         <span>
           <strong>Mini-essay</strong>
-          <span className="choice-hint small quiet">
-            Aim for 500 words. You can write more or remove the target.
-          </span>
+          <span className="choice-hint small quiet">Aim for about 500 words.</span>
         </span>
       </label>
       {error && <Message tone="bad">{error}</Message>}
@@ -228,7 +226,7 @@ function EssayList({ view }: { view: EssayView }) {
     const done = `${count} ${count === 1 ? "essay was" : "essays were"} deleted.`;
     setNotice(
       pendingImages
-        ? `${done} Another program is using an image from it. Essaynauts will remove that file at the next start.`
+        ? `${done} One of its images is open in another program, so we’ll delete it next time you open Essaynauts.`
         : done,
     );
     await reload(position, frames);
@@ -310,9 +308,9 @@ function EssayList({ view }: { view: EssayView }) {
             {essays.length === 0 && (
               <p className="empty quiet">
                 {after.length
-                  ? "Nothing is left on this page. Choose Previous page to go back."
+                  ? "This page is empty. Go back to the previous page."
                   : filtered
-                    ? "No essay here matches. Change the title or tag, then search again."
+                    ? "No essays found. Try a different title or tag."
                     : EMPTY[view]}
               </p>
             )}
@@ -332,9 +330,9 @@ function EssayList({ view }: { view: EssayView }) {
                   }}
                 >
                   <p>
-                    This cannot be undone. Essaynauts removes their text, recovery copies, links, tags and
-                    images no other essay uses. Linked Notes and subjects stay. Files you downloaded, backups,
-                    and library copies made before an upgrade or a restore, are not changed.
+                    You can’t undo this. It permanently deletes these essays, their recovery copies, and any
+                    images only they use. Your notes, subjects and reflections won’t be deleted. Copies may
+                    remain in your backups, downloads and previous libraries.
                   </p>
                 </EmptyTrash>
               </div>
@@ -446,13 +444,12 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
   return (
     <Dialog title="Delete forever" open={essays !== null} onClose={close} busy={busy}>
       <p>
-        This cannot be undone. Essaynauts removes the text, its recovery copies and images no other essay
-        uses. Its links and tags go too. Linked Notes and subjects stay, and your reflections stay without the
-        essay. Files you downloaded, backups, and library copies made before an upgrade or a restore, are not
-        changed.
+        You can’t undo this. It permanently deletes the essay, its recovery copies, and any images only it
+        uses. Your notes, subjects and reflections won’t be deleted. Copies may remain in your backups,
+        downloads and previous libraries.
       </p>
       {essays?.some(({ id }) => hasDraft(newKey({ kind: "essay", id }))) && (
-        <p>A reflection you began on one of these essays was not saved. It goes too.</p>
+        <p>You have an unsaved reflection on one of these essays. It will be deleted too.</p>
       )}
       <ul className="stack-tight">
         {essays?.map((essay) => (
@@ -469,7 +466,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
                       checked={keep[essay.id] === value}
                       onChange={() => setKeep({ ...keep, [essay.id]: value })}
                     />
-                    {value ? "Keep in the Field Journal" : "Remove it too"}
+                    {value ? "Keep in the Field Journal" : "Delete it too"}
                   </label>
                 ))}
               </fieldset>
@@ -477,7 +474,7 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
           </li>
         ))}
       </ul>
-      {undecided && <p className="small quiet">Choose what happens to each Fauna first.</p>}
+      {undecided && <p className="small quiet">First, choose what to do with each Fauna.</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">
         <Button busy={busy} onClick={close}>
@@ -527,7 +524,7 @@ export function NewEssay() {
     <Message tone="bad">
       <p>{error}</p>
       <div>
-        <Button onClick={() => void start()}>Retry</Button>
+        <Button onClick={() => void start()}>Try again</Button>
       </div>
     </Message>
   ) : (

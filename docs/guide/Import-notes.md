@@ -8,7 +8,7 @@ Paste notes from another app and turn them into Quotes and Thoughts. You check e
 4. Look over the result. Edit, divide or leave out any of them.
 5. Add your notes.
 
-You can stop at any time. What you haven't reviewed waits under **Review in progress**.
+You can stop at any time. What you haven't reviewed waits under **Continue your import**.
 
 ## Copy from your app
 
@@ -19,7 +19,7 @@ Bullets and headings are kept.
 
 ## Help it sort
 
-Without a model, a few marks tell Essaynauts what each part is.
+Without AI, a few marks tell Essaynauts what each part is.
 
 | Write this | To get this |
 | --- | --- |
@@ -32,8 +32,8 @@ Most other text becomes a Thought.
 
 A page can hold notes from many works. Leave an empty line before each work and begin with its name.
 
-## Use a model
+## Use AI
 
-A model is optional and usually sorts better without the marks. It can also find works and speakers, and suggest tags. Your words stay as you pasted them unless you accept a repair.
+AI is optional and usually sorts better without the marks. It can also find works and speakers, and suggest tags. Your words stay as you pasted them unless you accept a fix.
 
-Choose a model in **Settings**, under **Search and summaries**. If you choose Claude or Ollama Cloud, the notes you import are sent there to be sorted, with the names of your tags, the works they mention and the sources you named.
+Turn on AI in **Settings**, under **Search and AI**. If you choose Claude or Ollama Cloud, the notes you import are sent there to be sorted, with your instructions, the names of your tags, the works they mention and the sources you named.

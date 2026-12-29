@@ -22,6 +22,8 @@ const RUNTIME = process.env.ESSAYNAUTS_TEST_RUNTIME ?? process.execPath;
 interface ServerOptions {
   /** A stand-in for Open Library on 127.0.0.1. Without it, book search is off for the test profile. */
   lookupUrl?: string;
+  /** Where search finds its files, made inside the server's own folder. */
+  search?: (folder: string) => string;
 }
 
 /** One production server over its own disposable library. */
@@ -53,6 +55,9 @@ export class TestServer {
         ESSAYNAUTS_TEST_ROOT: this.root,
         ESSAYNAUTS_CONTROL_SECRET: this.secret,
         ...(this.options.lookupUrl ? { ESSAYNAUTS_TEST_LOOKUP_URL: this.options.lookupUrl } : {}),
+        ...(this.options.search
+          ? { ESSAYNAUTS_SEARCH: this.options.search(path.join(this.root, "search-files")) }
+          : {}),
       },
     });
     this.child = child;

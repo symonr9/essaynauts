@@ -12,8 +12,8 @@ export function BookMenu({ id, title, more = [] }: { id: string; title: string; 
       className="card-menu"
       label={`Actions for ${title}`}
       items={[
-        { label: "Save a Quote", icon: "quote", onSelect: open(`/notes/new?kind=quote&book=${id}`) },
-        { label: "Add a Note", icon: "plus", onSelect: open(`/notes/new?kind=thought&book=${id}`) },
+        { label: "Save a quote", icon: "quote", onSelect: open(`/notes/new?kind=quote&book=${id}`) },
+        { label: "Add a note", icon: "plus", onSelect: open(`/notes/new?kind=thought&book=${id}`) },
         { label: "Start an essay", icon: "essay", onSelect: open(`/essays/new?book=${id}`) },
         ...more,
       ]}

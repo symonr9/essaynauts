@@ -32,6 +32,16 @@ Use a **32 × 32 pixel** transparent canvas for one plant or creature. The sprit
 
 This scale lets readers pick out features that would be hard to fit into a smaller icon. Detailed habitat illustrations would compete with the silhouette in compact views. Revisit the target if readers struggle to distinguish specimens at journal or essay header size.
 
+## Words in the Field Journal
+
+Revised on 2026-12-29, at the maintainer's request. Entries were witty but hard to picture, so they now read like a friendly nature guide. A short paragraph says what the plant or creature looks like, where it lives and what it does. Rare and Mythical entries add their magic in plain words. A few traits follow with everyday labels, such as **Personality**, **Moves** and **Eats**.
+
+- Words must suit the drawing. A plant without flowers gets no line about flowers, and one that lives in water is not given dry soil.
+- An entry leaves out what it has already said. A creature that hums has no separate **Voice**.
+- Discoveries made earlier get new words too, as the maintainer chose. `reworded` picks them when an entry is shown, the same ones each time. Nothing saved is rewritten, so names, pictures, rarity, nicknames, observations and old backups stay as they were.
+
+A quirk's place in its list helps tell species apart. Keep the order and the length of those lists when changing their words. Saving the new words in the library was the alternative. It would have needed a migration each time a line improves.
+
 ## Consequences
 
 Keep the [versioned recipe approach](0017-world-generation.md) as a proposal. Record the chosen result once per reader and milestone or essay. Reconcile duplicate offline unlocks before displaying synced results. Keep generation and rendering off the save and export path. Page through the growing journal and render visible artwork on demand. Revisit storage and rendering if [scale checks](../scalability.md) show growth per interaction.

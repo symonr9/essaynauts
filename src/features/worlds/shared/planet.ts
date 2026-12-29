@@ -1003,8 +1003,8 @@ export function describePlanet(
   const beyond = far ? `, with ${motifOf(far.motif).landmark} far off` : "";
   return {
     landscape: hasStructure(recipe)
-      ? `${upper(name)} ${name.startsWith("three ") ? "rise" : "rises"} over ${place}${beyond}.${nearby}`
-      : `${upper(place)} covers most of it.`,
+      ? `${upper(name)} rises over ${place}${beyond}.${nearby}`
+      : `Most of it is ${place}.`,
     change: CHANGE_TEXT[recipe.change][stage],
     feature: FEATURE_TEXT[recipe.feature],
     why: [

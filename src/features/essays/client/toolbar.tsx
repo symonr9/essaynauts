@@ -279,7 +279,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
     if (panel?.kind === "link") {
       const href = panel.href.trim();
       if (href && !/^(https?:\/\/|mailto:|#)/i.test(href)) {
-        setError("Start the address with https://, http:// or mailto:.");
+        setError("Enter an address that starts with https://, http:// or mailto:.");
         return;
       }
       if (source) {
@@ -332,7 +332,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
             look: value,
             checked: value === on.block,
             keys: `${isMac() ? "Meta" : "Control"}+Alt+${key}`,
-            unavailable: paused ? "Choose Markdown to change this." : undefined,
+            unavailable: paused ? "Switch to Markdown to edit this." : undefined,
             onSelect: () => styleAs(value),
           }))}
         />
@@ -344,7 +344,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
           {tool("link", "Link", openLink, on.link !== null)}
         </div>
         <div className="toolbar-group" role="group" aria-label="Paragraphs">
-          {lines("quote", "Block quotation", "blockquote")}
+          {lines("quote", "Block quote", "blockquote")}
           {lines("list", "Bulleted list", "bulletList")}
           {lines("ordered", "Numbered list", "orderedList")}
           {lines("task", "Task list", "taskList")}
@@ -382,7 +382,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
           <Bar label="Selected text">
             {mark("bold", "Bold", "bold")}
             {mark("italic", "Italic", "italic")}
-            {lines("quote", "Block quotation", "blockquote")}
+            {lines("quote", "Block quote", "blockquote")}
             {tool("link", "Link", openLink, on.link !== null)}
           </Bar>
         </BubbleMenu>
@@ -403,7 +403,7 @@ export function EditorToolbar({ editor, source, paused, onAttach, children }: To
               applyLink();
             }}
           >
-            <Field label="Address" hint="Leave this empty to remove the link." error={error}>
+            <Field label="Address" hint="Leave blank to remove the link." error={error}>
               {(control) => (
                 <input
                   {...control}

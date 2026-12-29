@@ -112,11 +112,11 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
               ) : (
                 <p className="quiet">
                   {all.length
-                    ? "The only match is the one you are linking from."
+                    ? "The only match is the page you’re on."
                     : query
-                      ? "Nothing matches that."
+                      ? "No results. Try different words."
                       : kind === "subject"
-                        ? "Type a name and search to add your first subject."
+                        ? "No subjects yet. Type a name to add one."
                         : "Nothing here yet."}
                 </p>
               )}

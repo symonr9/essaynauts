@@ -3,7 +3,7 @@ import { expect, openReady, test } from "./support/app";
 import { png } from "./support/images";
 
 const cards = (page: Page) => page.getByRole("list", { name: "Notes" }).getByRole("listitem");
-const setting = (page: Page, name: string) => page.getByRole("checkbox", { name });
+const setting = (page: Page, name: string) => page.getByRole("switch", { name });
 
 const sender = async (page: Page, url: string) => {
   const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
@@ -15,7 +15,7 @@ const sender = async (page: Page, url: string) => {
   };
 };
 
-test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides either", async ({
+test("LIB-38 quotes and notes show the cover of their work, and Settings hides either", async ({
   server,
   page,
 }) => {
@@ -70,8 +70,8 @@ test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides e
   await page.getByRole("tab", { name: "All quotes" }).click();
   await expect(page.locator(".words-card .cover img")).toHaveCount(2);
 
-  await page.goto(`${server.url}/settings`);
-  await setting(page, "Show the cover of the work on Quotes").uncheck();
+  await page.goto(`${server.url}/settings#cover-search`);
+  await setting(page, "Show covers on quotes").uncheck();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto(`${server.url}/notes`);
   await expect(card("Bells carry").locator(".cover img")).toBeVisible();
@@ -80,11 +80,15 @@ test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides e
   await expect(body.getByText("Clocks drift.")).toBeVisible();
   await expect(body.locator(".cover")).toHaveCount(0);
 
-  await page.goto(`${server.url}/settings`);
-  await expect(setting(page, "Show the cover of the work on Quotes")).not.toBeChecked();
-  await setting(page, "Show the cover of the work on Quotes").check();
-  await setting(page, "Show the cover of the work on other Notes").uncheck();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.goto(`${server.url}/settings#cover-search`);
+  await expect(setting(page, "Show covers on quotes")).not.toBeChecked();
+  await setting(page, "Show covers on quotes").check();
+  // "Saved." can still be there from the choice before.
+  const saved = page.waitForResponse(
+    (reply) => reply.request().method() !== "GET" && (reply.request().postData() ?? "").includes("false"),
+  );
+  await setting(page, "Show covers on other notes").uncheck();
+  await saved;
   await page.goto(`${server.url}/notes`);
   await expect(card("Clocks drift.").locator(".cover img")).toBeVisible();
   await expect(card("Bells carry").locator(".cover")).toHaveCount(0);
@@ -111,14 +115,14 @@ test("LIB-38 choosing the same source again leaves nothing to save", async ({ se
   await page.goto(`${server.url}/notes/${quote.id}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Not from my library" }).click();
-  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
   await page.getByRole("button", { name: "Choose from your library" }).click();
   await page
-    .getByRole("dialog", { name: "Where is this Quote from?" })
+    .getByRole("dialog", { name: "Where is this quote from?" })
     .getByRole("button", { name: /The Harbor Clock/ })
     .click();
   await expect(page.getByRole("button", { name: "Change source" })).toBeVisible();
-  await expect(page.getByText("Not saved yet")).toHaveCount(0);
+  await expect(page.getByText("Unsaved changes")).toHaveCount(0);
 });
 
 test("LIB-38 a button on the lists shows and hides covers, and agrees with Settings", async ({
@@ -144,14 +148,14 @@ test("LIB-38 a button on the lists shows and hides covers, and agrees with Setti
   await expect(covers).toHaveCount(0);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(toggle).toBeFocused();
-  await page.getByRole("tab", { name: "All Notes" }).click();
+  await page.getByRole("tab", { name: "All notes" }).click();
   await expect(covers).toHaveCount(1);
   // With both kinds listed, one press hides what still shows and the next shows everything.
   await toggle.click();
   await expect(covers).toHaveCount(0);
-  await page.goto(`${server.url}/settings`);
-  await expect(setting(page, "Show the cover of the work on Quotes")).not.toBeChecked();
-  await expect(setting(page, "Show the cover of the work on other Notes")).not.toBeChecked();
+  await page.goto(`${server.url}/settings#cover-search`);
+  await expect(setting(page, "Show covers on quotes")).not.toBeChecked();
+  await expect(setting(page, "Show covers on other notes")).not.toBeChecked();
   await page.goto(`${server.url}/notes`);
   // A save that fails says so, and the button goes back.
   await page.route("**/api/settings", (route) => route.abort(), { times: 1 });

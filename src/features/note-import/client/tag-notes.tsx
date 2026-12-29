@@ -33,7 +33,7 @@ export function TagNotes({ notes, onClose, onSave }: TagNotesProps) {
   const total = notes?.length ?? 0;
   return (
     <Dialog
-      title={`Tags for ${total} ${total === 1 ? "Note" : "Notes"}`}
+      title={`Tags for ${total} ${total === 1 ? "note" : "notes"}`}
       open={notes !== null}
       onClose={onClose}
     >
@@ -76,7 +76,7 @@ function TagForm({ notes, onSave }: { notes: ImportNote[]; onSave: (change: TagC
       />
       {present.length > 0 && (
         <fieldset className="field">
-          <legend>Take off</legend>
+          <legend>Remove</legend>
           <div className="row import-used-tags">
             {present.map(([key, { name, count }]) => (
               <label key={key} className="row small">

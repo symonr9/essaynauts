@@ -69,7 +69,7 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
                     const input = event.currentTarget.closest("section")?.querySelector("input");
                     void change(
                       api("DELETE", `/tagged/${kind}/${id}/${tag.id}`),
-                      `Removed ${tag.name}. It stays on your other items.`,
+                      `Removed ${tag.name}.`,
                     ).then((ok) => ok && input?.focus());
                   }}
                 >
@@ -84,7 +84,7 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
       )}
       {!readOnly && (
         <form
-          className="row row-end"
+          className="row line-end"
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim()) return;
@@ -93,11 +93,12 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
             void addAll(withTags([], name));
           }}
         >
-          <Field label="Add a tag" error={error}>
+          <Field label="Add a tag" hideLabel error={error}>
             {(control) => (
               <input
                 {...control}
                 data-tag-name=""
+                placeholder="Add a tag"
                 list={`tags-${id}`}
                 value={name}
                 maxLength={MAX_TYPED}
@@ -111,7 +112,7 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
               <option key={tag.id} value={tag.name} />
             ))}
           </datalist>
-          <Button type="submit">Add tag</Button>
+          <Button type="submit" icon="plus" iconOnly="Add tag" />
         </form>
       )}
       <p role="status" className="visually-hidden">
@@ -149,7 +150,7 @@ export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
   };
   return (
     <div className="stack-tight" role="group" aria-label="Tags">
-      <div className="row row-end">
+      <div className="row line-end">
         <Field label="Tags">
           {(control) => (
             <input
@@ -177,7 +178,7 @@ export function TagChips({ tags, text, onText, onChange }: TagChipsProps) {
             <option key={tag.id} value={tag.name} />
           ))}
         </datalist>
-        <Button onClick={add}>Add tag</Button>
+        <Button icon="plus" iconOnly="Add tag" onClick={add} />
       </div>
       {tags.length > 0 && (
         <ul className="row" role="list">
@@ -255,10 +256,7 @@ export function TagManager() {
         </p>
       )}
       <p role="status" className="small quiet">
-        {status ||
-          (tags.length
-            ? "Changes apply to every work, Note and essay with the tag."
-            : "You have no tags yet.")}
+        {status || (tags.length ? "Changes apply everywhere you’ve used the tag." : "No tags yet.")}
       </p>
       <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Your tags">
         {tags.map((tag) => (
@@ -283,12 +281,13 @@ export function TagManager() {
                   />
                 )}
               </Field>
-              <Button type="submit" aria-label={`Rename ${tag.name}`}>
-                Rename
-              </Button>
-              <Button kind="danger" aria-label={`Delete tag ${tag.name}`} onClick={() => setRemoving(tag)}>
-                Delete
-              </Button>
+              <Button type="submit" icon="check" iconOnly={`Rename ${tag.name}`} data-tip="Rename" />
+              <Button
+                icon="trash"
+                iconOnly={`Delete tag ${tag.name}`}
+                data-tip="Delete"
+                onClick={() => setRemoving(tag)}
+              />
             </form>
           </li>
         ))}
@@ -301,14 +300,14 @@ export function TagManager() {
         onConfirm={() => {
           const { id, name } = removing!;
           const position = tags.findIndex((tag) => tag.id === id);
-          void run(api("DELETE", `/tags/${id}`), `Deleted ${name}. Everything it was on stays.`).then(() =>
+          void run(api("DELETE", `/tags/${id}`), `Deleted ${name}.`).then(() =>
             focusRow(list.current, position),
           );
         }}
       >
         <p>
-          {removing?.name} is on {removing?.uses} {removing?.uses === 1 ? "item" : "items"}. Deleting the tag
-          removes it from all of them. The works, Notes and essays stay. This cannot be undone.
+          {removing?.name} is on {removing?.uses} {removing?.uses === 1 ? "item" : "items"}. Deleting it
+          removes it from all of them, and you can’t undo this. Nothing else will be deleted.
         </p>
       </Confirm>
     </div>

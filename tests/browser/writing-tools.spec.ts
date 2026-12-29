@@ -26,7 +26,7 @@ function unzip(bytes: Buffer): Map<string, Buffer> {
   return entries;
 }
 
-test("ED-01 and ED-08: a Quote stays linked after a restart, and a renamed one can be linked again", async ({
+test("ED-01 and ED-08: a quote stays linked after a restart, and a renamed one can be linked again", async ({
   server,
   page,
 }) => {
@@ -37,8 +37,8 @@ test("ED-01 and ED-08: a Quote stays linked after a restart, and a renamed one c
   await page.getByLabel("Essay title").fill("Gate");
   await body(page).click();
   await page.getByRole("tab", { name: "Sources" }).click();
-  await page.getByRole("button", { name: "Insert Quote" }).click();
-  const linked = page.locator("details", { hasText: "Quotations in this essay" });
+  await page.getByRole("button", { name: "Insert quote" }).click();
+  const linked = page.locator("details", { hasText: "Quotes in this essay" });
   await expect(linked).toContainText("Matches its source");
   await saved(page);
   const path = new URL(page.url()).pathname;
@@ -79,7 +79,7 @@ test("FILE-01 and FILE-03: an attached image keeps its description and opens fro
     buffer: Buffer.from("not an image"),
   });
   await dialog.getByRole("button", { name: "Apply" }).click();
-  await expect(dialog).toContainText("could not be attached");
+  await expect(dialog).toContainText("Couldn’t add that image");
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 12;
@@ -161,11 +161,11 @@ test("ED-08: focus mode hides the surroundings, keeps save errors and gives the 
   await server.fault("abort");
   await body(page).click();
   await page.keyboard.type("text");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(side).toBeVisible();
   await server.fault("clear");
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await saved(page);
 });
 
@@ -193,7 +193,7 @@ test("ED-03 and AUTO-06: formatting works from the toolbar, a selection and the 
   await selection.getByRole("button", { name: "Link" }).click();
   await page.getByLabel("Address").fill("javascript:alert(1)");
   await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.getByRole("dialog", { name: "Link" })).toContainText("Start the address with");
+  await expect(page.getByRole("dialog", { name: "Link" })).toContainText("Enter an address that starts with");
   await page.getByLabel("Address").fill("https://example.test/");
   await page.getByRole("button", { name: "Apply" }).click();
   await expect(body(page).locator("a")).toHaveAttribute("href", "https://example.test/");
@@ -381,7 +381,7 @@ test("FILE-01: the Image window never asks the web for a picture, and takes a pa
   await body(page).locator(".essay-image").click();
   await page.getByRole("button", { name: "Image", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Image" });
-  await expect(dialog).toContainText("This image is on the web, so it is not loaded.");
+  await expect(dialog).toContainText("This image is on a website, so it isn’t shown.");
   const description = dialog.getByLabel("Description");
   await expect(description).toHaveValue("A far gate");
   await expect(description).toBeFocused();

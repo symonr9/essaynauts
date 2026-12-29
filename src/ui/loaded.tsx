@@ -18,7 +18,7 @@ export function Loaded<T>({ resource, what, children }: LoadedProps<T>) {
         <Message tone="bad">
           <p>{resource.error}</p>
           <div>
-            <Button onClick={() => void resource.reload()}>Retry</Button>
+            <Button onClick={() => void resource.reload()}>Try again</Button>
           </div>
         </Message>
       )}

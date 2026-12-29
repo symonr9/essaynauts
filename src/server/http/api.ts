@@ -23,6 +23,14 @@ export interface Route {
   handle(context: RouteContext<never>): unknown;
 }
 
+/**
+ * A reply that says how far it is, in lines of JSON. Each line holds a step, and the last one the reply or its error.
+ * Return it from a handler. A step names what has happened and never holds text that was not checked.
+ */
+export class InSteps {
+  constructor(readonly work: (tell: (step: object) => void) => Promise<unknown>) {}
+}
+
 const DEFAULT_MAX_BYTES = 256 * 1024;
 
 /** Declare a route. Validation and access run before the handler for every route. */
@@ -81,7 +89,11 @@ export async function readLimited(request: Request, limit: number): Promise<Uint
   // A body that ends early must never pass for the whole file.
   const promised = request.headers.get("content-length");
   if (promised !== null && Number(promised) !== size) {
-    throw new AppError("incomplete", 400, "The file did not arrive in full. Nothing was changed. Retry.");
+    throw new AppError(
+      "incomplete",
+      400,
+      "The file didn’t load completely. Your library hasn’t changed. Try again.",
+    );
   }
   return Buffer.concat(chunks);
 }
@@ -143,19 +155,61 @@ export function errorResponse(error: AppError): Response {
   );
 }
 
+const failureOf = (error: unknown): AppError => {
+  if (error instanceof AppError) return error;
+  // Say where it failed. The message itself can repeat writing, so it stays out.
+  if (process.env.NODE_ENV === "development") console.error(placeOf(error));
+  return new AppError("unexpected", 500, "Something went wrong. Your saved work is unchanged.");
+};
+
+/** `ended` hears how it went, because the status was sent before that was known. */
+function stepsResponse({ work }: InSteps, ended: (status: number, code?: string) => void): Response {
+  const encoder = new TextEncoder();
+  let isOpen = true;
+  const body = new ReadableStream<Uint8Array>({
+    start(stream) {
+      const send = (line: object) => {
+        if (isOpen) stream.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+      };
+      // Not awaited, so that the first step leaves at once.
+      void (async () => {
+        try {
+          send({ reply: await work((step) => send({ step })) });
+          // An answer that nobody received is not one that was given.
+          if (isOpen) ended(200);
+          else ended(499, "answer_stopped");
+        } catch (reason) {
+          const { code, message, status, details } = failureOf(reason);
+          send({ error: { code, message, status, details } });
+          ended(status, code);
+        }
+        if (isOpen) stream.close();
+        isOpen = false;
+      })();
+    },
+    // The reader stopped it. The signal of the request ends the work itself.
+    cancel() {
+      isOpen = false;
+    },
+  });
+  return new Response(body, { headers: { ...privateHeaders, "content-type": "application/x-ndjson" } });
+}
+
 export async function dispatch(routes: Route[], request: Request, host = expectedHost()): Promise<Response> {
   const requestId = randomUUID();
   const began = performance.now();
   let pattern: string | undefined;
-  const finish = (response: Response, code?: string) => {
+  const record = (status: number, code?: string) =>
     report({
       event: "request",
       requestId,
       route: pattern && `${request.method} ${pattern}`,
-      status: response.status,
+      status,
       code,
       ms: Math.round(performance.now() - began),
     });
+  const finish = (response: Response, code?: string) => {
+    record(response.status, code);
     response.headers.set("x-request-id", requestId);
     return response;
   };
@@ -210,6 +264,11 @@ export async function dispatch(routes: Route[], request: Request, host = expecte
         input: input as never,
         request,
       });
+      if (result instanceof InSteps) {
+        const response = stepsResponse(result, record);
+        response.headers.set("x-request-id", requestId);
+        return response;
+      }
       if (result instanceof Response) {
         for (const [name, value] of Object.entries(privateHeaders)) {
           if (!result.headers.has(name)) result.headers.set(name, value);
@@ -218,12 +277,9 @@ export async function dispatch(routes: Route[], request: Request, host = expecte
       }
       return finish(Response.json(result ?? { ok: true }, { headers: privateHeaders }));
     }
-    throw new AppError("not_found", 404, "That page or action does not exist.");
+    throw new AppError("not_found", 404, "We couldn’t find that page.");
   } catch (error) {
-    if (error instanceof AppError) return finish(errorResponse(error), error.code);
-    const failure = new AppError("unexpected", 500, "Something went wrong. Your saved work is unchanged.");
-    // Say where it failed. The message itself can repeat writing, so it stays out.
-    if (process.env.NODE_ENV === "development") console.error(placeOf(error));
-    return finish(errorResponse(failure), "unexpected");
+    const failure = failureOf(error);
+    return finish(errorResponse(failure), failure.code);
   }
 }

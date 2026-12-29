@@ -43,7 +43,7 @@ export const LAG = 0.12;
 export const WIDE = { least: 0.42, lag: 0.2 };
 export const CLOSE = 0.55;
 
-/** How alike two texts are, from their numbers. */
+/** How alike two texts are, from their numbers. Search asks SQLite for this. The tests hold SQLite to this one. */
 export function likeness(one: Int8Array, other: Int8Array): number {
   let [dot, a, b] = [0, 0, 0];
   for (let at = 0; at < one.length; at++) {

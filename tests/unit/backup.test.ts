@@ -512,7 +512,7 @@ describe("BACKUP-04 daily backups", () => {
     fs.renameSync(folder, `${folder}-away`);
     await dailyBackup(app);
     const { daily: status } = (await browse("GET", "/backup")).body;
-    expect(status.problem).toContain("not available");
+    expect(status.problem).toContain("isn’t available");
     expect(status.lastAt).toContain("2026-01-05");
     fs.renameSync(`${folder}-away`, folder);
     await dailyBackup(app);
@@ -606,6 +606,7 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "ALTER TABLE reader_settings DROP COLUMN auto_sources;",
   "ALTER TABLE reader_settings DROP COLUMN quote_covers; ALTER TABLE reader_settings DROP COLUMN note_covers;",
   "ALTER TABLE book DROP COLUMN cover_crop;",
   "ALTER TABLE import_source DROP COLUMN is_alone; ALTER TABLE import_source DROP COLUMN added; ALTER TABLE import_source DROP COLUMN editor;",
@@ -686,6 +687,17 @@ describe("BACKUP-01 pictures and older backups", () => {
       status: 507,
       body: { error: { code: "storage_full" } },
     });
+  });
+
+  it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
+    const { browse } = await filled();
+    await browse("PATCH", "/settings", { theme: "day" });
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 1));
+    await browse("PATCH", "/settings", { theme: "night", autoSources: false });
+    const checked = await browse("POST", "/restore", bytes);
+    expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);
+    const settings = await browserFor(current())("GET", "/settings");
+    expect(settings.body).toMatchObject({ theme: "day", autoSources: true });
   });
 
   it("leaves no false entry when a restore could not be committed", async () => {

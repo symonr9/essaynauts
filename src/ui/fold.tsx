@@ -35,13 +35,11 @@ interface FoldProps {
   /** Names the heading, so a link can lead here, and remembers whether the section is folded. */
   id: string;
   title: string;
-  /** Draw the section as a panel of its own. */
-  panel?: boolean;
   children: ReactNode;
 }
 
 /** A section with a heading that opens and closes it. It starts open and stays as the reader left it. */
-export function Fold({ id, title, panel, children }: FoldProps) {
+export function Fold({ id, title, children }: FoldProps) {
   const section = useRef<HTMLDetailsElement>(null);
   // The page under a window may have a section with this name.
   const name = useWindow() ? `window-${id}` : id;
@@ -58,7 +56,7 @@ export function Fold({ id, title, panel, children }: FoldProps) {
     return () => window.removeEventListener("hashchange", arrive);
   }, [id]);
   return (
-    <section className={panel ? "panel" : undefined} aria-labelledby={name}>
+    <section aria-labelledby={name}>
       <details
         ref={section}
         className="fold"

@@ -134,7 +134,7 @@ test("ART-04: the form stays usable while a page is slow", async ({ server, web,
   await openMore(dialog);
   await dialog.getByLabel("Web address").fill(`${web.url}/slow`);
   await dialog.getByRole("button", { name: "Get details" }).click();
-  const about = dialog.getByLabel("What it is about");
+  const about = dialog.getByLabel("What it’s about");
   await about.fill("My words");
   await dialog.getByRole("radio", { name: "Book", exact: true }).check();
   await dialog.getByLabel("Title (required)").fill("A book after all");
@@ -163,7 +163,7 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   const dialog = await openAdd(page);
   await dialog.getByLabel("Web address").fill(`${web.url}/broken`);
   await dialog.getByRole("button", { name: "Get details" }).click();
-  await expect(dialog.getByText("The picture from that page could not be used.")).toBeVisible();
+  await expect(dialog.getByText("Couldn’t use the picture from that page.")).toBeVisible();
   await dialog
     .locator('input[type="file"]')
     .setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: png(8, 12) });
@@ -171,7 +171,9 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await dialog.getByLabel("Web address").fill(`${web.url}/story`);
   await dialog.getByRole("button", { name: "Get details" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: "Filled in The Slow Tide" })).toHaveCount(1);
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "Filled in the details for The Slow Tide" }),
+  ).toHaveCount(1);
   expect(web.asked).not.toContain("/tide.png");
   const saved = page.waitForRequest(
     (request) => request.method() === "PUT" && request.url().includes("/cover"),
@@ -180,10 +182,10 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   expect((await saved).url()).not.toContain("from=page");
   await expect(page.getByRole("heading", { level: 1, name: "The Slow Tide" })).toBeVisible();
 
-  await page.goto(`${server.url}/settings`);
+  await page.goto(`${server.url}/settings#book-search`);
   await Promise.all([
     page.waitForResponse((reply) => reply.request().method() === "PATCH" && reply.ok()),
-    page.getByRole("checkbox", { name: /Search for details when adding/ }).uncheck(),
+    page.getByRole("switch", { name: "Look up details online" }).uncheck(),
   ]);
   await page.goto(`${server.url}/library`);
   const off = await openAdd(page);
@@ -205,7 +207,7 @@ test("ART-02: an article gets its world when it is read", async ({ server, page 
   await expect(page.getByRole("heading", { level: 1, name: "Ebb" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open article/ })).toHaveCount(0);
   await page.getByRole("tab", { name: "World" }).click();
-  await expect(page.getByText("Its world takes shape when you start or finish the article.")).toBeVisible();
+  await expect(page.getByText("Start or finish this article to discover its world.")).toBeVisible();
   await page.getByRole("tab", { name: "Your reading" }).click();
   await page
     .getByRole("group", { name: "Status", exact: true })
@@ -230,7 +232,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
   await dialog.getByLabel("Title (required)").fill("My own title");
   await address.fill(`${web.url}/closed`);
   await address.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("did not share the page");
+  await expect(dialog.getByRole("alert")).toContainText("get the details from that site");
   await expect(address).toHaveValue(`${web.url}/closed`);
   // Another link fills only what is still empty, and the next one takes its details away.
   await address.fill(`${web.url}/story`);
@@ -249,7 +251,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
   ).toBeLessThanOrEqual(0);
 });
 
-test("ART-08: a Link Note becomes an article and stays a Note", async ({ server, web, page }) => {
+test("ART-08: a link note becomes an article and stays a note", async ({ server, web, page }) => {
   await openReady(server, page, "/notes/new?kind=link");
   await page.getByRole("textbox", { name: "Address (required)" }).fill(`${web.url}/story`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -268,7 +270,7 @@ test("ART-08: a Link Note becomes an article and stays a Note", async ({ server,
 test("TALK-03: a link fills in a talk with its kind and its cover", async ({ server, web, page }) => {
   await openReady(server, page, "/library");
   const dialog = await openAdd(page, "Talk");
-  const kind = dialog.getByLabel("Kind of talk");
+  const kind = dialog.getByLabel("Type of talk");
   await expect(kind.locator("option")).toHaveText([
     "Not recorded",
     "Podcast",
@@ -292,7 +294,7 @@ test("TALK-03: a link fills in a talk with its kind and its cover", async ({ ser
     `${web.url}/hour`,
   );
   await page.getByRole("tab", { name: "Talk details" }).click();
-  await page.getByLabel("Kind of talk").selectOption("Lecture");
+  await page.getByLabel("Type of talk").selectOption("Lecture");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Lecture · R. Moss")).toBeVisible();
   await page.goto(`${server.url}/library`);
@@ -303,7 +305,7 @@ test("TALK-03: a link fills in a talk with its kind and its cover", async ({ ser
   await page.getByLabel("Website, church or event").fill("Harbor Radio");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Saved", { exact: false }).first()).toBeVisible();
-  await page.getByLabel("What it is", { exact: true }).selectOption("Article");
+  await page.getByLabel("Type", { exact: true }).selectOption("Article");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Article · R. Moss")).toBeVisible();
   await page.reload();

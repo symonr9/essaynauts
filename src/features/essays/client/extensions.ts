@@ -64,7 +64,7 @@ const raw = (name: string, inline: boolean) =>
     ],
     renderHTML: ({ node }) => [
       inline ? "code" : "pre",
-      { "data-raw": "", title: "Kept as written. This editor does not format it." },
+      { "data-raw": "", title: "This part can only be edited in Markdown." },
       node.attrs.value as string,
     ],
   });
@@ -106,9 +106,9 @@ const EssayImage = Image.extend({
             picture.alt = alt;
             dom.replaceChildren(picture);
           },
-          () => explain("This image is missing from this device."),
+          () => explain("This image is missing."),
         );
-      } else explain(`Image not loaded (${src.slice(0, 80)}). Attach a copy to see it.`);
+      } else explain(`Image not loaded (${src.slice(0, 80)}). Upload a copy to see it.`);
       return {
         dom,
         destroy: () => {
@@ -151,7 +151,7 @@ export const essayExtensions = (): Extensions => [
   FootnoteDefinition,
   raw("rawBlock", false),
   raw("rawInline", true),
-  Placeholder.configure({ placeholder: "Begin anywhere." }),
+  Placeholder.configure({ placeholder: "Start writing…" }),
 ];
 
 const TRACKING = /^(utm_\w+|fbclid|gclid|mc_eid|igshid)$/i;

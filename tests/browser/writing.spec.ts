@@ -73,12 +73,12 @@ test("W-02 and SAVE-01: a failed save keeps the text open, downloadable and unco
   await expect(body(page)).toContainText("April May");
   expect((await server.control("stop")).status).toBe(409);
   await server.fault("clear");
-  // The refused Quit asks the tab to save once more. That save may succeed before Retry is needed.
+  // The refused Quit asks the tab to save once more. That save may succeed before Try again is needed.
   const status = page.locator(".save-status");
   await expect(status).toHaveText(/^(Not saved|Saved)$/);
   if ((await status.innerText()) === "Not saved") {
     await page
-      .getByRole("button", { name: "Retry" })
+      .getByRole("button", { name: "Try again" })
       .click({ timeout: 3000 })
       .catch(() => {});
   }
@@ -139,7 +139,7 @@ test("ED-06 and ED-05: each essay keeps its sidebar, type and target", async ({ 
   await page.getByRole("button", { name: "Start writing" }).click();
   await page.getByRole("tab", { name: "Properties" }).click();
   await expect(page.getByLabel("Essay type")).toHaveValue("review");
-  await page.getByRole("button", { name: "Expand to essay" }).click();
+  await page.getByRole("button", { name: "Remove the word target" }).click();
   await expect(page.getByRole("button", { name: "Set a 500-word target" })).toBeVisible();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   await page.getByRole("link", { name: "Closed" }).click();
@@ -158,7 +158,7 @@ test("TRASH-01: an essay goes to Trash, returns and is deleted only after a choi
   await saved(page);
   await page.getByRole("tab", { name: "Properties" }).click();
   await page.getByRole("button", { name: "Unlock Fauna" }).click();
-  await expect(page.getByText("Fauna unlocked")).toBeVisible();
+  await expect(page.getByText("You discovered a new creature")).toBeVisible();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   const choose = async (item: string) => {
     await page.getByRole("button", { name: "Actions for Kept" }).click();

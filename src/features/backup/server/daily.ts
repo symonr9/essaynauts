@@ -39,7 +39,9 @@ export function dailyStatus(app: App): DailyStatus | null {
   const now = app.clock.now().getTime();
   // After days away, give the first backup time to run before calling it late.
   const isLate = now - Date.parse(status.lastAt) > 48 * HOUR && now - app.openedAt > HOUR;
-  return isLate ? { ...status, problem: `No backup has reached ${status.folder} for two days.` } : status;
+  return isLate
+    ? { ...status, problem: `There hasn’t been a backup in ${status.folder} for two days.` }
+    : status;
 }
 
 function readStatus(app: App): Stored | null {
@@ -51,7 +53,8 @@ function readStatus(app: App): Stored | null {
     return {
       folder: "",
       lastAt: null,
-      problem: "Your daily backup folder is not known. Choose it again.",
+      problem:
+        "We couldn’t read your backup settings, so daily backups have stopped. Choose your backup folder again.",
       missing: 0,
       complete: null,
       isOn: true,
@@ -105,24 +108,24 @@ const unusable = (message: string) => new AppError("invalid_folder", 400, messag
 function checkFolder(app: App, folder: string): string {
   // Opening a network address would send this Windows account's sign-in to whoever answers there.
   if (/^[\\/]{2}/.test(folder)) throw unusable("Choose a folder on this computer or a drive with a letter.");
-  if (!path.isAbsolute(folder)) throw unusable("Enter the whole path, such as D:\\Backups.");
+  if (!path.isAbsolute(folder)) throw unusable("Enter the full path, like D:\\Backups.");
   const target = path.resolve(folder);
   let place: string;
   try {
     if (!fs.statSync(target).isDirectory()) throw new Error("Not a folder");
     place = fs.realpathSync.native(target);
   } catch {
-    throw unusable("That folder does not exist. Create it first or check its spelling.");
+    throw unusable("That folder doesn’t exist. Create it first, or check the spelling.");
   }
   if (place === app.profile.root || isInside(place, app.profile.root)) {
-    throw unusable("Choose a folder outside your library, so losing one does not lose both.");
+    throw unusable("Choose a folder outside your library, so you don’t lose both at once.");
   }
   const probe = path.join(target, `essaynauts-${randomUUID()}.partial`);
   try {
     fs.writeFileSync(probe, "", { flag: "wx" });
     fs.rmSync(probe);
   } catch {
-    throw unusable("Essaynauts cannot save files in that folder. Choose another one.");
+    throw unusable("Essaynauts can’t save files in that folder. Choose another one.");
   }
   return target;
 }
@@ -175,18 +178,14 @@ export async function dailyBackup(app: App): Promise<void> {
           () => false,
         );
         if (!isReady) {
-          throw unusable(`${status.folder} is not available. Connect that drive or choose another folder.`);
+          throw unusable(`${status.folder} isn’t available. Connect the drive or choose another folder.`);
         }
         await needSpace(status.folder, librarySize(app));
         const { missing } = await writeBackup(app, made);
         await fs.promises.copyFile(made, partial);
         await syncFile(partial);
         if ((await sum(partial)) !== (await sum(made))) {
-          throw new AppError(
-            "backup_failed",
-            500,
-            "The copy in your backup folder did not match. It was removed.",
-          );
+          throw new AppError("backup_failed", 500, "The backup didn’t save correctly, so we removed it.");
         }
         // Today's file may be the last that held every picture. Keep it, and save a new one tomorrow.
         const isKept = missing > 0 && name === complete && fs.existsSync(path.join(status.folder, name));
@@ -205,7 +204,7 @@ export async function dailyBackup(app: App): Promise<void> {
     // Another backup is running. The next try comes in a few minutes.
     if (known && error.code === "backup_busy") return;
     report({ event: "daily_backup_failed", code: known ? error.code : "unexpected" });
-    const problem = known ? error.message : `Essaynauts could not save a backup in ${status.folder}.`;
+    const problem = known ? error.message : `Couldn’t save a backup in ${status.folder}.`;
     recordResult(app, { ...status, problem });
     return;
   }

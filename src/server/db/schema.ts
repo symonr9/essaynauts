@@ -41,6 +41,8 @@ export const readerSettings = sqliteTable("reader_settings", {
   /** Whether a Quote, and any other Note, shows the cover of its work. */
   quoteCovers: integer("quote_covers", { mode: "boolean" }).notNull().default(true),
   noteCovers: integer("note_covers", { mode: "boolean" }).notNull().default(true),
+  /** Whether the writing sidebar looks for sources by itself. It can only do so once the search model is here. */
+  autoSources: integer("auto_sources", { mode: "boolean" }).notNull().default(true),
   updatedAt: text("updated_at").notNull(),
 });
 

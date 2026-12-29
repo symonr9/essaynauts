@@ -1,27 +1,34 @@
 "use client";
 
-import Link from "next/link";
 import { Fragment, useRef, useState } from "react";
+import { NO_DETAILS } from "@/features/library/shared/library";
 import { Passage } from "@/features/notes/client/passage";
 import type { QuoteItem } from "@/features/notes/shared/notes";
+import { useWhy } from "@/features/search/client/found";
+import type { Reason } from "@/features/search/shared/search";
 import { Button, Dialog, Field } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import { endQuoteDrag, partOf, startQuoteDrag } from "./quote-drag";
 
 interface SourceCardProps {
   quote: QuoteItem;
+  /** Why it was found, when it answers a search. */
+  why?: Reason[];
   readOnly: boolean;
   onInsert: (quote: QuoteItem) => void;
 }
 
 /** One saved Quote. Insert all of it or only some words, by button, keyboard or dragging. */
-export function SourceCard({ quote, readOnly, onInsert }: SourceCardProps) {
+export function SourceCard({ quote, why, readOnly, onInsert }: SourceCardProps) {
   const [choosing, setChoosing] = useState(false);
   const [missing, setMissing] = useState(false);
+  const reason = useWhy(why ?? []);
   const words = useRef<HTMLSpanElement>(null);
   const passage = useRef<HTMLTextAreaElement>(null);
   const name = quote.text.slice(0, 60);
-  const source = [quote.book?.title ?? quote.attribution, quote.edition, quote.place].filter(Boolean);
+  const edition = quote.edition === NO_DETAILS ? null : quote.edition;
+  const source = [quote.book?.title ?? quote.attribution, edition, quote.place].filter(Boolean);
   const insertPart = () => {
     const { selectionStart, selectionEnd } = passage.current!;
     const part = partOf(quote, selectionStart, selectionEnd);
@@ -35,7 +42,7 @@ export function SourceCard({ quote, readOnly, onInsert }: SourceCardProps) {
   };
   return (
     <div
-      className="stack-tight"
+      className="stack-tight source-card"
       onDragStart={(event) => startQuoteDrag(event, quote, words.current?.firstChild as Text | null)}
       onDragEnd={endQuoteDrag}
     >
@@ -53,35 +60,34 @@ export function SourceCard({ quote, readOnly, onInsert }: SourceCardProps) {
           : "Source not recorded"}
         {quote.highlighted && " · Highlight"}
       </p>
-      <div className="row">
+      <div className="card-tools">
         <Button
           icon="quote"
-          aria-label={`Insert Quote: ${name}`}
+          iconOnly={`Insert quote: ${name}`}
+          data-tip="Insert quote"
           aria-disabled={readOnly}
           onClick={() => !readOnly && onInsert(quote)}
-        >
-          Insert Quote
-        </Button>
+        />
         <Button
-          aria-label={`Insert some words from: ${name}`}
+          icon="crop"
+          iconOnly={`Insert some words from: ${name}`}
+          data-tip="Insert some words"
           aria-disabled={readOnly}
           onClick={() => {
             if (readOnly) return;
             setMissing(false);
             setChoosing(true);
           }}
-        >
-          Insert some words
-        </Button>
+        />
+        <IconLink icon="external" label={`Open: ${name}`} data-tip="Open" href={`/notes/${quote.noteId}`} />
+        {reason.button}
         {!readOnly && (
           <span className="drag-handle" draggable aria-hidden="true" title="Drag into your essay">
             <Icon name="move" />
           </span>
         )}
-        <Link className="small" href={`/notes/${quote.noteId}`} aria-label={`Open: ${name}`}>
-          Open
-        </Link>
       </div>
+      {reason.text}
       <Dialog title="Insert some words" open={choosing} onClose={() => setChoosing(false)} wide>
         <form
           className="stack"
@@ -92,8 +98,8 @@ export function SourceCard({ quote, readOnly, onInsert }: SourceCardProps) {
         >
           <Field
             label="Select the words"
-            hint="Drag across the words, or use Shift with the arrow keys."
-            error={missing ? "Select some words first." : null}
+            hint="Drag to select, or hold Shift and use the arrow keys."
+            error={missing ? "Select some text first." : null}
           >
             {(control) => (
               <Passage {...control} boxRef={passage} text={quote.text} onSelect={() => setMissing(false)} />

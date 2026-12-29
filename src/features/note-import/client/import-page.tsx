@@ -53,13 +53,13 @@ interface Added {
   /** The book that was chosen for the paste. */
   book: PickedBook | null;
 }
-const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+const count = (total: number) => `${total} ${total === 1 ? "note" : "notes"}`;
 
 const HOME = "/import/notes";
 const SOURCES = `${HOME}?view=sources`;
 const reviewUrl = (id: string) => `${HOME}?review=${id}`;
 
-/** Paste notes, check what they became, and add them. A review is saved, so it can wait under Review in progress. */
+/** Paste notes, check what they became, and add them. A review is saved, so it can wait under Continue your import. */
 export function NoteImportPage() {
   const draft = useDraft<Work>("note-import", EMPTY);
   const { text, book, sources } = draft.value;
@@ -161,9 +161,7 @@ export function NoteImportPage() {
       const read = await openReview(id);
       setReview(read);
       if (read.isLost) {
-        setOpenProblem(
-          "This review went on in another tab. The last changes you made here could not be saved and are gone.",
-        );
+        setOpenProblem("You continued this review in another tab, so your last changes here weren’t saved.");
       }
       if (wanted !== id) go(reviewUrl(id), isReplaced);
       return true;
@@ -233,7 +231,7 @@ export function NoteImportPage() {
         <div role="status">
           {run.isLimited && (
             <p className="message" data-tone="warn">
-              Your account reached a limit. Sorting goes on by itself in a minute.
+              You’ve reached a limit with your AI provider. Sorting will continue in about a minute.
             </p>
           )}
         </div>
@@ -517,7 +515,7 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
             : { ...one, title: guess.title, person: one.person || guess.person };
         });
         read.sources.forEach((one, index) => one ?? missed.add(index));
-        if (missed.size) problem = "The model named only some of these sources. The others say so.";
+        if (missed.size) problem = "AI could only name some of these sources. Fill in the rest.";
       } catch (reason) {
         problem = messageOf(reason);
       }
@@ -586,7 +584,7 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
       >
         <Field
           label="Your notes"
-          hint="Copy a note from iCloud.com or a page from Google Docs and paste it here. Bullets and headings are kept."
+          hint="Paste notes from any app, like Apple Notes or Google Docs. We’ll keep bullets and headings."
           error={error}
         >
           {(control) => (
@@ -615,7 +613,7 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
         </Field>
         {!settings && answers.error && (
           <Message tone="bad">
-            <p>{answers.error} The model for sorting is not known yet.</p>
+            <p>{answers.error} Couldn’t check your AI settings.</p>
             <div>
               <Button
                 onClick={() => {
@@ -629,22 +627,22 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
           </Message>
         )}
         {settings && (
-          <div className="stack-tight" role="group" aria-label="How it is sorted">
+          <div className="stack-tight" role="group" aria-label="How to sort">
             <p>
-              Model: <strong>{hasModel ? modelLabel(settings) : "None"}</strong>
+              AI: <strong>{hasModel ? modelLabel(settings) : "Off"}</strong>
               <span className="small quiet">
                 {" · "}
                 {hasModel
-                  ? `${providerLabel(settings.provider)} reads your notes and suggests Quotes, Thoughts, works and tags.`
-                  : "Your notes will be split at empty lines. A model is optional and finds more."}
+                  ? `${providerLabel(settings.provider)} will read your notes and suggest quotes, thoughts, sources and tags.`
+                  : "We’ll start a new note at each blank line. Turn on AI for better results."}
               </span>
             </p>
             <div className="row">
               <Link className="button" href="/settings#note-import">
                 Review import settings
               </Link>
-              <Link className="button" data-kind="quiet" href="/settings#answers">
-                {hasModel ? "Change the model" : "Choose a model"}
+              <Link className="button" data-kind="quiet" href="/settings#ai-summaries">
+                {hasModel ? "Change AI settings" : "Turn on AI"}
               </Link>
             </div>
           </div>
@@ -670,7 +668,7 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
                 rescueFocus(submit);
               }}
             >
-              Divide it by source
+              Split by source
             </Button>
           )}
           {error && hasModel && text.trim() && !running && (
@@ -680,15 +678,15 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
                 rescueFocus(submit);
               }}
             >
-              Split at empty lines instead
+              Split at blank lines instead
             </Button>
           )}
         </div>
         <p role="status" className="visually-hidden">
           {isAsking &&
             (isAsking === "names"
-              ? "The model is reading what your notes are from."
-              : "The model is reading your notes. A long note can take a few minutes. Keep this page open.")}
+              ? "Finding out where your notes are from…"
+              : "Reading your notes. This can take a few minutes, so keep this page open.")}
         </p>
         {isAsking && (
           <Waiting
@@ -731,8 +729,8 @@ function Waiting({ reader, what }: { reader: string; what: string }) {
         </p>
         <p className="small quiet">
           {seconds < LONG_S
-            ? "A long note can take a few minutes. Keep this page open."
-            : "Still working. Keep this page open, or stop and paste a shorter part."}
+            ? "This can take a few minutes, so keep this page open."
+            : "Still working. Keep this page open, or stop and try fewer notes."}
         </p>
       </div>
     </div>
@@ -764,7 +762,7 @@ function Source({
             </span>
           </>
         ) : (
-          "Choose it here to give every Note its book."
+          "Choose a book if all your notes are from it."
         )}
       </p>
       <div className="row">
@@ -812,7 +810,7 @@ function AddedNotes({ added, focus }: { added: Added | null; focus: () => HTMLEl
       const rest = kept
         ? ` ${count(kept)} stayed, because you changed or moved ${kept === 1 ? "it" : "them"}.`
         : "";
-      const text = `${count(moved)} moved to Trash, where you can restore them.${rest} New works stay in your library.`;
+      const text = `${count(moved)} moved to Trash.${rest} New library entries weren’t removed.`;
       setResult({ of, text, isUndone: true });
     } catch (reason) {
       setResult({ of, text: messageOf(reason), isUndone: false });
@@ -844,7 +842,7 @@ function Done({ added, onAgain }: { added: Added; onAgain: () => void }) {
     <div className="stack">
       <div className="row">
         <Link ref={more} className="button" data-kind="primary" href="/notes">
-          See your Notes
+          See your notes
         </Link>
         <Button onClick={onAgain}>Import more</Button>
       </div>

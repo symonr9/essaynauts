@@ -92,16 +92,6 @@
   }
 
   /* What the essay is, then finishing it. */
-  .essay-state {
-    display: grid;
-    gap: var(--gap-2);
-  }
-  .essay-finish {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--gap-2);
-  }
 
   /* Small art on its own night sky, so its colors read the same in both themes. */
   .essay-pill {
@@ -159,7 +149,7 @@
       flex: 1 0 auto;
       justify-items: center;
       gap: 2px;
-      padding: var(--gap-1) var(--gap-2);
+      padding: var(--gap-1) 2px;
       font-size: 0.75rem;
     }
   }
@@ -206,6 +196,27 @@
     overflow-x: hidden;
     overscroll-behavior: contain;
     overflow-wrap: anywhere;
+  }
+  .essay-sidebar {
+    & .line-end > :first-child {
+      flex-grow: 1;
+    }
+    & .card {
+      --card-pad: var(--gap-3);
+    }
+    & .found-group {
+      font-size: var(--text-small);
+      color: var(--quiet);
+    }
+    & .source-card .clamp,
+    & .found .clamp {
+      -webkit-line-clamp: 4;
+      line-clamp: 4;
+    }
+  }
+  /* Without a message it takes no room. */
+  .sidebar-notice:not(:has(:not(:empty))):not(:focus) {
+    position: absolute;
   }
   /* Stays in view beside whichever card was used. */
   .sidebar-notice {

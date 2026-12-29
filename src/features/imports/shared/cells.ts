@@ -60,7 +60,7 @@ export function keepUsual(rows: ParsedRow[]) {
     if (incoming?.tags) incoming.tags = incoming.tags.filter((name) => usual.has(tagKey(name)));
 }
 
-export const BAD_ROW = "This row has a different number of columns from the first row.";
+export const BAD_ROW = "This row has too many or too few columns.";
 export const NO_TITLE = "The Title column is empty.";
 
 /** Where each named column is. A missing or repeated one that matters stops the file. */

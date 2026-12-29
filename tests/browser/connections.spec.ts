@@ -54,7 +54,7 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
   await page.locator("summary", { hasText: "Linked writing" }).click();
   await page.getByRole("button", { name: "Link writing" }).click();
   await pick(page, "Link writing", "Nobody checked the rope.", "Notes");
-  await expect(page.getByText("Linked. It shows on both.")).toBeVisible();
+  await expect(page.getByText("Linked.")).toBeVisible();
   await page.getByRole("button", { name: "Link writing" }).click();
   await pick(page, "Link writing", "Who waits", "Essays");
   await expect(page.getByRole("link", { name: "Who waits" })).toBeVisible();
@@ -76,7 +76,7 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
   await page.getByRole("tab", { name: "Properties" }).click();
   await page.locator("summary", { hasText: "Linked writing" }).click();
   await page.getByRole("button", { name: "Unlink Who waits" }).click();
-  await expect(page.getByText("Unlinked. Nothing was deleted.")).toBeVisible();
+  await expect(page.getByText("Unlinked.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Who waits" })).toBeHidden();
   await expect(page.getByRole("link", { name: "Nobody checked the rope." })).toBeVisible();
   await page.goto(`${server.url}/essays`);
@@ -93,22 +93,22 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   const write = async (text: string, decision: string) => {
     await page.getByRole("button", { name: "Write a reflection" }).click();
     const form = page.getByRole("form", { name: "New reflection" });
-    await form.getByLabel("The claim (required)").fill("Breaking a promise always shows disloyalty.");
+    await form.getByLabel("The idea (required)").fill("Breaking a promise always shows disloyalty.");
     await form.getByLabel("What you think (required)").fill(text);
     await form.getByLabel(decision).check();
-    await form.getByRole("button", { name: "Add a Quote" }).click();
-    await pick(page, "Add a Quote", "She broke her word", "All quotes");
+    await form.getByRole("button", { name: "Add a quote" }).click();
+    await pick(page, "Add a quote", "She broke her word", "All quotes");
     await form.getByRole("button", { name: "Save reflection" }).click();
-    await expect(page.getByText("Reflection saved with today’s date.")).toBeVisible();
+    await expect(page.getByText("Reflection saved.")).toBeVisible();
   };
-  await write("It does.", "I keep the claim");
-  await write("Not when it protectd him.", "It needs a qualification");
+  await write("It does.", "I still agree");
+  await write("Not when it protectd him.", "It depends");
   const cards = region(page, "Reflections").locator("li.card");
   await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toContainText("It needs a qualification");
-  await cards.first().getByRole("button", { name: "Correct wording" }).click();
+  await expect(cards.first()).toContainText("It depends");
+  await cards.first().getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("What you think (required)").fill("Not when it protected him.");
-  await page.getByRole("button", { name: "Save correction" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText("Not when it protected him.");
   await cards.first().locator("summary").click();
@@ -118,34 +118,34 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   const other = await page.context().newPage();
   await other.goto(server.url + subject);
   const theirs = region(other, "Reflections").locator("li.card").first();
-  await theirs.getByRole("button", { name: "Correct wording" }).click();
+  await theirs.getByRole("button", { name: "Edit" }).click();
   await other.getByLabel("What you think (required)").fill("From the other tab.");
-  await cards.first().getByRole("button", { name: "Correct wording" }).click();
+  await cards.first().getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("What you think (required)").fill("Not when it saved him.");
-  await other.getByRole("button", { name: "Save correction" }).click();
+  await other.getByRole("button", { name: "Save" }).click();
   // The form holds the same words, so wait for it to close before trusting that they were saved.
-  await expect(other.getByRole("button", { name: "Save correction" })).toHaveCount(0);
+  await expect(other.getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(theirs).toContainText("From the other tab.");
   await other.close();
-  await page.getByRole("button", { name: "Save correction" }).click();
-  await page.getByRole("button", { name: "Load the newer version" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Load the latest, keep my changes" }).click();
   await expect(page.getByText("From the other tab.").first()).toBeVisible();
   await expect(page.getByLabel("What you think (required)")).toHaveValue("Not when it saved him.");
-  await page.getByRole("button", { name: "Save correction" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
   // As above, the open form already holds these words.
-  await expect(page.getByRole("button", { name: "Save correction" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(cards.first()).toContainText("Not when it saved him.");
 
   const unpack = async () => {
-    await page.goto(`${server.url}/settings`);
+    await page.goto(`${server.url}/settings#data`);
     const file = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download your writing" }).click();
+    await page.getByRole("button", { name: "Download files" }).click();
     return readFileSync((await (await file).path())!, "utf8");
   };
   expect(await unpack()).toContain("Not when it saved him.");
   await page.goto(server.url + subject);
-  await cards.first().getByRole("button", { name: "Remove reflection" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await cards.first().getByRole("button", { name: "Delete reflection" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(cards).toHaveCount(1);
   const after = await unpack();
   expect(after).not.toContain("Not when it saved him.");

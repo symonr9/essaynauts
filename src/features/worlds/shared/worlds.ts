@@ -17,7 +17,7 @@ export const WORLD_VIEWS = [
 ] as const satisfies readonly { value: string; label: string; icon: IconName }[];
 export type WorldView = (typeof WORLD_VIEWS)[number]["value"];
 export const WORLD_KINDS = [
-  { value: "all", label: "Any kind" },
+  { value: "all", label: "Any type" },
   { value: "planet", label: "Single planets" },
   { value: "system", label: "Systems" },
 ] as const;

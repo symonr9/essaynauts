@@ -449,7 +449,7 @@ export interface Switched {
 
 const TOO_DEEP: ConversionIssue = {
   kind: "blocked",
-  message: "This text is nested too deeply to show visually. It stays safe as Markdown.",
+  message: "This text has too many levels to show here. You can still edit it in Markdown.",
 };
 
 /** Text nested beyond what can be read keeps its words, so saving and counting still work. */
@@ -471,14 +471,17 @@ export function switchMode(document: EssayDocument): Switched {
       document: { v: 1, mode: "source", content },
       issues: exact
         ? []
-        : [{ kind: "removed", message: "Some formatting has no Markdown form and was left out." }],
+        : [{ kind: "removed", message: "Some formatting couldn’t be converted to Markdown." }],
     };
   }
   const { doc, issues } = readSource(document.content);
   const visual: EssayDocument = { v: 1, mode: "visual", content: doc };
   if (issues.includes(TOO_DEEP) || !isEssayDocument(visual)) return { document, issues: [TOO_DEEP] };
   if (!issues.length && !sameContent(fromSource(toMarkdown(doc)).doc, doc)) {
-    issues.push({ kind: "changes", message: "Some Markdown will be rewritten in an equivalent form." });
+    issues.push({
+      kind: "changes",
+      message: "Some Markdown may be written a little differently, with the same result.",
+    });
   }
   return { document: visual, issues };
 }

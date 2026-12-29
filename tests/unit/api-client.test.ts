@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { api } from "@/ui/api";
+import { api, apiInSteps } from "@/ui/api";
 
 describe("LOCAL-01 page requests", () => {
   const unsent = "known-only-to-the-page";
@@ -35,5 +35,52 @@ describe("LOCAL-01 page requests", () => {
     const broken = new ReadableStream({ start: (stream) => stream.error(new Error("cut")) });
     answer = (url) => (url.includes("/proof") ? proofFor(url, unsent) : new Response(broken));
     await expect(api("PUT", "/essays/1", {})).rejects.toMatchObject({ code: "unreachable", status: 0 });
+  });
+
+  describe("a reply in steps", () => {
+    const inParts = (...parts: string[]) =>
+      new Response(
+        new ReadableStream({
+          start(stream) {
+            // Cut where a network would cut it, even inside a letter.
+            for (const part of parts) stream.enqueue(Uint8Array.from(Buffer.from(part, "latin1")));
+            stream.close();
+          },
+        }),
+      );
+    const bytes = (words: string) => Buffer.from(words, "utf8").toString("latin1");
+    const read = async (...parts: string[]) => {
+      answer = (url) => (url.includes("/proof") ? proofFor(url, unsent) : inParts(...parts));
+      const steps: unknown[] = [];
+      const reply = await apiInSteps("/answers/ask", {}, (step) => steps.push(step)).catch((error) => ({
+        error,
+      }));
+      return { steps, reply };
+    };
+
+    it("hears each step and then the reply, however the lines are cut", async () => {
+      const all = bytes(
+        `{"step":{"at":"found"}}\n{"step":{"at":"reading"}}\n{"reply":{"text":"Misérables"}}\n`,
+      );
+      const cut = all.indexOf("\u00c3") + 1;
+      const { steps, reply } = await read(all.slice(0, 9), all.slice(9, cut), all.slice(cut));
+      expect(steps).toEqual([{ at: "found" }, { at: "reading" }]);
+      expect(reply).toEqual({ text: "Misérables" });
+    });
+
+    it("shows the error that ended it", async () => {
+      const { steps, reply } = await read(
+        `{"step":{"at":"found"}}\n{"error":{"code":"answer_stale","status":409,"message":"Ask again."}}\n`,
+      );
+      expect(steps).toHaveLength(1);
+      expect(reply).toMatchObject({ error: { code: "answer_stale", status: 409, message: "Ask again." } });
+    });
+
+    it("never takes a reply without its last line for a whole one", async () => {
+      for (const end of ["", `{"reply":{"text":"Mis`]) {
+        const { reply } = await read(`{"step":{"at":"found"}}\n${end}`);
+        expect(reply).toMatchObject({ error: { code: "unreachable" } });
+      }
+    });
   });
 });

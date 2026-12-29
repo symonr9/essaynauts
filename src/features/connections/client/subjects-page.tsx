@@ -40,7 +40,7 @@ export function AllSubjects() {
   };
   return (
     <>
-      <p className="quiet">A subject gathers your Notes and essays on one topic, such as trust or the sea.</p>
+      <p className="quiet">Group your notes and essays by topic, like trust or the sea.</p>
       <form
         className="row row-end"
         onSubmit={(event) => {
@@ -94,7 +94,7 @@ export function AllSubjects() {
               ))}
             </ul>
           ) : (
-            <p className="empty quiet">{query ? "No subject matches that." : "Your subjects appear here."}</p>
+            <p className="empty quiet">{query ? "No subjects found." : "No subjects yet."}</p>
           )
         }
       </Paged>

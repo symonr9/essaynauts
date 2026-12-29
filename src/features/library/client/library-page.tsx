@@ -78,7 +78,7 @@ export function LibraryPage() {
         title="Library"
         icon={iconFor("/library")}
         help="library"
-        lead="Each work is a world. Time with it changes it, and writing brings creatures to it."
+        lead="Every book, movie and game here is its own world."
         actions={
           <>
             <Button icon="tag" iconOnly="Edit tags" onClick={() => setTagging(true)} />
@@ -189,7 +189,7 @@ export function LibraryPage() {
                 checked={filters.hidden}
                 onChange={(event) => change({ hidden: event.target.checked })}
               />
-              Only hidden works
+              Only hidden items
             </label>
           </FilterBar>
         }
@@ -205,8 +205,8 @@ export function LibraryPage() {
             onChanged={() => setTagVersion((version) => version + 1)}
             empty={
               filtered
-                ? "Nothing matches. Change the search or filters, or choose Clear filters."
-                : "Books, movies, TV shows, games, articles and talks will appear here. Add one by hand or import a file."
+                ? "No results. Try a different search, or clear your filters."
+                : "Books, movies, TV shows, games, articles and talks will show up here. Add one by hand or import a file."
             }
           />
         )}
@@ -257,8 +257,8 @@ function Waiting() {
         <Message>
           <p>
             {open.data.current.state === "applying"
-              ? "An import stopped partway. What was added is safe."
-              : "An import is waiting for your review."}
+              ? "Your import didn’t finish. Everything added so far is saved."
+              : "You have an import to review."}
           </p>
           <div>
             <Link className="button" href="/library/import">

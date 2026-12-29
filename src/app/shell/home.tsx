@@ -76,13 +76,13 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   return (
     <div className="stack home">
       <PageHeader
-        title="Make something of what you read."
+        title="Welcome back. What’s on your mind?"
         icon={iconFor("/")}
         help="home"
         headingRef={headingRef}
         actions={
           <ActionMenu
-            label="New: essay, library entry, Note, prompt or import"
+            label="Create something new"
             kind="primary"
             icon="plus"
             text="New"
@@ -136,15 +136,15 @@ function Summary({ summary, reload, onAddBook }: SummaryProps) {
             {counts.books ? (
               <Count total={counts.books} noun="in your library" />
             ) : (
-              <Button onClick={onAddBook}>Add your first work</Button>
+              <Button onClick={onAddBook}>Add your first book, movie or show</Button>
             )}
           </li>
           <li>
             {counts.notes ? (
-              <Count total={counts.notes} noun={counts.notes === 1 ? "Note" : "Notes"} />
+              <Count total={counts.notes} noun={counts.notes === 1 ? "note" : "notes"} />
             ) : (
               <span>
-                <Link href="/notes/new">Save your first Note</Link> or{" "}
+                <Link href="/notes/new">Save your first note</Link> or{" "}
                 <Link href="/import/notes">import some</Link>
               </span>
             )}
@@ -273,12 +273,12 @@ function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; relo
                   <div className="home-reading-actions" role="group" aria-label={title}>
                     <IconLink
                       icon="quote"
-                      label={`Save a Quote from ${title}`}
+                      label={`Save a quote from ${title}`}
                       href={`/notes/new?kind=quote&book=${id}`}
                     />
                     <IconLink
                       icon="thought"
-                      label={`Add a Note about ${title}`}
+                      label={`Add a note about ${title}`}
                       href={`/notes/new?kind=thought&book=${id}`}
                     />
                     <Button
@@ -295,7 +295,7 @@ function ReadingNow({ reading, reload }: { reading: HomeSummary["reading"]; relo
             })}
           </ul>
         ) : (
-          <p className="quiet">What you start reading, watching or playing appears here.</p>
+          <p className="quiet">Books, movies and games you’ve started will show up here.</p>
         )}
         {total > books.length && (
           <Link href="/library" onClick={() => leaveFor("library", { ...LIBRARY_START, status: "reading" })}>
@@ -320,8 +320,8 @@ const RECENT_NOTES = 4;
 function RecentNotes() {
   const resource = useResource<NotePage>(`/notes?sort=added&limit=${RECENT_NOTES}`);
   return (
-    <Section title="Recent Notes" more={{ href: "/notes", label: "Open your Notes" }}>
-      <Loaded resource={resource} what="your Notes">
+    <Section title="Recent notes" more={{ href: "/notes", label: "Open your notes" }}>
+      <Loaded resource={resource} what="your notes">
         {({ notes }) =>
           notes.length ? (
             <ul className="home-reading">
@@ -341,7 +341,7 @@ function RecentNotes() {
               ))}
             </ul>
           ) : (
-            <p className="quiet">Your newest Notes appear here.</p>
+            <p className="quiet">Your latest notes will show up here.</p>
           )
         }
       </Loaded>
@@ -364,7 +364,7 @@ function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
           ))}
         </ul>
       ) : (
-        <p className="quiet">Your first world appears when you add something to your library.</p>
+        <p className="quiet">Add something to your library to discover its world.</p>
       )}
     </Section>
   );
@@ -396,7 +396,7 @@ function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary
           </span>
         </p>
       ) : (
-        <p className="small quiet">Write an essay to meet your first Fauna.</p>
+        <p className="small quiet">Write a long enough essay to unlock your first creature.</p>
       )}
     </Section>
   );
@@ -426,25 +426,28 @@ function Activity({ weeks }: { weeks: HomeWeek[] }) {
           </li>
         ))}
       </ol>
-      <table className="visually-hidden">
-        <caption>Notes and essays started each week</caption>
-        <thead>
-          <tr>
-            <th scope="col">Week of</th>
-            <th scope="col">Notes</th>
-            <th scope="col">Essays</th>
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week.start}>
-              <th scope="row">{weekOf(week)}</th>
-              <td>{week.notes}</td>
-              <td>{week.essays}</td>
+      {/* A table ignores the size that hides it, so a box around it is hidden instead. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>Notes and essays you started each week</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week of</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Essays</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weeks.map((week) => (
+              <tr key={week.start}>
+                <th scope="row">{weekOf(week)}</th>
+                <td>{week.notes}</td>
+                <td>{week.essays}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Section>
   );
 }

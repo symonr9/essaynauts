@@ -2,29 +2,33 @@
 
 Search looks through your Notes, highlights, essays, reflections and library at once. Press Ctrl+K on any page.
 
-![Search results grouped by whose words they are.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/search.webp)
+![Search results in a grid, each with its type.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/search.webp)
 
 ## Choose how to match
 
 | Match by | What you get |
 | --- | --- |
-| Words and meaning | Your words, and ideas close to them |
+| Best match | Your words, plus similar ideas |
 | Exact words | Only results with every word |
-| Themes | Ideas that match, whatever the wording |
+| Similar ideas | Notes about the same thing, in any words |
 
-Until you [download the search model](#search-by-meaning), **Words and meaning** and **Themes** compare words only.
+Until you [turn on smart search](#smart-search), all three compare words only.
 
-Results are grouped into words from your library, what you thought, and your essays. **Why this match?** explains each one.
+Results come in one collection, best match first, and each card names its type. **All types** can show one type alone. **Why this match?** explains each one. **View** shows them as a grid or a list.
 
-## Search by meaning
+## Smart search
 
-Meaning needs a search model, a download of about 34 MB. Open **Settings**, then **Search and summaries**. Essaynauts then goes through your library in the background. The model runs on your computer.
+Smart search finds ideas close to yours, even when the words are different. It also gives you [suggestions as you write](Essays.md#suggestions-as-you-write).
+
+Open **Settings**, then **Search and AI**, and choose **Turn on smart search**. Essaynauts downloads about 34 MB once and goes through your library in the background. It runs on your computer and uses about 250 MB of memory while it works. It works best in English.
 
 ## Summarize what you saved
 
-Summaries are optional. Choose Claude, Ollama Cloud or Ollama in **Settings**, under **Search and summaries**. Search then has a **Summarize** button.
+AI summaries are optional. In **Settings**, under **Search and AI**, choose Claude, Ollama Cloud or Ollama as your AI provider. Search then has a **Summarize** button.
 
-A summary uses at most ten passages and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.
+While it works, the page shows each step: finding passages, reading them, then checking quotations against them. The passages in use are marked in your results.
+
+A summary uses at most ten passages and numbers them, so you can check each point. Point at a point, or tap it, to see its passages outlined. Point at a numbered passage to see which points use it. The summary can still misread them, so open a source before you rely on it.
 
 ## What a service receives
 
@@ -33,10 +37,10 @@ With Claude or Ollama Cloud, these go to that service when you use them:
 | You choose | It receives |
 | --- | --- |
 | Summarize | Your search and up to ten passages |
-| Question from my Notes | Your claim and up to six passages |
+| Question from my notes | Your claim and up to six passages |
 | Research this world | A work's title, creator and year |
-| Sorting imported notes | [The notes and a few names](Import-notes.md#use-a-model) |
+| Sorting imported notes | [The notes and a few names](Import-notes.md#use-ai) |
 
-Saved Anecdotes are left out of passages unless you choose **Use my Anecdotes too**.
+Saved Anecdotes are left out of passages unless you turn on **Include anecdotes**.
 
 You use your own account with it, which may cost money. Ollama can run on your own computer.

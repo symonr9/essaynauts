@@ -18,7 +18,7 @@ const sessionKey = () => localStorage.getItem("essaynauts-key") ?? "";
 const OFFLINE = new ApiError(
   "unreachable",
   0,
-  "Essaynauts is not running. Open it again from its shortcut, then retry.",
+  "Essaynauts isn’t running. Open it again, then try once more.",
 );
 
 /** A value that only this tab's server also knows. Use it to check an answer. Never put it in a request. */
@@ -62,12 +62,12 @@ async function confirmServer(signal?: AbortSignal): Promise<void> {
   throw new ApiError(
     "no_session",
     401,
-    "This tab is no longer connected, so nothing was sent. Open Essaynauts from the tray.",
+    "This tab lost its connection, so nothing was sent. Open Essaynauts again from the tray icon.",
   );
 }
 
 /** Sent as a POST, but they change nothing a page shows. Whoever needs new designs reads again after settleAll. */
-const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle)$|\/presence$/;
+const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle|answers\/ask)$|\/presence$/;
 
 async function request(
   method: string,
@@ -115,7 +115,7 @@ async function send(method: string, path: string, body?: unknown, signal?: Abort
   throw new ApiError(
     data?.error?.code ?? "unexpected",
     response.status,
-    data?.error?.message ?? "Something went wrong. Retry.",
+    data?.error?.message ?? "Something went wrong. Try again.",
     data?.error?.details,
   );
 }
@@ -135,6 +135,48 @@ export async function api<T>(method: string, path: string, body?: unknown, signa
   return (await read(await request(method, path, body, signal), "json", signal)) as T;
 }
 
+/** Like `api`, for a reply that says how far it is. The reply comes last, after everything `onStep` hears. */
+export async function apiInSteps<T, Step>(
+  path: string,
+  body: unknown,
+  onStep: (step: Step) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await request("POST", path, body, signal);
+  let rest = "";
+  const lines = async function* () {
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    try {
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        const parts = (rest + part.value).split("\n");
+        rest = parts.pop()!;
+        yield* parts;
+      }
+    } finally {
+      // Whoever stops reading early hangs up, so the server does not go on for nobody.
+      void reader.cancel().catch(() => {});
+    }
+  };
+  try {
+    for await (const line of lines()) {
+      const said = JSON.parse(line) as {
+        step?: Step;
+        reply?: T;
+        error?: { code: string; status: number; message: string; details?: Record<string, unknown> };
+      };
+      if (said.error) {
+        throw new ApiError(said.error.code, said.error.status, said.error.message, said.error.details);
+      }
+      if ("reply" in said) return said.reply as T;
+      if (said.step) onStep(said.step);
+    }
+  } catch (error) {
+    if (signal?.aborted || error instanceof ApiError) throw error;
+  }
+  // It stopped without its last line, so nobody can tell how it ended.
+  throw OFFLINE;
+}
+
 export const apiFile = async (method: string, path: string, body?: unknown): Promise<Blob> =>
   (await read(await request(method, path, body), "blob")) as Blob;
 
@@ -152,4 +194,4 @@ export function apiBeacon(path: string, body: unknown): void {
 }
 
 export const messageOf = (error: unknown): string =>
-  error instanceof ApiError ? error.message : "Something went wrong. Retry.";
+  error instanceof ApiError ? error.message : "Something went wrong. Try again.";

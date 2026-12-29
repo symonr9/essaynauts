@@ -19,7 +19,9 @@ const version = option("--version") ?? JSON.parse(fs.readFileSync("package.json"
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("Use a version such as 1.2.3.");
 const wantedNode = fs.readFileSync(".nvmrc", "utf8").trim().replace(/^v/, "");
 if (process.versions.node !== wantedNode) throw new Error(`Run this build with Node.js ${wantedNode}.`);
-if (!fs.existsSync("dist/app/server.js")) throw new Error("Run npm run build first.");
+for (const file of ["server.js", "search/vec0.dll"]) {
+  if (!fs.existsSync(path.join("dist/app", file))) throw new Error("Run npm run build first.");
+}
 
 // PowerShell 7 hands its module folders to child processes, and Windows PowerShell cannot load them.
 for (const name of Object.keys(process.env)) if (/^psmodulepath$/i.test(name)) delete process.env[name];
@@ -82,8 +84,9 @@ function notices() {
   // Copied from the Node.js repository at the version in .nvmrc. Replace it when that version changes.
   parts.push(`Node.js\n\n${fs.readFileSync(path.join(here, "node-license.txt"), "utf8")}`);
   parts.push(`WordNet, the source of the thesaurus\n\n${wordnetLicense()}`);
-  // Its files are copied by name, so the lock file lists it as a development package.
+  // Their files are copied by name, so the lock file lists them as development packages.
   parts.push(`ONNX Runtime Web\n\n${fs.readFileSync("packaging/search/LICENSE.txt", "utf8")}`);
+  parts.push(fs.readFileSync("packaging/search/SQLITE-VEC-LICENSE.txt", "utf8"));
   parts.push(`Microsoft.Web.WebView2 ${WEBVIEW2_VERSION}\n\n${sdk.terms}`);
   for (const [location, entry] of Object.entries(lock)) {
     if (!location || entry.dev || entry.optional || entry.devOptional || !fs.existsSync(location)) continue;

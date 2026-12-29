@@ -56,12 +56,12 @@ const PAGE_SIZE = 50;
 const KEEP_MS = 7 * 24 * 60 * 60_000;
 
 const CSV_MESSAGE: Record<CsvError["reason"], string> = {
-  empty: "This file has nothing in it.",
-  encoding: "This file is not plain UTF-8 text. Export it again and choose that file unchanged.",
-  unfinished: "A quotation mark never closes, so the file may be cut short. Export it again.",
-  rows: "This file has more than 20,000 rows. Split it, then import each part.",
-  columns: "A row has too many columns for an export.",
-  field: "One cell is larger than Essaynauts accepts.",
+  empty: "This file is empty.",
+  encoding: "Couldn’t read this file. Export it again and don’t edit it before you import it.",
+  unfinished: "This file looks incomplete. Export it again.",
+  rows: "This file has more than 20,000 rows. Split it into smaller files.",
+  columns: "One row has too many columns. Export the file again.",
+  field: "One entry in this file is too long to import.",
 };
 
 function parse(bytes: Uint8Array): { source: ImportSource; rows: ParsedRow[] } {
@@ -124,7 +124,7 @@ export async function previewImport(
   const { source, rows } = parse(bytes);
   const { shelf: usual, isWhole } = SOURCES[source];
   if (new Set(rows.map((row) => row.incoming?.shelf)).size > MAX_SHELVES) {
-    throw new AppError("invalid_file", 400, `This file names more than ${MAX_SHELVES} different shelves.`);
+    throw new AppError("invalid_file", 400, `This file has more than ${MAX_SHELVES} different shelves.`);
   }
   const id = await app.write((tx) => {
     for (const open of tx
@@ -320,10 +320,18 @@ export function listRows(app: App, id: string, kinds: RowKind[], after: number):
 function findOpen(app: App, tx: Db, id: string, generation: number): Batch {
   const batch = find(app, tx, id);
   if (batch.state !== "preview" && batch.state !== "applying") {
-    throw new AppError("import_closed", 409, "This import has ended. Choose the file again to continue.");
+    throw new AppError(
+      "import_closed",
+      409,
+      "This import is over. Choose the file again to start a new one.",
+    );
   }
   if (batch.generation !== generation) {
-    throw new AppError("stale_revision", 409, "This preview changed. Check it again before you continue.");
+    throw new AppError(
+      "stale_revision",
+      409,
+      "This preview has changed. Check it again before you continue.",
+    );
   }
   return batch;
 }
@@ -344,7 +352,7 @@ export async function chooseRows(
   return app.write((tx) => {
     const batch = findOpen(app, tx, id, input.generation);
     if (batch.state !== "preview") {
-      throw new AppError("import_running", 409, "This import is running. Wait for it to finish.");
+      throw new AppError("import_running", 409, "This import is still running. Wait for it to finish.");
     }
     const open = and(
       eq(importRow.batchId, id),

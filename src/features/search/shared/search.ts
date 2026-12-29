@@ -5,28 +5,31 @@ import type { QuoteItem } from "@/features/notes/shared/notes";
 export type RootKind = "note" | "essay" | "book" | "reflection";
 
 export const STYLES = [
-  { value: "balanced", label: "Words and meaning", hint: "Finds your exact words and ideas close to them." },
-  { value: "exact", label: "Exact words", hint: "Only results that contain every word." },
-  { value: "themes", label: "Themes", hint: "Looks past the wording to what a passage is about." },
+  { value: "balanced", label: "Best match", hint: "Your words, plus similar ideas." },
+  { value: "exact", label: "Exact words", hint: "Results with all of your words." },
+  { value: "themes", label: "Similar ideas", hint: "Notes about the same thing, in any words." },
 ] as const;
 export type SearchStyle = (typeof STYLES)[number]["value"];
 
 export const PLACES = [
-  { value: "", label: "Everything" },
+  { value: "", label: "All types" },
   { value: "quote", label: "Quotes and highlights" },
-  { value: "note", label: "Thoughts, Anecdotes and Links" },
+  { value: "thought", label: "Thoughts" },
+  { value: "anecdote", label: "Anecdotes" },
+  { value: "link", label: "Links" },
   { value: "essay", label: "Essays" },
   { value: "reflection", label: "Reflections" },
-  { value: "book", label: "Your library" },
+  { value: "book", label: "Works in your library" },
 ] as const;
 export type Place = (typeof PLACES)[number]["value"];
 
 const id = z.string().min(1).max(64);
 export const MAX_ASKED = 2000;
+export const MAX_CITED = 500;
 export const searchInput = z.strictObject({
   text: z.string().trim().min(1).max(MAX_ASKED),
   style: z.enum(["balanced", "exact", "themes"]).default("balanced"),
-  place: z.enum(["", "quote", "note", "essay", "reflection", "book"]).default(""),
+  place: z.enum(["", "quote", "thought", "anecdote", "link", "essay", "reflection", "book"]).default(""),
   /** Only what belongs to this book. */
   book: id.nullable().default(null),
   /** The essay being written. Its own books count for more and its own text is left out. */
@@ -39,7 +42,15 @@ export type Search = z.output<typeof searchInput>;
 export const quotesInput = z.strictObject({ text: z.string().trim().min(1).max(20_000), essay: id });
 
 /** A search of the library beside the essay being written. */
-export const besideInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_ASKED), essay: id });
+export const besideInput = z.strictObject({
+  text: z.string().trim().min(1).max(MAX_ASKED),
+  essay: id,
+  /** Set when the sidebar looks by itself while the reader writes. `cited` holds the Notes the essay cites. */
+  writing: z
+    .strictObject({ cited: z.array(id).max(MAX_CITED) })
+    .nullable()
+    .default(null),
+});
 
 /** Passages that a page still shows. */
 export const keptInput = z.strictObject({
@@ -74,7 +85,7 @@ export interface Found {
   label: string;
   /** The passage that matched, exactly as saved. */
   text: string;
-  /** Where it is from, such as an author and title. */
+  /** Where it’s from, such as an author and title. */
   source: string;
   /** The matching words are the reader's thoughts on a Quote, not the Quote. */
   isThought: boolean;
@@ -87,7 +98,11 @@ export interface Found {
   more: number;
 }
 
-export type ModelState = "none" | "downloading" | "ready" | "failed";
+/**
+ * "unavailable" means that this copy of Essaynauts lacks a part it needs, so a download would not help. `received` then
+ * says whether a model from before is still here.
+ */
+export type ModelState = "none" | "downloading" | "ready" | "failed" | "unavailable";
 export interface SearchStatus {
   model: { state: ModelState; bytes: number; received: number; problem: string | null };
   /** Passages still to be read for meaning. */
@@ -153,13 +168,13 @@ export function explain(why: Reason[]): string {
       case "phrase":
         return "it contains your exact phrase";
       case "words":
-        return `it contains ${reason.words.map((word) => `“${word}”`).join(", ")}`;
+        return `it has ${reason.words.map((word) => `“${word}”`).join(", ")}`;
       case "meaning":
         return reason.close ? "its meaning is close" : "its meaning may be related";
       case "thoughts":
         return "your thoughts on it match";
       case "source":
-        return "its title, creator or tag matches";
+        return "the title, creator or tag matches";
       case "highlight":
         return "you highlighted it";
       case "tag":

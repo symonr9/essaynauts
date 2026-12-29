@@ -247,6 +247,19 @@ async function readKept(address) {
   await page.close();
   return text;
 }
+/** Settings offers smart search only when the SQLite extension of this version loads over the index that is there. */
+async function comparesMeaning(address) {
+  const page = await newPage();
+  await page.goto(address);
+  await page.goto(new URL("/settings?search=meaning", address).href);
+  const offer = page.getByRole("button", { name: "Turn on smart search" });
+  const isOffered = await offer.waitFor({ timeout: 15_000 }).then(
+    () => true,
+    () => false,
+  );
+  await page.close();
+  return isOffered;
+}
 async function freshBrowser() {
   await context.close();
   context = await browser.newContext();
@@ -293,13 +306,14 @@ try {
       "The installed library shows a development label",
     );
     await page.goto(new URL("/settings", current.address).href);
-    await page.getByRole("radio", { name: /Day/ }).click();
+    await page.getByLabel("Theme", { exact: true }).selectOption("day");
     await page.getByText("Saved.", { exact: true }).waitFor();
+    await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
     await keptField(page).fill(KEPT);
     const saved = page.waitForResponse(
       (reply) => reply.url().endsWith("/api/settings") && reply.request().method() !== "GET",
     );
-    await page.getByRole("button", { name: "Save the email" }).click();
+    await page.getByRole("button", { name: "Save contact email" }).click();
     must((await saved).ok(), "The setting was not saved");
     await page.close();
     observe();
@@ -735,6 +749,7 @@ try {
     current = await launch();
     must(runningVersion() === newVersion, "The new version did not start");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
+    must(await comparesMeaning(current.address), "Search by meaning does not work after the upgrade");
   });
   await step("DESK-01", "recovers after an upgrade is interrupted", async () => {
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
@@ -765,6 +780,7 @@ try {
     current = await launch();
     must(runningVersion() !== "9.9.9", "The newer version is still in use");
     must((await readKept(current.address)) === KEPT, "The saved setting is missing");
+    must(await comparesMeaning(current.address), "Search by meaning does not work in the earlier version");
     must((await run(launcherFile, ["--quit"])) === 0, "Quit was refused");
   });
   await step("DESK-01", "uninstalls the program and keeps the library", async () => {

@@ -11,7 +11,7 @@ export const lookupContact = z
   .string()
   .trim()
   .max(254)
-  .refine((value) => !value || CONTACT.test(value), "Use an email address, such as name@example.com.")
+  .refine((value) => !value || CONTACT.test(value), "Enter an email address, like name@example.com.")
   .transform((value) => value || null);
 
 export const settingsChange = z.strictObject({
@@ -26,6 +26,7 @@ export const settingsChange = z.strictObject({
   imageSearch: imageSearch.optional(),
   quoteCovers: z.boolean().optional(),
   noteCovers: z.boolean().optional(),
+  autoSources: z.boolean().optional(),
   worlds: tuning.optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
@@ -49,9 +50,12 @@ export interface Settings {
   /** Whether a Quote, and any other Note, shows the cover of its work. */
   quoteCovers: boolean;
   noteCovers: boolean;
+  /** Whether the writing sidebar looks for sources by itself, once the search model is here. */
+  autoSources: boolean;
   /** How new planets, Flora and Fauna are made. */
   worlds: Tuning;
 }
 
+export const DEFAULT_MINIMUM = 500;
 export const LOWEST_MINIMUM = 100;
 export const effectiveMinimum = (setting: number) => Math.max(LOWEST_MINIMUM, setting);

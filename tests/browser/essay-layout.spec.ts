@@ -137,7 +137,7 @@ test("ED-09: the options menu downloads and copies, and a read-only tab says why
   expect(fs.readFileSync(await file.path(), "utf8")).toContain("The gate stays open.");
 
   await essayOption(page, "Copy text");
-  await expect(page.getByText(/^(Copied as Markdown|The browser did not allow copying)/)).toBeVisible();
+  await expect(page.getByText(/^(Copied\.|Your browser blocked copying)/)).toBeVisible();
 
   await writeIn(page, "Markdown");
   await expect(page.getByLabel("Essay text in Markdown")).toHaveValue(/The gate stays open\./);
@@ -156,10 +156,10 @@ test("ED-09: the options menu downloads and copies, and a read-only tab says why
   // Another tab may read and download, but not switch the view of text it cannot save.
   const second = await context.newPage();
   await second.goto(page.url());
-  await expect(second.locator("p", { hasText: "Another tab is writing" })).toBeVisible();
+  await expect(second.locator("p", { hasText: "You’re editing this essay in another tab" })).toBeVisible();
   const unavailable = second.getByRole("group", { name: "View" }).getByRole("button", { name: "Visual" });
   await expect(unavailable).toHaveAttribute("aria-disabled", "true");
-  await expect(unavailable).toHaveAccessibleDescription(/Another tab is writing/);
+  await expect(unavailable).toHaveAccessibleDescription(/another tab/);
   // It stays in view and still does nothing when chosen.
   await unavailable.click({ force: true });
   await expect(second.getByLabel("Essay text in Markdown")).toBeVisible();
@@ -300,7 +300,7 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
   const links = page.getByRole("dialog", { name: "Link writing" });
   await links.getByLabel("Look in").selectOption({ label: "Notes" });
   await links.getByRole("button", { name: "Nobody checked the rope." }).click();
-  await expect(side.getByText("Linked. It shows on both.")).toBeVisible();
+  await expect(side.getByText("Linked.")).toBeVisible();
   const pill = page.getByRole("button", { name: /^Open Properties\. Works: / });
   await expect(pill).toHaveAccessibleName(/The Orchard Gate/);
   await expect(pill).toHaveAccessibleName(/The Slow Harbor/);
@@ -349,16 +349,16 @@ test("ED-11: an essay can be archived and deleted from its own menu, and each as
   await page.keyboard.type("Last words.");
   await essayOption(page, "Archive");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toHaveText('Archive "Harbor"?');
+  await expect(dialog.getByRole("heading")).toHaveText("Archive “Harbor”?");
   await dialog.getByRole("button", { name: "Archive" }).click();
-  await expect(page.getByText("This essay is archived.")).toBeVisible();
+  await expect(page.getByText("This essay was archived.")).toBeVisible();
   await essayOption(page, "Unarchive");
   await dialog.getByRole("button", { name: "Unarchive" }).click();
-  await expect(page.getByText("This essay is back with your essays.")).toBeVisible();
+  await expect(page.getByText("This essay was unarchived.")).toBeVisible();
 
   await page.keyboard.press("Escape");
   await essayOption(page, "Delete");
-  await dialog.getByRole("button", { name: "Keep it here" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await body(page).click();
   await page.keyboard.press("Control+End");
   // The last save is slow. The move waits for it, and nothing can be typed meanwhile.
@@ -382,7 +382,7 @@ test("ED-11: an essay can be archived and deleted from its own menu, and each as
   expect(order).toEqual([]);
   release();
   await expect(page).toHaveURL(`${server.url}/essays?tab=active`);
-  await expect(page.getByText("Harbor is in Trash.")).toBeVisible();
+  await expect(page.getByText("Harbor was moved to Trash.")).toBeVisible();
   expect(order).toEqual(["saved", "moved"]);
   await expect(page.locator("main :focus")).toHaveCount(1);
   await page.getByRole("tab", { name: "Trash" }).click();

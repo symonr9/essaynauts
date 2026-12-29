@@ -11,6 +11,7 @@ import {
   useAnswers,
   useAsking,
 } from "@/features/answers/client/answer";
+import { useLinked } from "@/features/answers/client/linked";
 import type { Answer } from "@/features/answers/shared/answers";
 import { PageHeader } from "@/features/help/client/page-header";
 import { api, messageOf } from "@/ui/api";
@@ -27,7 +28,7 @@ import {
   type SearchStyle,
   STYLES,
 } from "../shared/search";
-import { FoundGroups, Numbered, Reach, Unmatched } from "./found";
+import { Numbered, Reach, Unmatched } from "./found";
 
 const STYLE_ICONS = { balanced: "adjust", exact: "a-z", themes: "worlds" } as const;
 const STYLE_OPTIONS = STYLES.map(({ value, label }) => ({
@@ -36,10 +37,18 @@ const STYLE_OPTIONS = STYLES.map(({ value, label }) => ({
   icon: STYLE_ICONS[value],
 })) satisfies SwitchOption<SearchStyle>[];
 
+/** Cards side by side, or one row for each passage. */
+type Layout = "grid" | "rows";
+const LAYOUTS = [
+  { value: "grid", label: "Grid", icon: "grid" },
+  { value: "rows", label: "List", icon: "rows" },
+] as const satisfies readonly SwitchOption<Layout>[];
+
 export function SearchPage() {
   const [text, setText] = useKept("search:text", "");
   const [style, setStyle] = useKept<SearchStyle>("search:style", "balanced");
   const [place, setPlace] = useKept<Place>("search:place", "");
+  const [layout, setLayout] = useKept<Layout>("search:layout", "grid");
   // Results are looked up again on the way back, because the reader may have changed what was found.
   const [asked, setAsked] = useKept<SearchInput | null>("search:asked", null);
   const [height, setHeight] = useKept("search:height", 0);
@@ -75,7 +84,7 @@ export function SearchPage() {
         ({ current }) => {
           if (!current) {
             keepAnswer(null);
-            setError("A passage behind your last answer has changed. Ask again.");
+            setError("One of the notes in your last summary has changed. Summarize again.");
           }
           setChecked(true);
         },
@@ -102,11 +111,18 @@ export function SearchPage() {
     };
   }, []);
   const wanted = text.trim();
-  const search = async (next: { style?: SearchStyle; place?: Place } = {}) => {
+  const search = async () => {
     if (!wanted) return void box.current?.focus();
     asking.stop();
     keepAnswer(null);
-    await look({ text: wanted, style, place, ...next });
+    await look({ text: wanted, style, place });
+  };
+  /** Another choice above the results looks again at once, even while a search runs or after the box was cleared. */
+  const change = (next: { style?: SearchStyle; place?: Place }) => {
+    if (!asked) return;
+    asking.stop();
+    keepAnswer(null);
+    void look({ text: wanted || asked.text, style, place, ...next });
   };
   /** The passages show at once, whether or not a summary of them follows. */
   const summarize = async () => {
@@ -116,13 +132,22 @@ export function SearchPage() {
     setChecked(true);
     const isShown = reply && asked?.text === wanted && asked.style === style && asked.place === place;
     if (!isShown) void look({ text: wanted, style, place });
-    const answer = await asking.ask("/answers/ask", { question: wanted, style, place });
+    const answer = await asking.askInSteps("/answers/ask", { question: wanted, style, place });
     if (answer) keepAnswer(answer);
   };
   const written = checked ? kept : null;
   // With no result at all, the page already says so.
   const summary = written?.passages.length || reply?.results.length ? written : null;
   const numbers = numbersOf(summary);
+  const linked = useLinked(summary);
+  /**
+   * Notes and essays in use for the summary being written. It can read another part of one than the results show.
+   */
+  const read = new Set(
+    asking.steps.flatMap((step) =>
+      step.at === "found" ? step.passages.map(({ kind, id }) => `${kind} ${id}`) : [],
+    ),
+  );
   const canAsk = isReady(settings);
   return (
     <>
@@ -142,52 +167,58 @@ export function SearchPage() {
             <label className="visually-hidden" htmlFor="search-library">
               Search your library
             </label>
-            <textarea
-              id="search-library"
-              data-search-library=""
-              ref={box}
-              rows={1}
-              dir="auto"
-              maxLength={MAX_ASKED}
-              placeholder="Words, an idea or a question"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                void search();
-              }}
-            />
-            <Button type="submit" kind="primary" icon="search" busy={searching}>
-              Search
-            </Button>
+            <div className="search-box">
+              <textarea
+                id="search-library"
+                data-search-library=""
+                ref={box}
+                rows={1}
+                dir="auto"
+                maxLength={MAX_ASKED}
+                placeholder="Words, an idea or a question"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  void search();
+                }}
+              />
+              <Button type="submit" kind="quiet" icon="search" iconOnly="Search" busy={searching} />
+            </div>
             {canAsk && (
               <Button
                 icon="list"
                 busy={asking.busy}
-                data-tip={`${nameOf(settings)} says what the passages add up to`}
+                data-tip={`${nameOf(settings)} will summarize your results`}
                 onClick={() => void summarize()}
               >
-                Summarize
+                <span className="phone-hidden">Summarize</span>
               </Button>
             )}
-            <span className="row search-options">
+            <div className="search-options">
+              <p className="small quiet list-count phone-hidden" role="status">
+                {reply &&
+                  !searching &&
+                  `${reply.results.length} ${reply.results.length === 1 ? "result" : "results"}`}
+              </p>
               <IconSwitch
                 label="Match by"
                 value={style}
                 options={STYLE_OPTIONS}
                 onChange={(next) => {
                   setStyle(next);
-                  if (reply) void search({ style: next });
+                  change({ style: next });
                 }}
               />
               <select
-                aria-label="Look in"
+                aria-label="Type"
+                data-tip="Type"
                 value={place}
                 onChange={(event) => {
                   const next = event.target.value as Place;
                   setPlace(next);
-                  if (reply) void search({ place: next });
+                  change({ place: next });
                 }}
               >
                 {PLACES.map((option) => (
@@ -196,25 +227,25 @@ export function SearchPage() {
                   </option>
                 ))}
               </select>
-            </span>
+              <IconSwitch label="View" value={layout} options={LAYOUTS} onChange={setLayout} />
+            </div>
           </form>
         }
       />
       {error && <Message tone="bad">{error}</Message>}
       <AnswerView
         busy={asking.busy}
+        steps={asking.steps}
         error={asking.error}
         answer={summary}
         shown={searching ? null : new Set(reply?.results.map(({ id }) => id))}
         by={nameOf(settings)}
+        linked={linked}
         onStop={() => {
           asking.stop();
           box.current?.focus();
         }}
       />
-      <p className="visually-hidden" role="status">
-        {reply && !searching ? `${reply.results.length} results` : ""}
-      </p>
       {!reply && asked && searching && <div style={{ minHeight: height }} aria-hidden="true" />}
       {reply && (
         <div
@@ -225,14 +256,26 @@ export function SearchPage() {
           onClickCapture={() => setHeight(results.current?.offsetHeight ?? 0)}
         >
           {reply.results.length ? (
-            <FoundGroups results={reply.results}>
-              {(found) => <Numbered key={found.id} found={found} number={numbers.get(found.id)} />}
-            </FoundGroups>
+            <section aria-label="Results">
+              <ul className={layout === "grid" ? "grid" : "found-rows"} role="list">
+                {reply.results.map((found) => (
+                  <Numbered
+                    key={found.id}
+                    found={found}
+                    number={numbers.get(found.id)}
+                    linked={linked}
+                    isRead={read.has(`${found.root.kind} ${found.root.id}`)}
+                  />
+                ))}
+              </ul>
+            </section>
           ) : (
             <p className="empty quiet">
-              {style === "exact"
-                ? "Nothing contains all of those words. Try Words and meaning."
-                : "Nothing you saved matches that. Try other words."}
+              {place
+                ? "No results of this type. Try All types."
+                : style === "exact"
+                  ? "No results with all those words. Try Best match."
+                  : "No results. Try different words."}
             </p>
           )}
           <Unmatched words={reply.unmatched} />
@@ -241,7 +284,8 @@ export function SearchPage() {
       )}
       {!reply && !kept && !asking.busy && !canAsk && settings && (
         <p className="small quiet">
-          <Link href="/settings#answers">Set up summaries</Link> to read what your passages add up to.
+          <Link href="/settings#ai-summaries">Turn on AI summaries</Link> to get a quick answer from your
+          notes.
         </p>
       )}
     </>

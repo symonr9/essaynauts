@@ -77,7 +77,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
             data-autofocus=""
             icon="random"
             busy={busy === "book"}
-            data-tip="Another look at its places and objects"
+            data-tip="Try another look based on its details"
             onClick={() => void draft("book")}
           >
             Randomize
@@ -85,7 +85,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
           <Button
             icon="new"
             busy={busy === "any"}
-            data-tip="Something that need not match its details"
+            data-tip="Try something completely different"
             onClick={() => void draft("any")}
           >
             Surprise me
@@ -142,7 +142,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
             />
           </>
         )}
-        <p className="small quiet">Flora and Fauna that already live here stay as they are.</p>
+        <p className="small quiet">The Flora and Fauna here won’t change.</p>
         {error && <Message tone="bad">{error}</Message>}
         <div className="row">
           <Button

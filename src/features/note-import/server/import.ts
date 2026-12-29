@@ -105,7 +105,11 @@ export async function propose(
   const books = booksOf(app);
   const chosen = bookId === null ? null : books.find(({ id }) => id === bookId);
   if (chosen === undefined) {
-    throw new AppError("not_found", 404, "The work you chose is no longer in your library. Choose another.");
+    throw new AppError(
+      "not_found",
+      404,
+      "The book or other work you chose isn’t in your library anymore. Choose another.",
+    );
   }
   if (isPlain || provider === "off") {
     return present(app, lines, sortPlainly(lines, sorting), sorting, books, chosen, "");
@@ -114,7 +118,7 @@ export async function propose(
     throw new AppError(
       "sort_too_long",
       413,
-      `A model on this computer reads up to ${MOST_FOR_OLLAMA.toLocaleString("en")} letters at once. Paste your notes in parts.`,
+      `AI on this computer can read up to ${MOST_FOR_OLLAMA.toLocaleString("en")} letters at once. Paste your notes in smaller parts.`,
     );
   }
   const rules = sortRules.strip().parse(sorting);
@@ -125,16 +129,16 @@ export async function propose(
     { purpose: "sort_notes", hits: [] },
     request,
     (ask) => sortWith(ask, { known, rules, lines }),
-    () => new AppError("sort_unusable", 502, "The model did not sort these notes in a usable way."),
+    () => new AppError("sort_unusable", 502, "AI couldn’t sort these notes."),
   );
   return present(app, lines, sorted.sorting, sorting, books, chosen, sorted.by);
 }
 
 const CHECKS = {
-  cut_off: "It may start or end in the middle of a sentence.",
+  cut_off: "This may start or end mid-sentence.",
   check_speaker: "Check who said this.",
-  check_kind: "Check whether this is a Quote or your own thought.",
-  several_paragraphs: "It has several paragraphs. You can divide it.",
+  check_kind: "Is this a quote or your own thought?",
+  several_paragraphs: "This has several paragraphs. You can split it.",
 };
 
 const MOST_SHORT = 200;
@@ -272,8 +276,8 @@ export function present(
         .filter((flag) => flag !== "several_paragraphs" || !isDivided)
         .map((flag) => CHECKS[flag]);
       if ([...unsure].some((line) => line >= start && line <= end))
-        checks.push("One of the repairs is a guess.");
-      if (missing.length) checks.push(`Left out of the middle: ${missing.join(", ")}.`);
+        checks.push("One of these fixes is a guess.");
+      if (missing.length) checks.push(`Missing from the middle: ${missing.join(", ")}.`);
       const note: ImportNote = {
         ...blank,
         id: randomUUID(),
@@ -309,7 +313,7 @@ export function present(
     throw new AppError(
       "sort_too_many",
       413,
-      `This makes ${notes.length.toLocaleString("en")} Notes. Paste a part with up to ${MOST_NOTES.toLocaleString("en")}.`,
+      `That’s ${notes.length.toLocaleString("en")} notes, and you can sort up to ${MOST_NOTES.toLocaleString("en")} at once. Paste them in smaller parts.`,
     );
   }
   return {
@@ -440,7 +444,7 @@ export async function addNotes(
   { works, notes, sourceId, editor, isLast }: z.output<typeof addInput>,
 ): Promise<{ added: number }> {
   if (notes.some(({ work }) => work !== null && work >= works.length)) {
-    throw new AppError("invalid_input", 400, "One of these works is missing. Choose it again.");
+    throw new AppError("invalid_input", 400, "One of these sources is missing. Choose it again.");
   }
   const added = await app.write((tx) => {
     let total = 0;
@@ -464,7 +468,7 @@ export async function addNotes(
         throw new AppError(
           "import_gone",
           409,
-          "These notes were added or dropped in another tab. Reload the page to see what is left.",
+          "You added or removed these notes in another tab. Reload the page to see what’s left.",
         );
       }
       if (isBehind) throw reviewMoved();
@@ -536,7 +540,7 @@ export const reviewMoved = () =>
   new AppError(
     "review_moved",
     409,
-    "This review is open in another tab, so nothing here was saved. Close that one, then open the review here again.",
+    "This review is open in another tab, so your changes here weren’t saved. Close the other tab, then open the review again.",
   );
 
 /** Move Notes that were just added to Trash. One that was changed, highlighted, linked or used in an essay since stays. */

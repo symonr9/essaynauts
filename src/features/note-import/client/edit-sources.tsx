@@ -34,7 +34,7 @@ interface EditProps {
   isEdited: boolean;
   onChange: (change: (now: PastedSource[]) => PastedSource[]) => void;
   onBack: () => void;
-  /** They are all from one work after all. */
+  /** They’re all from one source after all. */
   onOne: () => void;
   onSave: (sources: PastedSource[]) => Promise<void>;
 }
@@ -97,11 +97,11 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
       : []),
   ];
   const save = async () => {
-    if (!coming.length) return setError("Every source is left out. Put one back first.");
+    if (!coming.length) return setError("You’ve left out every source. Put one back to continue.");
     const nameless = coming.find(({ medium, title, show: from }) => medium && !title.trim() && !from.trim());
     if (nameless) {
       document.querySelector<HTMLElement>(`[data-source="${nameless.id}"] button`)?.focus();
-      return setError("Give every source a title, or choose No source.");
+      return setError("Add a title for each source, or choose No source.");
     }
     setBusy(true);
     setError(null);
@@ -118,14 +118,13 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
       {problem && <Message tone="bad">{problem} You can type the names yourself.</Message>}
       <p>
         {sources.length === 1
-          ? "Your notes are one source. "
-          : `Your notes look like ${count(sources.length)}. `}
-        Check each name and type before you sort. Once a book has a Quote, it cannot become a talk. A podcast
-        is one entry in your library, and the title is the episode.
+          ? "It looks like your notes are all from one source. "
+          : `It looks like your notes are from ${count(sources.length)}. `}
+        Check the names and types before you sort. For a podcast, use the episode’s name as the title.
       </p>
       <div className="row">
         <Button onClick={() => leave(onBack)}>Back to the text</Button>
-        <Button onClick={() => leave(onOne)}>They are all from one work</Button>
+        <Button onClick={() => leave(onOne)}>They’re all from one source</Button>
       </div>
       <ol className="stack-tight import-sources" role="list" aria-label="Your sources">
         {sources.map((source, index) => {
@@ -148,7 +147,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
                     {[
                       about(source),
                       lineCount(total),
-                      source.isGuess && "Not named by the model",
+                      source.isGuess && "AI couldn’t name this one",
                       source.isOut && "Left out",
                     ]
                       .filter(Boolean)
@@ -157,17 +156,20 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
                 </span>
               </label>
               <span className="row">
-                <Button aria-label={`Edit ${name}`} onClick={() => setOpen({ id: source.id, what: "edit" })}>
-                  Edit
-                </Button>
+                <Button
+                  icon="edit"
+                  iconOnly={`Edit ${name}`}
+                  data-tip="Edit"
+                  onClick={() => setOpen({ id: source.id, what: "edit" })}
+                />
                 <ActionMenu
                   label={`Actions for ${name}`}
                   items={[
                     ...(index > 0
-                      ? [{ label: "Join to the one above", onSelect: () => join(source.id) }]
+                      ? [{ label: "Merge with the one above", onSelect: () => join(source.id) }]
                       : []),
                     ...(total > 1
-                      ? [{ label: "Divide", onSelect: () => setOpen({ id: source.id, what: "divide" }) }]
+                      ? [{ label: "Split", onSelect: () => setOpen({ id: source.id, what: "divide" }) }]
                       : []),
                     {
                       label: source.isOut ? "Put back" : "Leave out",
@@ -188,13 +190,13 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         {error && <Message tone="bad">{error}</Message>}
       </div>
       <Confirm
-        title="Leave this list?"
+        title="Go back to your notes?"
         open={leaving !== null}
-        action="Leave it"
+        action="Go back"
         onClose={() => setLeaving(null)}
         onConfirm={() => leaving?.go()}
       >
-        <p>Your changes to these sources are dropped. The text you pasted stays.</p>
+        <p>You’ll lose your changes to these sources. We’ll keep the text you pasted.</p>
       </Confirm>
       <Dialog
         title="Edit this source"
@@ -214,7 +216,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         )}
       </Dialog>
       <Dialog
-        title="Where does the next source begin?"
+        title="Where does the next source start?"
         open={opened !== undefined && open?.what === "divide"}
         onClose={() => setOpen(null)}
       >
@@ -243,7 +245,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         >
           <Field
             label="Podcast or series"
-            hint={`For ${count(showFor?.size ?? 0)}. Leave it empty for none.`}
+            hint={`For ${count(showFor?.size ?? 0)}. Leave blank if there isn’t one.`}
           >
             {(control) => (
               <input
@@ -293,7 +295,7 @@ function EditSource({ source, onSave }: { source: PastedSource; onSave: (change:
         onSave({ ...value, title: value.title.trim(), person: value.person.trim(), show: value.show.trim() });
       }}
     >
-      <Field label="What it is">
+      <Field label="Type">
         {(control) => (
           <select
             {...control}
@@ -311,7 +313,7 @@ function EditSource({ source, onSave }: { source: PastedSource; onSave: (change:
       {line("title", "Title", value.medium === "talk" ? "Of the talk or the episode." : undefined)}
       {line("person", "Author, speaker or guest")}
       {(value.medium === "talk" || value.show) &&
-        line("show", "Podcast or series (optional)", "This becomes the entry in your library.")}
+        line("show", "Podcast or series (optional)", "This will be added to your library.")}
       <details>
         <summary>{lineCount(linesOf(source.text).length)}</summary>
         <p className="import-words import-peek">{source.text}</p>

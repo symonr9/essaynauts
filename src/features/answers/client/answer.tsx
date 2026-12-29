@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Numbered } from "@/features/search/client/found";
 import type { Found } from "@/features/search/shared/search";
-import { api, messageOf } from "@/ui/api";
+import { api, apiInSteps, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
+import type { Linked } from "./linked";
 import { useResource } from "@/ui/use-resource";
-import { type Answer, type AnswerSettings, canAnswer, providerLabel } from "../shared/answers";
+import { type Answer, type AnswerSettings, type AskStep, canAnswer, providerLabel } from "../shared/answers";
 
 /** How answers are set up. Null until it is known. */
 export function useAnswers(): AnswerSettings | null {
@@ -14,27 +16,35 @@ export function useAnswers(): AnswerSettings | null {
 }
 export const isReady = (settings: AnswerSettings | null) => settings !== null && canAnswer(settings);
 
+const IDLE = { busy: false, error: null, answer: null, steps: [] };
+
 /** One request to a model that the reader can stop. */
 export function useAsking<T>() {
-  const [state, setState] = useState<{ busy: boolean; error: string | null; answer: T | null }>({
-    busy: false,
-    error: null,
-    answer: null,
-  });
+  const [state, setState] = useState<{
+    busy: boolean;
+    error: string | null;
+    answer: T | null;
+    /** What has happened so far, for a request that says so. */
+    steps: AskStep[];
+  }>(IDLE);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
-  const ask = async (path: string, body: object): Promise<T | null> => {
+  const run = async (
+    send: (signal: AbortSignal, onStep: (step: AskStep) => void) => Promise<T>,
+  ): Promise<T | null> => {
     running.current?.abort();
     const mine = new AbortController();
     running.current = mine;
-    setState({ busy: true, error: null, answer: null });
+    setState({ ...IDLE, busy: true });
     try {
-      const answer = await api<T>("POST", path, body, mine.signal);
-      if (running.current === mine) setState({ busy: false, error: null, answer });
+      const answer = await send(mine.signal, (step) => {
+        if (running.current === mine) setState((before) => ({ ...before, steps: [...before.steps, step] }));
+      });
+      if (running.current === mine) setState({ ...IDLE, answer });
       return answer;
     } catch (error) {
       if (running.current === mine && !mine.signal.aborted) {
-        setState({ busy: false, error: messageOf(error), answer: null });
+        setState({ ...IDLE, error: messageOf(error) });
       }
       return null;
     }
@@ -42,18 +52,23 @@ export function useAsking<T>() {
   const stop = () => {
     running.current?.abort();
     running.current = null;
-    setState({ busy: false, error: null, answer: null });
+    setState(IDLE);
   };
-  return { ...state, ask, stop };
+  const ask = (path: string, body: object) => run((signal) => api<T>("POST", path, body, signal));
+  const askInSteps = (path: string, body: object) =>
+    run((signal, onStep) => apiInSteps<T, AskStep>(path, body, onStep, signal));
+  return { ...state, ask, askInSteps, stop };
 }
 
 interface AnswerViewProps {
   busy: boolean;
+  steps: AskStep[];
   error: string | null;
   answer: Answer | null;
   by: string;
   /** The passages that the page already shows, by id. Null while it is still looking for them. */
   shown: Set<string> | null;
+  linked: Linked;
   onStop: () => void;
 }
 
@@ -64,25 +79,68 @@ export const numbersOf = (answer: Answer | null): Map<string, number> =>
   );
 
 /** Shows what a model wrote apart from what the reader saved, with a way to check every point. */
-export function AnswerView({ busy, error, answer, by, shown, onStop }: AnswerViewProps) {
+export function AnswerView({ busy, steps, error, answer, by, shown, linked, onStop }: AnswerViewProps) {
   return (
-    <div aria-live="polite" className="stack">
+    <>
+      {/* The steps are for the eye. Hearing each one would talk over the reader. */}
       {busy && (
-        <div className="message" data-tone="info">
-          <span className="working" aria-hidden="true" />
-          <div className="row row-between">
-            <p>{by} is reading your passages…</p>
-            <Button onClick={onStop}>Stop</Button>
-          </div>
+        <div className="panel row row-between">
+          <Steps steps={steps} by={by} />
+          <Button onClick={onStop}>Stop</Button>
         </div>
       )}
-      {error && <Message tone="bad">{error}</Message>}
-      {answer && <Written answer={answer} shown={shown} />}
-    </div>
+      <div aria-live="polite" className="stack">
+        {busy && <p className="visually-hidden">{by} is reading your notes.</p>}
+        {error && <Message tone="bad">{error}</Message>}
+        {answer && <Written answer={answer} shown={shown} linked={linked} />}
+      </div>
+    </>
   );
 }
 
-function Written({ answer, shown }: { answer: Answer; shown: Set<string> | null }) {
+/** What the server says has happened. Nothing here runs on a timer. */
+function Steps({ steps, by }: { steps: AskStep[]; by: string }) {
+  const found = steps.find((step) => step.at === "found")?.passages.length ?? 0;
+  const has = (name: AskStep["at"]) => steps.some(({ at }) => at === name);
+  const done = has("checking") ? 2 : has("found") ? 1 : 0;
+  // Between two steps nothing is running, and the page does not say that it is.
+  const running = has("checking") ? 2 : has("reading") ? 1 : has("found") ? null : 0;
+  const count = `${found} ${found === 1 ? "source" : "sources"}`;
+  const lines = [
+    { waiting: "Searching your notes", now: "Searching your notes", done: `Found ${count}` },
+    { waiting: "Read them", now: `${by} is reading them`, done: `${by} read them` },
+    {
+      waiting: "Check the quotes",
+      now: "Checking the quotes",
+      done: "Checked",
+    },
+  ];
+  return (
+    <ol className="ask-steps small">
+      {lines.map((line, at) => {
+        const state = at < done ? "done" : at === running ? "now" : "waiting";
+        return (
+          <li key={at} data-state={state} aria-current={state === "now" ? "step" : undefined}>
+            {state === "done" ? (
+              <Icon name="check" />
+            ) : (
+              <span className={state === "now" ? "working" : "ask-step-mark"} aria-hidden="true" />
+            )}
+            {line[state]}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+interface WrittenProps {
+  answer: Answer;
+  shown: Set<string> | null;
+  linked: Linked;
+}
+
+function Written({ answer, shown, linked }: WrittenProps) {
   const { points, missing, passages, by, usage } = answer;
   const numbers = numbersOf(answer);
   // A passage that the results already show stays there, with its number.
@@ -93,14 +151,19 @@ function Written({ answer, shown }: { answer: Answer; shown: Set<string> | null 
     <section className="panel stack" aria-label="Summary">
       {by && (
         <p className="small quiet">
-          Written by {by} from {passages.length} {passages.length === 1 ? "passage" : "passages"} you saved
+          Written by {by} from {passages.length} {passages.length === 1 ? "source" : "sources"}
           {usage && `. ${(usage.input + usage.output).toLocaleString()} tokens`}
         </p>
       )}
       {points.length > 0 && (
         <ul className="stack-tight answer-points">
           {points.map((point, index) => (
-            <li key={index} className="prose">
+            <li
+              key={index}
+              className="prose"
+              data-lit={linked.isPointLit(index) || undefined}
+              {...linked.forPoint(index)}
+            >
               <span dir="auto">{point.text}</span>{" "}
               {point.sources.map((at) => (
                 <a key={at} className="answer-ref" href={`#source-${at + 1}`} aria-label={`Source ${at + 1}`}>
@@ -112,24 +175,30 @@ function Written({ answer, shown }: { answer: Answer; shown: Set<string> | null 
         </ul>
       )}
       {missing && <p className={points.length ? "small quiet" : undefined}>{missing}</p>}
-      {used.length > 0 && <Sources passages={used} numbers={numbers} />}
+      {used.length > 0 && <Sources passages={used} numbers={numbers} linked={linked} />}
       {others.length > 0 && (
         <details>
           <summary>
-            {others.length} other {others.length === 1 ? "passage" : "passages"} it read
+            {others.length} other {others.length === 1 ? "source" : "sources"} it read
           </summary>
-          <Sources passages={others} numbers={numbers} />
+          <Sources passages={others} numbers={numbers} linked={linked} />
         </details>
       )}
     </section>
   );
 }
 
-function Sources({ passages, numbers }: { passages: Found[]; numbers: Map<string, number> }) {
+interface SourcesProps {
+  passages: Found[];
+  numbers: Map<string, number>;
+  linked: Linked;
+}
+
+function Sources({ passages, numbers, linked }: SourcesProps) {
   return (
     <ul className="stack-tight" aria-label="Sources">
       {passages.map((found) => (
-        <Numbered key={found.id} found={found} number={numbers.get(found.id)} />
+        <Numbered key={found.id} found={found} number={numbers.get(found.id)} linked={linked} />
       ))}
     </ul>
   );

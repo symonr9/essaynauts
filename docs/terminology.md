@@ -2,6 +2,8 @@
 
 Use these terms in the interface, documentation, code, and tests. Keep existing import fields and stored identifiers compatible when wording changes.
 
+In the app, ordinary things take lowercase: notes, quotes, thoughts, anecdotes, essays and works. Flora, Fauna and Field Journal keep their capitals. Records from before 2026-12-29 may still capitalize the others.
+
 ## Reading
 
 | Term | Meaning |
@@ -22,6 +24,8 @@ Use these terms in the interface, documentation, code, and tests. Keep existing 
 | Passage | The exact words saved from a source. The quote bank collects these passages. |
 | Highlight | A sentence or phrase selected within a saved passage. It keeps a link to the surrounding text. |
 | Note | A Thought, Quote, Anecdote or Link. A Note can belong to several works while retaining its original source. |
+| Smart search | Finding ideas by meaning with a model on the computer. The app never says vector or semantic search. |
+| AI summaries | Short answers from the reader’s own notes, written by the AI provider they chose. |
 | Prompt | A writing invitation, such as a question or a short exercise. A prompt can refer to several works. |
 | Citation | A reference from an essay to a source, including the original edition and location when known. |
 

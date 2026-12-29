@@ -121,17 +121,19 @@ test("UI-02: a failed save still collapses the rail for this visit", async ({ se
 test("UI-02: the settings page saves both layout choices", async ({ server, page }) => {
   await openReady(server, page, "/settings");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
-  const icons = page.getByRole("checkbox", { name: "Show the navigation rail as icons only" });
-  const sidebar = page.getByRole("checkbox", { name: "Start new essays with the writing sidebar shown" });
+  const icons = page.getByRole("switch", { name: "Compact menu" });
+  const sidebar = page.getByRole("switch", { name: "Open the sidebar in new essays" });
   await expect(icons).not.toBeChecked();
-  await expect(sidebar).toBeChecked();
   await icons.check();
   await expect(collapse(page)).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("link", { name: "Writing" }).click();
+  await expect(sidebar).toBeChecked();
   await sidebar.uncheck();
   await expect(page.getByText(/^Saved\.$/)).toBeVisible();
   await page.reload();
-  await expect(icons).toBeChecked();
   await expect(sidebar).not.toBeChecked();
+  await page.getByRole("link", { name: "General" }).click();
+  await expect(icons).toBeChecked();
 });
 
 test("UI-02: the rail animates its width only when motion is allowed", async ({ server, page }) => {

@@ -22,7 +22,7 @@ export const DRAIN_MS = 8_000;
 
 const UNFINISHED = {
   code: "restore_unfinished",
-  message: "The restore has not finished. Quit Essaynauts from the tray and open it again to finish it.",
+  message: "The restore hasn’t finished. Quit Essaynauts from the tray icon, then open it again to finish.",
 };
 
 /** Deliberate failures for automated checks. Only a test profile can set them. */
@@ -82,7 +82,7 @@ export class App {
         new AppError(
           "closing",
           503,
-          "Essaynauts is closing or restoring a backup, so this is not saved yet. If it closes, open it again from its shortcut.",
+          "Essaynauts is closing or restoring a backup, so this isn’t saved yet. If it closes, open it again.",
         ),
       );
     }
@@ -152,12 +152,12 @@ export class App {
       throw new AppError(
         "unsaved",
         409,
-        "An essay or form still holds text that is not saved. Save it or close its tab, then restore again.",
+        "You have unsaved text in an essay or form, in this tab or another one. Save or discard it, then restore again.",
       );
     }
     try {
       if (!(await this.drain(DRAIN_MS))) {
-        throw new AppError("saving", 409, "A save is still running. Wait a moment, then restore again.");
+        throw new AppError("saving", 409, "Something is still saving. Wait a moment, then restore again.");
       }
       await prepare();
     } catch (error) {
@@ -265,7 +265,7 @@ export function start(env: Record<string, string | undefined> = process.env): St
       status: "failed",
       code: "data_folder_unavailable",
       message:
-        "Essaynauts could not use its data folder. Check that the disk has space and that you can open the folder.",
+        "Essaynauts can’t use its data folder. Check that you have enough disk space and can open the folder.",
       sessions: new Sessions(secret, profile?.id ?? "unavailable"),
       profile,
     };

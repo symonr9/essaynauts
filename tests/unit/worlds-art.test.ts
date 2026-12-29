@@ -273,11 +273,11 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
       }
     }
     expect(describePlanet({ ...worlds[0]!, tier: "rare", structure: true }, 0)).toMatchObject({
-      landscape: expect.stringContaining("with a broken gate that still stands far off"),
+      landscape: expect.stringContaining("with an old broken gate far off"),
       why: "Imagined from the words “desert” and “heir” in the description.",
     });
     expect(describePlanet({ ...worlds[0]!, tier: "common" }, 0).landscape).toBe(
-      "A dune field that moves at night covers most of it.",
+      "Most of it is a desert of shifting dunes.",
     );
     const winter = details("X", { description: "An envoy crosses the ice to a frozen kingdom of snow." });
     expect(makePlanet("reader 1", winter)).toMatchObject({

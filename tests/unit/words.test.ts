@@ -59,7 +59,7 @@ describe("SIDE-02 looking a word up", () => {
     process.env.ESSAYNAUTS_WORDS = path.join(folder, "none.txt");
     const reply = await ask("gate");
     expect(reply.status).toBe(503);
-    expect(reply.body.message ?? reply.text).toContain("word list is missing");
+    expect(reply.body.message ?? reply.text).toContain("dictionary is missing");
   });
 
   it("keeps inner marks and offers the word itself first", () => {

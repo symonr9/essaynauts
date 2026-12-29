@@ -21,17 +21,17 @@ export const CLAUDE_MODELS = [
   {
     value: "claude-opus-5-5",
     label: "Opus 5.5",
-    hint: "The most careful answers. $4 in and $20 out per million tokens.",
+    hint: "Best quality. $4 in and $20 out per million tokens.",
   },
   {
     value: "claude-sonnet-5-5",
     label: "Sonnet 5.5",
-    hint: "Quick and careful. $2 in and $10 out per million tokens.",
+    hint: "A good balance of speed and quality. $2 in and $10 out per million tokens.",
   },
   {
     value: "claude-haiku-5-5",
     label: "Haiku 5.5",
-    hint: "The quickest and cheapest. $0.10 in and $0.50 out per million tokens.",
+    hint: "Fastest and cheapest. $0.10 in and $0.50 out per million tokens.",
   },
 ] as const;
 const claudeModel = z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
@@ -107,7 +107,7 @@ export function canAnswer(settings: AnswerSettings): boolean {
 
 const id = z.string().min(1).max(64);
 export const askInput = z.strictObject({
-  question: z.string().trim().min(3, "Ask a longer question.").max(MAX_ASKED),
+  question: z.string().trim().min(3, "Your question is too short. Add a few more words.").max(MAX_ASKED),
   book: id.nullable().default(null),
   /** How and where the reader was searching, so the answer reads what they see. */
   style: searchInput.shape.style,
@@ -165,6 +165,8 @@ export interface Answer {
   by: string;
   usage: Usage | null;
 }
+/** How far a summary is. No step holds anything a model wrote, because that is checked first. */
+export type AskStep = { at: "found"; passages: Found["root"][] } | { at: "reading" } | { at: "checking" };
 export interface Suggestion {
   question: string;
   connection: string;

@@ -23,6 +23,8 @@ const quoteOf = (app: App, { record }: Hit) =>
   record.kind === "note" || record.kind === "highlight" ? findQuote(app, record.kind, record.id) : null;
 /** The sidebar is narrow, so it shows fewer results than the page. */
 const BESIDE = 12;
+/** What appears without being asked for takes less room. */
+const WHILE_WRITING = 6;
 
 export const searchRoutes = [
   // The words travel in the body, so they never land in an address or a log.
@@ -50,8 +52,11 @@ export const searchRoutes = [
   /** The whole library beside an essay, with the Quotes among the results ready to cite. */
   route("POST /search/beside", { input: besideInput }, async ({ app, input }): Promise<BesideReply> => {
     const finder = finderOf(app);
-    const search: Search = { ...input, style: "balanced", place: "", book: null };
-    const found = await finder.hits(search, BESIDE);
+    const { text, essay, writing } = input;
+    const search: Search = { text, essay, style: "balanced", place: "", book: null };
+    const found = await (writing
+      ? finder.closeTo(search, writing.cited, WHILE_WRITING)
+      : finder.hits(search, BESIDE));
     const quotes: BesideReply["quotes"] = {};
     for (const hit of found.hits) {
       const quote = quoteOf(app, hit);
@@ -66,7 +71,7 @@ export const searchRoutes = [
   route("GET /search/status", {}, ({ app }) => finderOf(app).status()),
   route("GET /search/near/:kind/:id", {}, async ({ app, params }) => {
     const kind = ROOTS.find((one) => one === params.kind);
-    if (!kind) throw new AppError("invalid_input", 400, "That kind of record cannot be compared.");
+    if (!kind) throw new AppError("invalid_input", 400, "Couldn’t find related items for this.");
     const finder = finderOf(app);
     const hits = await finder.near(kind, params.id!);
     return { results: hits.map(({ found }) => found), status: finder.status() };
@@ -74,7 +79,7 @@ export const searchRoutes = [
   /** Begin the download and answer at once. The page asks for the status to follow it. */
   route("POST /search/model", {}, async ({ app }) => {
     const finder = finderOf(app);
-    const { state } = finder.embedder.status();
+    const { state } = finder.status().model;
     if (state === "none" || state === "failed") {
       await app.write((tx) => app.audit(tx, "search.model_download", null, "started"));
       void finder.embedder.fetchModel().then(

@@ -211,7 +211,7 @@
     min-inline-size: 0;
   }
   /* A place for a notice takes no room, and adds no gap, until there is one. */
-  :is(.stack, .stack-tight, .content) > [role="status"]:empty {
+  :is(.stack, .stack-tight, .content) > :is([role="status"], [aria-live]):empty {
     position: absolute;
   }
   .stack-tight {
@@ -292,8 +292,12 @@
         background: transparent;
         color: var(--accent);
       }
-      &:hover {
+      &:hover,
+      &[aria-pressed="true"] {
         background: var(--selected);
+      }
+      &[aria-pressed="true"] {
+        border-color: var(--accent);
       }
     }
   }
@@ -826,6 +830,7 @@
   }
   @media (forced-colors: active) {
     .rail-link[aria-current="page"],
+    .settings-nav a[aria-current],
     .choice:has(:checked),
     .button[aria-pressed="true"] {
       border: 2px solid Highlight;

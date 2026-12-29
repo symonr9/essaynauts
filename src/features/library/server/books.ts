@@ -30,7 +30,7 @@ import type {
   Sort,
 } from "../shared/library";
 import { readCrop } from "../shared/cover-crop";
-import { checkFacts, formOf, hasPage, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
+import { checkFacts, formOf, hasPage, type Medium, readFacts, writeFacts } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -367,7 +367,7 @@ export const finishedYears = (app: App): { years: string[] } => ({
 });
 
 export const stale = () =>
-  new AppError("stale_revision", 409, "This changed somewhere else. Reload to see the newer version.");
+  new AppError("stale_revision", 409, "This was changed in another tab. Reload to see the latest version.");
 
 export async function changeBook(app: App, id: string, input: z.output<typeof bookChange>): Promise<Book> {
   await app.write((tx) => {
@@ -388,13 +388,18 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
       throw new AppError(
         "medium_fixed",
         409,
-        `This stays ${oneOf(current.medium)}, because a Quote, a version, an import or a search result depends on it.`,
+        "You can’t change the type, because this already has quotes, versions or details from a search or import.",
       );
     }
     const checked = facts && checkFacts(kind, facts);
-    if (checked === null) throw new AppError("invalid_input", 400, "One of these details does not fit.");
+    if (checked === null)
+      throw new AppError(
+        "invalid_input",
+        400,
+        "Something in these details isn’t right. Check them and try again.",
+      );
     if (changes.url && !hasPage(kind)) {
-      throw new AppError("invalid_input", 400, "Only an article or a talk has a web address.");
+      throw new AppError("invalid_input", 400, "Only articles and talks can have a web address.");
     }
     if (isOther && kind !== "book") {
       // Only a book has these. The one edition is all there is, or the medium could not change.

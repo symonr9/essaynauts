@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { findRepeated, type Repeated, type TextBlock } from "@/features/words/shared/repetition";
 import { cleanWord, type Sense, type WordEntry } from "@/features/words/shared/words";
 import { api, messageOf } from "@/ui/api";
-import { Button, Field, Message } from "@/ui/controls";
+import { Button, Message } from "@/ui/controls";
+import { SearchBox } from "@/ui/search-box";
 
 /** Some words in the open essay. Positions belong to the view that is open. */
 export interface TextPlace {
@@ -31,7 +32,7 @@ export interface EssayText {
   replace: (place: TextPlace, text: string) => boolean;
 }
 
-const MOVED = "The essay changed there. Look again.";
+const MOVED = "That part of your essay changed. Check again.";
 const MAX_SHOWN = 30;
 /** Longer selections are not words. */
 export const MAX_WORD = 80;
@@ -70,8 +71,8 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
       setAnswer(null);
       setError(
         isLong
-          ? "That is too long to look up. Select one word or a short phrase."
-          : "Select a word in your essay, or type one here.",
+          ? "That’s too long to look up. Select a word or short phrase."
+          : "Select a word in your essay, or type one.",
       );
       return;
     }
@@ -97,39 +98,30 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
   return (
     <section className="stack-tight" aria-label="Thesaurus">
       <h2 className="small">Find another word</h2>
-      <div>
-        <Button
-          icon="search"
-          onClick={() => {
-            const place = essay.selected();
-            setWord(place && place.text.length <= MAX_WORD ? place.text : "");
-            void look(place?.text ?? "", place);
-          }}
-        >
-          Look up the selected word
-        </Button>
-      </div>
       <form
-        className="row row-end"
+        className="row line-end"
         onSubmit={(event) => {
           event.preventDefault();
           void look(word, null);
         }}
       >
-        <Field label="Or type a word">
-          {(control) => (
-            <input
-              {...control}
-              maxLength={80}
-              autoComplete="off"
-              value={word}
-              onChange={(event) => setWord(event.target.value)}
-            />
-          )}
-        </Field>
-        <Button type="submit" busy={busy}>
-          Look up
-        </Button>
+        <SearchBox
+          label="Word to look up"
+          placeholder="Type a word"
+          action="Look up"
+          value={word}
+          onChange={setWord}
+          maxLength={MAX_WORD}
+        />
+        <Button
+          icon="selection"
+          iconOnly="Look up the selected word"
+          onClick={() => {
+            const place = essay.selected();
+            setWord(place && place.text.length <= MAX_WORD ? place.text : "");
+            void look(place?.text ?? "", place);
+          }}
+        />
       </form>
       {error && <Message tone="bad">{error}</Message>}
       <p className="small quiet" role="status">
@@ -137,8 +129,8 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           ? "Looking…"
           : answer &&
             (answer.word === null
-              ? `Nothing for “${answer.asked}”. Try its simplest form, such as “go” for “went”.`
-              : `Showing “${answer.word}”.${canUse ? " Choose a word to replace it in your essay. Check that its ending fits." : ""}`)}
+              ? `No results for “${answer.asked}”. Try a simpler form, like “go” for “went”.`
+              : `Showing “${answer.word}”.${canUse ? " Choose a word to use it in your essay." : ""}`)}
       </p>
       {answer && answer.senses.length > 0 && (
         <ol className="stack-tight">
@@ -154,7 +146,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           ))}
         </ol>
       )}
-      <p className="small quiet">Words come from WordNet 3.1.</p>
+      <p className="small quiet">Definitions from WordNet 3.1.</p>
     </section>
   );
 }
@@ -177,7 +169,7 @@ function Choices({ label, words, onUse }: ChoicesProps) {
   return (
     <div className="stack-tight">
       <span className="quiet">{label}</span>
-      <ul className="row" aria-label={label}>
+      <ul className="row word-choices" aria-label={label}>
         {words.map((word) => (
           <li key={word}>
             <Button aria-label={`Replace with “${word}”`} onClick={() => onUse(word)}>
@@ -212,37 +204,38 @@ function Repetition({ essay }: { essay: EssayText }) {
   };
   return (
     <section className="stack-tight" aria-label="Repeated words">
-      <h2 className="small">Repeated words</h2>
-      <p className="small quiet">
-        Finds a word used again soon in the same paragraph. Repeating can be the right choice.
-      </p>
-      <div>
-        <Button onClick={check}>{found ? "Check again" : "Check this essay"}</Button>
+      <div className="row line-end">
+        <h2 className="small">Repeated words</h2>
+        <Button icon="search" iconOnly={found ? "Check again" : "Check this essay"} onClick={check} />
       </div>
+      {!found && <p className="small quiet">Find words you’ve repeated close together.</p>}
       <p className="small" role="status">
         {moved
           ? MOVED
           : found &&
             (found.length
               ? `${found.length} repeated ${found.length === 1 ? "word" : "words"} found.`
-              : "No words repeated close together.")}
+              : "No repeated words found.")}
       </p>
       {found && found.length > 0 && (
         <ul className="stack-tight">
           {found.slice(0, MAX_SHOWN).map((item) => (
-            <li key={`${item.kind}:${item.word}`} className="row row-between small">
+            <li key={`${item.kind}:${item.word}`} className="row line-end small">
               <span>
                 <strong>{item.word}</strong>{" "}
                 <span className="quiet">
                   {item.kind === "double" ? "twice in a row" : `${item.places.length} times close together`}
                 </span>
               </span>
+              <span className="quiet">
+                {nextOf(item)}/{item.places.length}
+              </span>
               <Button
-                aria-label={`Show ${nextOf(item)} of ${item.places.length}: “${item.word}” in the essay`}
+                icon="next"
+                iconOnly={`Show ${nextOf(item)} of ${item.places.length}: “${item.word}” in the essay`}
+                data-tip={`Show ${nextOf(item)} of ${item.places.length}`}
                 onClick={() => next(item)}
-              >
-                Show {nextOf(item)} of {item.places.length}
-              </Button>
+              />
             </li>
           ))}
         </ul>

@@ -23,7 +23,7 @@ test("OUTL-01 and OUTL-02: begin from an outline, save your own and begin from t
 
   await page.getByLabel("Essay title").fill("Two lighthouses");
   await essayOption(page, "Save as outline");
-  const saving = page.getByRole("dialog", { name: "Save as an outline" });
+  const saving = page.getByRole("dialog", { name: "Save as outline" });
   await expect(saving.getByLabel("Name")).toHaveValue("Two lighthouses");
   await saving.getByLabel("Name").fill("Pairs");
   await saving.getByLabel("What comparing them shows").uncheck();

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { QuoteItem } from "@/features/notes/shared/notes";
-import { FoundCard, FoundGroups, Reach, Unmatched, Why } from "@/features/search/client/found";
+import { FoundCard, FoundGroups, Reach, Unmatched } from "@/features/search/client/found";
 import type { BesideReply } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { onChanged } from "@/ui/changes";
@@ -45,7 +45,7 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
       <Message tone="bad">
         <p>{problem}</p>
         <div>
-          <Button onClick={() => setTries(tries + 1)}>Retry</Button>
+          <Button onClick={() => setTries(tries + 1)}>Try again</Button>
         </div>
       </Message>
     );
@@ -58,45 +58,58 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
       {reply && (
         <>
           {reply.results.length ? (
-            <FoundGroups results={reply.results}>
-              {(found) => {
-                const quote = reply.quotes[found.id];
-                if (quote && !found.isThought) {
-                  return (
-                    <li key={found.id} className="card stack-tight">
-                      <SourceCard quote={quote} readOnly={readOnly} onInsert={onInsert} />
-                      <Why reasons={found.why} />
-                    </li>
-                  );
-                }
-                return (
-                  <li key={found.id}>
-                    <FoundCard
-                      found={found}
-                      action={
-                        quote && (
-                          <Button
-                            icon="quote"
-                            aria-label={`Insert Quote: ${quote.text.slice(0, 60)}`}
-                            aria-disabled={readOnly}
-                            onClick={() => !readOnly && onInsert(quote)}
-                          >
-                            Insert Quote
-                          </Button>
-                        )
-                      }
-                    />
-                  </li>
-                );
-              }}
-            </FoundGroups>
+            <BesideResults reply={reply} readOnly={readOnly} onInsert={onInsert} />
           ) : (
-            <p className="quiet">Nothing you saved matches that. Try other words.</p>
+            <p className="quiet">No results. Try different words.</p>
           )}
           <Unmatched words={reply.unmatched} />
           <Reach status={reply.status} byMeaning={reply.byMeaning} style="balanced" />
         </>
       )}
     </div>
+  );
+}
+
+interface BesideResultsProps {
+  reply: BesideReply;
+  /** Names the list when it is not the answer to a search. */
+  label?: string;
+  readOnly: boolean;
+  onInsert: (quote: QuoteItem) => void;
+}
+
+/** What was found, by whose words it is. A Quote can go into the essay from its card. */
+export function BesideResults({ reply, label, readOnly, onInsert }: BesideResultsProps) {
+  return (
+    <FoundGroups results={reply.results} label={label} heading="h3">
+      {(found) => {
+        const quote = reply.quotes[found.id];
+        if (quote && !found.isThought) {
+          return (
+            <li key={found.id} className="card">
+              <SourceCard quote={quote} why={found.why} readOnly={readOnly} onInsert={onInsert} />
+            </li>
+          );
+        }
+        return (
+          <li key={found.id}>
+            <FoundCard
+              found={found}
+              action={
+                quote && (
+                  <Button
+                    icon="quote"
+                    iconOnly={`Insert quote: ${quote.text.slice(0, 60)}`}
+                    data-tip="Insert quote"
+                    aria-disabled={readOnly}
+                    onClick={() => !readOnly && onInsert(quote)}
+                  />
+                )
+              }
+            />
+          </li>
+        );
+      }}
+    </FoundGroups>
   );
 }

@@ -11,6 +11,10 @@ class Providers {
   readonly model = process.env.ESSAYNAUTS_TEST_MODEL;
   /** Hold the next answer until this is called. */
   held = false;
+  /** The next answers wait for this. */
+  hold = Promise.resolve();
+  /** Held answers that the app hung up on. */
+  dropped = 0;
   reply: unknown = { points: [], missing: "They do not say." };
   private readonly server = http.createServer((request, response) => {
     let body = "";
@@ -42,23 +46,25 @@ class Providers {
       }
       if (path === "/api/tags")
         return void response.end(JSON.stringify({ models: [{ name: "small:latest" }] }));
-      if (this.held) return;
+      if (this.held) return void response.on("close", () => this.dropped++);
       const text = JSON.stringify(this.reply);
-      response.end(
-        JSON.stringify(
-          path === "/api/chat"
-            ? { message: { content: text } }
-            : {
-                id: "msg_1",
-                type: "message",
-                role: "assistant",
-                model: "claude-opus-5-5",
-                content: [{ type: "text", text }],
-                stop_reason: "end_turn",
-                usage: { input_tokens: 400, output_tokens: 60 },
-              },
-        ),
-      );
+      const say = () =>
+        response.end(
+          JSON.stringify(
+            path === "/api/chat"
+              ? { message: { content: text } }
+              : {
+                  id: "msg_1",
+                  type: "message",
+                  role: "assistant",
+                  model: "claude-opus-5-5",
+                  content: [{ type: "text", text }],
+                  stop_reason: "end_turn",
+                  usage: { input_tokens: 400, output_tokens: 60 },
+                },
+          ),
+        );
+      void this.hold.then(say);
     });
   });
   url = "";
@@ -110,16 +116,18 @@ async function library(server: TestServer, page: Page) {
 const problem = (page: Page) => page.getByRole("main").getByRole("alert");
 const box = (page: Page) => page.getByRole("textbox", { name: "Search your library" });
 
-test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back returns to the results", async ({
+test("SEARCH-01 finds a quote by the reader's thoughts, says why, and Back returns to the results", async ({
   page,
   server,
 }) => {
   await library(server, page);
   await page.keyboard.press("Control+K");
   await expect(box(page)).toBeFocused();
+  await expect(box(page).locator("..")).toHaveCSS("outline-style", "solid");
   // The box keeps a readable width however wide the window is, and uses the room there is on a phone.
   const widths = async () => {
-    const [field, main] = await Promise.all([box(page).boundingBox(), page.getByRole("main").boundingBox()]);
+    const field = await box(page).locator("..").boundingBox();
+    const main = await page.getByRole("main").boundingBox();
     return field!.width / main!.width;
   };
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -131,9 +139,9 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await box(page).press("Enter");
   const results = page.getByRole("region", { name: "Results" });
   await expect(results.getByRole("article")).toHaveCount(1);
-  await expect(results).toContainText("Your thoughts");
-  await results.getByText("Why this match?").click();
-  await expect(results).toContainText("contains “mercy”, “punishment”");
+  await expect(results).toContainText("Quote, your thoughts");
+  await results.getByRole("button", { name: "Why this match?" }).click();
+  await expect(results).toContainText("has “mercy”, “punishment”");
   await results.getByRole("link", { name: /^Open/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
   const shown = page.getByRole("dialog", { name: "Quote" });
@@ -144,14 +152,14 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   // What was removed since is not shown again.
   await results.getByRole("link", { name: /^Open/ }).click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await expect(page.getByText("This note is in Trash.", { exact: false })).toBeVisible();
   await shown.getByRole("button", { name: "Close" }).click();
   await expect(box(page)).toHaveValue("mercy punishment");
-  await expect(page.getByText("Nothing you saved matches that. Try other words.")).toBeVisible();
+  await expect(page.getByText("No results. Try different words.")).toBeVisible();
   await expect(results).toHaveCount(0);
   await box(page).fill("photosynthesis");
   await box(page).press("Enter");
-  await expect(page.getByText("Nothing you saved matches that. Try other words.")).toBeVisible();
+  await expect(page.getByText("No results. Try different words.")).toBeVisible();
 });
 
 test("ASK-01 answers with numbered passages after the reader sets up Claude", async ({
@@ -160,15 +168,15 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   providers,
 }) => {
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
-  await page.getByRole("radio", { name: /^Claude/ }).check();
-  await expect(page.getByText("is sent to Anthropic", { exact: false })).toBeVisible();
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("claude");
+  await expect(page.getByText("matching passages go to Anthropic", { exact: false })).toBeVisible();
   const key = page.getByRole("textbox", { name: "Claude API key" });
   await key.fill("a-key-that-claude-does-not-know");
-  await page.getByRole("button", { name: "Save the key" }).click();
-  await expect(problem(page)).toContainText("Claude did not accept your key");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(problem(page)).toContainText("Claude didn’t accept your key");
   await key.fill(KEY);
-  await page.getByRole("button", { name: "Save the key" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Key saved. Claude is on.")).toBeVisible();
   await expect(page.locator("body")).not.toContainText(KEY);
 
@@ -190,7 +198,11 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   await expect(results.locator("#source-1")).toBeFocused();
   // Where the results show another part of the same Note, the summary shows the part it rests on.
   await box(page).fill("What does the bishop do about the candlesticks?");
+  let proceed = () => {};
+  providers.hold = new Promise<void>((resolve) => (proceed = resolve));
   await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(results).toContainText("AI is reading this");
+  proceed();
   await expect(answer.locator("#source-1")).toContainText("mercy instead of punishment");
   await expect(results).toContainText("here are your candlesticks");
   await expect(page.locator("#source-1")).toHaveCount(1);
@@ -202,12 +214,12 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
 
   providers.reply = { points: [{ text: "Yes.", evidenceRefs: ["source_7"] }], missing: null };
   await page.getByRole("button", { name: "Summarize" }).click();
-  await expect(problem(page)).toContainText("did not rest on your passages");
+  await expect(problem(page)).toContainText("didn’t match your notes");
   // The passages need no summary.
   await expect(results.getByRole("article")).toHaveCount(1);
 });
 
-test("SEARCH-03 groups passages by whose words they are, with no model", async ({
+test("SEARCH-03 shows every type in one grid or list and filters by type, with no model", async ({
   page,
   server,
   providers,
@@ -217,29 +229,79 @@ test("SEARCH-03 groups passages by whose words they are, with no model", async (
   await add(server, page, "/notes", { kind: "quote", text: "Mercy, said the bishop.", bookId: book.id });
   await add(server, page, "/essays", { title: "On mercy" });
   await page.goto(`${server.url}/search`);
-  await expect(page.getByRole("link", { name: "Set up summaries" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Turn on AI summaries" })).toHaveAttribute(
+    "href",
+    "/settings#ai-summaries",
+  );
   await box(page).fill("mercy resentment");
   await box(page).press("Enter");
   const results = page.getByRole("region", { name: "Results" });
-  await expect(results.getByRole("list", { name: "From your library" })).toContainText("said the bishop");
-  const own = results.getByRole("list", { name: "What you thought" });
-  await expect(own).toContainText("Mercy is a habit.");
-  await expect(own).toContainText("mercy instead of punishment");
-  await expect(results.getByRole("list", { name: "From your essays" })).toContainText("On mercy");
-  await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
+  // One collection, with the type on each card.
+  const cards = results.getByRole("article");
+  await expect(results.getByRole("list")).toHaveCount(1);
+  await expect(results.getByRole("heading")).toHaveCount(0);
+  await expect(cards).toHaveCount(4);
+  const card = (words: string) => cards.filter({ hasText: words });
+  await expect(card("said the bishop")).toContainText("Quote");
+  await expect(card("Mercy is a habit.")).toContainText("Thought");
+  await expect(card("mercy instead of punishment")).toContainText("Quote, your thoughts");
+  await expect(card("On mercy")).toContainText("Essay");
+  // Only the words of others have the typeface of a Quote.
+  await expect(card("said the bishop").locator(".prose")).toHaveClass(/serif/);
+  await expect(card("mercy instead of punishment").locator(".prose")).not.toHaveClass(/serif/);
+  // Cards stand beside each other, or in rows, and the choice stays.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+  expect(second.y).toBe(first.y);
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const [above, below] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+  expect(below.y).toBeGreaterThan(above.y);
+  // Every icon in the toolbar and on a card has one size.
+  const sizes = await page
+    .locator(".search-form .icon, .found .icon")
+    .evaluateAll((icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().width)));
+  expect(new Set(sizes).size).toBe(1);
+  await page.getByRole("link", { name: "Essays", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Essays", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "List", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const list = (await page.getByRole("button", { name: "List", exact: true }).boundingBox())!;
+    expect(list.x + list.width).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(card("On mercy")).toHaveCount(1);
+  await expect(page.getByText("No exact match for “resentment”.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Look in" }).selectOption("essay");
-  await expect(results.getByRole("article")).toHaveCount(1);
-  await expect(own).toHaveCount(0);
+  const type = page.getByRole("combobox", { name: "Type" });
+  await type.selectOption("essay");
+  await expect(cards).toHaveCount(1);
+  await expect(card("On mercy")).toHaveCount(1);
+  await type.selectOption({ label: "Thoughts" });
+  await expect(card("Mercy is a habit.")).toHaveCount(1);
+  await expect(cards).toHaveCount(1);
+  await type.selectOption({ label: "Links" });
+  await expect(page.getByText("No results of this type. Try All types.")).toBeVisible();
+  // The results follow the filter even when the box was cleared.
+  await box(page).fill("");
+  await type.focus();
+  await type.selectOption({ label: "All types" });
+  await expect(cards).toHaveCount(4);
+  await expect(type).toBeFocused();
   expect(providers.asked).toEqual([]);
 });
 
 test("ASK-02 sets up Ollama Cloud with a key and a model", async ({ page, server, providers }) => {
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
-  await page.getByRole("radio", { name: /^Ollama Cloud/ }).check();
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("ollama-cloud");
   await page.getByRole("textbox", { name: "Ollama API key" }).fill(KEY);
-  await page.getByRole("button", { name: "Save the key" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Key saved. Now choose a model.")).toBeVisible();
   await page.getByRole("combobox", { name: "Ollama Cloud model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
@@ -253,10 +315,110 @@ test("ASK-02 sets up Ollama Cloud with a key and a model", async ({ page, server
   expect(server.output).not.toContain(KEY);
 });
 
+test("ASK-05 shows which passages a point rests on, and which points rest on a passage", async ({
+  page,
+  server,
+  providers,
+}) => {
+  await library(server, page);
+  await add(server, page, "/notes", { kind: "thought", text: "Candlesticks in a garden are a waste." });
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
+  await expect(page.getByText("Saved.")).toBeVisible();
+  providers.reply = {
+    points: [
+      { text: "Both speak of them.", evidenceRefs: ["source_1", "source_2"] },
+      { text: "Only one is kind.", evidenceRefs: ["source_1"] },
+    ],
+    missing: null,
+  };
+  await page.goto(`${server.url}/search`);
+  await box(page).fill("candlesticks");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  const point = (text: string) => page.locator(".answer-points > li").filter({ hasText: text });
+  const source = (number: number) => page.locator(`#source-${number}`);
+  const lit = page.locator("[data-lit]");
+  await expect(source(2)).toBeVisible();
+  await expect(lit).toHaveCount(0);
+
+  await point("Only one").hover();
+  await expect(lit).toHaveCount(2);
+  await expect(source(1)).toHaveAttribute("data-lit", "true");
+  await expect(source(1).getByRole("article")).toHaveCSS("outline-style", "solid");
+  await source(2).hover();
+  await expect(point("Both speak")).toHaveAttribute("data-lit", "true");
+  await expect(point("Only one")).not.toHaveAttribute("data-lit");
+  await box(page).hover();
+  await expect(lit).toHaveCount(0);
+
+  // The number of a source does the same from the keyboard, and still leads to it.
+  await point("Both speak").getByRole("link", { name: "Source 2" }).focus();
+  await expect(lit).toHaveCount(3);
+  await page.keyboard.press("Enter");
+  await expect(source(2)).toBeFocused();
+  await expect(source(1)).not.toHaveAttribute("data-lit");
+  await box(page).focus();
+  await expect(lit).toHaveCount(0);
+
+  // The same holds with one passage to a row.
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  await point("Only one").hover();
+  await expect(source(1).getByRole("article")).toHaveCSS("outline-style", "solid");
+  await box(page).hover();
+  await expect(lit).toHaveCount(0);
+
+  // A finger has no hover. A tap shows it, and a tap elsewhere ends it.
+  const touch = (selector: string, end: "pointerup" | "pointercancel") =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element, end) => {
+        const how = { bubbles: true, pointerType: "touch" };
+        element.dispatchEvent(new PointerEvent("pointerdown", how));
+        element.dispatchEvent(new PointerEvent(end, how));
+        if (end === "pointerup") element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      }, end);
+  const tap = (selector: string) => touch(selector, "pointerup");
+  await tap(".answer-points > li:nth-child(2) > span");
+  await expect(lit).toHaveCount(2);
+  // Scrolling down to the passages keeps it. The browser takes the finger over and cancels its pointer.
+  await touch("h1", "pointercancel");
+  await expect(lit).toHaveCount(2);
+  await tap("#source-2 article");
+  await expect(point("Both speak")).toHaveAttribute("data-lit", "true");
+  await expect(point("Only one")).not.toHaveAttribute("data-lit");
+  await tap("h1");
+  await expect(lit).toHaveCount(0);
+
+  // Focus still shows its passages after a pointer passed over another point.
+  await point("Only one").getByRole("link").focus();
+  await point("Both speak").hover();
+  await expect(lit).toHaveCount(3);
+  await box(page).hover();
+  await expect(lit).toHaveCount(2);
+});
+
+test("ASK-04 leaving the page stops the model", async ({ page, server, providers }) => {
+  await library(server, page);
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
+  await expect(page.getByText("Saved.")).toBeVisible();
+  providers.held = true;
+  await page.goto(`${server.url}/search`);
+  await box(page).fill("candlesticks");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect.poll(() => providers.asked.some(({ path }) => path === "/api/chat")).toBe(true);
+  expect(providers.dropped).toBe(0);
+  await page.getByRole("link", { name: "Essays", exact: true }).click();
+  await expect.poll(() => providers.dropped).toBe(1);
+});
+
 test("ASK-01 can stop Ollama and still search", async ({ page, server, providers }) => {
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
-  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.")).toBeVisible();
   providers.held = true;
@@ -264,7 +426,18 @@ test("ASK-01 can stop Ollama and still search", async ({ page, server, providers
   await box(page).fill("candlesticks");
   await page.getByRole("button", { name: "Summarize" }).click();
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
+  // Each step shows while the model is still working, and the passage it reads is marked.
+  const steps = page.getByRole("list").filter({ hasText: "Found 1 source" });
+  await expect(steps.getByRole("listitem").nth(1)).toHaveText("Ollama is reading them");
+  await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(steps.getByRole("listitem").nth(2)).toHaveText("Check the quotes");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("AI is reading this");
+  await expect.poll(() => providers.asked.some(({ path }) => path === "/api/chat")).toBe(true);
+  expect(providers.dropped).toBe(0);
   await page.getByRole("button", { name: "Stop" }).click();
+  // Stopping reaches the model, so it does not go on working for nobody.
+  await expect.poll(() => providers.dropped).toBe(1);
+  await expect(page.getByText("AI is reading this")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
 });
@@ -279,8 +452,8 @@ test("GROUND-01 sets a claim beside saved passages and asks a question that rest
     kind: "thought",
     text: "A theft always deserves punishment and never mercy.",
   });
-  await page.goto(`${server.url}/settings`);
-  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByLabel("AI provider").selectOption("ollama");
   await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.goto(`${server.url}/notes/${claim.id}`);
@@ -294,12 +467,12 @@ test("GROUND-01 sets a claim beside saved passages and asks a question that rest
     connection: "The passage sets mercy against punishment.",
     evidenceRefs: ["source_1"],
   };
-  await page.getByRole("button", { name: "Question from my Notes" }).click();
+  await page.getByRole("button", { name: "Question from my notes" }).click();
   await expect(page.getByText("What did mercy do here that punishment could not?")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Passages behind this question" })).toContainText("mercy");
+  await expect(page.getByRole("list", { name: "Notes behind this question" })).toContainText("mercy");
 });
 
-test("SIDE-03 finds Quotes for the paragraph being written and cites one", async ({ page, server }) => {
+test("SIDE-03 finds quotes for the paragraph being written and cites one", async ({ page, server }) => {
   await library(server, page);
   const essay = await add(server, page, "/essays", { title: "On gifts" });
   await page.goto(`${server.url}/essays/${essay.id}`);
@@ -310,13 +483,13 @@ test("SIDE-03 finds Quotes for the paragraph being written and cites one", async
   if (await show.isVisible()) await show.click();
   await page.getByRole("tab", { name: "Sources" }).click();
   await page.getByRole("button", { name: "Quotes for this paragraph" }).click();
-  const found = page.getByRole("region", { name: "Quotes for this paragraph" });
+  const found = page.getByRole("list", { name: "Quotes for this paragraph" });
   await expect(found).toContainText("here are your candlesticks");
-  await found.getByRole("button", { name: /^Insert Quote/ }).click();
+  await found.getByRole("button", { name: /^Insert quote/ }).click();
   await expect(paper).toContainText("My friend, before you go");
 });
 
-test("SIDE-07 searches the whole library beside the essay and inserts a Quote from it", async ({
+test("SIDE-07 searches the whole library beside the essay and inserts a quote from it", async ({
   page,
   server,
   providers,
@@ -337,13 +510,13 @@ test("SIDE-07 searches the whole library beside the essay and inserts a Quote fr
   await expect(thoughts).toContainText("Mercy is a habit.");
   // A Quote found by the thoughts on it can go into the essay. A Thought opens.
   await expect(thoughts).toContainText("mercy instead of punishment");
-  await expect(thoughts.getByRole("button", { name: /^Insert Quote/ })).toHaveCount(1);
+  await expect(thoughts.getByRole("button", { name: /^Insert quote/ })).toHaveCount(1);
   // The essay being written is not a result of its own search.
   const essays = results.getByRole("list", { name: "From your essays" });
   await expect(essays.getByRole("article")).toHaveCount(1);
   await expect(essays).toContainText("An older essay on mercy");
-  await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
-  await thoughts.getByRole("button", { name: /^Insert Quote/ }).click();
+  await expect(page.getByText("No exact match for “resentment”.")).toBeVisible();
+  await thoughts.getByRole("button", { name: /^Insert quote/ }).click();
   await expect(page.getByRole("textbox", { name: "Essay text" })).toContainText("here are your candlesticks");
   // Leaving the tab keeps the search.
   await page.getByRole("tab", { name: "Dictionary" }).click();
@@ -364,14 +537,14 @@ test("NET-SEARCH the download says what went wrong, or finds by meaning when it 
 }) => {
   test.setTimeout(120_000);
   await library(server, page);
-  await page.goto(`${server.url}/settings`);
-  await page.getByRole("button", { name: /^Download the search model/ }).click();
+  await page.goto(`${server.url}/settings#answers`);
+  await page.getByRole("button", { name: "Turn on smart search" }).click();
   if (!providers.model) {
-    await expect(problem(page)).toContainText("The download needs a connection");
+    await expect(problem(page)).toContainText("Couldn’t download. Check your internet connection");
     await expect(page.getByRole("button", { name: "Try the download again" })).toBeVisible();
     return;
   }
-  await expect(page.getByText(/^Ready\. Search can find \d+ passages by meaning\.$/)).toBeVisible({
+  await expect(page.getByRole("button", { name: "Turn off smart search" })).toBeVisible({
     timeout: 90_000,
   });
   await page.goto(`${server.url}/search`);

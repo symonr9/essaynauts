@@ -41,7 +41,7 @@ test("O-04: a failed save stays in view without flicker and gives focus back", a
     await page.keyboard.type(word);
     await page.waitForTimeout(700);
   }
-  const retry = page.getByRole("button", { name: "Retry" });
+  const retry = page.getByRole("button", { name: "Try again" });
   await expect(retry).toBeInViewport();
   expect(await page.evaluate(() => (window as never as { counts: { alerts: number } }).counts.alerts)).toBe(
     1,

@@ -226,6 +226,7 @@ describe("LOCAL-03 sessions", () => {
       imageSearch: "google",
       quoteCovers: true,
       noteCovers: true,
+      autoSources: true,
       lookupContact: null,
       worlds: BALANCED,
     });

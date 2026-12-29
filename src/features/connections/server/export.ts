@@ -67,7 +67,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     bytes += data.length;
     // A ZIP without extensions counts at most 65,535 files. Two are added at the end.
     if (bytes > maxBytes || entries.length > 65_530) {
-      throw new AppError("too_large", 413, "Your writing and images are too large for one ZIP.");
+      throw new AppError("too_large", 413, "Your writing and images are too large for one download.");
     }
     entries.push({ name, bytes: data });
   };
@@ -247,7 +247,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       markdown(
         heading(1, item.claim),
         ...paragraphs(
-          [`Saved: ${shownDay(item.createdAt)}`, origin && `Began from: ${origin.title}`]
+          [`Saved: ${shownDay(item.createdAt)}`, origin && `Started from: ${origin.title}`]
             .filter(Boolean)
             .join("\n"),
         ),

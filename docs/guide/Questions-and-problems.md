@@ -2,9 +2,9 @@
 
 ## Questions
 
-**Does it work offline?** Yes. Looking up works and covers and downloading the search model need the internet. So do Claude and Ollama Cloud, if you connect one.
+**Does it work offline?** Yes. Looking up works and covers and downloading smart search need the internet. So do Claude and Ollama Cloud, if you connect one.
 
-**Do I need AI to use it?** No. Reading, writing, word search, prompts and Challenge my thinking all work without a model.
+**Do I need AI to use it?** No. Reading, writing, word search, prompts and Challenge my thinking all work without AI.
 
 **Where is my library?** On Windows, in `%LOCALAPPDATA%\Essaynauts\library`. If you run it from source on Linux, look in `~/.local/share/Essaynauts Development`. Use [backups](Backups-and-export.md) to move it, rather than copying that folder while the app is open.
 

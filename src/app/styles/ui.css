@@ -257,6 +257,52 @@
     flex: 0 1 18rem;
     min-inline-size: 0;
   }
+  /* One line of words, a field or a search, with its icon buttons at the end. */
+  .line-end {
+    flex-wrap: nowrap;
+    gap: 0;
+    & > :first-child {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      margin-inline-end: var(--gap-2);
+    }
+    :is(.card, .panel) & > :first-child {
+      flex-grow: 1;
+    }
+    & > .button {
+      flex: none;
+    }
+    /* Beside the input, and not beside its label or the message below it. */
+    &:has(> .field > label:not(.visually-hidden)) {
+      align-items: end;
+    }
+    &:has(> .field > .field-error) {
+      align-items: start;
+    }
+  }
+  /* The icons line up with the words above them, and the space inside each one is not doubled at the foot. */
+  .card-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: calc(-1 * var(--gap-1)) -0.6rem -0.6rem;
+    & .drag-handle {
+      margin-inline-start: auto;
+    }
+    & > p {
+      margin-inline: 0.6rem;
+    }
+    /* What a tool found stands below all of them. */
+    & > .tools-result:not(:empty) {
+      flex: 1 0 100%;
+      margin: var(--gap-2) 0.6rem 0.6rem;
+    }
+  }
+  .word-choices .button {
+    min-block-size: 2rem;
+    padding: 0 var(--gap-2);
+    font-weight: 500;
+  }
   .search-field {
     flex: 0 1 18rem;
     display: grid;
@@ -281,11 +327,11 @@
     &:has([aria-invalid="true"]) {
       border-color: var(--bad);
     }
-    &:has(input:focus-visible) {
+    &:has(:is(input, textarea):focus-visible) {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
-    & input {
+    & :is(input, textarea) {
       flex: 1;
       /* A percentage lets the box shrink. Firefox otherwise holds a grid open to the input's own width. */
       inline-size: 100%;
@@ -303,11 +349,20 @@
         opacity: 1;
       }
     }
+    & textarea {
+      block-size: auto;
+      min-block-size: 2.4rem;
+      max-block-size: 12rem;
+      padding-block: calc((2.4rem - 1lh) / 2);
+      resize: none;
+      field-sizing: content;
+    }
     & button {
       display: grid;
       place-items: center;
       flex: none;
       inline-size: 2.4rem;
+      min-block-size: 0;
       block-size: 2.4rem;
       border: 0;
       border-radius: var(--round-control);

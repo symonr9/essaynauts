@@ -49,7 +49,7 @@ const VIEWS: Record<Medium, { value: View; label: string }[]> = Object.fromEntri
   MEDIUM_OPTIONS.map(({ value, label }) => [
     value,
     [
-      { value: "notes", label: "Quotes and Notes" },
+      { value: "notes", label: "Quotes and notes" },
       { value: "world", label: "World" },
       { value: "reading", label: wordsFor(value).own },
       { value: "details", label: `${label} details` },
@@ -90,7 +90,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       onChange(await api<Book>("POST", `/books/${book.id}/${hidden ? "hide" : "unhide"}`));
       setNotice(
         hidden
-          ? `This ${words.noun} is hidden. Its Notes, essays and discoveries stay. Importing it again will not bring it back.`
+          ? `This ${words.noun} is hidden. You’ll still have its notes, essays and discoveries. Importing it again won’t bring it back.`
           : `This ${words.noun} is back in your library.`,
       );
     } catch (reason) {
@@ -136,9 +136,9 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             <nav className="book-actions" aria-label={`Things to do with ${book.title}`}>
               <Link className="button" data-kind="primary" href={`/notes/new?kind=quote&book=${book.id}`}>
                 <Icon name="quote" />
-                Save a Quote
+                Save a quote
               </Link>
-              <IconLink icon="thought" label="Add a Note" href={`/notes/new?kind=thought&book=${book.id}`} />
+              <IconLink icon="thought" label="Add a note" href={`/notes/new?kind=thought&book=${book.id}`} />
               <IconLink icon="essay" label="Start an essay" href={`/essays/new?book=${book.id}`} />
               {book.url && isWebAddress(book.url) && (
                 <IconLink
@@ -170,9 +170,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         </div>
         {book.hidden && <Message>This {words.noun} is hidden from your library.</Message>}
         {coverMissed && !book.cover && (
-          <Message tone="warn">
-            The cover could not be added. You can add one in {words.label} details.
-          </Message>
+          <Message tone="warn">Couldn’t add the cover. You can add one in {words.label} details.</Message>
         )}
       </header>
       <Notice>{notice}</Notice>
@@ -193,7 +191,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
         {view === "world" && (
           <>
             {book.medium === "article" && !book.discoveries.planetRevealed && (
-              <Message>Its world takes shape when you start or finish the article.</Message>
+              <Message>Start or finish this article to discover its world.</Message>
             )}
             <BookWorldView key={merges} bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
           </>
@@ -261,13 +259,13 @@ function BookNotes({ book }: { book: Book }) {
         </section>
       )}
       <ListSlot />
-      <Paged<NotePage> main path={`/notes?book=${book.id}`} what="Notes">
+      <Paged<NotePage> main path={`/notes?book=${book.id}`} what="notes">
         {({ notes }, { reload }) => (
           <NoteList
             notes={notes}
             from={book.id}
             reload={reload}
-            empty={`Quotes and Notes about this ${wordsFor(book.medium).noun} will appear here.`}
+            empty={`Quotes and notes about this ${wordsFor(book.medium).noun} will show up here.`}
           />
         )}
       </Paged>
@@ -282,7 +280,7 @@ function BookNotes({ book }: { book: Book }) {
             ))}
           </ul>
         ) : (
-          <p className="quiet">Essays about this {wordsFor(book.medium).noun} will appear here.</p>
+          <p className="quiet">Essays about this {wordsFor(book.medium).noun} will show up here.</p>
         )}
       </section>
     </>
@@ -336,18 +334,16 @@ function FormActions<T>({ draft, form }: FormActionsProps<T>) {
   const toSave = () => rescueFocus(() => save.current?.querySelector("button"));
   return (
     <>
-      {draft.restored && <Message>These changes are from your earlier visit and are not saved yet.</Message>}
+      {draft.restored && <Message>We kept your changes from last time. They aren’t saved yet.</Message>}
       {draft.outdated && (
-        <Message tone="warn">
-          Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
-        </Message>
+        <Message tone="warn">This was also changed in another tab. Saving will replace that version.</Message>
       )}
       {error && (
         <Message tone="bad">
-          <p>{error.text} What you typed is still here.</p>
+          <p>{error.text} Your changes are still here.</p>
           {error.stale && (
             <div>
-              <Button onClick={() => void reload().then(toSave)}>Load the newer version</Button>
+              <Button onClick={() => void reload().then(toSave)}>Load the latest, keep my changes</Button>
             </div>
           )}
         </Message>
@@ -365,10 +361,10 @@ function FormActions<T>({ draft, form }: FormActionsProps<T>) {
             toSave();
           }}
         >
-          What you saved before stays as it is.
+          Your last saved version won’t change.
         </DiscardButton>
         <span className="small quiet" role="status">
-          {draft.dirty ? "Not saved yet" : done}
+          {draft.dirty ? "Unsaved changes" : done}
         </span>
       </div>
     </>
@@ -405,7 +401,7 @@ function Reading(props: FormProps) {
         medium={book.medium}
         value={value}
         onChange={set}
-        statusHint="A first start or finish stays recorded if you change this later."
+        statusHint="You can change this anytime."
       />
       <FormActions draft={draft} form={form} />
     </form>
@@ -461,7 +457,7 @@ function About(props: FormProps) {
       }}
     >
       {!book.mediumFixed && (
-        <Field label="What it is" hint="Details that only the earlier choice has are cleared when you save.">
+        <Field label="Type" hint="Details that don’t apply to the new type will be cleared when you save.">
           {(control) => (
             <select
               {...control}
@@ -525,7 +521,7 @@ function About(props: FormProps) {
               {...control}
               inputMode="decimal"
               pattern="[0-9]{1,3}([.][0-9]{1,2})?"
-              title="Use a number, such as 2 or 2.5."
+              title="Enter a number, like 2 or 2.5."
               autoComplete="off"
               value={value.seriesPlace}
               onChange={(event) => set({ seriesPlace: event.target.value })}
@@ -538,7 +534,7 @@ function About(props: FormProps) {
               {...control}
               inputMode="numeric"
               pattern="[0-9]{1,4}"
-              title="Use a year, such as 1969."
+              title="Enter a year, like 1969."
               autoComplete="off"
               value={value.firstYear}
               onChange={(event) => set({ firstYear: event.target.value })}
@@ -567,10 +563,10 @@ function About(props: FormProps) {
         />
       </div>
       <Field
-        label="What it is about"
+        label="What it’s about"
         hint={
           book.discoveries.planetRevealed
-            ? "Setting, ideas or images. Its world keeps the shape it has."
+            ? "Setting, ideas or images. This won’t change its world."
             : "Setting, ideas or images."
         }
       >
@@ -610,7 +606,9 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
           preferredEditionId: edition.id,
         }),
       );
-      onNotice(`New Quotes will use this ${words.version}. Quotes you saved keep theirs.`);
+      onNotice(`New quotes will use this ${words.version}. Your saved quotes won’t change.`);
+      // The button that was pressed is gone, and the one beside it stays.
+      rescueFocus(() => document.querySelector(`[data-edit-edition="${edition.id}"]`));
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -651,13 +649,20 @@ function Editions({ book, onChange, onNotice, onReload }: EditionsProps) {
               </div>
               <div className="row">
                 {!isPreferred && (
-                  <Button aria-label={`Prefer ${label}`} onClick={() => void prefer(edition)}>
-                    Prefer
-                  </Button>
+                  <Button
+                    icon="check"
+                    iconOnly={`Prefer ${label}`}
+                    data-tip="Prefer"
+                    onClick={() => void prefer(edition)}
+                  />
                 )}
-                <Button aria-label={`Edit ${label}`} onClick={() => setEditing(edition)}>
-                  Edit
-                </Button>
+                <Button
+                  icon="edit"
+                  data-edit-edition={edition.id}
+                  iconOnly={`Edit ${label}`}
+                  data-tip="Edit"
+                  onClick={() => setEditing(edition)}
+                />
               </div>
             </li>
           );
@@ -726,20 +731,18 @@ function EditionForm({ bookId, medium, edition, onSaved, onReload }: EditionForm
         if (!busy) void save();
       }}
     >
-      {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
+      {draft.restored && <Message>We kept what you typed earlier. It isn’t saved yet.</Message>}
       {draft.outdated && (
-        <Message tone="warn">
-          Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
-        </Message>
+        <Message tone="warn">This was also changed in another tab. Saving will replace that version.</Message>
       )}
       <EditionFields medium={medium} value={draft.value} onChange={(next) => !busy && draft.set(next)} />
       {error && (
         <Message tone="bad">
-          <p>{error.text} What you typed is still here.</p>
+          <p>{error.text} Your changes are still here.</p>
           {error.stale && (
             <div>
               <Button onClick={() => void onReload().then(() => setError(null))}>
-                Load the newer version
+                Load the latest, keep my changes
               </Button>
             </div>
           )}

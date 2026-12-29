@@ -44,7 +44,7 @@ export function OutlineChoice({ value, onChange }: { value: string; onChange: (i
     <>
       <Field
         label="Begin with"
-        hint={chosen ? "Change or remove any heading once you start." : undefined}
+        hint={chosen ? "You can change the headings later." : undefined}
         error={error ?? saved.error}
       >
         {(control) => (
@@ -82,7 +82,7 @@ export function OutlineChoice({ value, onChange }: { value: string; onChange: (i
             onClose={() => setDeleting(false)}
             onConfirm={() => void remove(mine)}
           >
-            <p>Essays you began from it stay as they are.</p>
+            <p>Your essays won’t change.</p>
           </Confirm>
         </div>
       )}
@@ -101,7 +101,7 @@ interface SaveProps {
 /** Save an essay's headings to begin others from. */
 export function SaveOutline({ sections, title, onClose, onSaved }: SaveProps) {
   return (
-    <Dialog title="Save as an outline" open={sections !== null} onClose={onClose}>
+    <Dialog title="Save as outline" open={sections !== null} onClose={onClose}>
       {sections && <SaveForm sections={sections} title={title} onClose={onClose} onSaved={onSaved} />}
     </Dialog>
   );
@@ -117,7 +117,7 @@ function SaveForm({ sections, title, onClose, onSaved }: SaveProps & { sections:
   if (!sections.length) {
     return (
       <>
-        <p>This essay has no headings yet. Add some, then save its outline.</p>
+        <p>This essay doesn’t have any headings yet. Add some first.</p>
         <div>
           <Button onClick={onClose}>Close</Button>
         </div>
@@ -158,7 +158,7 @@ function SaveForm({ sections, title, onClose, onSaved }: SaveProps & { sections:
       </Field>
       <fieldset className="stack-tight">
         <legend>Headings to keep</legend>
-        <p className="small quiet">Only these headings are saved. Your text, Quotes and links are not.</p>
+        <p className="small quiet">Only the headings are saved.</p>
         {sections.map(({ text }, index) => (
           <label key={index} className="choice">
             <input

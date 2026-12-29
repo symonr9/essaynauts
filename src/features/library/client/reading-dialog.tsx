@@ -132,7 +132,7 @@ function ReadingForm(props: ReadingProps & { book: Book; onReload: () => Promise
           onChange={(finishedOn) => change({ finishedOn })}
         />
         <p id={datesHint} className="small quiet">
-          Optional, and a year alone is enough.
+          Optional. You can enter just the year.
         </p>
       </div>
       {error && (
@@ -140,7 +140,7 @@ function ReadingForm(props: ReadingProps & { book: Book; onReload: () => Promise
           <p>{error.text}</p>
           {error.isStale && (
             <div>
-              <Button onClick={() => void onReload()}>Load the newer version</Button>
+              <Button onClick={() => void onReload()}>Use the other version</Button>
             </div>
           )}
         </Message>

@@ -57,25 +57,39 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
     }
   };
   const add = (first: () => Promise<void>, picked: Picked) =>
-    run(first, () => api("POST", path, picked), "Linked. It shows on both.");
+    run(first, () => api("POST", path, picked), "Linked.");
   const remove = (links: Resource<LinkedPage>, item: LinkedItem, position: number) =>
     void run(
       links.reload,
       () => api("DELETE", `${path}/${item.id}`),
-      item.main
-        ? "Unlinked. Nothing was deleted, and the subject has no main essay now."
-        : "Unlinked. Nothing was deleted.",
+      item.main ? "Unlinked. This subject no longer has a main essay." : "Unlinked.",
     ).then((ok) => ok && focusRow(list.current, position));
   return (
     <div className="stack-tight focus-target" ref={area} tabIndex={-1}>
       <Notice>{notice}</Notice>
       {error && <Message tone="bad">{error}</Message>}
-      <Paged<LinkedPage> path={path} what="links">
+      <Paged<LinkedPage>
+        path={path}
+        what="links"
+        line={(count) => (
+          <div className="row line-end">
+            {count}
+            {!readOnly && !isInFoot && (
+              <Button
+                icon="link"
+                iconOnly="Link writing"
+                data-link-writing=""
+                onClick={() => setPicking(true)}
+              />
+            )}
+          </div>
+        )}
+      >
         {({ links }, resource, first) => (
           <>
             <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Linked writing">
               {links.map((item, position) => (
-                <li key={item.id} className="row row-between">
+                <li key={item.id} className="row line-end">
                   <span className="clamp">
                     <Link href={`${ADDRESS[item.kind]}/${item.recordId}`}>{item.title}</Link>
                     <span className="small quiet"> {item.detail}</span>
@@ -90,13 +104,6 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
                 </li>
               ))}
             </ul>
-            {!readOnly && !isInFoot && (
-              <div>
-                <Button icon="link" data-link-writing="" onClick={() => setPicking(true)}>
-                  Link writing
-                </Button>
-              </div>
-            )}
             <WritingPicker
               title="Link writing"
               open={picking}

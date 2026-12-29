@@ -407,29 +407,32 @@ export function drawFlora(growth: Growth, pose: Pose = 0): Raster {
 
 const PLAN_WORDS: Record<FloraPlan, string> = {
   fan: "A fan of broad leaves",
-  reeds: "Reeds with folded flags",
-  rosette: "A low rosette of stacked leaves",
-  bell: "A bent stem with one hanging bell",
-  caps: "A cluster of capped stalks",
-  tree: "A small tree with a rounded crown",
-  column: "A ribbed column with raised arms",
-  spiral: "Fronds that end in a tight coil",
-  raft: "A floating pad with one tall flower",
+  reeds: "Tall reeds with tips like little flags",
+  rosette: "A low rosette of layered leaves",
+  bell: "A curved stem with a hanging, bell-shaped flower",
+  caps: "A cluster of mushrooms",
+  tree: "A tree with a rounded crown",
+  column: "A ribbed cactus with raised arms",
+  spiral: "Fern-like fronds curled into tight coils",
+  raft: "A floating lily pad with one tall flower",
   arch: "A vine that has grown into an arch",
   lantern: "A stalk hung with glowing pods",
-  spire: "A pointed plant in tiers",
-  kelp: "Long strands that sway as if under water",
-  crystal: "A cluster of crystal points",
-  thistle: "A thistle with spiked heads",
-  willow: "A small willow with trailing strands",
-  pitcher: "A lidded pitcher on a short stem",
+  spire: "A pointed plant that grows in tiers",
+  kelp: "Long strands of kelp that never stop swaying",
+  crystal: "A cluster of pointed crystals",
+  thistle: "A thistle with spiky heads",
+  willow: "A willow with trailing branches",
+  pitcher: "A pitcher-shaped plant with a lid",
 };
 export const describeGrowth = (growth: Growth): string =>
   growth.plan === "column" && armsOf(growth) === 1
-    ? "A ribbed column with one raised arm."
+    ? "A ribbed cactus with one raised arm."
     : `${PLAN_WORDS[growth.plan]}.`;
 /** Parts a plant can be said to have. A cluster of caps has no leaves to close. */
 export const hasLeaves = ({ plan }: Growth) =>
   !["column", "caps", "lantern", "reeds", "spire", "kelp", "crystal"].includes(plan);
-export const hasPetals = ({ plan, bloom }: Growth) =>
-  ["cup", "star"].includes(bloom) || plan === "bell" || (plan === "column" && bloom === "none");
+/** Some plants always show a flower. Others only do when they were given a bloom. */
+export const hasFlowers = ({ plan, bloom }: Growth) =>
+  ["bell", "column", "raft", "arch", "thistle"].includes(plan) ||
+  (["fan", "rosette", "tree", "willow"].includes(plan) && bloom !== "none");
+export const hasSeeds = ({ plan }: Growth) => !["caps", "spiral", "kelp", "crystal"].includes(plan);

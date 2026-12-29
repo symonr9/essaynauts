@@ -1,5 +1,5 @@
 import "server-only";
-import { route } from "@/server/http/api";
+import { InSteps, route } from "@/server/http/api";
 import { notFound } from "@/server/errors";
 import { answersChange, askInput, keyedProvider, keyInput, questionInput } from "../shared/answers";
 import { askLibrary, suggestQuestion } from "./ask";
@@ -28,8 +28,10 @@ export const answerRoutes = [
   route("GET /answers/ollama-cloud", {}, async ({ app }) => ({
     models: await ollamaCloudModels(app, readAnswers(app)),
   })),
-  route("POST /answers/ask", { input: askInput }, ({ app, input, request }) =>
-    askLibrary(app, input, request),
+  route(
+    "POST /answers/ask",
+    { input: askInput },
+    ({ app, input, request }) => new InSteps((tell) => askLibrary(app, input, request, tell)),
   ),
   route("POST /answers/question", { input: questionInput }, ({ app, input, request }) =>
     suggestQuestion(app, input, request),

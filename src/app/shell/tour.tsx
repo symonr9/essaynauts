@@ -10,34 +10,34 @@ import { Icon, type IconName } from "@/ui/icon";
 const PAGES: { icon: IconName; title: string; body: string[] }[] = [
   {
     icon: "library",
-    title: "Bring what you love together",
+    title: "All your favorites in one place",
     body: [
-      "Essaynauts keeps the books you read, the movies and shows you watch and the games you play.",
-      "Add one, save the lines that matter and find them again while you write.",
+      "Keep track of the books you read, the movies and shows you watch, and the games you play.",
+      "Save the lines you love, and find them again when you write.",
     ],
   },
   {
     icon: "quote",
-    title: "Write with the evidence beside you",
+    title: "Write with your notes beside you",
     body: [
-      "Keep exact words separate from your own notes. When you write, the source stays one step away.",
-      "Saved appears only after your words reach the disk.",
+      "Quotes and your own thoughts are kept apart. When you write, both are right there in the sidebar.",
+      "Your essay saves as you type.",
     ],
   },
   {
     icon: "prompt",
-    title: "Test what you think",
+    title: "Challenge your thinking",
     body: [
-      "Take a claim such as “Breaking a promise always shows disloyalty” and look at it beside your own saved passages.",
-      "Keep it, qualify it, change it or leave it open. Essaynauts never tells you which, and your essay stays as it is.",
+      "Take an idea like “Breaking a promise is always disloyal” and see how it holds up against your own notes.",
+      "Keep it, adjust it or change your mind. It’s up to you.",
     ],
   },
   {
     icon: "worlds",
-    title: "Discover what grows there",
+    title: "Explore new worlds",
     body: [
-      "Each work becomes a world, shaped by the places and objects in its details. Starting and finishing it change the landscape.",
-      "Finish enough of an essay and a creature takes shape from it. Your Field Journal keeps them, with your own observations.",
+      "Everything you add becomes a world of its own. It changes when you start something, and again when you finish.",
+      "Your essays bring creatures to life too. Find them all in your Field Journal.",
     ],
   },
 ];
@@ -109,7 +109,7 @@ export function Tour() {
           {last ? (
             <>
               <Button icon="quote" onClick={() => void finish("/example")}>
-                Try an example
+                Try the guided example
               </Button>
               <Button icon="library" onClick={() => void finish("/library/import")}>
                 Import what I have

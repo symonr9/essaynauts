@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { download } from "@/ui/download";
-import { Fold } from "@/ui/fold";
 import { Loaded } from "@/ui/loaded";
-import { useResource } from "@/ui/use-resource";
+import { keepFocus, OnPage } from "@/ui/on-page";
+import { Advanced } from "@/ui/setting-row";
+import type { Resource } from "@/ui/use-resource";
 import {
   BACKUP_EXTENSION,
   type BackupStatus,
@@ -14,31 +15,43 @@ import {
   DAILY_KEPT,
   type LibraryCounts,
   type PreparedBackup,
+  EARLIER_KEPT,
 } from "../shared/backup";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" });
 const plural = (total: number, one: string, many = `${one}s`) => `${total} ${total === 1 ? one : many}`;
 const missingText = (missing: number) =>
-  `${plural(missing, "picture")} could not be included because ${missing === 1 ? "its file is" : "their files are"} missing or damaged.`;
+  `${plural(missing, "picture")} couldn’t be included because ${missing === 1 ? "its file is" : "their files are"} missing or damaged.`;
 
 type Result = { tone: "good" | "bad"; text: string } | null;
 
+interface BackupPanelProps {
+  resource: Resource<BackupStatus>;
+  /** Shown after the backups, before the rarely needed settings. */
+  children: ReactNode;
+  /** Rarely needed settings of the page around it. */
+  advanced: ReactNode;
+  isAdvancedChanged: boolean;
+}
+
 /** Back up the whole library to one file, keep daily copies and bring a backup back. */
-export function BackupPanel() {
-  const resource = useResource<BackupStatus>("/backup");
+export function BackupPanel({ resource, children, advanced, isAdvancedChanged }: BackupPanelProps) {
+  const restore = useRestore();
+  const earlier = resource.data?.earlier ?? [];
   return (
-    <Fold panel id="backup" title="Backup and restore">
+    <>
       <MakeBackup />
       <Loaded resource={resource} what="your backups">
-        {(status) => (
-          <>
-            <Daily key={status.daily?.folder ?? ""} status={status} onChange={resource.set} />
-            <Restore earlier={status.earlier} />
-          </>
-        )}
+        {(status) => <Daily key={status.daily?.folder ?? ""} status={status} onChange={resource.set} />}
       </Loaded>
-    </Fold>
+      <Restore restore={restore} />
+      {children}
+      <Advanced isChanged={isAdvancedChanged}>
+        {advanced}
+        {earlier.length > 0 && <Earlier earlier={earlier} restore={restore} />}
+      </Advanced>
+    </>
   );
 }
 
@@ -55,7 +68,7 @@ function MakeBackup() {
       setResult({
         tone: "good",
         text: [
-          "Your backup is downloading. Check that it arrived, then keep a copy on another drive or device.",
+          "Your backup is downloading. Keep a copy on another drive or device.",
           missing ? missingText(missing) : "",
         ]
           .join(" ")
@@ -67,21 +80,21 @@ function MakeBackup() {
     setBusy(false);
   };
   return (
-    <>
-      <p>
-        A backup is one file with everything in your library: works, covers, Notes, essays, images, worlds and
-        Trash. Anyone who has the file can read it.
-      </p>
+    <section className="stack-tight" aria-labelledby="backup">
+      <h3 id="backup" tabIndex={-1}>
+        Back up now
+      </h3>
+      <p>Save your whole library in one file. Anyone with the file can open it, so keep it somewhere safe.</p>
       <Notice>
-        {busy ? "Making your backup. A large library takes a while." : result?.tone === "good" && result.text}
+        {busy ? "Making your backup. This can take a while." : result?.tone === "good" && result.text}
       </Notice>
       {result?.tone === "bad" && <Message tone="bad">{result.text}</Message>}
       <div>
         <Button icon="download" kind="primary" busy={busy} onClick={() => void run()}>
-          Download a backup
+          Download backup
         </Button>
       </div>
-    </>
+    </section>
   );
 }
 
@@ -95,6 +108,7 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
     setError(null);
     try {
       onChange(await api<BackupStatus>("PUT", "/backup/daily", { folder: next }));
+      keepFocus("daily-backup");
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -102,16 +116,18 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
   };
   return (
     <section className="stack" aria-labelledby="daily-backup">
-      <h3 id="daily-backup">Daily backups</h3>
+      <h3 id="daily-backup" tabIndex={-1}>
+        Daily backup
+      </h3>
       {daily?.problem && (
         <Message tone="warn">
-          The latest daily backup did not work. {daily.problem}{" "}
-          {daily.lastAt && `Your last good one is from ${when(daily.lastAt)}.`}
+          Your last daily backup failed. {daily.problem}{" "}
+          {daily.lastAt && `The last one that worked is from ${when(daily.lastAt)}.`}
         </Message>
       )}
       {daily && !daily.problem && (
         <Message tone={daily.missing ? "warn" : "good"}>
-          {daily.lastAt ? `On. Last backup: ${when(daily.lastAt)}.` : "On. The first backup is on its way."}{" "}
+          {daily.lastAt ? `On. Last backup: ${when(daily.lastAt)}.` : "On. Your first backup is on its way."}{" "}
           {daily.missing > 0 && missingText(daily.missing)}
         </Message>
       )}
@@ -123,8 +139,8 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
         }}
       >
         <Field
-          label="Folder for daily backups"
-          hint={`Saves one backup each day that Essaynauts is open and keeps the last ${DAILY_KEPT}. Choose a folder on another drive, or one that syncs, if you can.`}
+          label="Backup folder"
+          hint={`Saves a backup each day you open Essaynauts and keeps the last ${DAILY_KEPT}. A folder that syncs or is on another drive is safest.`}
           error={error}
         >
           {(control) => (
@@ -144,7 +160,7 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
           )}
         </Field>
         <Button type="submit" busy={busy}>
-          {daily ? "Use this folder" : "Turn on daily backups"}
+          {daily ? "Change folder" : "Turn on"}
         </Button>
         {daily && (
           <Button kind="quiet" busy={busy} onClick={() => void save(null)}>
@@ -157,18 +173,23 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
 }
 
 const CONTENTS: { key: keyof LibraryCounts; label: string }[] = [
-  { key: "books", label: "Works" },
+  { key: "books", label: "Books and more" },
   { key: "notes", label: "Notes" },
   { key: "essays", label: "Essays" },
   { key: "images", label: "Pictures" },
 ];
 
-function Restore({ earlier }: { earlier: BackupStatus["earlier"] }) {
-  const file = useRef<HTMLInputElement>(null);
+type RestoreState = ReturnType<typeof useRestore>;
+
+/** Checks a backup, asks before it replaces the library, and follows one restore at a time. */
+function useRestore() {
   const [busy, setBusy] = useState<"checking" | "restoring" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState<CheckedRestore | null>(null);
-  const check = async (ask: () => Promise<CheckedRestore>) => {
+  /** Where the reader asked, so a problem shows there. */
+  const [asked, setAsked] = useState<"file" | "earlier">("file");
+  const check = async (from: "file" | "earlier", ask: () => Promise<CheckedRestore>) => {
+    setAsked(from);
     setBusy("checking");
     setError(null);
     try {
@@ -198,17 +219,24 @@ function Restore({ earlier }: { earlier: BackupStatus["earlier"] }) {
       setBusy(null);
     }
   };
+  return { busy, error, setError, asked, setAsked, checked, check, cancel, apply };
+}
+
+function Restore({ restore }: { restore: RestoreState }) {
+  const { busy, error, setError, asked, setAsked, checked, check, cancel, apply } = restore;
+  const file = useRef<HTMLInputElement>(null);
   return (
-    <section className="stack" aria-labelledby="restore">
-      <h3 id="restore">Restore</h3>
+    <section className="stack-tight" aria-labelledby="restore">
+      <h3 id="restore">Restore a backup</h3>
       <form
         className="row row-end"
         onSubmit={(event) => {
           event.preventDefault();
           if (busy) return;
           const chosen = file.current?.files?.[0];
-          if (chosen) void check(() => api<CheckedRestore>("POST", "/restore", chosen));
+          if (chosen) void check("file", () => api<CheckedRestore>("POST", "/restore", chosen));
           else {
+            setAsked("file");
             setError("Choose a backup file first.");
             file.current?.focus();
           }
@@ -216,8 +244,8 @@ function Restore({ earlier }: { earlier: BackupStatus["earlier"] }) {
       >
         <Field
           label="Backup file"
-          hint="Essaynauts checks the file and asks before it replaces anything."
-          error={checked ? null : error}
+          hint="You’ll see what’s in it before anything changes."
+          error={checked || asked !== "file" ? null : error}
         >
           {(control) => (
             <input
@@ -230,68 +258,83 @@ function Restore({ earlier }: { earlier: BackupStatus["earlier"] }) {
           )}
         </Field>
         <Button type="submit" busy={busy !== null}>
-          {busy === "checking" ? "Checking the file…" : "Check this backup"}
+          {busy === "checking" ? "Checking…" : "Continue"}
         </Button>
       </form>
-      {earlier.length > 0 && (
-        <>
-          <h4>Libraries you replaced</h4>
-          <ul className="stack-tight">
-            {earlier.map(({ name, madeAt }) => (
-              <li key={name} className="row row-between">
-                <span>Replaced on {when(madeAt)}</span>
-                <Button
-                  icon="restore"
-                  busy={busy !== null}
-                  aria-label={`Bring back the library replaced on ${when(madeAt)}`}
-                  onClick={() => void check(() => api<CheckedRestore>("POST", "/restore/earlier", { name }))}
-                >
-                  Bring back
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <Dialog title="Replace your library?" open={checked !== null} onClose={cancel} busy={busy !== null}>
-        {checked && (
-          <>
-            <p>
-              This backup is from {when(checked.madeAt)}. It replaces everything in Essaynauts now. Anything
-              you added or changed since then will not be in it.
-            </p>
-            <table className="compare">
-              <thead>
-                <tr>
-                  <th scope="col">Contents</th>
-                  <th scope="col">Now</th>
-                  <th scope="col">In the backup</th>
-                </tr>
-              </thead>
-              <tbody>
-                {CONTENTS.map(({ key, label }) => (
-                  <tr key={key}>
-                    <th scope="row">{label}</th>
-                    <td>{checked.current[key]}</td>
-                    <td>{checked.backup[key]}</td>
+      <OnPage>
+        <Dialog title="Replace your library?" open={checked !== null} onClose={cancel} busy={busy !== null}>
+          {checked && (
+            <>
+              <p>
+                This backup is from {when(checked.madeAt)}. It replaces everything in your library, so
+                anything you’ve added or changed since then won’t be there.
+              </p>
+              <table className="compare">
+                <thead>
+                  <tr>
+                    <th scope="col">Contents</th>
+                    <th scope="col">Now</th>
+                    <th scope="col">In the backup</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {checked.missing > 0 && <Message tone="warn">{missingText(checked.missing)}</Message>}
-            <p>Your current library is kept, so you can bring it back from this page.</p>
-            {error && <Message tone="bad">{error}</Message>}
-            <div className="row">
-              <Button data-autofocus="" busy={busy !== null} onClick={cancel}>
-                Keep my library
-              </Button>
-              <Button kind="danger" busy={busy !== null} onClick={() => void apply(checked.id)}>
-                {busy === "restoring" ? "Restoring…" : "Replace my library"}
-              </Button>
-            </div>
-          </>
-        )}
-      </Dialog>
+                </thead>
+                <tbody>
+                  {CONTENTS.map(({ key, label }) => (
+                    <tr key={key}>
+                      <th scope="row">{label}</th>
+                      <td>{checked.current[key]}</td>
+                      <td>{checked.backup[key]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {checked.missing > 0 && <Message tone="warn">{missingText(checked.missing)}</Message>}
+              <p>
+                We’ll keep a copy of your current library, and you can switch back to it under Advanced.
+                Essaynauts keeps the last {EARLIER_KEPT} and deletes older ones.
+              </p>
+              {error && <Message tone="bad">{error}</Message>}
+              <div className="row">
+                <Button data-autofocus="" busy={busy !== null} onClick={cancel}>
+                  Keep my library
+                </Button>
+                <Button kind="danger" busy={busy !== null} onClick={() => void apply(checked.id)}>
+                  {busy === "restoring" ? "Restoring…" : "Replace my library"}
+                </Button>
+              </div>
+            </>
+          )}
+        </Dialog>
+      </OnPage>
+    </section>
+  );
+}
+
+/** Libraries that a restore replaced. Each one can be brought back. */
+function Earlier({ earlier, restore }: { earlier: BackupStatus["earlier"]; restore: RestoreState }) {
+  return (
+    <section className="stack-tight" aria-labelledby="earlier">
+      <h3 id="earlier">Previous libraries</h3>
+      <p className="small quiet">The last {EARLIER_KEPT} are kept.</p>
+      <ul className="stack-tight">
+        {earlier.map(({ name, madeAt }) => (
+          <li key={name} className="row row-between">
+            <span>Replaced on {when(madeAt)}</span>
+            <Button
+              icon="restore"
+              busy={restore.busy !== null}
+              aria-label={`Restore the library replaced on ${when(madeAt)}`}
+              onClick={() =>
+                void restore.check("earlier", () => api<CheckedRestore>("POST", "/restore/earlier", { name }))
+              }
+            >
+              Restore
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {restore.asked === "earlier" && !restore.checked && restore.error && (
+        <Message tone="bad">{restore.error}</Message>
+      )}
     </section>
   );
 }

@@ -37,7 +37,7 @@ export function FactFields({ medium, value, onChange, only }: FactFieldsProps) {
             maxLength={most === undefined ? 500 : String(most).length}
             inputMode={most === undefined ? undefined : "numeric"}
             pattern={most === undefined ? undefined : "[0-9]*"}
-            title={most === undefined ? undefined : "Use digits only."}
+            title={most === undefined ? undefined : "Use numbers only."}
             autoComplete="off"
             value={value[name] ?? ""}
             onChange={(event) => onChange({ [name]: event.target.value })}

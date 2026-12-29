@@ -1,8 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { type ReactNode, useId, useState } from "react";
+import type { Linked } from "@/features/answers/client/linked";
+import { iconOfKind } from "@/features/notes/client/note-card";
+import { KINDS } from "@/features/notes/shared/notes";
+import { Button } from "@/ui/controls";
 import { Icon, type IconName } from "@/ui/icon";
+import { IconLink } from "@/ui/icon-link";
 import {
   explain,
   type Found,
@@ -19,57 +24,98 @@ const ICONS: Record<Found["root"]["kind"], IconName> = {
   book: "library",
   reflection: "challenge",
 };
+/** The kinds of Note have the same icons as on their own cards. */
+function iconOf({ root, label }: Found): IconName {
+  const kind = root.kind === "note" && KINDS.find((one) => one.label === label);
+  return kind ? iconOfKind(kind.value) : ICONS[root.kind];
+}
+
+/** The type first, in the words of the filter. A Quote found by the reader's thoughts on it is still a Quote. */
+function typeOf({ root, label, isThought }: Found): string {
+  const type = root.kind === "essay" && !/essay/i.test(label) ? `Essay, ${label.toLowerCase()}` : label;
+  return isThought ? `${type}, your thoughts` : type;
+}
 
 /** One passage of the reader's library, with where it is from and why it is here. */
-export function FoundCard({ found, number, action }: { found: Found; number?: number; action?: ReactNode }) {
+interface FoundCardProps {
+  found: Found;
+  number?: number;
+  /** A summary being written rests on it. */
+  isRead?: boolean;
+  action?: ReactNode;
+}
+
+export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
   const { root, label, text, source, isThought, quote, why, more } = found;
+  const reason = useWhy(why);
+  // An essay or a work found by its title would say it twice.
+  const from = source === text ? null : source;
+  const opens = root.kind === "reflection" ? "All reflections" : "Open";
   return (
-    <article className="card stack-tight found">
-      <p className="row small">
+    <article className="card found">
+      <p className="found-head small">
         {number !== undefined && <span className="badge">{number}</span>}
-        <span className="found-kind">
-          <Icon name={ICONS[root.kind]} />
-          {isThought ? "Your thoughts" : label}
+        <span className="words-kind">
+          <Icon name={iconOf(found)} />
+          {typeOf(found)}
         </span>
-        {source && (
-          <span className="quiet grow" dir="auto">
-            {source}
-          </span>
-        )}
+        {isRead && <span className="badge">AI is reading this</span>}
       </p>
-      <p className={`prose clamp${label === "Quote" || label === "Highlight" ? " serif" : ""}`} dir="auto">
-        {text}
-      </p>
-      {quote && (
-        <blockquote className="small serif clamp found-quote" dir="auto">
-          {quote}
-        </blockquote>
-      )}
-      <div className="row small">
-        {action}
-        <Link href={hrefOf(root)} aria-label={`Open: ${text.slice(0, 60)}`}>
-          {root.kind === "reflection" ? "All reflections" : "Open"}
-        </Link>
-        {more > 0 && (
-          <span className="quiet">
-            {more} more {more === 1 ? "passage" : "passages"} there
-          </span>
+      <div className="found-words">
+        <p
+          className={`prose clamp${!isThought && (label === "Quote" || label === "Highlight") ? " serif" : ""}`}
+          dir="auto"
+        >
+          {text}
+        </p>
+        {quote && (
+          <blockquote className="small serif clamp found-quote" dir="auto">
+            {quote}
+          </blockquote>
         )}
-        <Why reasons={why} />
+        {(from || more > 0) && (
+          <p className="found-from small quiet">
+            {from && <span dir="auto">{from}</span>}
+            {more > 0 && (
+              <span>
+                {more} more {more === 1 ? "match" : "matches"} here
+              </span>
+            )}
+          </p>
+        )}
       </div>
+      <div className="card-tools">
+        {action}
+        <IconLink icon="external" label={`Open: ${text.slice(0, 60)}`} data-tip={opens} href={hrefOf(root)} />
+        {reason.button}
+      </div>
+      {reason.text}
     </article>
   );
 }
 
-export function Why({ reasons }: { reasons: Reason[] }) {
+/** An icon that shows why a passage was found, and the words it shows. */
+export function useWhy(reasons: Reason[]): { button: ReactNode; text: ReactNode } {
+  const id = useId();
+  const [isOpen, setOpen] = useState(false);
   const reason = explain(reasons);
-  if (!reason) return null;
-  return (
-    <details className="found-why small">
-      <summary>Why this match?</summary>
-      <p>{reason}</p>
-    </details>
-  );
+  if (!reason) return { button: null, text: null };
+  return {
+    button: (
+      <Button
+        icon="info"
+        iconOnly="Why this match?"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? id : undefined}
+        onClick={() => setOpen(!isOpen)}
+      />
+    ),
+    text: isOpen && (
+      <p id={id} className="small quiet">
+        {reason}
+      </p>
+    ),
+  };
 }
 
 export function FoundList({ results, label }: { results: Found[]; label: string }) {
@@ -87,16 +133,21 @@ export function FoundList({ results, label }: { results: Found[]; label: string 
 /** Every passage of a search, by whose words they are. `children` draws the list item of one passage. */
 export function FoundGroups({
   results,
+  label = "Results",
+  heading: Heading = "h2",
   children,
 }: {
   results: Found[];
+  label?: string;
+  /** The heading each group has, where the list is part of a section. */
+  heading?: "h2" | "h3";
   children: (found: Found) => ReactNode;
 }) {
   return (
-    <section className="stack" aria-label="Results">
+    <section className="stack" aria-label={label}>
       {grouped(results).map((group) => (
         <div key={group.value} className="stack-tight">
-          <h2 className="found-group">{group.label}</h2>
+          <Heading className="found-group">{group.label}</Heading>
           <ul className="stack-tight" aria-label={group.label}>
             {group.results.map(children)}
           </ul>
@@ -110,18 +161,28 @@ export function FoundGroups({
 export function Unmatched({ words }: { words: string[] }) {
   if (!words.length) return null;
   const list = new Intl.ListFormat("en", { type: "disjunction" }).format(words.map((word) => `“${word}”`));
-  return <p className="small quiet">Nothing you saved contains {list}.</p>;
+  return <p className="small quiet">No exact match for {list}.</p>;
 }
 
-/** One passage in a list. With a number, a link in the summary can lead to it. */
-export function Numbered({ found, number }: { found: Found; number: number | undefined }) {
+interface NumberedProps {
+  found: Found;
+  number: number | undefined;
+  linked: Linked;
+  isRead?: boolean;
+}
+
+/** One passage in a list. With a number, a link in the summary can lead to it, and each points at the other. */
+export function Numbered({ found, number, linked, isRead }: NumberedProps) {
+  const isNumbered = number !== undefined;
   return (
     <li
-      id={number === undefined ? undefined : `source-${number}`}
-      tabIndex={number === undefined ? undefined : -1}
+      id={isNumbered ? `source-${number}` : undefined}
+      tabIndex={isNumbered ? -1 : undefined}
       className="focus-target"
+      data-lit={(isNumbered && linked.isSourceLit(number)) || undefined}
+      {...(isNumbered && linked.forSource(number))}
     >
-      <FoundCard found={found} number={number} />
+      <FoundCard found={found} number={number} isRead={isRead} />
     </li>
   );
 }
@@ -140,9 +201,8 @@ export function Reach({
   if (status.model.state === "ready" && status.waiting > 0) {
     return (
       <p className="small quiet">
-        Search by meaning is still getting ready. {status.waiting.toLocaleString()} of{" "}
-        {status.passages.toLocaleString()} passages in your library can only be found by their words for now.
-        Search again soon for more.
+        Smart search is still getting ready. {status.waiting.toLocaleString()} of{" "}
+        {status.passages.toLocaleString()} items can only be found by exact words for now. Try again soon.
       </p>
     );
   }
@@ -150,13 +210,15 @@ export function Reach({
   return (
     <p className="small quiet">
       {status.model.state === "ready"
-        ? "Only the words were compared this time."
-        : "Only the words were compared. "}
+        ? "These results match your exact words only."
+        : "These results match your exact words only. "}
       {status.model.state !== "ready" && (
-        <Link href="/settings#answers">
+        <Link href="/settings#smart-search">
           {status.model.state === "downloading"
-            ? "The search model is downloading"
-            : "Turn on search by meaning"}
+            ? "Smart search is downloading"
+            : status.model.state === "unavailable"
+              ? "Smart search isn’t working. See how to fix it"
+              : "Turn on smart search"}
         </Link>
       )}
     </p>

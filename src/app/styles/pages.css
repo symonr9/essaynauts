@@ -399,41 +399,77 @@
 
 /* Search, its results and written answers. */
 @layer features {
-  .search-form :is(textarea, select) {
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--edge);
-    border-radius: var(--round-control);
-    background: var(--page);
-    color: var(--ink);
-    &::placeholder {
-      color: var(--quiet);
-      opacity: 1;
-    }
-  }
-  /* A box as wide as the page looks like a banner. Its buttons sit beside it and the options at the far end. */
+  /* One row of controls as tall as those above any other list. The box grows with a long question. */
   .search-form {
     display: flex;
     flex-wrap: wrap;
     align-items: start;
     gap: var(--gap-2);
-  }
-  .search-form textarea {
-    flex: 0 1 30rem;
-    min-inline-size: min(100%, 14rem);
-    min-block-size: 3.25rem;
-    max-block-size: 12rem;
-    padding: var(--gap-3) var(--gap-4);
-    font-size: 1.1rem;
-    resize: none;
-    field-sizing: content;
+    /* A box as wide as the page looks like a banner. */
+    & .search-box {
+      /* It takes the room first, so it stays as wide when the count of results appears. */
+      flex: 100 1 16rem;
+      max-inline-size: 30rem;
+    }
+    & select {
+      inline-size: auto;
+      max-inline-size: 11rem;
+      min-block-size: 2.5rem;
+      padding: 0 var(--gap-3);
+      border: 1px solid var(--edge);
+      border-radius: var(--round-control);
+      background: var(--page);
+      color: var(--ink);
+    }
   }
   .search-options {
-    margin-inline-start: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--gap-1) var(--gap-3);
+    flex: 1 1 auto;
+    & > .list-count {
+      margin-inline-end: auto;
+    }
   }
-  .search-form > .button {
-    min-block-size: 3.25rem;
+  @media (max-width: 40rem) {
+    .search-options {
+      flex: 1 1 100%;
+      flex-wrap: nowrap;
+      min-inline-size: 0;
+      justify-content: space-between;
+      & .switch-caption {
+        display: none;
+      }
+      & .switch-button {
+        min-inline-size: 2.25rem;
+      }
+      & .switch-field {
+        flex: none;
+      }
+      & select {
+        flex: 0 1 8rem;
+        min-inline-size: 0;
+        padding-inline: var(--gap-2);
+      }
+      /* The chosen type stays readable on the narrowest phones. */
+      @media (max-width: 24rem) {
+        gap: var(--gap-2);
+        & .switch-button {
+          min-inline-size: 2rem;
+        }
+        & select {
+          padding-inline: var(--gap-1);
+          font-size: var(--text-small);
+        }
+      }
+    }
   }
   .found {
+    display: grid;
+    align-content: start;
+    gap: var(--gap-2);
     transition: border-color 120ms ease-out;
     &:focus-within,
     &:hover {
@@ -448,14 +484,74 @@
     border-inline-start: 3px solid var(--line);
     color: var(--quiet);
   }
-  .found-kind {
-    display: inline-flex;
-    gap: var(--gap-1);
+  .found-head {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    font-weight: 600;
+    gap: var(--gap-1) var(--gap-2);
+    min-inline-size: 0;
   }
-  .found-why[open] {
-    flex-basis: 100%;
+  .found-words {
+    display: grid;
+    gap: var(--gap-2);
+    min-inline-size: 0;
+  }
+  .found-from {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--gap-3);
+  }
+  /* The icons share the first line with the kind. Beside an essay they stay below, as on the other cards there. */
+  .found:not(.essay-sidebar *) {
+    grid-template: "head tools" auto "words words" 1fr / minmax(0, 1fr) auto;
+    & > .found-head {
+      grid-area: head;
+    }
+    & > .found-words {
+      grid-area: words;
+    }
+    & > .card-tools {
+      grid-area: tools;
+      flex-wrap: nowrap;
+      margin-block: -0.6rem;
+    }
+    /* Why it matched, below the words and after its button. */
+    & > :nth-child(n + 4) {
+      grid-column: 1 / -1;
+    }
+  }
+  /* Cards of one row are as tall as the tallest, with their sources on one line. */
+  .grid > li > .found {
+    block-size: 100%;
+    & .found-words {
+      display: flex;
+      flex-direction: column;
+    }
+    & .found-from {
+      margin-block-start: auto;
+    }
+  }
+  .found-rows {
+    display: grid;
+    gap: var(--gap-2);
+    container-type: inline-size;
+    & .found {
+      padding-block: var(--gap-3);
+    }
+    @container (min-width: 40rem) {
+      & .found {
+        grid-template: "head words tools" auto / 11rem minmax(0, 1fr) auto;
+        column-gap: var(--gap-4);
+        align-items: start;
+      }
+      & .found > :nth-child(n + 4) {
+        grid-column: 2;
+      }
+      & .found-words {
+        gap: var(--gap-1);
+      }
+    }
   }
   .summary-title {
     display: inline;
@@ -475,6 +571,42 @@
     font-weight: 600;
     text-align: center;
     text-decoration: none;
+  }
+  .ask-steps {
+    display: grid;
+    gap: var(--gap-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & li {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-2);
+    }
+    & [data-state="waiting"] {
+      color: var(--quiet);
+    }
+    & :is(.icon, .working, .ask-step-mark) {
+      flex: none;
+      inline-size: 1.1rem;
+      block-size: 1.1rem;
+    }
+    & .icon {
+      color: var(--good);
+    }
+    & .ask-step-mark {
+      border: 2px solid var(--line);
+      border-radius: 50%;
+    }
+  }
+  .answer-points > li {
+    border-radius: 4px;
+    outline-offset: 4px;
+  }
+  /* A point and the passages it rests on, while the reader looks at either. The line shows it without color. */
+  .answer-points > [data-lit],
+  [data-lit] > .found {
+    outline: 2px solid var(--accent);
   }
   :target > .found {
     border-color: var(--accent);
@@ -514,9 +646,6 @@
     margin-inline-start: -1rem;
     color: var(--quiet);
   }
-  .search-options select {
-    min-block-size: 2.5rem;
-  }
 
   /* A card's menu sits in its corner and takes no more room than its dots. */
   .card-menu.button {
@@ -546,11 +675,175 @@
       inset-inline-end: var(--gap-2);
     }
   }
-  .jump {
+  /* Settings: the categories beside the one that shows, or in a row above it. */
+  .settings {
+    display: grid;
+    gap: var(--gap-5);
+    grid-template-columns: 13rem minmax(0, 46rem);
+    align-items: start;
+    @media (max-width: 56rem) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--gap-4);
+    }
+  }
+  .settings-nav {
+    display: grid;
+    gap: var(--gap-1);
+    & a {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-2);
+      min-block-size: var(--target);
+      padding-inline: var(--gap-3);
+      border: 1px solid transparent;
+      border-radius: var(--round-control);
+      color: var(--ink);
+      text-decoration: none;
+      &:hover {
+        background: var(--selected);
+      }
+      &[aria-current] {
+        border-color: var(--accent);
+        background: var(--selected);
+        font-weight: 600;
+      }
+    }
+    @media (max-width: 56rem) {
+      display: flex;
+      flex-wrap: wrap;
+      & a {
+        padding-inline: var(--gap-2);
+      }
+    }
+  }
+  .settings-said {
+    position: sticky;
+    inset-block-end: calc(var(--bottom-bar, 0px) + var(--gap-3));
+    z-index: 1;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    & .message {
+      background: var(--surface);
+    }
+  }
+  .settings-panel {
+    /* A wide control shrinks to fit instead of widening the panel. */
+    &,
+    & .stack,
+    & .stack-tight {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & > section + section {
+      margin-block-start: var(--gap-3);
+    }
+    & .grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    }
+    & h3,
+    & [tabindex="-1"] {
+      scroll-margin-block-start: var(--gap-6);
+    }
+    & h3 {
+      margin: 0;
+    }
+    & hr {
+      inline-size: 100%;
+      margin: 0;
+      border: 0;
+      border-block-start: 1px solid var(--line);
+    }
+  }
+  .setting {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--gap-1) var(--gap-4);
-    font-size: var(--text-small);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-2) var(--gap-5);
+  }
+  .setting-words {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+    & > label {
+      font-weight: 600;
+    }
+  }
+  .setting-error {
+    color: var(--bad);
+    font-weight: 600;
+  }
+  .setting-control {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setting-entry {
+    display: flex;
+    gap: var(--gap-2);
+    & input {
+      inline-size: 16rem;
+      min-inline-size: 0;
+      &[inputmode="numeric"] {
+        inline-size: 6rem;
+      }
+    }
+  }
+  /* A switch. The knob is drawn with a border, so high contrast keeps it. */
+  .field > .toggle {
+    appearance: none;
+    position: relative;
+    inline-size: 2.75rem;
+    block-size: 1.5rem;
+    margin: 0;
+    border: 2px solid var(--edge);
+    border-radius: 999px;
+    background: var(--page);
+    cursor: pointer;
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 0.2rem;
+      translate: 0 -50%;
+      border: 0.45rem solid var(--edge);
+      border-radius: 999px;
+    }
+    &:checked {
+      border-color: var(--accent);
+      background: var(--accent);
+      &::after {
+        inset-inline-start: auto;
+        inset-inline-end: 0.2rem;
+        border-color: var(--page);
+      }
+    }
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    @media (forced-colors: active) {
+      &:checked {
+        border-color: Highlight;
+        &::after {
+          border-color: Highlight;
+        }
+      }
+    }
+  }
+  .advanced {
+    border-block-start: 1px solid var(--line);
+    padding-block-start: var(--gap-3);
+    & > summary {
+      min-block-size: var(--target);
+      align-content: center;
+      cursor: pointer;
+      & .badge {
+        margin-inline-start: var(--gap-2);
+      }
+    }
+    & > .stack {
+      padding-block-start: var(--gap-3);
+    }
   }
 
   /* A section that opens and closes from its heading. */

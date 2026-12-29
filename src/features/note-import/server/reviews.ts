@@ -35,7 +35,7 @@ export async function startReview(
     throw new AppError(
       "reviews_full",
       409,
-      `You have ${MOST_REVIEWS} reviews in progress. Finish or delete one of them first.`,
+      `You have ${MOST_REVIEWS} imports in progress. Finish or delete one first.`,
     );
   }
   const proposal = await propose(app, input, request);

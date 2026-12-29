@@ -21,7 +21,7 @@ import { Shell } from "./shell/shell";
 
 export const metadata: Metadata = {
   title: { default: "Essaynauts", template: "%s | Essaynauts" },
-  description: "Read, gather evidence and write.",
+  description: "Keep what you love and write about it.",
 };
 
 export const dynamic = "force-dynamic";
@@ -60,6 +60,7 @@ export default async function RootLayout({ children, window: item }: LayoutProps
           imageSearch: "google",
           quoteCovers: true,
           noteCovers: true,
+          autoSources: true,
           worlds: BALANCED,
         } as const);
   return (
@@ -67,16 +68,16 @@ export default async function RootLayout({ children, window: item }: LayoutProps
       <body>
         {!allowed ? (
           <Gate title="Open Essaynauts from its icon">
-            <p>This tab is not connected to your library.</p>
-            <p className="quiet">Use the Start menu shortcut or the tray icon.</p>
+            <p>This tab lost its connection to Essaynauts.</p>
+            <p className="quiet">Open it again from the Start menu or the tray icon.</p>
           </Gate>
         ) : startup.status === "failed" ? (
-          <Gate title="Your library did not open">
+          <Gate title="Your library couldn’t be opened">
             <p>{startup.message}</p>
             {startup.recoveryCopy && (
               <p>
-                The checked copy is <strong>{startup.recoveryCopy}</strong>. Find it in the recovery folder
-                inside your data folder. Choose Open data folder from the tray icon.
+                There’s a checked copy of your library called <strong>{startup.recoveryCopy}</strong>. To find
+                it, choose Open data folder from the tray icon, then open the recovery folder.
               </p>
             )}
             <p className="quiet">

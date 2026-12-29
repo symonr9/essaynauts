@@ -8,13 +8,15 @@
 
 ## Decision
 
-1. **Off until the reader chooses.** Claude and Ollama Cloud use the reader's own API key. Ollama runs a model on the same computer, and models it would pass on to its own servers are left out there, so a reader who picks this computer stays on it. Search [groups passages](0065-library-search.md#decision) with no writing model, and every other feature works without one.
+1. **Off until the reader chooses.** Claude and Ollama Cloud use the reader's own API key. Ollama runs a model on the same computer, and models it would pass on to its own servers are left out there, so a reader who picks this computer stays on it. Search [finds passages](0065-library-search.md#decision) with no writing model, and every other feature works without one.
 2. **Retrieval first, then one request.** [Library search](0065-library-search.md) picks at most 10 passages and 9,000 characters, with at most 4 from one book and 3 from one essay or Note. A book named in the question comes first and may fill seven places. A Quote and the thoughts on it share one place. Retrieval for an answer accepts weaker matches than a search does, but only when an ordinary search finds something. Nothing is sent when nothing is found. A claim is never weighed against the Note it came from. The model has no tools and never sees the library.
 3. **Every point must rest on a passage.** The reply is JSON in a [fixed shape](../ai/contracts.md). Each point names the passages it used by temporary names such as `source_1`. The app refuses a reply with an unknown name, an extra field or a quotation that is not in those passages. The sentence about what is missing is held to the same rule. The reader sees each passage beside the answer. Ollama's cloud models [cannot be held to a schema](https://docs.ollama.com/capabilities/structured-outputs), so they get the shape in words. Their reply may sit in one code fence. Any other text around it is refused.
 4. **Three places use it.** **Summarize** on the search page, which adds one to three points above the passages and reads only where the reader was looking. The passages show at once and stay when a summary fails or is stopped. **Question from my Notes** in Challenge my thinking, which weighs a claim against a saved passage. **Research this world** in Change this world, which sends the medium, title and creator, with the year for anything but a book, and keeps names of places, objects and themes for the planet.
 5. **Anecdotes stay out** until the reader allows them in Settings. A reflection that began from one or rests on one stays out too, even after the Note is deleted. A claim that repeats four words or more of an Anecdote in a row, or a whole sentence of one, is refused.
 6. **Nothing is kept.** Answers last until the page closes. Only the names from book research are saved, and changing the title or author removes them.
 7. **Settings and the keys live beside the library.** A backup never holds a key, and restoring a library never turns answers on.
+8. **A summary shows its steps.** Since 2026-12-28 the page says when passages are found, when the model is reading them and when its quotations are being checked, and marks the passages in use. The maintainer asked to see RAG at work. Each step is sent when it happens and never on a timer. A step names passages by id and holds none of the model's words, because those are shown only after the check. The reply is lines of JSON, with the answer or its error last. A reply without that last line counts as unanswered.
+9. **Points and passages show each other.** Pointing at a point, focusing it or tapping it outlines the passages it rests on, and a numbered passage outlines the points that use it. The numbers stay as links for anyone who does not use a pointer.
 
 When Claude declines a request, Anthropic's service may try another Claude model once. The answer names the model that wrote it.
 
@@ -45,16 +47,20 @@ Three ways were read about on 2026-12-22 and none is built.
 | Spoofing. Something else answers as Claude or Ollama. | Fixed addresses and no redirects. HTTPS for Claude and Ollama Cloud. This computer only for Ollama. | ASK-01 in `answers.test.ts` |
 | Tampering. A passage tells the model what to do. | Passages are data in one JSON value. The model has no tools. The reply is checked and shown as plain text. | ASK-01 in `answers.test.ts` |
 | Repudiation. A reader cannot tell what was asked. | The audit log records each request and how it ended: failed, stopped, rejected or dropped. It never holds the text. | ASK-02 in `answers.test.ts` |
+| Tampering. A reply is cut off and passes for a whole one. | Only the last line holds an answer, and a reply without it is an error | LOCAL-01 in `api-client.test.ts` |
+| Repudiation. The status is sent before the outcome is known, so the log says a failed request went well. | The log line is written at the end, with the status and code it ended with | ASK-04 in `answers.test.ts` |
+| Disclosure. Words the model made up appear before they are checked. | Steps have a fixed shape with no field for text | ASK-04 in `answers.test.ts` |
 | Disclosure. The key or a passage reaches a log, a backup or the page. | The key is written once and never sent back. Errors carry no text. | ASK-02 in `answers.test.ts` and ASK-01 in `search.spec.ts` |
 | Disclosure. One provider receives the key of another. | Each key is stored under its own name and sent only to its own address | ASK-01 and ASK-02 in `answers.test.ts` |
 | Disclosure. Ollama passes a request on to another computer. | Models with a remote host are left out of the list and refused when a request is made | ASK-01 in `answers.test.ts` |
 | Disclosure. An Anecdote leaves inside a reflection or a claim. | A mark on the reflection that outlives the Note, and a comparison with every Anecdote before a claim is sent | ASK-01 in `answers.test.ts` |
 | Disclosure. A deleted passage or a withdrawn choice still produces an answer. | Passages and settings are checked just before sending and again after the reply | ASK-01 in `answers.test.ts` |
-| Denial of service. A stuck button spends money. | One request at a time, a time limit, a length limit and **Stop** | ASK-01 in `answers.test.ts` and `search.spec.ts` |
+| Denial of service. A stuck button spends money. | One request at a time, a length limit, **Stop**, and a time limit that includes any wait the provider asks for | ASK-01 in `answers.test.ts` and `search.spec.ts` |
 | Elevation. A web page sends requests with the reader's key. | The [local session](0049-local-session.md) covers every address | LOCAL-01 in `request-boundary.test.ts` |
 
 ## Limits
 
+- Quitting or restoring a library during a request leaves only `sent` in the audit log.
 - An Anecdote's words that were typed into an essay or another Note cannot be told apart from the rest of it.
 - Whether Ollama marks every remote model this way was not checked against a running copy.
 - Ollama does not document what its cloud replies when an account reaches its limit, or that a wrong key fails the balance request used to check one. Both follow common practice and were not tried with a real key.

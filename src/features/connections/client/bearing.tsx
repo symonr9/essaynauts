@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { isReady, nameOf, useAnswers, useAsking } from "@/features/answers/client/answer";
 import type { Suggestion } from "@/features/answers/shared/answers";
 import { FoundList } from "@/features/search/client/found";
@@ -49,47 +49,50 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
     if (suggestion) onQuestion(suggestion.question);
   };
   const { answer } = asking;
+  const reads = useId();
   return (
-    <div className="stack-tight" aria-live="polite">
-      <div className="row">
-        <Button icon="search" busy={busy} onClick={() => void find()}>
-          What I saved about this
-        </Button>
-        {isReady(settings) &&
-          (asking.busy ? (
-            <Button onClick={asking.stop}>Stop {nameOf(settings)}</Button>
-          ) : (
-            <Button
-              icon="challenge"
-              data-tip={`${nameOf(settings)} reads what you saved about this`}
-              onClick={() => void suggest()}
-            >
-              Question from my Notes
-            </Button>
-          ))}
-      </div>
-      {asking.busy && (
-        <p className="row small quiet">
-          <span className="working" aria-hidden="true" />
-          {nameOf(settings)} is reading what you saved about this…
+    <>
+      <Button icon="search" iconOnly="What I saved about this" busy={busy} onClick={() => void find()} />
+      {isReady(settings) &&
+        (asking.busy ? (
+          <Button icon="stop" iconOnly={`Stop ${nameOf(settings)}`} onClick={asking.stop} />
+        ) : (
+          <Button
+            icon="new"
+            iconOnly="Question from my notes"
+            aria-describedby={reads}
+            onClick={() => void suggest()}
+          />
+        ))}
+      {isReady(settings) && !asking.busy && (
+        <p id={reads} className="small quiet">
+          {nameOf(settings)} reads this text and your related notes
         </p>
       )}
-      {(error ?? asking.error) && <Message tone="bad">{error ?? asking.error}</Message>}
-      {answer && (
-        <>
-          <p className="small prose" dir="auto">
-            {answer.connection}
+      <div className="stack-tight tools-result" aria-live="polite">
+        {asking.busy && (
+          <p className="row small quiet">
+            <span className="working" aria-hidden="true" />
+            {nameOf(settings)} is reading your notes on this…
           </p>
-          <FoundList results={answer.passages} label="Passages behind this question" />
-          <p className="small quiet">Question by {answer.by}</p>
-        </>
-      )}
-      {found &&
-        (found.length ? (
-          <FoundList results={found} label="What you saved about this" />
-        ) : (
-          <p className="small quiet">Nothing you saved is close to this yet.</p>
-        ))}
-    </div>
+        )}
+        {(error ?? asking.error) && <Message tone="bad">{error ?? asking.error}</Message>}
+        {answer && (
+          <>
+            <p className="small prose" dir="auto">
+              {answer.connection}
+            </p>
+            <FoundList results={answer.passages} label="Notes behind this question" />
+            <p className="small quiet">Question by {answer.by}</p>
+          </>
+        )}
+        {found &&
+          (found.length ? (
+            <FoundList results={found} label="What you saved about this" />
+          ) : (
+            <p className="small quiet">You haven’t saved anything about this yet.</p>
+          ))}
+      </div>
+    </>
   );
 }

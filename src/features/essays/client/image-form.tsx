@@ -28,7 +28,7 @@ function useStored(src: string | undefined): { address?: string; problem?: strin
         address = URL.createObjectURL(blob);
         setStored({ address });
       },
-      () => isGone || setStored({ problem: "This image is missing from this device." }),
+      () => isGone || setStored({ problem: "This image is missing." }),
     );
     return () => {
       isGone = true;
@@ -37,7 +37,7 @@ function useStored(src: string | undefined): { address?: string; problem?: strin
   }, [name]);
   // As in the text, an address on the web is never requested.
   return src && !name
-    ? { problem: "This image is on the web, so it is not loaded. Attach a copy to see it." }
+    ? { problem: "This image is on a website, so it isn’t shown. Upload a copy to see it." }
     : stored;
 }
 
@@ -72,7 +72,7 @@ export function ImageForm({ current, onAttach, onApply }: ImageFormProps) {
     if (chosen) {
       setBusy(true);
       src = await onAttach(chosen.file).finally(() => setBusy(false));
-      if (!src) return setError("That image could not be attached. Choose a PNG, JPEG or WebP under 10 MB.");
+      if (!src) return setError("Couldn’t add that image. Choose a PNG, JPEG or WebP under 10 MB.");
     }
     if (src) return onApply({ src, alt: alt.trim(), title: chosen ? null : (current?.title ?? null) });
     setError("Choose an image first.");
@@ -131,10 +131,7 @@ export function ImageForm({ current, onAttach, onApply }: ImageFormProps) {
           </p>
         )}
       </div>
-      <Field
-        label="Description"
-        hint="For readers who cannot see the image. Leave it empty if the image is decoration."
-      >
+      <Field label="Description" hint="Describe the image for people who can’t see it.">
         {(control) => (
           <input {...control} readOnly={busy} value={alt} onChange={(event) => setAlt(event.target.value)} />
         )}
