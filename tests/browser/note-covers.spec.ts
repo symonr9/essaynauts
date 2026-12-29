@@ -83,8 +83,12 @@ test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides e
   await page.goto(`${server.url}/settings`);
   await expect(setting(page, "Show the cover of the work on Quotes")).not.toBeChecked();
   await setting(page, "Show the cover of the work on Quotes").check();
+  // "Saved." can still be there from the choice before.
+  const saved = page.waitForResponse(
+    (reply) => reply.request().method() !== "GET" && (reply.request().postData() ?? "").includes("false"),
+  );
   await setting(page, "Show the cover of the work on other Notes").uncheck();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await saved;
   await page.goto(`${server.url}/notes`);
   await expect(card("Clocks drift.").locator(".cover img")).toBeVisible();
   await expect(card("Bells carry").locator(".cover")).toHaveCount(0);

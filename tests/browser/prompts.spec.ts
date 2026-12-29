@@ -364,6 +364,8 @@ test("PRM-02: a Quote moved to Trash is gone from Prompts", async ({ server, pag
   await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
   await page.getByRole("dialog", { name: "Quote" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
+  // Until that page is there, the tab is still the one that was open.
+  await expect(page.getByRole("tab", { name: "New prompt" })).toHaveAttribute("aria-selected", "false");
   await page.getByRole("tab", { name: "New prompt" }).click();
   await expect(text).not.toBeEmpty();
   await expect(page.getByText("The gate stood open.")).toHaveCount(0);
