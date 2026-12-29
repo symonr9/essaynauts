@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { AiSummaries, SmartSearch, useSearchStatus } from "@/features/answers/client/answer-settings";
 import { useAnswers } from "@/features/answers/client/use-answers";
+import { refreshDesigns } from "@/features/worlds/client/design-line";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
 import type { BackupStatus } from "@/features/backup/shared/backup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
@@ -26,6 +27,10 @@ export function SettingsPage() {
   const answers = useAnswers();
   const backup = useResource<BackupStatus>("/backup");
   const { say } = saving;
+  // A new key, model or limit can let creatures that wait go on.
+  useEffect(() => {
+    if (answers.data) refreshDesigns().catch(() => {});
+  }, [answers.data]);
   const current = useRef(category);
   // What was saved in one category says nothing about the next. A failure stays until something else is saved.
   useEffect(() => {
@@ -75,7 +80,13 @@ export function SettingsPage() {
         />
       </>
     ),
-    worlds: <WorldTuner say={say} onFailed={failedIn("worlds", "Your change in Worlds wasn’t saved.")} />,
+    worlds: (
+      <WorldTuner
+        answers={answers}
+        say={say}
+        onFailed={failedIn("worlds", "Your change in Worlds wasn’t saved.")}
+      />
+    ),
     data: (
       <>
         <section className="stack-tight" aria-labelledby="import">

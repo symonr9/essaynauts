@@ -21,6 +21,17 @@ Choose **World** on a work's page to look around. You can add one thing that sta
 
 Don't like a planet? Choose **Change this world**. **Randomize** draws again from what the work is about, and **Surprise me** does not. Nothing changes until you keep one.
 
+## Dynamic and Preset Fauna
+
+An essay's nouns and verbs shape its Fauna. How it gets drawn depends on the mode in **Settings**, under **Worlds**.
+
+- **Preset** picks from about 500 built-in creatures. It works without AI.
+- **Dynamic** makes a new creature for your essay, with its own name, story and habits. It is the default once you [set up AI](Search-and-summaries.md).
+
+A Dynamic creature takes a while to form. Keep writing, and it will appear when it is ready. If you don't want to wait, choose **Use a preset**. Choose that before unlocking, and nothing from the essay is sent.
+
+Dynamic makes up to 20 creatures an hour, counting tries that fail. You can change the limit or pause it. Creatures over the limit wait their turn.
+
 ## Keep a Field Journal
 
 The Field Journal holds everything you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed.

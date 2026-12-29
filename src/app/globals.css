@@ -1373,6 +1373,15 @@
       font-weight: 600;
     }
   }
+  .forming {
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+  }
+  .forming-now {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+  }
   .essay-creature {
     display: flex;
     flex-wrap: wrap;

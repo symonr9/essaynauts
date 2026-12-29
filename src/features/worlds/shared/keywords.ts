@@ -11,6 +11,8 @@ export interface Candidate {
   body: number;
   /** How common it is in ordinary English. A rarer word says more about an essay. */
   common: number;
+  /** It looks like the name of a person or a place, so it stays on this device. */
+  isName?: boolean;
 }
 
 /** A chosen word and how much it counts, strongest first in a list. */
@@ -18,6 +20,8 @@ export const keyword = z.strictObject({
   word: z.string().regex(/^[a-z]{3,40}$/),
   kind: z.enum(["noun", "verb"]),
   weight: z.number().min(0).max(1_000_000),
+  /** Missing on words kept before names were looked for. */
+  isName: z.boolean().optional(),
 });
 export type Keyword = z.infer<typeof keyword>;
 
@@ -32,7 +36,7 @@ export const keywordTotal = (wordCount: number, rate: number) =>
 /** The nouns and verbs that say most about an essay. A longer essay gives more of them. */
 export function pickKeywords(found: readonly Candidate[], wordCount: number, tuning: Tuning): Keyword[] {
   const ranked = found
-    .map(({ word, kind, title, body, common }) => ({
+    .map(({ word, kind, title, body, common, isName }) => ({
       word,
       kind,
       weight:
@@ -41,6 +45,7 @@ export function pickKeywords(found: readonly Candidate[], wordCount: number, tun
             Math.log(8 + common)) *
             100,
         ) / 100,
+      isName: isName ?? false,
     }))
     .filter(({ weight }) => weight > 0)
     .sort((one, other) => other.weight - one.weight || (one.word < other.word ? -1 : 1));

@@ -1,0 +1,65 @@
+# 0081. Let a model design new Fauna
+
+**Status** Accepted as a direction on 2026-12-29, details proposed. The maintainer asked for a model to be the default when one is set up, for it to get only the title and selected keywords, for the art to stay in the pixel style, for every word on the page to be new, and for a shared limit. Built for Fauna. Flora and planets are next. Builds on [0066](0066-grounded-answers.md) and [0080](0080-keyword-fauna.md).
+
+## Context
+
+The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their names and habits come from fixed lists. A model can design a creature that could belong to no other essay. It also costs money, takes time and sends something elsewhere.
+
+## Decision
+
+1. **Two modes, named for what they do.** Dynamic makes a new design. Preset picks from the built-in set. Dynamic is the default once an AI provider is set up. Without one, everything is a preset. Settings, under Worlds, says what Dynamic sends and to which model.
+2. **The model gets a title and single words.** It is sent the essay's title, up to 40 keywords, the rarity, the size and up to 12 names it gave earlier creatures. It never gets a sentence. Words that look like names of people or places are left out.
+3. **The model describes and the app draws.** The reply is JSON in a [fixed shape](../ai/contracts.md): a name, the text of the entry, up to 8 colors and up to 48 simple shapes. The app paints them on the same 48 pixel grid with the same outline and three tones as every preset. It never accepts an image.
+4. **The rules still decide the rest.** Rarity, size and what a creature offers its neighbors come from its seed, as before. A model cannot make a creature rare.
+5. **One line, one at a time.** The newest creature goes first. A design that cannot be used, or a reply that breaks off, is asked for once more, and then the creature takes a preset. When the model declines, the creature takes a preset at once. A name or picture that is already in the collection counts as one that cannot be used.
+6. **A limit for each hour.** It is 20 unless the reader changes it. Retries and failures count. The count comes from the activity log, so restarting the app or opening another tab changes nothing. Past the limit, creatures wait.
+7. **A problem with the account holds the whole line.** Nothing switches to a preset unless the reader says so. The page says why, and offers **Try again** and **Use a preset**.
+8. **Only the creature waits.** Writing, saving and questions to AI go on. A design has its own lane, so it never blocks a question.
+9. **An essay can opt out.** **Use a preset**, before unlocking, keeps its title and keywords from being sent.
+10. **A restore pauses the line,** so an old library cannot spend anything by itself. The pause is saved before anything is replaced. With AI off or in Preset mode there is nothing to pause, and creatures that waited take presets.
+11. **A creature that is kept keeps its name and story.** When an essay is deleted for good, its keywords go. A Dynamic creature the reader chose to keep stays whole, and the dialog says it may mention the essay. Its name is no longer sent to a model.
+
+## Alternatives
+
+- Asking for an image would leave the style, cost more and could not be checked.
+- Making designs only when an entry is opened would spend less, but the wait would come at the moment of the reveal.
+- A limit in money would be clearer. Providers do not all report a cost, so the limit counts requests.
+
+## Trade-offs
+
+A reader who turned AI on for summaries now also sends titles and keywords when they unlock Fauna. This follows the maintainer's request that AI be preferred. Settings says so, and Preset turns it off.
+
+Twenty an hour is a guess. No real model has made a design in the app yet, so its cost and time are not measured.
+
+## Threats and checks
+
+New flows: an essay's title and keywords out to the chosen provider, and a design from it into the library. The two flows, the line and the stored recipe were checked against all six STRIDE categories. Scores are DREAD totals out of 50 before the control. The provider, its address and the key are covered by [0066](0066-grounded-answers.md#threats-and-checks).
+
+| Threat | Score | Control | Check |
+| --- | --- | --- | --- |
+| Disclosure. More of an essay is sent than the reader expects. | 31 | A title and single words only, from a function with a fixed set of fields | BW-36 in `designs.test.ts` |
+| Disclosure. A private essay is sent because AI is on. | 30 | **Use a preset** for one essay, and Preset for all. Both are checked before each request and again before a design is kept. | BW-36 and BW-37 |
+| Disclosure. A keyword names a person. | 27 | Words that look like names, or were never checked for them, stay on the device | BW-35 in `designs.test.ts` |
+| Denial of service. Many creatures or a loop spend money. | 32 | One at a time, an hourly limit counted from what was sent, one retry, and a hold after an account problem | BW-36 in `designs.test.ts` |
+| Tampering. A title tells the model what to do. | 22 | The title is data in one JSON value. The model has no tools, and only the fixed shape is accepted. | BW-36 in `designs.test.ts` |
+| Tampering. A reply holds a link, markup, a hidden character or a huge shape. | 24 | Bounded text without them, bounded numbers and a fixed grid. React shows it as text. | BW-35 in `designs.test.ts` |
+| Tampering. A reply arrives after the essay is deleted or the choice changed. | 21 | The creature is read again in the same transaction that keeps the design | BW-36 in `designs.test.ts` |
+| Repudiation. A reader cannot tell what was sent or why it stopped. | 17 | The activity log holds each request, how it ended and each choice of a preset or pause, without the title or words | BW-36 in `designs.test.ts` |
+| Disclosure. An old library sends its essays after a restore. | 23 | The line is paused before the restore is committed, and a restore stops when the pause cannot be saved | BW-36 in `designs.test.ts` |
+| Disclosure. Text from a deleted essay stays in a creature. | 20 | Accepted. The reader chooses to keep it, and the dialog says what stays. | Manual |
+| Spoofing, elevation. | | Nothing new. The routes sit behind the [local session](0049-local-session.md). | LOCAL-01 |
+
+## Limits
+
+- Leaving out names is a guess. A name that is also a common word, such as Grace, can be sent when it only ever starts sentences. A rare word can be held back.
+- A restore also replaces the activity log, so the count for the hour starts again from what the backup held.
+- A title is sent whole, with any name in it.
+- The model is asked to be gentle about grief, illness and violence. Nothing checks that it was.
+- An essay in a language without spaces, or one other than English, gives few or no keywords. The design then rests on its title.
+- **Seen together** still uses fixed lines, because it is about two creatures.
+- Designs continue only while a page of the app is open. One that was already sent is kept if the page closes.
+
+## Revisit
+
+Revisit the limit once real designs have been timed and paid for. Revisit the wording of the request once people have judged real ones.

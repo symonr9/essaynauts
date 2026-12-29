@@ -1,0 +1,199 @@
+import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import type { Page } from "@playwright/test";
+import { expect, openReady, serve, test as base, type TestServer } from "./support/app";
+import { writeIn } from "./support/essay";
+
+const example = JSON.parse(fs.readFileSync("docs/ai/examples/fauna-design.v1.json", "utf8"));
+
+/** A stand-in for Ollama. A design waits until the test lets it go. */
+class Model {
+  asked: { title: string; words: string[] }[] = [];
+  release = () => {};
+  private readonly server = http.createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk) => (text += chunk));
+    request.on("end", () => {
+      const say = (value: object) => {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(value));
+      };
+      if (request.url === "/api/tags") return say({ models: [{ name: "small:latest" }] });
+      this.asked.push(JSON.parse(JSON.parse(text).messages[1].content));
+      this.release = () =>
+        say({ message: { content: JSON.stringify({ ...example, power: "It sees every move." }) } });
+    });
+  });
+  async start() {
+    await new Promise<void>((done) => this.server.listen(0, "127.0.0.1", done));
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+  stop() {
+    this.server.closeAllConnections();
+    this.server.close();
+  }
+}
+
+const test = base.extend<{ model: Model }>({
+  model: async ({}, provide) => {
+    const model = new Model();
+    await provide(model);
+    model.stop();
+  },
+  server: async ({ model }, provide) => serve(provide, { lookupUrl: await model.start() }),
+});
+
+async function change(server: TestServer, page: Page, data: object) {
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  const reply = await page.request.patch(`${server.url}/api/answers`, {
+    data,
+    headers: { origin: server.url, "x-essaynauts-key": key },
+  });
+  expect(reply.status()).toBe(200);
+}
+const useModel = (server: TestServer, page: Page, designs: object = {}) =>
+  change(server, page, { provider: "ollama", ollamaModel: "small:latest", designs });
+
+async function write(server: TestServer, page: Page, title: string) {
+  await page.goto(`${server.url}/essays/new`);
+  await page.waitForURL(/essays\/(?!new)/);
+  await page.getByLabel("Title").fill(title);
+  await writeIn(page, "Markdown");
+  await page.getByLabel("Essay text in Markdown").fill("The board waits in the kitchen. ".repeat(100));
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  await side.getByRole("tab", { name: "Properties" }).click();
+  return side;
+}
+
+test("BW-37: a creature forms while the writer goes on, and its entry is all about the essay", async ({
+  server,
+  page,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByText("Creating your Fauna…")).toBeVisible();
+  await expect(side.getByRole("button", { name: "Use a preset" })).toBeVisible();
+  // Only the creature waits. The essay stays open for writing.
+  await page.getByLabel("Essay text in Markdown").fill("The board waits in the garden. ".repeat(100));
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
+  await expect.poll(() => model.asked.length).toBe(1);
+  expect(model.asked[0]).toMatchObject({ title: "Chess with My Father" });
+  model.release();
+  await expect(side.getByText(/^You found the Old Zugzwang/)).toBeVisible();
+  await side.getByRole("link", { name: "Old Zugzwang" }).click();
+  await expect(page.getByRole("heading", { name: "Old Zugzwang" })).toBeVisible();
+  await expect(page.getByText("Dynamic", { exact: true })).toBeVisible();
+  for (const text of [example.about, example.eats, ...Object.values<string>(example.history)])
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+});
+
+test("BW-37: a creature that forms shows up after a reload and in a second tab", async ({
+  server,
+  page,
+  context,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  await page.reload();
+  await expect(side.getByText("Creating your Fauna…")).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const its = other.getByRole("complementary", { name: "Writing sidebar" });
+  await expect(its.getByText("Creating your Fauna…")).toBeVisible();
+  model.release();
+  for (const one of [side, its])
+    await expect(one.getByText(/^You found the Old Zugzwang/)).toBeVisible({ timeout: 15_000 });
+  expect(model.asked.length).toBe(1);
+});
+
+test("BW-37: a tab that was away learns that another one resumed the line", async ({
+  server,
+  page,
+  context,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  await useModel(server, page, { paused: true });
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByText("New designs are paused.", { exact: false })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const its = other.getByRole("complementary", { name: "Writing sidebar" });
+  await its.getByRole("button", { name: "Resume" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  model.release();
+  await expect(its.getByText(/^You found the Old Zugzwang/)).toBeVisible();
+  // Playwright shows every page at once, so say that the reader came back.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(side.getByText(/^You found the Old Zugzwang/)).toBeVisible();
+});
+
+test("BW-37: the preset choice stays as saved when other designs fail", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Private");
+  const box = side.getByRole("checkbox", { name: /Use a preset/ });
+  await expect(box).toBeVisible();
+  await page.route(/\/api\/worlds\/settle$/, (route) => route.fulfill({ status: 500, json: {} }));
+  await box.check();
+  await page.waitForResponse(/\/api\/essays\/[^/]+\/worlds$/);
+  await expect(box).toBeChecked();
+});
+
+test("BW-37: a preset skips the wait, and one chosen first sends nothing", async ({
+  server,
+  page,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  let side = await write(server, page, "Private");
+  await side.getByRole("checkbox", { name: /Use a preset/ }).check();
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByText(/^You found the/)).toBeVisible();
+  expect(model.asked).toEqual([]);
+  side = await write(server, page, "Open");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  await side.getByRole("button", { name: "Use a preset" }).click();
+  await expect(side.getByText(/^You found the/)).toBeVisible();
+  // The reply comes too late and changes nothing.
+  const name = await side.locator(".essay-creature a").textContent();
+  model.release();
+  await page.reload();
+  await expect(side.locator(".essay-creature a")).toHaveText(name!);
+});
+
+test("BW-37: Settings holds the mode, the hourly limit and a pause", async ({ server, page, model }) => {
+  await openReady(server, page, "/settings#worlds");
+  await expect(page.getByText("New Fauna comes from the presets.", { exact: false })).toBeVisible();
+  await useModel(server, page);
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /Dynamic/ })).toBeChecked();
+  await expect(
+    page.getByText("Sends the essay’s title and keywords to small:latest (Ollama)."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  const side = await write(server, page, "Paused");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByText("New designs are paused.", { exact: false })).toBeVisible();
+  expect(model.asked).toEqual([]);
+  await page.goto(`${server.url}/settings#worlds`);
+  await expect(page.getByText(/1 waiting/)).toBeVisible();
+  await page.getByRole("radio", { name: /Preset/ }).check();
+  await expect(page.getByRole("slider", { name: "Hourly limit" })).toBeHidden();
+  await page.goto(`${server.url}/journal`);
+  await expect(page.getByText("Old Zugzwang")).toBeHidden();
+  await expect(page.locator("main canvas").first()).toBeVisible();
+});

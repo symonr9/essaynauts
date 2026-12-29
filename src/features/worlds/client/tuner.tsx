@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import type { Answers } from "@/features/answers/client/use-answers";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Message } from "@/ui/controls";
@@ -11,6 +12,7 @@ import { drawGlobe, makePlanet, planetColors } from "../shared/planet";
 import { drawSpecimen, makeFlora, makeKeywordFauna, specimenColors } from "../shared/specimens";
 import { BALANCED, oddsOf, PRESETS, type Tuning } from "../shared/tuning";
 import { Pixels } from "./art";
+import { DesignMode } from "./design-mode";
 
 export const vividness = (color: number) =>
   color < 20
@@ -71,6 +73,7 @@ const SAMPLE_WORDS = [
 );
 
 interface TunerProps {
+  answers: Answers;
   /** Called with what to say on the page, or null when a save begins. */
   say: (said: { tone: "good"; text: string } | null) => void;
   /** A failure shows here. Called as well, for when the reader has moved on. */
@@ -78,7 +81,7 @@ interface TunerProps {
 }
 
 /** How new planets, Flora and Fauna are made, with a sample of what to expect. */
-export function WorldTuner({ say, onFailed }: TunerProps) {
+export function WorldTuner({ answers, say, onFailed }: TunerProps) {
   const { settings, change } = useSettings();
   const [tuning, setTuning] = useState(settings.worlds);
   const [sample, setSample] = useState(0);
@@ -118,6 +121,7 @@ export function WorldTuner({ say, onFailed }: TunerProps) {
   return (
     <div className="stack">
       <p>Choose how new worlds, plants and creatures look. The ones you already have won’t change.</p>
+      <DesignMode answers={answers} />
       <ChoiceGroup
         legend="Style"
         name="world-style"

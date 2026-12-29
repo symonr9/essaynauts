@@ -151,7 +151,7 @@ describe("BW-04 and BW-15 a world grows with reading", () => {
   it("finishes designs over several batches without repeating anything", async () => {
     for (let at = 0; at < 20; at++) await addBook(`Book ${at}`, { status: "finished" });
     const first: Settled = await ok("POST", "/worlds/settle");
-    expect(first).toEqual({ left: 20, unresolved: 0 });
+    expect(first).toEqual({ left: 20, unresolved: 0, forming: 0 });
     await settleAll();
     const ids = (await journal()).specimens.map((item) => item.id);
     expect(new Set(ids).size).toBe(40);
@@ -237,10 +237,10 @@ describe("BW-07 and BW-08 creatures", () => {
     const taken = [...new Set(tried)].map((signature, at) =>
       resident({ id: `taken-${at}`, name: `Taken ${at}`, signature, bookId: null }),
     );
-    expect(await ok("POST", "/worlds/settle")).toEqual({ left: 0, unresolved: 1 });
+    expect(await ok("POST", "/worlds/settle")).toEqual({ left: 0, unresolved: 1, forming: 0 });
     expect(creatureOf(id).unlockedAt).not.toBeNull();
     for (const one of taken) app.db.delete(specimen).where(eq(specimen.id, one)).run();
-    expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
+    expect(await settleAll()).toEqual({ left: 0, unresolved: 0, forming: 0 });
     expect((await journal()).specimens).toMatchObject([{ id: creatureId, tier: drawTier(seed) }]);
   });
 
@@ -265,7 +265,7 @@ describe("BW-07 and BW-08 creatures", () => {
     let state: Settled;
     do state = await settle(app, 5);
     while (state.left);
-    expect(state).toEqual({ left: 0, unresolved: 5 });
+    expect(state).toEqual({ left: 0, unresolved: 5, forming: 0 });
     expect(app.db.select().from(specimen).where(eq(specimen.id, "newer")).get()).toBeDefined();
   });
 
@@ -279,7 +279,7 @@ describe("BW-07 and BW-08 creatures", () => {
     );
     [...names].forEach((name, at) => resident({ id: `taken-${at}`, name, bookId: null }));
     [...names].forEach((name, at) => resident({ id: `second-${at}`, name: `${name} No. 2`, bookId: null }));
-    expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
+    expect(await settleAll()).toEqual({ left: 0, unresolved: 0, forming: 0 });
     const mine = app.db
       .select()
       .from(specimen)
@@ -294,7 +294,12 @@ describe("BW-07 and BW-08 creatures", () => {
     const id = await unlock([made.id], false);
     await settleAll();
     const reply = await browse("GET", `/essays/${id}/worlds`);
-    expect((reply.body as EssayWorlds).creature).toEqual({ found: null });
+    expect((reply.body as EssayWorlds).creature).toEqual({
+      found: null,
+      isPreset: false,
+      isForming: false,
+      isDynamic: false,
+    });
     expect(reply.text).not.toContain(creatureOf(id).seed);
     expect((await journal()).total).toBe(0);
   });
@@ -709,7 +714,7 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     expect((await library()).total).toBe(0);
     expect((await journal()).total).toBe(0);
     app.db.update(planet).set({ recipe: null, revealedAt: null }).run();
-    expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
+    expect(await settleAll()).toEqual({ left: 0, unresolved: 0, forming: 0 });
     expect(app.db.select().from(planet).get()!.recipe).toBeNull();
     expect(
       app.db
@@ -738,7 +743,7 @@ describe("BW-13 rarity after choosing for variety", () => {
       }
     });
     const started = Date.now();
-    expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
+    expect(await settleAll()).toEqual({ left: 0, unresolved: 0, forming: 0 });
     const ms = Date.now() - started;
     const rows = app.db.select().from(specimen).all();
     expect(rows).toHaveLength(size);

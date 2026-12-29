@@ -1,6 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { present as presentAnswers, readAnswers } from "@/features/answers/server/settings";
+import { isDynamic } from "@/features/answers/shared/answers";
 import { findBook, summariesOf } from "@/features/library/server/books";
 import type { BookPage, BookSummary, Status } from "@/features/library/shared/library";
 import type { Medium } from "@/features/library/shared/media";
@@ -619,8 +621,16 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
   const linked = sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${book.id})
     or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id}))`;
   const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
+  const hasModel = isDynamic(presentAnswers(readAnswers(app)));
   return {
-    creature: reserved ? { found: found ? present(found) : null } : null,
+    creature: reserved
+      ? {
+          found: found ? present(found) : null,
+          isPreset: reserved.preset,
+          isForming: hasModel && !found && !reserved.preset && reserved.unlockedAt !== null,
+          isDynamic: hasModel,
+        }
+      : null,
     event: eventOf(app, essayId),
     worlds: presentWorlds(app, rows),
   };

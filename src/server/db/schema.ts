@@ -57,14 +57,19 @@ export const storageCheck = sqliteTable("storage_check", {
 });
 
 /** Who did what, when and with which result. Never holds titles, text or paths. */
-export const auditEvent = sqliteTable("audit_event", {
-  id: text("id").primaryKey(),
-  ownerId: ownerId(),
-  at: text("at").notNull(),
-  action: text("action").notNull(),
-  objectId: text("object_id"),
-  outcome: text("outcome").notNull(),
-});
+export const auditEvent = sqliteTable(
+  "audit_event",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    at: text("at").notNull(),
+    action: text("action").notNull(),
+    objectId: text("object_id"),
+    outcome: text("outcome").notNull(),
+  },
+  // Counts what was sent to a model in the last hour.
+  (table) => [index("audit_recent").on(table.action, table.at)],
+);
 
 /** A work in the reader's library. Blank details stay null, so nothing is presented as known. */
 export const book = sqliteTable(
@@ -412,6 +417,8 @@ export const creature = sqliteTable(
     unlockedAt: text("unlocked_at"),
     /** What the essay was about when the creature appeared. Holds record IDs and the names of themes, and no writing. */
     context: text("context"),
+    /** The writer chose a built-in design, or a model could not make one. Nothing of the essay is sent to a model. */
+    preset: integer("preset", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     uniqueIndex("creature_essay").on(table.essayId),

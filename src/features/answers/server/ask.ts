@@ -72,9 +72,11 @@ If you know this work well, set "known" to true. List up to ten concrete places 
 
 /** One request to a model at a time. A second one is refused, so a stuck button can never spend twice. */
 const running = new WeakSet<App>();
+/** Designs are made in the background, one at a time. They never hold up what the reader asks for. */
+const designing = new WeakSet<App>();
 
 /** What the reader allowed when they asked. A change before the reply is shown takes it back. */
-interface Consent {
+export interface Consent {
   settings: SavedAnswers;
   turn: number;
 }
@@ -91,6 +93,7 @@ interface Purpose {
   hits: Hit[];
   /** Hears each step as it happens. */
   tell?: (step: AskStep) => void;
+  isBackground?: boolean;
 }
 interface Errand<T, R> extends Purpose {
   task: Task;
@@ -106,19 +109,20 @@ interface Errand<T, R> extends Purpose {
 export async function withModel<R>(
   app: App,
   { settings, turn }: Consent,
-  { purpose, hits, tell }: Purpose,
-  request: Request,
+  { purpose, hits, tell, isBackground }: Purpose,
+  request: Pick<Request, "signal">,
   work: (ask: (task: Task) => Promise<Reply>) => Promise<R | null>,
   refused: () => AppError = unusable,
 ): Promise<R> {
-  if (running.has(app)) {
+  const lane = isBackground ? designing : running;
+  if (lane.has(app)) {
     throw new AppError(
       "answer_busy",
       409,
       "AI is still working on your last request. Wait for it to finish, or stop it.",
     );
   }
-  running.add(app);
+  lane.add(app);
   try {
     const note = (outcome: string) => app.write((tx) => app.audit(tx, `answers.${purpose}`, null, outcome));
     /** The reader's choice and every passage must still be as they were, before sending and before showing. */
@@ -161,7 +165,7 @@ export async function withModel<R>(
     }
     return result;
   } finally {
-    running.delete(app);
+    lane.delete(app);
   }
 }
 

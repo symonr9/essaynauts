@@ -57,6 +57,7 @@ const SHIPPED: Record<string, string> = {
   "0019_cover_crop.sql": "42052e44b08583bd",
   "0020_note_covers.sql": "33ba98249f1c70ef",
   "0021_auto_sources.sql": "834b1511e0bfff91",
+  "0022_dynamic_designs.sql": "c3957094279689f0",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */

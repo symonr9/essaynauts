@@ -12,7 +12,7 @@ Fauna followed at most two themes from a fixed list. Most essays led to a creatu
 2. **Longer essays give more keywords.** The usual rate is 8 for every 100 words, so 40 for 500 words, with at least 12 and at most 400. Common words are left out. Words in the title and words about ideas, such as grief, count for more.
 3. **Each part has a reason.** Keywords choose the creature, what it carries, what stands beside it, where it lives and its pattern. An animal counts when it is a noun among the 12 leading keywords, so an essay about wolves gets a wolf at any setting, and "could not bear it" gets no bear. The journal entry lists the words behind each part.
 4. **There are 249 drawn creatures.** They include 137 real animals, and 97 bodies can take one of 77 heads from another creature. A picture shows each one where it lives. The Fantasy setting decides how often the strange ones appear.
-5. **Keywords stay with the creature until the essay is permanently deleted.** They are hidden while the essay is in Trash. The drawing keeps only choices from fixed lists, such as "wolf" or "letter".
+5. **Keywords stay with the creature until the essay is permanently deleted.** They are hidden while the essay is in Trash. The drawing keeps only choices from fixed lists, such as "wolf" or "letter". A [Dynamic creature](0081-dynamic-designs.md#decision) also has a name and story written for the essay, which stay with a creature the reader keeps.
 6. **Settings has four more controls under Advanced.** They set how many keywords to keep, how much titles and ideas count, and the share of verbs.
 
 Creatures already found keep their look. One unlocked before this change, but not yet designed, follows the earlier rules.

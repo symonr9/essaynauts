@@ -144,13 +144,19 @@ export interface SpecimenPage extends Specimen {
 /** The creature of one essay. It has no shape at all until the writer unlocks it. */
 export interface EssayCreature {
   found: Specimen | null;
+  /** The writer chose a built-in design for it, or no model could make one. */
+  isPreset: boolean;
+  /** It waits for a model. */
+  isForming: boolean;
+  /** A model designs new creatures, so there is a choice to make before one is unlocked. */
+  isDynamic: boolean;
 }
 /** What an essay's card shows. Books the reader hid are left out. */
 export interface EssayArt {
   books: { id: string; title: string; medium: Medium; cover: string | null; world: World | null }[];
   /** How many more books it has than the card shows. */
   more: number;
-  creature: EssayCreature | null;
+  creature: Pick<EssayCreature, "found"> | null;
 }
 export interface EssayWorlds {
   creature: EssayCreature | null;
@@ -163,7 +169,27 @@ export interface EssayWorlds {
 export interface Settled {
   left: number;
   unresolved: number;
+  /** Creatures that wait for a model. */
+  forming: number;
 }
+
+/** Why no design is being made while some wait. */
+export interface DesignHold {
+  why: "paused" | "limit" | "busy" | "failed";
+  message: string;
+  /** When to look again. Null waits for the reader. */
+  until: string | null;
+}
+export interface DesignLine {
+  waiting: number;
+  /** Requests in the last hour, and the most there may be. */
+  sent: number;
+  hourly: number;
+  hold: DesignHold | null;
+  /** The creature that was just finished. */
+  made: string | null;
+}
+export const presetInput = z.strictObject({ preset: z.boolean() });
 
 export const observationInput = z.strictObject({
   baseRevision: z.int().positive(),

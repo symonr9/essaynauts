@@ -474,6 +474,11 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
           </li>
         ))}
       </ul>
+      {creatures.length > 0 && (
+        <p className="small quiet">
+          A Fauna you keep also keeps its name and story, which may mention the essay.
+        </p>
+      )}
       {undecided && <p className="small quiet">First, choose what to do with each Fauna.</p>}
       {error && <Message tone="bad">{error}</Message>}
       <div className="row">

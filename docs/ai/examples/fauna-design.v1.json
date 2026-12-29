@@ -1,0 +1,34 @@
+{
+  "name": "Old Zugzwang",
+  "about": "A tortoise with a chessboard for a shell and a small castle on top. It lives at the far end of a kitchen table. It thinks for an hour before every step.",
+  "power": null,
+  "size": "Small, about as big as a biscuit tin",
+  "personality": "Patient, and quietly certain",
+  "moves": "One square at a time, never backward",
+  "eats": "Orange peel and unfinished sentences",
+  "history": {
+    "height": "One rook taller than it looks",
+    "weight": "Heavier when it’s losing",
+    "lifespan": "As long as the match goes on",
+    "awake": "After dinner, until someone says goodnight",
+    "voice": "A single wooden click",
+    "senses": "Knows your next move, and waits anyway",
+    "signs": "A pawn standing where no one put it"
+  },
+  "colors": ["7a9f5c", "f0e2c4", "4c3a36", "d8c29a"],
+  "parts": [
+    { "shape": "box", "color": 0, "at": [12, 36, 16, 43], "flat": false },
+    { "shape": "box", "color": 0, "at": [27, 36, 31, 43], "flat": false },
+    { "shape": "line", "color": 0, "at": [33, 33, 39, 27, 4, 4], "flat": false },
+    { "shape": "oval", "color": 0, "at": [40, 25, 5, 4], "flat": false },
+    { "shape": "poly", "color": 1, "at": [7, 37, 13, 24, 30, 24, 36, 37], "flat": false },
+    { "shape": "box", "color": 2, "at": [14, 25, 17, 28], "flat": true },
+    { "shape": "box", "color": 2, "at": [22, 25, 25, 28], "flat": true },
+    { "shape": "box", "color": 2, "at": [18, 29, 21, 32], "flat": true },
+    { "shape": "box", "color": 2, "at": [26, 29, 29, 32], "flat": true },
+    { "shape": "box", "color": 3, "at": [16, 11, 27, 22], "flat": false },
+    { "shape": "box", "color": 3, "at": [15, 7, 18, 11], "flat": false },
+    { "shape": "box", "color": 3, "at": [25, 7, 28, 11], "flat": false }
+  ],
+  "eyes": [{ "x": 41, "y": 23 }]
+}

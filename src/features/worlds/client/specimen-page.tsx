@@ -18,6 +18,7 @@ import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
+import { HISTORY, HISTORY_LABEL } from "../shared/drawn";
 import { type Part, reasonsFor } from "../shared/menagerie/choose";
 import type { Look } from "../shared/menagerie/creatures";
 import { motifOf } from "../shared/motifs";
@@ -61,10 +62,20 @@ const SIZES: Record<SpecimenRecipe["size"], string> = {
 
 /** The rest of what sets it apart, with a short label for each. */
 function traitsOf(recipe: SpecimenRecipe): Record<string, string> {
+  if (recipe.kind === "fauna" && recipe.drawn) {
+    const { size, personality, moves, eats } = recipe.drawn;
+    return { Size: size, Personality: personality, Moves: moves, Eats: eats };
+  }
   const size = { Size: SIZES[recipe.size] };
   return recipe.kind === "flora"
     ? { ...size, Light: recipe.light, Water: recipe.moisture }
     : { ...size, Personality: recipe.temperament, Moves: recipe.movement, Eats: recipe.diet };
+}
+
+function historyOf(recipe: SpecimenRecipe): Record<string, string> {
+  if (recipe.kind !== "fauna" || !recipe.drawn) return naturalHistoryOf(recipe);
+  const { history } = recipe.drawn;
+  return Object.fromEntries(HISTORY.map((key) => [HISTORY_LABEL[key], history[key]]));
 }
 
 /** The themes it grew from, by where they came from. */
@@ -145,6 +156,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
   const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
   const look = recipe?.kind === "fauna" ? recipe.look : undefined;
+  const drawn = recipe?.kind === "fauna" ? recipe.drawn : undefined;
   return (
     <article className={compact ? "stack" : "panel stack"}>
       <div className="journal-spread" data-compact={compact || undefined}>
@@ -162,14 +174,17 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
             <p>
               <span className="badge">
                 {TIER_LABEL[tier]} {KIND_LABEL[kind]}
-              </span>
+              </span>{" "}
+              {kind === "fauna" && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
             </p>
           </div>
           {recipe ? (
             <>
-              <p>{[recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}</p>
+              <p>
+                {drawn ? drawn.about : [recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}
+              </p>
               {recipe.power && <p>{recipe.power}</p>}
-              <Traits traits={{ ...traitsOf(recipe), ...originsOf(recipe) }} />
+              <Traits traits={{ ...traitsOf(recipe), ...(!drawn && originsOf(recipe)) }} />
             </>
           ) : (
             <Message tone="warn">Couldn’t show its picture and traits. Your observations are safe.</Message>
@@ -195,11 +210,11 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           </p>
         </div>
       </div>
-      {look && specimen.keywords.length > 0 && <Origins look={look} specimen={specimen} />}
+      {(look || drawn) && specimen.keywords.length > 0 && <Origins look={look} specimen={specimen} />}
       {recipe && (
         <section className="stack-tight" aria-labelledby={`${specimen.id}-history`}>
           <h2 id={`${specimen.id}-history`}>Natural history</h2>
-          <Traits traits={naturalHistoryOf(recipe)} />
+          <Traits traits={historyOf(recipe)} />
         </section>
       )}
       {recipe && (
@@ -238,8 +253,8 @@ const PART_LABEL: Record<Part, string> = {
   pattern: "Pattern",
 };
 /** Which of the essay's words led to each part of its picture, then all of them. */
-function Origins({ look, specimen: { id, keywords } }: { look: Look; specimen: SpecimenPage }) {
-  const reasons = Object.entries(reasonsFor(look, keywords)) as [Part, string[]][];
+function Origins({ look, specimen: { id, keywords } }: { look: Look | undefined; specimen: SpecimenPage }) {
+  const reasons = (look ? Object.entries(reasonsFor(look, keywords)) : []) as [Part, string[]][];
   return (
     <section className="stack-tight" aria-labelledby={`${id}-words`}>
       <h2 id={`${id}-words`}>From your words</h2>

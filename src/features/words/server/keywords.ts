@@ -96,6 +96,21 @@ const countWords = (text: string) => {
 };
 
 /**
+ * Words that look like names: ones with a capital inside a sentence, and never without one. A word that only ever starts
+ * sentences could be either, and counts as a name when English does not know it as a common word.
+ */
+export function namesIn(text: string): (word: string, common: number) => boolean {
+  const inside = new Set<string>();
+  const plain = new Set<string>();
+  for (const [, before = "", word = ""] of text.replace(/[’']s\b/g, "").matchAll(/([^\p{L}]*)(\p{L}+)/gu)) {
+    const key = word.toLowerCase();
+    if (/^\p{Ll}/u.test(word)) plain.add(key);
+    else if (/^[ ,;-]+$/.test(before)) inside.add(key);
+  }
+  return (word, common) => !plain.has(word) && (inside.has(word) || common < 2);
+}
+
+/**
  * The nouns and verbs in a title and the writer's own paragraphs, in their plain forms. Everything happens on this device.
  * Without the word file there are none, and a creature is designed from its themes alone.
  */
@@ -109,6 +124,7 @@ export function readCandidates(title: string, own: string): Candidate[] {
   } catch {
     return [];
   }
+  const isName = namesIn(own);
   const found = new Map<string, Candidate>();
   for (const word of written) {
     const forms = formsOf(word);
@@ -132,6 +148,8 @@ export function readCandidates(title: string, own: string): Candidate[] {
       body: 0,
       common: Math.max(common(noun, "noun"), common(verb, "verb")),
     };
+    // One plain use of any of its forms is enough to call it a word. The title is sent whole, so its words are no secret.
+    known.isName = (known.isName ?? true) && !inTitle.has(word) && isName(word, known.common);
     known.title += inTitle.get(word) ?? 0;
     known.body += inBody.get(word) ?? 0;
     found.set(base, known);

@@ -68,6 +68,10 @@ Yes. Open the book's **World** tab and choose **Change this world**. Randomize i
 
 Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words can choose what it carries, where it lives and its pattern. The creature's entry lists them under **From your words**. Longer essays give more keywords. They stay with the creature until you permanently delete the essay. [Decision 0080](../decisions/0080-keyword-fauna.md) explains the choices, and BW-34 in `tests/unit/keyword-fauna.test.ts` checks them.
 
+### What does Dynamic Fauna send to my AI?
+
+The essay's title and up to 40 single words from it, never a sentence. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices, and BW-36 in `tests/unit/designs.test.ts` checks them.
+
 ### Will my creature evolve?
 
 [Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).

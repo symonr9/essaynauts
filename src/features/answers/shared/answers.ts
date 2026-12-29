@@ -38,6 +38,18 @@ const claudeModel = z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haik
 export type ClaudeModel = z.infer<typeof claudeModel>;
 const ollamaModel = z.string().trim().max(200);
 
+/** Whether a model designs new Fauna. Presets are the built-in designs. */
+export const DESIGN_MODES = ["dynamic", "preset"] as const;
+export const HOURLY = { least: 1, most: 100 };
+const designs = z.strictObject({
+  mode: z.enum(DESIGN_MODES),
+  /** The most requests in any hour, counting retries and failures. */
+  hourly: z.int().min(HOURLY.least).max(HOURLY.most),
+  paused: z.boolean(),
+});
+/** Twenty is a guess until the cost of a design has been measured with real keys. */
+const DEFAULT_DESIGNS = { mode: "dynamic" as const, hourly: 20, paused: false };
+
 export const answersChange = z.strictObject({
   provider: z.enum(PROVIDERS).optional(),
   claudeModel: claudeModel.optional(),
@@ -47,6 +59,7 @@ export const answersChange = z.strictObject({
   anecdotes: z.boolean().optional(),
   /** How pasted notes are sorted. */
   sorting: importChange.optional(),
+  designs: designs.partial().optional(),
 });
 export type AnswersChange = z.infer<typeof answersChange>;
 
@@ -59,6 +72,7 @@ export const savedAnswers = z.object({
   ollamaCloudModel: ollamaModel.catch(""),
   anecdotes: z.boolean().catch(false),
   sorting: importRules.catch(DEFAULT_IMPORT),
+  designs: designs.catch(DEFAULT_DESIGNS),
   /** For Claude. */
   key: savedKey,
   ollamaKey: savedKey,
@@ -104,6 +118,10 @@ export function canAnswer(settings: AnswerSettings): boolean {
       return settings.ollamaModel !== "";
   }
 }
+
+/** Whether new Fauna waits for a model instead of taking a preset. */
+export const isDynamic = (settings: AnswerSettings) =>
+  settings.designs.mode === "dynamic" && canAnswer(settings);
 
 const id = z.string().min(1).max(64);
 export const askInput = z.strictObject({

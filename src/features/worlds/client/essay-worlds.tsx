@@ -7,6 +7,7 @@ import { afterPress } from "@/ui/press";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
+import { Forming, nudgeDesigns, useDesignLine } from "./design-line";
 import { settleAll } from "./settling";
 
 /**
@@ -29,8 +30,10 @@ function useArt<T>(path: string, version: string): { data: T | null; busy: boole
   return { data, busy: seen !== wanted };
 }
 
-export const useEssayWorlds = (essayId: string, version: string) =>
-  useArt<EssayWorlds>(`/essays/${essayId}/worlds`, version);
+export function useEssayWorlds(essayId: string, version: string) {
+  const line = useDesignLine();
+  return useArt<EssayWorlds>(`/essays/${essayId}/worlds`, `${version} ${line.version}`);
+}
 
 /** A planet that was not designed yet when its page was read. */
 export function LateGlobe({ bookId, size }: { bookId: string; size?: ComponentProps<typeof Globe>["size"] }) {
@@ -143,6 +146,7 @@ export function EssayEvent({ event }: { event: EssayWorlds["event"] }) {
 }
 
 interface EssayCreatureProps {
+  essayId: string;
   creature: EssayWorlds["creature"];
   unlocked: boolean;
   /** True while its design is on the way. */
@@ -152,10 +156,15 @@ interface EssayCreatureProps {
 }
 
 /** The creature of this essay: an empty place until it is unlocked, then itself. */
-export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreatureProps) {
+export function EssayCreature({ essayId, creature, unlocked, busy, announce }: EssayCreatureProps) {
   // Only a creature that was still missing here makes an entrance. Coming back to an essay never repeats it.
   const [hid, setHid] = useState(false);
   if (creature && !creature.found && !hid) setHid(true);
+  const isForming = creature?.isForming ?? false;
+  // Its essay was just unlocked, or the page opened on one that waits.
+  useEffect(() => {
+    if (isForming) nudgeDesigns();
+  }, [isForming]);
   if (!creature) return null;
   const { found } = creature;
   const size = announce ? "medium" : "small";
@@ -171,13 +180,15 @@ export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreat
             {TIER_LABEL[found.tier]} Fauna{found.book && `, living in ${found.book.title}`}
           </span>
         </p>
+      ) : isForming ? (
+        <Forming essayId={essayId} />
+      ) : !unlocked ? (
+        <p className="quiet">No Fauna yet. Unlock it to see what this essay brings to life.</p>
       ) : (
         <p className="quiet">
-          {!unlocked
-            ? "No Fauna yet. Unlock it to see what this essay brings to life."
-            : busy
-              ? "Your Fauna is on its way…"
-              : "Your Fauna is here, but its picture isn’t ready yet. Reload the page to check again."}
+          {busy
+            ? "Your Fauna is on its way…"
+            : "Your Fauna is here, but its picture isn’t ready yet. Reload the page to check again."}
         </p>
       )}
     </div>

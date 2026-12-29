@@ -39,6 +39,7 @@ With Claude or Ollama Cloud, these go to that service when you use them:
 | Summarize | Your search and up to ten passages |
 | Question from my notes | Your claim and up to six passages |
 | Research this world | A work's title, creator and year |
+| [Dynamic Fauna](Worlds-and-the-Field-Journal.md#dynamic-and-preset-fauna) | An essay's title and up to 40 single words from it |
 | Sorting imported notes | [The notes and a few names](Import-notes.md#use-ai) |
 
 Saved Anecdotes are left out of passages unless you turn on **Include anecdotes**.

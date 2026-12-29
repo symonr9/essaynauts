@@ -1,0 +1,96 @@
+"use client";
+
+import { useState } from "react";
+import type { Answers } from "@/features/answers/client/use-answers";
+import {
+  type AnswersChange,
+  type AnswerSettings,
+  canAnswer,
+  HOURLY,
+  modelLabel,
+} from "@/features/answers/shared/answers";
+import { PlaceLink } from "@/features/settings/client/place";
+import { api, messageOf } from "@/ui/api";
+import { Button, ChoiceGroup, Message } from "@/ui/controls";
+import { Slider } from "@/ui/slider";
+import { useDesignLine } from "./design-line";
+
+const MODES = [
+  { value: "dynamic", label: "Dynamic", hint: "Makes a new design for each creature." },
+  { value: "preset", label: "Preset", hint: "Picks from about 500 built-in creatures." },
+] as const;
+const SPARSE = 5;
+
+/** Whether new Fauna is designed for its essay or picked from the built-in set, and how many may be made in an hour. */
+export function DesignMode({ answers }: { answers: Answers }) {
+  const { line } = useDesignLine();
+  const [error, setError] = useState<string | null>(null);
+  const settings = answers.data;
+  /** What the reader chose, shown until it is saved. */
+  const [chosen, setChosen] = useState<Partial<AnswerSettings["designs"]>>({});
+  if (!settings) return null;
+  if (!canAnswer(settings)) {
+    return (
+      <p>
+        New Fauna comes from the presets. <PlaceLink to="answers">Set up AI</PlaceLink> to get a new design
+        for each creature.
+      </p>
+    );
+  }
+  const saved = settings.designs;
+  const designs = { ...saved, ...chosen };
+  const save = (change: NonNullable<AnswersChange["designs"]>) => {
+    setError(null);
+    setChosen((now) => ({ ...now, ...change }));
+    answers
+      .save(() => api("PATCH", "/answers", { designs: change }))
+      .catch((reason: unknown) => {
+        setError(messageOf(reason));
+      })
+      .finally(() => setChosen({}));
+  };
+  const waiting = line?.waiting ?? 0;
+  return (
+    <div className="stack">
+      <ChoiceGroup
+        legend="New Fauna"
+        name="design-mode"
+        value={designs.mode}
+        onChange={(mode) => save({ mode })}
+        options={MODES.map((mode) =>
+          mode.value === "dynamic"
+            ? {
+                ...mode,
+                hint: `${mode.hint} Sends the essay’s title and keywords to ${modelLabel(settings)}.`,
+              }
+            : mode,
+        )}
+      />
+      {designs.mode === "dynamic" && (
+        <>
+          <Slider
+            label="Hourly limit"
+            min={SPARSE}
+            max={HOURLY.most}
+            step={SPARSE}
+            value={designs.hourly}
+            text={`Up to ${designs.hourly} an hour`}
+            onChange={(hourly) => setChosen((now) => ({ ...now, hourly }))}
+            onCommit={() => designs.hourly !== saved.hourly && save({ hourly: designs.hourly })}
+          />
+          <div className="row">
+            <Button aria-pressed={designs.paused} onClick={() => save({ paused: !designs.paused })}>
+              {designs.paused ? "Resume" : "Pause"}
+            </Button>
+            <p className="small quiet">
+              {line ? `${line.sent} sent in the last hour` : ""}
+              {waiting > 0 && `, ${waiting} waiting`}
+            </p>
+          </div>
+          {line?.hold?.why === "failed" && <Message tone="warn">{line.hold.message}</Message>}
+        </>
+      )}
+      {error && <Message tone="bad">{error}</Message>}
+    </div>
+  );
+}

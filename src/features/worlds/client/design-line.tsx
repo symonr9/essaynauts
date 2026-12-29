@@ -1,0 +1,211 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { api, messageOf } from "@/ui/api";
+import { Button } from "@/ui/controls";
+import type { DesignLine } from "../shared/worlds";
+import { settleAll } from "./settling";
+
+/*
+ * One line for every design a model makes. It goes on while any page is open. The server decides what comes next and
+ * whether there is room for it, so a second tab changes nothing.
+ */
+
+interface State {
+  line: DesignLine | null;
+  /** Rises when a creature may have got its design, here or in another tab, so pages look again. */
+  version: number;
+}
+const FIRST: State = { line: null, version: 0 };
+let state = FIRST;
+const listeners = new Set<() => void>();
+const publish = (next: Partial<State>) => {
+  state = { ...state, ...next };
+  for (const heard of listeners) heard();
+};
+const subscribe = (heard: () => void) => {
+  listeners.add(heard);
+  return () => void listeners.delete(heard);
+};
+
+/** Long enough for the app to come back after a restart. */
+const LOST_MS = 30_000;
+let isRunning = false;
+/** Someone asked while the last request was on its way. */
+let isAsked = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const wakeAt = (time: number) => {
+  clearTimeout(timer);
+  timer = setTimeout(nudgeDesigns, Math.max(1000, time - Date.now()));
+};
+
+/** Take in what the server says. Another tab may have made a design, or one ended before this page opened. */
+async function learn(line: DesignLine) {
+  const before = state.line;
+  const isDone =
+    line.made !== null || (before && (line.waiting < before.waiting || before.hold?.why === "busy"));
+  // One that became a preset gets its built-in design now.
+  if (isDone) await settleAll().catch(() => {});
+  const isNews = isDone || line.waiting !== before?.waiting;
+  publish({ line, version: state.version + (isNews ? 1 : 0) });
+}
+
+async function run() {
+  do {
+    isAsked = false;
+    const { line: before } = state;
+    // A hold that has run out says nothing about the request that starts now.
+    if (before?.hold?.until && Date.parse(before.hold.until) <= Date.now())
+      publish({ line: { ...before, hold: null } });
+    const line = await api<DesignLine>("POST", "/designs/next");
+    await learn(line);
+    if (line.hold?.until && line.waiting) wakeAt(Date.parse(line.hold.until));
+    if (line.waiting && !line.hold) isAsked = true;
+  } while (isAsked);
+}
+
+/** Make what waits, one after the other. Calling it again while it works is free. */
+export function nudgeDesigns(): void {
+  isAsked = true;
+  if (isRunning) return;
+  isRunning = true;
+  clearTimeout(timer);
+  run()
+    .catch(() => wakeAt(Date.now() + LOST_MS))
+    .finally(() => (isRunning = false));
+}
+
+export const useDesignLine = (): State =>
+  useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => FIRST,
+  );
+
+/** Keeps the line going, wherever the reader is. */
+export function DesignLineRunner() {
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState === "visible") refreshDesigns().catch(() => wakeAt(Date.now() + LOST_MS));
+    };
+    look();
+    // The reader may have let the line go on in another tab.
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+  return null;
+}
+
+/** Show a new state after a change the reader made, and let the line go on. */
+async function change(work: () => Promise<DesignLine>) {
+  const line = await work();
+  // The choice is saved by now, so a design that fails here must not report it as lost.
+  await settleAll().catch(() => {});
+  publish({ line, version: state.version + 1 });
+  nudgeDesigns();
+}
+export const choosePreset = (essayId: string, preset: boolean) =>
+  change(() => api<DesignLine>("PUT", `/essays/${essayId}/preset`, { preset }));
+/** Look at the line, when the app opens or the AI settings change, and go on when something waits. */
+export async function refreshDesigns() {
+  const line = await api<DesignLine>("GET", "/designs");
+  await learn(line);
+  if (line.waiting) nudgeDesigns();
+}
+const resumeDesigns = async () => {
+  await api("PATCH", "/answers", { designs: { paused: false } });
+  await refreshDesigns();
+};
+export const retryDesigns = () => change(() => api<DesignLine>("POST", "/designs/retry"));
+
+/** Such as "3:40 PM". */
+const shownTime = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/** The place of a creature while it waits for its design. Only what needs the design is missing. */
+export function Forming({ essayId }: { essayId: string }) {
+  const { line } = useDesignLine();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hold = line?.hold?.why === "busy" ? null : line?.hold;
+  const act = (work: () => Promise<void>) => () => {
+    setBusy(true);
+    setError(null);
+    work()
+      .catch((reason: unknown) => setError(messageOf(reason)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="forming stack-tight">
+      <p className="quiet">
+        {hold ? (
+          <>
+            {hold.message}{" "}
+            {hold.why === "limit" && hold.until
+              ? `Your Fauna will start forming around ${shownTime(hold.until)}.`
+              : "Your Fauna will keep its place."}
+          </>
+        ) : (
+          <span className="forming-now">
+            <span className="working" aria-hidden="true" />
+            {(line?.waiting ?? 0) > 1 ? "Waiting its turn…" : "Creating your Fauna…"}
+          </span>
+        )}
+      </p>
+      <div className="row">
+        {hold?.why === "failed" && (
+          <Button busy={busy} onClick={act(retryDesigns)}>
+            Try again
+          </Button>
+        )}
+        {hold?.why === "paused" && (
+          <Button busy={busy} onClick={act(resumeDesigns)}>
+            Resume
+          </Button>
+        )}
+        <Button busy={busy} onClick={act(() => choosePreset(essayId, true))}>
+          Use a preset
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="small">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Before a creature is unlocked, the writer can keep its essay out of what is sent. */
+export function PresetChoice({ essayId, isPreset }: { essayId: string; isPreset: boolean }) {
+  const [chosen, setChosen] = useState(isPreset);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div>
+      <label className="choice">
+        <input
+          type="checkbox"
+          checked={chosen}
+          onChange={({ target }) => {
+            const next = target.checked;
+            setChosen(next);
+            setError(null);
+            choosePreset(essayId, next).catch((reason: unknown) => {
+              setChosen(!next);
+              setError(messageOf(reason));
+            });
+          }}
+        />
+        <span>
+          Use a preset
+          <span className="choice-hint small quiet">Picks a built-in creature and skips your AI</span>
+        </span>
+      </label>
+      {error && (
+        <p role="alert" className="small">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
