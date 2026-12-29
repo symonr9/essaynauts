@@ -340,20 +340,16 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
 }
 
 /** Keep to the Quotes the writer asked for. Only links the reader made count. */
-function inScope(
-  app: App,
-  { essay: essayId, subject: subjectId, note: noteId, from }: z.output<typeof quoteScope>,
-) {
-  const joins = (column: typeof connection.essayId | typeof connection.subjectId, id: string) =>
-    sql`exists (select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId} and ${column} = ${id} and ${connection.noteId} = ${note.id})`;
+function inScope(app: App, { essay: essayId, note: noteId, from }: z.output<typeof quoteScope>) {
   if (noteId) {
     return sql`exists (select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId}
       and ((${connection.noteId} = ${noteId} and ${connection.otherNoteId} = ${note.id})
         or (${connection.otherNoteId} = ${noteId} and ${connection.noteId} = ${note.id})))`;
   }
-  if (subjectId) return joins(connection.subjectId, subjectId);
   if (!essayId) return undefined;
-  if (from === "links") return joins(connection.essayId, essayId);
+  if (from === "links") {
+    return sql`exists (select 1 from ${connection} where ${connection.ownerId} = ${app.ownerId} and ${connection.essayId} = ${essayId} and ${connection.noteId} = ${note.id})`;
+  }
   return sql`exists (select 1 from ${essay} where ${essay.id} = ${essayId} and ${essay.ownerId} = ${app.ownerId}) and (exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${note.bookId})
     or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${note.bookId}))`;
 }

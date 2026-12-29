@@ -185,13 +185,12 @@ export const quoteScope = z
   .object({
     essay: scopeId,
     from: z.enum(["books", "links"]).optional(),
-    subject: scopeId,
     /** Quotes linked to this Note, from either end. */
     note: scopeId,
   })
   // Half a scope must never turn into every Quote.
   .refine(({ essay, from }) => !essay === !from)
-  .refine(({ essay, subject, note }) => [essay, subject, note].filter(Boolean).length <= 1);
+  .refine(({ essay, note }) => !(essay && note));
 
 export interface QuotePage {
   total: number;

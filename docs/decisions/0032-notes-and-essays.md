@@ -2,6 +2,8 @@
 
 **Status** Accepted for v1. Supersedes [Decision 0028](0028-personal-wiki.md). The optional AI implementation remains open.
 
+**Revised on 2026-12-29.** Subjects and their main essay are gone. See [0079](0079-no-subjects.md).
+
 ## Context
 
 A reader can collect a passage, a memory and a character study about loyalty. Maintaining a separate wiki page would duplicate that work. Readers still need a way to find everything connected to loyalty and see how their thinking changed.
@@ -39,8 +41,8 @@ Let readers deliberately save dated reflections with evidence and compare them o
 
 ## Consequences
 
-Readers can maintain a main essay without maintaining a parallel page. A subject view depends on accessible links and may be sparse. Revisit the design if readers cannot find related writing or compare earlier judgments. The [optional derived wiki](../ai/README.md#derived-wiki-for-subjects) can help surface connections. Keep search scope, reader consent and original evidence under [Decision 0025](0025-rag.md).
+Readers can maintain a main essay without maintaining a parallel page. A subject view depends on accessible links and may be sparse. Revisit the design if readers cannot find related writing or compare earlier judgments. The [optional derived wiki](../ai/README.md#derived-wiki) can help surface connections. Keep search scope, reader consent and original evidence under [Decision 0025](0025-rag.md).
 
 ## Verification
 
-Plan [ED-05 and writing checks](../test-suites/01-private-writing.md), [Note and source checks](../test-suites/02-library-and-imports.md) and [WIKI-01 through WIKI-05](../test-suites/04-reading-prompts.md#subjects-and-intellectual-history).
+Plan [ED-05 and writing checks](../test-suites/01-private-writing.md), [Note and source checks](../test-suites/02-library-and-imports.md) and [WIKI-01 through WIKI-05](../test-suites/04-reading-prompts.md#links-and-intellectual-history).

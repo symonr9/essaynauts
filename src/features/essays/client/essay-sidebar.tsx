@@ -5,7 +5,6 @@ import { useId, type ReactNode, useMemo, useRef, useState } from "react";
 import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
-import type { LinkedPage } from "@/features/connections/shared/connections";
 import { TagEditor } from "@/features/library/client/tags";
 import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/essay-worlds";
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
@@ -125,21 +124,12 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   const [search, setSearch] = useKept(`quotes:${props.essay.id}:typed`, "");
   const [query, setQuery] = useKept(`quotes:${props.essay.id}:search`, "");
   const [chosen, setScope] = useKept(`quotes:${props.essay.id}:scope`, "");
-  // Subjects the writer linked to this essay are places to look as well.
-  const links = useResource<LinkedPage>(`/linked/essay/${props.essay.id}?seen=${props.linked}`);
-  const subjects = links.data?.links.filter((item) => item.kind === "subject") ?? [];
   const where: Record<string, Record<string, string>> = {
     books: { essay: props.essay.id, from: "books" },
     links: { essay: props.essay.id, from: "links" },
   };
-  // A subject that was unlinked meanwhile is no longer a place to look.
-  const isGone =
-    chosen &&
-    chosen !== "quotes" &&
-    !where[chosen] &&
-    links.data &&
-    !subjects.some(({ recordId }) => recordId === chosen);
-  const scope = isGone ? "" : chosen;
+  // A place kept by an earlier version may be gone.
+  const scope = chosen === "quotes" || where[chosen] ? chosen : "";
   // Everything is searched by words and meaning. The other places list Quotes that hold the exact words.
   const isEverything = !scope;
   const places = [
@@ -147,9 +137,8 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
     { value: "quotes", label: "All quotes" },
     { value: "books", label: "Works in this essay" },
     { value: "links", label: "Quotes linked to this essay" },
-    ...subjects.map((item) => ({ value: item.recordId, label: `Subject: ${item.title}` })),
   ];
-  const place = places.find(({ value }) => value === scope)?.label ?? "Subject";
+  const place = places.find(({ value }) => value === scope)!.label;
   const isFiltered = Boolean(scope || query);
   const sources = useWritingSources();
   const asking = useQuotes(props.essay.id, props.text);
@@ -159,7 +148,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
     (!asking.found && sources.isKnown && (readOnly || !sources.isOn || sources.model?.state !== "ready"));
   const filters = new URLSearchParams({ q: query });
   if (scope && scope !== "quotes") {
-    for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
+    for (const [name, value] of Object.entries(where[scope]!)) filters.set(name, value);
     // The server ignores this. A new address makes the list load again when what the scope rests on changes.
     filters.set("seen", `${props.linked}-${props.essay.books.length}`);
   }
@@ -358,8 +347,7 @@ function emptyText(query: string, scope: string): string {
   if (scope === "books") {
     return "No quotes from the works in this essay yet. Add a work, or try All quotes.";
   }
-  if (scope === "links") return "No quotes linked to this essay yet. You can link one under Properties.";
-  return "No quotes linked to this subject yet.";
+  return "No quotes linked to this essay yet. You can link one under Properties.";
 }
 
 function Details(props: SidebarProps & { attempt: Attempt }) {

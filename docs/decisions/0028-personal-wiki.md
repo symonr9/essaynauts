@@ -32,4 +32,4 @@ A dated list keeps the first version small. Revisit richer timelines or constell
 
 ## Verification
 
-Use [WIKI-02 through WIKI-05](../test-suites/04-reading-prompts.md#subjects-and-intellectual-history) for local use, history, portability and access. Use [WIKI-01](../test-suites/04-reading-prompts.md#choosing-a-search-or-writing-tool) when evaluating suggested updates.
+Use [WIKI-02 through WIKI-05](../test-suites/04-reading-prompts.md#links-and-intellectual-history) for local use, history, portability and access. Use [WIKI-01](../test-suites/04-reading-prompts.md#choosing-a-search-or-writing-tool) when evaluating suggested updates.

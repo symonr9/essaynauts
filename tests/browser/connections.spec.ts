@@ -18,14 +18,6 @@ async function addEssay(page: Page, base: string, title: string) {
   return new URL(page.url()).pathname;
 }
 
-async function addSubject(page: Page, base: string, name: string) {
-  await page.goto(`${base}/subjects`);
-  await page.getByLabel("New subject").fill(name);
-  await page.getByRole("button", { name: "Add subject" }).click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-  return new URL(page.url()).pathname;
-}
-
 /** Choose one record in the open picker. */
 async function pick(page: Page, dialog: string, title: string, kind?: string) {
   const box = page.getByRole("dialog", { name: dialog });
@@ -34,7 +26,7 @@ async function pick(page: Page, dialog: string, title: string, kind?: string) {
   await expect(box).toBeHidden();
 }
 
-test("WIKI-02: a main essay keeps its links through a rename, and unlinking deletes nothing", async ({
+test("WIKI-02: an essay keeps its links through a rename, and unlinking deletes nothing", async ({
   server,
   page,
 }) => {
@@ -43,11 +35,6 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
   const note = new URL(page.url()).pathname;
   await addEssay(page, server.url, "Who waits");
   const study = await addEssay(page, server.url, "The gatekeeper");
-  const subject = await addSubject(page, server.url, "Trust");
-  await page.getByRole("button", { name: "Choose main essay" }).click();
-  await pick(page, "Choose the main essay", "The gatekeeper");
-  await expect(region(page, "Main essay").getByRole("link", { name: "The gatekeeper" })).toBeVisible();
-  await expect(region(page, "Linked writing").getByRole("link", { name: "The gatekeeper" })).toBeVisible();
 
   await page.goto(server.url + study);
   await page.getByRole("tab", { name: "Properties" }).click();
@@ -68,10 +55,8 @@ test("WIKI-02: a main essay keeps its links through a rename, and unlinking dele
 
   await server.stop();
   await server.start();
-  await openReady(server, page, subject);
-  await expect(
-    region(page, "Main essay").getByRole("link", { name: "The keeper of the gate" }),
-  ).toBeVisible();
+  await openReady(server, page, note);
+  await expect(page.getByRole("link", { name: "The keeper of the gate" })).toBeVisible();
   await page.goto(server.url + study);
   await page.getByRole("tab", { name: "Properties" }).click();
   await page.locator("summary", { hasText: "Linked writing" }).click();
@@ -89,7 +74,8 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
 }) => {
   await openReady(server, page, "/");
   await addNote(page, server.url, "She broke her word to keep him safe.", "quote");
-  const subject = await addSubject(page, server.url, "Loyalty");
+  await addNote(page, server.url, "Loyalty is a choice.");
+  const idea = new URL(page.url()).pathname;
   const write = async (text: string, decision: string) => {
     await page.getByRole("button", { name: "Write a reflection" }).click();
     const form = page.getByRole("form", { name: "New reflection" });
@@ -116,7 +102,7 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
 
   // A correction begun before another tab saved one shows the newer words, and replaces them only on purpose.
   const other = await page.context().newPage();
-  await other.goto(server.url + subject);
+  await other.goto(server.url + idea);
   const theirs = region(other, "Reflections").locator("li.card").first();
   await theirs.getByRole("button", { name: "Edit" }).click();
   await other.getByLabel("What you think (required)").fill("From the other tab.");
@@ -143,7 +129,7 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
     return readFileSync((await (await file).path())!, "utf8");
   };
   expect(await unpack()).toContain("Not when it saved him.");
-  await page.goto(server.url + subject);
+  await page.goto(server.url + idea);
   await cards.first().getByRole("button", { name: "Delete reflection" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(cards).toHaveCount(1);
@@ -151,10 +137,10 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   expect(after).not.toContain("Not when it saved him.");
   expect(after).toContain("It does.");
 
-  await page.goto(server.url + subject);
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await page.getByRole("button", { name: "Delete subject" }).click();
-  await expect(page).toHaveURL(`${server.url}/notes?tab=subjects`);
+  await page.goto(server.url + idea);
+  await page.getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByText("This note is in Trash.", { exact: false })).toBeVisible();
+  await page.goto(`${server.url}/notes`);
   await page.getByRole("tab", { name: "All reflections" }).click();
   await expect(page.getByText("It does.")).toBeVisible();
 });

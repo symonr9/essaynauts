@@ -12,7 +12,7 @@ A writer wants a softer word for "anger", the half of a Quote that matters and a
 2. **The file is searched, not loaded.** A lookup makes short reads from the sorted file and keeps nothing in memory. It tries the exact word first, then its simpler forms, such as "gate" for "gates".
 3. **Nothing changes until the writer chooses.** A lookup shows meanings and choices beside the essay. Choosing a word replaces the one looked up only if it is still there. Undo brings the old word back.
 4. **Repetition is a question, not an error.** The check runs when asked and stays in the page. It finds doubled words and words that return soon in one paragraph. Common small words are ignored.
-5. **Quotes are narrowed by explicit links.** The writer can search all Quotes, or only those from the essay's books, linked to the essay or linked to a subject the essay is about. Matching stays exact.
+5. **Quotes are narrowed by explicit links.** The writer can search all Quotes, or only those from the essay's books or linked to the essay. Matching stays exact. A third scope, subjects, [was removed](0079-no-subjects.md).
 6. **Part of a Quote stays exact.** A whole or partial Quote can be inserted by button, keyboard or drag. All of them cite the same saved range, checked again on the server. Nothing the writer had selected is replaced.
 7. **A citation says when its Quote changed.** The essay keeps the words it cited. The sidebar shows when the saved Quote no longer matches or is gone.
 
@@ -35,7 +35,7 @@ Scope covers the word lookup, the Quote scopes and dragging. Sessions and reques
 | ID | Threat | Score | Control | Check |
 | --- | --- | --- | --- | --- |
 | S1 | Disclosure. A looked-up word or draft text leaves the device or enters a log. | 26 | The lookup reads a local file. The word travels in the request body and is never recorded. | Every browser test refuses outside requests from the page. No check watches the server itself yet. |
-| S2 | Disclosure. A scope names another reader's essay or subject. | 22 | Scopes join through records the reader owns | E01 and LIB-04 in `library.test.ts` |
+| S2 | Disclosure. A scope names another reader's essay or Note. | 22 | Scopes join through records the reader owns | E01 and LIB-04 in `library.test.ts` |
 | S3 | Tampering. Something dropped from another page poses as a cited Quote. | 20 | The dragged Quote is kept in the page and must match the dropped words. The server compares them with the saved range. | SIDE-01 in `sidebar.spec.ts` |
 | S4 | Tampering. A replacement lands on the wrong words. | 24 | The words at that place are compared first, and must not have become part of a longer word | SIDE-02 in `sidebar.spec.ts` |
 | S5 | Denial of service. A lookup or check stalls typing. | 14 | Short reads, limited senses and a check that runs only when asked. Sources look after a pause of 1.5 seconds, one request at a time, while their tab is open. Each look first reads what changed since the last one, in short turns. Typing with this on in a large library has not been measured. | S-04 in `sidebar.spec.ts`, SIDE-09 in `sources.spec.ts` |

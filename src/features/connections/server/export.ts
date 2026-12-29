@@ -10,7 +10,7 @@ import { shownDate, shownDay } from "@/features/library/shared/dates";
 import { wordsFor } from "@/features/library/shared/media";
 import { readNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
-import { book, connection, essay, note, specimen, subject, wonder } from "@/server/db/schema";
+import { book, connection, essay, note, specimen, wonder } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { zip, type ZipEntry } from "@/server/zip";
@@ -19,7 +19,7 @@ import { listReflections } from "./reflections";
 
 /** The ZIP is built in memory, so bound it. A larger library needs a backup, which is a later feature. */
 const MAX_BYTES = 200 * 1024 * 1024;
-const FORMAT = { format: "essaynauts-writing", version: 1 };
+const FORMAT = { format: "essaynauts-writing", version: 2 };
 
 const text = (value: string): DocNode[] =>
   value
@@ -42,7 +42,7 @@ const heading = (level: number, value: string): DocNode => ({
 const quote = (value: string): DocNode => ({ type: "blockquote", content: paragraphs(value) });
 const markdown = (...content: DocNode[]) => toMarkdown({ type: "doc", content });
 
-/** "trust-1a2b3c4d.md". Readable, and unique even when two records share a title. */
+/** "the-gate-1a2b3c4d.md". Readable, and unique even when two records share a title. */
 function fileName(title: string, id: string): string {
   const slug = title
     .normalize("NFC")
@@ -86,12 +86,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     .where(and(eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
     .orderBy(asc(essay.createdAt), asc(essay.id))
     .all();
-  const subjects = app.db
-    .select()
-    .from(subject)
-    .where(eq(subject.ownerId, app.ownerId))
-    .orderBy(asc(subject.key))
-    .all();
   for (const item of notes) {
     const title = titleOfNote(item);
     places.set(`note:${item.id}`, { title, path: `notes/${fileName(title, item.id)}` });
@@ -99,9 +93,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   for (const item of essays) {
     const title = displayTitle(item.title);
     places.set(`essay:${item.id}`, { title, path: `essays/${fileName(title, item.id)}` });
-  }
-  for (const item of subjects) {
-    places.set(`subject:${item.id}`, { title: item.name, path: `subjects/${fileName(item.name, item.id)}` });
   }
 
   // Both ends must be exported, so a link never names something in Trash.
@@ -276,18 +267,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   }
   // Oldest first, so the file reads as a history.
   reflectionRecords.reverse();
-  for (const item of subjects) {
-    const key = `subject:${item.id}`;
-    const main = item.mainEssayId && places.get(`essay:${item.mainEssayId}`);
-    add(
-      places.get(key)!.path,
-      markdown(
-        heading(1, item.name),
-        ...(main ? paragraphs(`Main essay: ${main.title}`) : []),
-        ...linkList(key),
-      ),
-    );
-  }
 
   const reference = (key: string) => {
     const [kind, id] = key.split(":") as [Linkable, string];
@@ -311,12 +290,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       .all(),
     notes: noteRecords,
     essays: essayRecords,
-    subjects: subjects.map(({ id, name, mainEssayId }) => ({
-      id,
-      name,
-      file: places.get(`subject:${id}`)!.path,
-      mainEssay: mainEssayId && places.has(`essay:${mainEssayId}`) ? mainEssayId : null,
-    })),
     links: links.map(([one, two]) => [reference(one), reference(two)]),
     reflections: reflectionRecords,
     journal: app.db

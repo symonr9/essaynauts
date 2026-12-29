@@ -191,38 +191,20 @@ test("LIB-07: Notes filter by kind behind Filters and keep their order in every 
   await expect(sortOrder(page)).toHaveAccessibleName("Oldest first. Reverse the order");
 });
 
-test("LIB-07 and UI-15: subjects and the import sit with notes, and prompts with essays", async ({
+test("LIB-07 and UI-15: reflections and the import sit with notes, and prompts with essays", async ({
   server,
   page,
 }) => {
-  await openReady(server, page, "/subjects");
+  await openReady(server, page, "/notes?tab=reflections");
   await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveText([
-    "All notes",
-    "All quotes",
-    "All subjects",
-    "All reflections",
-    "Trash",
-  ]);
-  await expect(page.getByRole("tab", { name: "All subjects" })).toHaveAttribute("aria-selected", "true");
-  await page.getByLabel("New subject").fill("The sea");
-  await page.getByRole("button", { name: "Add subject" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "The sea" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText(["All notes", "All quotes", "All reflections", "Trash"]);
+  await expect(page.getByRole("tab", { name: "All reflections" })).toHaveAttribute("aria-selected", "true");
   const main = page.getByRole("navigation", { name: "Main" });
   await expect(main.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
   // The older address of the import leads to the new one.
   await page.goto(`${server.url}/notes/import?view=sources`);
   await expect(page).toHaveURL(/\/import\/notes\?view=sources$/);
   await expect(main.getByRole("link", { name: "Notes" })).toHaveAttribute("aria-current", "page");
-  await page.goto(`${server.url}/subjects`);
-  // Subjects have nothing to filter but their names.
-  await expect(filtersButton(page)).toHaveCount(0);
-  await page.getByLabel("Search subjects").fill("trust");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No subjects found.")).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.getByRole("link", { name: "The sea" })).toBeVisible();
-
   await page.goto(`${server.url}/prompts`);
   await expect(page.getByRole("heading", { level: 1, name: "Essays" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveText([

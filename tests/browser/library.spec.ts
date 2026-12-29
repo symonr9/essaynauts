@@ -519,7 +519,7 @@ test("Library screens fit 320 pixels and name every button", async ({ server, pa
     "/library/import",
     "/notes",
     "/notes/new?kind=quote",
-    "/subjects",
+    "/notes?tab=reflections",
     "/example",
   ]) {
     await page.goto(server.url + path);
