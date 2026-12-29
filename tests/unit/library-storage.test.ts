@@ -60,6 +60,7 @@ const SHIPPED: Record<string, string> = {
   "0022_dynamic_designs.sql": "c3957094279689f0",
   "0023_forming_fauna.sql": "c61b6beba34e524a",
   "0024_forming_index.sql": "0ec00b715cc95618",
+  "0025_citation_in_use.sql": "457087d808bbca4c",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */

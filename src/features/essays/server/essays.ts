@@ -35,7 +35,7 @@ import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { EMPTY_BATCH, type EmptyTrash, FAUNA_LISTED } from "@/server/trash";
 import type { Emptied, TrashCount } from "@/ui/empty-trash";
-import type { Citation } from "../shared/citations";
+import { type Citation, usedLabels } from "../shared/citations";
 import {
   countWords,
   emptyDocument,
@@ -98,6 +98,15 @@ function findUsable(app: App, id: string): Row {
 
 const place = (row: Row): EssayView => (row.trashedAt ? "trash" : row.archivedAt ? "archive" : "active");
 
+const bookColumns = {
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  medium: book.medium,
+  cover: book.coverFile,
+  coverCrop: book.coverCrop,
+};
+
 function citationsOf(app: App, essayId: string): Citation[] {
   const rows = app.db
     .select({
@@ -109,8 +118,10 @@ function citationsOf(app: App, essayId: string): Citation[] {
       source: essayCitation.source,
       start: essayCitation.start,
       end: essayCitation.end,
+      book: bookColumns,
     })
     .from(essayCitation)
+    .leftJoin(book, eq(book.id, essayCitation.bookId))
     .where(eq(essayCitation.essayId, essayId))
     .all();
   // Many citations can come from one long Quote, so each Quote is read once.
@@ -129,7 +140,8 @@ function citationsOf(app: App, essayId: string): Citation[] {
   return rows.map(({ start, end, ...citation }) => {
     const now = textOf(citation.noteId);
     const saved = now === undefined ? "gone" : now.slice(start, end) === citation.text ? "same" : "changed";
-    return { ...citation, saved };
+    const from = citation.book && { ...citation.book, coverCrop: readCrop(citation.book.coverCrop) };
+    return { ...citation, book: from, saved };
   });
 }
 
@@ -444,14 +456,20 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
 
     const now = app.timestamp();
     const changed = contentHash !== current.contentHash;
-    const labels = new Set(
-      tx
-        .select({ label: essayCitation.label })
-        .from(essayCitation)
-        .where(eq(essayCitation.essayId, id))
-        .all()
-        .map((citation) => citation.label.toLowerCase()),
-    );
+    const cited = tx
+      .select({ id: essayCitation.id, label: essayCitation.label, used: essayCitation.used })
+      .from(essayCitation)
+      .where(eq(essayCitation.essayId, id))
+      .all();
+    const labels = new Set(cited.map((citation) => citation.label.toLowerCase()));
+    if (cited.length) {
+      // Before anything below asks what the essay is about.
+      const inText = usedLabels(doc);
+      for (const { id: citationId, label, used } of cited) {
+        if (used === inText.has(label.toLowerCase())) continue;
+        tx.update(essayCitation).set({ used: !used }).where(eq(essayCitation.id, citationId)).run();
+      }
+    }
     const wordCount = countWords(doc, labels);
     const next: Row = {
       ...current,
@@ -766,17 +784,10 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       label: existing?.label ?? input.label,
       ...words,
       createdAt: app.timestamp(),
+      used: true,
     };
     tx.insert(essayCitation).values(row).onConflictDoUpdate({ target: essayCitation.id, set: row }).run();
-    return {
-      id: row.id,
-      label: row.label,
-      noteId: row.noteId,
-      bookId: row.bookId,
-      text: row.text,
-      source: row.source,
-      saved: "same" as const,
-    };
+    return citationsOf(app, id).find((citation) => citation.id === row.id)!;
   });
 }
 
@@ -796,28 +807,20 @@ function linkBooks(app: App, tx: Db, essayId: string, books: string[]) {
   }
 }
 
-/** The books an essay is about: those the writer chose and those it cites, each once. */
+/** The books an essay is about: those the writer chose and those its text cites, each once. */
 export function booksOf(app: App, essayId: string): EssayBook[] {
-  const label = {
-    id: book.id,
-    title: book.title,
-    author: book.author,
-    medium: book.medium,
-    cover: book.coverFile,
-    coverCrop: book.coverCrop,
-  };
   const chosen = app.db
-    .select(label)
+    .select(bookColumns)
     .from(essayBook)
     .innerJoin(book, eq(book.id, essayBook.bookId))
     .where(eq(essayBook.essayId, essayId))
     .orderBy(essayBook.addedAt, book.title)
     .all();
   const cited = app.db
-    .selectDistinct(label)
+    .selectDistinct(bookColumns)
     .from(essayCitation)
     .innerJoin(book, eq(book.id, essayCitation.bookId))
-    .where(eq(essayCitation.essayId, essayId))
+    .where(and(eq(essayCitation.essayId, essayId), eq(essayCitation.used, true)))
     .orderBy(book.title)
     .all();
   const isCited = new Set(cited.map((item) => item.id));

@@ -1,0 +1,1 @@
+ALTER TABLE `essay_citation` ADD `used` integer DEFAULT true NOT NULL;

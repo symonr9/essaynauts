@@ -61,7 +61,7 @@ const STAMPS = [
     FROM highlight h JOIN note n ON n.id = h.note_id LEFT JOIN book b ON b.id = n.book_id
     WHERE +h.owner_id = @owner AND h.unplaced = 0 AND n.trashed_at IS NULL
     AND h.id > @after ORDER BY h.id LIMIT @most`,
-  `SELECT 'essay' AS kind, e.id, e.revision || '|' || e.modified_at || '|' || ${TAGS("essay_tag", "essay_id", "e.id")} || '|' || ${BOOKS("book b WHERE b.id IN (SELECT book_id FROM essay_book WHERE essay_id = e.id UNION SELECT book_id FROM essay_citation WHERE essay_id = e.id)")} AS stamp
+  `SELECT 'essay' AS kind, e.id, e.revision || '|' || e.modified_at || '|' || ${TAGS("essay_tag", "essay_id", "e.id")} || '|' || ${BOOKS("book b WHERE b.id IN (SELECT book_id FROM essay_book WHERE essay_id = e.id UNION SELECT book_id FROM essay_citation WHERE essay_id = e.id AND used)")} AS stamp
     FROM essay e WHERE +e.owner_id = @owner AND e.trashed_at IS NULL
     AND e.id > @after ORDER BY e.id LIMIT @most`,
   `SELECT 'reflection' AS kind, r.id, r.revision || '|' || ${BOOKS("reflection_evidence v JOIN note n ON n.id = v.note_id JOIN book b ON b.id = n.book_id WHERE v.reflection_id = r.id")} AS stamp FROM reflection r WHERE +r.owner_id = @owner
@@ -182,7 +182,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       isPrivate: false,
       books: all(
         `SELECT b.id, b.title, b.author FROM book b WHERE b.hidden_at IS NULL AND b.id IN
-          (SELECT book_id FROM essay_book WHERE essay_id = @id UNION SELECT book_id FROM essay_citation WHERE essay_id = @id)`,
+          (SELECT book_id FROM essay_book WHERE essay_id = @id UNION SELECT book_id FROM essay_citation WHERE essay_id = @id AND used)`,
       ) as unknown as LiveRecord["books"],
       tags: tags("essay_tag", "essay_id"),
       passages: words ? passages(words) : passages(row.title),

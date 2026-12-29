@@ -361,6 +361,8 @@ export const essayCitation = sqliteTable(
     text: text("text").notNull(),
     source: text("source").notNull(),
     createdAt: text("created_at").notNull(),
+    /** Whether the saved text still refers to it. One the writer took out is kept, because undo can bring it back. */
+    used: integer("used", { mode: "boolean" }).notNull().default(true),
   },
   (table) => [uniqueIndex("essay_citation_label").on(table.essayId, table.label)],
 );

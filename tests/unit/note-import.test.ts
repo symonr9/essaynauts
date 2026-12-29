@@ -5,7 +5,7 @@ import {
   type Proposal,
   savedText,
 } from "@/features/note-import/shared/import";
-import { auditEvent } from "@/server/db/schema";
+import { auditEvent, savedPrompt } from "@/server/db/schema";
 import { keyOf, NOTES } from "./support/marked-notes";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
@@ -467,6 +467,35 @@ describe("NF-04 the same notes again, and undo", () => {
     const link = linked.notes[0]!.id;
     await ok("POST", `/linked/note/${link}`, { kind: "essay", id: essay.id });
     expect(await ok("POST", "/note-import/undo", { ids: [link] })).toEqual({ moved: 0 });
+    const proof = await sort("> Glass keeps the wind out.");
+    await add(proof);
+    const evidence = proof.notes[0]!.id;
+    await ok("POST", "/reflections", {
+      claim: "Shelter matters.",
+      text: "It does.",
+      evidence: [{ noteId: evidence, start: 0, end: 5, words: "Glass" }],
+    });
+    expect(await ok("POST", "/note-import/undo", { ids: [evidence] })).toEqual({ moved: 0 });
+    const rest = await sort("> Rain fills the well.\n\n> Moss has no hurry.");
+    await add(rest);
+    const [about, asked] = rest.notes.map((next) => next.id) as [string, string];
+    await ok("POST", "/reflections", {
+      claim: "Water returns.",
+      text: "It does.",
+      from: { kind: "note", id: about },
+    });
+    app.db
+      .insert(savedPrompt)
+      .values({
+        id: "prompt-one",
+        ownerId: app.ownerId,
+        promptKey: "why",
+        text: "Why?",
+        noteId: asked,
+        createdAt: "2026-01-01",
+      })
+      .run();
+    expect(await ok("POST", "/note-import/undo", { ids: [about, asked] })).toEqual({ moved: 0 });
     // What is in Trash can come in again.
     expect((await sort("One.")).notes[0]!.out).toBe("");
   });

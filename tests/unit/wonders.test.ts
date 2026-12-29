@@ -31,14 +31,14 @@ const reflect = (noteIds: string[], more: object = {}) =>
   });
 
 let operation = 0;
-async function act(id: string, action: string) {
+async function act(id: string, action?: string, more = "") {
   const { revision } = await ok("GET", `/essays/${id}`);
   return ok("PUT", `/essays/${id}`, {
     operationId: `wonder-operation-${++operation}`,
     baseRevision: revision,
     tab: "wonder-tab-one",
     title: "Gates",
-    document: { v: 1, mode: "source", content: "gate ".repeat(500).trim() },
+    document: { v: 1, mode: "source", content: `${"gate ".repeat(500).trim()}${more}` },
     action,
   });
 }
@@ -96,6 +96,31 @@ describe("DISC-02 a celestial event comes from an essay about two books", () => 
     // The other order is the same pair.
     await complete([...books].reverse());
     expect(await wonders()).toEqual([event]);
+  });
+
+  it("counts a cited book only while the text still quotes it", async () => {
+    const [mine, quoted] = [await addBook("Orchard"), await addBook("Harbor")];
+    const noteId = await addNote("quote", quoted);
+    const { id } = await ok("POST", "/essays", { books: [mine] });
+    await ok("POST", `/essays/${id}/citations`, { noteId, label: "gate" });
+    const QUOTED = `\n\n> ${WORDS}[^gate]\n\n[^gate]: Harbor.`;
+    const titles = async () => {
+      const { books, citations } = await ok("GET", `/essays/${id}`);
+      expect(citations).toHaveLength(1);
+      return books.map(({ title }: { title: string }) => title);
+    };
+    const quotedBy = async () => (await ok("GET", `/notes/${noteId}`)).essays.length;
+    await act(id, undefined, QUOTED);
+    expect([await titles(), await quotedBy()]).toEqual([["Orchard", "Harbor"], 1]);
+    // The quotation is taken out, and then the essay is completed.
+    await act(id, "complete");
+    expect([await titles(), await quotedBy()]).toEqual([["Orchard"], 0]);
+    expect(await wonders()).toEqual([]);
+    // Undo brings it back.
+    await act(id, "draft", QUOTED);
+    expect([await titles(), await quotedBy()]).toEqual([["Orchard", "Harbor"], 1]);
+    await act(id, "complete", QUOTED);
+    expect(await wonders()).toHaveLength(1);
   });
 
   it("gives one event for many books, and the next pair to the next essay", async () => {

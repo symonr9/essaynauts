@@ -203,6 +203,7 @@ describe("ED-08 citations", () => {
     text: "I left the gate open.",
     source: "A. Vale, The Orchard Gate, p. 17.",
     saved: "same",
+    book: null,
   };
   const states = (source: string) =>
     checkCitations(fromSource(source).doc, [citation]).map((item) => item.state);

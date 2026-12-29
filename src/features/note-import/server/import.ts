@@ -18,6 +18,9 @@ import {
   highlight,
   importSource,
   note,
+  reflection,
+  reflectionEvidence,
+  savedPrompt,
   tag,
 } from "@/server/db/schema";
 import { checked } from "@/server/db/query";
@@ -543,7 +546,7 @@ export const reviewMoved = () =>
     "This review is open in another tab, so your changes here weren’t saved. Close the other tab, then open the review again.",
   );
 
-/** Move Notes that were just added to Trash. One that was changed, highlighted, linked or used in an essay since stays. */
+/** Move Notes that were just added to Trash. One that was changed, highlighted, linked or used in writing since stays. */
 export async function undoNotes(app: App, { ids }: z.output<typeof undoInput>): Promise<{ moved: number }> {
   const moved = await app.write((tx) => {
     const { changes } = tx
@@ -567,6 +570,12 @@ export async function undoNotes(app: App, { ids }: z.output<typeof undoInput>): 
               .select({ one: connection.id })
               .from(connection)
               .where(or(eq(connection.noteId, note.id), eq(connection.otherNoteId, note.id))),
+            tx.select({ one: reflection.id }).from(reflection).where(eq(reflection.noteId, note.id)),
+            tx
+              .select({ one: reflectionEvidence.id })
+              .from(reflectionEvidence)
+              .where(eq(reflectionEvidence.noteId, note.id)),
+            tx.select({ one: savedPrompt.id }).from(savedPrompt).where(eq(savedPrompt.noteId, note.id)),
           ].map((use) => notExists(use)),
         ),
       )

@@ -119,7 +119,7 @@ export function previewMerge(app: App, id: string, fromId: string): MergePreview
     or(
       exists(sql`${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${bookId}`),
       exists(
-        sql`${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${bookId}`,
+        sql`${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${bookId} and ${essayCitation.used}`,
       ),
     );
   const mine = editionsOf(db, id);

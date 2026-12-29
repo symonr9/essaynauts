@@ -256,6 +256,28 @@ test("BW-37: a design reads only what shows it again", async ({ server, page, mo
   expect(reads.filter((path) => /answers|backup|search|tags/.test(path))).toEqual([]);
 });
 
+test("BW-37: restoring an essay lets its creature form again", async ({ server, page, model }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page, { paused: true });
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByText("New designs are paused.", { exact: false })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Essay options" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await dialog.getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByText("Chess with My Father was moved to Trash.")).toBeVisible();
+  await useModel(server, page, { paused: false });
+  await page.reload();
+  await page.getByRole("tab", { name: "Trash" }).click();
+  await page.getByRole("button", { name: "Actions for Chess with My Father" }).click();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  expect(model.asked).toHaveLength(0);
+  await dialog.getByRole("button", { name: "Restore" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  model.release();
+});
+
 test("BW-37: a preset skips the wait, and one chosen first sends nothing", async ({
   server,
   page,

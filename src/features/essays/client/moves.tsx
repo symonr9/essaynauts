@@ -1,5 +1,6 @@
 "use client";
 
+import { refreshDesigns } from "@/features/worlds/client/design-line";
 import { api } from "@/ui/api";
 import { Confirm } from "@/ui/controls";
 import type { IconName } from "@/ui/icon";
@@ -62,7 +63,11 @@ export const moveItem = (name: MoveName, onSelect: () => void): MenuItem => ({
   ...(name === "trash" && { danger: true, divided: true }),
 });
 
-export const moveEssay = (id: string, name: MoveName) => api("POST", `/essays/${id}/move/${name}`);
+export async function moveEssay(id: string, name: MoveName): Promise<void> {
+  await api("POST", `/essays/${id}/move/${name}`);
+  // A creature whose essay left Trash can form again. The move is done, whatever comes of that.
+  if (name === "restore") refreshDesigns().catch(() => {});
+}
 
 interface MoveQuestionProps {
   essay: { title: string } | null;

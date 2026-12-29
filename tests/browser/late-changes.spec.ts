@@ -73,6 +73,88 @@ test("SIDE-06: a change that fails late is still reported", async ({ server, pag
   await expect(page.locator(".essay-main").getByText("The books were not saved.")).toBeVisible();
 });
 
+test("LIB-32: an essay in another tab can choose its works again after a merge", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  const book = (title: string) =>
+    call<{ id: string; revision: number }>(page, "POST", "/books", { title, author: "A. Vale" });
+  const [copy, kept] = [await book("The Slow Harbor"), await book("Slow Harbor")];
+  // This one is only cited.
+  const [other, tide] = [await book("The Tide"), await book("Tide")];
+  await book("Salt Roads");
+  const essay = await call<{ id: string }>(page, "POST", "/essays", { books: [copy.id] });
+  const quote = await call<{ id: string }>(page, "POST", "/notes", {
+    kind: "quote",
+    text: "Tides keep no diary.",
+    bookId: other.id,
+  });
+  await call(page, "POST", `/essays/${essay.id}/citations`, { noteId: quote.id, label: "tides" });
+  const { revision } = await call<{ revision: number }>(page, "GET", `/essays/${essay.id}`);
+  await call(page, "PUT", `/essays/${essay.id}`, {
+    operationId: "merge-operation-1",
+    baseRevision: revision,
+    tab: "merge-tab-one",
+    title: "Tides",
+    document: { v: 1, mode: "source", content: "> Tides keep no diary.[^tides]\n\n[^tides]: The Tide." },
+  });
+  await page.goto(`${server.url}/essays/${essay.id}`);
+  const side = sidebar(page);
+  await side.getByRole("tab", { name: "Properties" }).click();
+  await expect(side.getByRole("link", { name: /^The Slow Harbor/ })).toBeVisible();
+  await expect(side.getByRole("link", { name: /^The Tide/ })).toBeVisible();
+  await call(page, "POST", `/books/${kept.id}/merge`, { from: copy.id, baseRevision: 1, fromRevision: 1 });
+  await call(page, "POST", `/books/${tide.id}/merge`, { from: other.id, baseRevision: 1, fromRevision: 1 });
+  const add = async () => {
+    await side.getByRole("button", { name: "Change works" }).click();
+    const picker = page.getByRole("dialog", { name: "What is this essay about?" });
+    await picker.getByRole("checkbox", { name: "Salt Roads, A. Vale" }).check();
+    await picker.getByRole("button", { name: "Done" }).click();
+  };
+  await add();
+  await expect(side.getByRole("alert")).toContainText("Choose them again.");
+  await expect(side.getByRole("link", { name: /^Slow Harbor/ })).toBeVisible();
+  await expect(side.getByRole("link", { name: /^Tide/ })).toBeVisible();
+  await add();
+  await expect(side.getByRole("link", { name: /^Salt Roads/ })).toBeVisible();
+  await expect(side.getByRole("alert")).toHaveCount(0);
+});
+
+test("LIB-32: closing a window shows a merge of a work that is both chosen and cited", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  const book = (title: string) => call<{ id: string }>(page, "POST", "/books", { title, author: "A. Vale" });
+  const [copy, kept] = [await book("The Slow Harbor"), await book("Slow Harbor")];
+  const quote = await call<{ id: string }>(page, "POST", "/notes", {
+    kind: "quote",
+    text: "Tides keep no diary.",
+    bookId: copy.id,
+  });
+  const essay = await call<{ id: string }>(page, "POST", "/essays", { books: [copy.id], noteId: quote.id });
+  await call(page, "POST", `/essays/${essay.id}/citations`, { noteId: quote.id, label: "tides" });
+  await call(page, "PUT", `/essays/${essay.id}`, {
+    operationId: "merge-operation-2",
+    baseRevision: 1,
+    tab: "merge-tab-one",
+    title: "Tides",
+    document: { v: 1, mode: "source", content: "> Tides keep no diary.[^tides]\n\n[^tides]: The Tide." },
+  });
+  await page.goto(`${server.url}/essays/${essay.id}`);
+  const side = sidebar(page);
+  await side.getByRole("tab", { name: "Properties" }).click();
+  const works = side.locator(".essay-books .badge");
+  await expect(works).toHaveText([/^The Slow Harbor.*cited$/]);
+  await call(page, "POST", `/books/${kept.id}/merge`, { from: copy.id, baseRevision: 1, fromRevision: 1 });
+  // Something is saved in a window over the essay, and then it closes.
+  await side.getByRole("link", { name: /^Tides keep/ }).click();
+  const shown = page.getByRole("dialog");
+  await shown.getByRole("button", { name: "Move to Trash" }).click();
+  await shown.getByRole("button", { name: "Restore" }).click();
+  await expect(shown.getByRole("button", { name: "Move to Trash" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(works).toHaveText([/^Slow Harbor.*cited$/]);
+});
+
 test("CHAL-01: words selected a moment before the press still become the claim", async ({ server, page }) => {
   await openReady(server, page, "/essays/new");
   await page.waitForURL(/essays\/(?!new)/);

@@ -6,7 +6,7 @@ import { bookLabel, BookPicker, type PickedBook } from "@/features/library/clien
 import { Globe, Portrait, Unshaped, WorldLink } from "@/features/worlds/client/art";
 import { BookCover } from "@/features/library/client/cover";
 import { type EssayWorlds, shownName } from "@/features/worlds/shared/worlds";
-import { api, messageOf } from "@/ui/api";
+import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
 import { useProblem } from "@/ui/use-problem";
 import type { Essay, EssayBook } from "../shared/essays";
@@ -57,7 +57,15 @@ export function EssayBooks(props: EssayBooksProps) {
       });
       onChange(saved.books);
     } catch (reason) {
-      setError(messageOf(reason));
+      if (!(reason instanceof ApiError && reason.code === "not_found")) return setError(messageOf(reason));
+      await api<Essay>("GET", `/essays/${essayId}`).then(
+        (now) => {
+          // One of them was merged into another in the meantime.
+          onChange(now.books);
+          setError("Your library changed, so these works weren’t saved. Choose them again.");
+        },
+        () => setError(messageOf(reason)),
+      );
     }
   };
   return (

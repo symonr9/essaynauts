@@ -200,7 +200,7 @@ export function getBook(app: App, id: string): Book {
         isNull(essay.trashedAt),
         or(
           sql`exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essay.id} and ${essayBook.bookId} = ${id})`,
-          sql`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.bookId} = ${id})`,
+          sql`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.bookId} = ${id} and ${essayCitation.used})`,
         ),
       ),
     )

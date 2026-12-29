@@ -235,7 +235,7 @@ export function readNote(app: App, id: string): Omit<Note, "hasLinks" | "hasRefl
 
 export function getNote(app: App, id: string): Note {
   const db = app.db;
-  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id})`;
+  const cites = sql<number>`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.noteId} = ${id} and ${essayCitation.used})`;
   const has = (rows: SQL) => Boolean(db.get<{ found: number }>(sql`select exists (${rows}) as found`)?.found);
   const began = sql`exists (select 1 from ${essayNote} where ${essayNote.essayId} = ${essay.id} and ${essayNote.noteId} = ${id})`;
   return {
@@ -355,7 +355,7 @@ function inScope(
   if (!essayId) return undefined;
   if (from === "links") return joins(connection.essayId, essayId);
   return sql`exists (select 1 from ${essay} where ${essay.id} = ${essayId} and ${essay.ownerId} = ${app.ownerId}) and (exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${note.bookId})
-    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${note.bookId}))`;
+    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${note.bookId} and ${essayCitation.used}))`;
 }
 
 const isOpenQuote = (app: App) =>

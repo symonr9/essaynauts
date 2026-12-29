@@ -552,7 +552,7 @@ export function artOf(app: App, essayIds: string[]): Map<string, EssayArt> {
     .selectDistinct({ essayId: essayCitation.essayId, ...columns })
     .from(essayCitation)
     .innerJoin(book, eq(book.id, essayCitation.bookId))
-    .where(and(inArray(essayCitation.essayId, essayIds), visible))
+    .where(and(inArray(essayCitation.essayId, essayIds), eq(essayCitation.used, true), visible))
     .orderBy(asc(book.title), asc(book.id))
     .all();
   const linked = new Map<string, Map<string, (typeof chosen)[number]>>(essayIds.map((id) => [id, new Map()]));
@@ -625,7 +625,7 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
         .get()
     : undefined;
   const linked = sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${book.id})
-    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id}))`;
+    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id} and ${essayCitation.used}))`;
   const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
   const hasModel = isDynamic(presentAnswers(readAnswers(app)));
   return {

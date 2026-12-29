@@ -1,4 +1,5 @@
 import { type DocNode, plainText, walk } from "./document";
+import type { EssayBook } from "./essays";
 
 /** The private record behind a linked quotation. Only its label ever appears in the essay text. */
 export interface Citation {
@@ -6,6 +7,8 @@ export interface Citation {
   label: string;
   noteId: string;
   bookId: string | null;
+  /** The work it comes from, so the editor can name it again when undo brings a quotation back. */
+  book: Omit<EssayBook, "chosen" | "cited"> | null;
   /** The exact words that were verified when the link was made. */
   text: string;
   source: string;
@@ -49,6 +52,15 @@ export function checkCitations(doc: DocNode, citations: Citation[]): CitationSta
     result.push({ state: matches ? "verified" : "changed", label, citation });
   });
   return result;
+}
+
+/** The names the text refers to, in lower case. */
+export function usedLabels(doc: DocNode): Set<string> {
+  const labels = new Set<string>();
+  walk(doc, (node) => {
+    if (node.type === "footnoteReference") labels.add(String(node.attrs?.label).toLowerCase());
+  });
+  return labels;
 }
 
 export interface LooseReference {

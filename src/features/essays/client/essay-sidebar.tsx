@@ -46,6 +46,8 @@ interface SidebarProps {
   findLoose: (quotes: QuoteItem[]) => LooseReference[];
   /** Goes up when the links of this essay change. */
   linked: number;
+  /** Changes when the saved essay is about other works. */
+  savedWorks: number;
   onLinked: () => void;
   onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
@@ -162,7 +164,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   if (scope && scope !== "quotes") {
     for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
     // The server ignores this. A new address makes the list load again when what the scope rests on changes.
-    filters.set("seen", `${props.linked}-${props.essay.books.length}`);
+    filters.set("seen", `${props.linked}-${props.savedWorks}`);
   }
   /** Says what the list shows, with the way back to the paragraph. */
   const placeLine = (count?: ReactNode) => (
