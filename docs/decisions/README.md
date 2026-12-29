@@ -86,6 +86,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0080. Keyword Fauna](0080-keyword-fauna.md) | Accepted as a direction, details proposed | How does a creature match its essay, and which words are kept? |
 | [0081. Dynamic designs](0081-dynamic-designs.md) | Accepted as a direction, details proposed | When does a model design Fauna, what does it get and what limits it? |
 | [0082. No subjects](0082-no-subjects.md) | Accepted | Why do tags and links do the work of subjects? |
+| [0083. Imports that go on](0083-imports-that-go-on.md) | Accepted, details proposed | What happens to pasted notes when I leave the page? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

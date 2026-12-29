@@ -106,7 +106,7 @@ Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays
 
 ### Can I import a whole notebook at once?
 
-Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Review in progress**. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
+Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one. Sorting goes on when you leave the page, and the text in the box is saved too ([Decision 0083](../decisions/0083-imports-that-go-on.md)). Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Review in progress**. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
 
 ### Can I hide covers on Quotes and Notes?
 

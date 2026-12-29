@@ -14,6 +14,7 @@ import {
   essayBook,
   essayCitation,
   importBatch,
+  importDraft,
   importLink,
   importRow,
   importSource,
@@ -311,6 +312,14 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
   tx.update(creature)
     .set({ context: sql`replace(${creature.context}, ${fromId}, ${intoId})` })
     .where(and(eq(creature.ownerId, app.ownerId), sql`instr(${creature.context}, ${fromId}) > 0`))
+    .run();
+  tx.update(importSource)
+    .set({ bookId: intoId })
+    .where(and(eq(importSource.ownerId, app.ownerId), eq(importSource.bookId, fromId)))
+    .run();
+  tx.update(importDraft)
+    .set({ book: sql`replace(${importDraft.book}, ${fromId}, ${intoId})` })
+    .where(eq(importDraft.ownerId, app.ownerId))
     .run();
   // A tab that has a review open still knows the old ID, so it has to open the review again.
   tx.update(importSource)

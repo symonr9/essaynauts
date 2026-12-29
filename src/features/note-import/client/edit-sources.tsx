@@ -109,6 +109,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
       await onSave(coming);
     } catch (reason) {
       setError(messageOf(reason));
+    } finally {
       setBusy(false);
     }
   };

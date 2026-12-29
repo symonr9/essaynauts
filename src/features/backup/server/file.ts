@@ -345,6 +345,10 @@ export async function buildFromBackup(
       const { data } = lookupContact.safeParse(contact);
       library.sqlite.prepare("UPDATE reader_settings SET lookup_contact = ?").run(data ?? null);
     }
+    // Nothing in a restored library goes to a model by itself. Sorting begins again when the reader asks.
+    library.sqlite.exec(
+      "UPDATE import_source SET state = 'failed' WHERE state = 'waiting' AND is_alone; UPDATE import_source SET sorting = NULL",
+    );
     const counts = countLibrary(library.sqlite);
     library.close();
     await syncFile(database);

@@ -34,7 +34,7 @@ export interface PastedSource extends SourceName {
 }
 
 const name = z.string().trim().max(300);
-const sourceName = {
+export const sourceName = {
   title: name,
   person: name,
   show: name,
@@ -42,6 +42,8 @@ const sourceName = {
   kind: z.enum(KINDS).nullable(),
 };
 export const sourcesInput = z.strictObject({
+  /** The saved box that they are from, which is emptied with this. */
+  draft: z.int().nonnegative().optional(),
   sources: z
     .array(
       z
@@ -64,11 +66,7 @@ export const headsInput = z.strictObject({
     .min(1)
     .max(MOST_SOURCES),
 });
-export const sortSourcesInput = z.strictObject({
-  isPlain: z.boolean().default(false),
-  /** What the round before left. Without it, a run begins with everything that is not sorted. */
-  only: z.array(z.uuid()).max(MOST_SOURCES).nullable().default(null),
-});
+export const runInput = z.strictObject({ isPlain: z.boolean().default(false) });
 
 /** One of them as the list shows it. Its text and Notes stay on the server until it is opened. */
 export interface SavedSource extends SourceName {
@@ -88,18 +86,30 @@ export interface SavedReview {
   title: string;
   notes: number;
   added: number;
+  /** Paused is one that the last close of the app cut short. */
+  state: "sorting" | "paused" | "failed" | "sorted";
+  /** Why it could not be sorted. */
+  error: string | null;
+}
+/** How a review is stored. */
+export type StoredReview = Omit<SavedReview, "state" | "error"> & {
+  state: SavedSource["state"];
+  isWanted: boolean;
+};
+/** The run through a long import. It goes on when the page is left. */
+export interface ImportRun {
+  isRunning: boolean;
+  /** The reader's account has reached a limit, and the run waits a minute. */
+  isLimited: boolean;
+  /** The last close of the app cut it short. */
+  isPaused: boolean;
+  error: string | null;
 }
 export interface SavedSources {
   sources: SavedSource[];
   /** The newest first. */
   reviews: SavedReview[];
-}
-/** A browser gives up on a request that stays silent for minutes, so a long run comes in rounds. */
-export interface SortedRound extends SavedSources {
-  /** What the next round has to sort. */
-  left: string[];
-  /** What the provider said when the reader's account reached a limit. */
-  limit: string | null;
+  run: ImportRun;
 }
 
 /** The names that a model reads from the first lines. Each has to stand there. */

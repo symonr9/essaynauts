@@ -246,7 +246,7 @@ interface Next {
 function ask(app: App, consent: Consent, { row, base }: Next): Promise<boolean> {
   /** How each request ended. It never holds what was sent or what came back. */
   const note = (tx: Db, outcome: string) => app.audit(tx, "answers.design", null, outcome);
-  const purpose = { purpose: "design", hits: [], isBackground: true };
+  const purpose = { purpose: "design", hits: [], lane: "design" as const };
   return withModel(app, consent, purpose, { signal: stopOf(app) }, async (send) => {
     // Only names that a model made for an essay that is still here. A preset's name can come from an essay's words.
     const taken = app.db

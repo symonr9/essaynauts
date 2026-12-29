@@ -13,7 +13,10 @@ import {
   type SavedSources,
   sourceNames,
 } from "@/features/note-import/shared/sources";
+import { canAnswer } from "@/features/answers/shared/answers";
+import { sortSources } from "@/features/note-import/server/sources";
 import { auditEvent, importSource, note, owner } from "@/server/db/schema";
+import { AppError } from "@/server/errors";
 import { keyOf, NOTES } from "./support/marked-notes";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
@@ -187,8 +190,22 @@ const SOURCES = [
 ];
 const save = (sources: object[] = SOURCES) => ok("POST", "/note-import/sources", { sources });
 const list = async () => ((await ok("GET", "/note-import/sources")) as SavedSources).sources;
-const sort = (isPlain = false, only: string[] | null = null) =>
-  browse("POST", "/note-import/sources/sort", { isPlain, only });
+/** One round, as a run does them. */
+const sort = async (isPlain = false, only: string[] | null = null) => {
+  const left = (await list()).filter(({ state }) => state === "waiting" || state === "failed");
+  const hasModel = canAnswer(await ok("GET", "/answers"));
+  try {
+    const body = await sortSources(
+      app,
+      { isPlain: isPlain || (!hasModel && !only), only: only ?? left.map(({ id }) => id) },
+      { signal: new AbortController().signal },
+    );
+    return { status: 200, body: { ...body, error: null } };
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    return { status: error.status, body: { left: [], limit: null, error: { code: error.code } } };
+  }
+};
 const TAB = { editor: randomUUID() };
 const open = async (id: string): Promise<Proposal> =>
   ((await ok("POST", `/note-import/sources/${id}/open`, TAB)) as OpenedReview).proposal;
@@ -452,7 +469,7 @@ describe("SRC-03 sorting them a few at a time", () => {
   it("does not split the rest when the model is turned off between two rounds", async () => {
     await save();
     const [one] = await list();
-    expect((await sort(false, [one!.id])).body.error.code).toBe("answers_off");
+    expect((await sort(false, [one!.id])).body.error?.code).toBe("answers_off");
     expect((await list())[0]!.state).toBe("waiting");
   });
 
@@ -492,7 +509,8 @@ describe("SRC-03 sorting them a few at a time", () => {
       app.db.delete(importSource).run();
       return keep(sent);
     };
-    expect(await sort()).toMatchObject({ status: 200, body: { sources: [] } });
+    expect(await sort()).toMatchObject({ status: 200, body: { left: [] } });
+    expect(await list()).toEqual([]);
     expect(asked).toHaveLength(1);
   });
 

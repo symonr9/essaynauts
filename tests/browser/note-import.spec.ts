@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { keyOf, NOTES } from "../unit/support/marked-notes";
 import { test as base, expect, openReady, serve } from "./support/app";
 
@@ -15,6 +15,10 @@ class Model {
   answer: ((sent: Sent) => unknown) | null = null;
   held = false;
   private waiting: (() => void)[] = [];
+  /** A request waits for its answer. */
+  get isWaiting() {
+    return this.waiting.length > 0;
+  }
   /** Answer what was held back. */
   release() {
     this.held = false;
@@ -648,40 +652,147 @@ test("NF-11 finishing one new work says nothing about another", async ({ server,
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 notes added");
 });
 
-test("SRC-06 a run waits when the account reached a limit, goes on, and then asks the reader", async ({
-  server,
-  page,
-}) => {
+test("SRC-06 a run that waits at a limit says so, and then asks the reader", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
-  await page.clock.install();
   await box(page).fill(MANY);
   await sort(page);
-  let rounds = 0;
-  let saved: { id: string }[] = [];
-  await page.route("**/api/note-import/sources", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    const answer = await route.fetch();
-    saved = ((await answer.json()) as { sources: { id: string }[] }).sources;
-    await route.fulfill({ response: answer });
-  });
-  await page.route("**/api/note-import/sources/sort", async (route) => {
-    rounds++;
-    await route.fulfill({
-      json: {
-        sources: saved,
-        reviews: [],
-        left: saved.map(({ id }) => id),
-        limit: "You’ve reached a limit with your AI provider.",
-      },
+  const now = { isRunning: true, isLimited: true, isPaused: false, error: null as string | null };
+  // The server does the waiting. Here only the page is checked.
+  const show = async (route: Route) => {
+    const answer = await route.fetch({
+      method: "GET",
+      url: `${server.url}/api/note-import/sources`,
+      postData: "",
     });
-  });
+    await route.fulfill({ json: { ...((await answer.json()) as object), run: now } });
+  };
+  await page.route("**/api/note-import/run", show);
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
   await expect(page.getByText("Sorting will continue in about a minute.")).toBeVisible();
-  expect(rounds).toBe(1);
-  await page.clock.fastForward(61_000);
-  await expect(problem(page)).toContainText("You’ve reached a limit with your AI provider.");
-  expect(rounds).toBe(2);
+  Object.assign(now, { isRunning: false, isLimited: false, error: "You’ve reached a limit." });
+  await page.route("**/api/note-import/sources", show);
+  await expect(problem(page)).toContainText("You’ve reached a limit.");
   await expect(page.getByRole("button", { name: "Sort 3", exact: true })).toBeVisible();
+});
+
+test("NF-15 sorting goes on when the page is left or closed", async ({ server, model, page, context }) => {
+  await openReady(server, page);
+  await chooseModel(page, server.url);
+  model.answer = answerMany;
+  model.held = true;
+  await box(page).fill("The tide is slow.\n\nBread before talk.");
+  await sort(page);
+  await expect(page.getByText("is reading 2 lines")).toBeVisible();
+  await expect.poll(() => model.isWaiting).toBe(true);
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(heading(page)).toHaveText("Library");
+  await page.goBack();
+  await expect(progress(page)).toContainText(["The tide is slow. · Sorting…"]);
+  // The box is free for the next paste.
+  await expect(box(page)).toHaveValue("");
+  await page.getByRole("button", { name: "Continue The tide is slow." }).click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.close();
+  model.release();
+  const next = await context.newPage();
+  await next.goto(`${server.url}/import/notes`);
+  await expect(progress(next)).toContainText(["The tide is slow. · 2 notes"]);
+
+  // One that fails while nobody looks waits with the reason.
+  model.held = true;
+  model.answer = () => "no";
+  await box(next).fill("Oil runs out first.");
+  await sort(next);
+  await expect.poll(() => model.isWaiting).toBe(true);
+  await next.reload();
+  await next.getByRole("button", { name: "Continue Oil runs out first." }).click();
+  model.release();
+  await expect(problem(next)).toContainText("AI couldn’t sort these notes.");
+  await next.getByRole("button", { name: "Back to the text" }).click();
+  await expect(box(next)).toHaveValue("Oil runs out first.");
+  await expect(progress(next)).toHaveCount(1);
+  // Stopping in the box leaves the text there and nothing else.
+  model.held = true;
+  await sort(next);
+  await next.getByRole("button", { name: "Stop" }).click();
+  await expect(next.getByRole("button", { name: "Sort my notes" })).toBeVisible();
+  await expect(problem(next)).toHaveCount(0);
+  await expect(box(next)).toHaveValue("Oil runs out first.");
+  await next.reload();
+  await expect(box(next)).toHaveValue("Oil runs out first.");
+  await expect(progress(next)).toHaveCount(1);
+});
+
+test("NF-15 a long import goes on when the page is left", async ({ server, model, page }) => {
+  await openReady(server, page);
+  await chooseModel(page, server.url);
+  model.answer = answerMany;
+  await box(page).fill(MANY);
+  await sort(page);
+  await expect(sources(page)).toHaveCount(3);
+  model.held = true;
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.goto("about:blank");
+  model.release();
+  await page.goto(`${server.url}/import/notes`);
+  await expect(progress(page)).toContainText(["3 sources · 3 to review"]);
+});
+
+test("NF-16 the box and its sources are saved, and two tabs do not write over each other", async ({
+  server,
+  page,
+  context,
+}) => {
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(MANY);
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+  await page.reload();
+  await expect(box(page)).toHaveValue(MANY);
+  await sort(page);
+  await page.getByRole("button", { name: "Actions for Where oil comes from" }).click();
+  await page.getByRole("menuitem", { name: "Leave out" }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(heading(page)).toHaveText("Library");
+  await page.goto(`${server.url}/import/notes`);
+  await expect(heading(page)).toHaveText("Check your sources");
+  await expect(page.getByRole("button", { name: "Sort 2 sources" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to the text" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Go back" }).click();
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(`${server.url}/import/notes`);
+  await box(other).fill("From the other tab.");
+  await expect(other.getByText("Your draft is saved.")).toBeVisible();
+  await box(page).fill("From this tab.");
+  await expect(problem(page)).toContainText("You changed this import in another tab.");
+  await page.getByRole("button", { name: "Use the other one" }).click();
+  await expect(box(page)).toHaveValue("From the other tab.");
+  await box(other).fill("Newer.");
+  await expect(other.getByText("Your draft is saved.")).toBeVisible();
+  await box(page).fill("Mine.");
+  await page.getByRole("button", { name: "Keep this one" }).click();
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+  await page.reload();
+  await expect(box(page)).toHaveValue("Mine.");
+
+  // Leaving and coming back makes older words no newer.
+  await page.route("**/api/note-import/draft", (route) =>
+    route.request().method() === "PUT" ? route.abort() : route.fallback(),
+  );
+  await box(page).fill("Not saved.");
+  await expect(problem(page)).toContainText("This text isn’t saved yet.");
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(heading(page)).toHaveText("Library");
+  await other.reload();
+  await box(other).fill("Newest.");
+  await expect(other.getByText("Your draft is saved.")).toBeVisible();
+  await page.unroute("**/api/note-import/draft");
+  await page.goBack();
+  await expect(problem(page)).toContainText("You changed this import in another tab.");
+  await other.reload();
+  await expect(box(other)).toHaveValue("Newest.");
 });
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -765,6 +876,7 @@ test("NF-12 the text comes back when a review is dropped for it, and a review ca
   await sort(page);
   await page.getByRole("button", { name: "Back to the text" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Go back" }).click();
+  await expect(heading(page)).toHaveText("Import notes");
   await expect(box(page)).toHaveValue(PASTED);
   await expect(progress(page)).toHaveCount(0);
   await sort(page);

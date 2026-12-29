@@ -1,6 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { and, eq, ne } from "drizzle-orm";
 import type { z } from "zod";
+import { stopped } from "@/features/answers/server/providers";
+import { readAnswers } from "@/features/answers/server/settings";
 import { importSource } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -12,20 +15,12 @@ import {
   type sortInput,
 } from "../shared/import";
 import { MOST_REVIEWS } from "../shared/sources";
-import {
-  type Book,
-  booksOf,
-  isSaved,
-  knownNotes,
-  matched,
-  propose,
-  reviewMoved,
-  savedTexts,
-  titleOf,
-} from "./import";
-import { gone, listSources, own } from "./sources";
+import { type Book, booksOf, isSaved, knownNotes, matched, reviewMoved, savedTexts, titleOf } from "./import";
+import { giveBack, takeText } from "./drafts";
+import { isStoppedEarly, listSources, readerOf, sortAlone } from "./runs";
+import { gone, own } from "./sources";
 
-/** Sort a paste and keep its review, so that nothing a model was paid for is lost with the tab. */
+/** Save a paste and sort it. The answer comes when it is sorted, and the work goes on when nobody waits for it. */
 export async function startReview(
   app: App,
   input: z.output<typeof sortInput>,
@@ -38,32 +33,50 @@ export async function startReview(
       `You have ${MOST_REVIEWS} imports in progress. Finish or delete one first.`,
     );
   }
-  const proposal = await propose(app, input, request);
-  const id = randomUUID();
-  // The reader pressed Stop or left, so nobody waits for this.
-  if (request.signal.aborted) return { ...proposal, id };
+  const id = input.id ?? randomUUID();
+  const settings = readAnswers(app);
+  const sorting = input.isPlain || settings.provider === "off" ? "plain" : readerOf(settings);
+  if (isStoppedEarly(app, id)) throw stopped();
   await app.write((tx) => {
+    if (tx.select({ id: importSource.id }).from(importSource).where(eq(importSource.id, id)).get()) {
+      throw new AppError("already_sorting", 409, "These notes are being sorted already.");
+    }
     tx.insert(importSource)
       .values({
         id,
         ownerId: app.ownerId,
         isAlone: true,
         place: 0,
-        title: titleOf(proposal, input.text),
+        title: titleOf({ works: [], notes: [], by: "" }, input.text),
         person: "",
         show: "",
         medium: null,
         text: input.text,
         lines: 0,
-        state: "sorted",
-        proposal: JSON.stringify(proposal),
-        notes: proposal.notes.filter(isComing).length,
+        state: "waiting",
+        sorting,
+        bookId: input.bookId,
         createdAt: app.timestamp(),
       })
       .run();
-    app.audit(tx, "note_import.review", null, `Notes ${proposal.notes.length}`);
+    // From here on the paste is in one place only, whatever happens to the page or the app.
+    takeText(app, tx, input.text);
   });
-  return { ...proposal, id };
+  try {
+    return { ...(await sortAlone(app, id)), id };
+  } catch (error) {
+    // The page says what went wrong and shows the text again. When it is gone, or another tab has filled the box, the
+    // paste waits in the list with the reason.
+    if (!request.signal.aborted) {
+      await app.write((tx) => {
+        const isLeft = and(own(app, id), ne(importSource.state, "sorted"));
+        if (!tx.select({ id: importSource.id }).from(importSource).where(isLeft).get()) return;
+        if (giveBack(app, tx, input.text, input.bookId)) tx.delete(importSource).where(isLeft).run();
+      });
+      app.library.forget();
+    }
+    throw error;
+  }
 }
 
 /**

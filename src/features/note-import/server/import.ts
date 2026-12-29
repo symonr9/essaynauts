@@ -100,8 +100,8 @@ export function knownFor(app: App, books: Book[], text: string, before: string[]
 /** Send the text to whoever the reader chose. Without a model, split it by empty lines. */
 export async function propose(
   app: App,
-  { text, isPlain, bookId }: z.output<typeof sortInput>,
-  request: Request,
+  { text, isPlain, bookId }: Omit<z.output<typeof sortInput>, "id">,
+  request: Pick<Request, "signal">,
 ): Promise<Proposal> {
   const lines = text.split(/\r\n?|\n/);
   const { provider, sorting } = readAnswers(app);
@@ -129,7 +129,7 @@ export async function propose(
   const sorted = await withModel(
     app,
     consentOf(app),
-    { purpose: "sort_notes", hits: [] },
+    { purpose: "sort_notes", hits: [], lane: "sorting" },
     request,
     (ask) => sortWith(ask, { known, rules, lines }),
     () => new AppError("sort_unusable", 502, "AI couldn’t sort these notes."),

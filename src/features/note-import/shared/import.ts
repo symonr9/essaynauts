@@ -22,6 +22,8 @@ export const importChange = z.strictObject(
 ) as unknown as z.ZodType<Partial<ImportRules>>;
 
 export const sortInput = z.strictObject({
+  /** Chosen by the page, so it can find the paste again before the answer comes. */
+  id: z.uuid().optional(),
   text: z
     .string()
     .max(MOST_PASTED, "That’s too long to sort at once. Paste it in smaller parts.")

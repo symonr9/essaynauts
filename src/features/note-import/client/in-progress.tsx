@@ -55,8 +55,13 @@ export function InProgress(props: InProgressProps) {
                 <strong>{title}</strong>
                 <span className="small quiet">
                   {" · "}
-                  {added > 0 && `${added} added, `}
-                  {added > 0 ? `${notes} left` : count(notes)}
+                  {review.state === "failed"
+                    ? "Not sorted"
+                    : review.state !== "sorted"
+                      ? "Sorting…"
+                      : added > 0
+                        ? `${added} added, ${notes} left`
+                        : count(notes)}
                 </span>
               </p>
               <Button
@@ -79,8 +84,11 @@ export function InProgress(props: InProgressProps) {
         onConfirm={() => onDelete(deleting!.id)}
       >
         <p>
-          {deleting?.title}: {count(deleting?.notes ?? 0)} not added yet and will be deleted. Notes you’ve
-          already added won’t change.
+          {deleting?.title}:{" "}
+          {deleting?.state === "sorted"
+            ? `${count(deleting.notes)} not added yet and will be deleted.`
+            : "the text you pasted will be deleted."}{" "}
+          Notes you’ve already added won’t change.
         </p>
       </Confirm>
     </section>

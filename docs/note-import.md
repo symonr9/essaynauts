@@ -1,15 +1,23 @@
 # Import notes
 
-Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons, and [Decision 0074](decisions/0074-saved-reviews.md) those for saved reviews.
+Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons, [Decision 0074](decisions/0074-saved-reviews.md) those for saved reviews and [Decision 0083](decisions/0083-imports-that-go-on.md) those for drafts and for sorting that goes on.
 
 ## What happens
 
 1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. [Bullets and headings](#lists-and-headings) of a formatted copy are kept. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game, article or talk works the same way.
-2. **Sort.** The model chosen under **Search and AI** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Leaving the page also stops it. The page names the model below the box and links to the settings for importing.
+2. **Sort.** The model chosen under **Search and AI** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Sorting [goes on](#leave-and-come-back) when the page is left. The page names the model below the box and links to the settings for importing.
 3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note and choose the work. **Change all** acts on every Note that is coming in, or on the ones left out when nothing is. **Put back** then brings back what the reader left out, before anything the app did. Holding Shift selects a range. A new work starts as not started, and a box beside it marks it as finished, which also counts for its [discoveries](decisions/0067-other-media.md). The box never starts ticked.
 4. **Add.** All approved Notes and the works they need are saved together or not at all. The reader can add [a part first](#review-in-parts). **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay, a reflection or a saved prompt since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
 
 A Note that is already in the library starts left out, with the reason. Notes in Trash do not count.
+
+## Leave and come back
+
+The box is a draft. Its text, the chosen book and the sources it was divided into are saved a moment after each change. When another tab changed the box since, the page asks which one to keep.
+
+Sorting goes on when the page is left or closed. **Continue your import** shows what is being sorted. A paste that could not be sorted waits there with the reason, and can be sorted again, split without a model or put back into the box. When sorting fails while the reader watches, the text is still in the box and nothing is added to the list.
+
+Quitting the app cuts sorting short. It goes on when Import notes is next open, with the model it began with. If AI is off or another model was chosen since, the page says so and waits for the reader.
 
 ## Review in parts
 
@@ -39,7 +47,7 @@ Every Note comes from the chosen work unless the notes name another. The app dec
 A page can hold notes from many books and talks. The page divides a paste when most of its parts begin with a short name after an empty line or a heading. A line such as “Title - Person” may also stand alone above its notes. A chapter, part or page number is no name. A paste that is too long for one review is divided too, unless the reader chose a book or said it is from one work. **Divide it by source** does the same for any other text with several parts. Up to 500,000 characters and 300 sources go in one import. [Decision 0073](decisions/0073-many-sources.md) gives the reasons.
 
 1. **Check your sources.** Each has a title, a person, a type and, for a talk, its podcast or series. The type matters, because a work with a Quote can no longer change from a book to a talk. A model suggests them from the first three lines of each source, and one reply that cannot be used costs only the names it was about. A limit or a lost connection also leaves out the parts after it. The list marks the sources without a name. Without one, “Title - Person” on the first line is read. The reader can edit, join, divide or leave out a source. **They are all from one work** goes back to the short way.
-2. **Sort.** Small sources share a request and long ones go alone. A run comes in rounds of about a minute, so that a long list is not one silent request. When the account reaches a limit, the page waits a minute and tries again, and stops if that changed nothing. The page shows how many are done. The reader can stop, close the app and go on another day. A source that could not be sorted says why and can be split without the model instead. Where it has no marks or empty lines, each line is then a Note.
+2. **Sort.** Small sources share a request and long ones go alone. The page can be left. When the account reaches a limit, the app waits a minute and tries again, and stops if that changed nothing. The page shows how many are done. The reader can stop, close the app and go on another day. A source that could not be sorted says why and can be split without the model instead. Where it has no marks or empty lines, each line is then a Note.
 3. **Review one source at a time** and add its Notes. The next one opens right after, with a way to undo the last. An undo moves the Notes to Trash, where they can be restored. The source itself cannot be reviewed again. This can start while others are still being sorted. An episode is the chapter of its Quotes, and it stands at the start of its Thoughts with the guest’s name.
 4. **Finish** clears the list. **End this import** also drops what was not added. Neither changes the library.
 
@@ -128,7 +136,7 @@ Pasted notes are the only new thing that reaches a provider. They use the existi
 | Information disclosure | Pasted words stay behind after an import | They leave the library file and its log when a source or review is added in full or deleted, or the import ends. After a part is added, only the Notes that are left stay there. The names of added sources stay until **Finish**. A backup made meanwhile keeps what it holds | SRC-03, SRC-04 |
 | Tampering | Two tabs take back each other's changes, or an old tab adds what the other left out | A review belongs to the tab that opened it last. Saving and adding check that | NF-12 |
 | Denial of service | Reviews pile up or one grows without end | At most 50 short pastes, 2,000 Notes in a review and 4 MB in a save | NF-12 |
-| Denial of service | A long import runs without end or spends more than the reader wants | One run at a time, at most three requests, two tries for each part and one wait at a limit that does not lift. It ends with the page or **Stop** | SRC-03, SRC-06 |
+| Denial of service | A long import runs without end or spends more than the reader wants | One run at a time, at most three requests, two tries for each part and one wait at a limit that does not lift. It ends with **Stop** or when the app quits. See the [threats of sorting in the background](decisions/0083-imports-that-go-on.md#threats-and-checks) | SRC-03, SRC-06 |
 | Repudiation | Nobody can tell that notes were sent or added | Audit rows record each request, how it ended and how many Notes came in | NF-02, NF-03 |
 | Information disclosure | More than the pasted text is sent, or text reaches a log | Only fitting works and the names of tags go along. Audit rows hold counts | NF-02 |
 | Denial of service | A huge paste or a slow reply holds the app | Limits on size, time and tries. **Stop** ends a request | NF-01, NF-02, NF-07 |
@@ -140,5 +148,5 @@ A tag name can be private, and up to 200 of them go to the provider when notes a
 
 - **No real model has been scored.** [The roadmap](roadmap.md#bringing-in-existing-notes) has the eval suite.
 - The paste was tried with made-up copies in the shape of Google Docs and web pages, not with a real one from Google Docs or iCloud.
-- The rounds should keep a browser from giving up on a long run. Only Chromium was tried. One part can still take two replies of up to ten minutes each. Naming the sources is a single request, which can also take long with a model on this computer.
+- Only Chromium was tried. One part can still take two replies of up to ten minutes each. Naming the sources is a single request, which can also take long with a model on this computer.
 - A change made less than a second before a tab closes can be lost, after a warning. Saving a review of many hundred Notes was not timed.

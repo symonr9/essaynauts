@@ -62,7 +62,7 @@ export function SourceRun(props: RunProps) {
         </label>
         <p className="small quiet">
           {isRunning
-            ? "You can review the sorted ones while you wait. Leaving this page pauses sorting."
+            ? "You can review the sorted ones while you wait. Sorting goes on if you leave this page."
             : isDone
               ? "All sources added."
               : waiting + failed

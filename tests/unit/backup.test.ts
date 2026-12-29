@@ -606,6 +606,7 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "ALTER TABLE import_source DROP COLUMN sorting; ALTER TABLE import_source DROP COLUMN book_id; DROP TABLE import_draft",
   // A restore compares the words of each index, so these are as they shipped.
   [
     "CREATE TABLE subject (id text PRIMARY KEY NOT NULL, owner_id text NOT NULL REFERENCES owner(id), name text NOT NULL, key text NOT NULL, main_essay_id text REFERENCES essay(id) ON DELETE set null, created_at text NOT NULL)",
@@ -713,7 +714,7 @@ describe("BACKUP-01 pictures and older backups", () => {
     await browse("POST", `/linked/note/${one}`, { kind: "note", id: two });
     await browse("POST", "/reflections", { claim: "Kept", text: "T" });
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 1);
+      rewind(db, 2);
       db.exec(`INSERT INTO subject SELECT 's', id, 'Trust', 'trust', NULL, '2026-01-01' FROM owner;
         INSERT INTO connection (id, owner_id, pair, note_id, subject_id, created_at)
           SELECT 'c', id, 'p', '${one}', 's', '2026-01-01' FROM owner;

@@ -153,6 +153,8 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | NF-12 | Jest through the real routes with two tab IDs. Playwright with a reload, a failed save and a second tab. | Compare the opened review with what was saved. Count Notes, works and rows after each add, and read the library file for deleted words. |
 | NF-13 | Playwright. | Assert the cards, the counts, the focus and the tags of each Note. |
 | NF-14 | Playwright with a stand-in model. | Assert the name of the model and the kept text. |
+| NF-15 | Jest in `note-runs.test.ts` with a stand-in that waits for the test, and an app that is closed and opened again. Playwright with a held reply. | Compare what each request held, the state of every row and the reason shown. |
+| NF-16 | Jest through the real routes. Playwright with two tabs and a refused save. | Compare the box before and after, and read the library file for cleared words. |
 | SORT-01 | Jest. Compare the schema file with the contract in code. | Assert the exact schema, a usable example and that the order is only in the data. |
 | SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
 | SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines that were pasted. |

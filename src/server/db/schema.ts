@@ -616,6 +616,13 @@ export const importSource = sqliteTable(
     lines: integer("lines").notNull(),
     state: text("state", { enum: ["waiting", "sorted", "failed", "added"] }).notNull(),
     problem: text("problem", { enum: ["unusable", "long", "many"] }),
+    /**
+     * How the reader asked to have it sorted: "plain", or the name of the model that may read it. It stays until that is
+     * over, so the next start of the app goes on with it, and never with another model.
+     */
+    sorting: text("sorting"),
+    /** The work that a paste of its own is from, when the reader chose one first. */
+    bookId: text("book_id"),
     /** What the reader will review, as JSON. */
     proposal: text("proposal"),
     /** How many Notes are still in it. Once all are added, how many that was. */
@@ -630,6 +637,22 @@ export const importSource = sqliteTable(
   },
   (table) => [index("import_source_place").on(table.ownerId, table.place)],
 );
+
+/** What is in the box of the Import notes page. It outlives the tab. */
+export const importDraft = sqliteTable("import_draft", {
+  ownerId: ownerId().primaryKey(),
+  /** Rises with every save, so an older tab cannot write over a newer one. */
+  revision: integer("revision").notNull(),
+  /** The pasted words. Private. */
+  text: text("text").notNull(),
+  /** The work that was chosen first, as JSON. */
+  book: text("book"),
+  /** The sources that the text was divided into, as JSON. */
+  sources: text("sources"),
+  /** What the reader answered for every source of the long import, as JSON. */
+  answers: text("answers"),
+  updatedAt: text("updated_at").notNull(),
+});
 
 /** What was last taken from a source for one edition. Tells a local edit from an untouched value. */
 export const importLink = sqliteTable(

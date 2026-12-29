@@ -72,8 +72,8 @@ If you know this work well, set "known" to true. List up to ten concrete places 
 
 /** One request to a model at a time. A second one is refused, so a stuck button can never spend twice. */
 const running = new WeakSet<App>();
-/** Designs are made in the background, one at a time. They never hold up what the reader asks for. */
-const designing = new WeakSet<App>();
+/** Designs and notes to sort go to a model in the background, one of each at a time. */
+const BACKGROUND = { design: new WeakSet<App>(), sorting: new WeakSet<App>() };
 
 /** What the reader allowed when they asked. A change before the reply is shown takes it back. */
 export interface Consent {
@@ -93,7 +93,8 @@ interface Purpose {
   hits: Hit[];
   /** Hears each step as it happens. */
   tell?: (step: AskStep) => void;
-  isBackground?: boolean;
+  /** Work in the background has a line of its own. It never holds up what the reader asks for. */
+  lane?: "design" | "sorting";
 }
 interface Errand<T, R> extends Purpose {
   task: Task;
@@ -109,20 +110,20 @@ interface Errand<T, R> extends Purpose {
 export async function withModel<R>(
   app: App,
   { settings, turn }: Consent,
-  { purpose, hits, tell, isBackground }: Purpose,
+  { purpose, hits, tell, lane }: Purpose,
   request: Pick<Request, "signal">,
   work: (ask: (task: Task) => Promise<Reply>) => Promise<R | null>,
   refused: () => AppError = unusable,
 ): Promise<R> {
-  const lane = isBackground ? designing : running;
-  if (lane.has(app)) {
+  const busy = lane ? BACKGROUND[lane] : running;
+  if (busy.has(app)) {
     throw new AppError(
       "answer_busy",
       409,
       "AI is still working on your last request. Wait for it to finish, or stop it.",
     );
   }
-  lane.add(app);
+  busy.add(app);
   try {
     const note = (outcome: string) => app.write((tx) => app.audit(tx, `answers.${purpose}`, null, outcome));
     /** The reader's choice and every passage must still be as they were, before sending and before showing. */
@@ -165,7 +166,7 @@ export async function withModel<R>(
     }
     return result;
   } finally {
-    lane.delete(app);
+    busy.delete(app);
   }
 }
 

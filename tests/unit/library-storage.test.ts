@@ -62,6 +62,7 @@ const SHIPPED: Record<string, string> = {
   "0024_forming_index.sql": "0ec00b715cc95618",
   "0025_citation_in_use.sql": "457087d808bbca4c",
   "0026_drop_subjects.sql": "d2bf8c7cd2d8ccb3",
+  "0027_import_drafts.sql": "9b3e65e7d0d6d127",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */
