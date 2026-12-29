@@ -120,14 +120,14 @@ describe("MED-14 reading other files", () => {
     });
     // A title on a list that nobody rated may not have been played.
     expect(rows[2]!.incoming).toMatchObject({ status: null, rating: null, author: "" });
-    expect(rows[3]!.problem).toMatch(/single episode/);
+    expect(rows[3]!.problem).toMatch(/Single episodes/);
   });
 
   it("says which file to choose when a file of the export cannot be used", async () => {
     for (const [text, words] of [
       ["Date,Name,Year,Letterboxd URI\n2026-01-01,A,1997,x", /ratings\.csv or diary\.csv/],
-      ["Const,Title\ntt1,A", /IMDb export\. Check the Title Type column/],
-      ["Name,Year\nA,1997", /Goodreads export/],
+      ["Const,Title\ntt1,A", /IMDb\. Check the Title Type column/],
+      ["Name,Year\nA,1997", /from Goodreads/],
     ] as const) {
       const reply = await browse("POST", "/imports?exported=2026-01-01", bytes(text));
       expect(reply).toMatchObject({ status: 400, body: { error: { code: "invalid_file" } } });

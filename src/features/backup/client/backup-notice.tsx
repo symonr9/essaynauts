@@ -11,7 +11,7 @@ export function BackupNotice() {
   if (!data?.daily?.problem) return null;
   return (
     <Message tone="warn">
-      Your latest daily backup did not work. <Link href="/settings#backup">See why in Settings</Link>
+      Your last daily backup failed. <Link href="/settings#backup">See why in Settings</Link>
     </Message>
   );
 }

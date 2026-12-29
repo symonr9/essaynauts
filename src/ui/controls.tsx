@@ -399,7 +399,7 @@ export function Dialog({ title, titleId, isItem = false, open, onClose, wide, bu
       )}
       {asking !== null && (
         <Confirm
-          title="Are you sure you want to close this?"
+          title="Close without saving?"
           // A save that ends meanwhile closes the dialog, and the question goes with it.
           open={open && asking}
           action="Discard and close"
@@ -407,7 +407,7 @@ export function Dialog({ title, titleId, isItem = false, open, onClose, wide, bu
           onClose={() => setAsking(false)}
           onConfirm={() => (isLeaving.current = true)}
         >
-          <p>What you entered is not saved. It will be lost.</p>
+          <p>You’ll lose what you entered.</p>
         </Confirm>
       )}
     </dialog>
@@ -431,7 +431,7 @@ interface ConfirmProps {
   action: string;
   /** Danger for what is lost, primary for what can be undone, such as archiving. */
   tone?: "danger" | "primary";
-  /** Names the safe choice, such as "Keep it here". */
+  /** Names the safe choice, such as "Cancel". */
   cancel?: string;
   onClose: () => void;
   onConfirm: () => void;

@@ -35,13 +35,13 @@ const off = () =>
   new AppError("answers_off", 409, "AI summaries are off. Turn them on in Settings, under Search and AI.");
 const failed = (code: string, status: number, message: string) => new AppError(code, status, message);
 export const unusable = () =>
-  failed("answer_unusable", 502, "The reply did not rest on your passages, so it was dropped. Try again.");
+  failed("answer_unusable", 502, "The answer didn’t match your notes, so we didn’t show it. Try again.");
 const tooLong = () =>
-  failed("answer_too_long", 502, "This was too much for one reply. Try it again in smaller parts.");
+  failed("answer_too_long", 502, "That was too much for AI to handle at once. Try smaller parts.");
 export const stopped = () => failed("answer_stopped", 499, "Stopped.");
 
 function claude(app: App, apiKey: string): Anthropic {
-  if (!app.network.claude) throw failed("claude_offline", 503, "Claude needs a connection.");
+  if (!app.network.claude) throw failed("claude_offline", 503, "Claude needs an internet connection.");
   // The SDK would add headers from here to every request.
   delete process.env.ANTHROPIC_CUSTOM_HEADERS;
   return new Anthropic({
@@ -63,22 +63,22 @@ function claudeError(error: unknown, signal?: AbortSignal): AppError {
   if (error instanceof AppError) return error;
   if (signal?.aborted || error instanceof Anthropic.APIUserAbortError) return stopped();
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError)
-    return failed("claude_key", 409, "Claude did not accept your key. Check it in Settings.");
+    return failed("claude_key", 409, "Claude didn’t accept your key. Check it in Settings.");
   if (error instanceof Anthropic.RateLimitError)
-    return failed("claude_busy", 503, "Your Claude account reached a limit. Wait a minute, then try again.");
+    return failed(
+      "claude_busy",
+      503,
+      "You’ve reached a limit on your Claude account. Wait a minute, then try again.",
+    );
   if (error instanceof Anthropic.BadRequestError && /credit balance/i.test(error.message))
     return failed(
       "claude_credit",
       409,
-      "Your Claude account has no credit left. Add some in the Claude Console.",
+      "Your Claude account is out of credit. Add some in the Claude Console.",
     );
   if (error instanceof Anthropic.APIConnectionError)
-    return failed(
-      "claude_offline",
-      503,
-      "Claude could not be reached. Check your connection, then try again.",
-    );
-  return failed("claude_failed", 502, "Claude could not answer this time. Try again.");
+    return failed("claude_offline", 503, "Couldn’t reach Claude. Check your connection, then try again.");
+  return failed("claude_failed", 502, "Claude couldn’t answer. Try again.");
 }
 
 /** The model that really answered, which can be another one than the reader chose. */
@@ -113,7 +113,7 @@ async function askClaude(app: App, settings: SavedAnswers, task: Task, signal: A
       ? await messages.stream(body, ends).finalMessage()
       : await messages.create(body, ends);
     if (reply.stop_reason === "refusal")
-      throw failed("answer_refused", 409, "Claude declined to answer this one. Try asking it another way.");
+      throw failed("answer_refused", 409, "Claude declined to answer. Try asking another way.");
     if (reply.stop_reason === "max_tokens") throw task.isLong ? tooLong() : unusable();
     return {
       text: reply.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join(""),
@@ -124,7 +124,7 @@ async function askClaude(app: App, settings: SavedAnswers, task: Task, signal: A
     if (limit.aborted && !signal.aborted) {
       throw task.isLong
         ? tooLong()
-        : failed("claude_slow", 504, "Claude took too long. Wait a minute, then try again.");
+        : failed("claude_slow", 504, "Claude took too long to answer. Wait a minute, then try again.");
     }
     throw claudeError(error, signal);
   }
@@ -157,28 +157,28 @@ const LIST_MS = 10_000;
 
 const unreachable = ({ key }: OllamaHost) =>
   key === null
-    ? failed("ollama_offline", 503, "Ollama is not answering. Start it on this computer, then try again.")
-    : failed(
+    ? failed(
         "ollama_offline",
         503,
-        "Ollama Cloud could not be reached. Check your connection, then try again.",
-      );
+        "Couldn’t reach Ollama. Make sure it’s running on this computer, then try again.",
+      )
+    : failed("ollama_offline", 503, "Couldn’t reach Ollama Cloud. Check your connection, then try again.");
 
 /** An answer ends early because the reader stopped it or because it took too long. */
 const ended = (signal: AbortSignal) =>
   (signal.reason as Error | undefined)?.name === "TimeoutError"
-    ? failed("ollama_slow", 504, "Ollama took too long. Try a smaller model or a shorter question.")
+    ? failed("ollama_slow", 504, "Ollama took too long to answer. Try a smaller model or a shorter question.")
     : stopped();
 
 /** Say what a status means without repeating the reply. */
 function ollamaError(status: number, isCloud: boolean): AppError {
   if (isCloud && (status === 401 || status === 403))
-    return failed("ollama_key", 409, "Ollama did not accept your key. Check it in Settings.");
+    return failed("ollama_key", 409, "Ollama didn’t accept your key. Check it in Settings.");
   if (isCloud && (status === 402 || status === 429))
-    return failed("ollama_limit", 503, "Your Ollama account reached a limit. Try again later.");
+    return failed("ollama_limit", 503, "You’ve reached a limit on your Ollama account. Try again later.");
   if (status === 404)
-    return failed("ollama_model", 409, "Ollama does not have that model. Choose another in Settings.");
-  return failed("ollama_failed", 502, "Ollama could not answer this time. Try again.");
+    return failed("ollama_model", 409, "Ollama doesn’t have that model. Choose another in Settings.");
+  return failed("ollama_failed", 502, "Ollama couldn’t answer. Try again.");
 }
 
 async function ollama(

@@ -80,7 +80,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
   const merge = async ({ from: { revision: fromRevision }, editionIds }: MergePreview) => {
     const known = [from.id, ...editionIds];
     if (draftsUnder("").some((key) => known.some((id) => key.includes(id)))) {
-      const text = `You typed something about ${from.title} that is not saved. Save or clear it first.`;
+      const text = `You typed something about ${from.title} that isn’t saved. Save or clear it first.`;
       return setError({ text, isStale: false });
     }
     setBusy(true);
@@ -103,7 +103,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
     <Loaded resource={preview} what="what would move">
       {(found) => {
         const moves = and([
-          counted(found.notes, "Note"),
+          counted(found.notes, "note"),
           counted(found.essays, "essay"),
           counted(found.tags, "tag"),
           counted(found.editions, book.medium === "book" ? "edition" : "version"),
@@ -111,7 +111,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
         const lost = and([
           counted(found.artifacts, "artifact"),
           counted(found.events, "celestial event"),
-          counted(found.flora, "Flora that you have not seen yet", "Flora that you have not seen yet"),
+          counted(found.flora, "Flora you haven’t seen yet", "Flora you haven’t seen yet"),
         ]);
         const unused = and([
           found.startedOn && `its start (${shownDate(found.startedOn)})`,
@@ -122,29 +122,25 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
           <>
             <p>
               Keep <strong>{bookLabel(book)}</strong> and bring <strong>{bookLabel(found.from)}</strong> into
-              it. {moves ? `That moves ${moves}.` : "It has no Notes, essays or tags to move."}
+              it. {moves ? `That moves ${moves}.` : "There are no notes, essays or tags to move."}
             </p>
             <p>
-              What this entry already says stays. The other one fills in what is blank, and both of your
-              reflections are kept.
+              We’ll keep this entry’s details and fill any gaps from the other one. Both of your reflections
+              are kept.
             </p>
             {found.world && (
               <p>
                 This entry keeps its own world.{" "}
                 {found.residents > 0
-                  ? `The other world goes, and its ${found.residents === 1 ? "resident moves" : `${found.residents} residents move`} here.`
-                  : "The other world goes."}
+                  ? `The other world will be removed, and its ${found.residents === 1 ? "resident moves" : `${found.residents} residents will move`} here.`
+                  : "The other world will be removed."}
               </p>
             )}
-            {lost && <p>These go, because this entry already has the same: {lost}.</p>}
-            {found.between && (
-              <p>The celestial event between these two worlds goes, because they become one.</p>
-            )}
-            {unused && (
-              <p>These go, because they may be about another time or come from another source: {unused}.</p>
-            )}
-            {book.hidden && <p>This entry is hidden, so everything from the other one will be too.</p>}
-            <p>This cannot be undone.</p>
+            {lost && <p>These will be removed, because this entry already has them: {lost}.</p>}
+            {found.between && <p>The celestial event between these two worlds will be removed.</p>}
+            {unused && <p>These will be removed, because they may not match this entry: {unused}.</p>}
+            {book.hidden && <p>This entry is hidden, so everything you merge into it will be hidden too.</p>}
+            <p>You can’t undo this.</p>
             {error && (
               <Message tone="bad">
                 <p>{error.text}</p>
@@ -157,7 +153,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
                         void preview.reload();
                       }}
                     >
-                      Load the newer version
+                      Use the other version
                     </Button>
                   </div>
                 )}

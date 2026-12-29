@@ -99,7 +99,7 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
         if (!busy) void read();
       }}
     >
-      <p>Export your library from one of these, then pick the file here.</p>
+      <p>Export your library from one of these apps, then choose the file here.</p>
       <dl className="stack-tight">
         {(Object.keys(HOW) as ImportSource[]).map((source) => (
           <div key={source}>
@@ -127,7 +127,7 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
       </Field>
       <Field
         label="When you exported it"
-        hint="Filled in from the file. Correct it if it is wrong. Without a date, Essaynauts asks before every change to what you already have."
+        hint="This helps us keep your newest changes. If it’s blank, we’ll ask before changing anything you already have."
       >
         {(control) => (
           <input
@@ -139,12 +139,12 @@ function ChooseFile({ onRead }: { onRead: (batch: ImportSummary) => void }) {
         )}
       </Field>
       <p className="small quiet">
-        Titles, creators, years, ratings, dates and tags are used, with editions and shelves from Goodreads.
-        Shelves and genres become tags, up to the 200 you use most. Reviews are not imported.
+        We’ll import titles, creators, years, ratings, dates and tags, plus shelves and editions from
+        Goodreads. Shelves and genres become tags (your top 200). Reviews aren’t imported.
       </p>
       <div>
         <Button type="submit" kind="primary" busy={busy}>
-          {busy ? "Reading the file…" : "Preview the import"}
+          {busy ? "Reading the file…" : "Preview import"}
         </Button>
       </div>
     </form>
@@ -158,9 +158,9 @@ const KINDS_IN: Record<View, RowKind[]> = {
   other: ["same", "hidden", "repeat", "invalid"],
 };
 const VIEW_LABEL: Record<View, string> = {
-  review: "Needs your choice",
-  ready: "Ready to add or update",
-  other: "Left as they are",
+  review: "Needs your answer",
+  ready: "Ready to import",
+  other: "No changes",
 };
 
 interface ReviewProps {
@@ -204,7 +204,7 @@ function Review({ batch, onChange }: ReviewProps) {
         accept(await api<ImportSummary>("POST", `/imports/${id}/choices`, { generation, ...body }));
       } catch (reason) {
         missed.current = true;
-        setError(`${messageOf(reason)} Your last choice was not saved, so make it again.`);
+        setError(`${messageOf(reason)} Your last choice wasn’t saved. Please choose again.`);
         if (reason instanceof ApiError && reason.status === 409) await refresh();
       }
     });
@@ -255,14 +255,14 @@ function Review({ batch, onChange }: ReviewProps) {
     <>
       <section className="panel stack" aria-labelledby="review-title">
         <h2 id="review-title" ref={heading} tabIndex={-1}>
-          {batch.state === "applying" ? `Adding your ${many}` : "Check before anything changes"}
+          {batch.state === "applying" ? `Adding your ${many}` : "Review before importing"}
         </h2>
         {batch.state === "applying" ? (
           <>
             <progress max={total} value={batch.applied} aria-label="Saved so far" />
             <p role="status">
               {batch.applied} of {total} {many} are saved.
-              {paused && " The import paused. Continue from here, or stop and keep what was added."}
+              {paused && " The import is paused. Continue, or stop and keep what’s been added."}
             </p>
           </>
         ) : (
@@ -277,8 +277,8 @@ function Review({ batch, onChange }: ReviewProps) {
             {batch.careful && (
               <Message tone="warn">
                 {batch.exportedOn
-                  ? "This file is older than one you imported before. Nothing in your library changes unless you choose the file’s value."
-                  : "This file has no export date, so it may be old. Nothing in your library changes unless you choose the file’s value."}
+                  ? "You’ve imported a newer file before. We’ll keep what’s in your library unless you choose the file’s version."
+                  : "We don’t know when this file was exported. We’ll keep what’s in your library unless you choose the file’s version."}
               </Message>
             )}
             <p>
@@ -290,13 +290,12 @@ function Review({ batch, onChange }: ReviewProps) {
             {batch.undecided > 0 && (
               <div className="stack-tight">
                 <p>
-                  {batch.undecided} selected {batch.undecided === 1 ? `${one} has` : `${many} have`} an open
-                  question. Anything you leave open is not changed, and the next import asks again. These
-                  buttons answer only the open ones.
+                  {batch.undecided} selected {batch.undecided === 1 ? `${one} has` : `${many} have`} a
+                  question for you. Anything you skip stays the same.
                 </p>
                 <div className="row">
-                  <Button onClick={() => answerAll("keep")}>Keep mine for the rest</Button>
-                  <Button onClick={() => answerAll("use")}>Use the file’s for the rest</Button>
+                  <Button onClick={() => answerAll("keep")}>Keep all of mine</Button>
+                  <Button onClick={() => answerAll("use")}>Use all from the file</Button>
                 </div>
               </div>
             )}
@@ -316,9 +315,7 @@ function Review({ batch, onChange }: ReviewProps) {
             </Button>
           )}
           {!running && (
-            <Button onClick={() => void end()}>
-              {batch.applied > 0 ? "Stop and keep what was added" : "Cancel"}
-            </Button>
+            <Button onClick={() => void end()}>{batch.applied > 0 ? "Stop here" : "Cancel"}</Button>
           )}
         </div>
       </section>
@@ -586,14 +583,12 @@ function Result({ batch, onAgain }: { batch: ImportSummary; onAgain: () => void 
       </h2>
       <p>
         {batch.applied} {batch.applied === 1 ? `${one} was` : `${many} were`} saved.
-        {batch.conflicts > 0 && ` ${batch.conflicts} changed meanwhile and stayed as you had them.`}
-        {batch.failed > 0 && ` ${batch.failed} could not be used.`} Essaynauts removed the file’s contents. It
-        remembers only the values you used or turned down, to compare with your next file.
+        {batch.conflicts > 0 && ` ${batch.conflicts} changed while importing, so we kept your version.`}
+        {batch.failed > 0 && ` ${batch.failed} couldn’t be imported.`}
       </p>
       {batch.gained > 0 && (
         <p>
-          {batch.gained} {batch.gained === 1 ? "discovery is" : "discoveries are"} waiting. They are already
-          yours, so look whenever you like.
+          {batch.gained} {batch.gained === 1 ? "discovery is" : "discoveries are"} waiting for you.
         </p>
       )}
       <div className="row">

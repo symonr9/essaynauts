@@ -40,21 +40,21 @@ export async function downloadEssay(title: string, document: EssayDocument): Pro
   const text = () => new Blob([exportMarkdown(title, document)], { type: "text/markdown;charset=utf-8" });
   if (!imageNames(document).length) {
     download(text(), `${name}.md`);
-    return "Download started. Open the Markdown file to check it before you close this tab.";
+    return "Downloading your essay as Markdown. Open the file to check it before you close this tab.";
   }
   try {
     const archive = await apiFile("POST", "/essays/export", { title, document });
     download(archive, `${name}.zip`);
-    return "Download started. The ZIP holds the Markdown and its images.";
+    return "Downloading a ZIP with your essay and its images.";
   } catch {
     download(text(), `${name}.md`);
-    return "The images could not be packaged, so only the text is downloading.";
+    return "Couldn’t include the images, so only the text is downloading.";
   }
 }
 
 const FILES = {
-  word: { ending: "docx", done: "Download started. Open the file in Word or another word processor." },
-  web: { ending: "html", done: "Download started. Open the file, then print it or save it as a PDF." },
+  word: { ending: "docx", done: "Downloading. Open the file in Word or a similar app." },
+  web: { ending: "html", done: "Downloading. Open the file to print it or save it as a PDF." },
 };
 
 /** Download the open text as one file with its images inside, to read or edit in another program. */
@@ -68,7 +68,7 @@ export async function downloadAs(format: keyof typeof FILES, title: string, docu
     const losses = lossesOf(document);
     if (!losses.length) return done;
     const more = losses.length > 1 ? ` There are ${losses.length - 1} more like this.` : "";
-    return `${done} Some of your Markdown has no place in this file. ${losses[0]}${more} Download Markdown keeps everything.`;
+    return `${done} Some formatting couldn’t be included. ${losses[0]}${more} To keep everything, download Markdown instead.`;
   } catch (error) {
     return `${messageOf(error)} You can still download the Markdown.`;
   }
@@ -78,9 +78,9 @@ export async function downloadAs(format: keyof typeof FILES, title: string, docu
 export async function copyEssay(title: string, document: EssayDocument): Promise<string> {
   try {
     await navigator.clipboard.writeText(exportMarkdown(title, document));
-    return "Copied as Markdown. Paste it somewhere safe.";
+    return "Copied.";
   } catch {
-    return "The browser did not allow copying. Select the text and copy it yourself.";
+    return "Your browser blocked copying. Select the text and copy it yourself.";
   }
 }
 

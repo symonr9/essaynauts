@@ -58,11 +58,11 @@ export function readImdb(rows: CsvRow[]): ParsedRow[] {
       .toLowerCase()
       .replace(/[^a-z]/g, "");
     if (type === "tvepisode") {
-      const problem = "This is a single episode. A TV show is one entry in the library.";
+      const problem = "Single episodes aren’t imported. Only whole shows are.";
       return { line, incoming: null, problem };
     }
     const medium = Object.hasOwn(KINDS, type) ? KINDS[type]! : null;
-    if (!medium) return { line, incoming: null, problem: "The Title Type column names something else." };
+    if (!medium) return { line, incoming: null, problem: "This type of title isn’t supported." };
     const id = cell("id").trim();
     const year = whole(cell("year"), 1, 9999);
     const rating = whole(cell("rating"), 1, 10);

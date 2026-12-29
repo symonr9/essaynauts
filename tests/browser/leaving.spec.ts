@@ -38,7 +38,7 @@ test("DESK-02: Quit waits for text that failed to save before its essay closed",
   await write(server, page, "April");
   await server.fault("abort");
   await page.keyboard.type(" May");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
   await page.waitForTimeout(500);
@@ -62,8 +62,8 @@ test("SAVE-02: nobody can type into a tab while a newer version replaces its tex
   await page.route("**/api/**", (route) => route.abort());
   const second = await context.newPage();
   await second.goto(page.url());
-  await expect(second.getByText("Another tab is writing")).toBeVisible();
-  await expect(second.getByText("Another tab is writing")).toBeHidden({ timeout: 15_000 });
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeVisible();
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeHidden({ timeout: 15_000 });
   await body(second).press("Control+End");
   await second.keyboard.type(" New tab.");
   await saved(second);
@@ -91,17 +91,17 @@ test("SAVE-02: text from a tab that lost its turn never replaces newer text", as
   // This tab goes silent with unsaved text, as a sleeping computer would.
   await page.route("**/api/**", (route) => route.abort());
   await page.keyboard.type(" Old tab.");
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   const second = await context.newPage();
   await second.goto(page.url());
-  await expect(second.getByText("Another tab is writing")).toBeVisible();
-  await expect(second.getByText("Another tab is writing")).toBeHidden({ timeout: 15_000 });
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeVisible();
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeHidden({ timeout: 15_000 });
   await body(second).press("Control+End");
   await second.keyboard.type(" New tab.");
   await saved(second);
   await page.unroute("**/api/**");
-  await page.getByRole("button", { name: "Write here instead" }).click();
-  await expect(page.getByText("A newer version was saved")).toBeVisible();
+  await page.getByRole("button", { name: "Edit here instead" }).click();
+  await expect(page.getByText("This essay was changed somewhere else")).toBeVisible();
   await expect(body(page)).toHaveText("First. New tab.");
   const [file] = await Promise.all([
     page.waitForEvent("download"),
@@ -117,7 +117,7 @@ test("SAVE-02: text from a tab that lost its turn never replaces newer text", as
   await page.goBack();
   await page.getByRole("link", { name: "Gate" }).click();
   await expect(body(page)).toHaveText("First. New tab. More.");
-  await expect(page.getByText("A newer version was saved")).toBeVisible();
+  await expect(page.getByText("This essay was changed somewhere else")).toBeVisible();
   await page.getByRole("button", { name: "Discard it" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Discard", exact: true }).click();
   // The text can be read-only for a moment here, and then the title takes focus.
@@ -135,11 +135,11 @@ test("SAVE-02: a reading tab loads the newest text before its turn begins", asyn
   await write(server, page, "First.");
   const second = await context.newPage();
   await second.goto(page.url());
-  await expect(second.getByText("Another tab is writing")).toBeVisible();
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeVisible();
   await page.keyboard.type(" Second.");
   await saved(page);
   await page.close();
-  await expect(second.getByText("Another tab is writing")).toBeHidden({ timeout: 15_000 });
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeHidden({ timeout: 15_000 });
   await expect(body(second)).toHaveText("First. Second.");
   await body(second).press("Control+End");
   await second.keyboard.type(" Third.");
@@ -188,7 +188,7 @@ test("SAVE-02: a reading tab cannot change the essay until it takes over", async
     if (["PUT", "PATCH"].includes(request.method())) writes.push(request.method());
   });
   await second.goto(page.url());
-  await expect(second.getByText("Another tab is writing")).toBeVisible();
+  await expect(second.getByText("You’re editing this essay in another tab")).toBeVisible();
   // A visual essay has no views to choose from here.
   await expect(second.getByRole("group", { name: "View" })).toHaveCount(0);
   await second.getByRole("tab", { name: "Properties" }).click();
@@ -197,9 +197,9 @@ test("SAVE-02: a reading tab cannot change the essay until it takes over", async
   await expect(second.getByLabel("Essay text in Markdown")).toHaveCount(0);
   expect(writes).toEqual([]);
   await expect(body(second)).toHaveAttribute("contenteditable", "false");
-  await second.getByRole("button", { name: "Write here instead" }).click();
+  await second.getByRole("button", { name: "Edit here instead" }).click();
   await expect(body(second)).toHaveAttribute("contenteditable", "true");
-  await expect(page.getByText("Another tab is writing")).toBeVisible();
+  await expect(page.getByText("You’re editing this essay in another tab")).toBeVisible();
 });
 
 test("ED-07: a lost reply to Mark complete can be retried and writing continues", async ({
@@ -218,11 +218,11 @@ test("ED-07: a lost reply to Mark complete can be retried and writing continues"
     await route.abort();
   });
   await page.getByRole("button", { name: "Mark complete" }).click();
-  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.unroute("**/api/essays/*");
-  await page.getByRole("button", { name: "Retry" }).click();
+  await page.getByRole("button", { name: "Try again" }).click();
   await saved(page);
-  await expect(page.getByRole("button", { name: "Return to Draft" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to draft" })).toBeVisible();
   await source.press("Control+End");
   await page.keyboard.type("more");
   await saved(page);

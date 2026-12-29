@@ -28,7 +28,7 @@ export const lookupRoutes = [
     }
     const page = Number(query.get("page") ?? 1);
     if (!Number.isInteger(page) || page < 1 || page > MAX_PAGES)
-      throw new AppError("invalid_input", 400, "That page of results does not exist.");
+      throw new AppError("invalid_input", 400, "There are no more results.");
     return searchWorks(app, kind.data, text.data, page);
   }),
   // A POST, so the address of what someone reads stays out of any record of requests.
@@ -53,7 +53,7 @@ export const lookupRoutes = [
   }),
   route("GET /lookup/covers/:id", {}, ({ app, params }) => {
     if (!/^[1-9]\d{0,9}$/.test(params.id ?? ""))
-      throw new AppError("not_found", 404, "That cover does not exist.");
+      throw new AppError("not_found", 404, "Couldn’t find that cover.");
     return lookupCoverResponse(app, Number(params.id));
   }),
 ];

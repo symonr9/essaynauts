@@ -30,7 +30,7 @@ export const imageSearch = z
   .max(500)
   .refine(
     (value) => Boolean(engineOf(value)) || isAddress(value),
-    "Use an address that starts with https:// and has %s where the words go.",
+    "Enter an address that starts with https:// and has %s where the search words go.",
   );
 
 export const engineName = (setting: string) => engineOf(setting)?.label ?? "the web";

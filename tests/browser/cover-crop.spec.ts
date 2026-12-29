@@ -62,7 +62,7 @@ test("LIB-37 a cover is cropped on the way into the library, and its shape lays 
 
   // What was set is not lost by accident.
   await page.keyboard.press("Escape");
-  const question = page.getByRole("dialog", { name: "Are you sure you want to close this?" });
+  const question = page.getByRole("dialog", { name: "Close without saving?" });
   await question.getByRole("button", { name: "Keep editing" }).click();
   await popup(page).getByRole("button", { name: "Use this crop" }).click();
   await expect(popup(page)).toBeHidden();

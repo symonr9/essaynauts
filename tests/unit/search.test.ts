@@ -56,7 +56,7 @@ describe("SEARCH-01 finding words", () => {
     expect(results.map((found) => found.root.kind).sort()).toEqual(["book", "essay", "note", "note"]);
     const shown = results.find((found) => found.root.id === passage.id)!;
     expect(shown).toMatchObject({ label: "Highlight", source: "A. Vale, The Orchard Gate", more: 2 });
-    expect(explain(shown.why)).toBe("It contains “lantern” and you highlighted it.");
+    expect(explain(shown.why)).toBe("It has “lantern” and you highlighted it.");
     // The author leads to the Quote although the words are not in it.
     expect(await texts({ text: "Vale", place: "quote" })).toEqual([
       "The lantern burned all night at the gate.",

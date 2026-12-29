@@ -53,8 +53,8 @@ const CACHE_ENTRIES = 200;
 const CACHE_BYTES = 32 * 1024 * 1024;
 const EDITION_KEY = /^\/books\/OL[1-9]\d{0,11}M$/;
 
-const noCover = () => new AppError("not_found", 404, "Open Library has no cover for this book.");
-const unknownCover = () => new AppError("not_found", 404, "That cover is not in your latest search.");
+const noCover = () => new AppError("not_found", 404, "No cover found on Open Library.");
+const unknownCover = () => new AppError("not_found", 404, "That cover has expired. Search again.");
 
 /** What a search already said about a work, kept until the reader picks it. */
 interface Offered {

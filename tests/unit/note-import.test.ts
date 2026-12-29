@@ -148,7 +148,7 @@ describe("NF-01 sorting without a model", () => {
     expect(await browse("POST", "/note-import/sort", { text: " \n— " })).toMatchObject({ status: 400 });
     expect(await browse("POST", "/note-import/sort", { text: "word ".repeat(20_001) })).toMatchObject({
       status: 400,
-      body: { error: { message: "This is too long to sort at once. Paste it in parts." } },
+      body: { error: { message: "That’s too long to sort at once. Paste it in smaller parts." } },
     });
   });
 });
@@ -224,7 +224,7 @@ describe("NF-02 sorting with a model", () => {
     expect(await browse("POST", "/note-import/sort", { text })).toMatchObject({
       status: 502,
       body: {
-        error: { code: "sort_unusable", message: "The model did not sort these notes in a usable way." },
+        error: { code: "sort_unusable", message: "AI couldn’t sort these notes." },
       },
     });
     expect(asked).toHaveLength(4);
@@ -727,7 +727,7 @@ describe("NF-05 fine-tuning in Settings", () => {
     const [shown] = (await sort(law)).notes;
     expect(shown).toMatchObject({
       text: "The law does apply here.",
-      checks: ["Left out of the middle: “not”, “[...]”."],
+      checks: ["Missing from the middle: “not”, “[...]”."],
     });
     // They travel as one value in the data and never among the app's own instructions.
     for (const { system, input } of asked) {

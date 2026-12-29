@@ -24,34 +24,34 @@ export const MOVES: Record<MoveName, Move> = {
     action: "Archive",
     icon: "archive",
     title: (name) => `Archive "${name}"?`,
-    text: "Archived essays keep their status and links. You can unarchive it at any time.",
+    text: "You can unarchive it anytime.",
     tone: "primary",
-    done: "is archived.",
+    done: "was archived.",
   },
   unarchive: {
     action: "Unarchive",
     icon: "unarchive",
     title: (name) => `Unarchive "${name}"?`,
-    text: "It goes back to your essays with its status and links.",
+    text: "It will go back to your essays.",
     tone: "primary",
-    done: "is back with your essays.",
+    done: "was unarchived.",
   },
   trash: {
     action: "Delete",
     confirm: "Move to Trash",
     icon: "trash",
     title: (name) => `Delete "${name}"?`,
-    text: "It moves to Trash with its links, reflections and Fauna. You can restore it, or delete it forever there.",
+    text: "You can restore it from Trash, along with its links, reflections and Fauna.",
     tone: "danger",
-    done: "is in Trash.",
+    done: "was moved to Trash.",
   },
   restore: {
     action: "Restore",
     icon: "restore",
     title: (name) => `Restore "${name}"?`,
-    text: "It comes back with its links, reflections and Fauna.",
+    text: "Its links, reflections and Fauna will come back too.",
     tone: "primary",
-    done: "is restored.",
+    done: "was restored.",
   },
 };
 
@@ -80,7 +80,7 @@ export function MoveQuestion({ essay, name, onClose, onConfirm }: MoveQuestionPr
       open={essay !== null}
       action={confirm ?? action}
       tone={tone}
-      cancel="Keep it here"
+      cancel="Cancel"
       onClose={onClose}
       onConfirm={onConfirm}
     >

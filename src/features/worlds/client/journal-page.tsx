@@ -111,7 +111,7 @@ export function JournalPageView() {
         icon={iconFor("/journal")}
         help="journal"
         actions={<IconLink icon="library" label="Open your library" href="/library" />}
-        lead="Everything you have found, with your own observations of plants and creatures."
+        lead="Every plant, creature and curiosity you’ve found."
         tools={
           <FilterBar
             label="Find discoveries"
@@ -278,16 +278,15 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
   if (!specimens.length && !waiting.length) {
     return filtered ? (
       <p className="empty quiet">
-        No plants or creatures match. Show Everything, change the search or choose Clear filters.
+        No plants or creatures found. Try a different search, or clear your filters.
       </p>
     ) : (
       <div className="journal-book" data-pages="1">
         {ribbon}
         <div className="journal-leaf journal-invite">
-          <p className="serif">Your first plant or creature is still out there.</p>
+          <p className="serif">Your first discovery is still out there.</p>
           <p>
-            Start something in your library to find your first plant. Reach the minimum length in an essay,
-            then choose Unlock Fauna to find its creature.
+            Start a book, movie or game to find your first plant. Finish an essay to find your first creature.
           </p>
           <p>
             <Link className="button" href="/library">
@@ -306,13 +305,13 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
       title: "Fauna",
       entries: specimens.filter((one) => one.kind === "fauna"),
       waiting,
-      empty: "No Fauna yet. Reach the minimum length in an essay, then choose Unlock Fauna.",
+      empty: "No Fauna yet. Finish an essay to find your first.",
     },
     {
       title: "Flora",
       entries: specimens.filter((one) => one.kind === "flora"),
       waiting: [],
-      empty: "No Flora yet. Start something in your library to find its first plant.",
+      empty: "No Flora yet. Start something in your library to find your first.",
     },
   ];
   const sections = all.filter(
@@ -386,7 +385,7 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
         </p>
         {nickname && <p className="small quiet">{name}</p>}
         <p className={excerpt ? "journal-observation" : "journal-observation quiet"}>
-          {excerpt || "No observation yet"}
+          {excerpt || "No observations yet"}
         </p>
         <p className="small quiet">
           {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {shownDay(foundAt)}
@@ -414,8 +413,8 @@ function Wonders({ page, view, filtered }: { page: WonderPage; view: JournalView
         ) : (
           <p className="quiet">
             {filtered
-              ? "No artifacts or events match."
-              : "None yet. Save a reflection that uses a Quote to find an artifact. Complete an essay about two works to see a celestial event."}
+              ? "No artifacts or events found."
+              : "None yet. Write a reflection with a quote to find an artifact, or an essay about two works to see a celestial event."}
           </p>
         )}
       </section>
@@ -432,7 +431,7 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
       </span>
       <div className="journal-text">
         <p className="journal-name serif">{name}</p>
-        <p>{recipe?.about ?? "Its picture cannot be shown."}</p>
+        <p>{recipe?.about ?? "Couldn’t show its picture."}</p>
         <p className="small quiet">
           {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {shownDay(foundAt)}
           {essay && (

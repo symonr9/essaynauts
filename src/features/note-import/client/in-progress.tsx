@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Confirm } from "@/ui/controls";
 import type { SavedReview, SavedSources } from "../shared/sources";
 
-const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+const count = (total: number) => `${total} ${total === 1 ? "note" : "notes"}`;
 
 interface InProgressProps {
   saved: SavedSources;
@@ -29,7 +29,7 @@ export function InProgress(props: InProgressProps) {
   ];
   return (
     <section className="stack-tight import-waiting-reviews" aria-labelledby="in-progress">
-      <h2 id="in-progress">Review in progress</h2>
+      <h2 id="in-progress">Continue your import</h2>
       <ul className="stack-tight" role="list" aria-labelledby="in-progress">
         {sources.length > 0 && (
           <li className="panel row line-end">
@@ -79,8 +79,8 @@ export function InProgress(props: InProgressProps) {
         onConfirm={() => onDelete(deleting!.id)}
       >
         <p>
-          {deleting?.title}: {count(deleting?.notes ?? 0)} not added yet. They are deleted. Notes you added
-          stay in your library.
+          {deleting?.title}: {count(deleting?.notes ?? 0)} not added yet and will be deleted. Notes you’ve
+          already added won’t change.
         </p>
       </Confirm>
     </section>

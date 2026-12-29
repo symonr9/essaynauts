@@ -72,7 +72,7 @@ const toText = () =>
   );
 
 /** Shown while the server waits for every tab to save. */
-const PAUSED = "Essaynauts is closing or restoring a backup. You can write again when it is back.";
+const PAUSED = "Essaynauts is closing or restoring a backup. You can keep writing once it’s back.";
 
 /** One name per browser tab, so reopening an essay here never looks like a second writer. */
 const TAB = globalThis.crypto?.randomUUID?.() ?? "unnamed-tab";
@@ -167,14 +167,14 @@ function Unreadable(props: {
       <h1>{displayTitle(essay.title)}</h1>
       <Message tone="warn">
         {damaged
-          ? "The saved copy of this essay is damaged. It was left unchanged."
-          : "A newer version of Essaynauts wrote this essay. Open it there to edit it. It was left unchanged."}
+          ? "This essay’s file is damaged, so it can’t be opened. We haven’t changed it."
+          : "This essay was saved by a newer version of Essaynauts. Update the app to edit it."}
       </Message>
       {error && <Message tone="bad">{error}</Message>}
       {damaged && content.fallback && (
         <p>
-          An earlier copy from {new Date(content.fallback.at).toLocaleString()} opens correctly. Using it
-          keeps the damaged copy too.
+          An earlier copy from {new Date(content.fallback.at).toLocaleString()} still works. If you use it,
+          we’ll keep the damaged copy too.
         </p>
       )}
       <div className="row">
@@ -184,7 +184,7 @@ function Unreadable(props: {
           </Button>
         )}
         <Button icon="download" onClick={() => downloadRaw(essay.title, content.raw)}>
-          Download what is stored
+          Download the damaged copy
         </Button>
       </div>
     </section>
@@ -196,7 +196,7 @@ const LEAF = "\ufffc";
 
 const STATUS: Record<SaveState, string> = {
   saved: "Saved",
-  pending: "Not saved yet",
+  pending: "Unsaved changes",
   saving: "Saving…",
   failed: "Not saved",
 };
@@ -522,7 +522,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     setNotice(null);
     const { mode } = current();
     if (!(await queue.current!.flush())) {
-      setNotice("The editor stays as it is until your text saves. Try the save again, then switch.");
+      setNotice("Your text needs to save before you can switch. Try saving again.");
       return;
     }
     const before = current();
@@ -639,9 +639,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     // The reply can arrive after the writer changed views or another tab took over.
     const { document: last, editor: live } = open.current;
     const box = source.current;
-    if (!mayWrite.current) throw new ApiError("not_writer", 0, "Another tab is writing this essay now.");
+    if (!mayWrite.current) throw new ApiError("not_writer", 0, "This essay is being edited in another tab.");
     if (!isOpen()) {
-      throw new ApiError("moved", 0, "The view changed before the Quote arrived. Insert it again.");
+      throw new ApiError("moved", 0, "The view changed before the quote was added. Try again.");
     }
     if (last.mode === "visual") {
       live!
@@ -727,7 +727,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     if (readOnly) return;
     setNotice(null);
     cite(quote).then(
-      () => setNotice("Quote added to your essay with its source."),
+      () => setNotice("Quote added."),
       (error) => setNotice(messageOf(error)),
     );
   };
@@ -852,7 +852,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     try {
       const { src } = await attachImage(essay.id, file);
       if (mayWrite.current) return src;
-      setNotice("The image was not added, because this essay can no longer be changed here.");
+      setNotice("The image wasn’t added, because this essay is open for editing somewhere else.");
       return null;
     } catch (error) {
       setNotice(messageOf(error));
@@ -881,7 +881,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       take: true,
     }).catch(() => null);
     if (!answer?.writer) {
-      setNotice("The other tab still has unsaved text. Return to it to finish saving.");
+      setNotice("The other tab has unsaved text. Go back to it to finish saving.");
       return;
     }
     const saver = queue.current!;
@@ -942,13 +942,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const view = document_.mode === "visual" ? "visual" : isPreview ? "preview" : "markdown";
   /** Why this tab cannot change the text now, if it cannot. */
   const why = !writer
-    ? "Another tab is writing this essay."
+    ? "This essay is being edited in another tab."
     : closing
       ? closing
       : isReplaced
-        ? "A newer version is opening."
+        ? "Opening the latest version."
         : isLeaving
-          ? "This essay is moving."
+          ? "Moving this essay…"
           : undefined;
   const options: MenuItem[] = [
     { label: "Download Markdown", icon: "download", onSelect: () => void download() },
@@ -1031,7 +1031,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           </span>
           {/* Every autosave would be too much to hear. Announce only that a problem is over. */}
           <span className="visually-hidden" role="status">
-            {recovered && !problem ? "Your text is saved again." : ""}
+            {recovered && !problem ? "Your text is saved." : ""}
           </span>
           <div className="row essay-actions">
             {!focus && (
@@ -1096,13 +1096,13 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       </div>
       <div className="stack essay-main">
         {restored && status !== "saved" && (
-          <Message tone="warn">This text was not saved when you left. It is open here again.</Message>
+          <Message tone="warn">We brought back text that wasn’t saved when you left.</Message>
         )}
         {overtaken.map((text, index) => (
           <Message key={index} tone="warn">
             <p>
-              A newer version was saved while this tab held text that was not. The newer version is open here.
-              Your unsaved text stays in this tab until you decide.
+              This essay was changed somewhere else, so you’re seeing the latest version. Your unsaved text is
+              still here until you decide what to do with it.
             </p>
             <div className="row">
               <Button onClick={() => void copyEssay(text.title, text.document).then(setNotice)}>
@@ -1120,16 +1120,16 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
                   toText();
                 }}
               >
-                The newer version stays. The unsaved text is lost.
+                Your unsaved text will be lost. The latest version won’t change.
               </DiscardButton>
             </div>
           </Message>
         ))}
         {!writer && (
           <Message tone="warn">
-            <p>Another tab is writing this essay, so this one is for reading.</p>
+            <p>You’re editing this essay in another tab, so it’s read-only here.</p>
             <div>
-              <Button onClick={() => void takeOver()}>Write here instead</Button>
+              <Button onClick={() => void takeOver()}>Edit here instead</Button>
             </div>
           </Message>
         )}
@@ -1220,9 +1220,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         {problem && (
           <div className="save-problem">
             <Message tone="bad">
-              <p>{problem} This tab still has your text.</p>
+              <p>{problem} Your text is still in this tab.</p>
               <div className="row">
-                <Button onClick={() => void retry()}>Retry</Button>
+                <Button onClick={() => void retry()}>Try again</Button>
                 <Button onClick={() => void copyEssay(open.current.title, current()).then(setNotice)}>
                   Copy this text
                 </Button>
@@ -1273,7 +1273,9 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
         onClose={() => setOutlining(null)}
         onSaved={(name) => {
           setOutlining(null);
-          setNotice(`Saved the outline “${name}”. Choose it under Type or outline on the Essays page.`);
+          setNotice(
+            `Saved the outline “${name}”. You’ll find it under Type or outline when you start an essay.`,
+          );
         }}
       />
       <p className="small essay-back">

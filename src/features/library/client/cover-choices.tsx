@@ -75,7 +75,7 @@ export function WorkCovers({ work, chosen, busy, onChoose, onProblem }: WorkCove
       if (found.covers.length) {
         setCovers(found.covers);
         rescueFocus(() => area.current?.querySelector<HTMLElement>(".cover-choice"));
-      } else onProblem("Open Library has no covers for this book.");
+      } else onProblem("No covers found on Open Library.");
     } catch (reason) {
       onProblem(messageOf(reason));
     }

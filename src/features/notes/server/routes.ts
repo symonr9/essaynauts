@@ -74,7 +74,7 @@ export const noteRoutes = [
   route("DELETE /highlights/:id", {}, ({ app, params }) => removeHighlight(app, params.id!)),
   route("GET /quotes", {}, ({ app, query }) => {
     const scope = quoteScope.safeParse(Object.fromEntries(query));
-    if (!scope.success) throw new AppError("invalid_input", 400, "That place to look does not exist.");
+    if (!scope.success) throw new AppError("invalid_input", 400, "Choose a different place to look.");
     return listQuotes(app, searchOf(query), query.get("after"), scope.data);
   }),
 ];

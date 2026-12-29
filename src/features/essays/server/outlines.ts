@@ -71,7 +71,7 @@ export function saveOutline(app: App, input: z.output<typeof outlineInput>): Pro
       .where(eq(outline.ownerId, app.ownerId))
       .get()!;
     if (total >= MAX_OUTLINES) {
-      throw new AppError("too_many", 409, `You can keep ${MAX_OUTLINES} outlines. Delete one first.`);
+      throw new AppError("too_many", 409, `You can save up to ${MAX_OUTLINES} outlines. Delete one first.`);
     }
     const row = {
       id,

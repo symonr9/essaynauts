@@ -74,9 +74,11 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   const help = page.getByRole("dialog", { name: "Import notes" });
   await expect(help).toContainText("choose Sort my notes");
   await help.getByRole("button", { name: "Next" }).click();
-  await expect(help).toContainText("You do not need a model.");
+  await expect(help).toContainText("Have notes from several books");
   await help.getByRole("button", { name: "Next" }).click();
-  await expect(help).toContainText("A model is optional and usually sorts better.");
+  await expect(help).toContainText("Without AI, leave a blank line");
+  await help.getByRole("button", { name: "Next" }).click();
+  await expect(help).toContainText("With AI on, you can paste your notes as they are.");
   await page.keyboard.press("Escape");
   await expect(help).toBeHidden();
   await sort(page);
@@ -85,17 +87,17 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await box(page).fill("word ".repeat(20_001));
   expect(await box(page).getAttribute("maxlength")).toBeNull();
   await sort(page);
-  await expect(problem(page)).toContainText("This is too long to sort at once.");
+  await expect(problem(page)).toContainText("That’s too long to sort at once.");
   await box(page).fill(PASTED);
   await sort(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(cards(page)).toHaveCount(3);
-  await page.getByRole("button", { name: "Divide Note 1 into 2 Quotes" }).click();
+  await page.getByRole("button", { name: "Split note 1 into 2 quotes" }).click();
   await expect(cards(page)).toHaveCount(4);
   await expect(cards(page).first().getByRole("button", { name: "Edit" })).toBeFocused();
-  await page.getByRole("button", { name: "Leave out Note 4" }).click();
-  await page.getByRole("button", { name: "Edit Note 3" }).click();
+  await page.getByRole("button", { name: "Leave out note 4" }).click();
+  await page.getByRole("button", { name: "Edit note 3" }).click();
   await page.getByLabel("Your thought").fill("I still like this one.");
   await page.getByLabel("Tags", { exact: true }).last().fill("light, tide");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
@@ -108,16 +110,16 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   // Names with commas between them are tags of their own.
   for (const name of ["light", "tide"])
     await expect(cards(page).nth(2).getByText(name, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Add 3 Notes" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 Notes added");
+  await page.getByRole("button", { name: "Add 3 notes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 notes added");
   await page.getByRole("button", { name: "Undo this import" }).click();
-  await expect(page.getByText("3 Notes moved to Trash, where you can restore them.")).toBeVisible();
+  await expect(page.getByText("3 notes moved to Trash.")).toBeVisible();
   await page.getByRole("button", { name: "Import more" }).click();
   await expect(box(page)).toHaveValue("");
   await box(page).fill(PASTED);
   await sort(page);
-  await page.getByRole("button", { name: "Add 3 Notes" }).click();
-  await page.getByRole("link", { name: "See your Notes" }).click();
+  await page.getByRole("button", { name: "Add 3 notes" }).click();
+  await page.getByRole("link", { name: "See your notes" }).click();
   await expect(page.getByText("I like this one.")).toBeVisible();
 });
 
@@ -203,13 +205,13 @@ test("NF-06 a lost reply is asked again, and nothing changes or doubles meanwhil
     },
     { times: 1 },
   );
-  await page.getByRole("button", { name: "Add 3 Notes" }).click();
-  await expect(page.getByText("It is not clear whether these were added.")).toBeVisible();
+  await page.getByRole("button", { name: "Add 3 notes" }).click();
+  await expect(page.getByText("We’re not sure these were added.")).toBeVisible();
   await expect(page.locator("[inert]").getByText("I like this one.")).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 Notes added");
-  await page.getByRole("link", { name: "See your Notes" }).click();
-  await expect(page.getByText("3 Notes", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3 notes added");
+  await page.getByRole("link", { name: "See your notes" }).click();
+  await expect(page.getByText("3 notes", { exact: true })).toBeVisible();
 });
 
 test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, page, model }) => {
@@ -225,7 +227,7 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
     page.getByRole("region", { name: "Sorting imported notes" }).getByText("Saved.", { exact: true }),
   ).toBeVisible();
   await page.goto(`${server.url}/import/notes`);
-  await expect(page.getByText(/Ollama.* reads your notes/)).toBeVisible();
+  await expect(page.getByText(/Ollama.* will read your notes/)).toBeVisible();
 
   const scan = keyOf(NOTES.find(({ id }) => id === "scan-mistakes")!);
   await box(page).fill(scan.input.lines.join("\n"));
@@ -235,7 +237,7 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
   const waiting = page.locator(".import-waiting");
   await expect(waiting).toContainText(/Ollama.* is reading \d+ lines…/);
   await expect(waiting.locator(".import-clock")).toHaveText(/^0:0[1-9]$/);
-  await expect(page.getByRole("status").getByText("The model is reading your notes.")).toBeAttached();
+  await expect(page.getByRole("status").getByText("Reading your notes.")).toBeAttached();
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(waiting).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sort my notes" })).toBeFocused();
@@ -244,7 +246,7 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
   model.held = false;
   model.reply = "No idea.";
   await sort(page);
-  await expect(problem(page)).toContainText("The model did not sort these notes in a usable way.");
+  await expect(problem(page)).toContainText("AI couldn’t sort these notes.");
   // A failure takes the Stop button away. Its keyboard focus moves on.
   model.held = true;
   await sort(page);
@@ -252,25 +254,25 @@ test("NF-07 a model sorts, and the reader decides in bulk", async ({ server, pag
   model.release();
   await expect(problem(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Sort my notes" })).toBeFocused();
-  await expect(page.getByRole("button", { name: "Split at empty lines instead" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Split at blank lines instead" })).toBeVisible();
 
   model.reply = scan.best;
   await sort(page);
   await expect(page.getByText("Will be added to your library")).toBeVisible();
   await expect(cards(page).locator("ins").first()).toBeVisible();
   await page.getByRole("button", { name: "Change all" }).click();
-  await page.getByRole("menuitem", { name: "Use the suggested repairs" }).click();
+  await page.getByRole("menuitem", { name: "Use the suggested fixes" }).click();
   await expect(cards(page).locator("ins")).toHaveCount(0);
-  await page.getByRole("checkbox", { name: /Select Note 1:/ }).check();
+  await page.getByRole("checkbox", { name: /Select note 1:/ }).check();
   await page.getByRole("button", { name: "Change 1 selected" }).click();
-  await page.getByRole("menuitem", { name: "Make Thoughts" }).click();
+  await page.getByRole("menuitem", { name: "Make thoughts" }).click();
   await expect(cards(page).first()).toContainText("Thought");
   await expect(cards(page).nth(1)).toContainText("Quote");
   const title = scan.best.works[0]!.title.text;
   await page.getByRole("button", { name: `Edit ${title}` }).click();
   await page.getByLabel("Title").fill("A Better Title");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: /^Add \d+ Notes?$/ }).click();
+  await page.getByRole("button", { name: /^Add \d+ notes?$/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("added");
   await page.goto(`${server.url}/library`);
   await expect(page.getByText("A Better Title").first()).toBeVisible();
@@ -390,30 +392,30 @@ test("SRC-05 a long paste is named, sorted in parts, stopped, gone on with and a
   await expect(cards(page).first()).toContainText("Moss: Oil runs out first.");
   await page.getByRole("checkbox", { name: "Finished: The Harbor Hour" }).check();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.getByRole("button", { name: "Add 2 Notes and go on" }).click();
+  await page.getByRole("button", { name: "Add 2 notes and continue" }).click();
   // The next one down the list opens at its top, and what was added can still be undone.
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Where oil comes from");
   await expect(heading).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(page.getByText("Why do lamps go out?: 2 Notes added.")).toBeVisible();
+  await expect(page.getByText("Why do lamps go out?: 2 notes added.")).toBeVisible();
   await expect(page.getByText("In your library")).toBeVisible();
   await page.getByRole("button", { name: "Undo adding Why do lamps go out?" }).click();
-  await expect(page.getByText("2 Notes moved to Trash, where you can restore them.")).toBeVisible();
+  await expect(page.getByText("2 notes moved to Trash.")).toBeVisible();
   await expect(heading).toBeFocused();
   await page.getByRole("button", { name: "Back to your sources" }).click();
   await expect(status).toHaveText("3 of 3 sources sorted, 1 added");
 
   // The list outlives the tab.
   await page.reload();
-  await expect(sources(page).nth(1)).toContainText("2 Notes added");
+  await expect(sources(page).nth(1)).toContainText("2 notes added");
   await page.getByRole("button", { name: "Review Where oil comes from" }).click();
   // After the last one comes the first that was passed over.
-  await page.getByRole("button", { name: "Add 2 Notes and go on" }).click();
+  await page.getByRole("button", { name: "Add 2 notes and continue" }).click();
   await expect(heading).toHaveText("The Slow Tide");
-  await page.getByRole("button", { name: "Add 2 Notes", exact: true }).click();
+  await page.getByRole("button", { name: "Add 2 notes", exact: true }).click();
   await expect(heading).toHaveText("Your sources");
-  await expect(page.getByText("The Slow Tide: 2 Notes added.")).toBeVisible();
+  await expect(page.getByText("The Slow Tide: 2 notes added.")).toBeVisible();
   await page.getByRole("button", { name: "Finish" }).click();
   await expect(box(page)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
@@ -447,7 +449,7 @@ test("SRC-06 Stop keeps what is sorted, and one that failed can be split", async
   model.answer = () => "no";
   await page.getByRole("button", { name: "Sort the other 1" }).click();
   await expect(sources(page).nth(2)).toContainText("Not sorted");
-  await page.getByRole("button", { name: "Split the one that failed without the model" }).click();
+  await page.getByRole("button", { name: "Split the one that failed without AI" }).click();
   await expect(status).toHaveText("3 of 3 sources sorted");
   await page.getByRole("button", { name: "End this import" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "End it" }).click();
@@ -467,9 +469,9 @@ test("SRC-07 sources are corrected by hand without a model, at the width of a ph
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
     await page.getByRole("menuitem", { name: item }).click();
   };
-  await act("Where oil comes from", "Join to the one above");
+  await act("Where oil comes from", "Merge with the one above");
   await expect(sources(page)).toHaveCount(2);
-  await act("Why do lamps go out?", "Divide");
+  await act("Why do lamps go out?", "Split");
   await page.getByRole("dialog").getByRole("button", { name: "Where oil comes from" }).click();
   await expect(sources(page)).toHaveCount(3);
   await page.getByRole("checkbox", { name: /lamps/ }).check();
@@ -485,7 +487,7 @@ test("SRC-07 sources are corrected by hand without a model, at the width of a ph
   await page.getByLabel("Title").fill("");
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
-  await expect(problem(page)).toContainText("Give every source a title");
+  await expect(problem(page)).toContainText("Add a title for each source");
   await expect(page.getByRole("button", { name: "Edit Untitled" })).toBeFocused();
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Title" }).fill("The Slow Tide");
@@ -508,7 +510,7 @@ test("SRC-01 notes from one work can stay whole", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
   await sort(page);
-  await page.getByRole("button", { name: "They are all from one work" }).click();
+  await page.getByRole("button", { name: "They’re all from one place" }).click();
   await sort(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
   await expect(cards(page)).toHaveCount(3);
@@ -549,10 +551,10 @@ test("SRC-08 a range is picked with Shift, and what was left out can all come ba
   await all("Put back");
   // A talk gets its kind in the review too.
   await page.getByRole("button", { name: "Edit The Slow Tide" }).click();
-  await page.getByLabel("What it is").selectOption("Sermon");
+  await page.getByLabel("Type").selectOption("Sermon");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Sermon · Will be added to your library")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add 2 Notes and go on" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add 2 notes and continue" })).toBeVisible();
 });
 
 test("SRC-05 leaving while a source is added leaves nothing behind, and an old error makes way", async ({
@@ -570,7 +572,7 @@ test("SRC-05 leaving while a source is added leaves nothing behind, and an old e
     await held;
     await route.continue();
   });
-  await page.getByRole("button", { name: /and go on$/ }).click();
+  await page.getByRole("button", { name: /and continue$/ }).click();
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Library");
   const done = page.waitForResponse(/api\/note-import$/);
@@ -580,7 +582,7 @@ test("SRC-05 leaving while a source is added leaves nothing behind, and an old e
   await page.getByRole("link", { name: "Import notes" }).click();
   await page.getByRole("button", { name: "Continue with your sources" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your sources");
-  await expect(sources(page).nth(0)).toContainText("2 Notes added");
+  await expect(sources(page).nth(0)).toContainText("2 notes added");
 
   await page.route(/note-import\/sources\/[-\da-f]{36}\/open$/, (route) => route.abort());
   await page.getByRole("button", { name: "Review Where oil comes from" }).click();
@@ -616,10 +618,10 @@ test("NF-11 finishing one new work says nothing about another", async ({ server,
   const sent = page.waitForRequest(
     (request) => request.method() === "POST" && /note-import$/.test(request.url()),
   );
-  await page.getByRole("button", { name: "Add 2 Notes" }).click();
+  await page.getByRole("button", { name: "Add 2 notes" }).click();
   const { works: saved } = (await sent).postDataJSON() as { works: { status: string }[] };
   expect(saved.map(({ status }) => status)).toEqual(["finished", "unread"]);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 Notes added");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 notes added");
 });
 
 test("SRC-06 a run waits when the account reached a limit, goes on, and then asks the reader", async ({
@@ -645,47 +647,47 @@ test("SRC-06 a run waits when the account reached a limit, goes on, and then ask
         sources: saved,
         reviews: [],
         left: saved.map(({ id }) => id),
-        limit: "Your account reached a limit.",
+        limit: "Your AI provider asked us to slow down.",
       },
     });
   });
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
-  await expect(page.getByText("Sorting goes on by itself in a minute.")).toBeVisible();
+  await expect(page.getByText("Sorting will continue in about a minute.")).toBeVisible();
   expect(rounds).toBe(1);
   await page.clock.fastForward(61_000);
-  await expect(problem(page)).toContainText("Your account reached a limit.");
+  await expect(problem(page)).toContainText("Your AI provider asked us to slow down.");
   expect(rounds).toBe(2);
   await expect(page.getByRole("button", { name: "Sort 3", exact: true })).toBeVisible();
 });
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
-const progress = (page: Page) => page.getByRole("list", { name: "Review in progress" }).locator("> li");
+const progress = (page: Page) => page.getByRole("list", { name: "Continue your import" }).locator("> li");
 
-test("NF-12 a review waits under Review in progress, and some of its Notes are added before the others", async ({
+test("NF-12 a review waits under Continue your import, and some of its notes are added before the others", async ({
   server,
   page,
 }) => {
   await openReady(server, page, "/import/notes");
-  await expect(page.getByRole("heading", { name: "Review in progress" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Continue your import" })).toHaveCount(0);
   await box(page).fill(PASTED);
   await sort(page);
-  await page.getByRole("button", { name: "Put in Note 1" }).click();
-  await expect(page.getByRole("button", { name: "Put in Note 1" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Leave out Note 3" }).click();
+  await page.getByRole("button", { name: "Keep note 1" }).click();
+  await expect(page.getByRole("button", { name: "Keep note 1" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Leave out note 3" }).click();
   // Leaving at once loses nothing, although the save waits a moment.
   await page.getByRole("button", { name: "Finish later" }).click();
   await expect(heading(page)).toHaveText("Import notes");
   await expect(box(page)).toHaveValue("");
-  await expect(progress(page)).toContainText(["A lamp is a small promise. · 2 Notes"]);
+  await expect(progress(page)).toContainText(["A lamp is a small promise. · 2 notes"]);
   await page.reload();
   await page.getByRole("button", { name: "Continue A lamp is a small promise." }).click();
   await expect(cards(page).nth(2)).toContainText("Left out.");
 
   // What is put in goes to the library now. The rest stays.
-  await page.getByRole("button", { name: "Add the 1 put in" }).click();
-  await expect(page.getByText("1 Note added.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add 1 note" }).click();
+  await expect(page.getByText("1 note added.", { exact: true })).toBeVisible();
   await expect(cards(page)).toHaveCount(2);
-  await expect(page.getByText("1 Note added before.")).toBeVisible();
+  await expect(page.getByText("1 note added before.")).toBeVisible();
   // The address leads back here, also after a reload.
   await page.reload();
   await expect(heading(page)).toHaveText("Review your notes");
@@ -693,10 +695,10 @@ test("NF-12 a review waits under Review in progress, and some of its Notes are a
   await page.goBack();
   await expect(progress(page)).toContainText(["1 added, 1 left"]);
   await page.goForward();
-  await page.getByRole("button", { name: "Add 1 Note" }).click();
-  await expect(heading(page)).toHaveText("1 Note added");
-  await page.getByRole("link", { name: "See your Notes" }).click();
-  await expect(page.getByText("2 Notes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add 1 note" }).click();
+  await expect(heading(page)).toHaveText("1 note added");
+  await page.getByRole("link", { name: "See your notes" }).click();
+  await expect(page.getByText("2 notes", { exact: true })).toBeVisible();
   await page.goto(`${server.url}/import/notes`);
   await expect(box(page)).toBeVisible();
   await expect(progress(page)).toHaveCount(0);
@@ -712,22 +714,22 @@ test("NF-12 a save that fails says so and is made again, and another tab takes o
   await sort(page);
   const path = /note-import\/sources\/[-\da-f]{36}$/;
   await page.route(path, (route) => route.abort());
-  await page.getByRole("button", { name: "Put in Note 1" }).click();
-  await expect(problem(page)).toContainText("Essaynauts is not running.");
+  await page.getByRole("button", { name: "Keep note 1" }).click();
+  await expect(problem(page)).toContainText("Essaynauts isn’t running.");
   await page.unroute(path);
   await page.getByRole("button", { name: "Save again" }).click();
   await expect(page.getByText("Your progress is saved.")).toBeVisible();
 
   const other = await context.newPage();
   await other.goto(page.url());
-  await expect(other.getByRole("button", { name: "Put in Note 1" })).toHaveAttribute("aria-pressed", "true");
-  await other.getByRole("button", { name: "Leave out Note 2" }).click();
+  await expect(other.getByRole("button", { name: "Keep note 1" })).toHaveAttribute("aria-pressed", "true");
+  await other.getByRole("button", { name: "Leave out note 2" }).click();
   await expect(other.getByText("Your progress is saved.")).toBeVisible();
-  await page.getByRole("button", { name: "Leave out Note 3" }).click();
+  await page.getByRole("button", { name: "Leave out note 3" }).click();
   await expect(problem(page)).toContainText("This review is open in another tab");
   await page.getByRole("button", { name: "Open it here" }).click();
-  await expect(page.getByRole("button", { name: "Put back Note 2" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Leave out Note 3" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Put back note 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Leave out note 3" })).toBeVisible();
 });
 
 test("NF-12 the text comes back when a review is dropped for it, and a review can be deleted", async ({
@@ -748,18 +750,18 @@ test("NF-12 the text comes back when a review is dropped for it, and a review ca
   await expect(progress(page)).toHaveCount(0);
 });
 
-test("NF-13 filters show one kind of Note, and tags go on many at once", async ({ server, page }) => {
+test("NF-13 filters show one kind of note, and tags go on many at once", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
   await box(page).fill("# Tides\n## sea\n\nOne.\n\nTwo.\n\nThree.\n\nFour.");
   await sort(page);
   await expect(cards(page)).toHaveCount(4);
   const show = (name: string) => page.getByRole("group", { name: "Show" }).getByRole("radio", { name });
   await show("Not reviewed (4)").check();
-  await page.getByRole("button", { name: "Put in Note 1" }).click();
+  await page.getByRole("button", { name: "Keep note 1" }).click();
   // The Note leaves the list, and the keyboard goes on with the next one.
   await expect(cards(page)).toHaveCount(3);
   await expect(page.locator(".import-note").first().locator(":focus")).toHaveCount(1);
-  await page.getByRole("button", { name: "Leave out Note 2" }).click();
+  await page.getByRole("button", { name: "Leave out note 2" }).click();
   await show("Left out (1)").check();
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toContainText("Two.");
@@ -768,15 +770,15 @@ test("NF-13 filters show one kind of Note, and tags go on many at once", async (
 
   // Without a choice, tags go on what is shown and on nothing else.
   await page.getByRole("button", { name: "Tag all 2" }).click();
-  const dialog = page.getByRole("dialog", { name: "Tags for 2 Notes" });
+  const dialog = page.getByRole("dialog", { name: "Tags for 2 notes" });
   await dialog.getByRole("combobox", { name: "Tags" }).fill("salt");
   await page.keyboard.press("Enter");
   await dialog.getByRole("combobox", { name: "Tags" }).fill("tide");
   await dialog.getByRole("checkbox", { name: /^sea/ }).check();
   await dialog.getByRole("button", { name: "Save tags" }).click();
-  await expect(page.getByText("Tags changed on 2 Notes.")).toBeVisible();
+  await expect(page.getByText("Tags changed on 2 notes.")).toBeVisible();
   const tags = (number: number) =>
-    page.getByRole("list", { name: `Tags of Note ${number}` }).getByRole("listitem");
+    page.getByRole("list", { name: `Tags of note ${number}` }).getByRole("listitem");
   await expect(tags(3)).toHaveText(["salt", "tide"]);
   await expect(tags(4)).toHaveText(["salt", "tide"]);
   await show("All (4)").check();
@@ -784,17 +786,17 @@ test("NF-13 filters show one kind of Note, and tags go on many at once", async (
 
   // A choice wins, and what is selected can be put in at once.
   await page.getByRole("button", { name: "Select all" }).click();
-  await page.getByRole("checkbox", { name: /Select Note 1:/ }).uncheck();
+  await page.getByRole("checkbox", { name: /Select note 1:/ }).uncheck();
   await page.getByRole("button", { name: "Tag 3 selected" }).click();
   await page.getByRole("dialog").getByRole("combobox", { name: "Tags" }).fill("late");
   await page.getByRole("dialog").getByRole("button", { name: "Save tags" }).click();
   await expect(tags(2)).toHaveText(["sea", "late"]);
   await expect(tags(1)).toHaveText(["sea"]);
   await page.getByRole("button", { name: "Change 3 selected" }).click();
-  await page.getByRole("menuitem", { name: "Put in", exact: true }).click();
-  await expect(show("Put in (4)")).toBeVisible();
-  await page.getByRole("button", { name: "Add 4 Notes" }).click();
-  await expect(heading(page)).toHaveText("4 Notes added");
+  await page.getByRole("menuitem", { name: "Keep", exact: true }).click();
+  await expect(show("Keep (4)")).toBeVisible();
+  await page.getByRole("button", { name: "Add 4 notes" }).click();
+  await expect(heading(page)).toHaveText("4 notes added");
 });
 
 test("NF-14 the page names the model, can read it again and leads to its settings", async ({
@@ -805,7 +807,7 @@ test("NF-14 the page names the model, can read it again and leads to its setting
   await openReady(server, page, "/import/notes");
   await expect(problem(page)).toContainText("Something went wrong.");
   await page.getByRole("button", { name: "Try again" }).click();
-  const how = page.getByRole("group", { name: "How it is sorted" });
+  const how = page.getByRole("group", { name: "How to sort" });
   await expect(how).toContainText("Model: None");
   await chooseModel(page, server.url);
   await expect(how).toContainText("Model: small:latest (Ollama)");
@@ -828,22 +830,22 @@ test("NF-12 nothing changes while an add waits for its save", async ({ server, p
     await held;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Put in Note 1" }).click();
-  await page.getByRole("button", { name: "Add the 1 put in" }).click();
+  await page.getByRole("button", { name: "Keep note 1" }).click();
+  await page.getByRole("button", { name: "Add 1 note" }).click();
   await expect(page.locator("[inert]").getByText("I like this one.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Tag / })).toHaveCount(0);
   release();
   await expect(cards(page)).toHaveCount(2);
   // The page starts again at its top, where the way to undo is.
   await expect(heading(page)).toBeFocused();
-  await expect(page.getByText("1 Note added.", { exact: true })).toBeInViewport();
+  await expect(page.getByText("1 note added.", { exact: true })).toBeInViewport();
 });
 
 test("NF-12 after a lost answer, Back and Forward show what is really left", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
   await box(page).fill(PASTED);
   await sort(page);
-  await page.getByRole("button", { name: "Put in Note 1" }).click();
+  await page.getByRole("button", { name: "Keep note 1" }).click();
   await page.route(
     "**/api/note-import",
     async (route) => {
@@ -852,13 +854,13 @@ test("NF-12 after a lost answer, Back and Forward show what is really left", asy
     },
     { times: 1 },
   );
-  await page.getByRole("button", { name: "Add the 1 put in" }).click();
-  await expect(page.getByText("It is not clear whether these were added.")).toBeVisible();
+  await page.getByRole("button", { name: "Add 1 note" }).click();
+  await expect(page.getByText("We’re not sure these were added.")).toBeVisible();
   await page.goBack();
   await expect(box(page)).toBeVisible();
   await page.goForward();
   await expect(cards(page)).toHaveCount(2);
-  await expect(page.getByText("1 Note added before.")).toBeVisible();
+  await expect(page.getByText("1 note added before.")).toBeVisible();
 });
 
 test("NF-12 an old change that could not be saved does not replace newer ones", async ({
@@ -870,18 +872,18 @@ test("NF-12 an old change that could not be saved does not replace newer ones", 
   await box(page).fill(PASTED);
   await sort(page);
   await page.route(SAVE, (route) => route.abort());
-  await page.getByRole("button", { name: "Leave out Note 1" }).click();
+  await page.getByRole("button", { name: "Leave out note 1" }).click();
   await expect(problem(page)).toBeVisible();
   const other = await context.newPage();
   await other.goto(page.url());
-  await other.getByRole("button", { name: "Put in Note 2" }).click();
+  await other.getByRole("button", { name: "Keep note 2" }).click();
   await expect(other.getByText("Your progress is saved.")).toBeVisible();
   await page.goBack();
   await page.unroute(SAVE);
   await page.getByRole("button", { name: "Continue A lamp is a small promise." }).click();
-  await expect(page.getByRole("button", { name: "Put in Note 2" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Leave out Note 1" })).toBeVisible();
-  await expect(problem(page)).toContainText("went on in another tab");
+  await expect(page.getByRole("button", { name: "Keep note 2" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Leave out note 1" })).toBeVisible();
+  await expect(problem(page)).toContainText("You continued this review in another tab");
 });
 
 test("NF-13 the keyboard keeps its place, and the bar says what a change did", async ({ server, page }) => {
@@ -889,16 +891,16 @@ test("NF-13 the keyboard keeps its place, and the bar says what a change did", a
   await box(page).fill("One.\n\nTwo.\n\nThree.");
   await sort(page);
   const show = (name: string) => page.getByRole("group", { name: "Show" }).getByRole("radio", { name });
-  await show("Put in (0)").check();
+  await show("Keep (0)").check();
   await expect(page.getByRole("button", { name: /^(Tag|Change) / })).toHaveCount(0);
   await show("Not reviewed (3)").check();
-  await page.getByRole("button", { name: "Put in Note 1" }).focus();
+  await page.getByRole("button", { name: "Keep note 1" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Put in Note 2" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Keep note 2" })).toBeFocused();
   await page.getByRole("button", { name: "Select all" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Tag 2 selected" })).toBeFocused();
   await page.getByRole("button", { name: "Change 2 selected" }).click();
   await page.getByRole("menuitem", { name: "Leave out", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "2 Notes left out." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "2 notes left out." })).toBeVisible();
 });

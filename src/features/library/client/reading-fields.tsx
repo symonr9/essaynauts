@@ -103,7 +103,7 @@ export function ReadingFields({ medium, value, onChange, statusHint, only }: Rea
         />
       </div>
       <p id={datesHint} className="small quiet">
-        Both are optional, and a year alone is enough.
+        Optional. You can enter just the year.
       </p>
       <div className="grid">
         <Field label={words.times} hint={words.timesHint}>
@@ -112,7 +112,7 @@ export function ReadingFields({ medium, value, onChange, statusHint, only }: Rea
               {...control}
               inputMode="numeric"
               pattern="[0-9]{1,3}"
-              title="Use digits only."
+              title="Use numbers only."
               autoComplete="off"
               value={value.readCount}
               onChange={(event) => onChange({ readCount: event.target.value })}

@@ -57,14 +57,12 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
     }
   };
   const add = (first: () => Promise<void>, picked: Picked) =>
-    run(first, () => api("POST", path, picked), "Linked. It shows on both.");
+    run(first, () => api("POST", path, picked), "Linked.");
   const remove = (links: Resource<LinkedPage>, item: LinkedItem, position: number) =>
     void run(
       links.reload,
       () => api("DELETE", `${path}/${item.id}`),
-      item.main
-        ? "Unlinked. Nothing was deleted, and the subject has no main essay now."
-        : "Unlinked. Nothing was deleted.",
+      item.main ? "Unlinked. This subject no longer has a main essay." : "Unlinked.",
     ).then((ok) => ok && focusRow(list.current, position));
   return (
     <div className="stack-tight focus-target" ref={area} tabIndex={-1}>

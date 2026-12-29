@@ -108,10 +108,10 @@ export function EmptyTrash({ kind, one, drafts, onRemoved, onDone, children }: E
         busy={busy}
       >
         {children}
-        {asked?.hasDraft && <p>A reflection you began on one of these was not saved. It goes too.</p>}
+        {asked?.hasDraft && <p>You have an unsaved reflection on one of these. It will be deleted too.</p>}
         {fauna.length > 0 && (
           <div className="stack-tight">
-            <p>Choose what happens to the Fauna from {many(fauna.length)}.</p>
+            <p>Choose what to do with the Fauna from {many(fauna.length)}.</p>
             {fauna.length > 1 && (
               <div className="row">
                 <Button onClick={() => choose(fauna, true)}>Keep all</Button>
@@ -131,7 +131,7 @@ export function EmptyTrash({ kind, one, drafts, onRemoved, onDone, children }: E
                           checked={keep[item.id] === value}
                           onChange={() => choose([item], value)}
                         />
-                        {value ? "Keep in the Field Journal" : "Remove it too"}
+                        {value ? "Keep in the Field Journal" : "Delete it too"}
                       </label>
                     ))}
                   </fieldset>
@@ -139,7 +139,9 @@ export function EmptyTrash({ kind, one, drafts, onRemoved, onDone, children }: E
               ))}
             </ul>
             {asked!.faunaTotal > fauna.length && (
-              <p>The Fauna from {many(asked!.faunaTotal - fauna.length)} more stay in the Field Journal.</p>
+              <p>
+                The Fauna from {many(asked!.faunaTotal - fauna.length)} more will stay in the Field Journal.
+              </p>
             )}
           </div>
         )}

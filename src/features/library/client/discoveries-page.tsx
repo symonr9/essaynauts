@@ -75,7 +75,7 @@ export function DiscoveriesPage() {
           planets + flora ? (
             <>
               <div className="row row-between">
-                <p>{things(planets, flora)} from your library. They are yours already.</p>
+                <p>{things(planets, flora)} from your library.</p>
                 <InWindowPart slot="foot">
                   <Button kind="primary" onClick={() => void reveal(null, 0)}>
                     Reveal all
@@ -98,12 +98,12 @@ export function DiscoveriesPage() {
                 ))}
               </ul>
               {planets + flora > discoveries.length && (
-                <p className="small quiet">More appear here as you reveal these.</p>
+                <p className="small quiet">Reveal these to see more.</p>
               )}
             </>
           ) : (
             <div className="empty stack-tight">
-              <p className="quiet">You have seen everything you found.</p>
+              <p className="quiet">That’s everything! You’ve seen all your discoveries.</p>
               <p className="row">
                 <Link href="/library">Open your library</Link>
                 <Link href="/journal">Open the Field Journal</Link>

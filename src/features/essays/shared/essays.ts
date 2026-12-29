@@ -58,7 +58,7 @@ export const saveInput = z.strictObject({
   baseRevision: z.int().positive(),
   tab,
   title: z.string().max(300),
-  document: z.custom<EssayDocument>(isEssayDocument, "This essay uses a format Essaynauts cannot save."),
+  document: z.custom<EssayDocument>(isEssayDocument, "Essaynauts can’t save this essay’s format."),
   /** Keep the previous version before a change of editor. */
   converting: z.boolean().default(false),
   /** Replace a damaged essay after keeping its bytes. */
@@ -107,7 +107,7 @@ export const exportInput = z.strictObject({
   /** Markdown in a ZIP with its images, one web page, or a Word document. */
   format: z.enum(["markdown", "web", "word"]).default("markdown"),
   title: z.string().max(300),
-  document: z.custom<EssayDocument>(isEssayDocument, "This essay could not be prepared."),
+  document: z.custom<EssayDocument>(isEssayDocument, "Couldn’t prepare this essay. Try again."),
 });
 
 export const VIEWS = ["active", "archive", "trash"] as const;

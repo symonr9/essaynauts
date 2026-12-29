@@ -58,7 +58,7 @@ function exportZip(app: App, title: string, document: EssayDocument): Response {
     }
     total += bytes.length;
     if (total > MAX_EXPORT_BYTES) {
-      throw new AppError("too_large", 413, "The images in this essay are too large for one ZIP.");
+      throw new AppError("too_large", 413, "The images in this essay are too large for one download.");
     }
     entries.push({ name: `images/${name}`, bytes });
   }
@@ -153,7 +153,7 @@ export const essayRoutes = [
   ),
   route("POST /essays/:id/move/:move", {}, ({ app, params }) => {
     const move = MOVES.safeParse(params.move);
-    if (!move.success) throw new AppError("not_found", 404, "That page or action does not exist.");
+    if (!move.success) throw new AppError("not_found", 404, "We couldn’t find that page.");
     return moveEssay(app, params.id!, move.data satisfies Move);
   }),
   route("POST /essays/:id/images", { raw: true }, async ({ app, params, query, request }) =>

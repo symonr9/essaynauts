@@ -33,14 +33,14 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]["value"];
 
 /** A day as the reader wrote it. It never moves with the time zone. */
-export const calendarDate = z.string().refine(isCalendarDate, "Use a real date, such as 2026-02-18.");
+export const calendarDate = z.string().refine(isCalendarDate, "Enter a real date, like 2026-02-18.");
 
 /** When something was read or happened, as exactly as the reader knows: a year, a month or a day. */
 export const readingDate = z
   .string()
   .refine(
     (value) => /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value) || isCalendarDate(value),
-    "Use a year, a month or a day, such as 2026, 2026-02 or 2026-02-18.",
+    "Enter a year, month or day, like 2026, 2026-02 or 2026-02-18.",
   );
 
 const optional = (max: number) =>
@@ -93,7 +93,7 @@ const url = z
     if (!value.trim()) return null;
     const address = cleanAddress(value);
     if (address === null)
-      context.addIssue({ code: "custom", message: "Use a web address, such as https://example.com/story." });
+      context.addIssue({ code: "custom", message: "Enter a web address, like https://example.com/story." });
     return address;
   })
   .nullable();
@@ -137,15 +137,15 @@ const bookFields = z.strictObject({
 export const bookInput = bookFields
   .refine(({ medium: kind, facts }) => checkFacts(kind, facts) !== null, {
     path: ["facts"],
-    message: "One of these details does not fit.",
+    message: "Something in these details isn’t right. Check them and try again.",
   })
   .refine(({ medium: kind, lookupKey: key }) => key === null || isKeyFor(key, kind), {
     path: ["lookupKey"],
-    message: "That search result is something else.",
+    message: "That result is a different type.",
   })
   .refine(({ medium: kind, url: address }) => address === null || hasPage(kind), {
     path: ["url"],
-    message: "Only an article or a talk has a web address.",
+    message: "Only articles and talks can have a web address.",
   });
 
 export const bookChange = z.strictObject({

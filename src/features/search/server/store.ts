@@ -99,7 +99,7 @@ export class Store {
   private static replace(file: string): Database.Database {
     for (const end of ["", "-wal", "-shm"]) fs.rmSync(`${file}${end}`, { force: true, maxRetries: 5 });
     const db = Store.open(file);
-    if (!db) throw new Error("The search index could not be made.");
+    if (!db) throw new Error("Couldn’t set up search.");
     return db;
   }
 

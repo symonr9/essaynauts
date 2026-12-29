@@ -5,7 +5,7 @@ import { ActionMenu } from "@/ui/menu";
 import { kindLabel, type NoteSummary } from "../shared/notes";
 
 export const noteTitle = (note: Pick<NoteSummary, "kind" | "text" | "url">) =>
-  `${kindLabel(note.kind)}: ${(note.text || note.url || "").slice(0, 60)}`;
+  `${kindLabel(note.kind).toLowerCase()}: ${(note.text || note.url || "").slice(0, 60)}`;
 
 interface NoteMenuProps {
   note: NoteSummary;
@@ -34,7 +34,7 @@ export function NoteMenu({ note, onDone, onTrash }: NoteMenuProps) {
           onSelect: () =>
             void navigator.clipboard.writeText(words).then(
               () => onDone({ tone: "good", text: "Copied." }),
-              () => onDone({ tone: "bad", text: "The browser did not allow copying." }),
+              () => onDone({ tone: "bad", text: "Your browser blocked copying." }),
             ),
         },
         { label: "Move to Trash", icon: "trash", divided: true, onSelect: onTrash },

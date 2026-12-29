@@ -40,11 +40,7 @@ function Place({ bookId, onChange }: BookWorldProps) {
         <>
           {waiting > 0 && (
             <Message>
-              <p>
-                {world
-                  ? "Something new is waiting to be seen here."
-                  : "This world came with an import, and you have not seen it yet."}
-              </p>
+              <p>{world ? "There’s something new to see here." : "You haven’t seen this world yet."}</p>
               <div>
                 <Link className="button" href="/library/discoveries">
                   Open your discoveries
@@ -82,7 +78,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
     try {
       onChange(await api<BookWorld>("PUT", `/worlds/${bookId}`, { recipe: before }));
       setBefore(null);
-      setNotice("The earlier look is back.");
+      setNotice("Back to the previous look.");
     } catch (error) {
       setNotice(null);
       setProblem(messageOf(error));
@@ -118,7 +114,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
             </>
           ) : (
             <Message tone="warn">
-              This world’s picture cannot be shown. Your library and its discoveries are safe.
+              Couldn’t show this world’s picture. Your library and discoveries are safe.
             </Message>
           )}
           <ol className="world-steps small" aria-label="How it changed">
@@ -132,8 +128,8 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
           {medium === "book" && (
             <p className="small quiet">
               {moons
-                ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages of your preferred edition, up to six.`
-                : "No moons, because your preferred edition has no page count."}
+                ? `${moons} ${moons === 1 ? "moon" : "moons"}: one for every ${MOON_PAGES} pages in your edition, up to six.`
+                : "No moons. Add a page count to your edition to see some."}
             </p>
           )}
           {recipe && (
@@ -156,7 +152,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
           setProblem(null);
           setBefore(recipe);
           onChange(next);
-          setNotice("This world has its new look.");
+          setNotice("World updated.");
         }}
       />
       {recipe && previews.length > 0 && (
@@ -175,7 +171,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
             onChange(next);
             // A world never repeats what stayed with the reader, so that earlier look is gone for good.
             if (before?.motif === next.world?.influence) setBefore(null);
-            setNotice("Added. Look at the horizon.");
+            setNotice("Added. Look for it on the horizon.");
             rescueFocus(() => view.current);
           }}
         />
@@ -189,7 +185,8 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
               <SpecimenList specimens={specimens} />
             ) : (
               <p className="quiet">
-                Nobody yet. Starting and finishing each bring a plant. Essays about it bring creatures.
+                Nobody yet. Start or finish this to find plants, and write an essay about it to find a
+                creature.
               </p>
             )
           }
@@ -238,7 +235,7 @@ function Influence({ bookId, own, onChosen }: InfluenceProps) {
       >
         <Field
           label="Something to add to this world"
-          hint="It appears in the distance, and later discoveries may take after it. Everything already here stays the same. You can choose once."
+          hint="It’ll appear in the distance and may inspire later discoveries. You can only choose once."
           error={error}
         >
           {(control) => (
@@ -271,10 +268,10 @@ function SystemView({ bookId }: { bookId: string }) {
   if (!data) {
     return error ? (
       <Message tone="bad">
-        <p>The other worlds in this system could not be shown. {error}</p>
+        <p>Couldn’t show the other worlds in this system. {error}</p>
         <div>
           <Button busy={loading} onClick={() => void reload()}>
-            Retry
+            Try again
           </Button>
         </div>
       </Message>

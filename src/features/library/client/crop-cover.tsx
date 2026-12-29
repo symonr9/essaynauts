@@ -158,7 +158,7 @@ function CropForm({ source, medium, crop, isNew, onClose, onCrop, onDone }: Omit
                 setFraming(start);
                 setFirst(start);
               }}
-              onError={() => setError("This picture could not be shown. Close this and try another.")}
+              onError={() => setError("Couldn’t open this picture. Try another one.")}
             />
           )}
         </div>

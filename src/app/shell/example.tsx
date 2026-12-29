@@ -18,10 +18,10 @@ const STEPS = [
 ];
 const CLAIM = "Keeping quiet about the gate was a kindness.";
 const ANSWERS = [
-  { value: "keep", label: "I keep the claim" },
-  { value: "qualify", label: "It needs a qualification" },
-  { value: "revise", label: "I would change it" },
-  { value: "open", label: "I leave it open" },
+  { value: "keep", label: "I still agree" },
+  { value: "qualify", label: "It depends" },
+  { value: "revise", label: "I changed my mind" },
+  { value: "open", label: "I’m not sure yet" },
 ] as const;
 
 /** A made-up book and essay to try. Everything stays in this component, so nothing reaches the library. */
@@ -45,8 +45,7 @@ export function ExamplePage() {
       <p className="row small">
         <span className="badge">Example</span>
         <span className="quiet">
-          Step {step + 1} of {STEPS.length}. This book is made up. Nothing here is saved or counts as
-          progress.
+          Step {step + 1} of {STEPS.length}. This book is made up, and nothing here is saved.
         </span>
       </p>
       <h1 id="example-title" ref={heading} tabIndex={-1}>
@@ -79,7 +78,7 @@ export function ExamplePage() {
       {step === 1 && (
         <Field
           label="Your thought"
-          hint="It stays apart from the exact words, so you always know whose words are whose."
+          hint="Your thoughts are kept separate from the quote, so you can always tell them apart."
         >
           {(control) => (
             <textarea
@@ -100,7 +99,7 @@ export function ExamplePage() {
             What is the best reason to keep this claim, and what would change your mind?
           </p>
           <fieldset className="stack-tight">
-            <legend>Where that leaves the claim</legend>
+            <legend>What do you think now?</legend>
             {ANSWERS.map(({ value, label }) => (
               <label key={value} className="choice">
                 <input
@@ -114,8 +113,8 @@ export function ExamplePage() {
             ))}
           </fieldset>
           <p className="small quiet">
-            There is no right answer here. In your own library, Challenge my thinking keeps your conclusion
-            with its date and the passages you weighed.
+            There’s no right answer. In your own library, Challenge my thinking saves your answer with the
+            date and the quotes you looked at.
           </p>
         </section>
       )}
@@ -126,8 +125,8 @@ export function ExamplePage() {
             {thought || "He does not call it a lie. He ties the gate shut, and that is how he says he knows."}
           </p>
           <p className="small quiet">
-            In your own essay, Insert Quote adds the words and their source together. Reaching your word
-            minimum lets a Fauna take shape from what you wrote.
+            In your own essay, Insert quote adds the words and their source together. Once your essay is long
+            enough, you can discover a new creature from it.
           </p>
         </article>
       )}
@@ -143,7 +142,7 @@ export function ExamplePage() {
               Next
             </Button>
             <Link className="button" data-kind="quiet" href="/">
-              Leave the example
+              Exit example
             </Link>
           </>
         ) : (

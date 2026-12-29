@@ -189,8 +189,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
     () => (quotes.data ? findLoose(quotes.data.quotes.filter((quote) => !quote.highlighted)) : []),
     [quotes.data, findLoose],
   );
-  const insert = (quote: QuoteItem) =>
-    void attempt(() => onCite(quote), "Quote added to your essay with its source.");
+  const insert = (quote: QuoteItem) => void attempt(() => onCite(quote), "Quote added.");
   const toCheck = citations.filter(
     ({ state, citation }) => state === "changed" || citation.saved !== "same",
   ).length;
@@ -199,7 +198,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
       {citations.length > 0 && (
         <details className="card">
           <summary>
-            Quotations in this essay: {citations.length}
+            Quotes in this essay: {citations.length}
             {toCheck > 0 && `, ${toCheck} to check`}
           </summary>
           <ul className="stack-tight">
@@ -215,21 +214,21 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                 <p dir="auto">{citation.source}</p>
                 {state === "changed" && (
                   <p>
-                    The essay no longer quotes the saved words: <q dir="auto">{citation.text}</q>
+                    Your essay no longer matches the saved quote: <q dir="auto">{citation.text}</q>
                   </p>
                 )}
                 {citation.saved !== "same" && (
                   <p>
                     {citation.saved === "gone"
-                      ? "The saved Quote is in Trash or was deleted."
-                      : "The saved Quote has changed since you cited it."}
-                    {state === "verified" && " Your essay keeps the words you cited."}
+                      ? "The saved quote was deleted or is in Trash."
+                      : "The saved quote has been edited since."}
+                    {state === "verified" && " Your essay hasn’t changed."}
                   </p>
                 )}
                 {citation.saved !== "gone" && (
                   <p>
-                    <Link href={`/notes/${citation.noteId}`} aria-label={`Open the Quote behind ${label}`}>
-                      Open the Quote
+                    <Link href={`/notes/${citation.noteId}`} aria-label={`Open the quote behind ${label}`}>
+                      Open the quote
                     </Link>
                   </p>
                 )}
@@ -239,13 +238,13 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
         </details>
       )}
       {loose.length > 0 && (
-        <section className="stack-tight" aria-label="Quotations without a source link">
+        <section className="stack-tight" aria-label="Quotes without a source">
           <h2 className="small">Not linked to a source</h2>
           <ul className="stack-tight">
             {loose.map((reference) => (
               <li key={reference.label} className="card small">
                 <p>
-                  The words at [{reference.label}] match a saved Quote:{" "}
+                  The text at [{reference.label}] matches a saved quote:{" "}
                   <q dir="auto">{quotes.data!.quotes.find((quote) => quote.id === reference.noteId)?.text}</q>
                 </p>
                 <div>
@@ -253,11 +252,9 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
                     icon="link"
                     aria-label={`Link ${reference.label} to its source`}
                     aria-disabled={readOnly}
-                    onClick={() =>
-                      !readOnly && void attempt(() => onRelink(reference), "Linked to its source.")
-                    }
+                    onClick={() => !readOnly && void attempt(() => onRelink(reference), "Source linked.")}
                   >
-                    Link to its source
+                    Link source
                   </Button>
                 </div>
               </li>
@@ -274,7 +271,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
           }}
         >
           <SearchBox
-            label={isEverything ? "Search your library" : "Search saved Quotes"}
+            label={isEverything ? "Search your library" : "Search saved quotes"}
             value={search}
             onChange={setSearch}
           />
@@ -308,7 +305,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
         ) : showsList ? (
           <Paged<QuotePage>
             path={`/quotes?${filters}`}
-            what="Quotes"
+            what="quotes"
             line={isFiltered ? placeLine : undefined}
           >
             {(data) =>
@@ -345,7 +342,7 @@ function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: Sidebar
         from={{ kind: "essay", id: essay.id }}
         form={[reflecting, onReflect]}
         asked={[asked, onAsk]}
-        hint="Get a question about something you wrote. Select words to choose which."
+        hint="Get a question about your writing. Select some text to choose which part."
         material={() => essayMaterial(text)}
       />
     </section>
@@ -355,14 +352,14 @@ function Challenge({ essay, text, reflecting, onReflect, asked, onAsk }: Sidebar
 function emptyText(query: string, scope: string): string {
   if (query)
     return scope !== "quotes"
-      ? "No Quote matches that here. Try Everything you saved."
-      : "No Quote matches that.";
-  if (!scope || scope === "quotes") return "Quotes you save from your library appear here.";
+      ? "No matching quotes here. Try Everything you saved."
+      : "No quotes found. Try different words.";
+  if (!scope || scope === "quotes") return "Quotes you save will show up here.";
   if (scope === "books") {
-    return "No saved Quote comes from this essay’s works yet. Add a work to the essay, or choose All quotes.";
+    return "No quotes from the works in this essay yet. Add a work, or try All quotes.";
   }
-  if (scope === "links") return "No Quote is linked to this essay yet. Link one under Properties.";
-  return "No Quote is linked to this subject yet.";
+  if (scope === "links") return "No quotes linked to this essay yet. You can link one under Properties.";
+  return "No quotes linked to this subject yet.";
 }
 
 function Details(props: SidebarProps & { attempt: Attempt }) {
@@ -378,7 +375,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
       essay.state === "draft" && "mark it complete",
     ]
       .filter(Boolean)
-      .join(" or ")}. Saving and downloading always work.`;
+      .join(" or ")}.`;
   const act = (action: "unlock" | "complete" | "draft", done: string) => () => {
     if (!readOnly) void attempt(() => onAction(action), done);
   };
@@ -411,16 +408,16 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
               kind="primary"
               aria-describedby={needs ? rest : undefined}
               aria-disabled={readOnly || short > 0}
-              onClick={short > 0 ? undefined : act("complete", "Marked complete.")}
+              onClick={short > 0 ? undefined : act("complete", "Essay complete. Nice work!")}
             >
               Mark complete
             </Button>
           ) : (
             <Button
               icon="restore"
-              iconOnly="Return to Draft"
+              iconOnly="Back to draft"
               aria-disabled={readOnly}
-              onClick={act("draft", "Returned to Draft.")}
+              onClick={act("draft", "Back to draft.")}
             />
           )}
         </div>
@@ -450,9 +447,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
               icon="fauna"
               aria-describedby={needs ? rest : undefined}
               aria-disabled={readOnly || short > 0}
-              onClick={
-                short > 0 ? undefined : act("unlock", "Fauna unlocked. This essay is still yours to edit.")
-              }
+              onClick={short > 0 ? undefined : act("unlock", "You discovered a new creature!")}
             >
               Unlock Fauna
             </Button>
@@ -485,7 +480,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
       <section className="row line-end" aria-label="Word target">
         <p className="small">
           {essay.wordTarget ? (
-            `Mini-essay: ${wordCount} of ${essay.wordTarget} words. You can keep writing past the target.`
+            `Mini-essay: ${wordCount} of ${essay.wordTarget} words`
           ) : (
             <span className="quiet">No word target</span>
           )}

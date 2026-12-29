@@ -82,12 +82,12 @@ export const ROW_KINDS = {
   new: "New",
   connect: "Already in your library",
   update: "Will update",
-  conflict: "Needs your choice",
+  conflict: "Needs your answer",
   choose: "Choose a match",
   same: "No changes",
   hidden: "Hidden in your library",
   repeat: "Repeated row",
-  invalid: "Cannot be read",
+  invalid: "Can’t be read",
 } as const;
 export type RowKind = keyof typeof ROW_KINDS;
 /** Rows that can change the library. */

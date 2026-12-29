@@ -52,9 +52,9 @@ export interface LinkedPage {
 }
 
 export const DECISIONS = [
-  { value: "keep", label: "I keep the claim" },
-  { value: "qualify", label: "It needs a qualification" },
-  { value: "revise", label: "I would change it" },
+  { value: "keep", label: "I still agree" },
+  { value: "qualify", label: "It depends" },
+  { value: "revise", label: "I changed my mind" },
 ] as const;
 export type Decision = (typeof DECISIONS)[number]["value"];
 const decision = z.enum(["keep", "qualify", "revise"]).nullable();

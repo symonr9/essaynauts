@@ -58,7 +58,7 @@ export function lookUp(asked: string): WordEntry {
   try {
     file = fs.openSync(wordFile(), "r");
   } catch {
-    throw new AppError("no_words", 503, "The word list is missing. Install Essaynauts again to restore it.");
+    throw new AppError("no_words", 503, "The dictionary is missing. Reinstall Essaynauts to fix it.");
   }
   try {
     const { size } = fs.fstatSync(file);

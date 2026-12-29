@@ -28,7 +28,7 @@ interface Gone {
   position: number;
 }
 
-const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+const count = (total: number) => `${total} ${total === 1 ? "note" : "notes"}`;
 
 /** Notes as cards, with the same actions on every page that lists them. */
 export function NoteList({ notes, layout = "grid", from, reload, onTags, empty }: NoteListProps) {
@@ -71,7 +71,7 @@ export function NoteList({ notes, layout = "grid", from, reload, onTags, empty }
       setGone(null);
       setResult({
         tone: "good",
-        text: ids.length === 1 ? "The Note is back." : `${count(ids.length)} are back.`,
+        text: ids.length === 1 ? "Note restored." : `${count(ids.length)} restored.`,
       });
       // Around the list, because an emptied one is only just coming back.
       focusRow(whole.current, position);
@@ -107,7 +107,7 @@ export function NoteList({ notes, layout = "grid", from, reload, onTags, empty }
       {!isSelecting && result?.tone === "bad" && <Message tone="bad">{result.text}</Message>}
       <Selectable
         selection={selection}
-        what="Notes"
+        what="notes"
         items={[
           { label: "Add a tag", icon: "plus", onSelect: () => setTagging("add") },
           { label: "Remove a tag", icon: "close", onSelect: () => setTagging("remove") },
@@ -156,7 +156,7 @@ function Undo({ gone, busy, onUndo }: { gone: Gone; busy: boolean; onUndo: () =>
   const total = gone.ids.length;
   return (
     <p className="row">
-      <span id={said}>{total === 1 ? "The Note is in Trash." : `${count(total)} are in Trash.`}</span>
+      <span id={said}>{total === 1 ? "Note moved to Trash." : `${count(total)} moved to Trash.`}</span>
       <Button data-undo="" icon="restore" busy={busy} aria-describedby={said} onClick={onUndo}>
         Undo
       </Button>

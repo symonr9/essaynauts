@@ -112,7 +112,7 @@ export function EssayBooks(props: EssayBooksProps) {
         </div>
         {startedFrom.map((note) => (
           <p key={note.id} className="small">
-            Began from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a Note"}</Link>
+            Began from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a note"}</Link>
           </p>
         ))}
         {error && <Message tone="bad">{error}</Message>}

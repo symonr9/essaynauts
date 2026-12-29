@@ -26,13 +26,13 @@ import { fromType, TYPES, typeOf } from "../shared/sources";
 import { ChangeMenu, Pick, useSelection } from "@/ui/selection";
 import { TagNotes, withChange } from "./tag-notes";
 
-const count = (total: number) => `${total} ${total === 1 ? "Note" : "Notes"}`;
+const count = (total: number) => `${total} ${total === 1 ? "note" : "notes"}`;
 const OUT: Record<Exclude<OutReason, "">, string> = {
-  saved: "Left out. You already have this Note.",
-  repeated: "Left out. The line beside it says the same.",
-  unrelated: "Left out. It does not seem to belong to these notes.",
-  heading: "Left out. No Note uses this heading.",
-  named: "Left out. It only names the work you chose.",
+  saved: "Left out: you already have this note",
+  repeated: "Left out: it repeats the note next to it",
+  unrelated: "Left out: it doesn’t look like part of your notes",
+  heading: "Left out: no notes under this heading",
+  named: "Left out: it’s just the title",
   reader: "Left out.",
 };
 
@@ -45,9 +45,9 @@ type Decision = "todo" | "in" | "out";
 const decisionOf = (note: ImportNote): Decision => (!isComing(note) ? "out" : note.isIn ? "in" : "todo");
 const SHOWN: { value: Decision | "all"; label: string; empty: string }[] = [
   { value: "all", label: "All", empty: "" },
-  { value: "todo", label: "Not reviewed", empty: "You have looked at every Note." },
-  { value: "in", label: "Put in", empty: "Nothing is put in yet. Choose Put in on a Note you want." },
-  { value: "out", label: "Left out", empty: "Nothing is left out." },
+  { value: "todo", label: "Not reviewed", empty: "You’ve reviewed every note." },
+  { value: "in", label: "Keep", empty: "Nothing yet. Choose Keep on the notes you want." },
+  { value: "out", label: "Left out", empty: "You haven’t left anything out." },
 ];
 const putIn: Edit = () => ({ out: "", isIn: true });
 const leaveOut: Edit = ({ out }) => ({ out: out || "reader", isIn: undefined });
@@ -169,35 +169,35 @@ export function ReviewNotes(props: ReviewProps) {
   };
   const isUsed = (index: number) => coming.some(({ work }) => work === index);
   const many: MenuItem[] = [
-    { label: "Put in", icon: "check", onSelect: () => editMany(ids, putIn, "put in") },
+    { label: "Keep", icon: "check", onSelect: () => editMany(ids, putIn, "put in") },
     { label: "Leave out", onSelect: () => editMany(ids, leaveOut, "left out") },
     ...(affected.some((note) => !isComing(note)) ? [{ label: "Put back", onSelect: putAllBack }] : []),
     { label: "Add or remove tags", divided: true, onSelect: () => setTagging(ids) },
     {
-      label: "Make Quotes",
+      label: "Make quotes",
       icon: "quote",
-      onSelect: () => editMany(ids, () => ({ kind: "quote" }), "marked as Quote"),
+      onSelect: () => editMany(ids, () => ({ kind: "quote" }), "marked as quote"),
     },
     {
-      label: "Make Thoughts",
-      onSelect: () => editMany(ids, () => ({ kind: "thought" }), "marked as Thought"),
+      label: "Make thoughts",
+      onSelect: () => editMany(ids, () => ({ kind: "thought" }), "marked as thought"),
     },
     ...works.map(({ title }, index) => ({
       label: `From ${title}`,
       divided: index === 0,
       onSelect: () => editMany(ids, () => ({ work: index }), `set to ${title}`),
     })),
-    { label: "From another work in your library", divided: !works.length, onSelect: () => setPicking(ids) },
-    { label: "From no work", onSelect: () => editMany(ids, () => ({ work: null }), "set to no work") },
+    { label: "Choose from your library", divided: !works.length, onSelect: () => setPicking(ids) },
+    { label: "No source", onSelect: () => editMany(ids, () => ({ work: null }), "set to no work") },
     ...(affected.some(({ repaired }) => repaired !== null)
       ? [
           {
-            label: "Use the suggested repairs",
+            label: "Use the suggested fixes",
             divided: true,
             onSelect: () => editMany(ids, () => ({ isRepaired: true }), "changed to the repaired text"),
           },
           {
-            label: "Keep the text as pasted",
+            label: "Keep the original text",
             onSelect: () => editMany(ids, () => ({ isRepaired: false }), "kept as pasted"),
           },
         ]
@@ -213,7 +213,7 @@ export function ReviewNotes(props: ReviewProps) {
       : []),
   ];
   const add = async (which: "in" | "all") => {
-    if (!coming.length) return setError("Every Note is left out. Put one back first.");
+    if (!coming.length) return setError("You’ve left out every note. Put one back to continue.");
     const chosenOnes = which === "in" ? coming.filter(({ isIn }) => isIn) : coming;
     setBusy(which);
     setError(null);
@@ -254,11 +254,11 @@ export function ReviewNotes(props: ReviewProps) {
           {by
             ? `${by} sorted your notes. `
             : isSource
-              ? "Your notes were split without a model. "
-              : "Your notes were split at empty lines. "}
+              ? "Your notes were split without AI. "
+              : "Your notes were split at blank lines. "}
           {added > 0 && `${count(added)} added before. `}
-          Change what is not right and choose Put in or Leave out. You can add what you put in now and go on
-          with the others later.
+          Fix anything that looks off, then choose Keep or Leave out. You can add the ones you keep now and
+          finish the rest later.
         </p>
         <div className="row">
           <Button onClick={onLeave}>{isSource ? "Back to your sources" : "Finish later"}</Button>
@@ -334,8 +334,8 @@ export function ReviewNotes(props: ReviewProps) {
               : isSent
                 ? "Try again"
                 : isPart
-                  ? `Add the ${totals.in} put in`
-                  : `Add ${count(coming.length)}${hasNext ? " and go on" : ""}`}
+                  ? `Add ${count(totals.in)}`
+                  : `Add ${count(coming.length)}${hasNext ? " and continue" : ""}`}
           </Button>
         )}
         {!isSent && isPart && (
@@ -375,12 +375,10 @@ export function ReviewNotes(props: ReviewProps) {
         {state}
         {error && <Message tone="bad">{error}</Message>}
         {isSent && !isMoved && !busy && (
-          <p className="small">
-            It is not clear whether these were added. Try again to find out. Nothing is added twice.
-          </p>
+          <p className="small">We’re not sure these were added. Try again. Nothing will be added twice.</p>
         )}
       </div>
-      <Dialog title="Edit this Note" open={edited !== undefined} onClose={() => setEditing(null)}>
+      <Dialog title="Edit this note" open={edited !== undefined} onClose={() => setEditing(null)}>
         {edited && (
           <EditNote
             key={edited.id}
@@ -433,7 +431,7 @@ export function ReviewNotes(props: ReviewProps) {
         onClose={() => setIsLeaving(false)}
         onConfirm={() => onText?.()}
       >
-        <p>This review and your changes to it are deleted. The text you pasted goes back into the box.</p>
+        <p>This deletes your review and any changes you made. You’ll get back the text you pasted.</p>
       </Confirm>
     </div>
   );
@@ -493,14 +491,14 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
         </label>
       )}
       <BookPicker
-        title="Which work is this?"
+        title="What is this from?"
         open={open === "pick"}
         single
         picked={work.book ? [work.book] : []}
         onClose={() => setOpen(null)}
         onPick={([book]) => onChange({ ...work, book: book! })}
       />
-      <Dialog title="Edit this work" open={open === "edit"} onClose={() => setOpen(null)}>
+      <Dialog title="Edit source" open={open === "edit"} onClose={() => setOpen(null)}>
         <form
           className="stack"
           onSubmit={(event) => {
@@ -520,7 +518,7 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
               />
             )}
           </Field>
-          <Field label="Author or maker">
+          <Field label="Author or creator">
             {(control) => (
               <input
                 {...control}
@@ -530,7 +528,7 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
               />
             )}
           </Field>
-          <Field label="What it is">
+          <Field label="Type">
             {(control) => (
               <select
                 {...control}
@@ -610,18 +608,18 @@ function NoteCard(props: CardProps) {
         <label className="row">
           <Pick isChosen={isChosen} onToggle={(isRange) => onToggle(id, isRange)} />
           <span>
-            <span className="visually-hidden">Select Note {number}: </span>
+            <span className="visually-hidden">Select note {number}: </span>
             <strong>{isQuote ? "Quote" : "Thought"}</strong>
             {from.length > 0 && <span className="small quiet"> · {from.join(" · ")}</span>}
           </span>
         </label>
         <span className="row">
-          <Button kind="quiet" icon="edit" iconOnly={`Edit Note ${number}`} onClick={() => onEdit(id)} />
+          <Button kind="quiet" icon="edit" iconOnly={`Edit note ${number}`} onClick={() => onEdit(id)} />
           {!out && (
             <Button
               icon="check"
-              iconOnly={`Put in Note ${number}`}
-              data-tip="Put in"
+              iconOnly={`Keep note ${number}`}
+              data-tip="Keep"
               aria-pressed={isIn}
               data-decide="in"
               onClick={() => onDecide(id, isIn ? () => ({ isIn: undefined }) : putIn, "in")}
@@ -629,7 +627,7 @@ function NoteCard(props: CardProps) {
           )}
           <Button
             icon={out ? "restore" : "close"}
-            iconOnly={`${out ? "Put back" : "Leave out"} Note ${number}`}
+            iconOnly={`${out ? "Put back" : "Leave out"} note ${number}`}
             data-tip={out ? "Put back" : "Leave out"}
             data-decide="out"
             onClick={() => onDecide(id, out ? putBack : leaveOut, "out")}
@@ -644,7 +642,7 @@ function NoteCard(props: CardProps) {
         <Repairs text={savedText(note, text)} repaired={savedText(note, repaired)} isQuote={isQuote} />
       )}
       {tags.length + suggested.length > 0 && (
-        <ul className="row" role="list" aria-label={`Tags of Note ${number}`}>
+        <ul className="row" role="list" aria-label={`Tags of note ${number}`}>
           {tags.map((tag) => (
             <li key={`own ${tag}`} className="badge">
               {tag}
@@ -656,7 +654,7 @@ function NoteCard(props: CardProps) {
               <button
                 type="button"
                 className="badge-remove"
-                aria-label={`Remove suggested tag ${tag} from Note ${number}`}
+                aria-label={`Remove suggested tag ${tag} from note ${number}`}
                 onClick={() => {
                   onChange(id, (now) => ({ suggested: now.suggested.filter((one) => one !== tag) }));
                   focusNote(id);
@@ -679,16 +677,16 @@ function NoteCard(props: CardProps) {
               onChange(id, () => ({ isRepaired: checked }));
             }}
           />
-          Use the suggested repairs<span className="visually-hidden"> in Note {number}</span>
+          Use the suggested fixes<span className="visually-hidden"> in note {number}</span>
         </label>
       )}
       {!out && isQuote && paragraphs.length > 1 && (
         <div>
           <Button
-            aria-label={`Divide Note ${number} into ${paragraphs.length} Quotes`}
+            aria-label={`Split note ${number} into ${paragraphs.length} quotes`}
             onClick={() => onDivide(id)}
           >
-            Divide into {paragraphs.length} Quotes
+            Split into {paragraphs.length} quotes
           </Button>
         </div>
       )}
@@ -777,7 +775,7 @@ function EditNote({ note, works, onSave }: EditProps) {
       {(isQuote || value.comment) && (
         <Field
           label={isQuote ? "Your thoughts about it" : "More of your thought"}
-          hint={isQuote ? undefined : "A Thought has no comment, so this goes at its end."}
+          hint={isQuote ? undefined : "This will be added to the end of your thought."}
         >
           {(control) => (
             <textarea
@@ -807,7 +805,10 @@ function EditNote({ note, works, onSave }: EditProps) {
       </Field>
       {(isQuote || value.chapter || value.page || value.speaker) && (
         <div className="grid">
-          <Field label="Chapter" hint={isQuote ? undefined : "Goes at the start of your thought."}>
+          <Field
+            label="Chapter"
+            hint={isQuote ? undefined : "This will be added to the start of your thought."}
+          >
             {(control) => (
               <input
                 {...control}
@@ -827,7 +828,7 @@ function EditNote({ note, works, onSave }: EditProps) {
               />
             )}
           </Field>
-          <Field label="Who said it" hint="Only when it is not the author.">
+          <Field label="Who said it" hint="If it isn’t the author.">
             {(control) => (
               <input
                 {...control}

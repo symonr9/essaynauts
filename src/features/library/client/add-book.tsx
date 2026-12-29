@@ -166,7 +166,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     setIsFromPage(false);
     setOwnCover(file);
     setPreview(file && URL.createObjectURL(file));
-    setSaid(file ? `Cover added. It is saved when you add the ${words.noun}.` : "Cover removed.");
+    setSaid(file ? `Cover added. It’ll be saved when you add the ${words.noun}.` : "Cover removed.");
     setCropping(file && "new");
   };
   useEntered({ dirty: draft.dirty || ownCover !== null, discard: draft.clear, busy });
@@ -202,7 +202,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           coverId: now.coverId ?? more.covers?.[0] ?? null,
           details: more.partial ? "partial" : "done",
         }));
-        setSaid("The rest of the details are filled in.");
+        setSaid("Details added.");
       },
       () => controller.signal.aborted || latest.current.set({ details: "failed" }),
     );
@@ -219,7 +219,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       coverId: found.coverId,
       coverLeftOut: false,
     });
-    setSaid(`Filled in ${found.title}. Check the details, then choose Add ${words.noun}.`);
+    setSaid(`Filled in ${found.title}. Check them, then choose Add ${words.noun}.`);
     // After the confirmation closes, the browser returns focus to the result. Title takes it after that.
     requestAnimationFrame(() => {
       titleField.current?.focus({ preventScroll: true });
@@ -250,12 +250,12 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         latest.current.set({ picture: null });
         // The words and the way to add another stand together.
         setOpen(true);
-        return setCoverError("The picture from that page could not be used. You can add another.");
+        return setCoverError("Couldn’t use the picture from that page. You can add your own.");
       }
       setIsFromPage(true);
       setOwnCover(file);
       setPreview(URL.createObjectURL(file));
-      setSaid("The picture from the page is added as the cover.");
+      setSaid("We used the picture from the page as the cover.");
     });
   };
   const fillFromPage = (found: FoundArticle) => {
@@ -268,7 +268,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       page: found.url,
       picture: isOwn ? null : found.picture,
     }));
-    setSaid(`Filled in ${found.title}. Check the details, then choose Add ${words.noun}.`);
+    setSaid(`Filled in ${found.title}. Check them, then choose Add ${words.noun}.`);
     // Whoever went on typing in the form stays where they are.
     if (!form.current?.contains(document.activeElement))
       requestAnimationFrame(() => titleField.current?.focus());
@@ -459,7 +459,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           if (!busy && !waiting && !isReading) void save();
         }}
       >
-        {draft.restored && <Message>This is what you typed earlier. It is not saved yet.</Message>}
+        {draft.restored && <Message>We kept what you typed earlier. It isn’t saved yet.</Message>}
         <p className="visually-hidden" role="status">
           {said}
         </p>
@@ -469,18 +469,18 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
             <div className="grow stack-tight small">
               <p>
                 {waiting
-                  ? "Getting the rest of the details…"
+                  ? "Getting more details…"
                   : details === "failed"
-                    ? "The description and other details did not arrive."
+                    ? "Couldn’t load the description and other details."
                     : details === "partial"
-                      ? "Some details did not arrive."
+                      ? "Some details couldn’t be loaded."
                       : `Details from ${sourceFor(medium).name}. ${
                           medium === "book"
-                            ? "Check the edition against yours."
-                            : "Check that it is the right one."
+                            ? "Check that the edition matches yours."
+                            : "Check that it’s the right one."
                         }`}
               </p>
-              {medium === "book" && coverId === null && <p>This result has no cover.</p>}
+              {medium === "book" && coverId === null && <p>No cover found.</p>}
             </div>
             {(details === "failed" || details === "partial") && (
               <Button kind="quiet" onClick={() => set({ details: "waiting" })}>
@@ -490,7 +490,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
             {coverId !== null && !ownCover && (
               // One button in one place, so focus stays on it when it changes.
               <Button kind="quiet" onClick={() => set({ coverLeftOut: !coverLeftOut })}>
-                {coverLeftOut ? "Use the cover" : "Leave out the cover"}
+                {coverLeftOut ? "Use the cover" : "Don’t use the cover"}
               </Button>
             )}
           </div>
@@ -534,8 +534,8 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           </summary>
           <div className="stack">
             <Field
-              label="What it is about"
-              hint={`A place, an idea or an image. Its world takes shape from this when you ${medium === "article" ? "start or finish" : "add"} it.`}
+              label="What it’s about"
+              hint={`Its world is based on this, so mention places and objects. You’ll see it when you ${medium === "article" ? "start or finish" : "add"} it.`}
             >
               {(control) => (
                 <textarea
@@ -561,7 +561,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
                 event.preventDefault();
                 keepCover(
                   file ?? ownCover,
-                  file ? null : "The clipboard has no picture. Copy one and paste again.",
+                  file ? null : "There’s no picture on your clipboard. Copy one and try again.",
                 );
               }}
               onDragOver={(event) => event.preventDefault()}
@@ -570,7 +570,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
                 event.preventDefault();
                 keepCover(
                   file ?? ownCover,
-                  file ? null : "That was not a picture. Drop a PNG, JPEG or WebP file.",
+                  file ? null : "That isn’t a picture. Try a PNG, JPEG or WebP file.",
                 );
               }}
             >
@@ -609,7 +609,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
                     // The newest choice wins, also over a picture the reader brought.
                     keepCover(null);
                     set({ coverId: next, coverLeftOut: false });
-                    setSaid(`Cover chosen. It is saved when you add the ${words.noun}.`);
+                    setSaid(`Cover added. It’ll be saved when you add the ${words.noun}.`);
                     rescueFocus(() => uploadCover.current);
                   }}
                 />
@@ -661,12 +661,12 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
               {line("seriesPlace", "Number in the series", {
                 inputMode: "decimal",
                 pattern: "[0-9]{1,3}([.][0-9]{1,2})?",
-                title: "Use a number, such as 2 or 2.5.",
+                title: "Enter a number, like 2 or 2.5.",
               })}
               {line("firstYear", words.firstYear, {
                 inputMode: "numeric",
                 pattern: "[0-9]{1,4}",
-                title: "Use a year, such as 1969.",
+                title: "Enter a year, like 1969.",
               })}
               <FactFields
                 only="more"
@@ -686,7 +686,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
             />
           </div>
         </details>
-        <p className="small quiet">Only the title is needed. You can fill in the rest at any time.</p>
+        <p className="small quiet">You only need a title. Add the rest whenever you like.</p>
         {error && <Message tone="bad">{error}</Message>}
         <div className="row">
           <Button type="submit" kind="primary" busy={busy || waiting || isReading}>
@@ -706,7 +706,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           crop={crop}
           onClose={() => setCropping(null)}
           onCrop={(next) => setCropped({ of: pictured, crop: next })}
-          onDone={() => setSaid(`Cover cropped. It is saved when you add the ${words.noun}.`)}
+          onDone={() => setSaid(`Cover cropped. It’ll be saved when you add the ${words.noun}.`)}
         />
       )}
       <Confirm
@@ -718,7 +718,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         onClose={() => setReplacing(null)}
         onConfirm={() => replacing && fill(replacing.found, replacing.isbn)}
       >
-        <p>The title and {words.creator.toLowerCase()} change. Anything else you typed stays.</p>
+        <p>The title and {words.creator.toLowerCase()} will be replaced. The rest of what you typed stays.</p>
       </Confirm>
     </div>
   );

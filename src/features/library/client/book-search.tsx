@@ -111,9 +111,7 @@ export function BookSearch({ medium, chosen, onChoose }: BookSearchProps) {
             first
             label={`Search ${source.name} by ${source.by}`}
             placeholder={`Search ${source.name} by ${source.by}`}
-            error={
-              empty ? (medium === "book" ? "Type a title, an author or an ISBN." : "Type a title.") : null
-            }
+            error={empty ? (medium === "book" ? "Enter a title, author or ISBN." : "Enter a title.") : null}
             value={text}
             onChange={(value) => {
               setText(value);

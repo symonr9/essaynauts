@@ -148,7 +148,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await page.getByLabel("Nickname").fill("Pip");
   await page.getByLabel("What you noticed").fill("It leans toward the window.");
   await page.getByRole("button", { name: "Save observations" }).click();
-  await expect(shown.getByRole("alert")).toContainText("What you typed is still here.");
+  await expect(shown.getByRole("alert")).toContainText("Your changes are still here.");
   await server.fault("clear");
   await shown.getByRole("link", { name: "The Slow Harbor" }).first().click();
   await expect(shown).toHaveCount(0);
@@ -380,7 +380,7 @@ test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back
   await expect(dialog).toBeHidden();
   await expect.poll(() => globe.evaluate(picture)).toBe(tried);
   await page.getByRole("button", { name: "Undo the last change" }).click();
-  await expect(page.getByText("The earlier look is back.")).toBeVisible();
+  await expect(page.getByText("Back to the previous look.")).toBeVisible();
   await expect.poll(() => globe.evaluate(picture)).toBe(first);
 });
 
@@ -396,7 +396,7 @@ test("BW-28: sliders and styles show a sample and are kept", async ({ server, pa
   await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
   const luck = page.getByRole("slider", { name: "Chance of rare Fauna" });
   // Passing through a style's own values keeps the controls open and the slider in hand.
-  const fantasy = page.getByRole("slider", { name: "Realism" });
+  const fantasy = page.getByRole("slider", { name: "Fantasy" });
   await fantasy.focus();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");

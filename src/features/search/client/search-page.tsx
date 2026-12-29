@@ -84,7 +84,7 @@ export function SearchPage() {
         ({ current }) => {
           if (!current) {
             keepAnswer(null);
-            setError("A passage behind your last answer has changed. Ask again.");
+            setError("One of the notes in your last summary has changed. Summarize again.");
           }
           setChecked(true);
         },
@@ -190,7 +190,7 @@ export function SearchPage() {
               <Button
                 icon="list"
                 busy={asking.busy}
-                data-tip={`${nameOf(settings)} says what the passages add up to`}
+                data-tip={`${nameOf(settings)} will summarize your results`}
                 onClick={() => void summarize()}
               >
                 <span className="phone-hidden">Summarize</span>
@@ -272,10 +272,10 @@ export function SearchPage() {
           ) : (
             <p className="empty quiet">
               {place
-                ? "Nothing of this type matches that. Try All types."
+                ? "No results of this type. Try All types."
                 : style === "exact"
-                  ? "Nothing contains all of those words. Try Words and meaning."
-                  : "Nothing you saved matches that. Try other words."}
+                  ? "No results with all those words. Try Best match."
+                  : "No results. Try different words."}
             </p>
           )}
           <Unmatched words={reply.unmatched} />
@@ -284,7 +284,7 @@ export function SearchPage() {
       )}
       {!reply && !kept && !asking.busy && !canAsk && settings && (
         <p className="small quiet">
-          <Link href="/settings#answers">Set up summaries</Link> to read what your passages add up to.
+          <Link href="/settings#answers">Turn on AI summaries</Link> to get a quick answer from your notes.
         </p>
       )}
     </>

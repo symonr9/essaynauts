@@ -82,7 +82,7 @@ export const libraryRoutes = [
       const asked = query.get("crop");
       const crop = asked === null ? undefined : (readCrop(asked) ?? undefined);
       if (asked !== null && !crop)
-        throw new AppError("invalid_input", 400, "That is not a part of a picture.");
+        throw new AppError("invalid_input", 400, "That crop goes outside the picture.");
       const bytes = Buffer.from(await readLimited(request, MAX_IMAGE_BYTES));
       return uploadCover(app, params.id!, bytes, query.get("from") === "page", crop);
     },

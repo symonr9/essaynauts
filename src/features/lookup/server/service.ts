@@ -53,12 +53,13 @@ export function problems({ name, noun }: Service) {
       new AppError(
         "lookup_unreadable",
         502,
-        `${name} sent something Essaynauts could not read. Try again later, or add the ${noun} by hand.`,
+        `${name} isn’t working right now. Try again later, or add the ${noun} by hand.`,
       ),
-    unknown: () => new AppError("not_found", 404, `That ${noun} is not in your latest search.`),
+    unknown: () =>
+      new AppError("not_found", 404, `That result has expired. Search again to add the ${noun}.`),
   };
 }
-const superseded = () => new AppError("lookup_replaced", 409, "A newer search replaced this one.");
+const superseded = () => new AppError("lookup_replaced", 409, "You started a new search.");
 
 /** What one running library remembers about one site. */
 interface State {

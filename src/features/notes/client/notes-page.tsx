@@ -34,8 +34,11 @@ import { sourceLine, WordsCard } from "./note-card";
 import { NoteList } from "./note-list";
 import { noteTitle as titleOf } from "./note-menu";
 
+/** The same title where it begins a line. */
+const shownTitle = (note: NoteSummary) => titleOf(note).replace(/^./, (first) => first.toUpperCase());
+
 const VIEWS = [
-  { value: "all", label: "All Notes" },
+  { value: "all", label: "All notes" },
   { value: "quotes", label: "All quotes" },
   { value: "subjects", label: "All subjects" },
   { value: "reflections", label: "All reflections" },
@@ -114,7 +117,7 @@ function AllNotes() {
     <>
       <FilterBar
         inTop
-        label="Find Notes"
+        label="Find notes"
         keep="notes"
         active={active}
         onSubmit={() => setShown(filters)}
@@ -158,7 +161,7 @@ function AllNotes() {
         </Field>
         <TagSelect key={tagVersion} value={filters.tag} onChange={(tag) => change({ tag })} />
       </FilterBar>
-      <Paged<NotePage> main path={`/notes?${new URLSearchParams(shown)}`} what="Notes">
+      <Paged<NotePage> main path={`/notes?${new URLSearchParams(shown)}`} what="notes">
         {({ notes }, { reload }) => (
           <>
             <NoteList
@@ -168,8 +171,8 @@ function AllNotes() {
               onTags={() => setTagVersion((version) => version + 1)}
               empty={
                 filtered
-                  ? "No Notes match. Change the search or filters, or choose Clear filters."
-                  : "Save a thought, a Quote, a memory or a link. They will appear here."
+                  ? "No notes found. Try a different search, or clear your filters."
+                  : "Save a thought, a quote, a memory or a link. They will show up here."
               }
             />
             {shown.q && notes.length === 0 && (
@@ -177,7 +180,7 @@ function AllNotes() {
                 <Link href="/search" onClick={() => leaveFor("search:text", shown.q)}>
                   Search your whole library
                 </Link>{" "}
-                to compare meaning too.
+                for more results.
               </p>
             )}
           </>
@@ -194,7 +197,7 @@ function AllQuotes() {
     <>
       <FilterBar
         inTop
-        label="Find Quotes"
+        label="Find quotes"
         keep="quotes"
         active={0}
         onSubmit={() => setQuery(search)}
@@ -206,11 +209,11 @@ function AllQuotes() {
               }
             : undefined
         }
-        search={<SearchBox label="Search your Quotes" value={search} onChange={setSearch} />}
+        search={<SearchBox label="Search your quotes" value={search} onChange={setSearch} />}
         end={<CoverToggle kind="quote" />}
       />
-      <p className="small quiet">Every Quote and highlight appears once, newest first.</p>
-      <Paged<QuotePage> main path={`/quotes?q=${encodeURIComponent(query)}`} what="Quotes">
+      <p className="small quiet">All your quotes and highlights, newest first.</p>
+      <Paged<QuotePage> main path={`/quotes?q=${encodeURIComponent(query)}`} what="quotes">
         {({ quotes }) =>
           quotes.length ? (
             <ul className="grid">
@@ -237,7 +240,7 @@ function AllQuotes() {
             </ul>
           ) : (
             <p className="empty quiet">
-              {query ? "No Quote matches that." : "Quotes you save from your library appear here."}
+              {query ? "No quotes found. Try different words." : "Quotes you save will show up here."}
             </p>
           )
         }
@@ -280,21 +283,21 @@ function TrashedNotes() {
               <div>
                 <EmptyTrash
                   kind="notes"
-                  one="Note"
+                  one="note"
                   drafts={() => draftsUnder(newKey({ kind: "note", id: "" }))}
                   onRemoved={({ removed }) => {
                     for (const id of removed) forgetDraft(newKey({ kind: "note", id }));
                   }}
                   onDone={async (count) => {
-                    setNotice(`${count} ${count === 1 ? "Note was" : "Notes were"} deleted.`);
+                    setNotice(`${count} ${count === 1 ? "note was" : "notes were"} deleted.`);
                     await first();
                     focusRow(list.current, 0, SLOW_LIST);
                   }}
                 >
                   <p>
-                    This cannot be undone. Essaynauts removes their highlights, earlier wording and tags too.
-                    Essays and reflections keep the words they already copied. Files you downloaded, backups,
-                    and library copies made before an upgrade or a restore, are not changed.
+                    You can’t undo this. It permanently deletes these notes with their highlights, earlier
+                    versions and tags. Quotes already in your essays and reflections won’t change. Copies may
+                    remain in your backups, downloads and previous libraries.
                   </p>
                 </EmptyTrash>
               </div>
@@ -304,18 +307,14 @@ function TrashedNotes() {
             <ul ref={list} tabIndex={-1} className="stack-tight focus-target">
               {notes.map((note, position) => (
                 <li key={note.id} className="card row row-between">
-                  <p className="grow">{titleOf(note)}</p>
+                  <p className="grow">{shownTitle(note)}</p>
                   <div className="row">
                     <Button
                       icon="restore"
                       iconOnly={`Restore ${titleOf(note)}`}
                       onClick={() => {
                         reloadList.current = reload;
-                        void run(
-                          () => api("POST", `/notes/${note.id}/restore`),
-                          "The Note is restored.",
-                          position,
-                        );
+                        void run(() => api("POST", `/notes/${note.id}/restore`), "Note restored.", position);
                       }}
                     />
                     <Button
@@ -338,15 +337,14 @@ function TrashedNotes() {
               busy={busy}
             >
               <p>
-                This cannot be undone. Essaynauts removes{" "}
-                {removing?.length === 1 ? "this Note" : `these ${removing?.length} Notes`} with its
-                highlights, earlier wording and tags. Essays and reflections keep the words they already
-                copied. Files you downloaded, backups, and library copies made before an upgrade or a restore,
-                are not changed.
+                You can’t undo this. It permanently deletes{" "}
+                {removing?.length === 1 ? "this note" : `these ${removing?.length} notes`} with any
+                highlights, earlier versions and tags. Quotes already in your essays and reflections won’t
+                change. Copies may remain in your backups, downloads and previous libraries.
               </p>
               <ul className="stack-tight">
                 {removing?.slice(0, 10).map((note) => (
-                  <li key={note.id}>{titleOf(note)}</li>
+                  <li key={note.id}>{shownTitle(note)}</li>
                 ))}
                 {(removing?.length ?? 0) > 10 && <li>and {removing!.length - 10} more</li>}
               </ul>
@@ -365,7 +363,7 @@ function TrashedNotes() {
                         await api("POST", "/notes/delete", { ids });
                         for (const id of ids) forgetDraft(newKey({ kind: "note", id }));
                       },
-                      `${ids.length} ${ids.length === 1 ? "Note was" : "Notes were"} deleted.`,
+                      `${ids.length} ${ids.length === 1 ? "note was" : "notes were"} deleted.`,
                       notes.findIndex((note) => note.id === ids[0]),
                     );
                   }}

@@ -51,10 +51,7 @@ export function CoverTools({ subject, busy, uploadRef, onPicture, onProblem }: C
             <span className="visually-hidden"> with {engineName(chosen)} (opens a website)</span>
           </a>
         ) : (
-          <Button
-            icon="external"
-            onClick={() => onProblem("Add a title first, so there is something to search for.")}
-          >
+          <Button icon="external" onClick={() => onProblem("Add a title first.")}>
             Search the web
           </Button>
         )}
@@ -66,9 +63,7 @@ export function CoverTools({ subject, busy, uploadRef, onPicture, onProblem }: C
           onProblem={onProblem}
         />
       </div>
-      <p className="small quiet">
-        In the search, open a picture and choose Copy image. Then come back and choose Paste cover.
-      </p>
+      <p className="small quiet">Copy a picture you like, then come back and choose Paste cover.</p>
     </div>
   );
 }

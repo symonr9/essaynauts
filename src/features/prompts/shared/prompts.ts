@@ -20,9 +20,9 @@ export const selectionInput = z
   .refine(
     ({ bookless, books, period }) =>
       [bookless, books.length > 0, period !== null].filter(Boolean).length <= 1,
-    "Choose works, a period or nothing from your library, not several.",
+    "Choose just one: works, a time period or something new.",
   )
-  .refine(({ period }) => !period || period.from <= period.to, "The period ends before it begins.");
+  .refine(({ period }) => !period || period.from <= period.to, "The last day comes before the first.");
 export type Selection = z.output<typeof selectionInput>;
 
 export const offerInput = z.strictObject({

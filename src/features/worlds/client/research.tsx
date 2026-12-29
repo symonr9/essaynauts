@@ -63,7 +63,7 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
         <div>
           <Button
             icon="search"
-            data-tip={`${nameOf(settings)} names its places and objects, from its title, creator and year`}
+            data-tip={`${nameOf(settings)} will suggest places and objects based on the title, creator and year`}
             onClick={() => void find()}
           >
             Research this world

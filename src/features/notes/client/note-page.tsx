@@ -73,7 +73,7 @@ function NewNote() {
         <Notice>
           {saved && (
             <p>
-              Saved. <Link href={`/notes/${saved.id}`}>Open it</Link> or write the next one.
+              Saved. <Link href={`/notes/${saved.id}`}>Open it</Link> or write another.
             </p>
           )}
         </Notice>
@@ -105,7 +105,7 @@ function NewNote() {
   return (
     <>
       <PageHeader
-        title="New Note"
+        title="New note"
         icon={iconFor("/notes")}
         help="notes"
         back={bookId ? `/library/${bookId}` : "/notes"}
@@ -126,7 +126,7 @@ export function NotePageView({ id }: { id: string }) {
   return (
     <>
       <PageTop back={<BackLink home="/notes" />} />
-      <Loaded resource={resource} what="this Note">
+      <Loaded resource={resource} what="this note">
         {(note) => <Detail note={note} onChange={resource.set} onReload={resource.reload} />}
       </Loaded>
     </>
@@ -232,7 +232,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
     <Button icon="trash" iconOnly="Move to Trash" data-last="" onClick={() => void move("trash", "")} />
   );
   const own = note.trashed ? (
-    <Button key="restore" onClick={() => void move("restore", "This Note is restored.")}>
+    <Button key="restore" onClick={() => void move("restore", "Note restored.")}>
       Restore
     </Button>
   ) : (
@@ -268,8 +268,8 @@ function Detail({ note, onChange, onReload }: DetailProps) {
       />
       {note.trashed && (
         <Message tone="warn">
-          This Note is in Trash. Its tags, highlights and links stay with it
-          {note.essays.some((essay) => essay.cites) && ", and essays keep the words they cite"}.
+          This note is in Trash. You can still restore it with its tags, highlights and links
+          {note.essays.some((essay) => essay.cites) && ". Essays that quote it won’t change"}.
         </Message>
       )}
       <InWindowPart slot="say">
@@ -286,7 +286,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
               onChange(next);
               setEditing(false);
               const moved = next.highlights.some((item) => item.unplaced);
-              setNotice(moved ? "Saved. Some highlights need a new place." : "Saved.");
+              setNotice(moved ? "Saved. Some highlights need your attention." : "Saved.");
             }}
             onCancel={() => setEditing(false)}
             onReload={onReload}
@@ -403,7 +403,7 @@ function Detail({ note, onChange, onReload }: DetailProps) {
               <Reflections
                 from={{ kind: "note", id: note.id }}
                 material={() => materialOf(note)}
-                words={note.kind === "quote" ? "The Quote says" : "You wrote"}
+                words={note.kind === "quote" ? "The quote says" : "You wrote"}
                 asked={[asked, setAsked]}
                 form={[reflecting, reflect]}
               />
@@ -508,7 +508,7 @@ function AddRow({ note, opened, onOpen }: AddRowProps) {
     ({ what, isThere }) => (what !== "highlight" || note.kind === "quote") && (isInWindow || !isThere),
   );
   return (
-    <div className="row add-row" role="group" aria-label="Add to this Note">
+    <div className="row add-row" role="group" aria-label="Add to this note">
       {shown.map(({ what, label, icon, short }) => (
         <Button
           key={what}
@@ -600,11 +600,11 @@ function Highlights(props: HighlightsProps) {
       selecting === "new"
         ? await run(
             () => create<Note>(`/notes/${note.id}/highlights`, { ...place, comment }),
-            "Highlight saved. You can find and cite it on its own.",
+            "Highlight saved.",
           )
         : await run(
             () => api<Note>("PATCH", `/highlights/${(selecting as Highlight).id}`, { place }),
-            "Highlight placed.",
+            "Highlight updated.",
           );
     setBusy(false);
     setTried(true);
@@ -627,8 +627,8 @@ function Highlights(props: HighlightsProps) {
           </div>
           {unplaced > 0 && (
             <Message tone="warn">
-              {unplaced === 1 ? "One highlight needs" : `${unplaced} highlights need`} a new place, because
-              the Quote changed. Until then it cannot be found or cited.
+              {unplaced === 1 ? "One highlight needs" : `${unplaced} highlights need`} your attention, because
+              you edited the quote. Select the text again to keep using it.
             </Message>
           )}
           <ul className="stack-tight">
@@ -645,10 +645,10 @@ function Highlights(props: HighlightsProps) {
                     {item.unplaced && (
                       <Button
                         kind="primary"
-                        aria-label={`Choose the place of: ${item.text}`}
+                        aria-label={`Select the text again for: ${item.text}`}
                         onClick={() => setSelecting(item)}
                       >
-                        Choose its place
+                        Select text
                       </Button>
                     )}
                     {!item.unplaced && (
@@ -664,7 +664,7 @@ function Highlights(props: HighlightsProps) {
                       onClick={() =>
                         void run(
                           () => api<Note>("DELETE", `/highlights/${item.id}`),
-                          "Highlight removed. The Quote is unchanged.",
+                          "Highlight removed.",
                         ).then((ok) => {
                           if (ok) forgetDraft(`highlight:${item.id}`);
                           toHeading();
@@ -679,7 +679,7 @@ function Highlights(props: HighlightsProps) {
         </section>
       )}
       <Dialog
-        title={selecting === "new" ? "Highlight words" : "Choose the new place"}
+        title={selecting === "new" ? "Highlight words" : "Update highlight"}
         open={selecting !== null}
         onClose={close}
         busy={busy}
@@ -700,8 +700,8 @@ function Highlights(props: HighlightsProps) {
           )}
           <Field
             label="Select the words"
-            hint="Drag across the words, or use Shift with the arrow keys."
-            error={missing ? "Select some words first." : null}
+            hint="Drag to select, or hold Shift and use the arrow keys."
+            error={missing ? "Select some text first." : null}
           >
             {(control) => (
               <Passage {...control} boxRef={passage} text={note.text} onSelect={() => setMissing(false)} />
@@ -777,7 +777,7 @@ function HighlightComment({ item, run }: { item: Highlight; run: HighlightsProps
       </Field>
       {draft.outdated && (
         <p className="small" role="status">
-          The saved thoughts changed elsewhere to: <q>{item.comment}</q> Saving replaces them.
+          This was also changed in another tab to: <q>{item.comment}</q> Saving will replace that version.
         </p>
       )}
       {draft.dirty && (

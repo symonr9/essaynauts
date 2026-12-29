@@ -37,14 +37,10 @@ const damaged = () =>
   new AppError(
     "backup_damaged",
     422,
-    "This backup is damaged or incomplete. Nothing was changed. Try another one.",
+    "This backup is damaged or incomplete. Your library hasn’t changed. Try another backup.",
   );
 const notBackup = () =>
-  new AppError(
-    "not_backup",
-    415,
-    "This is not an Essaynauts backup. Choose a file that ends in .essaynauts.",
-  );
+  new AppError("not_backup", 415, "This isn’t an Essaynauts backup. Choose a file that ends in .essaynauts.");
 
 export async function syncFile(file: string): Promise<void> {
   // Windows flushes a file only through a handle that may write.
@@ -59,11 +55,7 @@ export async function syncFile(file: string): Promise<void> {
 export async function needSpace(folder: string, bytes: number): Promise<void> {
   const { bavail, bsize } = await fs.promises.statfs(folder);
   if (bavail * bsize < bytes + 16 * 1024 * 1024) {
-    throw new AppError(
-      "storage_full",
-      507,
-      "There is not enough free space for this. Free some space, then retry.",
-    );
+    throw new AppError("storage_full", 507, "There isn’t enough free space. Free some up, then try again.");
   }
 }
 
@@ -121,7 +113,7 @@ export async function writeBackup(
       throw new AppError(
         "backup_failed",
         500,
-        "The backup did not pass its check, so it was discarded. Try again.",
+        "Something went wrong with the backup, so we deleted it. Try again.",
       );
     }
     copy.close();
@@ -178,7 +170,7 @@ async function readPicture(file: string, damagedFolder?: string): Promise<Buffer
         throw new AppError(
           "picture_unreadable",
           409,
-          "Another program is using one of your pictures, so your current library could not be copied. Nothing was changed. Close other programs, then retry.",
+          "Another program is using one of your pictures, so we couldn’t copy your current library. Nothing has changed. Close other programs, then try again.",
         );
       }
     }

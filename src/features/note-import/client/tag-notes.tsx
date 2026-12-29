@@ -33,7 +33,7 @@ export function TagNotes({ notes, onClose, onSave }: TagNotesProps) {
   const total = notes?.length ?? 0;
   return (
     <Dialog
-      title={`Tags for ${total} ${total === 1 ? "Note" : "Notes"}`}
+      title={`Tags for ${total} ${total === 1 ? "note" : "notes"}`}
       open={notes !== null}
       onClose={onClose}
     >

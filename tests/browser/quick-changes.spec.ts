@@ -23,7 +23,7 @@ test("UI-11 Home shows what is being read, and marks it finished", async ({ page
   await page.reload();
   const now = page.getByRole("region", { name: "Reading now" });
   await expect(now.getByRole("link", { name: /^The Orchard Gate/ })).toBeVisible();
-  await expect(now.getByRole("link", { name: "Save a Quote from The Orchard Gate" })).toHaveAttribute(
+  await expect(now.getByRole("link", { name: "Save a quote from The Orchard Gate" })).toHaveAttribute(
     "href",
     `/notes/new?kind=quote&book=${gate.id}`,
   );
@@ -77,7 +77,7 @@ test("UI-11 and LIB-30 a card changes status and rating, and Library sorts and f
   await expect(page.getByText("Finished Jun 1, 2025")).toBeVisible();
 });
 
-test("LIB-31 several Notes are tagged, moved to Trash and brought back together", async ({
+test("LIB-31 several notes are tagged, moved to Trash and brought back together", async ({
   page,
   server,
 }) => {
@@ -85,31 +85,31 @@ test("LIB-31 several Notes are tagged, moved to Trash and brought back together"
   for (const text of ["Three", "Two", "One"])
     await send(server, page, "/notes", { kind: "thought", text: `Thought ${text}` });
   await page.goto(`${server.url}/notes`);
-  await page.getByRole("button", { name: "Select Notes" }).click();
-  const box = (name: string) => page.getByRole("checkbox", { name: `Select Thought: Thought ${name}` });
+  await page.getByRole("button", { name: "Select notes" }).click();
+  const box = (name: string) => page.getByRole("checkbox", { name: `Select thought: Thought ${name}` });
   await expect(box("One")).toBeFocused();
   await page.keyboard.press("Space");
   await box("Two").check();
-  const bar = page.getByRole("group", { name: "Selected Notes" });
+  const bar = page.getByRole("group", { name: "Selected notes" });
   await expect(bar).toContainText("2 selected");
   await page.setViewportSize({ width: 320, height: 700 });
   await fits(page);
 
   await bar.getByRole("button", { name: "Change them" }).click();
   await page.getByRole("menuitem", { name: "Add a tag" }).click();
-  const dialog = page.getByRole("dialog", { name: "Add a tag to 2 Notes" });
+  const dialog = page.getByRole("dialog", { name: "Add a tag to 2 notes" });
   await dialog.getByLabel("Tag").fill("gates");
   await dialog.getByRole("button", { name: "Add tag" }).click();
-  await expect(bar).toContainText("Added “gates” to 2 Notes.");
+  await expect(bar).toContainText("Added “gates” to 2 notes.");
 
   await bar.getByRole("button", { name: "Change them" }).click();
   await page.getByRole("menuitem", { name: "Move to Trash" }).click();
-  await expect(bar).toContainText("2 Notes are in Trash.");
+  await expect(bar).toContainText("2 notes moved to Trash.");
   await expect(page.getByRole("checkbox")).toHaveCount(1);
   await expect(bar.getByRole("button", { name: "Undo" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("checkbox")).toHaveCount(3);
-  await expect(bar).toContainText("2 Notes are back.");
+  await expect(bar).toContainText("2 notes restored.");
   // The same when nothing is left in the list.
   await bar.getByRole("button", { name: "Select all on this page" }).click();
   await bar.getByRole("button", { name: "Change them" }).click();
@@ -117,9 +117,9 @@ test("LIB-31 several Notes are tagged, moved to Trash and brought back together"
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Undo" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("link", { name: /^Open Thought: Thought One/ })).toBeFocused();
+  await expect(page.getByRole("link", { name: /^Open thought: Thought One/ })).toBeFocused();
   await bar.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("button", { name: "Select Notes" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Select notes" })).toBeFocused();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
@@ -162,7 +162,7 @@ test("LIB-31 what leaves a filtered list says so, and focus stays near", async (
     await page.getByRole("menuitem", { name: "Remove a tag" }).click();
     await page.getByRole("dialog").getByLabel("Tag").selectOption("sea");
     await page.getByRole("dialog").getByRole("button", { name: "Remove tag" }).click();
-    await expect(page.getByText(/^(Nothing matches|No Notes match)/)).toBeVisible();
+    await expect(page.getByText(/^(No results|No notes found)/)).toBeVisible();
     await expect(bar).toContainText("Removed “sea” from 1");
     await expect(bar.getByRole("button", { name: "Done" })).toBeFocused();
   }
@@ -182,15 +182,15 @@ test("LIB-32 two entries become one, after the reader sees what moves", async ({
   await expect(picker.getByRole("listitem")).toHaveCount(1);
   await picker.getByRole("button", { name: /The Orchard Gate: A Novel/ }).click();
   const question = page.getByRole("dialog", { name: "Merge these two?" });
-  await expect(question).toContainText("That moves 1 Note");
+  await expect(question).toContainText("That moves 1 note");
   await question.getByRole("button", { name: "Merge" }).click();
   await expect(page.getByText(/^Merged\. Everything from/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Open Quote: I left the gate open/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Open quote: I left the gate open/ })).toBeVisible();
   await page.goto(`${server.url}/library`);
   await expect(page.locator(".library-list h2")).toHaveCount(2);
 });
 
-test("LIB-33 one Quote after another keeps the book and the chapter", async ({ page, server }) => {
+test("LIB-33 one quote after another keeps the book and the chapter", async ({ page, server }) => {
   await openReady(server, page);
   const book = await send(server, page, "/books", { title: "The Orchard Gate" });
   await page.goto(`${server.url}/notes/new?kind=quote&book=${book.id}`);
@@ -215,7 +215,7 @@ test("LIB-33 one Quote after another keeps the book and the chapter", async ({ p
   const nav = page.getByRole("navigation", { name: "Main" });
   const open = async () => {
     await nav.getByRole("link", { name: "Notes", exact: true }).click();
-    await page.getByRole("link", { name: "New Note" }).click();
+    await page.getByRole("link", { name: "New note" }).click();
   };
   await open();
   await page.getByRole("radio", { name: /^Quote/ }).check({ force: true });
@@ -223,7 +223,7 @@ test("LIB-33 one Quote after another keeps the book and the chapter", async ({ p
   await page.getByLabel("Chapter").fill("Nine");
   await page.getByRole("button", { name: "Save and add another" }).click();
   await expect(words).toHaveValue("");
-  await page.getByRole("dialog", { name: "New Note" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "New note" }).getByRole("button", { name: "Close" }).click();
   await open();
   const thought = page.getByLabel("Your thought (required)");
   await thought.fill("Only a thought");

@@ -89,7 +89,11 @@ export async function readLimited(request: Request, limit: number): Promise<Uint
   // A body that ends early must never pass for the whole file.
   const promised = request.headers.get("content-length");
   if (promised !== null && Number(promised) !== size) {
-    throw new AppError("incomplete", 400, "The file did not arrive in full. Nothing was changed. Retry.");
+    throw new AppError(
+      "incomplete",
+      400,
+      "The file didn’t load completely. Your library hasn’t changed. Try again.",
+    );
   }
   return Buffer.concat(chunks);
 }
@@ -273,7 +277,7 @@ export async function dispatch(routes: Route[], request: Request, host = expecte
       }
       return finish(Response.json(result ?? { ok: true }, { headers: privateHeaders }));
     }
-    throw new AppError("not_found", 404, "That page or action does not exist.");
+    throw new AppError("not_found", 404, "We couldn’t find that page.");
   } catch (error) {
     const failure = failureOf(error);
     return finish(errorResponse(failure), failure.code);

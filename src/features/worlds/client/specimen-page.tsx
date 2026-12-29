@@ -50,11 +50,11 @@ function Entry({ id }: { id: string }) {
 }
 
 const SIZES: Record<SpecimenRecipe["size"], string> = {
-  tiny: "Tiny. It could stand on a fingernail.",
-  small: "Small. It would fit in two hands.",
-  medium: "Medium, about knee high.",
-  large: "Large. It looks down at doorways.",
-  vast: "Vast. Weather collects around it.",
+  tiny: "Tiny, about the size of a fingernail",
+  small: "Small enough to hold in two hands",
+  medium: "Medium, about knee high",
+  large: "Large, taller than a doorway",
+  vast: "Enormous, as big as a hill",
 };
 
 /** Every trait this kind has, in the order a naturalist would ask. */
@@ -170,7 +170,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               <Traits traits={{ ...traitsOf(recipe), ...originsOf(recipe) }} />
             </>
           ) : (
-            <Message tone="warn">Its picture and traits cannot be shown. Your observations are safe.</Message>
+            <Message tone="warn">Couldn’t show its picture and traits. Your observations are safe.</Message>
           )}
           <p className="small">
             {book ? (
@@ -180,7 +180,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
             ) : specimen.inHidden ? (
               "Lives in a hidden work"
             ) : (
-              "Belongs to no source"
+              "Not linked to anything"
             )}
             {" · Found on "}
             {shownDay(specimen.foundAt)}
@@ -293,7 +293,7 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
       }}
     >
       <h2>Your observations</h2>
-      <Field label="Nickname" hint="Its species name stays the same.">
+      <Field label="Nickname" hint="This won’t change its species name.">
         {(control) => (
           <input
             {...control}
@@ -316,19 +316,17 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
           />
         )}
       </Field>
-      {draft.restored && <Message>These changes are from your earlier visit and are not saved yet.</Message>}
+      {draft.restored && <Message>We kept your changes from last time. They aren’t saved yet.</Message>}
       {draft.outdated && (
-        <Message tone="warn">
-          Something you are changing here was also changed elsewhere. Saving replaces it with what you see.
-        </Message>
+        <Message tone="warn">This was also changed in another tab. Saving will replace that version.</Message>
       )}
       <InWindowPart slot="say">
         {error && (
           <Message tone="bad">
-            <p>{error.text} What you typed is still here.</p>
+            <p>{error.text} Your changes are still here.</p>
             {error.stale && (
               <div>
-                <Button onClick={() => void reload()}>Load the newer version</Button>
+                <Button onClick={() => void reload()}>Use the other version</Button>
               </div>
             )}
           </Message>
@@ -356,10 +354,10 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
               rescueFocus(() => saveButton.current?.querySelector<HTMLElement>("[type=submit]"));
             }}
           >
-            What you saved before stays as it is.
+            Your last saved version won’t change.
           </DiscardButton>
           <span role="status" className="small">
-            {draft.dirty ? "Not saved yet" : done ? "Saved" : ""}
+            {draft.dirty ? "Unsaved changes" : done ? "Saved" : ""}
           </span>
           <Neighbors id={specimen.id} />
         </div>

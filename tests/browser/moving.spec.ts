@@ -25,7 +25,7 @@ test("UI-07 Back names and opens the page the reader came from, step by step", a
   await add(server, page, `/linked/note/${note.id}`, { kind: "subject", id: subject.id });
   await page.goto(`${server.url}/library`);
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
-  await page.getByRole("link", { name: /^Open Quote/ }).click();
+  await page.getByRole("link", { name: /^Open quote/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
   // A Quote opens in a window over the book, and its subject in the same window. Closing it leads back to the book.
   await page.getByRole("dialog", { name: "Quote" }).getByRole("link", { name: "Gates", exact: true }).click();
@@ -41,7 +41,7 @@ test("UI-07 Back names and opens the page the reader came from, step by step", a
   await expect(back(other, "Library")).toBeVisible();
 });
 
-test("UI-08 a Note can be moved to Trash and back from any list, and a book hidden from its menu", async ({
+test("UI-08 a note can be moved to Trash and back from any list, and a book hidden from its menu", async ({
   page,
   server,
 }) => {
@@ -49,10 +49,10 @@ test("UI-08 a Note can be moved to Trash and back from any list, and a book hidd
   const book = await add(server, page, "/books", { title: "The Orchard Gate", author: "A. Vale" });
   await add(server, page, "/notes", { kind: "quote", text: "I left the gate open.", bookId: book.id });
   await page.goto(`${server.url}/library/${book.id}`);
-  await page.getByRole("button", { name: "Actions for Quote: I left the gate open." }).click();
+  await page.getByRole("button", { name: "Actions for quote: I left the gate open." }).click();
   await page.getByRole("menuitem", { name: "Move to Trash" }).click();
-  await expect(page.getByText("The Note is in Trash.")).toBeVisible();
-  const quote = page.getByRole("link", { name: /^Open Quote/ });
+  await expect(page.getByText("Note moved to Trash.")).toBeVisible();
+  const quote = page.getByRole("link", { name: /^Open quote/ });
   await expect(quote).toHaveCount(0);
   const undo = page.getByRole("button", { name: "Undo" });
   await expect(undo).toBeFocused();

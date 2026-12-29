@@ -18,7 +18,7 @@ export const importRoutes = [
   route("POST /imports", { raw: true }, async ({ app, query, request }) => {
     const given = query.get("exported");
     const date = given ? calendarDate.safeParse(given) : null;
-    if (date && !date.success) throw new AppError("invalid_input", 400, "Use a real date for the export.");
+    if (date && !date.success) throw new AppError("invalid_input", 400, "Enter a real date for the export.");
     const bytes = await readLimited(request, CSV_LIMITS.bytes);
     return previewImport(app, bytes, date?.data ?? null);
   }),

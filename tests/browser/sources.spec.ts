@@ -93,14 +93,14 @@ test("SIDE-09 shows what fits the paragraph after a pause, and follows the write
   expect(asked).toHaveLength(before);
 });
 
-test("SIDE-09 holds still under the pointer, cites a Quote and then leaves it out", async ({
+test("SIDE-09 holds still under the pointer, cites a quote and then leaves it out", async ({
   page,
   server,
 }) => {
   const { paper } = await writing(server, page);
   await paper.click();
   await paper.pressSequentially(MERCY);
-  const insert = beside(page).getByRole("button", { name: /^Insert Quote/ });
+  const insert = beside(page).getByRole("button", { name: /^Insert quote/ });
   await expect(insert).toBeVisible();
   // The next look answers while the pointer is on the list.
   let release = () => {};
@@ -139,7 +139,7 @@ test("SIDE-09 holds still under the pointer, cites a Quote and then leaves it ou
   await page.mouse.move(5, 5);
   await paper.getByText(MERCY).last().click();
   await page.waitForTimeout(2500);
-  await expect(beside(page)).toContainText("Nothing you saved is close to this paragraph.");
+  await expect(beside(page)).toContainText("Nothing related to this paragraph.");
   // Without the citation, it fits again.
   await paper.locator("blockquote").click();
   await paper.press("ControlOrMeta+a");
@@ -156,7 +156,7 @@ test("SIDE-08 and SIDE-09: turned off, it looks only when asked, also after a re
   const show = beside(page).getByRole("button", { name: "Sources as you write" });
   await expect(show).toHaveAttribute("aria-pressed", "true");
   // One list at a time: every Quote shows once the paragraph has no list of its own.
-  const every = page.getByRole("region", { name: "Find a source" }).getByText("1 Quote", { exact: true });
+  const every = page.getByRole("region", { name: "Find a source" }).getByText("1 quote", { exact: true });
   await expect(every).toHaveCount(0);
   await show.click();
   await expect(show).toHaveAttribute("aria-pressed", "false");
@@ -169,7 +169,7 @@ test("SIDE-08 and SIDE-09: turned off, it looks only when asked, also after a re
   await expect(page.getByRole("list", { name: "Quotes for this paragraph" })).toContainText("candlesticks");
   // They take the place of every Quote, which comes back when they are closed.
   await expect(every).toHaveCount(0);
-  await page.getByRole("button", { name: "Close these Quotes" }).click();
+  await page.getByRole("button", { name: "Close these quotes" }).click();
   await expect(every).toBeVisible();
   await server.kill();
   await server.start();
@@ -200,7 +200,7 @@ test("SIDE-09 keeps the list, and the focus in it, when looking fails again and 
   const { paper } = await writing(server, page);
   await paper.click();
   await paper.pressSequentially(MERCY);
-  const insert = beside(page).getByRole("button", { name: /^Insert Quote/ });
+  const insert = beside(page).getByRole("button", { name: /^Insert quote/ });
   await expect(insert).toBeVisible();
   let tries = 0;
   let release = () => {};
@@ -215,7 +215,7 @@ test("SIDE-09 keeps the list, and the focus in it, when looking fails again and 
   }
   await insert.focus();
   release();
-  await expect(beside(page)).toContainText("Sources could not be checked.");
+  await expect(beside(page)).toContainText("Couldn’t load suggestions.");
   await expect(insert).toBeFocused();
 });
 
@@ -247,7 +247,7 @@ test("SIDE-09 without the search model says what it needs, never searches, and c
   const asked = looks(page);
   const { paper } = await writing(server, page, { model: false });
   await expect(beside(page)).toContainText("a free 34 MB download");
-  await expect(beside(page).getByRole("link", { name: "Set it up" })).toHaveAttribute(
+  await expect(beside(page).getByRole("link", { name: "Turn on" })).toHaveAttribute(
     "href",
     "/settings#answers",
   );
@@ -278,7 +278,7 @@ test("SIDE-09 says when looking keeps failing, and recovers", async ({ page, ser
     await paper.pressSequentially(words);
     await failed;
   }
-  await expect(beside(page)).toContainText("Sources could not be checked.");
+  await expect(beside(page)).toContainText("Couldn’t load suggestions.");
   isBroken = false;
   await paper.pressSequentially(" would.");
   await expect(beside(page)).toContainText("candlesticks");
@@ -293,11 +293,11 @@ test("SIDE-09 a download that failed says so beside the essay", async ({ page, s
     });
   });
   await writing(server, page, { model: false });
-  await expect(beside(page)).toContainText("The last download did not finish. Check your connection.");
+  await expect(beside(page)).toContainText("The last download didn’t finish. Check your connection.");
   await expect(beside(page).getByRole("link", { name: "Try again in Settings" })).toBeVisible();
 });
 
-test("SIDE-09 finds a Quote whose words were just changed, and works in Markdown", async ({
+test("SIDE-09 finds a quote whose words were just changed, and works in Markdown", async ({
   page,
   server,
 }) => {

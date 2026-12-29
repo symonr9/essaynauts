@@ -127,7 +127,7 @@ export function Selectable({ selection, what, items, result, children }: Selecta
             {chosen.length
               ? `${chosen.length} selected`
               : selection.isEmpty
-                ? "Nothing here to select"
+                ? "Nothing to select"
                 : `Select ${what} to change`}
           </span>
           {chosen.length > 0 && (

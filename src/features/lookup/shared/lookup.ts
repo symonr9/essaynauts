@@ -128,7 +128,7 @@ export const isKeyFor = (key: string, kind: Medium): boolean =>
 
 export const lookupKey = z
   .string()
-  .refine((key) => sourceWith(key) !== undefined, "That is not a search result.");
+  .refine((key) => sourceWith(key) !== undefined, "Something went wrong with that result. Search again.");
 export const coverId = z.int().min(1).max(9_999_999_999);
 export const coverFromLookup = z.strictObject({ coverId, crop: coverCrop.optional() });
 

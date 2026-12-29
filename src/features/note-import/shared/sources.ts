@@ -45,9 +45,12 @@ export const sourcesInput = z.strictObject({
     .array(
       z
         .strictObject({ ...sourceName, text: z.string().max(MOST_LETTERS) })
-        .refine(({ medium, title, show }) => medium === null || title || show, "Give every source a title."),
+        .refine(
+          ({ medium, title, show }) => medium === null || title || show,
+          "Add a title for each source.",
+        ),
     )
-    .min(1, "Every source is left out.")
+    .min(1, "You’ve left out every source.")
     .max(MOST_SOURCES, `Import up to ${MOST_SOURCES} sources at once.`)
     .refine(
       (all) => all.reduce((sum, { text }) => sum + text.length, 0) <= MOST_LETTERS,

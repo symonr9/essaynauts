@@ -69,7 +69,7 @@ export function TagEditor({ kind, id, tags: initial, readOnly, onChange, onLate 
                     const input = event.currentTarget.closest("section")?.querySelector("input");
                     void change(
                       api("DELETE", `/tagged/${kind}/${id}/${tag.id}`),
-                      `Removed ${tag.name}. It stays on your other items.`,
+                      `Removed ${tag.name}.`,
                     ).then((ok) => ok && input?.focus());
                   }}
                 >
@@ -256,10 +256,7 @@ export function TagManager() {
         </p>
       )}
       <p role="status" className="small quiet">
-        {status ||
-          (tags.length
-            ? "Changes apply to every work, Note and essay with the tag."
-            : "You have no tags yet.")}
+        {status || (tags.length ? "Changes apply everywhere you’ve used the tag." : "No tags yet.")}
       </p>
       <ul className="stack-tight focus-target" ref={list} tabIndex={-1} aria-label="Your tags">
         {tags.map((tag) => (
@@ -303,14 +300,14 @@ export function TagManager() {
         onConfirm={() => {
           const { id, name } = removing!;
           const position = tags.findIndex((tag) => tag.id === id);
-          void run(api("DELETE", `/tags/${id}`), `Deleted ${name}. Everything it was on stays.`).then(() =>
+          void run(api("DELETE", `/tags/${id}`), `Deleted ${name}.`).then(() =>
             focusRow(list.current, position),
           );
         }}
       >
         <p>
-          {removing?.name} is on {removing?.uses} {removing?.uses === 1 ? "item" : "items"}. Deleting the tag
-          removes it from all of them. The works, Notes and essays stay. This cannot be undone.
+          {removing?.name} is on {removing?.uses} {removing?.uses === 1 ? "item" : "items"}. Deleting it
+          removes it from all of them, and you can’t undo this. Nothing else will be deleted.
         </p>
       </Confirm>
     </div>

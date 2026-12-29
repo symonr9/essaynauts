@@ -59,7 +59,7 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
         ) : (
           <Button
             icon="new"
-            iconOnly="Question from my Notes"
+            iconOnly="Question from my notes"
             aria-describedby={reads}
             onClick={() => void suggest()}
           />
@@ -73,7 +73,7 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
         {asking.busy && (
           <p className="row small quiet">
             <span className="working" aria-hidden="true" />
-            {nameOf(settings)} is reading what you saved about this…
+            {nameOf(settings)} is reading your notes on this…
           </p>
         )}
         {(error ?? asking.error) && <Message tone="bad">{error ?? asking.error}</Message>}
@@ -82,7 +82,7 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
             <p className="small prose" dir="auto">
               {answer.connection}
             </p>
-            <FoundList results={answer.passages} label="Passages behind this question" />
+            <FoundList results={answer.passages} label="Notes behind this question" />
             <p className="small quiet">Question by {answer.by}</p>
           </>
         )}
@@ -90,7 +90,7 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
           (found.length ? (
             <FoundList results={found} label="What you saved about this" />
           ) : (
-            <p className="small quiet">Nothing you saved is close to this yet.</p>
+            <p className="small quiet">You haven’t saved anything about this yet.</p>
           ))}
       </div>
     </>

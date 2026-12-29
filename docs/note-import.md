@@ -15,7 +15,7 @@ A Note that is already in the library starts left out, with the reason. Notes in
 
 A review is saved as soon as it is sorted, and each change a moment after it is made. **Finish later** goes back to Import notes, where **Review in progress** lists every review that is not done. A long import is one row in that list. Up to 50 short pastes can wait.
 
-- **Put in** and **Leave out** record a decision about one Note. **Show** then lists all Notes or only those not reviewed, put in or left out.
+- **Keep** and **Leave out** record a decision about one Note. **Show** then lists all Notes or only those not reviewed, kept or left out.
 - **Add the 12 put in** adds those and keeps the others in the review. **Add all** also takes the ones not reviewed. Without any decision, **Add** takes everything that is not left out.
 - **Tag all** or **Tag selected** adds tags to many Notes and takes others off. **Change all** does the rest. Under a filter, both reach only what is shown.
 - Nothing can be changed from the press on **Add** until the answer. If the answer is lost, opening the review again shows what is really left.

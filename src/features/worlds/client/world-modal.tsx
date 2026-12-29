@@ -34,7 +34,7 @@ function WorldModal({ bookId, onClose }: { bookId: string; onClose: () => void }
         {({ world: found }) => {
           const text = found?.recipe && describePlanet(found.recipe, found.stage, found.influence);
           if (!found?.recipe || !text) {
-            return <p>This world’s picture cannot be shown. Your library and its discoveries are safe.</p>;
+            return <p>Couldn’t show this world’s picture. Your library and discoveries are safe.</p>;
           }
           return (
             <div className="journal-spread" data-compact="">

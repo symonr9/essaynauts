@@ -61,7 +61,7 @@ export function ArticleLink({
       if (controller.signal.aborted) return;
       // Another tab asked about a link since. This one can be asked again.
       const isReplaced = reason instanceof ApiError && reason.code === "lookup_replaced";
-      setError(isReplaced ? "Another tab asked for a page. Try again." : messageOf(reason));
+      setError(isReplaced ? "Another tab was loading a page. Try again." : messageOf(reason));
     }
     work(false);
   };
@@ -79,12 +79,12 @@ export function ArticleLink({
         label="Web address"
         hint={
           canAsk
-            ? `Paste a link, then choose Get details to fill in the form.${
+            ? `Paste a link, then choose Get details.${
                 medium === "talk"
-                  ? " For a podcast, use the page of the show. Each Note can name its episode."
+                  ? " For a podcast, use the show’s page. You can add the episode to each note."
                   : ""
               }`
-            : "Online search is off in Settings, so fill in the details yourself."
+            : "Online search is off in Settings, so you’ll need to fill in the details."
         }
         error={error}
       >

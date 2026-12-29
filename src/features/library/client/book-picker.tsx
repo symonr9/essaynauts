@@ -118,9 +118,9 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
             <p className="quiet">
               {query
                 ? among
-                  ? "Nothing else in your library matches that. Try fewer words."
-                  : "Nothing in your library matches that."
-                : "Add something to your library first."}
+                  ? "No results. Try fewer words."
+                  : "No results. Try different words."
+                : "Your library is empty. Add something first."}
             </p>
           )
         }

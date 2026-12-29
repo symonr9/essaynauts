@@ -6,8 +6,8 @@ import type { Medium } from "@/features/library/shared/media";
 export const KINDS = [
   { value: "thought", label: "Thought", hint: "An idea, observation or open question." },
   { value: "quote", label: "Quote", hint: "Exact words from a source." },
-  { value: "anecdote", label: "Anecdote", hint: "Something that happened to you." },
-  { value: "link", label: "Link", hint: "A page online. Only the address and your words are saved." },
+  { value: "anecdote", label: "Anecdote", hint: "A memory or story of your own." },
+  { value: "link", label: "Link", hint: "A web page, with your own notes about it." },
 ] as const;
 export type NoteKind = (typeof KINDS)[number]["value"];
 export const kindLabel = (kind: NoteKind) => KINDS.find((option) => option.value === kind)!.label;
@@ -41,7 +41,7 @@ const fields = {
     .string()
     .trim()
     .max(2000)
-    .refine(isWebAddress, "Start the address with https:// or http://.")
+    .refine(isWebAddress, "Enter an address that starts with https:// or http://.")
     .nullable(),
   happenedOn: readingDate.nullable(),
   books: z.array(id).max(50),

@@ -115,14 +115,14 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await copy(page, browserName, null);
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await expect(
-    dialog.getByRole("alert").getByText("There is no picture to paste.", { exact: false }),
+    dialog.getByRole("alert").getByText("There’s no picture to paste.", { exact: false }),
   ).toBeVisible();
   await expect(dialog.getByLabel("Title (required)")).toHaveValue("Harbor Light");
   await copy(page, browserName, png(24, 36));
   await dialog.getByRole("button", { name: "Paste cover" }).click();
   await leaveCrop(page);
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
-  await expect(dialog.getByText("Cover added. It is saved when you add the movie.")).toBeAttached();
+  await expect(dialog.getByText("Cover added. It’ll be saved when you add the movie.")).toBeAttached();
   await dialog
     .getByRole("group", { name: "Status", exact: true })
     .getByRole("radio", { name: "Watched", exact: true })
@@ -148,7 +148,7 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Show", { exact: true }).selectOption("game");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByText("Nothing matches.", { exact: false })).toBeVisible();
+  await expect(page.getByText("No results.", { exact: false })).toBeVisible();
   await page.getByLabel("Show", { exact: true }).selectOption("film");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("link", { name: /Harbor Light/ }).first()).toBeVisible();
@@ -192,7 +192,7 @@ test("MED-07: a show is found, filled in and credited", async ({ server, page, s
   await dialog.getByLabel("Search TVmaze by title").press("Enter");
   await expect(dialog.getByRole("status").getByText("1 TV show found.")).toBeVisible();
   await dialog.getByRole("button", { name: /^Choose The Slow Tide/ }).click();
-  await expect(dialog.getByLabel("What it is about")).toHaveValue("A harbor and its keeper.");
+  await expect(dialog.getByLabel("What it’s about")).toHaveValue("A harbor and its keeper.");
   await expect(dialog.getByLabel("Creator", { exact: true })).toHaveValue("A. Vale");
   await expect(dialog.getByLabel("Seasons", { exact: true })).toHaveValue("1");
   await expect(dialog.getByLabel("Network", { exact: true })).toHaveValue("Harbor One");
@@ -251,7 +251,7 @@ test("MED-14: a Letterboxd file is previewed as movies and brought in", async ({
       "Date,Name,Year,Letterboxd URI,Rating\n2026-01-01,Slow Games,1997,a,4.5\n2026-01-01,Slow Games,2007,b,2",
     ),
   });
-  await page.getByRole("button", { name: "Preview the import" }).click();
+  await page.getByRole("button", { name: "Preview import" }).click();
   await expect(page.getByText("The file lists 2 movies.", { exact: false })).toBeVisible();
   // Letterboxd has no shelves to choose between.
   await expect(page.getByRole("group", { name: /to import$/ })).toHaveCount(0);

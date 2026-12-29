@@ -146,24 +146,24 @@ export function ForParagraph({
       {!readOnly && needsModel && !isHidden && (
         <div className="card stack-tight small">
           <p>
-            See what you saved that fits this paragraph, as you write. This needs the search model, a free{" "}
+            See related notes and quotes as you write. This needs smart search, a free{" "}
             {Math.round(model!.bytes / 1_000_000)} MB download.
           </p>
-          {state === "failed" && <p>The last download did not finish. {model!.problem}</p>}
+          {state === "failed" && <p>The last download didn’t finish. {model!.problem}</p>}
           <p>
-            <Link href={SETTINGS}>{state === "failed" ? "Try again in Settings" : "Set it up"}</Link>
+            <Link href={SETTINGS}>{state === "failed" ? "Try again in Settings" : "Turn on"}</Link>
           </p>
         </div>
       )}
       {!readOnly && state === "downloading" && (
         <p className="small quiet">
-          The search model is downloading. After that, what fits your paragraph appears here.
+          Smart search is downloading. Suggestions will show up here when it’s ready.
         </p>
       )}
       {!readOnly && state === "unavailable" && (
         <p className="small quiet">
-          Sources cannot appear as you write, because{" "}
-          <Link href={SETTINGS}>search by meaning does not work here</Link>.
+          Suggestions aren’t available, because{" "}
+          <Link href={SETTINGS}>smart search doesn’t work on this computer</Link>.
         </p>
       )}
       {problem && <Message tone="bad">{problem}</Message>}
@@ -173,11 +173,11 @@ export function ForParagraph({
           <>
             <div className="row line-end">
               <p className="small quiet">
-                {asking.found.length ? "Quotes close to it" : "No saved Quote is close to it."}
+                {asking.found.length ? "Quotes close to it" : "No related quotes."}
               </p>
               <Button
                 icon="close"
-                iconOnly="Close these Quotes"
+                iconOnly="Close these quotes"
                 onClick={() => {
                   asking.close();
                   find.current?.querySelector("button")?.focus();
@@ -209,7 +209,7 @@ export function useQuotes(essayId: string, text: EssayText) {
     const words = (text.passage() || text.paragraph()).trim();
     setFound(null);
     setProblem(null);
-    if (!words) return setProblem("Put the cursor in a paragraph with some words first.");
+    if (!words) return setProblem("Click into a paragraph first.");
     const mine = ++turn.current;
     setBusy(true);
     try {
@@ -395,16 +395,14 @@ function Live({ essayId, text, citations, readOnly, onInsert, onBrowse }: Paragr
     ({ id, root }) => !cited.has(root.id) && !cited.has(reply.quotes[id]?.noteId ?? ""),
   );
   const failure =
-    failures >= MANY_FAILURES
-      ? "Sources could not be checked. The next pause in your writing tries again."
-      : null;
+    failures >= MANY_FAILURES ? "Couldn’t load suggestions. We’ll try again as you write." : null;
   return (
     <div ref={box} tabIndex={-1} className="stack-tight focus-target">
       {reply && results?.length ? (
         <>
           <BesideResults
             reply={{ ...reply, results }}
-            label="Close to this paragraph"
+            label="Related to this paragraph"
             readOnly={readOnly}
             onInsert={onInsert}
           />
@@ -416,14 +414,14 @@ function Live({ essayId, text, citations, readOnly, onInsert, onBrowse }: Paragr
           <p className="small quiet">
             {failure ??
               (!reply
-                ? "Keep writing. What fits this paragraph appears here."
+                ? "Keep writing. Related notes and quotes will show up here."
                 : isReading(reply)
-                  ? "Nothing close so far. Your library is still being read, so more may appear."
-                  : "Nothing you saved is close to this paragraph.")}
+                  ? "Nothing yet. Smart search is still going through your library."
+                  : "Nothing related to this paragraph.")}
           </p>
           <div>
             <Button icon="quote" kind="quiet" onClick={onBrowse}>
-              All Quotes
+              All quotes
             </Button>
           </div>
         </>

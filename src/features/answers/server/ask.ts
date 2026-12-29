@@ -112,7 +112,11 @@ export async function withModel<R>(
   refused: () => AppError = unusable,
 ): Promise<R> {
   if (running.has(app)) {
-    throw new AppError("answer_busy", 409, "Another answer is still being written. Wait for it or stop it.");
+    throw new AppError(
+      "answer_busy",
+      409,
+      "AI is still working on your last request. Wait for it to finish, or stop it.",
+    );
   }
   running.add(app);
   try {
@@ -123,8 +127,12 @@ export async function withModel<R>(
       if (!changed && hits.every((hit) => finderOf(app).isCurrent(hit))) return;
       await note("dropped");
       throw changed
-        ? new AppError("answer_stopped", 409, "Your answer settings changed, so this answer was dropped.")
-        : new AppError("answer_stale", 409, "A passage it used has changed since. Ask again.");
+        ? new AppError(
+            "answer_stopped",
+            409,
+            "Your AI settings changed, so we stopped this answer. Ask again.",
+          )
+        : new AppError("answer_stale", 409, "One of your notes changed while AI was answering. Ask again.");
     };
     /** Nothing is sent or shown for a reader who has left. */
     const checkStop = async () => {
@@ -345,8 +353,8 @@ export async function askLibrary(
     return {
       points: [],
       missing: consent.settings.anecdotes
-        ? "Nothing you saved bears on this yet."
-        : "Nothing here can be summarized. Anecdotes stay out until you allow them in Settings.",
+        ? "You haven’t saved anything about this yet."
+        : "These results are all anecdotes. To summarize them, turn on Include anecdotes in Settings, under Search and AI.",
       passages: [],
       by: "",
       usage: null,
@@ -390,7 +398,7 @@ export async function suggestQuestion(
     throw new AppError(
       "anecdote_kept",
       409,
-      "This comes from an anecdote. To ask about it, turn on Include anecdotes in Settings, under Search and AI.",
+      "This is from an anecdote. To ask about it, turn on Include anecdotes in Settings, under Search and AI.",
     );
   }
   const claim = plain(passage);
@@ -407,7 +415,7 @@ export async function suggestQuestion(
     throw new AppError(
       "no_evidence",
       409,
-      "Nothing you saved bears on this yet. The other questions still work.",
+      "You haven’t saved anything about this yet. Try one of the other questions.",
     );
   }
   const input = JSON.stringify({ claim: passage, passages: evidence(hits) });

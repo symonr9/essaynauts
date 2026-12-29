@@ -13,7 +13,7 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_SIDE = 8000;
 
 const refuse = (message: string) => new AppError("unsupported_image", 415, message);
-const broken = () => refuse("That image is incomplete or damaged. Choose another file.");
+const broken = () => refuse("That image is damaged. Choose another one.");
 
 export interface CleanImage {
   bytes: Buffer;
@@ -110,7 +110,8 @@ function cleanWebp(input: Buffer): CleanImage {
     const size = input.readUInt32LE(at + 4);
     const end = at + 8 + size + (size % 2);
     if (end > input.length) throw broken();
-    if (type === "ANIM" || type === "ANMF") throw refuse("Animated images are not supported.");
+    if (type === "ANIM" || type === "ANMF")
+      throw refuse("Animated images aren’t supported. Choose a still image.");
     if (type === "VP8 ") {
       width ||= input.readUInt16LE(at + 14) & 0x3fff;
       height ||= input.readUInt16LE(at + 16) & 0x3fff;
@@ -150,7 +151,7 @@ export function cleanImage(input: Buffer, maxSide = MAX_IMAGE_SIDE): CleanImage 
   } else throw refuse("Choose a PNG, JPEG or WebP image.");
   if (!result.width || !result.height) throw broken();
   if (Math.max(result.width, result.height) > maxSide) {
-    throw refuse(`Choose an image no more than ${maxSide} pixels on each side.`);
+    throw refuse(`That image is too large. Choose one up to ${maxSide} pixels on each side.`);
   }
   return result;
 }
@@ -231,7 +232,7 @@ export async function attachImage(app: App, essayId: string, name: string, input
         .from(essay)
         .where(and(eq(essay.id, essayId), eq(essay.ownerId, app.ownerId)))
         .get();
-      if (!owned) throw new AppError("not_found", 404, "This essay is not in your library.");
+      if (!owned) throw new AppError("not_found", 404, "Couldn’t find this essay.");
       tx.insert(essayImage).values({ essayId, fileName }).run();
     },
     (tx, fileName) => void tx.delete(essayImage).where(eq(essayImage.fileName, fileName)).run(),

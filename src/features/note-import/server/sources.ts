@@ -49,7 +49,7 @@ const mine = (app: App) => and(eq(importSource.ownerId, app.ownerId), eq(importS
 /** Either of the two. */
 export const own = (app: App, id: string) =>
   and(eq(importSource.id, id), eq(importSource.ownerId, app.ownerId));
-export const gone = () => new AppError("not_found", 404, "These notes are no longer in your import.");
+export const gone = () => new AppError("not_found", 404, "These notes aren’t in your import anymore.");
 const alone = (app: App) => and(eq(importSource.ownerId, app.ownerId), eq(importSource.isAlone, true));
 
 export const listSources = (app: App): SavedSources => ({
@@ -98,7 +98,7 @@ export async function saveSources(
       throw new AppError(
         "import_open",
         409,
-        "You have another import with several sources. Finish or end it first. It is on the Import notes page, under Review in progress.",
+        "You already have an import with several sources. Finish or end it first. You’ll find it on the Import notes page, under Continue your import.",
       );
     }
     tx.delete(importSource).where(mine(app)).run();
@@ -244,7 +244,7 @@ export async function nameSources(
       if (problem !== undefined) throw problem;
       return null;
     },
-    () => new AppError("names_unusable", 502, "The model did not name these sources in a usable way."),
+    () => new AppError("names_unusable", 502, "AI couldn’t name these sources."),
   );
   return { sources };
 }

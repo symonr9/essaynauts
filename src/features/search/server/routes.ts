@@ -71,7 +71,7 @@ export const searchRoutes = [
   route("GET /search/status", {}, ({ app }) => finderOf(app).status()),
   route("GET /search/near/:kind/:id", {}, async ({ app, params }) => {
     const kind = ROOTS.find((one) => one === params.kind);
-    if (!kind) throw new AppError("invalid_input", 400, "That kind of record cannot be compared.");
+    if (!kind) throw new AppError("invalid_input", 400, "Couldn’t find related items for this.");
     const finder = finderOf(app);
     const hits = await finder.near(kind, params.id!);
     return { results: hits.map(({ found }) => found), status: finder.status() };

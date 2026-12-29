@@ -21,7 +21,7 @@ import { Shell } from "./shell/shell";
 
 export const metadata: Metadata = {
   title: { default: "Essaynauts", template: "%s | Essaynauts" },
-  description: "Read, gather evidence and write.",
+  description: "Keep what you love and write about it.",
 };
 
 export const dynamic = "force-dynamic";
@@ -68,11 +68,11 @@ export default async function RootLayout({ children, window: item }: LayoutProps
       <body>
         {!allowed ? (
           <Gate title="Open Essaynauts from its icon">
-            <p>This tab is not connected to your library.</p>
-            <p className="quiet">Use the Start menu shortcut or the tray icon.</p>
+            <p>This tab lost its connection to Essaynauts.</p>
+            <p className="quiet">Open it again from the Start menu or the tray icon.</p>
           </Gate>
         ) : startup.status === "failed" ? (
-          <Gate title="Your library did not open">
+          <Gate title="Your library couldn’t be opened">
             <p>{startup.message}</p>
             {startup.recoveryCopy && (
               <p>

@@ -8,11 +8,11 @@ Search looks through your Notes, highlights, essays, reflections and library at 
 
 | Match by | What you get |
 | --- | --- |
-| Words and meaning | Your words, and ideas close to them |
+| Best match | Your words, plus similar ideas |
 | Exact words | Only results with every word |
-| Themes | Ideas that match, whatever the wording |
+| Similar ideas | Notes about the same thing, in any words |
 
-Until you [turn on smart search](#smart-search), **Words and meaning** and **Themes** compare words only.
+Until you [turn on smart search](#smart-search), all three compare words only.
 
 Results come in one collection, best match first, and each card names its type. **All types** can show one type alone. **Why this match?** explains each one. **View** shows them as a grid or a list.
 

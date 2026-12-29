@@ -63,8 +63,8 @@ export function SourceCard({ quote, why, readOnly, onInsert }: SourceCardProps) 
       <div className="card-tools">
         <Button
           icon="quote"
-          iconOnly={`Insert Quote: ${name}`}
-          data-tip="Insert Quote"
+          iconOnly={`Insert quote: ${name}`}
+          data-tip="Insert quote"
           aria-disabled={readOnly}
           onClick={() => !readOnly && onInsert(quote)}
         />
@@ -98,8 +98,8 @@ export function SourceCard({ quote, why, readOnly, onInsert }: SourceCardProps) 
         >
           <Field
             label="Select the words"
-            hint="Drag across the words, or use Shift with the arrow keys."
-            error={missing ? "Select some words first." : null}
+            hint="Drag to select, or hold Shift and use the arrow keys."
+            error={missing ? "Select some text first." : null}
           >
             {(control) => (
               <Passage {...control} boxRef={passage} text={quote.text} onSelect={() => setMissing(false)} />

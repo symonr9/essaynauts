@@ -7,8 +7,8 @@ const TYPES = ["image/png", "image/jpeg", "image/webp"];
 export const isPictureType = (file: Blob) => TYPES.includes(file.type);
 export const PICTURE_TYPE_ERROR = "Choose a PNG, JPEG or WebP picture.";
 
-const NO_PICTURE = "There is no picture to paste. Copy the picture itself, not its link, then try again.";
-const REFUSED = "This browser did not allow that. Press Ctrl+V, or Command+V on a Mac, to paste the picture.";
+const NO_PICTURE = "There’s no picture to paste. Copy the picture itself, not its link, and try again.";
+const REFUSED = "Your browser blocked that. Press Ctrl+V, or Command+V on a Mac, to paste.";
 
 /** Pictures in a paste or a drop. A copied picture often comes with its address, which is not used. */
 export const pictureIn = (data: DataTransfer): File | null =>

@@ -512,7 +512,7 @@ describe("BACKUP-04 daily backups", () => {
     fs.renameSync(folder, `${folder}-away`);
     await dailyBackup(app);
     const { daily: status } = (await browse("GET", "/backup")).body;
-    expect(status.problem).toContain("not available");
+    expect(status.problem).toContain("isn’t available");
     expect(status.lastAt).toContain("2026-01-05");
     fs.renameSync(`${folder}-away`, folder);
     await dailyBackup(app);

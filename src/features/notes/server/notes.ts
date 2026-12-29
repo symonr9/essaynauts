@@ -59,19 +59,23 @@ function find(app: App, db: Db, id: string): Row {
 
 export function findUsableNote(app: App, db: Db, id: string): Row {
   const row = find(app, db, id);
-  if (row.trashedAt) throw new AppError("in_trash", 409, "This Note is in Trash. Restore it first.");
+  if (row.trashedAt) throw new AppError("in_trash", 409, "This note is in Trash. Restore it first.");
   return row;
 }
 
 const invalid = (message: string) => new AppError("invalid_input", 400, message);
 const stale = () =>
-  new AppError("stale_revision", 409, "This Note changed somewhere else. Reload to see the newer version.");
+  new AppError(
+    "stale_revision",
+    409,
+    "This note was changed in another tab. Reload to see the latest version.",
+  );
 
 /** Refuse a Note that is missing what its kind needs, or that names records the reader does not have. */
 function check(app: App, tx: Db, row: Pick<Row, "kind" | "text" | "url" | "bookId" | "editionId">) {
-  if (row.kind === "link" && !row.url) throw invalid("Add the address of the page.");
+  if (row.kind === "link" && !row.url) throw invalid("Add a web address.");
   if (row.kind !== "link" && !row.text.trim()) {
-    throw invalid(row.kind === "quote" ? "Add the words you are quoting." : "Write something first.");
+    throw invalid(row.kind === "quote" ? "Add the quote." : "Write something first.");
   }
   if (row.bookId) findBook(app, tx, row.bookId);
   if (row.editionId) {
@@ -482,7 +486,7 @@ export function listQuotes(
 
 function checkedRange(row: Row, place: { revision: number; start: number; end: number }) {
   if (place.revision !== row.revision) throw stale();
-  if (!isRange(row.text, place)) throw invalid("Select some words from the Quote.");
+  if (!isRange(row.text, place)) throw invalid("Select some text from the quote.");
   const { start, end } = place;
   return { start, end, text: row.text.slice(start, end), noteRevision: row.revision };
 }
@@ -494,7 +498,7 @@ export async function addHighlight(
 ): Promise<Note> {
   await app.write((tx) => {
     const row = findUsableNote(app, tx, noteId);
-    if (row.kind !== "quote") throw invalid("Highlight words inside a Quote.");
+    if (row.kind !== "quote") throw invalid("You can only highlight text in a quote.");
     const id = input.id ?? randomUUID();
     if (tx.select({ id: highlight.id }).from(highlight).where(eq(highlight.id, id)).get()) return;
     tx.insert(highlight)
@@ -588,7 +592,7 @@ export async function deleteNotes(app: App, input: z.output<typeof noteDeleteInp
   await app.write((tx) => {
     for (const id of input.ids) {
       if (!find(app, tx, id).trashedAt) {
-        throw new AppError("not_in_trash", 409, "Move a Note to Trash before removing it for good.");
+        throw new AppError("not_in_trash", 409, "Move the note to Trash before you delete it forever.");
       }
       tx.delete(note).where(own(app, id)).run();
       tx.update(auditEvent).set({ objectId: null }).where(eq(auditEvent.objectId, id)).run();

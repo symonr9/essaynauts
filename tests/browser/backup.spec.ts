@@ -77,7 +77,7 @@ test("BACKUP-02: another file is refused and the library stays", async ({ page, 
     buffer: Buffer.from("not a backup ".repeat(100)),
   });
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("This is not an Essaynauts backup.")).toBeVisible();
+  await expect(page.getByText("This isn’t an Essaynauts backup.")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -86,7 +86,7 @@ test("BACKUP-04: daily backups start at once, and a failure shows on Home", asyn
   await openReady(server, page, "/settings#data");
   await page.getByLabel("Backup folder").fill(folder);
   await page.getByRole("button", { name: "Turn on" }).click();
-  await expect(page.getByText("That folder does not exist.")).toBeVisible();
+  await expect(page.getByText("That folder doesn’t exist.")).toBeVisible();
   // The test library is the root itself, so use a folder beside it.
   const beside = `${server.root}-backups`;
   fs.mkdirSync(beside);

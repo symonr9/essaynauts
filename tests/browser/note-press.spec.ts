@@ -1,6 +1,6 @@
 import { expect, openReady, test } from "./support/app";
 
-test("CHAL-01: links that arrive during a press on a Note do not swallow the click", async ({
+test("CHAL-01: links that arrive during a press on a note do not swallow the click", async ({
   server,
   page,
 }) => {

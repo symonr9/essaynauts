@@ -12,7 +12,7 @@ const openAdd = async (page: Page) => {
   await openMore(dialog);
   return dialog;
 };
-const asks = (page: Page) => page.getByRole("dialog", { name: "Are you sure you want to close this?" });
+const asks = (page: Page) => page.getByRole("dialog", { name: "Close without saving?" });
 const date = (on: Page | Locator, name: string) => on.getByRole("group", { name, exact: true });
 
 test("LIB-28: a reading date can be a year, a month or a day", async ({ server, page }) => {
@@ -274,13 +274,13 @@ test("UI-10: renaming a subject asks, and a reflection stays while its save runs
   });
   await page.getByRole("button", { name: "Write a reflection" }).click();
   const form = page.getByRole("form", { name: "New reflection" });
-  await form.getByLabel("The claim (required)").fill("Trust takes time.");
+  await form.getByLabel("The idea (required)").fill("Trust takes time.");
   await form.getByLabel("What you think (required)").fill("Often.");
   await form.getByRole("button", { name: "Save reflection" }).click();
   await form.getByRole("button", { name: "Discard reflection" }).click({ force: true });
   await expect(ask).toBeHidden();
   answer();
-  await expect(form).toContainText("What you typed is still here.");
+  await expect(form).toContainText("Your changes are still here.");
   await expect(form.getByLabel("What you think (required)")).toHaveValue("Often.");
 
   // Closed while it saves, the form goes with the reply and leaves focus somewhere useful.

@@ -54,7 +54,7 @@ export function useArrivingArt(missing: string, reload: () => Promise<void>): vo
 
 /** Long enough for one ordinary batch. After this the page shows what it already has. */
 const PATIENCE_MS = 1500;
-const GAP = "Some discoveries have no design yet. They are still yours, and your library is unchanged.";
+const GAP = "Some discoveries aren’t ready yet. They’re still yours, so try again in a moment.";
 
 /**
  * Show worlds and discoveries while new ones get their designs. A few finish before anything appears. With many, the
@@ -117,14 +117,14 @@ export function Settling({ children }: { children: ReactNode }) {
                 setAttempt(attempt + 1);
               }}
             >
-              Retry
+              Try again
             </Button>
           </div>
         </Message>
       ) : (
         busy && (
           <p className="quiet" role="status">
-            New discoveries are still taking shape. You can look around meanwhile.
+            More discoveries are on their way. Feel free to look around.
           </p>
         )
       )}

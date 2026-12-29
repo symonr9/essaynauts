@@ -45,7 +45,7 @@ function TagForm(props: Omit<TagManyProps, "way"> & { isRemoving: boolean }) {
   const save = async () => {
     const tag = cleanTag(name);
     if (!tag) return setError(isRemoving ? "Choose a tag." : "Type a tag.");
-    if (!isRemoving && tag.includes(",")) return setError("Add one tag at a time, without a comma.");
+    if (!isRemoving && tag.includes(",")) return setError("Add one tag at a time, without commas.");
     setBusy(true);
     setError(null);
     try {
@@ -56,7 +56,7 @@ function TagForm(props: Omit<TagManyProps, "way"> & { isRemoving: boolean }) {
       });
       onClose();
       const rest = ids.length - changed;
-      const others = rest > 0 ? ` ${rest} ${isRemoving ? "did not have it" : "already had it"}.` : "";
+      const others = rest > 0 ? ` ${rest} ${isRemoving ? "didn’t have it" : "already had it"}.` : "";
       if (!changed)
         return onDone(`“${tag}” was ${isRemoving ? "not on any of them" : "on all of them already"}.`);
       onDone(
@@ -72,7 +72,7 @@ function TagForm(props: Omit<TagManyProps, "way"> & { isRemoving: boolean }) {
   if (isRemoving && !tags?.length) {
     return (
       <Loaded resource={known} what="your tags">
-        {() => <p>There are no tags yet.</p>}
+        {() => <p>No tags yet.</p>}
       </Loaded>
     );
   }

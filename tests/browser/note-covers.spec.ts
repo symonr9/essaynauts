@@ -15,7 +15,7 @@ const sender = async (page: Page, url: string) => {
   };
 };
 
-test("LIB-38 Quotes and Notes show the cover of their work, and Settings hides either", async ({
+test("LIB-38 quotes and notes show the cover of their work, and Settings hides either", async ({
   server,
   page,
 }) => {
@@ -115,14 +115,14 @@ test("LIB-38 choosing the same source again leaves nothing to save", async ({ se
   await page.goto(`${server.url}/notes/${quote.id}`);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Not from my library" }).click();
-  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await expect(page.getByText("Unsaved changes")).toBeVisible();
   await page.getByRole("button", { name: "Choose from your library" }).click();
   await page
-    .getByRole("dialog", { name: "Where is this Quote from?" })
+    .getByRole("dialog", { name: "Where is this quote from?" })
     .getByRole("button", { name: /The Harbor Clock/ })
     .click();
   await expect(page.getByRole("button", { name: "Change source" })).toBeVisible();
-  await expect(page.getByText("Not saved yet")).toHaveCount(0);
+  await expect(page.getByText("Unsaved changes")).toHaveCount(0);
 });
 
 test("LIB-38 a button on the lists shows and hides covers, and agrees with Settings", async ({
@@ -148,7 +148,7 @@ test("LIB-38 a button on the lists shows and hides covers, and agrees with Setti
   await expect(covers).toHaveCount(0);
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(toggle).toBeFocused();
-  await page.getByRole("tab", { name: "All Notes" }).click();
+  await page.getByRole("tab", { name: "All notes" }).click();
   await expect(covers).toHaveCount(1);
   // With both kinds listed, one press hides what still shows and the next shows everything.
   await toggle.click();

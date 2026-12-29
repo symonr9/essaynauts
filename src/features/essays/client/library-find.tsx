@@ -45,7 +45,7 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
       <Message tone="bad">
         <p>{problem}</p>
         <div>
-          <Button onClick={() => setTries(tries + 1)}>Retry</Button>
+          <Button onClick={() => setTries(tries + 1)}>Try again</Button>
         </div>
       </Message>
     );
@@ -60,7 +60,7 @@ export function LibraryFind({ essayId, query, readOnly, onInsert }: LibraryFindP
           {reply.results.length ? (
             <BesideResults reply={reply} readOnly={readOnly} onInsert={onInsert} />
           ) : (
-            <p className="quiet">Nothing you saved matches that. Try other words.</p>
+            <p className="quiet">No results. Try different words.</p>
           )}
           <Unmatched words={reply.unmatched} />
           <Reach status={reply.status} byMeaning={reply.byMeaning} style="balanced" />
@@ -99,8 +99,8 @@ export function BesideResults({ reply, label, readOnly, onInsert }: BesideResult
                 quote && (
                   <Button
                     icon="quote"
-                    iconOnly={`Insert Quote: ${quote.text.slice(0, 60)}`}
-                    data-tip="Insert Quote"
+                    iconOnly={`Insert quote: ${quote.text.slice(0, 60)}`}
+                    data-tip="Insert quote"
                     aria-disabled={readOnly}
                     onClick={() => !readOnly && onInsert(quote)}
                   />

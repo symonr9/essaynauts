@@ -24,7 +24,7 @@ export const importChange = z.strictObject(
 export const sortInput = z.strictObject({
   text: z
     .string()
-    .max(MOST_PASTED, "This is too long to sort at once. Paste it in parts.")
+    .max(MOST_PASTED, "That’s too long to sort at once. Paste it in smaller parts.")
     .refine((text) => /[\p{L}\p{N}]/u.test(text), "Paste some notes first."),
   /** Split it by empty lines, even when a model is on. */
   isPlain: z.boolean().default(false),
@@ -104,7 +104,7 @@ const label = z.string().max(500);
 const names = z.array(z.string().max(500)).max(100);
 /** The most Notes in one review. Dividing Quotes can go past what one paste may make. */
 export const MOST_REVIEWED = 2000;
-export const TOO_MANY = "One review holds up to 2,000 Notes. Add some of them first.";
+export const TOO_MANY = "You can review up to 2,000 notes at once. Add some of these first.";
 /** A review as the page sends it back. The reader's changes are in it. */
 export const reviewInput = z.strictObject({
   editor: z.uuid(),
@@ -147,7 +147,7 @@ export const reviewInput = z.strictObject({
     })
     .refine(
       ({ works, notes }) => notes.every(({ work }) => work === null || work < works.length),
-      "One of these works is missing. Choose it again.",
+      "One of these sources is missing. Choose it again.",
     ) satisfies z.ZodType<Proposal>,
 });
 export const openInput = z.strictObject({ editor: z.uuid() });
@@ -172,7 +172,7 @@ export const addInput = z.strictObject({
   works: z
     .array(
       z.strictObject({
-        title: z.string().trim().min(1, "Give every work a title.").max(500),
+        title: z.string().trim().min(1, "Add a title for each source.").max(500),
         author: z.string().trim().max(500),
         medium: z.enum(MEDIA),
         kind: z.string().max(40).nullable().default(null),
@@ -197,8 +197,8 @@ export const addInput = z.strictObject({
         tags: z.array(z.string().transform(cleanTag).pipe(z.string().min(1).max(MAX_TAG))).max(50),
       }),
     )
-    .min(1, "Every Note is left out.")
-    .max(2000, "Add up to 2,000 Notes at once. Leave some out first."),
+    .min(1, "You’ve left out every note.")
+    .max(2000, "You can add up to 2,000 notes at once. Leave some out first."),
 });
 export type AddInput = z.input<typeof addInput>;
 export const undoInput = z.strictObject({ ids: z.array(z.uuid()).min(1).max(2000) });

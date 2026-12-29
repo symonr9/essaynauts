@@ -116,7 +116,7 @@ async function library(server: TestServer, page: Page) {
 const problem = (page: Page) => page.getByRole("main").getByRole("alert");
 const box = (page: Page) => page.getByRole("textbox", { name: "Search your library" });
 
-test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back returns to the results", async ({
+test("SEARCH-01 finds a quote by the reader's thoughts, says why, and Back returns to the results", async ({
   page,
   server,
 }) => {
@@ -141,7 +141,7 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await expect(results.getByRole("article")).toHaveCount(1);
   await expect(results).toContainText("Quote, your thoughts");
   await results.getByRole("button", { name: "Why this match?" }).click();
-  await expect(results).toContainText("contains “mercy”, “punishment”");
+  await expect(results).toContainText("has “mercy”, “punishment”");
   await results.getByRole("link", { name: /^Open/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
   const shown = page.getByRole("dialog", { name: "Quote" });
@@ -152,14 +152,14 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   // What was removed since is not shown again.
   await results.getByRole("link", { name: /^Open/ }).click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
-  await expect(page.getByText("This Note is in Trash.", { exact: false })).toBeVisible();
+  await expect(page.getByText("This note is in Trash.", { exact: false })).toBeVisible();
   await shown.getByRole("button", { name: "Close" }).click();
   await expect(box(page)).toHaveValue("mercy punishment");
-  await expect(page.getByText("Nothing you saved matches that. Try other words.")).toBeVisible();
+  await expect(page.getByText("No results. Try different words.")).toBeVisible();
   await expect(results).toHaveCount(0);
   await box(page).fill("photosynthesis");
   await box(page).press("Enter");
-  await expect(page.getByText("Nothing you saved matches that. Try other words.")).toBeVisible();
+  await expect(page.getByText("No results. Try different words.")).toBeVisible();
 });
 
 test("ASK-01 answers with numbered passages after the reader sets up Claude", async ({
@@ -176,7 +176,7 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   const key = page.getByRole("textbox", { name: "Claude API key" });
   await key.fill("a-key-that-claude-does-not-know");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(problem(page)).toContainText("Claude did not accept your key");
+  await expect(problem(page)).toContainText("Claude didn’t accept your key");
   await key.fill(KEY);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Key saved. Claude is on.")).toBeVisible();
@@ -216,7 +216,7 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
 
   providers.reply = { points: [{ text: "Yes.", evidenceRefs: ["source_7"] }], missing: null };
   await page.getByRole("button", { name: "Summarize" }).click();
-  await expect(problem(page)).toContainText("did not rest on your passages");
+  await expect(problem(page)).toContainText("didn’t match your notes");
   // The passages need no summary.
   await expect(results.getByRole("article")).toHaveCount(1);
 });
@@ -231,7 +231,7 @@ test("SEARCH-03 shows every type in one grid or list and filters by type, with n
   await add(server, page, "/notes", { kind: "quote", text: "Mercy, said the bishop.", bookId: book.id });
   await add(server, page, "/essays", { title: "On mercy" });
   await page.goto(`${server.url}/search`);
-  await expect(page.getByRole("link", { name: "Set up summaries" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Turn on AI summaries" })).toHaveAttribute(
     "href",
     "/settings#answers",
   );
@@ -278,7 +278,7 @@ test("SEARCH-03 shows every type in one grid or list and filters by type, with n
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(card("On mercy")).toHaveCount(1);
-  await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
+  await expect(page.getByText("No exact match for “resentment”.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
   const type = page.getByRole("combobox", { name: "Type" });
   await type.selectOption("essay");
@@ -288,7 +288,7 @@ test("SEARCH-03 shows every type in one grid or list and filters by type, with n
   await expect(card("Mercy is a habit.")).toHaveCount(1);
   await expect(cards).toHaveCount(1);
   await type.selectOption({ label: "Links" });
-  await expect(page.getByText("Nothing of this type matches that. Try All types.")).toBeVisible();
+  await expect(page.getByText("No results of this type. Try All types.")).toBeVisible();
   // The results follow the filter even when the box was cleared.
   await box(page).fill("");
   await type.focus();
@@ -429,10 +429,10 @@ test("ASK-01 can stop Ollama and still search", async ({ page, server, providers
   await page.getByRole("button", { name: "Summarize" }).click();
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
   // Each step shows while the model is still working, and the passage it reads is marked.
-  const steps = page.getByRole("list").filter({ hasText: "Found 1 passage" });
+  const steps = page.getByRole("list").filter({ hasText: "Found 1 note" });
   await expect(steps.getByRole("listitem").nth(1)).toHaveText("Ollama is reading them");
   await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
-  await expect(steps.getByRole("listitem").nth(2)).toHaveText("Check quotations against your passages");
+  await expect(steps.getByRole("listitem").nth(2)).toHaveText("Check the quotes");
   await expect(page.getByRole("region", { name: "Results" })).toContainText("Being read");
   await expect.poll(() => providers.asked.some(({ path }) => path === "/api/chat")).toBe(true);
   expect(providers.dropped).toBe(0);
@@ -469,12 +469,12 @@ test("GROUND-01 sets a claim beside saved passages and asks a question that rest
     connection: "The passage sets mercy against punishment.",
     evidenceRefs: ["source_1"],
   };
-  await page.getByRole("button", { name: "Question from my Notes" }).click();
+  await page.getByRole("button", { name: "Question from my notes" }).click();
   await expect(page.getByText("What did mercy do here that punishment could not?")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Passages behind this question" })).toContainText("mercy");
+  await expect(page.getByRole("list", { name: "Notes behind this question" })).toContainText("mercy");
 });
 
-test("SIDE-03 finds Quotes for the paragraph being written and cites one", async ({ page, server }) => {
+test("SIDE-03 finds quotes for the paragraph being written and cites one", async ({ page, server }) => {
   await library(server, page);
   const essay = await add(server, page, "/essays", { title: "On gifts" });
   await page.goto(`${server.url}/essays/${essay.id}`);
@@ -487,11 +487,11 @@ test("SIDE-03 finds Quotes for the paragraph being written and cites one", async
   await page.getByRole("button", { name: "Quotes for this paragraph" }).click();
   const found = page.getByRole("list", { name: "Quotes for this paragraph" });
   await expect(found).toContainText("here are your candlesticks");
-  await found.getByRole("button", { name: /^Insert Quote/ }).click();
+  await found.getByRole("button", { name: /^Insert quote/ }).click();
   await expect(paper).toContainText("My friend, before you go");
 });
 
-test("SIDE-07 searches the whole library beside the essay and inserts a Quote from it", async ({
+test("SIDE-07 searches the whole library beside the essay and inserts a quote from it", async ({
   page,
   server,
   providers,
@@ -512,13 +512,13 @@ test("SIDE-07 searches the whole library beside the essay and inserts a Quote fr
   await expect(thoughts).toContainText("Mercy is a habit.");
   // A Quote found by the thoughts on it can go into the essay. A Thought opens.
   await expect(thoughts).toContainText("mercy instead of punishment");
-  await expect(thoughts.getByRole("button", { name: /^Insert Quote/ })).toHaveCount(1);
+  await expect(thoughts.getByRole("button", { name: /^Insert quote/ })).toHaveCount(1);
   // The essay being written is not a result of its own search.
   const essays = results.getByRole("list", { name: "From your essays" });
   await expect(essays.getByRole("article")).toHaveCount(1);
   await expect(essays).toContainText("An older essay on mercy");
-  await expect(page.getByText("Nothing you saved contains “resentment”.")).toBeVisible();
-  await thoughts.getByRole("button", { name: /^Insert Quote/ }).click();
+  await expect(page.getByText("No exact match for “resentment”.")).toBeVisible();
+  await thoughts.getByRole("button", { name: /^Insert quote/ }).click();
   await expect(page.getByRole("textbox", { name: "Essay text" })).toContainText("here are your candlesticks");
   // Leaving the tab keeps the search.
   await page.getByRole("tab", { name: "Dictionary" }).click();
@@ -542,11 +542,11 @@ test("NET-SEARCH the download says what went wrong, or finds by meaning when it 
   await page.goto(`${server.url}/settings#answers`);
   await page.getByRole("button", { name: "Turn on smart search" }).click();
   if (!providers.model) {
-    await expect(problem(page)).toContainText("The download needs a connection");
+    await expect(problem(page)).toContainText("Couldn’t download. Check your internet connection");
     await expect(page.getByRole("button", { name: "Try the download again" })).toBeVisible();
     return;
   }
-  await expect(page.getByText(/^Ready\. Search can find \d+ passages by meaning\.$/)).toBeVisible({
+  await expect(page.getByRole("button", { name: "Turn off smart search" })).toBeVisible({
     timeout: 90_000,
   });
   await page.goto(`${server.url}/search`);

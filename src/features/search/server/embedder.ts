@@ -40,9 +40,8 @@ const ANSWER_MS = 30_000;
 const IDLE_MS = 3 * 60_000;
 
 const offline = () =>
-  new AppError("model_offline", 503, "The download needs a connection. Check it, then try again.");
-const damaged = () =>
-  new AppError("model_damaged", 502, "The download did not arrive whole, so it was removed. Try again.");
+  new AppError("model_offline", 503, "Couldn’t download. Check your internet connection, then try again.");
+const damaged = () => new AppError("model_damaged", 502, "The download didn’t finish. Try again.");
 
 interface Job {
   text: string;
@@ -275,7 +274,7 @@ function answerOf<T>(worker: Worker, limit: number, ask?: () => void): Promise<T
       work();
     };
     const heard = (message: T) => done(() => resolve(message));
-    const failed = () => done(() => reject(new Error("The search model stopped.")));
+    const failed = () => done(() => reject(new Error("Smart search stopped working. Try again.")));
     const timer = setTimeout(failed, limit);
     worker.on("message", heard);
     worker.on("error", failed);

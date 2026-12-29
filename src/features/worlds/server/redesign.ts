@@ -53,7 +53,7 @@ export async function redesignPlanet(
       throw new AppError(
         "already_there",
         409,
-        "That already stands in the distance, because it stayed with you. Choose another landmark.",
+        "You already have that in the distance. Choose another landmark.",
       );
     }
     const kept = { ...recipe, tier: tierOfFeature(recipe.feature) };

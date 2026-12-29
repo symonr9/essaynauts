@@ -43,7 +43,7 @@ function pairOf(app: App, db: Db, id: string, fromId: string): { into: Row; from
     throw new AppError(
       "other_medium",
       409,
-      `One is ${oneOf(into.medium)} and the other ${oneOf(from.medium)}, so they stay apart.`,
+      `One is ${oneOf(into.medium)} and the other ${oneOf(from.medium)}, so they can’t be merged.`,
     );
   }
   return { into, from };
@@ -195,7 +195,7 @@ function filled(into: Row, from: Row): Partial<Row> {
     throw new AppError(
       "too_long",
       409,
-      "Your two reflections are too long to keep together. Shorten one of them, then merge.",
+      "Your two reflections are too long to combine. Shorten one, then merge.",
     );
   }
   // Details a newer version wrote stay as they are.
@@ -340,7 +340,7 @@ export async function mergeBooks(app: App, id: string, input: z.output<typeof me
       throw new AppError(
         "import_open",
         409,
-        "An import is waiting for your review. Finish or cancel it, then merge.",
+        "You have an import in progress. Finish or cancel it, then merge.",
       );
     }
     const values = filled(into, from);

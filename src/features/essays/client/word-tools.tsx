@@ -32,7 +32,7 @@ export interface EssayText {
   replace: (place: TextPlace, text: string) => boolean;
 }
 
-const MOVED = "The essay changed there. Look again.";
+const MOVED = "That part of your essay changed. Check again.";
 const MAX_SHOWN = 30;
 /** Longer selections are not words. */
 export const MAX_WORD = 80;
@@ -71,8 +71,8 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
       setAnswer(null);
       setError(
         isLong
-          ? "That is too long to look up. Select one word or a short phrase."
-          : "Select a word in your essay, or type one here.",
+          ? "That’s too long to look up. Select a word or short phrase."
+          : "Select a word in your essay, or type one.",
       );
       return;
     }
@@ -130,7 +130,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           : answer &&
             (answer.word === null
               ? `Nothing for “${answer.asked}”. Try its simplest form, such as “go” for “went”.`
-              : `Showing “${answer.word}”.${canUse ? " Choose a word to replace it in your essay. Check that its ending fits." : ""}`)}
+              : `Showing “${answer.word}”.${canUse ? " Choose a word to use it in your essay." : ""}`)}
       </p>
       {answer && answer.senses.length > 0 && (
         <ol className="stack-tight">
@@ -146,7 +146,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           ))}
         </ol>
       )}
-      <p className="small quiet">Words come from WordNet 3.1.</p>
+      <p className="small quiet">Definitions from WordNet 3.1.</p>
     </section>
   );
 }
@@ -208,18 +208,14 @@ function Repetition({ essay }: { essay: EssayText }) {
         <h2 className="small">Repeated words</h2>
         <Button icon="search" iconOnly={found ? "Check again" : "Check this essay"} onClick={check} />
       </div>
-      {!found && (
-        <p className="small quiet">
-          Finds a word used again soon in the same paragraph. Repeating can be the right choice.
-        </p>
-      )}
+      {!found && <p className="small quiet">Find words you’ve repeated close together.</p>}
       <p className="small" role="status">
         {moved
           ? MOVED
           : found &&
             (found.length
               ? `${found.length} repeated ${found.length === 1 ? "word" : "words"} found.`
-              : "No words repeated close together.")}
+              : "No repeated words found.")}
       </p>
       {found && found.length > 0 && (
         <ul className="stack-tight">

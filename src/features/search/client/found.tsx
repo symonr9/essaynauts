@@ -76,11 +76,7 @@ export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
         {(from || more > 0) && (
           <p className="found-from small quiet">
             {from && <span dir="auto">{from}</span>}
-            {more > 0 && (
-              <span>
-                {more} more {more === 1 ? "passage" : "passages"} there
-              </span>
-            )}
+            {more > 0 && <span>{more} more in this one</span>}
           </p>
         )}
       </div>
@@ -161,7 +157,7 @@ export function FoundGroups({
 export function Unmatched({ words }: { words: string[] }) {
   if (!words.length) return null;
   const list = new Intl.ListFormat("en", { type: "disjunction" }).format(words.map((word) => `“${word}”`));
-  return <p className="small quiet">Nothing you saved contains {list}.</p>;
+  return <p className="small quiet">No exact match for {list}.</p>;
 }
 
 interface NumberedProps {
@@ -201,9 +197,8 @@ export function Reach({
   if (status.model.state === "ready" && status.waiting > 0) {
     return (
       <p className="small quiet">
-        Search by meaning is still getting ready. {status.waiting.toLocaleString()} of{" "}
-        {status.passages.toLocaleString()} passages in your library can only be found by their words for now.
-        Search again soon for more.
+        Smart search is still getting ready. {status.waiting.toLocaleString()} of{" "}
+        {status.passages.toLocaleString()} items can only be found by exact words for now. Try again soon.
       </p>
     );
   }
@@ -211,15 +206,15 @@ export function Reach({
   return (
     <p className="small quiet">
       {status.model.state === "ready"
-        ? "Only the words were compared this time."
-        : "Only the words were compared. "}
+        ? "These results match your exact words only."
+        : "These results match your exact words only. "}
       {status.model.state !== "ready" && (
         <Link href="/settings#answers">
           {status.model.state === "downloading"
-            ? "The search model is downloading"
+            ? "Smart search is downloading"
             : status.model.state === "unavailable"
-              ? "Search by meaning does not work here"
-              : "Turn on search by meaning"}
+              ? "Smart search doesn’t work on this computer"
+              : "Turn on smart search"}
         </Link>
       )}
     </p>

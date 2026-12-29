@@ -90,7 +90,7 @@ export function AnswerView({ busy, steps, error, answer, by, shown, linked, onSt
         </div>
       )}
       <div aria-live="polite" className="stack">
-        {busy && <p className="visually-hidden">{by} is reading your passages.</p>}
+        {busy && <p className="visually-hidden">{by} is reading your notes.</p>}
         {error && <Message tone="bad">{error}</Message>}
         {answer && <Written answer={answer} shown={shown} linked={linked} />}
       </div>
@@ -105,13 +105,13 @@ function Steps({ steps, by }: { steps: AskStep[]; by: string }) {
   const done = has("checking") ? 2 : has("found") ? 1 : 0;
   // Between two steps nothing is running, and the page does not say that it is.
   const running = has("checking") ? 2 : has("reading") ? 1 : has("found") ? null : 0;
-  const count = `${found} ${found === 1 ? "passage" : "passages"}`;
+  const count = `${found} ${found === 1 ? "note" : "notes"}`;
   const lines = [
-    { waiting: "Finding passages", now: "Finding passages", done: `Found ${count}` },
+    { waiting: "Searching your notes", now: "Searching your notes", done: `Found ${count}` },
     { waiting: "Read them", now: `${by} is reading them`, done: `${by} read them` },
     {
-      waiting: "Check quotations against your passages",
-      now: "Checking quotations against your passages",
+      waiting: "Check the quotes",
+      now: "Checking the quotes",
       done: "Checked",
     },
   ];
@@ -151,7 +151,7 @@ function Written({ answer, shown, linked }: WrittenProps) {
     <section className="panel stack" aria-label="Summary">
       {by && (
         <p className="small quiet">
-          Written by {by} from {passages.length} {passages.length === 1 ? "passage" : "passages"} you saved
+          Written by {by} from {passages.length} {passages.length === 1 ? "note" : "notes"}
           {usage && `. ${(usage.input + usage.output).toLocaleString()} tokens`}
         </p>
       )}
@@ -179,7 +179,7 @@ function Written({ answer, shown, linked }: WrittenProps) {
       {others.length > 0 && (
         <details>
           <summary>
-            {others.length} other {others.length === 1 ? "passage" : "passages"} it read
+            {others.length} other {others.length === 1 ? "note" : "notes"} it read
           </summary>
           <Sources passages={others} numbers={numbers} linked={linked} />
         </details>

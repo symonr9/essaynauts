@@ -66,7 +66,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
     }
   };
   const choose = async (mainEssayId: string | null) => {
-    const done = mainEssayId ? "Main essay chosen." : "No main essay now. The essay is still linked.";
+    const done = mainEssayId ? "Main essay set." : "Main essay removed. It’s still linked.";
     if (await change({ mainEssayId }, done)) setVersion((current) => current + 1);
     rescueFocus(() =>
       around ? inFront().querySelector("[data-main-essay]") : main.current?.querySelector("button"),
@@ -97,7 +97,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
             setError(null);
             setRenaming(false);
           }}
-          onSave={(name) => change({ name }, "Subject renamed. Its links are unchanged.")}
+          onSave={(name) => change({ name }, "Subject renamed.")}
         />
       )}
       {/* The title also names the window. */}
@@ -180,7 +180,7 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
             <Link href={`/essays/${subject.mainEssay.id}`}>{subject.mainEssay.title}</Link>
           </p>
         ) : (
-          <p className="quiet">Choose the essay that says most about this subject.</p>
+          <p className="quiet">Pick one essay to feature here.</p>
         )}
         <div className="row">
           {!around && (
@@ -225,12 +225,9 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
         onClose={() => setDeleting(false)}
         onConfirm={() => void remove()}
       >
-        <p>
-          The subject and its links go for good. Every Note, essay and reflection stays. Find the reflections
-          again under All reflections.
-        </p>
+        <p>This permanently deletes the subject. Your notes, essays and reflections won’t be deleted.</p>
         {hasDraft(newKey({ kind: "subject", id: subject.id })) && (
-          <p>The reflection you have not saved here is lost.</p>
+          <p>Your unsaved reflection will be lost.</p>
         )}
       </Confirm>
     </>
@@ -282,16 +279,16 @@ function Rename({ subject, onClose, onSave }: RenameProps) {
       <InWindowPart slot="foot">
         <div className="row">
           <Button type="submit" form={formId} kind="primary" busy={busy}>
-            Save name
+            Save
           </Button>
           <DiscardButton dirty={draft.dirty} label="Cancel" idle="Cancel" busy={busy} onDiscard={close}>
-            The subject keeps its name.
+            The name won’t change.
           </DiscardButton>
         </div>
       </InWindowPart>
       {draft.outdated && (
         <Message tone="warn">
-          It was renamed to “{subject.name}” somewhere else. Saving replaces that.
+          It was renamed to “{subject.name}” in another tab. Saving will replace that name.
         </Message>
       )}
     </form>

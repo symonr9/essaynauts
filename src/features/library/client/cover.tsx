@@ -244,13 +244,13 @@ export function CoverField({ bookId, subject, work, cover, crop, onChange }: Cov
     event.preventDefault();
     const file = pictureIn(event.clipboardData);
     if (file) keep(file);
-    else refuse("The clipboard has no picture. Copy a PNG, JPEG or WebP picture and paste again.");
+    else refuse("There’s no picture on your clipboard. Copy one and try again.");
   };
   const drop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     const file = pictureIn(event.dataTransfer);
     if (file) keep(file);
-    else refuse("That was not a picture. Drop a PNG, JPEG or WebP file, or copy the picture and paste it.");
+    else refuse("That isn’t a picture. Try a PNG, JPEG or WebP file.");
   };
   return (
     <>
@@ -280,8 +280,8 @@ export function CoverField({ bookId, subject, work, cover, crop, onChange }: Cov
               ? ""
               : subject.medium === "article"
                 ? "No cover yet. "
-                : "No cover yet. Its planet is shown until you add one. "}
-            PNG, JPEG or WebP. You can also drop a picture here, or click or tab to this box and paste.
+                : "No cover yet. We’ll show its planet until you add one. "}
+            PNG, JPEG or WebP. You can also drop or paste a picture here.
           </p>
           {work && settings.bookSearch && (
             <WorkCovers
@@ -350,7 +350,7 @@ export function CoverField({ bookId, subject, work, cover, crop, onChange }: Cov
           )
         }
       >
-        <p>This deletes the cover of {subject.title}. You can upload another at any time.</p>
+        <p>This deletes the cover of {subject.title}. You can add another anytime.</p>
       </Confirm>
     </>
   );

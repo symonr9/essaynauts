@@ -110,7 +110,7 @@ export function NewPrompt() {
   return (
     <>
       <div className="row row-between">
-        <p className="quiet">A question or a small exercise to begin with. You never need one to write.</p>
+        <p className="quiet">Not sure where to start? Try a prompt.</p>
         <Button
           icon="adjust"
           aria-expanded={customizing}
@@ -147,7 +147,7 @@ export function NewPrompt() {
       )}
       {!offer && error && (
         <div>
-          <Button onClick={() => void draw(choice)}>Retry</Button>
+          <Button onClick={() => void draw(choice)}>Try again</Button>
         </div>
       )}
       {offer && (
@@ -162,7 +162,7 @@ export function NewPrompt() {
             )}
             {!offer.cards.length && choice.scope !== "none" && (
               <p className="small quiet">
-                Nothing here yet. Works you have begun come up by themselves, and you can choose any other.
+                Nothing here yet. Start something in your library, or choose a work to write about.
               </p>
             )}
             <div className="row">
@@ -193,15 +193,15 @@ export function NewPrompt() {
               ) : (
                 <p>
                   {offer.aside > 0
-                    ? "You set aside every prompt that fits this choice."
-                    : "No prompt fits this choice. Choose Custom to change it."}
+                    ? "You’ve hidden every prompt that fits."
+                    : "No prompts fit. Choose Custom to try something else."}
                 </p>
               )}
               {offer.undated > 0 && (
                 <p className="small quiet">
                   {offer.undated === 1
-                    ? "1 work without dates is left out."
-                    : `${offer.undated} works without dates are left out.`}
+                    ? "1 work has no dates, so it isn’t included."
+                    : `${offer.undated} works have no dates, so they aren’t included.`}
                 </p>
               )}
             </div>
@@ -226,19 +226,19 @@ export function NewPrompt() {
                             books: prompt.books.map((book) => book.id),
                           });
                           setKept(prompt);
-                          setNotice("Saved. Find it under Saved prompts.");
+                          setNotice("Saved. You’ll find it under Saved prompts.");
                         })
                       }
                     />
                     <Button
                       kind="quiet"
                       icon="never"
-                      iconOnly="Do not show this again"
+                      iconOnly="Don’t show this again"
                       onClick={() =>
                         void attempt(async () => {
                           await api("PATCH", `/prompts/${prompt.key}`, { dismissed: true });
                           setAside(prompt.key);
-                          setNotice("That prompt will not come up again.");
+                          setNotice("We won’t show that prompt again.");
                           await draw(choice, about ? { book: about.id } : {});
                         })
                       }
@@ -252,12 +252,12 @@ export function NewPrompt() {
                       void attempt(async () => {
                         await api("DELETE", "/prompts/aside");
                         await draw(choice);
-                        setNotice("Every prompt can come up again.");
+                        setNotice("All prompts are back.");
                         rescueFocus(() => actions.current?.querySelector("button"));
                       })
                     }
                   >
-                    Allow every prompt I set aside
+                    Bring back hidden prompts
                   </Button>
                 )
               )}
@@ -270,12 +270,12 @@ export function NewPrompt() {
                   onClick={() =>
                     void attempt(async () => {
                       await api("PATCH", `/prompts/${aside}`, { dismissed: false });
-                      setNotice("It can come up again.");
+                      setNotice("Prompt restored.");
                       rescueFocus(() => actions.current?.querySelector("button"));
                     })
                   }
                 >
-                  Undo: allow that prompt again
+                  Undo
                 </Button>
               </div>
             )}
@@ -354,10 +354,10 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
           (isReady ? onApply : onChange)({ ...choice, scope: next });
         }}
         options={[
-          { value: "any", label: "Anything", hint: "Something you have begun, or with a saved Quote." },
+          { value: "any", label: "Anything", hint: "Something you’ve started or saved a quote from." },
           { value: "books", label: "Works I choose" },
-          { value: "period", label: "A period of time" },
-          { value: "none", label: "Nothing from my library" },
+          { value: "period", label: "A time period" },
+          { value: "none", label: "Something new" },
         ]}
       />
       {scope === "books" && (
@@ -375,8 +375,7 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
       {scope === "period" && (
         <fieldset className="stack-tight">
           <legend className="small quiet">
-            A work counts by the day you finished it, or the day you started if you have not finished. Both
-            days below are included.
+            We’ll include what you finished in this period, or started if you haven’t finished it.
           </legend>
           <div className="row row-end">
             <Field label="First day">
@@ -404,7 +403,7 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
               )}
             </Field>
             <Button type="submit" kind="primary">
-              Use this period
+              Use these dates
             </Button>
           </div>
         </fieldset>
@@ -427,7 +426,7 @@ function PromptWords({ prompt }: { prompt: Prompt }) {
           </blockquote>
           <figcaption className="small quiet">
             <bdi>{prompt.quote.source || "Source not recorded"}</bdi>{" "}
-            <Link href={`/notes/${prompt.quote.noteId}`}>Open the Quote</Link>
+            <Link href={`/notes/${prompt.quote.noteId}`}>Open the quote</Link>
           </figcaption>
         </figure>
       )}
@@ -515,7 +514,7 @@ export function SavedPrompts() {
                           try {
                             await api("DELETE", `/prompts/saved/${prompt.id}`);
                             await reload();
-                            setNotice("Removed. Essays that began from it are unchanged.");
+                            setNotice("Prompt removed.");
                             if (prompts.length > 1) focusRow(list.current, position);
                             else rescueFocus(() => rest.current);
                           } catch (reason) {
@@ -524,14 +523,14 @@ export function SavedPrompts() {
                         })()
                       }
                     >
-                      <p>Essays that began from it stay as they are.</p>
+                      <p>Your essays won’t change.</p>
                     </Confirm>
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="empty quiet">Prompts you save for later appear here.</p>
+            <p className="empty quiet">No saved prompts yet.</p>
           )
         }
       </Paged>

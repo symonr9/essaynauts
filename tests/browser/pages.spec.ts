@@ -80,7 +80,7 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await page.getByLabel("Only hidden works").check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*2 on$/);
-  await expect(page.getByText("Nothing matches.", { exact: false })).toBeVisible();
+  await expect(page.getByText("No results.", { exact: false })).toBeVisible();
   await page.getByLabel("Only hidden works").uncheck();
   await page.getByRole("button", { name: "Apply filters" }).click();
 
@@ -156,49 +156,49 @@ test("LIB-07: Notes filter by kind behind Filters and keep their order in every 
   await page.reload();
 
   await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "About Notes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "About notes" })).toBeVisible();
   await expect(page.getByLabel("Kind")).toBeHidden();
   const notes = page.getByRole("list", { name: "Notes" });
   const opened = () => notes.getByRole("link").evaluateAll((links) => links.map((link) => link.ariaLabel));
   await expect
     .poll(opened)
-    .toEqual(["Open Quote: Third, a quote", "Open Quote: Second, a quote", "Open Thought: First thought"]);
+    .toEqual(["Open quote: Third, a quote", "Open quote: Second, a quote", "Open thought: First thought"]);
   await sortBy(page, "Date added");
   await sortOrder(page).click();
   await expect
     .poll(opened)
-    .toEqual(["Open Thought: First thought", "Open Quote: Second, a quote", "Open Quote: Third, a quote"]);
+    .toEqual(["Open thought: First thought", "Open quote: Second, a quote", "Open quote: Third, a quote"]);
   await viewButton(page, "List").click();
   await expect
     .poll(opened)
-    .toEqual(["Open Thought: First thought", "Open Quote: Second, a quote", "Open Quote: Third, a quote"]);
+    .toEqual(["Open thought: First thought", "Open quote: Second, a quote", "Open quote: Third, a quote"]);
 
   await filtersButton(page).click();
   await page.getByLabel("Kind").selectOption("quote");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
-  await expect(page.getByText("2 Notes", { exact: true })).toBeVisible();
-  await expect.poll(opened).toEqual(["Open Quote: Second, a quote", "Open Quote: Third, a quote"]);
+  await expect(page.getByText("2 notes", { exact: true })).toBeVisible();
+  await expect.poll(opened).toEqual(["Open quote: Second, a quote", "Open quote: Third, a quote"]);
 
   await page.getByLabel("Search by words or source").fill("nothing like it");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No Notes match.", { exact: false })).toBeVisible();
+  await expect(page.getByText("No notes found.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Search by words or source")).toHaveValue("");
   await expect(filtersButton(page)).toHaveAccessibleName("Filters");
-  await expect(page.getByText("3 Notes", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 notes", { exact: true })).toBeVisible();
   await expect(sortMenu(page)).toHaveAccessibleName("Sort: Date added");
   await expect(sortOrder(page)).toHaveAccessibleName("Oldest first. Reverse the order");
 });
 
-test("LIB-07 and UI-15: subjects and the import sit with Notes, and prompts with essays", async ({
+test("LIB-07 and UI-15: subjects and the import sit with notes, and prompts with essays", async ({
   server,
   page,
 }) => {
   await openReady(server, page, "/subjects");
   await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveText([
-    "All Notes",
+    "All notes",
     "All quotes",
     "All subjects",
     "All reflections",
@@ -219,7 +219,7 @@ test("LIB-07 and UI-15: subjects and the import sit with Notes, and prompts with
   await expect(filtersButton(page)).toHaveCount(0);
   await page.getByLabel("Search subjects").fill("trust");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No subject matches that.")).toBeVisible();
+  await expect(page.getByText("No subjects found.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("link", { name: "The sea" })).toBeVisible();
 
@@ -241,7 +241,7 @@ test("UI-03: a choice's detail sits on its own line under the label", async ({ s
   const anything = page.locator("label.choice", { hasText: "Anything" });
   await expectBelow(
     anything.getByText("Anything", { exact: true }),
-    anything.getByText("Something you have begun, or with a saved Quote."),
+    anything.getByText("Something you’ve started or saved a quote from."),
   );
 });
 

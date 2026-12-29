@@ -5,9 +5,9 @@ import type { QuoteItem } from "@/features/notes/shared/notes";
 export type RootKind = "note" | "essay" | "book" | "reflection";
 
 export const STYLES = [
-  { value: "balanced", label: "Words and meaning", hint: "Finds your exact words and ideas close to them." },
-  { value: "exact", label: "Exact words", hint: "Only results that contain every word." },
-  { value: "themes", label: "Themes", hint: "Looks past the wording to what a passage is about." },
+  { value: "balanced", label: "Best match", hint: "Your words, plus similar ideas." },
+  { value: "exact", label: "Exact words", hint: "Results with all of your words." },
+  { value: "themes", label: "Similar ideas", hint: "Notes about the same thing, in any words." },
 ] as const;
 export type SearchStyle = (typeof STYLES)[number]["value"];
 
@@ -85,7 +85,7 @@ export interface Found {
   label: string;
   /** The passage that matched, exactly as saved. */
   text: string;
-  /** Where it is from, such as an author and title. */
+  /** Where it’s from, such as an author and title. */
   source: string;
   /** The matching words are the reader's thoughts on a Quote, not the Quote. */
   isThought: boolean;
@@ -168,13 +168,13 @@ export function explain(why: Reason[]): string {
       case "phrase":
         return "it contains your exact phrase";
       case "words":
-        return `it contains ${reason.words.map((word) => `“${word}”`).join(", ")}`;
+        return `it has ${reason.words.map((word) => `“${word}”`).join(", ")}`;
       case "meaning":
         return reason.close ? "its meaning is close" : "its meaning may be related";
       case "thoughts":
         return "your thoughts on it match";
       case "source":
-        return "its title, creator or tag matches";
+        return "the title, creator or tag matches";
       case "highlight":
         return "you highlighted it";
       case "tag":

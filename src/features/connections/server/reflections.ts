@@ -198,7 +198,7 @@ export async function changeReflection(
       throw new AppError(
         "stale_revision",
         409,
-        "This changed somewhere else. Reload to see the newer version.",
+        "This was changed in another tab. Reload to see the latest version.",
       );
     }
     tx.update(reflection)

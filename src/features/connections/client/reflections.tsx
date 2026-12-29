@@ -141,13 +141,13 @@ export function Reflections({
             {asked.passage && (
               <Button
                 icon="next"
-                iconOnly="Another passage"
+                iconOnly="Another sentence"
                 onClick={() => setAsked(challenge({ texts: material().texts }, MAX_CLAIM, asked))}
               />
             )}
             <Button
               icon="reflect"
-              iconOnly="Write down what you think"
+              iconOnly="Write your answer"
               onClick={() => {
                 setWriting({ claim: asked.passage, question: asked.question });
                 setAsked(null);
@@ -228,13 +228,13 @@ export function Reflections({
                   if (!another) setWriting(null);
                   setSaving(null);
                   await first();
-                  setNotice("Reflection saved with today’s date.");
+                  setNotice("Reflection saved.");
                   if (!another) toWrite();
                 }}
               />
             )}
             {!from && reflections.length === 0 && (
-              <p className="empty quiet">Reflections you write on an essay, subject or Note appear here.</p>
+              <p className="empty quiet">No reflections yet. Write one from any essay, subject or note.</p>
             )}
           </>
         )}
@@ -258,7 +258,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
   const remove = async () => {
     try {
       await api("DELETE", `/reflections/${item.id}`);
-      await onChanged("Reflection removed. Your Notes and essays are unchanged.");
+      await onChanged("Reflection deleted.");
       forgetDraft(`reflection:${item.id}`);
       onRemoved();
     } catch (reason) {
@@ -280,7 +280,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
         onSaved={async () => {
           setEditing(false);
           toCorrect();
-          await onChanged("Wording corrected. The date of the reflection stays the same.");
+          await onChanged("Reflection updated.");
         }}
       />
     );
@@ -294,8 +294,8 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
         <Button
           data-correct
           icon="edit"
-          iconOnly={`Correct wording, ${shownDay(item.createdAt)}`}
-          data-tip="Correct wording"
+          iconOnly={`Edit reflection, ${shownDay(item.createdAt)}`}
+          data-tip="Edit"
           onClick={() => setEditing(true)}
         />
         <Button
@@ -321,8 +321,8 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
         <details>
           <summary>
             {item.evidence.length === 1
-              ? "The passage you weighed"
-              : `${item.evidence.length} passages you weighed`}
+              ? "The quote you looked at"
+              : `${item.evidence.length} quotes you looked at`}
           </summary>
           <ul className="stack-tight">
             {item.evidence.map((part) => (
@@ -331,11 +331,11 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
                 <p className="small quiet">
                   {part.source || "Source not recorded"}{" "}
                   {part.noteId ? (
-                    <Link href={`/notes/${part.noteId}`}>Open the Quote</Link>
+                    <Link href={`/notes/${part.noteId}`}>Open the quote</Link>
                   ) : (
-                    "The Quote is in Trash or deleted. These copied words stay."
+                    "This quote was deleted or is in Trash. You’ll still see the copy here."
                   )}
-                  {part.changed && " The Quote has changed since."}
+                  {part.changed && " The quote has been edited since."}
                 </p>
               </li>
             ))}
@@ -352,16 +352,19 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
           Artifact found: {item.artifacts.join(", ")}. <Link href="/journal">Open the Field Journal</Link>
         </p>
       )}
-      {item.correctedAt && <p className="small quiet">Wording corrected {shownDay(item.correctedAt)}</p>}
+      {item.correctedAt && <p className="small quiet">Edited {shownDay(item.correctedAt)}</p>}
       {error && <Message tone="bad">{error}</Message>}
       <Confirm
-        title="Remove this reflection?"
+        title="Delete this reflection?"
         open={removing}
         action="Remove"
         onClose={() => setRemoving(false)}
         onConfirm={() => void remove()}
       >
-        <p>Its words and the passages copied with it go for good. Your Notes and essays stay.</p>
+        <p>
+          This permanently deletes the reflection and the quotes copied into it. Your notes and essays won’t
+          change.
+        </p>
       </Confirm>
     </div>
   );
@@ -382,7 +385,7 @@ function Words({ claim, text, onChange, describedBy, children }: WordsProps) {
   useEffect(() => start.current?.querySelector("textarea")?.focus(), []);
   return (
     <div className="stack" ref={start}>
-      <Field label="The claim (required)" hint="For example “Breaking a promise always shows disloyalty.”">
+      <Field label="The idea (required)" hint="For example “Breaking a promise always shows disloyalty.”">
         {(control) => (
           <textarea
             {...control}
@@ -442,19 +445,19 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
   return (
     <form
       className="stack"
-      aria-label="Correct wording"
+      aria-label="Edit"
       onSubmit={(event) => {
         event.preventDefault();
         if (!busy) void save();
       }}
     >
       <p className="small quiet">
-        This fixes the words you saved on {shownDay(item.createdAt)}. If you changed your mind, write a new
-        reflection, so both stay.
+        You’re editing the reflection from {shownDay(item.createdAt)}. Changed your mind? Write a new one to
+        keep both.
       </p>
       {draft.outdated && (
         <Message tone="warn">
-          <p>These words were also corrected somewhere else. Saving replaces this newer version:</p>
+          <p>This was also edited in another tab. Saving will replace that version:</p>
           <p className="serif prose">{item.claim}</p>
           <p className="prose">{item.text}</p>
         </Message>
@@ -462,15 +465,15 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
       <Words {...draft.value} onChange={(change) => !busy && draft.set(change)} />
       {error && (
         <Message tone="bad">
-          <p>{error} What you typed is still here.</p>
+          <p>{error} Your changes are still here.</p>
           {stale && (
-            <Button onClick={() => void onReload().then(() => setError(null))}>Load the newer version</Button>
+            <Button onClick={() => void onReload().then(() => setError(null))}>Use the other version</Button>
           )}
         </Message>
       )}
       <div className="row">
         <Button type="submit" kind="primary" busy={busy}>
-          Save correction
+          Save
         </Button>
         <DiscardButton
           dirty={draft.dirty}
@@ -482,7 +485,7 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
             onClose();
           }}
         >
-          The saved reflection stays as it was.
+          Your saved reflection won’t change.
         </DiscardButton>
       </div>
     </form>
@@ -568,29 +571,27 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
         }}
       >
         {isEarlier && (
-          <Message>
-            You began this reflection earlier. Save or discard it first, then challenge the new words.
-          </Message>
+          <Message>You already started this reflection. Save or discard it before you start another.</Message>
         )}
         <Words claim={value.claim} text={value.text} onChange={set} describedBy={question}>
-          <section className="stack-tight" aria-label="A question about the claim">
+          <section className="stack-tight" aria-label="A question to think about">
             <div className="row line-end" ref={asking}>
               <div aria-live="polite" id={question}>
                 {value.question ? (
                   <p className="serif">{value.question}</p>
                 ) : (
-                  <p className="small quiet">A question can help you weigh it.</p>
+                  <p className="small quiet">Not sure where to start?</p>
                 )}
               </div>
               <Button
                 icon={value.question ? "random" : "challenge"}
-                iconOnly={value.question ? "Ask another question" : "Add a question about the claim"}
+                iconOnly={value.question ? "Try another question" : "Get a question"}
                 onClick={() => set({ question: nextChallenge(value.question) })}
               />
               {value.question && (
                 <Button
                   icon="close"
-                  iconOnly="Leave the question out"
+                  iconOnly="Remove the question"
                   onClick={() => {
                     set({ question: "" });
                     rescueFocus(() => asking.current?.querySelector("button"));
@@ -601,22 +602,20 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
           </section>
         </Words>
         <ChoiceGroup<Decision | "">
-          legend="Where that leaves the claim"
+          legend="What do you think now?"
           name="decision"
           value={value.decision}
           onChange={(decision) => set({ decision })}
-          options={[{ value: "", label: "Leave it open" }, ...DECISIONS]}
+          options={[{ value: "", label: "I’m not sure yet" }, ...DECISIONS]}
         />
         <section className="stack-tight" aria-label="Evidence">
           <div className="row line-end" ref={add}>
-            <h3>Passages to weigh</h3>
+            <h3>Quotes to consider</h3>
             {value.evidence.length < MAX_EVIDENCE && (
-              <Button icon="quote" iconOnly="Add a Quote" onClick={() => setPicking(true)} />
+              <Button icon="quote" iconOnly="Add a quote" onClick={() => setPicking(true)} />
             )}
           </div>
-          <p className="small quiet">
-            Add passages that support the claim and passages that do not. You decide what they show.
-          </p>
+          <p className="small quiet">Add quotes that agree and quotes that don’t.</p>
           {value.evidence.length > 0 && (
             <ul className="stack-tight" ref={evidence}>
               {value.evidence.map((part, position) => (
@@ -637,7 +636,7 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
             </ul>
           )}
         </section>
-        {error && <Message tone="bad">{error} What you typed is still here.</Message>}
+        {error && <Message tone="bad">{error} Your changes are still here.</Message>}
         <div className="row">
           <Button type="submit" kind="primary" busy={busy}>
             Save reflection
@@ -653,14 +652,14 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
               onClose();
             }}
           >
-            It has not been saved. This cannot be undone.
+            You haven’t saved it, and you can’t undo this.
           </DiscardButton>
           <span className="small quiet" role="status">
-            {draft.dirty ? "Not saved yet" : ""}
+            {draft.dirty ? "Unsaved changes" : ""}
           </span>
         </div>
       </form>
-      <Dialog title="Add a Quote" open={picking} onClose={() => setPicking(false)}>
+      <Dialog title="Add a quote" open={picking} onClose={() => setPicking(false)}>
         <QuotePicker
           from={from}
           onPick={({ id, noteId, start, end, text }) => {
@@ -677,22 +676,20 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
 
 /** Places to look, narrowest first. Looking wider is always the reader's choice. */
 const PLACES: Record<Picked["kind"], { value: string; label: string; empty: string }[]> = {
-  note: [
-    { value: "note", label: "Quotes linked to this Note", empty: "No Quote is linked to this Note yet." },
-  ],
+  note: [{ value: "note", label: "Quotes linked to this note", empty: "No quotes linked to this note yet." }],
   subject: [
     {
       value: "subject",
       label: "Quotes linked to this subject",
-      empty: "No Quote is linked to this subject yet.",
+      empty: "No quotes linked to this subject yet.",
     },
   ],
   essay: [
-    { value: "links", label: "Quotes linked to this essay", empty: "No Quote is linked to this essay yet." },
+    { value: "links", label: "Quotes linked to this essay", empty: "No quotes linked to this essay yet." },
     {
       value: "books",
       label: "Works in this essay",
-      empty: "No saved Quote comes from this essay’s works yet.",
+      empty: "You haven’t saved any quotes from the works in this essay.",
     },
   ],
 };
@@ -715,7 +712,7 @@ function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem
           setQuery(search);
         }}
       >
-        <SearchBox label="Search your Quotes" value={search} onChange={setSearch} />
+        <SearchBox label="Search your quotes" value={search} onChange={setSearch} />
       </form>
       <Field label="Look in">
         {(control) => (
@@ -731,7 +728,7 @@ function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem
       </Field>
       <Paged<QuotePage>
         path={`/quotes?${new URLSearchParams({ q: query, ...scopeOf(from, place) })}`}
-        what="Quotes"
+        what="quotes"
       >
         {({ quotes }) =>
           quotes.length ? (
@@ -756,10 +753,10 @@ function QuotePicker({ from, onPick }: { from: Picked; onPick: (quote: QuoteItem
           ) : (
             <p className="quiet">
               {chosen
-                ? `${query ? "No Quote matches that here." : chosen.empty} Choose All quotes to look further.`
+                ? `${query ? "No matching quotes here." : chosen.empty} Try All quotes instead.`
                 : query
-                  ? "No Quote matches that."
-                  : "Save a Quote first. It will appear here."}
+                  ? "No quotes found. Try different words."
+                  : "You don’t have any quotes yet."}
             </p>
           )
         }

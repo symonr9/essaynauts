@@ -361,11 +361,11 @@ function propose(
   const same = earlier.get(incoming.sourceKey)?.incoming;
   if (same) {
     return JSON.stringify(same) === JSON.stringify(incoming)
-      ? { ...bare, kind: "repeat", reason: "An earlier row says exactly the same." }
+      ? { ...bare, kind: "repeat", reason: "This row is a duplicate." }
       : {
           ...bare,
           kind: "repeat",
-          reason: "An earlier row describes it differently. That row is used.",
+          reason: "This is in the file twice with different details. We’ll use the first one.",
         };
   }
   const link = index.links.get(incoming.sourceKey);
@@ -410,12 +410,12 @@ function propose(
   }
   if (!candidates.length) return { ...bare, kind: "new" };
   const reason = byIsbn.length
-    ? "Its ISBN belongs to a book with a different title or author."
+    ? "Its ISBN matches a book with a different title or author."
     : near.length
-      ? "You have a book with nearly the same title and author."
+      ? "You have a book with a very similar title and author."
       : medium === "book"
-        ? "This may be another edition of a book you already have."
-        : "It has the same title as another, and nothing here says whether they are the same.";
+        ? "This might be another edition of a book you have."
+        : "You have something with the same title. Is it the same one?";
   return { ...bare, kind: "choose", reason, candidates };
 }
 
