@@ -30,7 +30,7 @@ Reading earns Flora and writing earns Fauna. Nothing marks the two habits Essayn
 
 - A reflection with Quotes from three books can find three artifacts. A Quote with no book finds none.
 - An essay about several books finds one event, for the first pair without one in the order the books were added. The next essay about them finds the next pair. Fifty linked books would otherwise earn 1,225 events at once.
-- Books count when the writer links or cites them, as they do for Fauna. A cited book counts while the saved text still quotes it. The link behind a quotation that was taken out is kept, so undo can bring it back. This is checked at each save. An essay that was not saved since this rule came keeps its earlier links until then, and unfinished Markdown can leave a book out until its reference reads again.
+- Books count when the writer links or cites them, as they do for Fauna. A cited book counts while the saved text still quotes it. The link behind a quotation that was taken out is kept, so undo can bring it back. This is checked at each save, and a Quote counts from the moment it is added. An essay that was not saved since this rule came keeps its earlier links until then, and unfinished Markdown can leave a book out until its reference reads again.
 - Neither has a rarity tier. Each comes from a choice, not a draw.
 - Reflections and essays finished before this release earn nothing by themselves. Saving another reflection, or returning an essay to Draft and completing it again, does.
 - The design is drawn and saved with the reflection or the completion. It costs a few lookups, so the separate step that designs plants and creatures is not used.

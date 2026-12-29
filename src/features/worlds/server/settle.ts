@@ -15,7 +15,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { z } from "zod";
-import { present, readAnswers } from "@/features/answers/server/settings";
+import { present, readAnswersSurely } from "@/features/answers/server/settings";
 import { isDynamic } from "@/features/answers/shared/answers";
 import { getSettings } from "@/features/settings/server/settings";
 import type { Db } from "@/server/db/library";
@@ -422,6 +422,15 @@ function isOwed(app: App, waits: boolean): boolean {
   );
 }
 
+/** Whether a model may design. While the settings cannot be read, what waits goes on waiting. */
+function mayWait(app: App): boolean {
+  try {
+    return isDynamic(present(readAnswersSurely(app)));
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Give designs to the next few discoveries. The browser calls this until none are left, so a large import, a save and
  * an export never wait for art. Calling it again changes nothing that is already settled.
@@ -429,7 +438,7 @@ function isOwed(app: App, waits: boolean): boolean {
 export async function settle(app: App, limit = BATCH): Promise<Settled> {
   const stuck = stuckIn.get(app) ?? new Set<string>();
   stuckIn.set(app, stuck);
-  const waits = isDynamic(present(readAnswers(app)));
+  const waits = mayWait(app);
   if (!isOwed(app, waits)) return { left: 0, unresolved: 0 };
   return app.write((tx) => {
     // Nothing is on its way any more once the reader turned AI off or chose presets.

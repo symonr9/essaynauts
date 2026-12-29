@@ -1,6 +1,7 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { writeDurably } from "@/server/platform/profile";
 import {
@@ -19,9 +20,33 @@ type Change = AnswersChange & Partial<Pick<SavedAnswers, "key" | "ollamaKey">>;
  */
 const fileOf = (app: App) => path.join(app.profile.search, "answers.json");
 
+/**
+ * The settings, or an error when another program holds the file just now. Use this before writing them or acting on AI
+ * being off. A file that is missing or broken counts as empty, because waiting would not bring it back.
+ */
+export function readAnswersSurely(app: App): SavedAnswers {
+  let text = "";
+  try {
+    text = fs.readFileSync(fileOf(app), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw new AppError(
+        "answers_unreadable",
+        503,
+        "Your AI settings can’t be read right now, so nothing was changed. Try again.",
+      );
+    }
+  }
+  try {
+    return savedAnswers.parse(JSON.parse(text));
+  } catch {
+    return savedAnswers.parse({});
+  }
+}
+
 export function readAnswers(app: App): SavedAnswers {
   try {
-    return savedAnswers.parse(JSON.parse(fs.readFileSync(fileOf(app), "utf8")));
+    return readAnswersSurely(app);
   } catch {
     return savedAnswers.parse({});
   }
@@ -52,8 +77,7 @@ const essence = ({ designs: { mode }, ...rest }: SavedAnswers) => JSON.stringify
  */
 export function holdDesigns(app: App): () => void {
   // Settings that cannot be read just now stop the restore. Writing over them would lose the key.
-  if (fs.existsSync(fileOf(app))) fs.readFileSync(fileOf(app));
-  const before = readAnswers(app);
+  const before = readAnswersSurely(app);
   if (before.designs.paused) return () => {};
   const write = (paused: boolean) =>
     writeDurably(fileOf(app), JSON.stringify({ ...before, designs: { ...before.designs, paused } }), 0o600);
@@ -62,7 +86,7 @@ export function holdDesigns(app: App): () => void {
 }
 
 export async function saveAnswers(app: App, change: Change) {
-  const before = readAnswers(app);
+  const before = readAnswersSurely(app);
   const next = {
     ...before,
     ...change,

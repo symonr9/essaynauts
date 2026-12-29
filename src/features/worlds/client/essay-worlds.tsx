@@ -164,7 +164,7 @@ export function EssayCreature({ essayId, creature, unlocked, busy, announce }: E
   const isReady = found !== null && !found.isForming;
   const size = announce ? "medium" : "small";
   return (
-    <div className="essay-creature" role={announce ? "status" : undefined}>
+    <div className="essay-creature" data-creature tabIndex={-1} role={announce ? "status" : undefined}>
       <span className={isReady && hid && announce ? "sky settle" : "sky"} key={isReady ? "found" : "hidden"}>
         {found ? <Portrait specimen={found} size={size} /> : <Unshaped size={size} />}
       </span>

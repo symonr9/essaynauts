@@ -160,7 +160,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
   const drawn = recipe?.kind === "fauna" ? recipe.drawn : undefined;
   const { isForming } = specimen;
   return (
-    <article className={compact ? "stack" : "panel stack"}>
+    <article className={compact ? "stack" : "panel stack"} data-creature tabIndex={-1}>
       <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
           {look && !isForming ? (

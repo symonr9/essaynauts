@@ -516,6 +516,34 @@ describe("BW-36 the line of designs", () => {
     expect(sent.length).toBe(1);
   });
 
+  it("asks the second time with the title as it is by then", async () => {
+    await withClaude();
+    const id = await unlock("For Ada");
+    const { making, release } = await held(() => says("no"));
+    app.db.update(essay).set({ title: "For a friend" }).where(eq(essay.id, id)).run();
+    release();
+    reply = () => says(another());
+    await making;
+    expect(sent.map(({ input }) => input.title)).toEqual(["For Ada", "For a friend"]);
+  });
+
+  it("keeps the key and what waits while another program holds the settings", async () => {
+    await withClaude();
+    await unlock();
+    await settle();
+    const real = fs.readFileSync;
+    jest.spyOn(fs, "readFileSync").mockImplementation(((from: fs.PathOrFileDescriptor, ...rest: []) => {
+      if (String(from).endsWith("answers.json")) throw Object.assign(new Error("held"), { code: "EBUSY" });
+      return real(from, ...rest);
+    }) as typeof fs.readFileSync);
+    await settle();
+    const refused = await browse("PATCH", "/answers", { designs: { hourly: 10 } });
+    jest.restoreAllMocks();
+    expect(refused).toMatchObject({ status: 503, body: { error: { code: "answers_unreadable" } } });
+    expect(await ok("GET", "/answers")).toMatchObject({ hasKey: true, designs: { hourly: 20 } });
+    expect(app.db.select().from(specimen).get()!.forming).toBe(true);
+  });
+
   it("says a design is being made when it took the last place of the hour", async () => {
     await withClaude();
     await designs({ hourly: 1 });

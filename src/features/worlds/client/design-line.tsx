@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { api, messageOf } from "@/ui/api";
 import { tellArrived } from "@/ui/changes";
 import { Button } from "@/ui/controls";
+import { rescueFocus, SLOW_LIST } from "@/ui/rescue-focus";
 import type { DesignLine } from "../shared/worlds";
 import { settleAll } from "./settling";
 
@@ -146,10 +147,13 @@ export function Forming({ essayId, entry }: FormingProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hold = line?.hold?.why === "busy" ? null : line?.hold;
-  const act = (work: () => Promise<void>) => () => {
+  const act = (work: () => Promise<void>) => (event: MouseEvent<HTMLElement>) => {
+    // What was pressed can leave with the silhouette, and what stands around it stays.
+    const around = event.currentTarget.closest<HTMLElement>("[data-creature]");
     setBusy(true);
     setError(null);
     work()
+      .then(() => rescueFocus(() => around, SLOW_LIST))
       .catch((reason: unknown) => setError(messageOf(reason)))
       .finally(() => setBusy(false));
   };
@@ -168,7 +172,7 @@ export function Forming({ essayId, entry }: FormingProps) {
         ) : (
           <span className="forming-now">
             <span className="working" aria-hidden="true" />
-            {(line?.waiting ?? 0) > 1 ? "Waiting its turn…" : "Creating your Fauna…"}
+            {(line?.waiting ?? 0) > 1 ? "Forming. New Fauna are made one at a time." : "Creating your Fauna…"}
           </span>
         )}
       </p>

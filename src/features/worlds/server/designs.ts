@@ -206,7 +206,7 @@ export async function makeDesign(app: App): Promise<DesignLine> {
     const base = readSpecimen(found);
     const isMade =
       base?.kind === "fauna" &&
-      (await ask(app, consent, { ...found, base }).catch((error: unknown) => {
+      (await ask(app, consent, { row: found.row, base }).catch((error: unknown) => {
         if (error instanceof AppError && OWN_FAULT.has(error.code)) return false;
         throw error;
       }));
@@ -240,11 +240,10 @@ function stopOf(app: App): AbortSignal {
 
 interface Next {
   row: typeof creature.$inferSelect;
-  title: string;
   base: FaunaRecipe;
 }
 
-function ask(app: App, consent: Consent, { row, title, base }: Next): Promise<boolean> {
+function ask(app: App, consent: Consent, { row, base }: Next): Promise<boolean> {
   /** How each request ended. It never holds what was sent or what came back. */
   const note = (tx: Db, outcome: string) => app.audit(tx, "answers.design", null, outcome);
   const purpose = { purpose: "design", hits: [], isBackground: true };
@@ -276,8 +275,9 @@ function ask(app: App, consent: Consent, { row, title, base }: Next): Promise<bo
       if (attempt && paused) throw stopped();
       if (attempt && recent(app, app.db).length >= hourly) break;
       // Deleted, moved to Trash or given a preset since. Nothing more is sent.
-      if (!find(app, app.db, row.id)) return true;
-      const input = JSON.stringify(materialOf(title, row.context, base, taken));
+      const now = find(app, app.db, row.id);
+      if (!now) return true;
+      const input = JSON.stringify(materialOf(now.title, now.row.context, base, taken));
       const reply = await send({
         system: attempt ? SYSTEM + AGAIN : SYSTEM,
         input,

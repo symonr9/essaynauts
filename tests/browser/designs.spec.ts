@@ -293,8 +293,10 @@ test("BW-37: a preset skips the wait, and one chosen first sends nothing", async
   side = await write(server, page, "Open");
   await side.getByRole("button", { name: "Unlock Fauna" }).click();
   await expect.poll(() => model.asked.length).toBe(1);
-  await side.getByRole("button", { name: "Use a preset" }).click();
+  await side.getByRole("button", { name: "Use a preset" }).press("Enter");
   await expect(side.getByText(/^You found the/)).toBeVisible();
+  // The button is gone, and the keyboard goes on from the creature.
+  await expect(side.locator(".essay-creature")).toBeFocused();
   // The reply comes too late and changes nothing.
   const name = await side.locator(".essay-creature a").textContent();
   model.release();

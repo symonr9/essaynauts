@@ -128,8 +128,15 @@ export async function applyRestore(app: App, id: string) {
       } catch (error) {
         // Nothing was replaced, so a copy in the list of earlier libraries would be untrue.
         if (!isCommitted(root)) {
-          fs.rmSync(path.join(recovery, kept), { force: true });
-          release();
+          try {
+            fs.rmSync(path.join(recovery, kept), { force: true });
+          } finally {
+            try {
+              release();
+            } catch {
+              // The reader can resume in Settings. What stopped the restore matters more.
+            }
+          }
         }
         throw error;
       }
