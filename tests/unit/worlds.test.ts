@@ -373,7 +373,8 @@ describe("BW-16 encounters", () => {
   it("tells the same story from both entries, in any order of arrival, and drops a missing partner", async () => {
     const made = await addBook("The Sea", { status: "finished" });
     const essays: string[] = [];
-    for (let at = 0; at < 10; at++) essays.push(await unlock([made.id]));
+    // Gifts are drawn at random. With this many residents, some always meet.
+    for (let at = 0; at < 20; at++) essays.push(await unlock([made.id]));
     await settleAll();
     const ids = (await journal()).specimens.map((item) => item.id);
     const pages = new Map<string, SpecimenPage>();

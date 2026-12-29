@@ -49,7 +49,7 @@ interface ParagraphProps {
   onBrowse: () => void;
 }
 
-const SETTINGS = "/settings#answers";
+const SETTINGS = "/settings#smart-search";
 const HIDDEN = "essaynauts-about-writing-sources";
 const offer = {
   isHidden() {
@@ -162,8 +162,8 @@ export function ForParagraph({
       )}
       {!readOnly && state === "unavailable" && (
         <p className="small quiet">
-          Suggestions aren’t available, because{" "}
-          <Link href={SETTINGS}>smart search doesn’t work on this computer</Link>.
+          Suggestions aren’t available because smart search isn’t working.{" "}
+          <Link href={SETTINGS}>See how to fix it</Link>
         </p>
       )}
       {problem && <Message tone="bad">{problem}</Message>}

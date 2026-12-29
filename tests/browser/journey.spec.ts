@@ -237,7 +237,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await page.getByRole("radio", { name: "It depends" }).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
-    await page.getByRole("link", { name: "Add my first work" }).click();
+    await page.getByRole("link", { name: "Go to my library" }).click();
     await expect(
       page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
         exact: false,

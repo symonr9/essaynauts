@@ -34,7 +34,7 @@ test("UI-04: an empty library invites a first book and essay instead of showing 
   ]);
   await expect(header.getByRole("link", { name: /New prompt|Import notes/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Add your first work" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add your first book, movie or show" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start an essay" })).toBeVisible();
   await expect(page.locator("main").getByText(/^0$/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your last 8 weeks" })).toHaveCount(0);

@@ -73,7 +73,7 @@ export function EssaysPage() {
   return (
     <>
       <PageHeader
-        title="My essays"
+        title="Essays"
         icon={iconFor("/essays")}
         help="essays"
         actions={

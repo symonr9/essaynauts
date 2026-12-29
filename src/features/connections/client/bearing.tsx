@@ -66,7 +66,7 @@ export function Bearing({ asked, essay, note, onQuestion }: BearingProps) {
         ))}
       {isReady(settings) && !asking.busy && (
         <p id={reads} className="small quiet">
-          {nameOf(settings)} reads what you saved
+          {nameOf(settings)} reads this text and your related notes
         </p>
       )}
       <div className="stack-tight tools-result" aria-live="polite">

@@ -138,6 +138,13 @@ const SEEDLESS: Partial<Record<FloraPlan, string>> = {
   kelp: "Loose pieces that drift somewhere new",
   crystal: "Broken pieces that grow again",
 };
+/** Plants whose roots follow from their shape. */
+const ROOTS_OF: Partial<Record<FloraPlan, string>> = {
+  kelp: "Gripping solid rock",
+  raft: "Hanging free in the water",
+  caps: "Fine threads under the soil",
+  crystal: "None",
+};
 const ROOTS = ["Shallow and wide", "One deep taproot", "Gripping solid rock", "Fine, like threads"];
 /** What an entry has already said is left out here, so nothing is said twice or said differently. */
 const SAYS_WHEN = /morning|noon|evening|sunset|sun goes down|dusk|night|all day|when it rains|watching it/i;
@@ -219,12 +226,7 @@ function floraHistory(recipe: FloraRecipe): Record<string, string> {
     ...(!SAYS_SMELL.test(recipe.quirk) && { Scent: choose("scent").pick(SCENT) }),
     Visitors: choose("visitors").pick(VISITORS),
     "Spreads by": SEEDLESS[recipe.growth.plan] ?? choose("seeds").pick(SEEDS),
-    Roots:
-      recipe.growth.plan === "kelp"
-        ? "Gripping solid rock"
-        : recipe.growth.plan === "raft"
-          ? "Hanging free in the water"
-          : choose("roots").pick(ROOTS),
+    Roots: ROOTS_OF[recipe.growth.plan] ?? choose("roots").pick(ROOTS),
   };
 }
 

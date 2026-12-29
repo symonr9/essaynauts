@@ -189,7 +189,7 @@ export function LibraryPage() {
                 checked={filters.hidden}
                 onChange={(event) => change({ hidden: event.target.checked })}
               />
-              Only hidden works
+              Only hidden items
             </label>
           </FilterBar>
         }

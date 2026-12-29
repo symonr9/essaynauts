@@ -58,6 +58,8 @@ describe("BW-32 words for Flora and Fauna", () => {
       if (!hasSeeds(growth)) expect(text).not.toMatch(/seed/i);
       const history = naturalHistoryOf(recipe);
       expect(history.Flowers === "None").toBe(!hasFlowers(growth));
+      if (["caps", "crystal", "raft", "kelp"].includes(growth.plan))
+        expect(history.Roots).not.toMatch(/taproot/);
       if (!hasSeeds(growth)) expect(history["Spreads by"]).not.toMatch(/seed/i);
       if (growth.plan === "raft" || growth.plan === "kelp") expect(recipe.moisture).toMatch(/water$/);
     }

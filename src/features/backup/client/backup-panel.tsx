@@ -15,6 +15,7 @@ import {
   DAILY_KEPT,
   type LibraryCounts,
   type PreparedBackup,
+  EARLIER_KEPT,
 } from "../shared/backup";
 
 const when = (iso: string) =>
@@ -287,7 +288,10 @@ function Restore({ restore }: { restore: RestoreState }) {
                 </tbody>
               </table>
               {checked.missing > 0 && <Message tone="warn">{missingText(checked.missing)}</Message>}
-              <p>We’ll keep a copy of your current library. You can switch back to it under Advanced.</p>
+              <p>
+                We’ll keep a copy of your current library, and you can switch back to it under Advanced.
+                Essaynauts keeps the last {EARLIER_KEPT} and deletes older ones.
+              </p>
               {error && <Message tone="bad">{error}</Message>}
               <div className="row">
                 <Button data-autofocus="" busy={busy !== null} onClick={cancel}>
@@ -310,6 +314,7 @@ function Earlier({ earlier, restore }: { earlier: BackupStatus["earlier"]; resto
   return (
     <section className="stack-tight" aria-labelledby="earlier">
       <h3 id="earlier">Previous libraries</h3>
+      <p className="small quiet">The last {EARLIER_KEPT} are kept.</p>
       <ul className="stack-tight">
         {earlier.map(({ name, madeAt }) => (
           <li key={name} className="row row-between">

@@ -31,7 +31,7 @@ To turn this off, press the sparkles, **Suggestions as you write**. Every saved 
 
 ## Test a claim
 
-Select a sentence and choose **Challenge my thinking**. The sidebar asks a question about it, and **What I saved about this** puts your own Notes beside the claim. Decide for yourself whether it still holds. This works without a model.
+Select a sentence and choose **Challenge my thinking**. The sidebar asks a question about it, and **What I saved about this** puts your own Notes beside the claim. Decide for yourself whether it still holds. This works without AI.
 
 ## Find a word
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
@@ -151,13 +151,13 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
     label: "Claude API key",
     where: "https://platform.claude.com/settings/keys",
     link: "Get a key from the Claude Console",
-    sent: "Sends your question and up to ten matching passages to Anthropic, which bills your account. Importing notes sends the notes, your tag names, and the titles and sources they mention. World research sends a title, creator and year.",
+    sent: "When you ask for a summary, your question and up to ten matching passages go to Anthropic. Question from my notes sends the text you’re asking about and up to six passages. Importing sends the notes, your instructions, your tag names, and the titles and sources they mention. Research this world sends a title, creator and year. Anthropic bills your account.",
   },
   "ollama-cloud": {
     label: "Ollama API key",
     where: "https://ollama.com/settings/keys",
     link: "Get a key from Ollama",
-    sent: "Sends your question and up to ten matching passages to Ollama and counts toward your account’s usage. Importing notes sends the notes, your tag names, and the titles and sources they mention. World research sends a title, creator and year.",
+    sent: "When you ask for a summary, your question and up to ten matching passages go to Ollama. Question from my notes sends the text you’re asking about and up to six passages. Importing sends the notes, your instructions, your tag names, and the titles and sources they mention. Research this world sends a title, creator and year. This counts toward your Ollama usage.",
   },
 };
 const PROVIDER_CHOICES: { value: ProviderName; label: string }[] = [
@@ -169,7 +169,7 @@ const PROVIDER_CHOICES: { value: ProviderName; label: string }[] = [
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
 
 /** Choose which AI writes summaries, if any. */
-export function AiSummaries({ resource }: { resource: Answers }) {
+export function AiSummaries({ resource, onFailed }: { resource: Answers; onFailed: () => void }) {
   const { data: settings, save } = resource;
   /** A key is being checked. It turns its provider on, so no other can be chosen meanwhile. */
   const [isChecking, setIsChecking] = useState(false);
@@ -187,6 +187,7 @@ export function AiSummaries({ resource }: { resource: Answers }) {
       return true;
     } catch (reason) {
       setProblem(messageOf(reason));
+      onFailed();
       return false;
     }
   };
@@ -303,6 +304,8 @@ interface KeyFormProps {
 
 function KeyForm({ provider, settings, run, onDone, busy, onBusy }: KeyFormProps) {
   const [key, setKey] = useState("");
+  const [isMissing, setIsMissing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const { label, where, link } = KEYED[provider];
   const path = `/answers/keys/${provider}`;
   if (hasKeyFor(settings, provider)) {
@@ -320,7 +323,11 @@ function KeyForm({ provider, settings, run, onDone, busy, onBusy }: KeyFormProps
       className="row row-end"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!key.trim() || busy) return;
+        if (busy) return;
+        if (!key.trim()) {
+          setIsMissing(true);
+          return input.current?.focus();
+        }
         onBusy(true);
         const next =
           provider === "claude" || settings.ollamaCloudModel
@@ -341,6 +348,7 @@ function KeyForm({ provider, settings, run, onDone, busy, onBusy }: KeyFormProps
             {link}
           </a>
         }
+        error={isMissing ? "Paste your key first." : null}
       >
         {(control) => (
           <input
@@ -350,7 +358,11 @@ function KeyForm({ provider, settings, run, onDone, busy, onBusy }: KeyFormProps
             spellCheck={false}
             maxLength={500}
             value={key}
-            onChange={(event) => setKey(event.target.value)}
+            ref={input}
+            onChange={(event) => {
+              setKey(event.target.value);
+              setIsMissing(false);
+            }}
           />
         )}
       </Field>

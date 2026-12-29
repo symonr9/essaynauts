@@ -37,9 +37,9 @@ With Claude or Ollama Cloud, these go to that service when you use them:
 | You choose | It receives |
 | --- | --- |
 | Summarize | Your search and up to ten passages |
-| Question from my Notes | Your claim and up to six passages |
+| Question from my notes | Your claim and up to six passages |
 | Research this world | A work's title, creator and year |
-| Sorting imported notes | [The notes and a few names](Import-notes.md#use-a-model) |
+| Sorting imported notes | [The notes and a few names](Import-notes.md#use-ai) |
 
 Saved Anecdotes are left out of passages unless you turn on **Include anecdotes**.
 

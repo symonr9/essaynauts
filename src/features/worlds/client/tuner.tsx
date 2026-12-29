@@ -56,25 +56,42 @@ const SAMPLES = [
   "A desert caravan follows the stars to a ruined city, where a river once ran beside an orchard.",
 ];
 
+interface TunerProps {
+  /** Called with what to say on the page, or null when a save begins. */
+  say: (said: { tone: "good"; text: string } | null) => void;
+  /** A failure shows here. Called as well, for when the reader has moved on. */
+  onFailed: () => void;
+}
+
 /** How new planets, Flora and Fauna are made, with a sample of what to expect. */
-export function WorldTuner() {
+export function WorldTuner({ say, onFailed }: TunerProps) {
   const { settings, change } = useSettings();
   const [tuning, setTuning] = useState(settings.worlds);
   const [sample, setSample] = useState(0);
   const [error, setError] = useState<string | null>(null);
   /** The last choice sent. The saved one arrives later, and a quick change back must still be sent. */
   const sent = useRef(settings.worlds);
+  /** The last choice that was saved. A failed one goes back to it, so choosing it again tries again. */
+  const saved = useRef(settings.worlds);
   const isSame = (one: Tuning, other: Tuning) =>
     (Object.keys(BALANCED) as (keyof Tuning)[]).every((key) => one[key] === other[key]);
   const save = (next: Tuning = tuning) => {
     if (isSame(next, sent.current)) return;
-    const earlier = sent.current;
     sent.current = next;
     setError(null);
-    change({ worlds: next }).catch((reason) => {
-      if (sent.current === next) sent.current = earlier;
-      setError(messageOf(reason));
-    });
+    say(null);
+    change({ worlds: next })
+      .then(() => {
+        saved.current = next;
+        if (sent.current === next) say({ tone: "good", text: "Saved." });
+      })
+      .catch((reason) => {
+        setError(messageOf(reason));
+        onFailed();
+        if (sent.current !== next) return;
+        sent.current = saved.current;
+        setTuning((now) => (isSame(now, next) ? saved.current : now));
+      });
   };
   const slider = (key: keyof Tuning) => ({
     value: tuning[key],

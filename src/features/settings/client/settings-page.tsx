@@ -26,8 +26,16 @@ export function SettingsPage() {
   const answers = useAnswers();
   const backup = useResource<BackupStatus>("/backup");
   const { say } = saving;
-  // What was saved in one category says nothing about the next.
-  useEffect(() => say(null), [category, say]);
+  const current = useRef(category);
+  // What was saved in one category says nothing about the next. A failure stays until something else is saved.
+  useEffect(() => {
+    current.current = category;
+    say((now) => (now?.tone === "bad" ? now : null));
+  }, [category, say]);
+  /** A panel shows its own failures. Say it here too when the reader has moved on. */
+  const failedIn = (id: Category, text: string) => () => {
+    if (current.current !== id) say({ tone: "bad", text });
+  };
   const isLoading = (resource: { data: unknown; error: string | null }) => !resource.data && !resource.error;
   // What loads above a setting would push it away, so a link waits for it.
   const isReady =
@@ -50,16 +58,24 @@ export function SettingsPage() {
     target?.focus({ preventScroll: true });
   }, [place, isReady]);
   const body: Record<Category, ReactNode> = {
-    general: <GeneralSettings saving={saving} />,
+    general: (
+      <GeneralSettings
+        saving={saving}
+        onFailed={failedIn("general", "Your choice of where to find covers wasn’t saved.")}
+      />
+    ),
     writing: <WritingSettings saving={saving} search={search} />,
     answers: (
       <>
         <SmartSearch resource={search} />
         <hr />
-        <AiSummaries resource={answers} />
+        <AiSummaries
+          resource={answers}
+          onFailed={failedIn("answers", "Your change in Search and AI wasn’t saved.")}
+        />
       </>
     ),
-    worlds: <WorldTuner />,
+    worlds: <WorldTuner say={say} onFailed={failedIn("worlds", "Your change in Worlds wasn’t saved.")} />,
     data: (
       <>
         <section className="stack-tight" aria-labelledby="import">
@@ -82,7 +98,10 @@ export function SettingsPage() {
               <h3 id="note-import" tabIndex={-1}>
                 Sorting imported notes
               </h3>
-              <ImportSetup resource={answers} />
+              <ImportSetup
+                resource={answers}
+                onFailed={failedIn("data", "Your change to sorting imported notes wasn’t saved.")}
+              />
             </section>
           }
         >

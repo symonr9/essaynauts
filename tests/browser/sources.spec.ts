@@ -249,7 +249,7 @@ test("SIDE-09 without the search model says what it needs, never searches, and c
   await expect(beside(page)).toContainText("a free 34 MB download");
   await expect(beside(page).getByRole("link", { name: "Turn on" })).toHaveAttribute(
     "href",
-    "/settings#answers",
+    "/settings#smart-search",
   );
   await paper.click();
   await paper.pressSequentially(MERCY);

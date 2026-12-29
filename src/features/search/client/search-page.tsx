@@ -284,7 +284,8 @@ export function SearchPage() {
       )}
       {!reply && !kept && !asking.busy && !canAsk && settings && (
         <p className="small quiet">
-          <Link href="/settings#answers">Turn on AI summaries</Link> to get a quick answer from your notes.
+          <Link href="/settings#ai-summaries">Turn on AI summaries</Link> to get a quick answer from your
+          notes.
         </p>
       )}
     </>

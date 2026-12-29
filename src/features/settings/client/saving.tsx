@@ -1,6 +1,14 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { messageOf } from "@/ui/api";
 import { SwitchRow } from "@/ui/setting-row";
 import { usePending } from "@/ui/use-pending";
@@ -11,7 +19,7 @@ export type Said = { tone: "good" | "bad"; text: string } | null;
 export interface Saving {
   /** What the last save came to. */
   said: Said;
-  say: (said: Said) => void;
+  say: Dispatch<SetStateAction<Said>>;
   /** Says how it went, and rejects when it failed. */
   save: (next: SettingsChange) => Promise<void>;
 }

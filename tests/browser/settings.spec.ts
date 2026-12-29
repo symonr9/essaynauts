@@ -296,9 +296,58 @@ test("UI-09 a contact email refused after moving on is still reported", async ({
   await openReady(server, page, "/settings");
   await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
   await page.getByLabel(/^Contact email/).fill("name@");
-  await open(page, "Writing");
+  // The field saves when the press begins, and the refusal can arrive before it ends.
+  const link = nav(page).getByRole("link", { name: "Writing" });
+  await link.hover();
+  const refused = page.waitForResponse((reply) => reply.request().method() === "PATCH");
+  await page.mouse.down();
+  await refused;
+  await page.waitForTimeout(100);
+  await page.mouse.up();
   await expect(page.getByRole("heading", { name: "Writing", level: 2 })).toBeVisible();
   await expect(page.getByText("Your contact email wasn’t saved.")).toBeVisible();
   await open(page, "General");
   await expect(page.getByLabel(/^Contact email/)).toHaveValue("name@");
+});
+
+test("UI-09 a style that fails to save goes back, and choosing it again works", async ({ page, server }) => {
+  await openReady(server, page, "/settings#worlds");
+  await expect(page.getByRole("radio", { name: "Balanced" })).toBeChecked();
+  await page.route("**/api/settings", (route) =>
+    route.request().method() === "PATCH" ? route.abort() : route.fallback(),
+  );
+  await page.getByRole("radio", { name: "Dreamlike" }).click();
+  await expect(page.locator(".settings-panel:not([hidden]) [role=alert]")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Balanced" })).toBeChecked();
+  await page.unroute("**/api/settings");
+  await page.getByRole("radio", { name: "Dreamlike" }).click();
+  await expect(page.locator(".settings-panel:not([hidden]) [role=alert]")).toHaveCount(0);
+  await expect(page.locator(".settings-said")).toContainText("Saved.");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Dreamlike" })).toBeChecked();
+});
+
+test("UI-09 a change that fails after moving on is still reported", async ({ page, server }) => {
+  await openReady(server, page, "/settings#worlds");
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await held;
+    await route.abort();
+  });
+  await page.getByRole("radio", { name: "Dreamlike" }).click();
+  await open(page, "Writing");
+  release();
+  await expect(page.getByText("Your change in Worlds wasn’t saved.")).toBeVisible();
+});
+
+test("SEARCH-05 asks for a key when none was pasted", async ({ page, server }) => {
+  await openReady(server, page, "/settings#ai-summaries");
+  await page.getByLabel("AI provider").selectOption("claude");
+  await summaries(page).getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Paste your key first.")).toBeVisible();
+  await expect(page.getByLabel("Claude API key")).toBeFocused();
+  await page.keyboard.type("a");
+  await expect(page.getByText("Paste your key first.")).toHaveCount(0);
 });

@@ -213,11 +213,11 @@ export function Reach({
         ? "These results match your exact words only."
         : "These results match your exact words only. "}
       {status.model.state !== "ready" && (
-        <Link href="/settings#answers">
+        <Link href="/settings#smart-search">
           {status.model.state === "downloading"
             ? "Smart search is downloading"
             : status.model.state === "unavailable"
-              ? "Smart search doesn’t work on this computer"
+              ? "Smart search isn’t working. See how to fix it"
               : "Turn on smart search"}
         </Link>
       )}

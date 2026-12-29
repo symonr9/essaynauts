@@ -24,7 +24,7 @@ test("SAVE-01: going Back during a save keeps what was typed after it", async ({
   await expect(page.locator(".save-status")).toHaveText("Saving…");
   await page.keyboard.type("C");
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Essays", level: 1 })).toBeVisible();
   await page.waitForTimeout(300);
   await server.fault("clear");
   await page.getByRole("link", { name: "Gate" }).click();
@@ -40,7 +40,7 @@ test("DESK-02: Quit waits for text that failed to save before its essay closed",
   await page.keyboard.type(" May");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Essays", level: 1 })).toBeVisible();
   await page.waitForTimeout(500);
   expect((await server.control("stop")).status).toBe(409);
   await server.fault("clear");
@@ -159,7 +159,7 @@ test("SAVE-01: leaving again before the essay reopens does not stop its save", a
   await page.waitForURL(/\/essays\/[0-9a-f-]{36}$/);
   const essay = page.url();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "My essays" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Essays", level: 1 })).toBeVisible();
   await server.fault("clear");
   const id = new URL(essay).pathname.split("/").at(-1);
   const stored = () =>

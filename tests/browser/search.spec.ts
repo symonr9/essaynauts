@@ -170,9 +170,7 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   await library(server, page);
   await page.goto(`${server.url}/settings#answers`);
   await page.getByLabel("AI provider").selectOption("claude");
-  await expect(
-    page.getByText("passages to Anthropic, which bills your account", { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByText("matching passages go to Anthropic", { exact: false })).toBeVisible();
   const key = page.getByRole("textbox", { name: "Claude API key" });
   await key.fill("a-key-that-claude-does-not-know");
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -233,7 +231,7 @@ test("SEARCH-03 shows every type in one grid or list and filters by type, with n
   await page.goto(`${server.url}/search`);
   await expect(page.getByRole("link", { name: "Turn on AI summaries" })).toHaveAttribute(
     "href",
-    "/settings#answers",
+    "/settings#ai-summaries",
   );
   await box(page).fill("mercy resentment");
   await box(page).press("Enter");

@@ -136,7 +136,7 @@ function Summary({ summary, reload, onAddBook }: SummaryProps) {
             {counts.books ? (
               <Count total={counts.books} noun="in your library" />
             ) : (
-              <Button onClick={onAddBook}>Add your first work</Button>
+              <Button onClick={onAddBook}>Add your first book, movie or show</Button>
             )}
           </li>
           <li>
@@ -396,7 +396,7 @@ function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary
           </span>
         </p>
       ) : (
-        <p className="small quiet">Finish an essay to discover your first creature.</p>
+        <p className="small quiet">Write a long enough essay to unlock your first creature.</p>
       )}
     </Section>
   );

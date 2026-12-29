@@ -20,7 +20,13 @@ const MOTIONS: { value: Settings["motion"]; label: string }[] = [
   { value: "paused", label: "Off" },
 ];
 
-export function GeneralSettings({ saving }: { saving: Saving }) {
+interface GeneralProps {
+  saving: Saving;
+  /** The search for covers shows its own failure. Called as well, for when the reader has moved on. */
+  onFailed: () => void;
+}
+
+export function GeneralSettings({ saving, onFailed }: GeneralProps) {
   const { settings } = useSettings();
   const [theme, holdTheme] = usePending(settings.theme);
   const [motion, holdMotion] = usePending(settings.motion);
@@ -81,7 +87,7 @@ export function GeneralSettings({ saving }: { saving: Saving }) {
         </div>
         <Contact saving={saving} />
         <div id="cover-search" tabIndex={-1}>
-          <CoverSearch saving={saving} />
+          <CoverSearch saving={saving} onFailed={onFailed} />
         </div>
       </Advanced>
     </>
@@ -153,7 +159,7 @@ function Contact({ saving }: { saving: Saving }) {
 }
 
 /** Choose where Search the web looks for a cover. */
-function CoverSearch({ saving }: { saving: Saving }) {
+function CoverSearch({ saving, onFailed }: GeneralProps) {
   const { settings, change } = useSettings();
   const isOwn = isOwnAddress(settings.imageSearch);
   const [own, setOwn] = useState(isOwn);
@@ -169,6 +175,7 @@ function CoverSearch({ saving }: { saving: Saving }) {
       return true;
     } catch (reason) {
       setError(messageOf(reason));
+      onFailed();
       return false;
     }
   };

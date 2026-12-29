@@ -65,7 +65,7 @@ export function WritingSettings({ saving, search }: WritingSettingsProps) {
             hint={
               entered !== null && entered < LOWEST_MINIMUM
                 ? `Essaynauts will use ${effectiveMinimum(entered)}, the lowest possible.`
-                : `This also unlocks the essay’s Fauna. The lowest is ${LOWEST_MINIMUM}.`
+                : `You can unlock the essay’s Fauna at this length too. The lowest is ${LOWEST_MINIMUM}.`
             }
             error={isAsked ? "Enter a whole number." : null}
           >

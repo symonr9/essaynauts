@@ -175,13 +175,13 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
             ) : specimen.inHidden ? (
               "Its world is hidden from your library"
             ) : (
-              "Not linked to anything"
+              "Doesn’t belong to a world"
             )}
             {" · Found on "}
             {shownDay(specimen.foundAt)}
             {essay && (
               <>
-                {" · Found while writing "}
+                {" while writing "}
                 <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
               </>
             )}

@@ -139,7 +139,7 @@ function Rule({ rule: { name, label, hint, options }, saved, save }: RuleProps) 
 }
 
 /** How pasted notes are sorted. Each choice holds for the next import. */
-export function ImportSetup({ resource }: { resource: Answers }) {
+export function ImportSetup({ resource, onFailed }: { resource: Answers; onFailed: () => void }) {
   const { data, error } = resource;
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -150,7 +150,12 @@ export function ImportSetup({ resource }: { resource: Answers }) {
     setProblem(null);
     setNotice(null);
     const work = resource.save(() => api<AnswerSettings>("PATCH", "/answers", { sorting: change }));
-    work.then(() => setNotice("Saved.")).catch((reason) => setProblem(messageOf(reason)));
+    work
+      .then(() => setNotice("Saved."))
+      .catch((reason) => {
+        setProblem(messageOf(reason));
+        onFailed();
+      });
     return work;
   };
   const choice = (rule: Setting) => (

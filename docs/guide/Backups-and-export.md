@@ -23,7 +23,7 @@ The last three libraries you replaced are kept, under **Advanced**. Choose **Res
 
 Install Essaynauts there and restore your backup from its Settings.
 
-Then turn on daily backups again, and set up the search model and any Claude or Ollama connection. A backup does not include these.
+Then turn on daily backups and smart search again, and set up any Claude or Ollama connection. A backup does not include these.
 
 ## Export your writing
 

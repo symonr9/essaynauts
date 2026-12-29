@@ -77,11 +77,11 @@ test("LIB-07 and UI-03: the library keeps its search in view, counts filters and
   await expect.poll(() => titles(books)).toEqual(["Charlie Gate", "Alpha Orchard"]);
   await expect(sortMenu(page)).toHaveAccessibleName("Sort: Author or creator");
 
-  await page.getByLabel("Only hidden works").check();
+  await page.getByLabel("Only hidden items").check();
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*2 on$/);
   await expect(page.getByText("No results.", { exact: false })).toBeVisible();
-  await page.getByLabel("Only hidden works").uncheck();
+  await page.getByLabel("Only hidden items").uncheck();
   await page.getByRole("button", { name: "Apply filters" }).click();
 
   // Keyboard order: search, Search, Filters, Clear filters, Select, then the order.
@@ -224,7 +224,7 @@ test("LIB-07 and UI-15: subjects and the import sit with notes, and prompts with
   await expect(page.getByRole("link", { name: "The sea" })).toBeVisible();
 
   await page.goto(`${server.url}/prompts`);
-  await expect(page.getByRole("heading", { level: 1, name: "My essays" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Essays" })).toBeVisible();
   await expect(page.getByRole("tab")).toHaveText([
     "Essays",
     "New prompt",

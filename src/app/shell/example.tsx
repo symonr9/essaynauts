@@ -146,7 +146,7 @@ export function ExamplePage() {
         ) : (
           <>
             <Link className="button" data-kind="primary" href="/library">
-              Add my first work
+              Go to my library
             </Link>
             <Link className="button" href="/library/import">
               Import what I have
