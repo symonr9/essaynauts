@@ -34,6 +34,12 @@ test("UI-11 Home shows what is being read, and marks it finished", async ({ page
   await expect(both.getByRole("listitem")).toHaveCount(2);
   await page.setViewportSize({ width: 320, height: 700 });
   await fits(page);
+  // A hidden box takes no room. A table ignores the size that hides it, so its caption can widen the page.
+  const widths = await page
+    .locator(".visually-hidden")
+    .evaluateAll((hidden) => hidden.map((one) => one.getBoundingClientRect().width));
+  expect(widths.length).toBeGreaterThan(0);
+  expect(Math.max(...widths)).toBeLessThanOrEqual(1);
 
   await both.getByRole("button", { name: "Mark The Orchard Gate finished" }).click();
   const dialog = page.getByRole("dialog", { name: "The Orchard Gate" });

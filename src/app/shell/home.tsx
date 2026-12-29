@@ -426,25 +426,28 @@ function Activity({ weeks }: { weeks: HomeWeek[] }) {
           </li>
         ))}
       </ol>
-      <table className="visually-hidden">
-        <caption>Notes and essays you started each week</caption>
-        <thead>
-          <tr>
-            <th scope="col">Week of</th>
-            <th scope="col">Notes</th>
-            <th scope="col">Essays</th>
-          </tr>
-        </thead>
-        <tbody>
-          {weeks.map((week) => (
-            <tr key={week.start}>
-              <th scope="row">{weekOf(week)}</th>
-              <td>{week.notes}</td>
-              <td>{week.essays}</td>
+      {/* A table ignores the size that hides it, so a box around it is hidden instead. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>Notes and essays you started each week</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week of</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Essays</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {weeks.map((week) => (
+              <tr key={week.start}>
+                <th scope="row">{weekOf(week)}</th>
+                <td>{week.notes}</td>
+                <td>{week.essays}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Section>
   );
 }
