@@ -9,6 +9,7 @@ import type { App } from "@/server/platform/app";
 import {
   type Answer,
   type AskInput,
+  type AskStep,
   bookResearch,
   type BookResearch,
   type GroundedAnswer,
@@ -88,6 +89,8 @@ interface Purpose {
   purpose: string;
   /** The passages it rests on. */
   hits: Hit[];
+  /** Hears each step as it happens. */
+  tell?: (step: AskStep) => void;
 }
 interface Errand<T, R> extends Purpose {
   task: Task;
@@ -103,7 +106,7 @@ interface Errand<T, R> extends Purpose {
 export async function withModel<R>(
   app: App,
   { settings, turn }: Consent,
-  { purpose, hits }: Purpose,
+  { purpose, hits, tell }: Purpose,
   request: Request,
   work: (ask: (task: Task) => Promise<Reply>) => Promise<R | null>,
   refused: () => AppError = unusable,
@@ -126,11 +129,13 @@ export async function withModel<R>(
     const result = await work(async (task) => {
       await note("sent");
       await check();
+      tell?.({ at: "reading" });
       const reply = await askModel(app, settings, task, request.signal).catch(async (error: unknown) => {
         const isStop = error instanceof AppError && error.code === "answer_stopped";
         await note(isStop ? "stopped" : "failed").catch(() => {});
         throw error;
       });
+      tell?.({ at: "checking" });
       await check();
       return reply;
     });
@@ -148,10 +153,10 @@ export async function withModel<R>(
 const run = <T, R>(
   app: App,
   consent: Consent,
-  { purpose, task, schema, hits, accept }: Errand<T, R>,
+  { purpose, task, schema, hits, tell, accept }: Errand<T, R>,
   request: Request,
 ): Promise<R> =>
-  withModel(app, consent, { purpose, hits }, request, async (ask) => {
+  withModel(app, consent, { purpose, hits, tell }, request, async (ask) => {
     const reply = await ask(task);
     const { data } = schema.safeParse(readJson(reply.text));
     return data === undefined ? null : accept(data, reply);
@@ -317,6 +322,7 @@ export async function askLibrary(
   app: App,
   { question, book, style, place }: AskInput,
   request: Request,
+  tell: (step: AskStep) => void,
 ): Promise<Answer> {
   const consent = consentOf(app);
   const hits = await gather(app, consent.settings, {
@@ -338,6 +344,7 @@ export async function askLibrary(
       usage: null,
     };
   }
+  tell({ at: "found", passages: hits.map(({ found }) => found.id) });
   const input = JSON.stringify({ question, passages: evidence(hits) });
   return run(
     app,
@@ -347,6 +354,7 @@ export async function askLibrary(
       task: { system: ASK_SYSTEM, input, schema: ANSWER },
       schema: groundedAnswer,
       hits,
+      tell,
       accept: (value, reply) => {
         const points = ground(value, hits, question);
         return (

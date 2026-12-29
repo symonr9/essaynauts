@@ -67,7 +67,7 @@ async function confirmServer(signal?: AbortSignal): Promise<void> {
 }
 
 /** Sent as a POST, but they change nothing a page shows. Whoever needs new designs reads again after settleAll. */
-const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle)$|\/presence$/;
+const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle|answers\/ask)$|\/presence$/;
 
 async function request(
   method: string,
@@ -133,6 +133,43 @@ async function read(response: Response, as: "json" | "blob", signal?: AbortSigna
 /** Call the local server. Every failure becomes an ApiError whose message is safe to show. */
 export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   return (await read(await request(method, path, body, signal), "json", signal)) as T;
+}
+
+/** Like `api`, for a reply that says how far it is. The reply comes last, after everything `onStep` hears. */
+export async function apiInSteps<T, Step>(
+  path: string,
+  body: unknown,
+  onStep: (step: Step) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await request("POST", path, body, signal);
+  let rest = "";
+  const lines = async function* () {
+    const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      const parts = (rest + part.value).split("\n");
+      rest = parts.pop()!;
+      yield* parts;
+    }
+  };
+  try {
+    for await (const line of lines()) {
+      const said = JSON.parse(line) as {
+        step?: Step;
+        reply?: T;
+        error?: { code: string; status: number; message: string; details?: Record<string, unknown> };
+      };
+      if (said.error) {
+        throw new ApiError(said.error.code, said.error.status, said.error.message, said.error.details);
+      }
+      if ("reply" in said) return said.reply as T;
+      if (said.step) onStep(said.step);
+    }
+  } catch (error) {
+    if (signal?.aborted || error instanceof ApiError) throw error;
+  }
+  // It stopped without its last line, so nobody can tell how it ended.
+  throw OFFLINE;
 }
 
 export const apiFile = async (method: string, path: string, body?: unknown): Promise<Blob> =>

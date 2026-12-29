@@ -116,13 +116,15 @@ export function SearchPage() {
     setChecked(true);
     const isShown = reply && asked?.text === wanted && asked.style === style && asked.place === place;
     if (!isShown) void look({ text: wanted, style, place });
-    const answer = await asking.ask("/answers/ask", { question: wanted, style, place });
+    const answer = await asking.askInSteps("/answers/ask", { question: wanted, style, place });
     if (answer) keepAnswer(answer);
   };
   const written = checked ? kept : null;
   // With no result at all, the page already says so.
   const summary = written?.passages.length || reply?.results.length ? written : null;
   const numbers = numbersOf(summary);
+  /** Chosen for the summary being written, so the reader sees what it will rest on. */
+  const read = new Set(asking.steps.flatMap((step) => (step.at === "found" ? step.passages : [])));
   const canAsk = isReady(settings);
   return (
     <>
@@ -203,6 +205,7 @@ export function SearchPage() {
       {error && <Message tone="bad">{error}</Message>}
       <AnswerView
         busy={asking.busy}
+        steps={asking.steps}
         error={asking.error}
         answer={summary}
         shown={searching ? null : new Set(reply?.results.map(({ id }) => id))}
@@ -226,7 +229,14 @@ export function SearchPage() {
         >
           {reply.results.length ? (
             <FoundGroups results={reply.results}>
-              {(found) => <Numbered key={found.id} found={found} number={numbers.get(found.id)} />}
+              {(found) => (
+                <Numbered
+                  key={found.id}
+                  found={found}
+                  number={numbers.get(found.id)}
+                  isRead={read.has(found.id)}
+                />
+              )}
             </FoundGroups>
           ) : (
             <p className="empty quiet">

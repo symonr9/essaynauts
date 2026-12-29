@@ -11,6 +11,8 @@ class Providers {
   readonly model = process.env.ESSAYNAUTS_TEST_MODEL;
   /** Hold the next answer until this is called. */
   held = false;
+  /** Held answers that the app hung up on. */
+  dropped = 0;
   reply: unknown = { points: [], missing: "They do not say." };
   private readonly server = http.createServer((request, response) => {
     let body = "";
@@ -42,7 +44,7 @@ class Providers {
       }
       if (path === "/api/tags")
         return void response.end(JSON.stringify({ models: [{ name: "small:latest" }] }));
-      if (this.held) return;
+      if (this.held) return void response.on("close", () => this.dropped++);
       const text = JSON.stringify(this.reply);
       response.end(
         JSON.stringify(
@@ -267,7 +269,17 @@ test("ASK-01 can stop Ollama and still search", async ({ page, server, providers
   await box(page).fill("candlesticks");
   await page.getByRole("button", { name: "Summarize" }).click();
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
+  // Each step shows while the model is still working, and the passage it reads is marked.
+  const steps = page.getByRole("list").filter({ hasText: "Found 1 passage" });
+  await expect(steps.getByRole("listitem").nth(1)).toHaveText("Ollama is reading them");
+  await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(steps.getByRole("listitem").nth(2)).toHaveText("Check quotations against your passages");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("Being read");
+  expect(providers.dropped).toBe(0);
   await page.getByRole("button", { name: "Stop" }).click();
+  // Stopping reaches the model, so it does not go on working for nobody.
+  await expect.poll(() => providers.dropped).toBe(1);
+  await expect(page.getByText("Being read")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
 });

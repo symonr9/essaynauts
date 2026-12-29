@@ -63,6 +63,11 @@ export function browserFor(app: App) {
       HOST,
     );
     const text = await response.clone().text();
+    if (response.headers.get("content-type") === "application/x-ndjson") {
+      // The page reads the steps as they come. Here only how it ended matters, as with any other reply.
+      const { reply, error } = JSON.parse(text.trim().split("\n").at(-1)!);
+      return { status: error?.status ?? 200, text, response, body: error ? { error } : reply };
+    }
     let json: unknown = null;
     try {
       json = JSON.parse(text);

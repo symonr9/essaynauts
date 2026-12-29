@@ -508,6 +508,33 @@
     text-align: center;
     text-decoration: none;
   }
+  .ask-steps {
+    display: grid;
+    gap: var(--gap-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    & li {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-2);
+    }
+    & [data-state="waiting"] {
+      color: var(--quiet);
+    }
+    & :is(.icon, .working, .ask-step-mark) {
+      flex: none;
+      inline-size: 1.1rem;
+      block-size: 1.1rem;
+    }
+    & .icon {
+      color: var(--good);
+    }
+    & .ask-step-mark {
+      border: 2px solid var(--line);
+      border-radius: 50%;
+    }
+  }
   :target > .found {
     border-color: var(--accent);
   }

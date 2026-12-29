@@ -165,6 +165,8 @@ export interface Answer {
   by: string;
   usage: Usage | null;
 }
+/** How far a summary is. No step holds anything a model wrote, because that is checked first. */
+export type AskStep = { at: "found"; passages: string[] } | { at: "reading" } | { at: "checking" };
 export interface Suggestion {
   question: string;
   connection: string;

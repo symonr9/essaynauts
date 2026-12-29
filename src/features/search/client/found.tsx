@@ -26,12 +26,14 @@ const ICONS: Record<Found["root"]["kind"], IconName> = {
 interface FoundCardProps {
   found: Found;
   number?: number;
+  /** A summary being written rests on it. */
+  isRead?: boolean;
   action?: ReactNode;
   /** One row of icons instead of words, where the card is narrow. */
   compact?: boolean;
 }
 
-export function FoundCard({ found, number, action, compact }: FoundCardProps) {
+export function FoundCard({ found, number, isRead, action, compact }: FoundCardProps) {
   const { root, label, text, source, isThought, quote, why, more } = found;
   const reason = useWhy(why);
   const opens = root.kind === "reflection" ? "All reflections" : "Open";
@@ -44,6 +46,7 @@ export function FoundCard({ found, number, action, compact }: FoundCardProps) {
     <article className="card stack-tight found">
       <p className="row small">
         {number !== undefined && <span className="badge">{number}</span>}
+        {isRead && <span className="badge">Being read</span>}
         <span className="found-kind">
           <Icon name={ICONS[root.kind]} />
           {isThought ? "Your thoughts" : label}
@@ -173,14 +176,22 @@ export function Unmatched({ words }: { words: string[] }) {
 }
 
 /** One passage in a list. With a number, a link in the summary can lead to it. */
-export function Numbered({ found, number }: { found: Found; number: number | undefined }) {
+export function Numbered({
+  found,
+  number,
+  isRead,
+}: {
+  found: Found;
+  number: number | undefined;
+  isRead?: boolean;
+}) {
   return (
     <li
       id={number === undefined ? undefined : `source-${number}`}
       tabIndex={number === undefined ? undefined : -1}
       className="focus-target"
     >
-      <FoundCard found={found} number={number} />
+      <FoundCard found={found} number={number} isRead={isRead} />
     </li>
   );
 }

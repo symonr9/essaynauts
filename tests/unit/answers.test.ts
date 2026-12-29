@@ -4,8 +4,10 @@ import { quotesHold } from "@/features/answers/server/ask";
 import { bookResearch, groundedAnswer, groundedQuestion } from "@/features/answers/shared/answers";
 import { z } from "zod";
 import { Finder } from "@/features/search/server/finder";
+import { dispatch } from "@/server/http/api";
+import { routes } from "@/server/http/routes";
 import { auditEvent } from "@/server/db/schema";
-import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
+import { browserFor, HOST, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
 let app: TestApp;
 let browse: ReturnType<typeof browserFor>;
@@ -77,6 +79,81 @@ const events = () => app.db.select().from(auditEvent).all();
 const original = Finder.prototype.hits;
 
 describe("ASK-01 answers that rest on saved passages", () => {
+  /** Every line of a reply that says how far it is. */
+  const linesOf = async (question: string) =>
+    (await ask(question)).text
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+
+  it("ASK-04 says each step as it happens, and never what a model wrote before it is checked", async () => {
+    await withClaude();
+    await note("quote", "The bishop gave him the candlesticks.");
+    reply = () =>
+      claudeSays({ points: [point("He gives “his silver forks away”.", "source_1")], missing: null });
+    const [found, ...rest] = await linesOf("What of the candlesticks?");
+    expect(found).toEqual({ step: { at: "found", passages: [expect.any(String)] } });
+    expect(rest).toEqual([
+      { step: { at: "reading" } },
+      { step: { at: "checking" } },
+      { error: expect.objectContaining({ code: expect.any(String), status: 502 }) },
+    ]);
+    expect(JSON.stringify(rest)).not.toContain("forks");
+    reply = () => claudeSays({ points: [point("He gives.", "source_1")], missing: null });
+    const lines = await linesOf("What of the candlesticks?");
+    expect(lines.map(({ step }) => step?.at)).toEqual(["found", "reading", "checking", undefined]);
+    // The passages named first are the ones the answer rests on.
+    expect(lines[0].step.passages).toEqual(lines.at(-1).reply.passages.map(({ id }: { id: string }) => id));
+  });
+
+  it("ASK-04 tells the first step before the model replies, and records how it ended", async () => {
+    await withClaude();
+    await note("quote", "The bishop gave him the candlesticks.");
+    let answer!: (response: Response) => void;
+    const isAsked = new Promise<void>((asked) => {
+      reply = () => {
+        asked();
+        return new Promise<Response>((resolve) => (answer = resolve));
+      };
+    });
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    process.env.ESSAYNAUTS_LOG = "1";
+    try {
+      const { session, key } = app.sessions.redeem(app.sessions.issueTicket())!;
+      const response = await dispatch(
+        routes,
+        new Request(`http://${HOST}/api/answers/ask`, {
+          method: "POST",
+          headers: {
+            host: HOST,
+            origin: `http://${HOST}`,
+            cookie: `${app.sessions.cookie}=${session}`,
+            "x-essaynauts-key": key,
+          },
+          body: JSON.stringify({ question: "What of the candlesticks?" }),
+        }),
+        HOST,
+      );
+      const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+      expect((await reader.read()).value).toContain('"found"');
+      expect((await reader.read()).value).toContain('"reading"');
+      expect(log).not.toHaveBeenCalled();
+      await isAsked;
+      answer(claudeSays("not an answer"));
+      let last = "";
+      for (let part = await reader.read(); !part.done; part = await reader.read()) last = part.value;
+      const { error } = JSON.parse(last);
+      expect(JSON.parse(String(log.mock.calls.at(-1)![0]))).toMatchObject({
+        route: "POST /answers/ask",
+        status: error.status,
+        code: error.code,
+      });
+    } finally {
+      delete process.env.ESSAYNAUTS_LOG;
+      log.mockRestore();
+    }
+  });
+
   it("sends only the passages found, and gives them back with the answer", async () => {
     await withClaude();
     await note("quote", "The bishop gave him the candlesticks.", { attribution: "V. Hugo" });

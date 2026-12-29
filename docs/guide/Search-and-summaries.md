@@ -34,6 +34,8 @@ Meaning needs a search model, a download of about 34 MB. Choose **Meaning** in t
 
 Summaries are optional. Choose Claude, Ollama Cloud or Ollama under **Meaning and answers**. Search then has a **Summarize** button.
 
+While it works, the page shows each step: finding passages, reading them, then checking quotations against them. The passages in use are marked in your results.
+
 A summary uses at most ten passages and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.
 
 ## What a service receives
