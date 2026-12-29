@@ -94,7 +94,6 @@ export function BesideResults({ reply, label, readOnly, onInsert }: BesideResult
         return (
           <li key={found.id}>
             <FoundCard
-              compact
               found={found}
               action={
                 quote && (

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
+import type { Linked } from "@/features/answers/client/linked";
 import { Button } from "@/ui/controls";
 import { Icon, type IconName } from "@/ui/icon";
 import { IconLink } from "@/ui/icon-link";
@@ -29,11 +30,9 @@ interface FoundCardProps {
   /** A summary being written rests on it. */
   isRead?: boolean;
   action?: ReactNode;
-  /** One row of icons instead of words, where the card is narrow. */
-  compact?: boolean;
 }
 
-export function FoundCard({ found, number, isRead, action, compact }: FoundCardProps) {
+export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
   const { root, label, text, source, isThought, quote, why, more } = found;
   const reason = useWhy(why);
   const opens = root.kind === "reflection" ? "All reflections" : "Open";
@@ -65,31 +64,13 @@ export function FoundCard({ found, number, isRead, action, compact }: FoundCardP
           {quote}
         </blockquote>
       )}
-      {compact ? (
-        <>
-          <div className="card-tools">
-            {action}
-            <IconLink
-              icon="external"
-              label={`Open: ${text.slice(0, 60)}`}
-              data-tip={opens}
-              href={hrefOf(root)}
-            />
-            {reason.button}
-            {others}
-          </div>
-          {reason.text}
-        </>
-      ) : (
-        <div className="row small">
-          {action}
-          <Link href={hrefOf(root)} aria-label={`Open: ${text.slice(0, 60)}`}>
-            {opens}
-          </Link>
-          {others}
-          <Why reasons={why} />
-        </div>
-      )}
+      <div className="card-tools">
+        {action}
+        <IconLink icon="external" label={`Open: ${text.slice(0, 60)}`} data-tip={opens} href={hrefOf(root)} />
+        {reason.button}
+        {others}
+      </div>
+      {reason.text}
     </article>
   );
 }
@@ -118,23 +99,12 @@ export function useWhy(reasons: Reason[]): { button: ReactNode; text: ReactNode 
   };
 }
 
-export function Why({ reasons }: { reasons: Reason[] }) {
-  const reason = explain(reasons);
-  if (!reason) return null;
-  return (
-    <details className="found-why small">
-      <summary>Why this match?</summary>
-      <p>{reason}</p>
-    </details>
-  );
-}
-
 export function FoundList({ results, label }: { results: Found[]; label: string }) {
   return (
     <ul className="stack-tight" aria-label={label}>
       {results.map((found) => (
         <li key={found.id}>
-          <FoundCard compact found={found} />
+          <FoundCard found={found} />
         </li>
       ))}
     </ul>
@@ -175,21 +145,23 @@ export function Unmatched({ words }: { words: string[] }) {
   return <p className="small quiet">Nothing you saved contains {list}.</p>;
 }
 
-/** One passage in a list. With a number, a link in the summary can lead to it. */
-export function Numbered({
-  found,
-  number,
-  isRead,
-}: {
+interface NumberedProps {
   found: Found;
   number: number | undefined;
+  linked: Linked;
   isRead?: boolean;
-}) {
+}
+
+/** One passage in a list. With a number, a link in the summary can lead to it, and each points at the other. */
+export function Numbered({ found, number, linked, isRead }: NumberedProps) {
+  const isNumbered = number !== undefined;
   return (
     <li
-      id={number === undefined ? undefined : `source-${number}`}
-      tabIndex={number === undefined ? undefined : -1}
+      id={isNumbered ? `source-${number}` : undefined}
+      tabIndex={isNumbered ? -1 : undefined}
       className="focus-target"
+      data-lit={(isNumbered && linked.isSourceLit(number)) || undefined}
+      {...(isNumbered && linked.forSource(number))}
     >
       <FoundCard found={found} number={number} isRead={isRead} />
     </li>

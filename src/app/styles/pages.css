@@ -486,9 +486,6 @@
     align-items: center;
     font-weight: 600;
   }
-  .found-why[open] {
-    flex-basis: 100%;
-  }
   .summary-title {
     display: inline;
   }
@@ -534,6 +531,15 @@
       border: 2px solid var(--line);
       border-radius: 50%;
     }
+  }
+  .answer-points > li {
+    border-radius: 4px;
+    outline-offset: 4px;
+  }
+  /* A point and the passages it rests on, while the reader looks at either. The line shows it without color. */
+  .answer-points > [data-lit],
+  [data-lit] > .found {
+    outline: 2px solid var(--accent);
   }
   :target > .found {
     border-color: var(--accent);

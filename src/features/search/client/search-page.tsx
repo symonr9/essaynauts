@@ -11,6 +11,7 @@ import {
   useAnswers,
   useAsking,
 } from "@/features/answers/client/answer";
+import { useLinked } from "@/features/answers/client/linked";
 import type { Answer } from "@/features/answers/shared/answers";
 import { PageHeader } from "@/features/help/client/page-header";
 import { api, messageOf } from "@/ui/api";
@@ -123,8 +124,15 @@ export function SearchPage() {
   // With no result at all, the page already says so.
   const summary = written?.passages.length || reply?.results.length ? written : null;
   const numbers = numbersOf(summary);
-  /** Chosen for the summary being written, so the reader sees what it will rest on. */
-  const read = new Set(asking.steps.flatMap((step) => (step.at === "found" ? step.passages : [])));
+  const linked = useLinked(summary);
+  /**
+   * Notes and essays in use for the summary being written. It can read another part of one than the results show.
+   */
+  const read = new Set(
+    asking.steps.flatMap((step) =>
+      step.at === "found" ? step.passages.map(({ kind, id }) => `${kind} ${id}`) : [],
+    ),
+  );
   const canAsk = isReady(settings);
   return (
     <>
@@ -210,6 +218,7 @@ export function SearchPage() {
         answer={summary}
         shown={searching ? null : new Set(reply?.results.map(({ id }) => id))}
         by={nameOf(settings)}
+        linked={linked}
         onStop={() => {
           asking.stop();
           box.current?.focus();
@@ -234,7 +243,8 @@ export function SearchPage() {
                   key={found.id}
                   found={found}
                   number={numbers.get(found.id)}
-                  isRead={read.has(found.id)}
+                  linked={linked}
+                  isRead={read.has(`${found.root.kind} ${found.root.id}`)}
                 />
               )}
             </FoundGroups>

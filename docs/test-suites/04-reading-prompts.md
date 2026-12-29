@@ -51,6 +51,7 @@ Run [the v1 subject workflow](../decisions/0032-notes-and-essays.md) locally wit
 | ASK-02 | Save a wrong key and a right one for Claude and for Ollama Cloud, then remove one. Read the log, the audit events, a backup and every reply. | A key is kept only after its provider accepts it, and the other key stays. Keys and passages appear in none of them. | Jest and Playwright. |
 | ASK-03 | Ask about one long Note, a Quote with thoughts and a highlight, and a book by name. Ask the labeled questions of an invented library. | Several parts of a long Note go along. The same words are sent once. The named book comes first and leaves room for others. Most questions get all the evidence they need. | Jest with recorded numbers from the real model. |
 | ASK-04 | Summarize with a model that has not replied yet, stop it, then let one reply with a false quotation. | Each step shows when it happens and the passages in use are marked. Stop reaches the model. A refused reply shows no word of it, and the log holds how the request ended. | Jest and Playwright with stand-ins. |
+| ASK-05 | Read a summary with two points on shared passages. Use a pointer, the keyboard and a tap on a point and on a numbered passage. | The passages of that point, or the points of that passage, get an outline. It ends when the reader leaves. | Playwright. Taps are simulated events. |
 
 ## Structured evidence
 

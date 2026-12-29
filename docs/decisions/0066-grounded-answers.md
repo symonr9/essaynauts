@@ -16,6 +16,7 @@
 6. **Nothing is kept.** Answers last until the page closes. Only the names from book research are saved, and changing the title or author removes them.
 7. **Settings and the keys live beside the library.** A backup never holds a key, and restoring a library never turns answers on.
 8. **A summary shows its steps.** Since 2026-12-28 the page says when passages are found, when the model is reading them and when its quotations are being checked, and marks the passages in use. The maintainer asked to see RAG at work. Each step is sent when it happens and never on a timer. A step names passages by id and holds none of the model's words, because those are shown only after the check. The reply is lines of JSON, with the answer or its error last. A reply without that last line counts as unanswered.
+9. **Points and passages show each other.** Pointing at a point, focusing it or tapping it outlines the passages it rests on, and a numbered passage outlines the points that use it. The numbers stay as links for anyone who does not use a pointer.
 
 When Claude declines a request, Anthropic's service may try another Claude model once. The answer names the model that wrote it.
 
@@ -54,11 +55,12 @@ Three ways were read about on 2026-12-22 and none is built.
 | Disclosure. Ollama passes a request on to another computer. | Models with a remote host are left out of the list and refused when a request is made | ASK-01 in `answers.test.ts` |
 | Disclosure. An Anecdote leaves inside a reflection or a claim. | A mark on the reflection that outlives the Note, and a comparison with every Anecdote before a claim is sent | ASK-01 in `answers.test.ts` |
 | Disclosure. A deleted passage or a withdrawn choice still produces an answer. | Passages and settings are checked just before sending and again after the reply | ASK-01 in `answers.test.ts` |
-| Denial of service. A stuck button spends money. | One request at a time, a time limit, a length limit and **Stop** | ASK-01 in `answers.test.ts` and `search.spec.ts` |
+| Denial of service. A stuck button spends money. | One request at a time, a length limit, **Stop**, and a time limit that includes any wait the provider asks for | ASK-01 in `answers.test.ts` and `search.spec.ts` |
 | Elevation. A web page sends requests with the reader's key. | The [local session](0049-local-session.md) covers every address | LOCAL-01 in `request-boundary.test.ts` |
 
 ## Limits
 
+- Quitting or restoring a library during a request leaves only `sent` in the audit log.
 - An Anecdote's words that were typed into an essay or another Note cannot be told apart from the rest of it.
 - Whether Ollama marks every remote model this way was not checked against a running copy.
 - Ollama does not document what its cloud replies when an account reaches its limit, or that a wrong key fails the balance request used to check one. Both follow common practice and were not tried with a real key.

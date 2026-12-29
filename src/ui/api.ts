@@ -146,10 +146,15 @@ export async function apiInSteps<T, Step>(
   let rest = "";
   const lines = async function* () {
     const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
-    for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      const parts = (rest + part.value).split("\n");
-      rest = parts.pop()!;
-      yield* parts;
+    try {
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        const parts = (rest + part.value).split("\n");
+        rest = parts.pop()!;
+        yield* parts;
+      }
+    } finally {
+      // Whoever stops reading early hangs up, so the server does not go on for nobody.
+      void reader.cancel().catch(() => {});
     }
   };
   try {

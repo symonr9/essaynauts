@@ -4,7 +4,7 @@ import { quotesHold } from "@/features/answers/server/ask";
 import { bookResearch, groundedAnswer, groundedQuestion } from "@/features/answers/shared/answers";
 import { z } from "zod";
 import { Finder } from "@/features/search/server/finder";
-import { dispatch } from "@/server/http/api";
+import { dispatch, privateHeaders } from "@/server/http/api";
 import { routes } from "@/server/http/routes";
 import { auditEvent } from "@/server/db/schema";
 import { browserFor, HOST, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
@@ -92,7 +92,7 @@ describe("ASK-01 answers that rest on saved passages", () => {
     reply = () =>
       claudeSays({ points: [point("He gives “his silver forks away”.", "source_1")], missing: null });
     const [found, ...rest] = await linesOf("What of the candlesticks?");
-    expect(found).toEqual({ step: { at: "found", passages: [expect.any(String)] } });
+    expect(found).toEqual({ step: { at: "found", passages: [{ kind: "note", id: expect.any(String) }] } });
     expect(rest).toEqual([
       { step: { at: "reading" } },
       { step: { at: "checking" } },
@@ -103,7 +103,126 @@ describe("ASK-01 answers that rest on saved passages", () => {
     const lines = await linesOf("What of the candlesticks?");
     expect(lines.map(({ step }) => step?.at)).toEqual(["found", "reading", "checking", undefined]);
     // The passages named first are the ones the answer rests on.
-    expect(lines[0].step.passages).toEqual(lines.at(-1).reply.passages.map(({ id }: { id: string }) => id));
+    expect(lines[0].step.passages).toEqual(
+      lines.at(-1).reply.passages.map(({ root }: { root: object }) => root),
+    );
+  });
+
+  /** Ask as a page does, without waiting for the end. */
+  const send = (question: unknown, more: { signal?: AbortSignal; headers?: Record<string, string> } = {}) => {
+    const { session, key } = app.sessions.redeem(app.sessions.issueTicket())!;
+    return dispatch(
+      routes,
+      new Request(`http://${HOST}/api/answers/ask`, {
+        method: "POST",
+        headers: {
+          host: HOST,
+          origin: `http://${HOST}`,
+          cookie: `${app.sessions.cookie}=${session}`,
+          "x-essaynauts-key": key,
+          ...more.headers,
+        },
+        body: JSON.stringify({ question }),
+        signal: more.signal,
+      }),
+      HOST,
+    );
+  };
+  const outcomes = () =>
+    events()
+      .filter((event) => event.action === "answers.ask")
+      .map((event) => event.outcome);
+
+  it.each(["claude", "ollama", "ollama-cloud"])(
+    "ASK-04 stops %s, records it and is ready again",
+    async (who) => {
+      await { claude: withClaude, ollama: withOllama, "ollama-cloud": withOllamaCloud }[who]!();
+      await note("quote", "The bishop gave him the candlesticks.");
+      const log = jest.spyOn(console, "log").mockImplementation(() => {});
+      process.env.ESSAYNAUTS_LOG = "1";
+      try {
+        const stop = new AbortController();
+        reply = (_, { signal }) =>
+          new Promise((_, reject) => {
+            signal!.addEventListener("abort", () => reject(signal!.reason));
+            stop.abort();
+          });
+        await (await send("What of the candlesticks?", { signal: stop.signal })).text();
+        expect(outcomes()).toEqual(["sent", "stopped"]);
+        expect(JSON.parse(String(log.mock.calls.at(-1)![0]))).toMatchObject({
+          status: 499,
+          code: "answer_stopped",
+        });
+      } finally {
+        delete process.env.ESSAYNAUTS_LOG;
+        log.mockRestore();
+      }
+      const value = { points: [point("He gives.", "source_1")], missing: null };
+      reply = () => (who === "claude" ? claudeSays(value) : ollamaSays(value));
+      expect((await ask("What of the candlesticks?")).status).toBe(200);
+    },
+  );
+
+  it("ASK-04 sends nothing for a reader who left while passages were looked up", async () => {
+    await withClaude();
+    await note("quote", "The bishop gave him the candlesticks.");
+    const stop = new AbortController();
+    const looking = jest.spyOn(Finder.prototype, "hits").mockImplementation(function (
+      this: Finder,
+      ...input
+    ) {
+      stop.abort();
+      return original.apply(this, input);
+    });
+    await (await send("What of the candlesticks?", { signal: stop.signal })).text();
+    looking.mockRestore();
+    expect(sent).toEqual([]);
+    expect(outcomes()).toEqual(["stopped"]);
+  });
+
+  it("ASK-04 refuses before any step, and keeps the words of an unexpected failure", async () => {
+    await withClaude();
+    await note("quote", "The bishop gave him the candlesticks.");
+    const refusals = [
+      [await send("What?", { headers: { "x-essaynauts-key": "another" } }), 401],
+      [await send("What?", { headers: { "x-essaynauts-library": "another" } }), 409],
+      [await send(7), 400],
+    ] as const;
+    for (const [response, status] of refusals) {
+      expect(response.status).toBe(status);
+      expect(response.headers.get("content-type")).toContain("application/json");
+    }
+    const looking = jest.spyOn(Finder.prototype, "isCurrent").mockImplementation(() => {
+      throw new Error("marker of private words");
+    });
+    const response = await send("What of the candlesticks?");
+    const text = await response.text();
+    looking.mockRestore();
+    expect(text).toContain('"found"');
+    expect(text).toContain('"code":"unexpected"');
+    expect(text).not.toContain("marker");
+    for (const [name, value] of Object.entries(privateHeaders))
+      expect(response.headers.get(name)).toBe(value);
+    expect(response.headers.get("content-type")).toBe("application/x-ndjson");
+  });
+
+  it("ASK-04 does not wait for hours when Claude asks for that", async () => {
+    await withClaude();
+    await note("quote", "The bishop gave him the candlesticks.");
+    const timeout = jest.spyOn(AbortSignal, "timeout").mockImplementation(() => {
+      const control = new AbortController();
+      setTimeout(() => control.abort(new DOMException("late", "TimeoutError")), 50);
+      return control.signal;
+    });
+    reply = () =>
+      new Response(JSON.stringify({ type: "error", error: { type: "rate_limit_error", message: "no" } }), {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": "3600" },
+      });
+    expect((await ask("What of the candlesticks?")).body.error.code).toBe("claude_slow");
+    timeout.mockRestore();
+    reply = () => claudeSays({ points: [point("He gives.", "source_1")], missing: null });
+    expect((await ask("What of the candlesticks?")).status).toBe(200);
   });
 
   it("ASK-04 tells the first step before the model replies, and records how it ended", async () => {
@@ -119,21 +238,7 @@ describe("ASK-01 answers that rest on saved passages", () => {
     const log = jest.spyOn(console, "log").mockImplementation(() => {});
     process.env.ESSAYNAUTS_LOG = "1";
     try {
-      const { session, key } = app.sessions.redeem(app.sessions.issueTicket())!;
-      const response = await dispatch(
-        routes,
-        new Request(`http://${HOST}/api/answers/ask`, {
-          method: "POST",
-          headers: {
-            host: HOST,
-            origin: `http://${HOST}`,
-            cookie: `${app.sessions.cookie}=${session}`,
-            "x-essaynauts-key": key,
-          },
-          body: JSON.stringify({ question: "What of the candlesticks?" }),
-        }),
-        HOST,
-      );
+      const response = await send("What of the candlesticks?");
       const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
       expect((await reader.read()).value).toContain('"found"');
       expect((await reader.read()).value).toContain('"reading"');
@@ -143,7 +248,8 @@ describe("ASK-01 answers that rest on saved passages", () => {
       let last = "";
       for (let part = await reader.read(); !part.done; part = await reader.read()) last = part.value;
       const { error } = JSON.parse(last);
-      expect(JSON.parse(String(log.mock.calls.at(-1)![0]))).toMatchObject({
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(log.mock.calls[0]![0]))).toMatchObject({
         route: "POST /answers/ask",
         status: error.status,
         code: error.code,

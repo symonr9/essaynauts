@@ -36,7 +36,7 @@ Summaries are optional. Choose Claude, Ollama Cloud or Ollama under **Meaning an
 
 While it works, the page shows each step: finding passages, reading them, then checking quotations against them. The passages in use are marked in your results.
 
-A summary uses at most ten passages and numbers them, so you can check each point. It can still misread them, so open a source before you rely on it.
+A summary uses at most ten passages and numbers them, so you can check each point. Point at a point, or tap it, to see its passages outlined. Point at a numbered passage to see which points use it. The summary can still misread them, so open a source before you rely on it.
 
 ## What a service receives
 

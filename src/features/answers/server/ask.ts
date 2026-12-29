@@ -18,7 +18,7 @@ import {
   type SavedAnswers,
   type Suggestion,
 } from "../shared/answers";
-import { answersOff, askModel, type Reply, type Task, unusable } from "./providers";
+import { answersOff, askModel, type Reply, stopped, type Task, unusable } from "./providers";
 import { readAnswers, turnOf } from "./settings";
 
 /** Enough to answer from, and little enough to read. */
@@ -126,15 +126,23 @@ export async function withModel<R>(
         ? new AppError("answer_stopped", 409, "Your answer settings changed, so this answer was dropped.")
         : new AppError("answer_stale", 409, "A passage it used has changed since. Ask again.");
     };
+    /** Nothing is sent or shown for a reader who has left. */
+    const checkStop = async () => {
+      if (!request.signal.aborted) return;
+      await note("stopped");
+      throw stopped();
+    };
     const result = await work(async (task) => {
+      await checkStop();
       await note("sent");
       await check();
       tell?.({ at: "reading" });
       const reply = await askModel(app, settings, task, request.signal).catch(async (error: unknown) => {
-        const isStop = error instanceof AppError && error.code === "answer_stopped";
+        const isStop = request.signal.aborted;
         await note(isStop ? "stopped" : "failed").catch(() => {});
-        throw error;
+        throw isStop ? stopped() : error;
       });
+      await checkStop();
       tell?.({ at: "checking" });
       await check();
       return reply;
@@ -344,7 +352,7 @@ export async function askLibrary(
       usage: null,
     };
   }
-  tell({ at: "found", passages: hits.map(({ found }) => found.id) });
+  tell({ at: "found", passages: hits.map(({ found }) => found.root) });
   const input = JSON.stringify({ question, passages: evidence(hits) });
   return run(
     app,

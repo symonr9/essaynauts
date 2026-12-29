@@ -171,7 +171,9 @@ function stepsResponse({ work }: InSteps, ended: (status: number, code?: string)
       void (async () => {
         try {
           send({ reply: await work((step) => send({ step })) });
-          ended(200);
+          // An answer that nobody received is not one that was given.
+          if (isOpen) ended(200);
+          else ended(499, "answer_stopped");
         } catch (reason) {
           const { code, message, status, details } = failureOf(reason);
           send({ error: { code, message, status, details } });

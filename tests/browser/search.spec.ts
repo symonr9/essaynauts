@@ -11,6 +11,8 @@ class Providers {
   readonly model = process.env.ESSAYNAUTS_TEST_MODEL;
   /** Hold the next answer until this is called. */
   held = false;
+  /** The next answers wait for this. */
+  hold = Promise.resolve();
   /** Held answers that the app hung up on. */
   dropped = 0;
   reply: unknown = { points: [], missing: "They do not say." };
@@ -46,21 +48,23 @@ class Providers {
         return void response.end(JSON.stringify({ models: [{ name: "small:latest" }] }));
       if (this.held) return void response.on("close", () => this.dropped++);
       const text = JSON.stringify(this.reply);
-      response.end(
-        JSON.stringify(
-          path === "/api/chat"
-            ? { message: { content: text } }
-            : {
-                id: "msg_1",
-                type: "message",
-                role: "assistant",
-                model: "claude-opus-5-5",
-                content: [{ type: "text", text }],
-                stop_reason: "end_turn",
-                usage: { input_tokens: 400, output_tokens: 60 },
-              },
-        ),
-      );
+      const say = () =>
+        response.end(
+          JSON.stringify(
+            path === "/api/chat"
+              ? { message: { content: text } }
+              : {
+                  id: "msg_1",
+                  type: "message",
+                  role: "assistant",
+                  model: "claude-opus-5-5",
+                  content: [{ type: "text", text }],
+                  stop_reason: "end_turn",
+                  usage: { input_tokens: 400, output_tokens: 60 },
+                },
+          ),
+        );
+      void this.hold.then(say);
     });
   });
   url = "";
@@ -134,7 +138,7 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   const results = page.getByRole("region", { name: "Results" });
   await expect(results.getByRole("article")).toHaveCount(1);
   await expect(results).toContainText("Your thoughts");
-  await results.getByText("Why this match?").click();
+  await results.getByRole("button", { name: "Why this match?" }).click();
   await expect(results).toContainText("contains “mercy”, “punishment”");
   await results.getByRole("link", { name: /^Open/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
@@ -192,7 +196,11 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   await expect(results.locator("#source-1")).toBeFocused();
   // Where the results show another part of the same Note, the summary shows the part it rests on.
   await box(page).fill("What does the bishop do about the candlesticks?");
+  let proceed = () => {};
+  providers.hold = new Promise<void>((resolve) => (proceed = resolve));
   await page.getByRole("button", { name: "Summarize" }).click();
+  await expect(results).toContainText("Being read");
+  proceed();
   await expect(answer.locator("#source-1")).toContainText("mercy instead of punishment");
   await expect(results).toContainText("here are your candlesticks");
   await expect(page.locator("#source-1")).toHaveCount(1);
@@ -258,6 +266,69 @@ test("ASK-02 sets up Ollama Cloud with a key and a model", async ({ page, server
   expect(server.output).not.toContain(KEY);
 });
 
+test("ASK-05 shows which passages a point rests on, and which points rest on a passage", async ({
+  page,
+  server,
+  providers,
+}) => {
+  await library(server, page);
+  await add(server, page, "/notes", { kind: "thought", text: "Candlesticks in a garden are a waste." });
+  await page.goto(`${server.url}/settings?search=answers`);
+  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
+  await expect(page.getByText("Saved.")).toBeVisible();
+  providers.reply = {
+    points: [
+      { text: "Both speak of them.", evidenceRefs: ["source_1", "source_2"] },
+      { text: "Only one is kind.", evidenceRefs: ["source_1"] },
+    ],
+    missing: null,
+  };
+  await page.goto(`${server.url}/search`);
+  await box(page).fill("candlesticks");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  const point = (text: string) => page.locator(".answer-points > li").filter({ hasText: text });
+  const source = (number: number) => page.locator(`#source-${number}`);
+  const lit = page.locator("[data-lit]");
+  await expect(source(2)).toBeVisible();
+  await expect(lit).toHaveCount(0);
+
+  await point("Only one").hover();
+  await expect(lit).toHaveCount(2);
+  await expect(source(1)).toHaveAttribute("data-lit", "true");
+  await expect(source(1).getByRole("article")).toHaveCSS("outline-style", "solid");
+  await source(2).hover();
+  await expect(point("Both speak")).toHaveAttribute("data-lit", "true");
+  await expect(point("Only one")).not.toHaveAttribute("data-lit");
+  await box(page).hover();
+  await expect(lit).toHaveCount(0);
+
+  // The number of a source does the same from the keyboard, and still leads to it.
+  await point("Both speak").getByRole("link", { name: "Source 2" }).focus();
+  await expect(lit).toHaveCount(3);
+  await page.keyboard.press("Enter");
+  await expect(source(2)).toBeFocused();
+  await expect(source(1)).not.toHaveAttribute("data-lit");
+  await box(page).focus();
+  await expect(lit).toHaveCount(0);
+
+  // A finger has no hover. A tap shows it, and a tap elsewhere ends it.
+  const tap = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => {
+        const how = { bubbles: true, pointerType: "touch" };
+        element.dispatchEvent(new PointerEvent("pointerdown", how));
+        element.dispatchEvent(new PointerEvent("pointerup", how));
+        element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+  await tap(".answer-points > li:nth-child(2) > span");
+  await expect(lit).toHaveCount(2);
+  await tap("h1");
+  await expect(lit).toHaveCount(0);
+});
+
 test("ASK-01 can stop Ollama and still search", async ({ page, server, providers }) => {
   await library(server, page);
   await page.goto(`${server.url}/settings?search=answers`);
@@ -275,6 +346,7 @@ test("ASK-01 can stop Ollama and still search", async ({ page, server, providers
   await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
   await expect(steps.getByRole("listitem").nth(2)).toHaveText("Check quotations against your passages");
   await expect(page.getByRole("region", { name: "Results" })).toContainText("Being read");
+  await expect.poll(() => providers.asked.some(({ path }) => path === "/api/chat")).toBe(true);
   expect(providers.dropped).toBe(0);
   await page.getByRole("button", { name: "Stop" }).click();
   // Stopping reaches the model, so it does not go on working for nobody.
