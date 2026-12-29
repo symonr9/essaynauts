@@ -233,6 +233,20 @@ test("CHAL-02: closing a reflection beside an open question keeps the keyboard t
   await expect(page.getByRole("button", { name: "Close this question" })).toBeFocused();
 });
 
+test("CHAL-02: on a slow computer, focus follows the latest press", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  await addEssay(page, server.url, "Loyalty has a price.");
+  await page.getByRole("tab", { name: "Challenge" }).click();
+  await page.getByRole("button", { name: "Write a reflection" }).click();
+  // The move to the question is still waiting for a frame when the form closes.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = (run) => window.setTimeout(() => run(performance.now()), 300);
+  });
+  await region(page, "Challenge my thinking").getByRole("button", { name: "Challenge my thinking" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Close this question" })).toBeFocused();
+});
+
 test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, page }) => {
   await openReady(server, page, "/");
   await addQuote(page, server.url, "The soup was cold.");

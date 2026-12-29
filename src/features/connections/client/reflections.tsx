@@ -84,11 +84,17 @@ export function Reflections({
   useEffect(() => {
     if (wasAsked.current) section.current?.focus();
   }, []);
-  const toQuestion = () => rescueFocus(() => section.current?.querySelector<HTMLElement>("[data-question]"));
+  /** Only the latest move takes focus. One still waiting for a frame would otherwise get there first. */
+  const latestMove = useRef(0);
+  const moveTo = (find: () => HTMLElement | null | undefined) => {
+    const move = ++latestMove.current;
+    rescueFocus(() => (move === latestMove.current ? find() : null));
+  };
+  const toQuestion = () => moveTo(() => section.current?.querySelector<HTMLElement>("[data-question]"));
   // The foot of a window holds the buttons that begin something here.
   const isInWindow = useWindow() !== null;
   const toWrite = () =>
-    rescueFocus(() => {
+    moveTo(() => {
       const near = isInWindow ? inFront() : section.current;
       // While a question is open, its own buttons take the place of the one that writes.
       return near?.querySelector<HTMLElement>("[data-write]") ?? near?.querySelector("[data-close-question]");
@@ -124,7 +130,7 @@ export function Reflections({
               onClick={() => {
                 setAsked(null);
                 if (isInWindow) toWrite();
-                else rescueFocus(() => section.current?.querySelector("button"));
+                else moveTo(() => section.current?.querySelector("button"));
               }}
             />
           </div>
