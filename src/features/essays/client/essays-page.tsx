@@ -331,8 +331,8 @@ function EssayList({ view }: { view: EssayView }) {
                 >
                   <p>
                     You can’t undo this. It permanently deletes these essays, their recovery copies, and any
-                    images only they use. Your notes, subjects and reflections won’t be deleted. Copies may
-                    remain in your backups, downloads and previous libraries.
+                    images only they use. Your notes and reflections won’t be deleted. Copies may remain in
+                    your backups, downloads and previous libraries.
                   </p>
                 </EmptyTrash>
               </div>
@@ -445,8 +445,8 @@ function DeleteDialog({ essays, onClose, onDone }: DeleteProps) {
     <Dialog title="Delete forever" open={essays !== null} onClose={close} busy={busy}>
       <p>
         You can’t undo this. It permanently deletes the essay, its recovery copies, and any images only it
-        uses. Your notes, subjects and reflections won’t be deleted. Copies may remain in your backups,
-        downloads and previous libraries.
+        uses. Your notes and reflections won’t be deleted. Copies may remain in your backups, downloads and
+        previous libraries.
       </p>
       {essays?.some(({ id }) => hasDraft(newKey({ kind: "essay", id }))) && (
         <p>You have an unsaved reflection on one of these essays. It will be deleted too.</p>

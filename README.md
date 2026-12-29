@@ -34,9 +34,9 @@ A Note is a Quote, a Thought, an Anecdote or a Link. A Quote keeps the author's 
 
 ![A Quote from Jane Eyre open in a window over the Notes page, with one sentence highlighted and a thought about it.](docs/images/note.webp)
 
-- **Stay in your place.** Notes, subjects and discoveries open in a window over the list. Close it and you are where you left off.
+- **Stay in your place.** Notes and discoveries open in a window over the list. Close it and you are where you left off.
 - **Paste years of notes.** Copy a page from Apple Notes or Google Docs and turn it into Quotes and Thoughts. Review them a few at a time and finish another day.
-- **Connect ideas.** Link Notes and essays to each other, or gather them under a subject such as "What makers owe".
+- **Connect ideas.** Link Notes and essays to each other, and use tags to gather a topic such as "what makers owe".
 - **See how your thinking changes.** Save a dated reflection, then compare it with what you believe months later.
 
 ## Write with your sources beside you

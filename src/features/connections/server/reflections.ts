@@ -6,7 +6,7 @@ import { findWords } from "@/features/essays/server/essays";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { findArtifacts } from "@/features/worlds/server/wonders";
 import { pageOf, readCursor } from "@/server/db/query";
-import { auditEvent, essay, note, reflection, reflectionEvidence, subject, wonder } from "@/server/db/schema";
+import { auditEvent, essay, note, reflection, reflectionEvidence, wonder } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import {
@@ -20,7 +20,7 @@ import { findRecord, type RecordRef } from "./links";
 
 const PAGE_SIZE = 20;
 const own = (app: App, id: string) => and(eq(reflection.id, id), eq(reflection.ownerId, app.ownerId));
-const STARTED = { note: reflection.noteId, essay: reflection.essayId, subject: reflection.subjectId };
+const STARTED = { note: reflection.noteId, essay: reflection.essayId };
 
 /** Newest first. Every reflection keeps the words it rested on, and says when the Note has changed since. */
 export function listReflections(
@@ -41,12 +41,10 @@ export function listReflections(
       id: reflection.id,
       noteText: sql<string | null>`case when ${note.trashedAt} is null then substr(${note.text}, 1, 80) end`,
       essayTitle: sql<string | null>`case when ${essay.trashedAt} is null then ${essay.title} end`,
-      subjectName: subject.name,
     })
     .from(reflection)
     .leftJoin(note, eq(note.id, reflection.noteId))
     .leftJoin(essay, eq(essay.id, reflection.essayId))
-    .leftJoin(subject, eq(subject.id, reflection.subjectId))
     .where(and(matching, readCursor(after, reflection.createdAt, reflection.id, true)))
     .orderBy(desc(reflection.createdAt), desc(reflection.id))
     .limit(PAGE_SIZE + 1)
@@ -102,7 +100,7 @@ export function listReflections(
     }
   }
   return {
-    reflections: items.map(({ reflection: row, noteText, essayTitle, subjectName }): Reflection => ({
+    reflections: items.map(({ reflection: row, noteText, essayTitle }): Reflection => ({
       id: row.id,
       revision: row.revision,
       claim: row.claim,
@@ -110,13 +108,11 @@ export function listReflections(
       decision: row.decision,
       text: row.text,
       from:
-        row.subjectId && subjectName !== null
-          ? { kind: "subject", id: row.subjectId, title: subjectName }
-          : row.noteId && noteText !== null
-            ? { kind: "note", id: row.noteId, title: noteText || "a Link" }
-            : row.essayId && essayTitle !== null
-              ? { kind: "essay", id: row.essayId, title: displayTitle(essayTitle) }
-              : null,
+        row.noteId && noteText !== null
+          ? { kind: "note", id: row.noteId, title: noteText || "a Link" }
+          : row.essayId && essayTitle !== null
+            ? { kind: "essay", id: row.essayId, title: displayTitle(essayTitle) }
+            : null,
       createdAt: row.createdAt,
       correctedAt: row.correctedAt,
       evidence: evidence.get(row.id) ?? [],
@@ -153,7 +149,6 @@ export async function createReflection(
         id,
         ownerId: app.ownerId,
         revision: 1,
-        subjectId: from?.kind === "subject" ? from.id : null,
         noteId: from?.kind === "note" ? from.id : null,
         essayId: from?.kind === "essay" ? from.id : null,
         fromAnecdote,

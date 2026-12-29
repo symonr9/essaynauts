@@ -61,6 +61,7 @@ const SHIPPED: Record<string, string> = {
   "0023_forming_fauna.sql": "c61b6beba34e524a",
   "0024_forming_index.sql": "0ec00b715cc95618",
   "0025_citation_in_use.sql": "457087d808bbca4c",
+  "0026_drop_subjects.sql": "d2bf8c7cd2d8ccb3",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */
@@ -116,6 +117,73 @@ describe("LOCAL-02 migrations", () => {
       { status: "unread", rating: null, revision: 1 },
     ]);
     expect(after.sqlite.prepare("SELECT book_id FROM planet").pluck().all()).toEqual(["b"]);
+    after.close();
+  });
+
+  it("removes subjects and their links, and keeps every other link, reflection, evidence and artifact", () => {
+    const location = place(temporaryRoot());
+    const before = openAtRelease(location, 22);
+    const at = "2026-01-01T00:00:00.000Z";
+    const add = (table: string, row: Record<string, unknown>) => {
+      const names = Object.keys(row);
+      before.sqlite
+        .prepare(
+          `INSERT INTO "${table}" (${names.map((name) => `"${name}"`)}) VALUES (${names.map(() => "?")})`,
+        )
+        .run(...Object.values(row));
+    };
+    const own = { owner_id: before.ownerId, created_at: at };
+    const note = { ...own, kind: "quote", revision: 1, text: "Gate", updated_at: at };
+    add("note", { ...note, id: "n1" });
+    add("note", { ...note, id: "n2" });
+    add("essay", {
+      ...own,
+      ...{ id: "e", title: "Kept", revision: 1, content: "{}", content_hash: "", state: "draft" },
+      ...{ word_count: 0, sidebar_open: 0, modified_at: at },
+    });
+    add("subject", { ...own, id: "s1", name: "Trust", key: "trust", main_essay_id: "e" });
+    add("subject", { ...own, id: "s2", name: "Doubt", key: "doubt" });
+    add("connection", { ...own, id: "essay-note", pair: "a", essay_id: "e", note_id: "n1" });
+    add("connection", { ...own, id: "note-note", pair: "b", note_id: "n1", other_note_id: "n2" });
+    add("connection", { ...own, id: "essay-subject", pair: "c", essay_id: "e", subject_id: "s1" });
+    add("connection", { ...own, id: "subject-subject", pair: "d", subject_id: "s1", other_subject_id: "s2" });
+    const reflection = { ...own, revision: 1, claim: "C", text: "T", from_anecdote: 1 };
+    add("reflection", { ...reflection, id: "r1", subject_id: "s1" });
+    add("reflection", { ...reflection, id: "r2", note_id: "n1", decision: "keep", corrected_at: at });
+    add("reflection_evidence", {
+      ...{ id: "v", reflection_id: "r1", position: 0, note_id: "n1", note_revision: 1 },
+      ...{ start: 0, end: 4, text: "Gate", source: "" },
+    });
+    add("book", { ...own, id: "b", title: "Kept", author: "A. Vale", updated_at: at });
+    add("wonder", {
+      ...{ id: "w", owner_id: before.ownerId, kind: "artifact", book_id: "b", reflection_id: "r1" },
+      ...{ name: "Bell", recipe: "{}", found_at: at },
+    });
+    before.close();
+
+    const after = openLibrary(location);
+    const read = (sql: string) => after.sqlite.prepare(sql).all();
+    expect(read("SELECT id FROM connection ORDER BY id")).toEqual([
+      { id: "essay-note" },
+      { id: "note-note" },
+    ]);
+    expect(
+      read("SELECT id, note_id, decision, from_anecdote, corrected_at FROM reflection ORDER BY id"),
+    ).toEqual([
+      { id: "r1", note_id: null, decision: null, from_anecdote: 1, corrected_at: null },
+      { id: "r2", note_id: "n1", decision: "keep", from_anecdote: 1, corrected_at: at },
+    ]);
+    expect(read("SELECT reflection_id, text FROM reflection_evidence")).toEqual([
+      { reflection_id: "r1", text: "Gate" },
+    ]);
+    expect(read("SELECT reflection_id FROM wonder")).toEqual([{ reflection_id: "r1" }]);
+    expect(read("SELECT name FROM sqlite_master WHERE sql LIKE '%subject%' OR name LIKE '%__new%'")).toEqual(
+      [],
+    );
+    // The references still work after their tables were rebuilt.
+    after.sqlite.exec("DELETE FROM reflection WHERE id = 'r1'; DELETE FROM note WHERE id = 'n2'");
+    expect(read("SELECT id FROM reflection_evidence")).toEqual([]);
+    expect(read("SELECT id FROM connection")).toEqual([{ id: "essay-note" }]);
     after.close();
   });
 

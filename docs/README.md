@@ -16,7 +16,7 @@ See [evolving planets, interacting specimens and rarity](decisions/0044-living-w
 | --- | --- |
 | Project research and engineering examples | [Public wiki](wiki/README.md) and [shared agent instructions](development.md#shared-agent-instructions) |
 | Critical thinking in v1 | [Challenge my thinking](decisions/0027-challenge-my-thinking.md) and [release checks](test-suites/04-reading-prompts.md#challenge-my-thinking) |
-| Writing and subjects | [Notes, Essays and backlinks](decisions/0032-notes-and-essays.md) and [history checks](test-suites/04-reading-prompts.md#subjects-and-intellectual-history) |
+| Writing and links | [Notes, Essays and backlinks](decisions/0032-notes-and-essays.md) and [history checks](test-suites/04-reading-prompts.md#links-and-intellectual-history) |
 | Reading and writing discoveries | [Flora and Fauna](decisions/0033-flora-and-fauna.md), [pixel art guide](decisions/0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna) and [Field Journal checks](test-suites/05-book-worlds.md) |
 | Copyright and hosted terms | [Private notebooks and public excerpts](decisions/0029-copyright.md) |
 | Product language | [Books, passages, and draft states](terminology.md) and [writing style](../tone.md) |

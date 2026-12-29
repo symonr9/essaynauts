@@ -24,7 +24,7 @@ describe("UI-07 where Back leads", () => {
 
   it("goes on where it was once a window closes", () => {
     expect(
-      go("/library", "/library/a", "/notes/n over /library/a", "/subjects/s over /library/a", "/library/a"),
+      go("/library", "/library/a", "/notes/n over /library/a", "/notes/m over /library/a", "/library/a"),
     ).toEqual(["/library", "/library/a"]);
     // An item seen before, and a page that is only passed through.
     expect(
@@ -33,7 +33,7 @@ describe("UI-07 where Back leads", () => {
         "/notes/n over /notes",
         "/library/a",
         "/notes/n over /library/a",
-        "/subjects/s over /library/a",
+        "/notes/m over /library/a",
         "/library/a",
       ),
     ).toEqual(["/notes", "/notes/n", "/library/a"]);
@@ -50,9 +50,9 @@ describe("UI-07 where Back leads", () => {
         "/library",
         "/library/a",
         over("/notes/n"),
-        over("/subjects/s"),
+        over("/notes/m"),
         "/library/b",
-        over("/subjects/s"),
+        over("/notes/m"),
         "/library/a",
       ),
     ).toEqual(["/library", "/library/a"]);

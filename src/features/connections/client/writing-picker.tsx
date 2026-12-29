@@ -3,21 +3,20 @@
 import { type FormEvent, useState } from "react";
 import { displayTitle, type EssayPage } from "@/features/essays/shared/essays";
 import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
-import { api, messageOf } from "@/ui/api";
-import { Button, Dialog, Field, Message } from "@/ui/controls";
+import { Button, Dialog, Field } from "@/ui/controls";
 import { useEntered } from "@/ui/entered";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
-import { cleanName, type Linkable, nameKey, type Subject, type SubjectPage } from "../shared/connections";
+import type { Linkable } from "../shared/connections";
 
 export interface Picked {
   kind: Linkable;
   id: string;
 }
 
-const KIND_LABEL: Record<Linkable, string> = { note: "Notes", essay: "Essays", subject: "Subjects" };
-const LISTS: Record<Linkable, string> = { note: "/notes?", essay: "/essays?", subject: "/subjects?" };
-type AnyPage = { next: string | null } & Partial<NotePage & EssayPage & SubjectPage>;
+const KIND_LABEL: Record<Linkable, string> = { note: "Notes", essay: "Essays" };
+const LISTS: Record<Linkable, string> = { note: "/notes?", essay: "/essays?" };
+type AnyPage = { next: string | null } & Partial<NotePage & EssayPage>;
 
 const itemsOf = (page: AnyPage) => [
   ...(page.notes ?? []).map((note) => ({
@@ -26,7 +25,6 @@ const itemsOf = (page: AnyPage) => [
     detail: kindLabel(note.kind),
   })),
   ...(page.essays ?? []).map((essay) => ({ id: essay.id, title: displayTitle(essay.title), detail: "" })),
-  ...(page.subjects ?? []).map((subject) => ({ id: subject.id, title: subject.name, detail: "" })),
 ];
 
 interface PickerProps {
@@ -37,7 +35,7 @@ interface PickerProps {
   onClose: () => void;
 }
 
-/** Find one Note, essay or subject. Choosing it applies at once and closes the dialog. */
+/** Find one Note or essay. Choosing it applies at once and closes the dialog. */
 export function WritingPicker({ title, open, ...props }: PickerProps & { title: string; open: boolean }) {
   return (
     <Dialog title={title} open={open} onClose={props.onClose}>
@@ -50,24 +48,15 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
   const [kind, setKind] = useState(kinds[0]!);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
   // Nothing is written here. A choice closes the dialog.
   useEntered({ dirty: false });
   const choose = (id: string) => {
     onPick({ kind, id });
     onClose();
   };
-  const create = async (name: string) => {
-    setError(null);
-    try {
-      choose((await api<Subject>("POST", "/subjects", { name })).id);
-    } catch (reason) {
-      setError(messageOf(reason));
-    }
-  };
   const find = (event: FormEvent) => {
     event.preventDefault();
-    setQuery(cleanName(search));
+    setQuery(search.trim());
   };
   return (
     <>
@@ -87,13 +76,10 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
         )}
         <SearchBox label="Search by words" value={search} onChange={setSearch} maxLength={120} />
       </form>
-      {error && <Message tone="bad">{error}</Message>}
       <Paged<AnyPage> path={`${LISTS[kind]}${new URLSearchParams({ q: query })}`} what={KIND_LABEL[kind]}>
         {(page) => {
           const all = itemsOf(page);
           const items = all.filter((item) => item.id !== self?.id);
-          const isNew =
-            kind === "subject" && query && !all.some((item) => nameKey(item.title) === nameKey(query));
           return (
             <>
               {items.length > 0 ? (
@@ -115,17 +101,8 @@ function Picker({ kinds, self, onPick, onClose }: PickerProps) {
                     ? "The only match is the page you’re on."
                     : query
                       ? "No results. Try different words."
-                      : kind === "subject"
-                        ? "No subjects yet. Type a name to add one."
-                        : "Nothing here yet."}
+                      : "Nothing here yet."}
                 </p>
-              )}
-              {isNew && (
-                <div>
-                  <Button icon="plus" onClick={() => void create(query)}>
-                    Add the subject “{query}”
-                  </Button>
-                </div>
               )}
             </>
           );

@@ -101,10 +101,10 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Use subjects to group notes and essays by topic. Choose All subjects, add one, then link your writing to it.",
+          "Use tags to group notes and essays by topic. Link a note to an essay, or to another note, when one leads to the other.",
           "All reflections shows what you thought over time. Come back in a few months and see if you still agree.",
         ],
-        example: "Create a subject called “trust” and link a quote, a memory and two essays to it.",
+        example: "Tag a quote, a memory and an essay “trust”, then link the memory to the essay it inspired.",
       },
       { body: ["Have notes in another app? Choose Import notes and paste them in."] },
     ],

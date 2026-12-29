@@ -1,6 +1,6 @@
 # Stage 1D handoff
 
-A reader can create subjects, link writing both ways, choose a main essay, record dated reflections and download all their writing.
+A reader can create subjects, link writing both ways, choose a main essay, record dated reflections and download all their writing. [Subjects were removed](../decisions/0082-no-subjects.md) on 2026-12-29. The rest still applies.
 
 ## Continue from here
 

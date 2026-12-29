@@ -21,15 +21,15 @@ test("UI-07 Back names and opens the page the reader came from, step by step", a
     text: "I left the gate open.",
     bookId: book.id,
   });
-  const subject = await add(server, page, "/subjects", { name: "Gates" });
-  await add(server, page, `/linked/note/${note.id}`, { kind: "subject", id: subject.id });
+  const idea = await add(server, page, "/notes", { kind: "thought", text: "Gates" });
+  await add(server, page, `/linked/note/${note.id}`, { kind: "note", id: idea.id });
   await page.goto(`${server.url}/library`);
   await page.getByRole("link", { name: "The Orchard Gate" }).click();
   await page.getByRole("link", { name: /^Open quote/ }).click();
   await expect(page.getByRole("heading", { name: "Quote", level: 1 })).toBeVisible();
-  // A Quote opens in a window over the book, and its subject in the same window. Closing it leads back to the book.
+  // A Quote opens in a window over the book, and a linked Thought in the same window. Closing it leads back to the book.
   await page.getByRole("dialog", { name: "Quote" }).getByRole("link", { name: "Gates", exact: true }).click();
-  await page.getByRole("dialog", { name: "Gates" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "Thought" }).getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(`${server.url}/library/${book.id}`);
   await expect(page.getByRole("heading", { name: "The Orchard Gate", level: 1 })).toBeVisible();

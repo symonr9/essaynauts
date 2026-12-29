@@ -17,7 +17,7 @@ Use a [modular monolith](decisions/0012-application-workers.md). Ship one local 
 | Screens and routes | Display state, validate requests and resolve trusted identity | Call feature operations. Never open SQLite or decide ownership in the browser. |
 | Writing | Documents, save ordering, completion and Trash | Commit a first unlock against the eligible revision independently of completion. Preserve recovery after failure. |
 | Library and imports | Works, editions, reading milestones and approved CSV changes | Publish stable associations and reading events. Keep batch work bounded. |
-| Notes, subjects and evidence | Source revisions, highlight ranges, links and citations | Supply authorized references and check availability again after removal. |
+| Notes, links and evidence | Source revisions, highlight ranges, links and citations | Supply authorized references and check availability again after removal. |
 | Search and questions | Rebuildable indexes, selected evidence, prompts and reflections | Use public feature operations and exclude trashed material. |
 | Book Worlds | Planet identity, discovery traits, rendering and Field Journal | Consume each eligible event once. Derive [world changes and interactions](decisions/0044-living-worlds.md) from earned milestones and available specimens. Never delay a save for generated art. |
 | Shared UI and platform | Reusable controls, tokens, server-only storage and process adapters | Share controls without importing feature rules. Keep platform adapters out of client bundles. |
@@ -64,7 +64,7 @@ The local process serves bundled assets and owns all file access. Restrict reque
 
 ## Connect writing and discoveries
 
-A [Note or Essay](decisions/0032-notes-and-essays.md) has a stable identity. Book associations, subjects and backlinks refer to it. A Quote points to the original passage or highlight. Renaming a study or lifting a word target preserves its links. Subject views, search indexes and optional model summaries can be rebuilt from authorized records.
+A [Note or Essay](decisions/0032-notes-and-essays.md) has a stable identity. Book associations, tags and backlinks refer to it. A Quote points to the original passage or highlight. Renaming a study or lifting a word target preserves its links. Search indexes and optional model summaries can be rebuilt from authorized records.
 
 [Flora and Fauna](decisions/0033-flora-and-fauna.md) belong to the reader. A reading milestone identifies a Flora entry by reader, book and milestone. A [personal planet](decisions/0042-personal-worlds.md) belongs to a reader and work. A Fauna preview belongs to a reader and essay. Unlock it once, from a draft or on completion. Never expose previews as unlocked journal entries. Keep the selected origin and traits independently of cached artwork. A delayed render must never block saving or exporting an essay.
 

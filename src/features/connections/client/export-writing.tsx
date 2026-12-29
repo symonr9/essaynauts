@@ -30,9 +30,9 @@ export function ExportWriting() {
         Download your writing
       </h3>
       <p>
-        Get your notes, essays, subjects and reflections as Markdown files. Anecdotes are included, and
-        anything in Trash is left out. Essays and reflections keep the words they quote, even from a deleted
-        quote. You can’t import this file again, so use a backup for that.
+        Get your notes, essays and reflections as Markdown files. Anecdotes are included, and anything in
+        Trash is left out. Essays and reflections keep the words they quote, even from a deleted quote. You
+        can’t import this file again, so use a backup for that.
       </p>
       <Notice>
         {busy ? "Preparing your files. This can take a while." : result?.tone === "good" && result.text}

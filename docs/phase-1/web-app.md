@@ -82,7 +82,7 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 
 | ID | Deliverable | Acceptance |
 | --- | --- | --- |
-| D01 | Add subjects, linked writing and a main essay choice. | WIKI-02 preserves IDs and independent records after unlinking. |
+| D01 | Add linked writing. Subjects came with it and [were removed](../decisions/0082-no-subjects.md). | WIKI-02 preserves IDs and independent records after unlinking. |
 | D02 | Follow a backlink from a dirty draft. | ED-06 saves before navigation and leaves the writer in place on failure. |
 | D03 | Compare dated reflections and export linked writing. | WIKI-04 removes a reflection and its derived references without deleting unrelated writing. |
 
@@ -102,7 +102,7 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 | F01 | Select one book, several or a reading period. | PRM-01 explains scope and handles titles alone without invented details. |
 | F02 | Curate model-free questions, constraints and imaginative exercises. Review sequences across visits. | PRM-04 checks for interchangeable questions with models disabled. |
 | F03 | Inspect, save, dismiss or start from a prompt. | PRM-02 keeps an empty draft, chosen books and eligible origin. |
-| F04 | Challenge a selected claim or start from a Note, highlight or subject. | CHAL-01 and CHAL-02 permit a defense or an unanswered question. |
+| F04 | Challenge a selected claim or start from a Note or highlight. | CHAL-01 and CHAL-02 permit a defense or an unanswered question. |
 | F05 | Save and revisit reasoning and demonstrate the flow in onboarding. | WIKI-03 and DESK-01 preserve evidence and leave the draft unchanged. |
 
 ## 1G. Book Worlds and Field Journal

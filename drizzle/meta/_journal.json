@@ -183,6 +183,13 @@
       "when": 1798571087311,
       "tag": "0025_citation_in_use",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798573635821,
+      "tag": "0026_drop_subjects",
+      "breakpoints": true
     }
   ]
 }

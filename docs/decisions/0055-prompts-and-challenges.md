@@ -19,7 +19,7 @@ A reader with four books and one saved Quote wants somewhere to begin. Another h
 
 ### Challenges
 
-1. **One press shows a question.** The reader can press **Challenge my thinking** from an essay, a highlight, a Note or a subject. The app shows some of their own words and asks about them. There is nothing to fill in first. In an essay it uses the selected text, or else the sentence most likely to hold a claim. It never picks a heading, code, a quoted passage or a source by itself. Words the reader selects are labeled **You selected**, because they may be somebody else's.
+1. **One press shows a question.** The reader can press **Challenge my thinking** from an essay, a highlight or a Note. The app shows some of their own words and asks about them. There is nothing to fill in first. In an essay it uses the selected text, or else the sentence most likely to hold a claim. It never picks a heading, code, a quoted passage or a source by itself. Words the reader selects are labeled **You selected**, because they may be somebody else's.
 2. **Questions ask about reasoning.** Some answer a word in the sentence. After "always" the app asks whether it is true in every circumstance. Others come from a general list. The reader can ask for another question or another passage. None assumes the claim is wrong, and one asks for the best reason to keep it.
 3. **Writing it down is a second step.** **Write down what you think** opens the reflection with the words and the question already in it. A Quote or highlight becomes the first evidence.
 4. **The search starts narrow.** It shows Quotes linked to the record first. Looking through all Quotes is the reader's choice.

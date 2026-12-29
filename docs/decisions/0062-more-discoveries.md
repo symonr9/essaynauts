@@ -20,11 +20,11 @@ Reading earns Flora and writing earns Fauna. Nothing marks the two habits Essayn
 | --- | --- | --- | --- |
 | Artifact | The first saved reflection that rests on a Quote from a book | Book | Built |
 | Celestial event | Completing an essay about two or more books | Essay, and pair of books | Built |
-| Ruin | A reflection that revises an earlier claim on the same subject | Subject | Proposed |
+| Ruin | A reflection that revises an earlier claim on the same subject | Subject | Proposed. Needs another action, because [subjects are gone](0082-no-subjects.md). |
 | Mineral | Highlighting a passage and citing that highlight in an essay | Book | Proposed |
 | Geological formation | Finishing every book the reader owns in a series | Series | Proposed. A later volume must not take it back. |
 | Unusual weather | Completing an essay that cites a counterexample | Essay | Proposed. Needs a way for the reader to mark one. |
-| Mysterious structure | Choosing a main essay for a subject with three linked records | Subject | Proposed |
+| Mysterious structure | Choosing a main essay for a subject with three linked records | Subject | Proposed. Needs another action, as above. |
 
 ## How the first two work
 

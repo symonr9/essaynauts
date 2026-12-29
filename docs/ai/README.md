@@ -14,7 +14,7 @@ Why would a search for mercy turn up candlesticks? When you saved the line, you 
 
 The note gives the search a way to connect the idea of mercy to the bishop’s words. The line alone could sound like a reminder to pick up a forgotten item. **Why this match?** should tell you that your note helped surface the highlight. You can open the scene and cite Hugo’s words separately from your interpretation.
 
-See [how Essaynauts chooses between lookup, direct context, RAG and a wiki](../decisions/0025-rag.md) and [an optional derived wiki](#derived-wiki-for-subjects).
+See [how Essaynauts chooses between lookup, direct context, RAG and a wiki](../decisions/0025-rag.md) and [an optional derived wiki](#derived-wiki).
 
 The desktop app does the local parts of this today. [Decision 0065](../decisions/0065-library-search.md) covers search and [Decision 0066](../decisions/0066-grounded-answers.md) covers answers. The rest of this guide is the wider design. Accounts, hosted indexes, custom weights and the derived wiki are not built.
 
@@ -83,9 +83,9 @@ flowchart TD
 
 For the candlesticks example, assume the meaning score comes from the linked note. Imagine a search in an essay linked to the book with one of two requested tags matching. The example signals are 0.8, 0, 0.8, 0.5 and 1. The contributions total 36 + 0 + 12 + 5 + 5 = **58 out of 100**. Round only for display. This index describes the current ranking recipe. It cannot tell the reader how likely an interpretation is to be true. [Evaluation plan](../decisions/0024-evaluation.md)
 
-## Derived wiki for subjects
+## Derived wiki
 
-A reader exploring mercy can open a subject offline. Show linked [Notes and Essays](../decisions/0032-notes-and-essays.md), including a designated main essay and the original highlight about the bishop’s candlesticks. Use saved links and filters to assemble this view. No wiki editing or inference is required.
+A reader exploring mercy can open an essay about it offline. Show its linked [Notes and Essays](../decisions/0032-notes-and-essays.md), including the original highlight about the bishop’s candlesticks. Use saved links, tags and filters to find the rest. No wiki editing or inference is required.
 
 Use eligible Notes as primary search material alongside passages and highlights. Resolve Quotes to passages or highlights once. A Link contributes saved metadata, commentary and any separately captured excerpts. Include relevant sections of approved essays with a path back to the original. Apply [source permissions](preferences.md) before retrieval and again before dispatch, storage and display.
 
