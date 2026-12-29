@@ -80,7 +80,10 @@ export function WorldTuner() {
     value: tuning[key],
     onChange: (value: number) => setTuning((now) => ({ ...now, [key]: value })),
   });
-  const preset = PRESETS.find((one) => isSame(one.tuning, tuning))?.value ?? "custom";
+  const presetOf = (one: Tuning) => PRESETS.find((known) => isSame(known.tuning, one))?.value ?? "custom";
+  const preset = presetOf(tuning);
+  /** The reader's own mix, kept for this visit so that trying a style does not lose it. */
+  const [own, setOwn] = useState(preset === "custom" ? tuning : null);
   return (
     <div className="stack">
       <p>Choose how new worlds, plants and creatures look. The ones you already have won’t change.</p>
@@ -89,8 +92,9 @@ export function WorldTuner() {
         name="world-style"
         value={preset as string}
         onChange={(value) => {
-          const next = PRESETS.find((one) => one.value === value)?.tuning;
+          const next = PRESETS.find((one) => one.value === value)?.tuning ?? own;
           if (!next) return;
+          if (preset === "custom") setOwn(tuning);
           setTuning(next);
           save(next);
         }}
@@ -102,7 +106,7 @@ export function WorldTuner() {
           },
           { value: "balanced", label: "Balanced", hint: "Mostly natural, with the odd surprise." },
           { value: "dream", label: "Dreamlike", hint: "Bright skies, broken worlds and walking houses." },
-          ...(preset === "custom"
+          ...(preset === "custom" || own
             ? [{ value: "custom", label: "Your own", hint: "Your choices from Advanced." }]
             : []),
         ]}
@@ -114,7 +118,7 @@ export function WorldTuner() {
       <Advanced isChanged={preset === "custom"}>
         <div className="tuner-controls">
           <Slider
-            label="Realism"
+            label="Fantasy"
             min={0}
             max={100}
             step={5}

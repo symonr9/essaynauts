@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
+import type { Answers } from "@/features/answers/client/use-answers";
 import type { AnswerSettings } from "@/features/answers/shared/answers";
+import { PlaceLink } from "@/features/settings/client/place";
 import { api, messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice } from "@/ui/controls";
 import { SettingRow } from "@/ui/setting-row";
-import type { Resource } from "@/ui/use-resource";
 import { DEFAULT_IMPORT, type ImportRules } from "../shared/import";
 
 type Name = Exclude<keyof ImportRules, "wishes">;
@@ -99,33 +100,28 @@ const ALWAYS: Setting[] = [
   },
 ];
 
-/** Whether the reader changed how imported notes are sorted. */
+/** Whether the reader changed how imported notes are sorted, among the rules that show. */
 export const isImportChanged = (settings: AnswerSettings) =>
-  (Object.keys(DEFAULT_IMPORT) as (keyof ImportRules)[]).some(
-    (name) => settings.sorting[name] !== DEFAULT_IMPORT[name],
-  );
+  (settings.provider === "off"
+    ? ALWAYS.map(({ name }) => name)
+    : (Object.keys(DEFAULT_IMPORT) as (keyof ImportRules)[])
+  ).some((name) => settings.sorting[name] !== DEFAULT_IMPORT[name]);
 
 /** How pasted notes are sorted. Each choice holds for the next import. */
-export function ImportSetup({ resource }: { resource: Resource<AnswerSettings> }) {
-  const { data, error, set } = resource;
+export function ImportSetup({ resource }: { resource: Answers }) {
+  const { data, error } = resource;
   const [typed, setTyped] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  /** One save after the other, so that an earlier reply never shows over a later choice. */
-  const last = useRef<Promise<void>>(Promise.resolve());
   if (!data) return error ? <Message tone="bad">{error}</Message> : null;
   const { sorting } = data;
   const save = (change: Partial<ImportRules>) => {
     setProblem(null);
     setNotice(null);
-    last.current = last.current.then(async () => {
-      try {
-        set(await api<AnswerSettings>("PATCH", "/answers", { sorting: change }));
-        setNotice("Saved.");
-      } catch (reason) {
-        setProblem(messageOf(reason));
-      }
-    });
+    resource
+      .save(() => api<AnswerSettings>("PATCH", "/answers", { sorting: change }))
+      .then(() => setNotice("Saved."))
+      .catch((reason) => setProblem(messageOf(reason)));
   };
   const choice = ({ name, label, hint, options }: Setting) => (
     <SettingRow key={name} label={label} hint={hint}>
@@ -152,7 +148,7 @@ export function ImportSetup({ resource }: { resource: Resource<AnswerSettings> }
       {ALWAYS.map(choice)}
       {data.provider === "off" ? (
         <p className="small">
-          <a href="#answers">Turn on AI</a> to get suggested tags, titles and speakers.
+          <PlaceLink to="ai-summaries">Turn on AI</PlaceLink> to get suggested tags, titles and speakers.
         </p>
       ) : (
         <>

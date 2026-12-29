@@ -4,19 +4,23 @@ import { useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { Button } from "@/ui/controls";
 import { Advanced, SettingRow } from "@/ui/setting-row";
+import type { Resource } from "@/ui/use-resource";
 import { DEFAULT_MINIMUM, effectiveMinimum, LOWEST_MINIMUM } from "../shared/settings";
 import { type Saving, SettingSwitch } from "./saving";
+import { PlaceLink } from "./place";
 import { useSettings } from "./settings-context";
 
 interface WritingSettingsProps {
   saving: Saving;
-  /** Suggestions need smart search. Undefined until its state is known. */
-  search: SearchStatus["model"]["state"] | undefined;
+  /** Suggestions need smart search. */
+  search: Resource<SearchStatus>;
 }
 
 export function WritingSettings({ saving, search }: WritingSettingsProps) {
   const { settings } = useSettings();
   const [minimum, setMinimum] = useState(String(settings.completionMinimum));
+  const [isAsked, setIsAsked] = useState(false);
+  const state = search.data?.model.state;
   const entered = /^\d{1,6}$/.test(minimum) ? Number(minimum) : null;
   return (
     <>
@@ -25,16 +29,23 @@ export function WritingSettings({ saving, search }: WritingSettingsProps) {
         saving={saving}
         name="autoSources"
         label="Suggest sources as I write"
-        disabled={search !== "ready"}
+        disabled={state !== "ready"}
         hint={
-          search === undefined || search === "ready" ? (
+          !state && search.error ? (
+            <>
+              Couldn’t check smart search.{" "}
+              <Button kind="quiet" onClick={() => void search.reload()}>
+                Try again
+              </Button>
+            </>
+          ) : !state || state === "ready" ? (
             "Shows quotes and notes related to the paragraph you’re writing."
-          ) : search === "downloading" ? (
+          ) : state === "downloading" ? (
             "Ready when smart search finishes downloading."
           ) : (
             <>
               Shows quotes and notes related to the paragraph you’re writing. Needs{" "}
-              <a href="#answers">smart search</a>.
+              <PlaceLink to="smart-search">smart search</PlaceLink>.
             </>
           )
         }
@@ -45,7 +56,8 @@ export function WritingSettings({ saving, search }: WritingSettingsProps) {
           tabIndex={-1}
           onSubmit={(event) => {
             event.preventDefault();
-            if (entered !== null) void saving.save({ completionMinimum: entered });
+            setIsAsked(entered === null);
+            if (entered !== null) saving.save({ completionMinimum: entered }).catch(() => {});
           }}
         >
           <SettingRow
@@ -55,7 +67,7 @@ export function WritingSettings({ saving, search }: WritingSettingsProps) {
                 ? `Essaynauts will use ${effectiveMinimum(entered)}, the lowest possible.`
                 : `This also unlocks the essay’s Fauna. The lowest is ${LOWEST_MINIMUM}.`
             }
-            error={entered === null ? "Enter a whole number." : null}
+            error={isAsked ? "Enter a whole number." : null}
           >
             {(control) => (
               <div className="setting-entry">
@@ -63,7 +75,10 @@ export function WritingSettings({ saving, search }: WritingSettingsProps) {
                   {...control}
                   inputMode="numeric"
                   value={minimum}
-                  onChange={(event) => setMinimum(event.target.value)}
+                  onChange={(event) => {
+                    setMinimum(event.target.value);
+                    setIsAsked(false);
+                  }}
                 />
                 <Button type="submit" aria-label="Save word minimum">
                   Save

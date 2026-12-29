@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { Button, Confirm, Field, Message, Notice } from "@/ui/controls";
+import { keepFocus, OnPage } from "@/ui/on-page";
 import { Advanced, SettingRow, StateHeading, SwitchRow } from "@/ui/setting-row";
 import { type Resource, useResource } from "@/ui/use-resource";
 import {
@@ -17,6 +18,7 @@ import {
   providerLabel,
   type ProviderName,
 } from "../shared/answers";
+import type { Answers } from "./use-answers";
 
 const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
@@ -64,6 +66,7 @@ export function SmartSearch({ resource }: { resource: Resource<SearchStatus> }) 
     setFailure(null);
     try {
       set(await api<SearchStatus>(method, "/search/model"));
+      keepFocus("smart-search");
     } catch (reason) {
       setFailure(messageOf(reason));
     }
@@ -123,19 +126,21 @@ export function SmartSearch({ resource }: { resource: Resource<SearchStatus> }) 
         </>
       )}
       {failure && <Message tone="bad">{failure}</Message>}
-      <Confirm
-        title="Turn off smart search?"
-        open={removing}
-        action="Turn off"
-        tone="primary"
-        onClose={() => setRemoving(false)}
-        onConfirm={() => void run("DELETE")}
-      >
-        <p>
-          Search will only find exact words. This also removes the {size} MB download. You can turn it on
-          again any time.
-        </p>
-      </Confirm>
+      <OnPage>
+        <Confirm
+          title="Turn off smart search?"
+          open={removing}
+          action="Turn off"
+          tone="primary"
+          onClose={() => setRemoving(false)}
+          onConfirm={() => void run("DELETE")}
+        >
+          <p>
+            Search will only find exact words. This also removes the {size} MB download. You can turn it on
+            again any time.
+          </p>
+        </Confirm>
+      </OnPage>
     </section>
   );
 }
@@ -164,8 +169,10 @@ const PROVIDER_CHOICES: { value: ProviderName; label: string }[] = [
 const isKeyed = (provider: ProviderName): provider is KeyedProvider => provider in KEYED;
 
 /** Choose which AI writes summaries, if any. */
-export function AiSummaries({ resource }: { resource: Resource<AnswerSettings> }) {
-  const { data: settings, set } = resource;
+export function AiSummaries({ resource }: { resource: Answers }) {
+  const { data: settings, save } = resource;
+  /** A key is being checked. It turns its provider on, so no other can be chosen meanwhile. */
+  const [isChecking, setIsChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [chosen, setChosen] = useState<ProviderName | null>(null);
@@ -174,8 +181,9 @@ export function AiSummaries({ resource }: { resource: Resource<AnswerSettings> }
     setProblem(null);
     setNotice(null);
     try {
-      set(await work());
+      await save(work);
       setNotice(done);
+      keepFocus("ai-summaries");
       return true;
     } catch (reason) {
       setProblem(messageOf(reason));
@@ -199,11 +207,12 @@ export function AiSummaries({ resource }: { resource: Resource<AnswerSettings> }
           <select
             {...control}
             value={shown}
+            disabled={isChecking}
             onChange={(event) => {
               const provider = event.target.value as ProviderName;
               setChosen(provider);
               if (!isKeyed(provider) || hasKeyFor(settings, provider))
-                void change({ provider }).then(() => setChosen(null));
+                void change({ provider }).then(() => setChosen((now) => (now === provider ? null : now)));
             }}
           >
             {PROVIDER_CHOICES.map(({ value, label }) => (
@@ -233,6 +242,8 @@ export function AiSummaries({ resource }: { resource: Resource<AnswerSettings> }
             settings={settings}
             run={run}
             onDone={() => setChosen(null)}
+            busy={isChecking}
+            onBusy={setIsChecking}
           />
           {shown === "ollama-cloud" && settings.hasOllamaKey && (
             <OllamaModels key={shown} provider={shown} settings={settings} change={change} />
@@ -263,7 +274,11 @@ export function AiSummaries({ resource }: { resource: Resource<AnswerSettings> }
         <Advanced isChanged={settings.anecdotes}>
           <SwitchRow
             label="Include anecdotes"
-            hint="Let AI use notes about things that happened to you."
+            hint={
+              isKeyed(shown)
+                ? `Lets AI use your memories and stories. They can be sent to ${shown === "claude" ? "Anthropic" : "Ollama"} with your questions.`
+                : "Lets AI use your memories and stories."
+            }
             checked={settings.anecdotes}
             onChange={(anecdotes) => void change({ anecdotes })}
           />
@@ -282,11 +297,12 @@ interface KeyFormProps {
   settings: AnswerSettings;
   run: (work: () => Promise<AnswerSettings>, done?: string) => Promise<boolean>;
   onDone: () => void;
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
 }
 
-function KeyForm({ provider, settings, run, onDone }: KeyFormProps) {
+function KeyForm({ provider, settings, run, onDone, busy, onBusy }: KeyFormProps) {
   const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
   const { label, where, link } = KEYED[provider];
   const path = `/answers/keys/${provider}`;
   if (hasKeyFor(settings, provider)) {
@@ -305,13 +321,13 @@ function KeyForm({ provider, settings, run, onDone }: KeyFormProps) {
       onSubmit={(event) => {
         event.preventDefault();
         if (!key.trim() || busy) return;
-        setBusy(true);
+        onBusy(true);
         const next =
           provider === "claude" || settings.ollamaCloudModel
             ? `${providerLabel(provider)} is on.`
             : "Now choose a model.";
         void run(() => api("PUT", path, { key }), `Key saved. ${next}`).then((ok) => {
-          setBusy(false);
+          onBusy(false);
           if (!ok) return;
           setKey("");
           onDone();

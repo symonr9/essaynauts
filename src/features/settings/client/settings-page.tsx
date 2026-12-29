@@ -1,80 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { AiSummaries, SmartSearch, useSearchStatus } from "@/features/answers/client/answer-settings";
-import type { AnswerSettings } from "@/features/answers/shared/answers";
+import { useAnswers } from "@/features/answers/client/use-answers";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
 import type { BackupStatus } from "@/features/backup/shared/backup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { PageHeader } from "@/features/help/client/page-header";
 import { ImportSetup, isImportChanged } from "@/features/note-import/client/import-setup";
 import { WorldTuner } from "@/features/worlds/client/tuner";
-import { Message } from "@/ui/controls";
-import { Icon, type IconName } from "@/ui/icon";
+import { Message, Notice } from "@/ui/controls";
+import { Icon } from "@/ui/icon";
 import { useResource } from "@/ui/use-resource";
 import { GeneralSettings } from "./general";
+import { CATEGORIES, type Category, INSIDE, PlaceLink, usePlace } from "./place";
 import { useSaving } from "./saving";
 import { WritingSettings } from "./writing";
-
-const CATEGORIES = [
-  { id: "general", title: "General", icon: "settings" },
-  { id: "writing", title: "Writing", icon: "essay" },
-  { id: "answers", title: "Search and AI", icon: "search" },
-  { id: "worlds", title: "Worlds", icon: "worlds" },
-  { id: "data", title: "Your data", icon: "archive" },
-] as const satisfies { id: string; title: string; icon: IconName }[];
-type Category = (typeof CATEGORIES)[number]["id"];
-
-/** Places inside a category that a link can name. */
-const INSIDE: Record<string, Category> = {
-  "book-search": "general",
-  "cover-search": "general",
-  completion: "writing",
-  backup: "data",
-  "note-import": "data",
-  "export-writing": "data",
-};
-
-const readHash = () => window.location.hash.slice(1);
-function onHash(changed: () => void) {
-  // A link of Next.js changes the address without a hashchange. Browsers without the Navigation API keep the
-  // category that shows then, and its own links still work.
-  const later = () => queueMicrotask(changed);
-  const { navigation } = window;
-  window.addEventListener("hashchange", changed);
-  navigation?.addEventListener("currententrychange", later);
-  return () => {
-    window.removeEventListener("hashchange", changed);
-    navigation?.removeEventListener("currententrychange", later);
-  };
-}
-
-/** The place in the address, and the category that holds it. */
-function usePlace(): { place: string; category: Category } {
-  const asked = useSearchParams().get("search");
-  const place = useSyncExternalStore(onHash, readHash, () => "");
-  const category = CATEGORIES.find(({ id }) => id === place)?.id ?? INSIDE[place];
-  return { place, category: category ?? (asked && !place ? "answers" : "general") };
-}
 
 export function SettingsPage() {
   const { place, category } = usePlace();
   const saving = useSaving();
   const search = useSearchStatus();
-  const answers = useResource<AnswerSettings>("/answers");
+  const answers = useAnswers();
   const backup = useResource<BackupStatus>("/backup");
   const { say } = saving;
   // What was saved in one category says nothing about the next.
   useEffect(() => say(null), [category, say]);
-  // What loads above a setting would push it away, so a link waits for it.
   const isLoading = (resource: { data: unknown; error: string | null }) => !resource.data && !resource.error;
-  const isReady = !isLoading(backup) && !isLoading(answers);
+  // What loads above a setting would push it away, so a link waits for it.
+  const isReady =
+    INSIDE[place] === "data"
+      ? !isLoading(backup) && !isLoading(answers)
+      : INSIDE[place] !== "answers" || (!isLoading(search) && !isLoading(answers));
+  const arrived = useRef("");
   // A link to one setting opens what holds it and starts there.
   useEffect(() => {
+    if (arrived.current === place) return;
+    if (!INSIDE[place]) arrived.current = "";
     if (!INSIDE[place] || !isReady) return;
+    arrived.current = place;
+    // The reader began elsewhere while this loaded.
+    if (document.activeElement?.closest(".settings-panel:not([hidden]) :is(input, select, textarea)")) return;
     const target = document.getElementById(place);
     const advanced = target?.closest("details");
     if (advanced) advanced.open = true;
@@ -83,7 +51,7 @@ export function SettingsPage() {
   }, [place, isReady]);
   const body: Record<Category, ReactNode> = {
     general: <GeneralSettings saving={saving} />,
-    writing: <WritingSettings saving={saving} search={search.data?.model.state} />,
+    writing: <WritingSettings saving={saving} search={search} />,
     answers: (
       <>
         <SmartSearch resource={search} />
@@ -129,10 +97,10 @@ export function SettingsPage() {
       <div className="settings">
         <nav className="settings-nav" aria-label="Settings">
           {CATEGORIES.map(({ id, title, icon }) => (
-            <a key={id} href={`#${id}`} aria-current={id === category ? "true" : undefined}>
+            <PlaceLink key={id} to={id} aria-current={id === category ? "true" : undefined}>
               <Icon name={icon} />
               {title}
-            </a>
+            </PlaceLink>
           ))}
         </nav>
         <div className="stack">
@@ -148,7 +116,10 @@ export function SettingsPage() {
               {body[id]}
             </section>
           ))}
-          {saving.said && <Message tone={saving.said.tone}>{saving.said.text}</Message>}
+          <div className="settings-said">
+            <Notice>{saving.said?.tone === "good" && saving.said.text}</Notice>
+            {saving.said?.tone === "bad" && <Message tone="bad">{saving.said.text}</Message>}
+          </div>
         </div>
       </div>
     </>

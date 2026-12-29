@@ -5,6 +5,7 @@ import { api, apiFile, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice } from "@/ui/controls";
 import { download } from "@/ui/download";
 import { Loaded } from "@/ui/loaded";
+import { keepFocus, OnPage } from "@/ui/on-page";
 import { Advanced } from "@/ui/setting-row";
 import type { Resource } from "@/ui/use-resource";
 import {
@@ -106,6 +107,7 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
     setError(null);
     try {
       onChange(await api<BackupStatus>("PUT", "/backup/daily", { folder: next }));
+      keepFocus("daily-backup");
     } catch (reason) {
       setError(messageOf(reason));
     }
@@ -113,7 +115,9 @@ function Daily({ status, onChange }: { status: BackupStatus; onChange: (next: Ba
   };
   return (
     <section className="stack" aria-labelledby="daily-backup">
-      <h3 id="daily-backup">Daily backup</h3>
+      <h3 id="daily-backup" tabIndex={-1}>
+        Daily backup
+      </h3>
       {daily?.problem && (
         <Message tone="warn">
           Your last daily backup failed. {daily.problem}{" "}
@@ -256,45 +260,47 @@ function Restore({ restore }: { restore: RestoreState }) {
           {busy === "checking" ? "Checking…" : "Continue"}
         </Button>
       </form>
-      <Dialog title="Replace your library?" open={checked !== null} onClose={cancel} busy={busy !== null}>
-        {checked && (
-          <>
-            <p>
-              This backup is from {when(checked.madeAt)}. It replaces everything in your library, so anything
-              you’ve added or changed since then won’t be there.
-            </p>
-            <table className="compare">
-              <thead>
-                <tr>
-                  <th scope="col">Contents</th>
-                  <th scope="col">Now</th>
-                  <th scope="col">In the backup</th>
-                </tr>
-              </thead>
-              <tbody>
-                {CONTENTS.map(({ key, label }) => (
-                  <tr key={key}>
-                    <th scope="row">{label}</th>
-                    <td>{checked.current[key]}</td>
-                    <td>{checked.backup[key]}</td>
+      <OnPage>
+        <Dialog title="Replace your library?" open={checked !== null} onClose={cancel} busy={busy !== null}>
+          {checked && (
+            <>
+              <p>
+                This backup is from {when(checked.madeAt)}. It replaces everything in your library, so
+                anything you’ve added or changed since then won’t be there.
+              </p>
+              <table className="compare">
+                <thead>
+                  <tr>
+                    <th scope="col">Contents</th>
+                    <th scope="col">Now</th>
+                    <th scope="col">In the backup</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {checked.missing > 0 && <Message tone="warn">{missingText(checked.missing)}</Message>}
-            <p>We’ll keep a copy of your current library. You can switch back to it under Advanced.</p>
-            {error && <Message tone="bad">{error}</Message>}
-            <div className="row">
-              <Button data-autofocus="" busy={busy !== null} onClick={cancel}>
-                Keep my library
-              </Button>
-              <Button kind="danger" busy={busy !== null} onClick={() => void apply(checked.id)}>
-                {busy === "restoring" ? "Restoring…" : "Replace my library"}
-              </Button>
-            </div>
-          </>
-        )}
-      </Dialog>
+                </thead>
+                <tbody>
+                  {CONTENTS.map(({ key, label }) => (
+                    <tr key={key}>
+                      <th scope="row">{label}</th>
+                      <td>{checked.current[key]}</td>
+                      <td>{checked.backup[key]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {checked.missing > 0 && <Message tone="warn">{missingText(checked.missing)}</Message>}
+              <p>We’ll keep a copy of your current library. You can switch back to it under Advanced.</p>
+              {error && <Message tone="bad">{error}</Message>}
+              <div className="row">
+                <Button data-autofocus="" busy={busy !== null} onClick={cancel}>
+                  Keep my library
+                </Button>
+                <Button kind="danger" busy={busy !== null} onClick={() => void apply(checked.id)}>
+                  {busy === "restoring" ? "Restoring…" : "Replace my library"}
+                </Button>
+              </div>
+            </>
+          )}
+        </Dialog>
+      </OnPage>
     </section>
   );
 }

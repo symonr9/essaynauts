@@ -50,6 +50,14 @@ test("UI-09 shows one category at a time, keeps words typed in another, and foll
   await page.getByLabel("AI provider").selectOption("claude");
   await page.getByLabel("Claude API key").fill("half a key");
   await open(page, "Worlds");
+  await page.locator('.rail a[href="/library"]').click();
+  await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Worlds", level: 2 })).toBeVisible();
+  await page.goBack();
+  await page.getByLabel("AI provider").selectOption("claude");
+  await page.getByLabel("Claude API key").fill("half a key");
+  await open(page, "Worlds");
   await expect(page.getByLabel("Claude API key")).toBeHidden();
   await page.goBack();
   await expect(page.getByLabel("Claude API key")).toHaveValue("half a key");
@@ -76,8 +84,8 @@ for (const [address, category, label, isAdvanced] of [
     await expect(nav(page).getByRole("link", { name: category })).toHaveAttribute("aria-current", "true");
     await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     const advanced = page.locator("details.advanced").filter({ visible: true }).first();
-    if (isAdvanced) {
-      await expect(advanced).toHaveAttribute("open");
+    if (isAdvanced) await expect(advanced).toHaveAttribute("open");
+    if (isAdvanced || address === "#backup" || address === "#export-writing") {
       await expect(page.locator(address)).toBeFocused();
       await expect(page.locator(address)).toBeInViewport();
     }
@@ -218,4 +226,68 @@ test("SEARCH-05 says what is in use while another provider is being set up", asy
   await page.getByLabel("AI provider").selectOption("off");
   await expect(summaries(page).getByRole("status").first()).toHaveText("Off");
   await expect(page.getByText("Add your key", { exact: false })).toHaveCount(0);
+});
+
+test("UI-09 a choice that fails to save goes back, and a later one that saves does not hide that", async ({
+  page,
+  server,
+}) => {
+  await openReady(server, page, "/settings");
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() !== "PATCH" || !route.request().postData()?.includes("railCollapsed"))
+      return route.fallback();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.abort();
+  });
+  const compact = page.getByRole("switch", { name: "Compact menu" });
+  const covers = page.getByRole("switch", { name: "Show covers on quotes" });
+  const kept = page.waitForResponse((reply) => reply.request().method() === "PATCH");
+  await compact.click();
+  await covers.click();
+  await kept;
+  await expect(page.locator(".settings-said")).toContainText("Essaynauts isn’t running");
+  await expect(compact).not.toBeChecked();
+  await expect(covers).not.toBeChecked();
+});
+
+test("BACKUP-01 the question before a restore still shows from another category", async ({
+  page,
+  server,
+}) => {
+  await openReady(server, page, "/settings#data");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/restore", async (route) => {
+    await held;
+    await route.fulfill({
+      json: {
+        id: "00000000-0000-4000-8000-000000000000",
+        madeAt: "2026-01-02T03:04:05.000Z",
+        missing: 0,
+        current: { books: 0, notes: 0, essays: 0, images: 0 },
+        backup: { books: 1, notes: 0, essays: 0, images: 0 },
+      },
+    });
+  });
+  await page
+    .getByLabel("Backup file")
+    .setInputFiles({ name: "a.essaynauts", mimeType: "application/octet-stream", buffer: Buffer.from("a") });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await open(page, "Worlds");
+  release();
+  const question = page.getByRole("dialog", { name: "Replace your library?" });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Keep my library" }).click();
+  await expect(question).toBeHidden();
+  await open(page, "General");
+  await expect(page.getByLabel("Theme", { exact: true })).toBeVisible();
+});
+
+test("UI-09 moving to another category by keyboard starts at the setting", async ({ page, server }) => {
+  await openReady(server, page, "/settings#note-import");
+  await page.getByRole("link", { name: "Turn on AI" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "AI summaries" })).toBeFocused();
+  // Removing the pressed control returns focus to its heading.
+  await page.getByLabel("AI provider").selectOption("ollama");
+  await expect(summaries(page).getByRole("status").last()).toContainText("Saved");
 });

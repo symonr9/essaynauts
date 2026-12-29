@@ -33,7 +33,9 @@ export function GeneralSettings({ saving }: { saving: Saving }) {
           <select
             {...control}
             value={settings.theme}
-            onChange={(event) => void saving.save({ theme: event.target.value as Settings["theme"] })}
+            onChange={(event) =>
+              void saving.save({ theme: event.target.value as Settings["theme"] }).catch(() => {})
+            }
           >
             {THEMES.map(({ value, label }) => (
               <option key={value} value={value}>
@@ -48,7 +50,9 @@ export function GeneralSettings({ saving }: { saving: Saving }) {
           <select
             {...control}
             value={settings.motion}
-            onChange={(event) => void saving.save({ motion: event.target.value as Settings["motion"] })}
+            onChange={(event) =>
+              void saving.save({ motion: event.target.value as Settings["motion"] }).catch(() => {})
+            }
           >
             {MOTIONS.map(({ value, label }) => (
               <option key={value} value={value}>
@@ -140,6 +144,7 @@ function CoverSearch({ saving }: { saving: Saving }) {
   const { settings, change } = useSettings();
   const isOwn = isOwnAddress(settings.imageSearch);
   const [own, setOwn] = useState(isOwn);
+  const [pending, setPending] = useState<string | null>(null);
   const [address, setAddress] = useState(isOwn ? settings.imageSearch : "");
   const [error, setError] = useState<string | null>(null);
   const save = async (imageSearch: string) => {
@@ -148,8 +153,10 @@ function CoverSearch({ saving }: { saving: Saving }) {
     try {
       await change({ imageSearch });
       saving.say({ tone: "good", text: "Saved." });
+      return true;
     } catch (reason) {
       setError(messageOf(reason));
+      return false;
     }
   };
   return (
@@ -165,11 +172,17 @@ function CoverSearch({ saving }: { saving: Saving }) {
         {(control) => (
           <select
             {...control}
-            value={own ? "own" : settings.imageSearch}
+            value={own ? "own" : (pending ?? settings.imageSearch)}
             onChange={(event) => {
               const isNext = event.target.value === "own";
               setOwn(isNext);
-              if (!isNext) void save(event.target.value);
+              if (isNext) return;
+              const engine = event.target.value;
+              setPending(engine);
+              void save(engine).then((ok) => {
+                setPending(null);
+                if (!ok) setOwn(isOwn);
+              });
             }}
           >
             {ENGINES.map(({ value, label }) => (

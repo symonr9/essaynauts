@@ -716,6 +716,16 @@
       }
     }
   }
+  .settings-said {
+    position: sticky;
+    inset-block-end: calc(var(--bottom-bar, 0px) + var(--gap-3));
+    z-index: 1;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    & .message {
+      background: var(--surface);
+    }
+  }
   .settings-panel {
     /* A wide control shrinks to fit instead of widening the panel. */
     &,

@@ -11,7 +11,7 @@ export const lookupContact = z
   .string()
   .trim()
   .max(254)
-  .refine((value) => !value || CONTACT.test(value), "Use an email address, such as name@example.com.")
+  .refine((value) => !value || CONTACT.test(value), "Enter an email address, like name@example.com.")
   .transform((value) => value || null);
 
 export const settingsChange = z.strictObject({
