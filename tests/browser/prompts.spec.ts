@@ -62,7 +62,12 @@ test("PRM-01 and PRM-02: a prompt is there at once, beside its book, and starts 
   await expect(page.getByRole("complementary", { name: "Your prompt" })).toContainText(words!);
 
   await page.goto(`${server.url}/essays?tab=saved`);
-  await saved.getByRole("button", { name: /^Remove/ }).click();
+  const remove = saved.getByRole("button", { name: /^Remove/ });
+  await remove.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(remove).toBeFocused();
+  await expect(saved).toContainText(words!);
+  await remove.click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove prompt" }).click();
   await expect(page.getByText("Prompts you save for later appear here.")).toBeVisible();
 });
@@ -214,6 +219,19 @@ async function weigh(page: Page) {
   await page.getByRole("button", { name: "Challenge my thinking" }).first().click();
   await page.getByRole("button", { name: "Write down what you think" }).click();
 }
+
+test("CHAL-02: closing a reflection beside an open question keeps the keyboard there", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/");
+  await addEssay(page, server.url, "Loyalty has a price.");
+  await page.getByRole("tab", { name: "Challenge" }).click();
+  await page.getByRole("button", { name: "Write a reflection" }).click();
+  await region(page, "Challenge my thinking").getByRole("button", { name: "Challenge my thinking" }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Close this question" })).toBeFocused();
+});
 
 test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, page }) => {
   await openReady(server, page, "/");

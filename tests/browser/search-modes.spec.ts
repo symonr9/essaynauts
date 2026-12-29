@@ -97,6 +97,23 @@ test("SEARCH-05 and SIDE-08: the choice is shared with the sidebar, and removing
   await expect(choice).not.toBeChecked();
 });
 
+test("SEARCH-05 follows a download from every tab", async ({ page, server }) => {
+  let state = "downloading";
+  await page.route("**/api/search/status", async (route) => {
+    const response = await route.fetch();
+    const status = await response.json();
+    await route.fulfill({ response, json: { ...status, model: { ...status.model, state } } });
+  });
+  await openReady(server, page);
+  await page.goto(`${server.url}/settings?search=meaning`);
+  await expect(selected(page)).toHaveAccessibleName("Meaning");
+  await modes(page)
+    .getByRole("tab", { name: /^Words/ })
+    .click();
+  state = "ready";
+  await expect(modes(page).getByRole("tab", { name: "Meaning Active" })).toBeVisible();
+});
+
 test("SEARCH-05 says what is in use while another writer is being set up, and import leads to the choice", async ({
   page,
   server,

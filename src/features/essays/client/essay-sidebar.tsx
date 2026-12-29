@@ -21,7 +21,7 @@ import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
 import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
-import { ForParagraph, useWritingSources } from "./as-you-write";
+import { ForParagraph, useQuotes, useWritingSources } from "./as-you-write";
 import { EssayBooks } from "./essay-books";
 import { LibraryFind } from "./library-find";
 import { SourceCard } from "./source-card";
@@ -152,9 +152,11 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
   const place = places.find(({ value }) => value === scope)?.label ?? "Subject";
   const isFiltered = Boolean(scope || query);
   const sources = useWritingSources();
+  const asking = useQuotes(props.essay.id, props.text);
   /** One list at a time. What fits the paragraph takes the place of the list of Quotes. */
   const showsList =
-    isFiltered || (sources.isKnown && (readOnly || !sources.isOn || sources.model?.state !== "ready"));
+    isFiltered ||
+    (!asking.found && sources.isKnown && (readOnly || !sources.isOn || sources.model?.state !== "ready"));
   const filters = new URLSearchParams({ q: query });
   if (scope && scope !== "quotes") {
     for (const [name, value] of Object.entries(where[scope] ?? { subject: scope })) filters.set(name, value);
@@ -289,6 +291,7 @@ function Sources(props: SidebarProps & { attempt: Attempt }) {
         {!isFiltered && (
           <ForParagraph
             sources={sources}
+            asking={asking}
             essayId={props.essay.id}
             text={props.text}
             citations={citations}

@@ -693,8 +693,9 @@ describe("BACKUP-01 pictures and older backups", () => {
     const { browse } = await filled();
     await browse("PATCH", "/settings", { theme: "day" });
     const bytes = altered(await backupOf(browse), (db) => rewind(db, 1));
+    await browse("PATCH", "/settings", { theme: "night", autoSources: false });
     const checked = await browse("POST", "/restore", bytes);
-    await browse("POST", `/restore/${checked.body.id}/apply`);
+    expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);
     const settings = await browserFor(current())("GET", "/settings");
     expect(settings.body).toMatchObject({ theme: "day", autoSources: true });
   });

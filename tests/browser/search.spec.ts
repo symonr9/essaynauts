@@ -313,20 +313,50 @@ test("ASK-05 shows which passages a point rests on, and which points rest on a p
   await expect(lit).toHaveCount(0);
 
   // A finger has no hover. A tap shows it, and a tap elsewhere ends it.
-  const tap = (selector: string) =>
+  const touch = (selector: string, end: "pointerup" | "pointercancel") =>
     page
       .locator(selector)
       .first()
-      .evaluate((element) => {
+      .evaluate((element, end) => {
         const how = { bubbles: true, pointerType: "touch" };
         element.dispatchEvent(new PointerEvent("pointerdown", how));
-        element.dispatchEvent(new PointerEvent("pointerup", how));
-        element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-      });
+        element.dispatchEvent(new PointerEvent(end, how));
+        if (end === "pointerup") element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      }, end);
+  const tap = (selector: string) => touch(selector, "pointerup");
   await tap(".answer-points > li:nth-child(2) > span");
   await expect(lit).toHaveCount(2);
+  // Scrolling down to the passages keeps it. The browser takes the finger over and cancels its pointer.
+  await touch("h1", "pointercancel");
+  await expect(lit).toHaveCount(2);
+  await tap("#source-2 article");
+  await expect(point("Both speak")).toHaveAttribute("data-lit", "true");
+  await expect(point("Only one")).not.toHaveAttribute("data-lit");
   await tap("h1");
   await expect(lit).toHaveCount(0);
+
+  // Focus still shows its passages after a pointer passed over another point.
+  await point("Only one").getByRole("link").focus();
+  await point("Both speak").hover();
+  await expect(lit).toHaveCount(3);
+  await box(page).hover();
+  await expect(lit).toHaveCount(2);
+});
+
+test("ASK-04 leaving the page stops the model", async ({ page, server, providers }) => {
+  await library(server, page);
+  await page.goto(`${server.url}/settings?search=answers`);
+  await page.getByRole("radio", { name: /^Ollama Uses/ }).check();
+  await page.getByRole("combobox", { name: "Ollama model" }).selectOption("small:latest");
+  await expect(page.getByText("Saved.")).toBeVisible();
+  providers.held = true;
+  await page.goto(`${server.url}/search`);
+  await box(page).fill("candlesticks");
+  await page.getByRole("button", { name: "Summarize" }).click();
+  await expect.poll(() => providers.asked.some(({ path }) => path === "/api/chat")).toBe(true);
+  expect(providers.dropped).toBe(0);
+  await page.getByRole("link", { name: "Essays", exact: true }).click();
+  await expect.poll(() => providers.dropped).toBe(1);
 });
 
 test("ASK-01 can stop Ollama and still search", async ({ page, server, providers }) => {

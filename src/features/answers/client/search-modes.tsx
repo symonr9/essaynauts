@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { messageOf } from "@/ui/api";
@@ -73,7 +73,6 @@ const nameOf = (mode: Mode) => MODES.find(({ value }) => value === mode)!.label;
 const activeMode = (status: SearchStatus, answers: AnswerSettings): Mode =>
   canAnswer(answers) ? "answers" : status.model.state === "ready" ? "meaning" : "words";
 
-/** The three ways to search, what each one means, and how to turn it on. */
 interface SearchModesProps {
   /** The tab that shows. Null until the reader, or a link on this page, chooses one. */
   mode: Mode | null;
@@ -81,9 +80,20 @@ interface SearchModesProps {
   onSaved?: () => void;
 }
 
+/** The three ways to search, what each one means, and how to turn it on. */
 export function SearchModes({ onSaved, ...chosen }: SearchModesProps) {
   const search = useResource<SearchStatus>("/search/status");
   const answers = useResource<AnswerSettings>("/answers");
+  const { data: status, reload } = search;
+  const isMoving =
+    status !== undefined &&
+    (status.model.state === "downloading" || (status.model.state === "ready" && status.waiting > 0));
+  // Every tab says which mode is active, so each one follows a download.
+  useEffect(() => {
+    if (!isMoving) return;
+    const timer = setInterval(() => void reload(), 1500);
+    return () => clearInterval(timer);
+  }, [isMoving, reload]);
   if (!search.data || !answers.data) {
     const problem = search.error ?? answers.error;
     if (!problem) return null;

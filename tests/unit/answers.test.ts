@@ -163,6 +163,56 @@ describe("ASK-01 answers that rest on saved passages", () => {
     },
   );
 
+  it.each(["claude", "ollama"])(
+    "ASK-04 drops a reply from %s that comes as the reader leaves",
+    async (who) => {
+      await { claude: withClaude, ollama: withOllama }[who]!();
+      await note("quote", "The bishop gave him the candlesticks.");
+      const value = { points: [point("He gives.", "source_1")], missing: null };
+      const stop = new AbortController();
+      reply = () => {
+        stop.abort();
+        return who === "claude" ? claudeSays(value) : ollamaSays(value);
+      };
+      const text = await (await send("What of the candlesticks?", { signal: stop.signal })).text();
+      expect(text).not.toContain("checking");
+      expect(text).not.toContain("He gives.");
+      expect(outcomes()).toEqual(["sent", "stopped"]);
+    },
+  );
+
+  it("ASK-04 ends quietly when the reader hangs up between two steps", async () => {
+    await withClaude();
+    await note("quote", "The bishop gave him the candlesticks.");
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    process.env.ESSAYNAUTS_LOG = "1";
+    try {
+      let release = () => {};
+      const asked = new Promise<void>((begun) => {
+        reply = () =>
+          new Promise((resolve) => {
+            release = () => resolve(claudeSays({ points: [point("He gives.", "source_1")], missing: null }));
+            begun();
+          });
+      });
+      const reader = (await send("What of the candlesticks?")).body!.getReader();
+      await reader.read();
+      await asked;
+      await reader.cancel();
+      release();
+      const last = () => JSON.parse(String(log.mock.calls.at(-1)?.[0] ?? "{}"));
+      for (let turn = 0; turn < 50 && last().event !== "request"; turn++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(last()).toMatchObject({ event: "request", status: 499, code: "answer_stopped" });
+    } finally {
+      delete process.env.ESSAYNAUTS_LOG;
+      log.mockRestore();
+    }
+    reply = () => claudeSays({ points: [point("He gives.", "source_1")], missing: null });
+    expect((await ask("What of the candlesticks?")).status).toBe(200);
+  });
+
   it("ASK-04 sends nothing for a reader who left while passages were looked up", async () => {
     await withClaude();
     await note("quote", "The bishop gave him the candlesticks.");
@@ -219,8 +269,11 @@ describe("ASK-01 answers that rest on saved passages", () => {
         status: 429,
         headers: { "content-type": "application/json", "retry-after": "3600" },
       });
-    expect((await ask("What of the candlesticks?")).body.error.code).toBe("claude_slow");
-    timeout.mockRestore();
+    try {
+      expect((await ask("What of the candlesticks?")).body.error.code).toBe("claude_slow");
+    } finally {
+      timeout.mockRestore();
+    }
     reply = () => claudeSays({ points: [point("He gives.", "source_1")], missing: null });
     expect((await ask("What of the candlesticks?")).status).toBe(200);
   });

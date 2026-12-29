@@ -427,6 +427,8 @@ describe("SEARCH-04 comparing numbers in the index", () => {
     const folder = emptyFolder();
     fs.writeFileSync(path.join(folder, "worker.mjs"), "");
     process.env.ESSAYNAUTS_SEARCH = folder;
+    process.env.ESSAYNAUTS_LOG = "1";
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
     try {
       app.close();
       app = openTestApp(app.root);
@@ -449,7 +451,12 @@ describe("SEARCH-04 comparing numbers in the index", () => {
       expect((await ok("POST", "/search/model")).model).toMatchObject({ state: "unavailable", received: 0 });
       expect(fetched).not.toHaveBeenCalled();
       expect((await ok("DELETE", "/search/model")).waiting).toBe(1);
+      const failed = log.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("vectors"));
+      expect(failed).toHaveLength(1);
+      expect(JSON.parse(failed[0]!)).toMatchObject({ event: "search_failed", code: "vectors" });
     } finally {
+      log.mockRestore();
+      delete process.env.ESSAYNAUTS_LOG;
       delete process.env.ESSAYNAUTS_SEARCH;
     }
   });
@@ -521,6 +528,30 @@ describe("SIDE-09 sources while writing", () => {
     // Asked for by the reader, an Anecdote is found as before.
     const asked = await ok("POST", "/search/beside", { text: paragraph, essay });
     expect(asked.results.map((found: Found) => found.text)).toContain("I once forgave my brother.");
+    // What was written about an Anecdote stays private after the Anecdote is gone.
+    await ok("POST", `/notes/${secret.id}/trash`);
+    const bin = await ok("GET", "/trash/notes");
+    expect((await ok("POST", "/trash/notes/empty", { before: bin.at })).removed).toEqual([secret.id]);
+    await ready();
+    expect((await beside(essay)).results.map(({ root }) => root.id)).toEqual([kept.id, free.id, own.id]);
+  });
+
+  it("SEARCH-02 never lets a passage outside the chosen place or book hide one inside it", async () => {
+    const { ready } = await writing({
+      "The closest one.": near(1, 2),
+      "Close enough.": near(0.6, 3),
+      Ledger: near(0.1, 4),
+      Harbor: near(0.1, 5),
+    });
+    const [ledger, harbor] = await Promise.all(
+      ["Ledger", "Harbor"].map((title) => ok("POST", "/books", { title })),
+    );
+    await thought("The closest one.", { bookId: ledger.id });
+    await quote("Close enough.", { bookId: harbor.id });
+    await ready();
+    expect(await texts({ text: paragraph })).not.toContain("Close enough.");
+    expect(await texts({ text: paragraph, place: "quote" })).toEqual(["Close enough."]);
+    expect(await texts({ text: paragraph, book: harbor.id })).toEqual(["Close enough."]);
   });
 
   it("leaves out Quotes the essay already cites, with their highlights and thoughts, and shows six at most", async () => {

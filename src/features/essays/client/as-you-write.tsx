@@ -97,11 +97,14 @@ export function useWritingSources() {
 export type WritingSources = ReturnType<typeof useWritingSources>;
 
 /** What the reader saved that fits the paragraph being written, by itself or when asked. */
-export function ForParagraph({ sources, ...props }: ParagraphProps & { sources: WritingSources }) {
+export function ForParagraph({
+  sources,
+  asking,
+  ...props
+}: ParagraphProps & { sources: WritingSources; asking: ReturnType<typeof useQuotes> }) {
   const { model, isOn, choose, problem } = sources;
-  const { essayId, text, readOnly, onInsert } = props;
+  const { readOnly, onInsert } = props;
   const [isHidden, setHidden] = useState(offer.isHidden);
-  const asking = useQuotes(essayId, text);
   const find = useRef<HTMLSpanElement>(null);
   const state = model?.state;
   const needsModel = state === "none" || state === "failed";
@@ -197,7 +200,7 @@ export function ForParagraph({ sources, ...props }: ParagraphProps & { sources: 
 }
 
 /** Quotes for the selected words or the paragraph, looked up when the writer asks. */
-function useQuotes(essayId: string, text: EssayText) {
+export function useQuotes(essayId: string, text: EssayText) {
   const [found, setFound] = useState<QuoteSuggestions["quotes"] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -391,27 +394,32 @@ function Live({ essayId, text, citations, readOnly, onInsert, onBrowse }: Paragr
   const results = reply?.results.filter(
     ({ id, root }) => !cited.has(root.id) && !cited.has(reply.quotes[id]?.noteId ?? ""),
   );
+  const failure =
+    failures >= MANY_FAILURES
+      ? "Sources could not be checked. The next pause in your writing tries again."
+      : null;
   return (
     <div ref={box} tabIndex={-1} className="stack-tight focus-target">
-      {failures >= MANY_FAILURES ? (
-        <p className="small quiet">
-          Sources could not be checked. The next pause in your writing tries again.
-        </p>
-      ) : reply && results?.length ? (
-        <BesideResults
-          reply={{ ...reply, results }}
-          label="Close to this paragraph"
-          readOnly={readOnly}
-          onInsert={onInsert}
-        />
+      {reply && results?.length ? (
+        <>
+          <BesideResults
+            reply={{ ...reply, results }}
+            label="Close to this paragraph"
+            readOnly={readOnly}
+            onInsert={onInsert}
+          />
+          {/* Below the list, which stays where it is for a writer who is choosing from it. */}
+          {failure && <p className="small quiet">{failure}</p>}
+        </>
       ) : (
         <>
           <p className="small quiet">
-            {!reply
-              ? "Keep writing. What fits this paragraph appears here."
-              : isReading(reply)
-                ? "Nothing close so far. Your library is still being read, so more may appear."
-                : "Nothing you saved is close to this paragraph."}
+            {failure ??
+              (!reply
+                ? "Keep writing. What fits this paragraph appears here."
+                : isReading(reply)
+                  ? "Nothing close so far. Your library is still being read, so more may appear."
+                  : "Nothing you saved is close to this paragraph.")}
           </p>
           <div>
             <Button icon="quote" kind="quiet" onClick={onBrowse}>

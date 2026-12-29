@@ -88,7 +88,11 @@ export function Reflections({
   // The foot of a window holds the buttons that begin something here.
   const isInWindow = useWindow() !== null;
   const toWrite = () =>
-    rescueFocus(() => (isInWindow ? inFront() : section.current)?.querySelector<HTMLElement>("[data-write]"));
+    rescueFocus(() => {
+      const near = isInWindow ? inFront() : section.current;
+      // While a question is open, its own buttons take the place of the one that writes.
+      return near?.querySelector<HTMLElement>("[data-write]") ?? near?.querySelector("[data-close-question]");
+    });
   return (
     <div className="stack focus-target" ref={section} tabIndex={-1}>
       {!from && <h2 className="visually-hidden">All reflections</h2>}
@@ -116,6 +120,7 @@ export function Reflections({
             <Button
               icon="close"
               iconOnly="Close this question"
+              data-close-question
               onClick={() => {
                 setAsked(null);
                 if (isInWindow) toWrite();

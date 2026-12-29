@@ -289,6 +289,9 @@
     & .drag-handle {
       margin-inline-start: auto;
     }
+    & > p {
+      margin-inline: 0.6rem;
+    }
     /* What a tool found stands below all of them. */
     & > .tools-result:not(:empty) {
       flex: 1 0 100%;

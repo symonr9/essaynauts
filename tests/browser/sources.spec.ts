@@ -167,6 +167,10 @@ test("SIDE-08 and SIDE-09: turned off, it looks only when asked, also after a re
   expect(asked).toEqual([]);
   await page.getByRole("button", { name: "Quotes for this paragraph" }).click();
   await expect(page.getByRole("list", { name: "Quotes for this paragraph" })).toContainText("candlesticks");
+  // They take the place of every Quote, which comes back when they are closed.
+  await expect(every).toHaveCount(0);
+  await page.getByRole("button", { name: "Close these Quotes" }).click();
+  await expect(every).toBeVisible();
   await server.kill();
   await server.start();
   await server.open(page, `/essays/${essay.id}`);
@@ -186,6 +190,54 @@ test("SIDE-09 fails quietly and tries again at the next pause", async ({ page, s
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   await paper.press("ArrowLeft");
   await expect(beside(page)).toContainText("candlesticks");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
+test("SIDE-09 keeps the list, and the focus in it, when looking fails again and again", async ({
+  page,
+  server,
+}) => {
+  const { paper } = await writing(server, page);
+  await paper.click();
+  await paper.pressSequentially(MERCY);
+  const insert = beside(page).getByRole("button", { name: /^Insert Quote/ });
+  await expect(insert).toBeVisible();
+  let tries = 0;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/search/beside", async (route) => {
+    if (++tries === 3) await held;
+    await route.fulfill({ status: 500, body: "{}" });
+  });
+  for (const count of [1, 2, 3]) {
+    await paper.pressSequentially(" on");
+    await expect.poll(() => tries).toBe(count);
+  }
+  await insert.focus();
+  release();
+  await expect(beside(page)).toContainText("Sources could not be checked.");
+  await expect(insert).toBeFocused();
+});
+
+test("SIDE-09 drops a late reply about a paragraph the writer has left", async ({ page, server }) => {
+  const { paper } = await writing(server, page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/search/beside", async (route) => {
+    if (route.request().postDataJSON().text === MERCY) await held;
+    await route.continue().catch(() => {});
+  });
+  await paper.click();
+  const sent = page.waitForRequest("**/api/search/beside");
+  await paper.pressSequentially(MERCY);
+  await sent;
+  await paper.press("Enter");
+  await paper.pressSequentially(GARDEN);
+  await expect(beside(page)).toContainText("A garden needs patience.");
+  release();
+  await page.waitForTimeout(500);
+  await expect(beside(page)).toContainText("A garden needs patience.");
+  await expect(beside(page)).not.toContainText("candlesticks");
 });
 
 test("SIDE-09 without the search model says what it needs, never searches, and can be hidden", async ({

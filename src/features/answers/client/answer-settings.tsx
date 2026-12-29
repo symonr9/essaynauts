@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { SearchStatus } from "@/features/search/shared/search";
 import { api, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
@@ -21,17 +21,9 @@ const megabytes = (bytes: number) => Math.round(bytes / 1_000_000);
 
 /** Download the model that finds passages by meaning, and follow how far it has read. */
 export function MeaningSetup({ resource }: { resource: Resource<SearchStatus> }) {
-  const { data: status, error, reload, set } = resource;
+  const { data: status, error, set } = resource;
   const [failure, setFailure] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
-  const isMoving =
-    status !== undefined &&
-    (status.model.state === "downloading" || (status.model.state === "ready" && status.waiting > 0));
-  useEffect(() => {
-    if (!isMoving) return;
-    const timer = setInterval(() => void reload(), 1500);
-    return () => clearInterval(timer);
-  }, [isMoving, reload]);
   const run = async (method: "POST" | "DELETE") => {
     setFailure(null);
     try {
