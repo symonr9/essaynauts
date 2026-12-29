@@ -145,7 +145,7 @@ test("SIDE-02: word tools leave the draft alone until the writer chooses a word"
 
   await side.getByLabel("Word to look up").fill("qqzzqq");
   await side.getByRole("button", { name: "Look up", exact: true }).click();
-  await expect(side.getByText("Nothing for “qqzzqq”.", { exact: false })).toBeVisible();
+  await expect(side.getByText("No results for “qqzzqq”.", { exact: false })).toBeVisible();
   await page.route("**/api/words", (route) => route.abort());
   await side.getByLabel("Word to look up").fill("gate");
   await side.getByRole("button", { name: "Look up", exact: true }).click();

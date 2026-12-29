@@ -34,7 +34,7 @@ interface EditProps {
   isEdited: boolean;
   onChange: (change: (now: PastedSource[]) => PastedSource[]) => void;
   onBack: () => void;
-  /** They’re all from one place after all. */
+  /** They’re all from one source after all. */
   onOne: () => void;
   onSave: (sources: PastedSource[]) => Promise<void>;
 }
@@ -118,13 +118,13 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
       {problem && <Message tone="bad">{problem} You can type the names yourself.</Message>}
       <p>
         {sources.length === 1
-          ? "It looks like your notes are from one place. "
+          ? "It looks like your notes are all from one source. "
           : `It looks like your notes are from ${count(sources.length)}. `}
         Check the names and types before you sort. For a podcast, use the episode’s name as the title.
       </p>
       <div className="row">
         <Button onClick={() => leave(onBack)}>Back to the text</Button>
-        <Button onClick={() => leave(onOne)}>They’re all from one place</Button>
+        <Button onClick={() => leave(onOne)}>They’re all from one source</Button>
       </div>
       <ol className="stack-tight import-sources" role="list" aria-label="Your sources">
         {sources.map((source, index) => {

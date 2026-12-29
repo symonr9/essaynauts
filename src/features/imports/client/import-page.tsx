@@ -282,9 +282,10 @@ function Review({ batch, onChange }: ReviewProps) {
               </Message>
             )}
             <p>
-              The file lists {batch.total} {batch.total === 1 ? one : many}. {batch.selected} selected.
+              This file has {batch.total} {batch.total === 1 ? one : many}, and {batch.selected}{" "}
+              {batch.selected === 1 ? "is" : "are"} selected.
               {batch.missing > 0 &&
-                ` ${batch.missing} ${batch.missing === 1 ? one : many} from earlier imports ${batch.missing === 1 ? "is" : "are"} not in it and will stay as ${batch.missing === 1 ? "it is" : "they are"}.`}
+                ` ${batch.missing} ${batch.missing === 1 ? one : many} from earlier imports ${batch.missing === 1 ? "isn’t" : "aren’t"} in this file. ${batch.missing === 1 ? "It" : "They"} won’t change.`}
             </p>
             <Shelves batch={batch} onChoose={choose} />
             {batch.undecided > 0 && (
@@ -344,7 +345,7 @@ function Shelves({ batch, onChoose }: { batch: ImportSummary; onChoose: (body: o
   return (
     <fieldset className="row">
       <legend className="small">
-        <strong>{batch.source === "goodreads" ? "Shelves" : "Kinds"} to import</strong>
+        <strong>{batch.source === "goodreads" ? "Shelves" : "Types"} to import</strong>
       </legend>
       {batch.shelves.map(({ name, rows, selected }) => (
         <label key={name} className="row">

@@ -62,7 +62,7 @@ async function confirmServer(signal?: AbortSignal): Promise<void> {
   throw new ApiError(
     "no_session",
     401,
-    "This tab lost its connection, so your change wasn’t saved. Open Essaynauts again from the tray icon.",
+    "This tab lost its connection, so nothing was sent. Open Essaynauts again from the tray icon.",
   );
 }
 

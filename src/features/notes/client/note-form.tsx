@@ -203,7 +203,7 @@ export function NoteForm({
         )}
         {!note && (
           <CardChoice
-            legend="Kind of note"
+            legend="Type of note"
             name="kind"
             value={value.kind}
             options={KINDS.map((kind) => ({ ...kind, icon: iconOfKind(kind.value) }))}
@@ -280,7 +280,9 @@ export function NoteForm({
         {(value.kind === "quote" || value.kind === "link") && (
           <Field
             label="Your thoughts about it"
-            hint="These won’t show up when you use the quote in an essay."
+            hint={
+              value.kind === "quote" ? "These won’t show up when you use the quote in an essay." : undefined
+            }
           >
             {(control) => (
               <textarea
@@ -326,7 +328,7 @@ export function NoteForm({
               {stale && onReload && (
                 <div>
                   <Button onClick={() => void onReload().then(() => setError(null))}>
-                    Use the other version
+                    Load the latest, keep my changes
                   </Button>
                 </div>
               )}
@@ -361,7 +363,9 @@ export function NoteForm({
                 rescueFocus(() => form.current?.querySelector<HTMLElement>("textarea"));
               }}
             >
-              {note ? "Your saved note won’t change." : "This note isn’t saved yet."} You can’t undo this.
+              {note
+                ? "Your saved note won’t change. You can’t undo this."
+                : "This note hasn’t been saved, and you can’t undo this."}
             </DiscardButton>
             <span className="small quiet" role="status">
               {draft.dirty ? "Unsaved changes" : ""}

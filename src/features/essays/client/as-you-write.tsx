@@ -129,7 +129,7 @@ export function ForParagraph({
         {!readOnly && state === "ready" && (
           <Button
             icon="new"
-            iconOnly="Sources as you write"
+            iconOnly="Suggestions as you write"
             aria-pressed={isOn}
             onClick={() => void choose(!isOn)}
           />
@@ -137,7 +137,7 @@ export function ForParagraph({
         {!readOnly && needsModel && (
           <Button
             icon="new"
-            iconOnly="About sources as you write"
+            iconOnly="About suggestions as you write"
             aria-expanded={!isHidden}
             onClick={() => hide(!isHidden)}
           />
@@ -172,9 +172,7 @@ export function ForParagraph({
         {asking.found && (
           <>
             <div className="row line-end">
-              <p className="small quiet">
-                {asking.found.length ? "Quotes close to it" : "No related quotes."}
-              </p>
+              <p className="small quiet">{asking.found.length ? "Related quotes" : "No related quotes."}</p>
               <Button
                 icon="close"
                 iconOnly="Close these quotes"

@@ -143,14 +143,14 @@ function AllNotes() {
           </>
         }
       >
-        <Field label="Kind">
+        <Field label="Type">
           {(control) => (
             <select
               {...control}
               value={filters.kind}
               onChange={(event) => change({ kind: event.target.value as NoteKind | "" })}
             >
-              <option value="">Any kind</option>
+              <option value="">Any type</option>
               {KINDS.map((kind) => (
                 <option key={kind.value} value={kind.value}>
                   {kind.label}

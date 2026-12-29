@@ -104,7 +104,11 @@ export function cancelRestore(app: App) {
 export async function applyRestore(app: App, id: string) {
   const { root, recovery } = app.profile;
   if (!RESTORE_ID.test(id) || !fs.existsSync(path.join(restoreFolder(root), id, "library.sqlite"))) {
-    throw new AppError("not_found", 404, "This took too long, so you’ll need to choose the backup again.");
+    throw new AppError(
+      "not_found",
+      404,
+      "This backup isn’t ready to restore anymore. Your library hasn’t changed. Choose the backup again.",
+    );
   }
   let missing = 0;
   let kept = "";

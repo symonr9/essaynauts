@@ -13,7 +13,7 @@ A Note that is already in the library starts left out, with the reason. Notes in
 
 ## Review in parts
 
-A review is saved as soon as it is sorted, and each change a moment after it is made. **Finish later** goes back to Import notes, where **Review in progress** lists every review that is not done. A long import is one row in that list. Up to 50 short pastes can wait.
+A review is saved as soon as it is sorted, and each change a moment after it is made. **Finish later** goes back to Import notes, where **Continue your import** lists every review that is not done. A long import is one row in that list. Up to 50 short pastes can wait.
 
 - **Keep** and **Leave out** record a decision about one Note. **Show** then lists all Notes or only those not reviewed, kept or left out.
 - **Add the 12 put in** adds those and keeps the others in the review. **Add all** also takes the ones not reviewed. Without any decision, **Add** takes everything that is not left out.

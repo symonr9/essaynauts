@@ -96,7 +96,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "To use a quote in an essay, open the sidebar and find it under Sources. If you edit the quote later, Sources will let you know they no longer match.",
+          "To use a quote in an essay, open the sidebar and find it under Sources. If you edit the quote later, Sources will tell you it no longer matches your essay.",
         ],
       },
       {
@@ -185,7 +185,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Find your quotes and notes while you write. Search at the top, then use the button or drag a quote into your essay. Its source comes with it.",
-          "Turn on Sources as you write, the sparkles, to see related notes for each paragraph. It needs smart search, which you can turn on in Settings. Memories you’ve saved as anecdotes won’t be suggested, but you can still search for them.",
+          "Turn on Suggestions as you write, the sparkles, to see related notes for each paragraph. It needs smart search, which you can turn on in Settings. Memories you’ve saved as anecdotes won’t be suggested, but you can still search for them.",
         ],
       },
       {
@@ -266,7 +266,7 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Your library lives on this computer, so back it up. Under Your data, download a backup or choose a folder for daily ones. Essaynauts keeps the last seven.",
+          "Back up your library so you don’t lose it. Under Your data, download a backup or choose a folder for daily ones. Essaynauts keeps the last seven.",
           "Anyone who has a backup file can open it, so keep it somewhere safe.",
         ],
       },

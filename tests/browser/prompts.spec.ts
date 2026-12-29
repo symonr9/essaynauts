@@ -114,7 +114,7 @@ test("PRM-05: another book or none is one press away", async ({ server, page }) 
   await expect(prompt(page).locator(".quote-text")).toHaveText(kept!);
 
   await page.getByRole("button", { name: "Custom" }).click();
-  await page.getByRole("radio", { name: "Something new" }).check();
+  await page.getByRole("radio", { name: "Not about my library" }).check();
   await expect(prompt(page).getByRole("article")).toHaveCount(0);
   await page.getByRole("radio", { name: "A time period" }).check();
   // Until both days are set, the choice before it still counts.

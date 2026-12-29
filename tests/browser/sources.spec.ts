@@ -153,7 +153,7 @@ test("SIDE-08 and SIDE-09: turned off, it looks only when asked, also after a re
 }) => {
   const asked = looks(page);
   const { essay, paper } = await writing(server, page);
-  const show = beside(page).getByRole("button", { name: "Sources as you write" });
+  const show = beside(page).getByRole("button", { name: "Suggestions as you write" });
   await expect(show).toHaveAttribute("aria-pressed", "true");
   // One list at a time: every Quote shows once the paragraph has no list of its own.
   const every = page.getByRole("region", { name: "Find a source" }).getByText("1 quote", { exact: true });
@@ -255,7 +255,7 @@ test("SIDE-09 without the search model says what it needs, never searches, and c
   await paper.pressSequentially(MERCY);
   await page.waitForTimeout(2000);
   expect(asked).toEqual([]);
-  const about = beside(page).getByRole("button", { name: "About sources as you write" });
+  const about = beside(page).getByRole("button", { name: "About suggestions as you write" });
   await about.click();
   await expect(beside(page)).not.toContainText("download");
   await page.reload();

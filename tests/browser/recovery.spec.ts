@@ -74,13 +74,11 @@ test("LOCAL-01: a program that takes the port after a crash receives no writing"
   await form.getByLabel("Your thought (required)").fill("Private form words.");
   await expect.poll(() => key).not.toBe("");
   await form.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(form.getByText("so your change wasn’t saved", { exact: false })).toBeVisible();
+  await expect(form.getByText("so nothing was sent", { exact: false })).toBeVisible();
   await page.bringToFront();
   await page.keyboard.type(" A private thought.");
   // The editor says so, and so does the Properties panel when it was still loading.
-  await expect(
-    page.getByText("This tab lost its connection, so your change wasn’t saved.").first(),
-  ).toBeVisible();
+  await expect(page.getByText("This tab lost its connection, so nothing was sent.").first()).toBeVisible();
   await form.close({ runBeforeUnload: false });
   expect(heard.some((line) => line.startsWith("GET /api/proof?nonce="))).toBe(true);
   expect(heard.join()).not.toMatch(/private|First line|Harbor/i);
@@ -325,7 +323,7 @@ test("LOCAL-02: a failed upgrade names the checked copy and how to keep writing"
   await server.start();
   await server.open(page);
   await expect(page.getByRole("heading", { name: "Your library couldn’t be opened" })).toBeVisible();
-  await expect(page.getByText("The checked copy is", { exact: false })).toBeVisible();
+  await expect(page.getByText("There’s a checked copy", { exact: false })).toBeVisible();
   await expect(page.getByText("install the version you used before", { exact: false })).toBeVisible();
   // The version that made this library can still open it.
   await server.kill();

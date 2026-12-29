@@ -252,7 +252,7 @@ test("MED-14: a Letterboxd file is previewed as movies and brought in", async ({
     ),
   });
   await page.getByRole("button", { name: "Preview import" }).click();
-  await expect(page.getByText("The file lists 2 movies.", { exact: false })).toBeVisible();
+  await expect(page.getByText("This file has 2 movies", { exact: false })).toBeVisible();
   // Letterboxd has no shelves to choose between.
   await expect(page.getByRole("group", { name: /to import$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Import 2 movies", exact: true }).click();

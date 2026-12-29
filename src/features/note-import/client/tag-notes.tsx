@@ -76,7 +76,7 @@ function TagForm({ notes, onSave }: { notes: ImportNote[]; onSave: (change: TagC
       />
       {present.length > 0 && (
         <fieldset className="field">
-          <legend>Take off</legend>
+          <legend>Remove</legend>
           <div className="row import-used-tags">
             {present.map(([key, { name, count }]) => (
               <label key={key} className="row small">

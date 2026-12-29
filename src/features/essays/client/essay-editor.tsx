@@ -168,7 +168,7 @@ function Unreadable(props: {
       <Message tone="warn">
         {damaged
           ? "This essay’s file is damaged, so it can’t be opened. We haven’t changed it."
-          : "This essay was saved by a newer version of Essaynauts. Update the app to edit it."}
+          : "This essay was saved by a newer version of Essaynauts. We haven’t changed it. Update the app to edit it."}
       </Message>
       {error && <Message tone="bad">{error}</Message>}
       {damaged && content.fallback && (
@@ -184,7 +184,7 @@ function Unreadable(props: {
           </Button>
         )}
         <Button icon="download" onClick={() => downloadRaw(essay.title, content.raw)}>
-          Download the damaged copy
+          {damaged ? "Download the damaged copy" : "Download a copy"}
         </Button>
       </div>
     </section>
@@ -852,7 +852,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     try {
       const { src } = await attachImage(essay.id, file);
       if (mayWrite.current) return src;
-      setNotice("The image wasn’t added, because this essay is open for editing somewhere else.");
+      setNotice("The image wasn’t added, because this essay can’t be edited here right now.");
       return null;
     } catch (error) {
       setNotice(messageOf(error));
@@ -1102,7 +1102,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           <Message key={index} tone="warn">
             <p>
               This essay was changed somewhere else, so you’re seeing the latest version. Your unsaved text is
-              still here until you decide what to do with it.
+              only in this tab. Copy it or discard it before you close the tab.
             </p>
             <div className="row">
               <Button onClick={() => void copyEssay(text.title, text.document).then(setNotice)}>

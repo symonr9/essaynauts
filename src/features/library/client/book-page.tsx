@@ -90,7 +90,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       onChange(await api<Book>("POST", `/books/${book.id}/${hidden ? "hide" : "unhide"}`));
       setNotice(
         hidden
-          ? `This ${words.noun} is hidden. You’ll still have its notes, essays and discoveries.`
+          ? `This ${words.noun} is hidden. You’ll still have its notes, essays and discoveries. Importing it again won’t bring it back.`
           : `This ${words.noun} is back in your library.`,
       );
     } catch (reason) {
@@ -343,7 +343,7 @@ function FormActions<T>({ draft, form }: FormActionsProps<T>) {
           <p>{error.text} Your changes are still here.</p>
           {error.stale && (
             <div>
-              <Button onClick={() => void reload().then(toSave)}>Use the other version</Button>
+              <Button onClick={() => void reload().then(toSave)}>Load the latest, keep my changes</Button>
             </div>
           )}
         </Message>
@@ -742,7 +742,7 @@ function EditionForm({ bookId, medium, edition, onSaved, onReload }: EditionForm
           {error.stale && (
             <div>
               <Button onClick={() => void onReload().then(() => setError(null))}>
-                Use the other version
+                Load the latest, keep my changes
               </Button>
             </div>
           )}

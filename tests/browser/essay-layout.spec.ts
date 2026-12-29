@@ -349,7 +349,7 @@ test("ED-11: an essay can be archived and deleted from its own menu, and each as
   await page.keyboard.type("Last words.");
   await essayOption(page, "Archive");
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toHaveText('Archive "Harbor"?');
+  await expect(dialog.getByRole("heading")).toHaveText("Archive “Harbor”?");
   await dialog.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("This essay was archived.")).toBeVisible();
   await essayOption(page, "Unarchive");

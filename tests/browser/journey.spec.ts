@@ -229,7 +229,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await server.open(page);
     for (let turn = 0; turn < 3; turn++)
       await page.getByRole("button", { name: "Next", exact: true }).click();
-    await page.getByRole("button", { name: "Try an example" }).click();
+    await page.getByRole("button", { name: "Try the guided example" }).click();
     await page.getByLabel(/told him the wind/).check();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await page.getByLabel("Your thought").fill("A kind lie.");

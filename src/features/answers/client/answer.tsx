@@ -105,7 +105,7 @@ function Steps({ steps, by }: { steps: AskStep[]; by: string }) {
   const done = has("checking") ? 2 : has("found") ? 1 : 0;
   // Between two steps nothing is running, and the page does not say that it is.
   const running = has("checking") ? 2 : has("reading") ? 1 : has("found") ? null : 0;
-  const count = `${found} ${found === 1 ? "note" : "notes"}`;
+  const count = `${found} ${found === 1 ? "source" : "sources"}`;
   const lines = [
     { waiting: "Searching your notes", now: "Searching your notes", done: `Found ${count}` },
     { waiting: "Read them", now: `${by} is reading them`, done: `${by} read them` },
@@ -151,7 +151,7 @@ function Written({ answer, shown, linked }: WrittenProps) {
     <section className="panel stack" aria-label="Summary">
       {by && (
         <p className="small quiet">
-          Written by {by} from {passages.length} {passages.length === 1 ? "note" : "notes"}
+          Written by {by} from {passages.length} {passages.length === 1 ? "source" : "sources"}
           {usage && `. ${(usage.input + usage.output).toLocaleString()} tokens`}
         </p>
       )}
@@ -179,7 +179,7 @@ function Written({ answer, shown, linked }: WrittenProps) {
       {others.length > 0 && (
         <details>
           <summary>
-            {others.length} other {others.length === 1 ? "note" : "notes"} it read
+            {others.length} other {others.length === 1 ? "source" : "sources"} it read
           </summary>
           <Sources passages={others} numbers={numbers} linked={linked} />
         </details>

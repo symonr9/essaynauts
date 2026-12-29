@@ -28,7 +28,7 @@ export function WritingSettings({ saving, search }: WritingSettingsProps) {
       <SettingSwitch
         saving={saving}
         name="autoSources"
-        label="Suggest sources as I write"
+        label="Suggestions as you write"
         disabled={state !== "ready"}
         hint={
           !state && search.error ? (

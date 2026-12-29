@@ -67,11 +67,11 @@ export const asClaim = (words: string): string => {
   const claim = words.trim();
   return claim.length <= MAX_CLAIM ? claim : `${claim.slice(0, MAX_CLAIM - 1).replace(/\s+\S*$/, "")}…`;
 };
-const claim = z.string().trim().min(1, "Write the claim.").max(MAX_CLAIM);
+const claim = z.string().trim().min(1, "Write the idea first.").max(MAX_CLAIM);
 const text = z
   .string()
   .max(50_000)
-  .refine((value) => value.trim() !== "", "Write what you think.");
+  .refine((value) => value.trim() !== "", "Add what you think.");
 
 export const reflectionInput = z.strictObject({
   /** Chosen by the form, so a repeated request after a lost reply saves one reflection. */

@@ -208,9 +208,9 @@ test("LIB-05 and TRASH-01: a note starts an essay, loses one link and survives T
 
   await page.getByRole("link", { name: "Start an essay from this" }).click();
   await page.getByRole("tab", { name: "Properties" }).click();
-  await expect(page.getByText("Began from")).toBeVisible();
+  await expect(page.getByText("Started from")).toBeVisible();
   await page.goto(note);
-  await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
+  await expect(page.getByRole("region", { name: "Essays" })).toContainText("Started from this");
   await page.getByRole("button", { name: "Move to Trash" }).click();
   // It goes at once. The page stays, with the way back where the button was.
   await expect(page.getByText("This note is in Trash.", { exact: false })).toBeVisible();
@@ -221,7 +221,7 @@ test("LIB-05 and TRASH-01: a note starts an essay, loses one link and survives T
   await expect(page.getByText("Note restored.")).toBeVisible();
   await page.goto(note);
   await expect(books.getByRole("link")).toHaveText(["Two"]);
-  await expect(page.getByRole("region", { name: "Essays" })).toContainText("Began here");
+  await expect(page.getByRole("region", { name: "Essays" })).toContainText("Started from this");
 
   await page.getByRole("button", { name: "Move to Trash" }).click();
   await expect(page.getByText("This note is in Trash.", { exact: false })).toBeVisible();
@@ -269,7 +269,7 @@ test("A change made in another tab is never replaced silently", async ({ server,
   await saved(other);
   await page.getByLabel("Your reflection").fill("First tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Use the other version" }).click();
+  await page.getByRole("button", { name: "Load the latest, keep my changes" }).click();
   await expect(page.getByText("was also changed in another tab", { exact: false })).toBeVisible();
   await expect(page.getByRole("slider", { name: "Rating" })).toHaveValue("5");
   await expect(page.getByLabel("Your reflection")).toHaveValue("First tab");

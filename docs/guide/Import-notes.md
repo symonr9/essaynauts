@@ -8,7 +8,7 @@ Paste notes from another app and turn them into Quotes and Thoughts. You check e
 4. Look over the result. Edit, divide or leave out any of them.
 5. Add your notes.
 
-You can stop at any time. What you haven't reviewed waits under **Review in progress**.
+You can stop at any time. What you haven't reviewed waits under **Continue your import**.
 
 ## Copy from your app
 

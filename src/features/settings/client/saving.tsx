@@ -3,6 +3,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { messageOf } from "@/ui/api";
 import { SwitchRow } from "@/ui/setting-row";
+import { usePending } from "@/ui/use-pending";
 import type { SettingsChange } from "../shared/settings";
 import { useSettings } from "./settings-context";
 
@@ -63,20 +64,12 @@ interface SettingSwitchProps {
 /** An on or off setting. One that cannot work yet shows as off and keeps its choice. It shows its new state at once and goes back if the save fails. */
 export function SettingSwitch({ saving, name, ...row }: SettingSwitchProps) {
   const { settings } = useSettings();
-  const [pending, setPending] = useState<boolean | null>(null);
-  const latest = useRef(0);
+  const [value, hold] = usePending(settings[name]);
   return (
     <SwitchRow
       {...row}
-      checked={!row.disabled && (pending ?? settings[name])}
-      onChange={(value) => {
-        const mine = ++latest.current;
-        setPending(value);
-        saving
-          .save({ [name]: value })
-          .catch(() => {})
-          .finally(() => mine === latest.current && setPending(null));
-      }}
+      checked={!row.disabled && value}
+      onChange={(next) => hold(next, saving.save({ [name]: next }))}
     />
   );
 }

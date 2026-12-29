@@ -46,7 +46,7 @@ const decisionOf = (note: ImportNote): Decision => (!isComing(note) ? "out" : no
 const SHOWN: { value: Decision | "all"; label: string; empty: string }[] = [
   { value: "all", label: "All", empty: "" },
   { value: "todo", label: "Not reviewed", empty: "You’ve reviewed every note." },
-  { value: "in", label: "Keep", empty: "Nothing yet. Choose Keep on the notes you want." },
+  { value: "in", label: "Kept", empty: "Nothing yet. Choose Keep on the notes you want." },
   { value: "out", label: "Left out", empty: "You haven’t left anything out." },
 ];
 const putIn: Edit = () => ({ out: "", isIn: true });
@@ -169,7 +169,7 @@ export function ReviewNotes(props: ReviewProps) {
   };
   const isUsed = (index: number) => coming.some(({ work }) => work === index);
   const many: MenuItem[] = [
-    { label: "Keep", icon: "check", onSelect: () => editMany(ids, putIn, "put in") },
+    { label: "Keep", icon: "check", onSelect: () => editMany(ids, putIn, "kept") },
     { label: "Leave out", onSelect: () => editMany(ids, leaveOut, "left out") },
     ...(affected.some((note) => !isComing(note)) ? [{ label: "Put back", onSelect: putAllBack }] : []),
     { label: "Add or remove tags", divided: true, onSelect: () => setTagging(ids) },
@@ -188,17 +188,17 @@ export function ReviewNotes(props: ReviewProps) {
       onSelect: () => editMany(ids, () => ({ work: index }), `set to ${title}`),
     })),
     { label: "Choose from your library", divided: !works.length, onSelect: () => setPicking(ids) },
-    { label: "No source", onSelect: () => editMany(ids, () => ({ work: null }), "set to no work") },
+    { label: "No source", onSelect: () => editMany(ids, () => ({ work: null }), "set to no source") },
     ...(affected.some(({ repaired }) => repaired !== null)
       ? [
           {
             label: "Use the suggested fixes",
             divided: true,
-            onSelect: () => editMany(ids, () => ({ isRepaired: true }), "changed to the repaired text"),
+            onSelect: () => editMany(ids, () => ({ isRepaired: true }), "updated with the suggested fixes"),
           },
           {
             label: "Keep the original text",
-            onSelect: () => editMany(ids, () => ({ isRepaired: false }), "kept as pasted"),
+            onSelect: () => editMany(ids, () => ({ isRepaired: false }), "set back to the original text"),
           },
         ]
       : []),
@@ -207,7 +207,7 @@ export function ReviewNotes(props: ReviewProps) {
           {
             label: "Remove suggested tags",
             divided: true,
-            onSelect: () => editMany(ids, () => ({ suggested: [] }), "cleared of suggested tags"),
+            onSelect: () => editMany(ids, () => ({ suggested: [] }), "left without suggested tags"),
           },
         ]
       : []),
@@ -749,7 +749,7 @@ function EditNote({ note, works, onSave }: EditProps) {
         });
       }}
     >
-      <Field label="Kind">
+      <Field label="Type">
         {(control) => (
           <select
             {...control}

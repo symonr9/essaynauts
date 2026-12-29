@@ -43,10 +43,10 @@ test("TRASH-03: each move asks first, names the essay and cancel changes nothing
   await expect(page.locator("main .essay-card h2")).toHaveText(["First", "Second", "Third"]);
 
   const steps = [
-    { tab: "Essays", item: "Archive", title: 'Archive "Second"?', from: "active", to: "archive" },
-    { tab: "Archive", item: "Unarchive", title: 'Unarchive "Second"?', from: "archive", to: "active" },
-    { tab: "Essays", item: "Delete", title: 'Delete "Second"?', from: "active", to: "trash" },
-    { tab: "Trash", item: "Restore", title: 'Restore "Second"?', from: "trash", to: "active" },
+    { tab: "Essays", item: "Archive", title: "Archive “Second”?", from: "active", to: "archive" },
+    { tab: "Archive", item: "Unarchive", title: "Unarchive “Second”?", from: "archive", to: "active" },
+    { tab: "Essays", item: "Delete", title: "Delete “Second”?", from: "active", to: "trash" },
+    { tab: "Trash", item: "Restore", title: "Restore “Second”?", from: "trash", to: "active" },
   ] as const;
   for (const step of steps) {
     await page.getByRole("tab", { name: step.tab }).click();
@@ -95,7 +95,7 @@ test("TRASH-03 and UI-03: the essay menu works by keyboard and an untitled essay
   await page.keyboard.press("Enter");
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: 'Delete "Untitled essay"?' });
+  const dialog = page.getByRole("dialog", { name: "Delete “Untitled essay”?" });
   await expect(dialog).toContainText("Fauna");
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();

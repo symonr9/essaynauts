@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePending } from "@/ui/use-pending";
 import type { Answers } from "@/features/answers/client/use-answers";
 import type { AnswerSettings } from "@/features/answers/shared/answers";
 import { PlaceLink } from "@/features/settings/client/place";
@@ -107,6 +108,36 @@ export const isImportChanged = (settings: AnswerSettings) =>
     : (Object.keys(DEFAULT_IMPORT) as (keyof ImportRules)[])
   ).some((name) => settings.sorting[name] !== DEFAULT_IMPORT[name]);
 
+interface RuleProps {
+  rule: Setting;
+  saved: ImportRules[keyof ImportRules];
+  save: (change: Partial<ImportRules>) => Promise<void>;
+}
+
+function Rule({ rule: { name, label, hint, options }, saved, save }: RuleProps) {
+  const [value, hold] = usePending(saved);
+  return (
+    <SettingRow label={label} hint={hint}>
+      {(control) => (
+        <select
+          {...control}
+          value={String(value)}
+          onChange={(event) => {
+            const [next] = options.find(([one]) => String(one) === event.target.value)!;
+            hold(next, save({ [name]: next }));
+          }}
+        >
+          {options.map(([one, words]) => (
+            <option key={String(one)} value={String(one)}>
+              {words}
+            </option>
+          ))}
+        </select>
+      )}
+    </SettingRow>
+  );
+}
+
 /** How pasted notes are sorted. Each choice holds for the next import. */
 export function ImportSetup({ resource }: { resource: Answers }) {
   const { data, error } = resource;
@@ -118,30 +149,12 @@ export function ImportSetup({ resource }: { resource: Answers }) {
   const save = (change: Partial<ImportRules>) => {
     setProblem(null);
     setNotice(null);
-    resource
-      .save(() => api<AnswerSettings>("PATCH", "/answers", { sorting: change }))
-      .then(() => setNotice("Saved."))
-      .catch((reason) => setProblem(messageOf(reason)));
+    const work = resource.save(() => api<AnswerSettings>("PATCH", "/answers", { sorting: change }));
+    work.then(() => setNotice("Saved.")).catch((reason) => setProblem(messageOf(reason)));
+    return work;
   };
-  const choice = ({ name, label, hint, options }: Setting) => (
-    <SettingRow key={name} label={label} hint={hint}>
-      {(control) => (
-        <select
-          {...control}
-          value={String(sorting[name])}
-          onChange={(event) => {
-            const [value] = options.find(([one]) => String(one) === event.target.value)!;
-            save({ [name]: value });
-          }}
-        >
-          {options.map(([value, words]) => (
-            <option key={String(value)} value={String(value)}>
-              {words}
-            </option>
-          ))}
-        </select>
-      )}
-    </SettingRow>
+  const choice = (rule: Setting) => (
+    <Rule key={rule.name} rule={rule} saved={sorting[rule.name]} save={save} />
   );
   return (
     <div className="stack">

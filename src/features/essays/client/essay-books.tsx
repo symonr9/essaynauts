@@ -112,7 +112,7 @@ export function EssayBooks(props: EssayBooksProps) {
         </div>
         {startedFrom.map((note) => (
           <p key={note.id} className="small">
-            Began from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a note"}</Link>
+            Started from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a note"}</Link>
           </p>
         ))}
         {error && <Message tone="bad">{error}</Message>}
@@ -147,7 +147,7 @@ export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayP
     ? `Fauna: ${shownName(creature.found)}`
     : creature
       ? unlocked
-        ? "Fauna: coming out"
+        ? "Fauna: on its way"
         : "Fauna: not found yet"
       : null;
   // Say where it leads as well as what it shows.

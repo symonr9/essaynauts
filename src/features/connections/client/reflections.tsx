@@ -300,8 +300,8 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
         />
         <Button
           icon="trash"
-          iconOnly={`Remove reflection, ${shownDay(item.createdAt)}`}
-          data-tip="Remove"
+          iconOnly={`Delete reflection, ${shownDay(item.createdAt)}`}
+          data-tip="Delete"
           onClick={() => setRemoving(true)}
         />
       </div>
@@ -344,7 +344,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
       )}
       {showOrigin && item.from && (
         <p className="small">
-          Began from <Link href={`${ADDRESS[item.from.kind]}/${item.from.id}`}>{item.from.title}</Link>
+          Started from <Link href={`${ADDRESS[item.from.kind]}/${item.from.id}`}>{item.from.title}</Link>
         </p>
       )}
       {item.artifacts.length > 0 && (
@@ -357,7 +357,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
       <Confirm
         title="Delete this reflection?"
         open={removing}
-        action="Remove"
+        action="Delete"
         onClose={() => setRemoving(false)}
         onConfirm={() => void remove()}
       >
@@ -385,7 +385,7 @@ function Words({ claim, text, onChange, describedBy, children }: WordsProps) {
   useEffect(() => start.current?.querySelector("textarea")?.focus(), []);
   return (
     <div className="stack" ref={start}>
-      <Field label="The idea (required)" hint="For example “Breaking a promise always shows disloyalty.”">
+      <Field label="The idea (required)" hint="For example “Breaking a promise is always disloyal.”">
         {(control) => (
           <textarea
             {...control}
@@ -467,7 +467,9 @@ function Correct({ item, onClose, onSaved, onReload }: CorrectProps) {
         <Message tone="bad">
           <p>{error} Your changes are still here.</p>
           {stale && (
-            <Button onClick={() => void onReload().then(() => setError(null))}>Use the other version</Button>
+            <Button onClick={() => void onReload().then(() => setError(null))}>
+              Load the latest, keep my changes
+            </Button>
           )}
         </Message>
       )}

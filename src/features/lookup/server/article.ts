@@ -38,7 +38,7 @@ const noReply = () =>
     `Couldn’t reach that site. Check the link and your connection. ${BY_HAND}`,
   );
 const refused = () =>
-  new AppError("article_refused", 502, `That site doesn’t let apps read its pages. ${BY_HAND}`);
+  new AppError("article_refused", 502, `Couldn’t get the details from that site. ${BY_HAND}`);
 const missing = () =>
   new AppError("article_missing", 404, `Couldn’t find that page. Check the link. ${BY_HAND}`);
 const notPage = () => new AppError("article_unreadable", 415, `That link isn’t a web page. ${BY_HAND}`);

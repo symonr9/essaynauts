@@ -152,7 +152,7 @@ export class App {
       throw new AppError(
         "unsaved",
         409,
-        "You have unsaved text in another tab. Save it or close that tab, then restore again.",
+        "You have unsaved text in an essay or form, in this tab or another one. Save or discard it, then restore again.",
       );
     }
     try {

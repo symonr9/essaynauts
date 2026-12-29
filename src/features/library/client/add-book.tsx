@@ -219,7 +219,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       coverId: found.coverId,
       coverLeftOut: false,
     });
-    setSaid(`Filled in ${found.title}. Check them, then choose Add ${words.noun}.`);
+    setSaid(`Filled in the details for ${found.title}. Check them, then choose Add ${words.noun}.`);
     // After the confirmation closes, the browser returns focus to the result. Title takes it after that.
     requestAnimationFrame(() => {
       titleField.current?.focus({ preventScroll: true });
@@ -268,7 +268,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       page: found.url,
       picture: isOwn ? null : found.picture,
     }));
-    setSaid(`Filled in ${found.title}. Check them, then choose Add ${words.noun}.`);
+    setSaid(`Filled in the details for ${found.title}. Check them, then choose Add ${words.noun}.`);
     // Whoever went on typing in the form stays where they are.
     if (!form.current?.contains(document.activeElement))
       requestAnimationFrame(() => titleField.current?.focus());

@@ -11,7 +11,7 @@ const nav = (page: Page) => page.getByRole("navigation", { name: "Settings" });
 const open = (page: Page, name: string) => nav(page).getByRole("link", { name }).click();
 const smart = (page: Page) => page.getByRole("region", { name: "Smart search" });
 const summaries = (page: Page) => page.getByRole("region", { name: "AI summaries" });
-const suggestions = (page: Page) => page.getByRole("switch", { name: "Suggest sources as I write" });
+const suggestions = (page: Page) => page.getByRole("switch", { name: "Suggestions as you write" });
 
 async function send(server: TestServer, page: Page, path: string, data: object) {
   const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
@@ -290,4 +290,15 @@ test("UI-09 moving to another category by keyboard starts at the setting", async
   // Removing the pressed control returns focus to its heading.
   await page.getByLabel("AI provider").selectOption("ollama");
   await expect(summaries(page).getByRole("status").last()).toContainText("Saved");
+});
+
+test("UI-09 a contact email refused after moving on is still reported", async ({ page, server }) => {
+  await openReady(server, page, "/settings");
+  await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
+  await page.getByLabel(/^Contact email/).fill("name@");
+  await open(page, "Writing");
+  await expect(page.getByRole("heading", { name: "Writing", level: 2 })).toBeVisible();
+  await expect(page.getByText("Your contact email wasn’t saved.")).toBeVisible();
+  await open(page, "General");
+  await expect(page.getByLabel(/^Contact email/)).toHaveValue("name@");
 });

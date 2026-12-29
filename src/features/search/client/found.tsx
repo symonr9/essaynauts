@@ -59,7 +59,7 @@ export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
           <Icon name={iconOf(found)} />
           {typeOf(found)}
         </span>
-        {isRead && <span className="badge">Being read</span>}
+        {isRead && <span className="badge">AI is reading this</span>}
       </p>
       <div className="found-words">
         <p
@@ -76,7 +76,11 @@ export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
         {(from || more > 0) && (
           <p className="found-from small quiet">
             {from && <span dir="auto">{from}</span>}
-            {more > 0 && <span>{more} more in this one</span>}
+            {more > 0 && (
+              <span>
+                {more} more {more === 1 ? "match" : "matches"} here
+              </span>
+            )}
           </p>
         )}
       </div>

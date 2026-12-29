@@ -225,7 +225,10 @@ function Detail({ subject, resource }: { subject: Subject; resource: Resource<Su
         onClose={() => setDeleting(false)}
         onConfirm={() => void remove()}
       >
-        <p>This permanently deletes the subject. Your notes, essays and reflections won’t be deleted.</p>
+        <p>
+          This permanently deletes the subject and its links. Your notes, essays and reflections won’t be
+          deleted. You’ll find the reflections under All reflections.
+        </p>
         {hasDraft(newKey({ kind: "subject", id: subject.id })) && (
           <p>Your unsaved reflection will be lost.</p>
         )}

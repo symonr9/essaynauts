@@ -122,7 +122,7 @@ export function coverResponse(app: App, bookId: string): Response {
     .innerJoin(image, and(eq(image.fileName, book.coverFile), eq(image.ownerId, app.ownerId)))
     .where(and(own(app, bookId), isNotNull(book.coverFile)))
     .get();
-  const missing = new AppError("not_found", 404, "There’s no cover to crop.");
+  const missing = new AppError("not_found", 404, "Couldn’t find this cover.");
   if (!row) throw missing;
   let bytes: Buffer;
   try {

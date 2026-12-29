@@ -114,8 +114,8 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
           counted(found.flora, "Flora you haven’t seen yet", "Flora you haven’t seen yet"),
         ]);
         const unused = and([
-          found.startedOn && `its start (${shownDate(found.startedOn)})`,
-          found.finishedOn && `its finish (${shownDate(found.finishedOn)})`,
+          found.startedOn && `its start date (${shownDate(found.startedOn)})`,
+          found.finishedOn && `its finish date (${shownDate(found.finishedOn)})`,
           found.description ? "its description" : null,
         ]);
         return (
@@ -132,7 +132,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
               <p>
                 This entry keeps its own world.{" "}
                 {found.residents > 0
-                  ? `The other world will be removed, and its ${found.residents === 1 ? "resident moves" : `${found.residents} residents will move`} here.`
+                  ? `The other world will be removed, and its ${found.residents === 1 ? "resident will move" : `${found.residents} residents will move`} here.`
                   : "The other world will be removed."}
               </p>
             )}
@@ -153,7 +153,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
                         void preview.reload();
                       }}
                     >
-                      Use the other version
+                      Check again
                     </Button>
                   </div>
                 )}

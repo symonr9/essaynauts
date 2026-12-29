@@ -357,7 +357,7 @@ function Custom({ choice, busy, onPick, onChange, onApply }: CustomProps) {
           { value: "any", label: "Anything", hint: "Something you’ve started or saved a quote from." },
           { value: "books", label: "Works I choose" },
           { value: "period", label: "A time period" },
-          { value: "none", label: "Something new" },
+          { value: "none", label: "Not about my library" },
         ]}
       />
       {scope === "books" && (

@@ -23,7 +23,7 @@ export const MOVES: Record<MoveName, Move> = {
   archive: {
     action: "Archive",
     icon: "archive",
-    title: (name) => `Archive "${name}"?`,
+    title: (name) => `Archive “${name}”?`,
     text: "You can unarchive it anytime.",
     tone: "primary",
     done: "was archived.",
@@ -31,7 +31,7 @@ export const MOVES: Record<MoveName, Move> = {
   unarchive: {
     action: "Unarchive",
     icon: "unarchive",
-    title: (name) => `Unarchive "${name}"?`,
+    title: (name) => `Unarchive “${name}”?`,
     text: "It will go back to your essays.",
     tone: "primary",
     done: "was unarchived.",
@@ -40,7 +40,7 @@ export const MOVES: Record<MoveName, Move> = {
     action: "Delete",
     confirm: "Move to Trash",
     icon: "trash",
-    title: (name) => `Delete "${name}"?`,
+    title: (name) => `Delete “${name}”?`,
     text: "You can restore it from Trash, along with its links, reflections and Fauna.",
     tone: "danger",
     done: "was moved to Trash.",
@@ -48,7 +48,7 @@ export const MOVES: Record<MoveName, Move> = {
   restore: {
     action: "Restore",
     icon: "restore",
-    title: (name) => `Restore "${name}"?`,
+    title: (name) => `Restore “${name}”?`,
     text: "Its links, reflections and Fauna will come back too.",
     tone: "primary",
     done: "was restored.",

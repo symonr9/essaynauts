@@ -23,11 +23,11 @@ Your essay saves as you type. At the end of the toolbar, switch between **Visual
 
 The essay gets the exact words and a reference. If you change those words later, Sources tells you they no longer match. **Quotes for this paragraph**, the quotation mark at the top, looks for saved Quotes that fit what you are writing or have selected.
 
-## See sources as you write
+## Suggestions as you write
 
 With [smart search](Search-and-summaries.md#smart-search) on, Sources shows up to six things you saved that are close to your paragraph. They appear when you pause. Insert a Quote from there, or open a Note, an earlier essay or a book.
 
-To turn this off, press the sparkles, **Sources as you write**. Every saved Quote is listed there instead. Anecdotes never appear by themselves. You can still find them with a search.
+To turn this off, press the sparkles, **Suggestions as you write**. Every saved Quote is listed there instead. Anecdotes never appear by themselves. You can still find them with a search.
 
 ## Test a claim
 

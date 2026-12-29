@@ -203,7 +203,7 @@ test("ASK-01 answers with numbered passages after the reader sets up Claude", as
   let proceed = () => {};
   providers.hold = new Promise<void>((resolve) => (proceed = resolve));
   await page.getByRole("button", { name: "Summarize" }).click();
-  await expect(results).toContainText("Being read");
+  await expect(results).toContainText("AI is reading this");
   proceed();
   await expect(answer.locator("#source-1")).toContainText("mercy instead of punishment");
   await expect(results).toContainText("here are your candlesticks");
@@ -429,17 +429,17 @@ test("ASK-01 can stop Ollama and still search", async ({ page, server, providers
   await page.getByRole("button", { name: "Summarize" }).click();
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
   // Each step shows while the model is still working, and the passage it reads is marked.
-  const steps = page.getByRole("list").filter({ hasText: "Found 1 note" });
+  const steps = page.getByRole("list").filter({ hasText: "Found 1 source" });
   await expect(steps.getByRole("listitem").nth(1)).toHaveText("Ollama is reading them");
   await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
   await expect(steps.getByRole("listitem").nth(2)).toHaveText("Check the quotes");
-  await expect(page.getByRole("region", { name: "Results" })).toContainText("Being read");
+  await expect(page.getByRole("region", { name: "Results" })).toContainText("AI is reading this");
   await expect.poll(() => providers.asked.some(({ path }) => path === "/api/chat")).toBe(true);
   expect(providers.dropped).toBe(0);
   await page.getByRole("button", { name: "Stop" }).click();
   // Stopping reaches the model, so it does not go on working for nobody.
   await expect.poll(() => providers.dropped).toBe(1);
-  await expect(page.getByText("Being read")).toHaveCount(0);
+  await expect(page.getByText("AI is reading this")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
 });

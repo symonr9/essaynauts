@@ -510,7 +510,7 @@ test("SRC-01 notes from one work can stay whole", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
   await sort(page);
-  await page.getByRole("button", { name: "They’re all from one place" }).click();
+  await page.getByRole("button", { name: "They’re all from one source" }).click();
   await sort(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
   await expect(cards(page)).toHaveCount(3);
@@ -647,7 +647,7 @@ test("SRC-06 a run waits when the account reached a limit, goes on, and then ask
         sources: saved,
         reviews: [],
         left: saved.map(({ id }) => id),
-        limit: "Your AI provider asked us to slow down.",
+        limit: "You’ve reached a limit with your AI provider.",
       },
     });
   });
@@ -655,7 +655,7 @@ test("SRC-06 a run waits when the account reached a limit, goes on, and then ask
   await expect(page.getByText("Sorting will continue in about a minute.")).toBeVisible();
   expect(rounds).toBe(1);
   await page.clock.fastForward(61_000);
-  await expect(problem(page)).toContainText("Your AI provider asked us to slow down.");
+  await expect(problem(page)).toContainText("You’ve reached a limit with your AI provider.");
   expect(rounds).toBe(2);
   await expect(page.getByRole("button", { name: "Sort 3", exact: true })).toBeVisible();
 });
@@ -794,7 +794,7 @@ test("NF-13 filters show one kind of note, and tags go on many at once", async (
   await expect(tags(1)).toHaveText(["sea"]);
   await page.getByRole("button", { name: "Change 3 selected" }).click();
   await page.getByRole("menuitem", { name: "Keep", exact: true }).click();
-  await expect(show("Keep (4)")).toBeVisible();
+  await expect(show("Kept (4)")).toBeVisible();
   await page.getByRole("button", { name: "Add 4 notes" }).click();
   await expect(heading(page)).toHaveText("4 notes added");
 });
@@ -808,9 +808,9 @@ test("NF-14 the page names the model, can read it again and leads to its setting
   await expect(problem(page)).toContainText("Something went wrong.");
   await page.getByRole("button", { name: "Try again" }).click();
   const how = page.getByRole("group", { name: "How to sort" });
-  await expect(how).toContainText("Model: None");
+  await expect(how).toContainText("AI: Off");
   await chooseModel(page, server.url);
-  await expect(how).toContainText("Model: small:latest (Ollama)");
+  await expect(how).toContainText("AI: small:latest (Ollama)");
   await box(page).fill("One.");
   await how.getByRole("link", { name: "Review import settings" }).click();
   await expect(page.getByLabel("Suggest tags")).toBeVisible();
@@ -891,7 +891,7 @@ test("NF-13 the keyboard keeps its place, and the bar says what a change did", a
   await box(page).fill("One.\n\nTwo.\n\nThree.");
   await sort(page);
   const show = (name: string) => page.getByRole("group", { name: "Show" }).getByRole("radio", { name });
-  await show("Keep (0)").check();
+  await show("Kept (0)").check();
   await expect(page.getByRole("button", { name: /^(Tag|Change) / })).toHaveCount(0);
   await show("Not reviewed (3)").check();
   await page.getByRole("button", { name: "Keep note 1" }).focus();

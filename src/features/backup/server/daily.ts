@@ -53,7 +53,8 @@ function readStatus(app: App): Stored | null {
     return {
       folder: "",
       lastAt: null,
-      problem: "We couldn’t find your backup folder. Choose it again.",
+      problem:
+        "We couldn’t read your backup settings, so daily backups have stopped. Choose your backup folder again.",
       missing: 0,
       complete: null,
       isOn: true,

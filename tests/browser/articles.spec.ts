@@ -171,7 +171,9 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
   await dialog.getByLabel("Web address").fill(`${web.url}/story`);
   await dialog.getByRole("button", { name: "Get details" }).click();
-  await expect(dialog.getByRole("status").filter({ hasText: "Filled in The Slow Tide" })).toHaveCount(1);
+  await expect(
+    dialog.getByRole("status").filter({ hasText: "Filled in the details for The Slow Tide" }),
+  ).toHaveCount(1);
   expect(web.asked).not.toContain("/tide.png");
   const saved = page.waitForRequest(
     (request) => request.method() === "PUT" && request.url().includes("/cover"),
@@ -230,7 +232,7 @@ test("ART-04: a site that shares nothing leaves the link and the typed words", a
   await dialog.getByLabel("Title (required)").fill("My own title");
   await address.fill(`${web.url}/closed`);
   await address.press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("doesn’t let apps read its pages");
+  await expect(dialog.getByRole("alert")).toContainText("get the details from that site");
   await expect(address).toHaveValue(`${web.url}/closed`);
   // Another link fills only what is still empty, and the next one takes its details away.
   await address.fill(`${web.url}/story`);
@@ -268,7 +270,7 @@ test("ART-08: a link note becomes an article and stays a note", async ({ server,
 test("TALK-03: a link fills in a talk with its kind and its cover", async ({ server, web, page }) => {
   await openReady(server, page, "/library");
   const dialog = await openAdd(page, "Talk");
-  const kind = dialog.getByLabel("Kind of talk");
+  const kind = dialog.getByLabel("Type of talk");
   await expect(kind.locator("option")).toHaveText([
     "Not recorded",
     "Podcast",
@@ -292,7 +294,7 @@ test("TALK-03: a link fills in a talk with its kind and its cover", async ({ ser
     `${web.url}/hour`,
   );
   await page.getByRole("tab", { name: "Talk details" }).click();
-  await page.getByLabel("Kind of talk").selectOption("Lecture");
+  await page.getByLabel("Type of talk").selectOption("Lecture");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Lecture · R. Moss")).toBeVisible();
   await page.goto(`${server.url}/library`);

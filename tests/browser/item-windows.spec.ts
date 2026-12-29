@@ -702,7 +702,7 @@ test("UI-15 a note changed elsewhere is not replaced in silence from its window"
   await thought.fill("Mine");
   await send("PATCH", `/notes/${note.id}`, { baseRevision: note.revision, text: "From another tab." });
   await shown.getByRole("button", { name: "Save", exact: true }).click();
-  await shown.getByRole("button", { name: "Use the other version" }).click();
+  await shown.getByRole("button", { name: "Load the latest, keep my changes" }).click();
   // The words stay, and the warning outlasts the next key.
   const warning = shown.getByText("was also changed in another tab", { exact: false });
   await expect(warning).toBeVisible();

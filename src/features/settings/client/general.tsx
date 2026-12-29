@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ENGINES, isOwnAddress } from "@/features/library/shared/cover-search";
 import { messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Advanced, SettingRow } from "@/ui/setting-row";
+import { usePending } from "@/ui/use-pending";
 import type { Settings } from "../shared/settings";
 import { type Saving, SettingSwitch } from "./saving";
 import { useSettings } from "./settings-context";
@@ -21,6 +22,8 @@ const MOTIONS: { value: Settings["motion"]; label: string }[] = [
 
 export function GeneralSettings({ saving }: { saving: Saving }) {
   const { settings } = useSettings();
+  const [theme, holdTheme] = usePending(settings.theme);
+  const [motion, holdMotion] = usePending(settings.motion);
   const isChanged =
     !settings.noteCovers ||
     !settings.bookSearch ||
@@ -32,10 +35,11 @@ export function GeneralSettings({ saving }: { saving: Saving }) {
         {(control) => (
           <select
             {...control}
-            value={settings.theme}
-            onChange={(event) =>
-              void saving.save({ theme: event.target.value as Settings["theme"] }).catch(() => {})
-            }
+            value={theme}
+            onChange={(event) => {
+              const next = event.target.value as Settings["theme"];
+              holdTheme(next, saving.save({ theme: next }));
+            }}
           >
             {THEMES.map(({ value, label }) => (
               <option key={value} value={value}>
@@ -49,10 +53,11 @@ export function GeneralSettings({ saving }: { saving: Saving }) {
         {(control) => (
           <select
             {...control}
-            value={settings.motion}
-            onChange={(event) =>
-              void saving.save({ motion: event.target.value as Settings["motion"] }).catch(() => {})
-            }
+            value={motion}
+            onChange={(event) => {
+              const next = event.target.value as Settings["motion"];
+              holdMotion(next, saving.save({ motion: next }));
+            }}
           >
             {MOTIONS.map(({ value, label }) => (
               <option key={value} value={value}>
@@ -87,15 +92,23 @@ function Contact({ saving }: { saving: Saving }) {
   const { settings, change } = useSettings();
   const [contact, setContact] = useState(settings.lookupContact ?? "");
   const [error, setError] = useState<string | null>(null);
+  /** What was sent last, so going back to the first address while a save runs is sent too. */
+  const sent = useRef(contact);
   const save = async () => {
-    if (contact.trim() === (settings.lookupContact ?? "")) return;
+    const next = contact.trim();
+    if (next === sent.current) return;
+    const before = sent.current;
+    sent.current = next;
     setError(null);
     saving.say(null);
     try {
-      await change({ lookupContact: contact });
+      await change({ lookupContact: next });
       saving.say({ tone: "good", text: "Saved." });
     } catch (reason) {
+      if (sent.current === next) sent.current = before;
       setError(messageOf(reason));
+      // Leaving the field for another category also saves, and its own message is out of sight by then.
+      saving.say({ tone: "bad", text: "Your contact email wasn’t saved." });
     }
   };
   return (

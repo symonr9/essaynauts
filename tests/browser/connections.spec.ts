@@ -128,7 +128,7 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   await expect(theirs).toContainText("From the other tab.");
   await other.close();
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("button", { name: "Use the other version" }).click();
+  await page.getByRole("button", { name: "Load the latest, keep my changes" }).click();
   await expect(page.getByText("From the other tab.").first()).toBeVisible();
   await expect(page.getByLabel("What you think (required)")).toHaveValue("Not when it saved him.");
   await page.getByRole("button", { name: "Save" }).click();
@@ -144,8 +144,8 @@ test("WIKI-03 and WIKI-04: reflections keep their evidence, and a removed one le
   };
   expect(await unpack()).toContain("Not when it saved him.");
   await page.goto(server.url + subject);
-  await cards.first().getByRole("button", { name: "Remove reflection" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+  await cards.first().getByRole("button", { name: "Delete reflection" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(cards).toHaveCount(1);
   const after = await unpack();
   expect(after).not.toContain("Not when it saved him.");

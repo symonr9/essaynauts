@@ -129,7 +129,7 @@ function Thesaurus({ essay, readOnly }: { essay: EssayText; readOnly: boolean })
           ? "Looking…"
           : answer &&
             (answer.word === null
-              ? `Nothing for “${answer.asked}”. Try its simplest form, such as “go” for “went”.`
+              ? `No results for “${answer.asked}”. Try a simpler form, like “go” for “went”.`
               : `Showing “${answer.word}”.${canUse ? " Choose a word to use it in your essay." : ""}`)}
       </p>
       {answer && answer.senses.length > 0 && (

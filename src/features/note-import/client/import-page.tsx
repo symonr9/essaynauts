@@ -231,7 +231,7 @@ export function NoteImportPage() {
         <div role="status">
           {run.isLimited && (
             <p className="message" data-tone="warn">
-              Your AI provider asked us to slow down. Sorting will continue in about a minute.
+              You’ve reached a limit with your AI provider. Sorting will continue in about a minute.
             </p>
           )}
         </div>
@@ -629,7 +629,7 @@ function Paste({ text, book, answers, isOne, onBook, onText, onSources, onSorted
         {settings && (
           <div className="stack-tight" role="group" aria-label="How to sort">
             <p>
-              Model: <strong>{hasModel ? modelLabel(settings) : "None"}</strong>
+              AI: <strong>{hasModel ? modelLabel(settings) : "Off"}</strong>
               <span className="small quiet">
                 {" · "}
                 {hasModel

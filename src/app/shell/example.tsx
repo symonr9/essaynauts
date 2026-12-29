@@ -13,8 +13,8 @@ const SENTENCES = [
 const STEPS = [
   "Keep the exact words",
   "Add what you think",
-  "Test a claim",
-  "Write with the source beside you",
+  "Challenge an idea",
+  "Write with your notes beside you",
 ];
 const CLAIM = "Keeping quiet about the gate was a kindness.";
 const ANSWERS = [
@@ -93,11 +93,9 @@ export function ExamplePage() {
       {step === 2 && (
         <section className="stack-tight" aria-label="Challenge my thinking">
           <p>
-            Someone claims: <strong>{CLAIM}</strong>
+            Someone says: <strong>{CLAIM}</strong>
           </p>
-          <p className="serif">
-            What is the best reason to keep this claim, and what would change your mind?
-          </p>
+          <p className="serif">What’s the best reason to believe this, and what would change your mind?</p>
           <fieldset className="stack-tight">
             <legend>What do you think now?</legend>
             {ANSWERS.map(({ value, label }) => (

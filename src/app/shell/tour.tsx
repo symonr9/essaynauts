@@ -36,7 +36,7 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
     icon: "worlds",
     title: "Explore new worlds",
     body: [
-      "Everything you add becomes a world of its own. It changes as you start and finish.",
+      "Everything you add becomes a world of its own. It changes when you start something, and again when you finish.",
       "Your essays bring creatures to life too. Find them all in your Field Journal.",
     ],
   },
@@ -109,7 +109,7 @@ export function Tour() {
           {last ? (
             <>
               <Button icon="quote" onClick={() => void finish("/example")}>
-                Try an example
+                Try the guided example
               </Button>
               <Button icon="library" onClick={() => void finish("/library/import")}>
                 Import what I have

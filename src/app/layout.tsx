@@ -76,8 +76,8 @@ export default async function RootLayout({ children, window: item }: LayoutProps
             <p>{startup.message}</p>
             {startup.recoveryCopy && (
               <p>
-                The checked copy is <strong>{startup.recoveryCopy}</strong>. Find it in the recovery folder
-                inside your data folder. Choose Open data folder from the tray icon.
+                There’s a checked copy of your library called <strong>{startup.recoveryCopy}</strong>. To find
+                it, choose Open data folder from the tray icon, then open the recovery folder.
               </p>
             )}
             <p className="quiet">

@@ -247,7 +247,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       markdown(
         heading(1, item.claim),
         ...paragraphs(
-          [`Saved: ${shownDay(item.createdAt)}`, origin && `Began from: ${origin.title}`]
+          [`Saved: ${shownDay(item.createdAt)}`, origin && `Started from: ${origin.title}`]
             .filter(Boolean)
             .join("\n"),
         ),

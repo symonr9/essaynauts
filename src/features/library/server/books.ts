@@ -30,7 +30,7 @@ import type {
   Sort,
 } from "../shared/library";
 import { readCrop } from "../shared/cover-crop";
-import { checkFacts, formOf, hasPage, type Medium, oneOf, readFacts, writeFacts } from "../shared/media";
+import { checkFacts, formOf, hasPage, type Medium, readFacts, writeFacts } from "../shared/media";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -388,7 +388,7 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
       throw new AppError(
         "medium_fixed",
         409,
-        `This stays ${oneOf(current.medium)}, because it has quotes, versions or imported details.`,
+        "You can’t change the type, because this already has quotes, versions or details from a search or import.",
       );
     }
     const checked = facts && checkFacts(kind, facts);

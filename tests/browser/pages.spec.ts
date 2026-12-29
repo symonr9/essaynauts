@@ -157,7 +157,7 @@ test("LIB-07: Notes filter by kind behind Filters and keep their order in every 
 
   await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
   await expect(page.getByRole("button", { name: "About notes" })).toBeVisible();
-  await expect(page.getByLabel("Kind")).toBeHidden();
+  await expect(page.getByLabel("Type")).toBeHidden();
   const notes = page.getByRole("list", { name: "Notes" });
   const opened = () => notes.getByRole("link").evaluateAll((links) => links.map((link) => link.ariaLabel));
   await expect
@@ -174,7 +174,7 @@ test("LIB-07: Notes filter by kind behind Filters and keep their order in every 
     .toEqual(["Open thought: First thought", "Open quote: Second, a quote", "Open quote: Third, a quote"]);
 
   await filtersButton(page).click();
-  await page.getByLabel("Kind").selectOption("quote");
+  await page.getByLabel("Type").selectOption("quote");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(filtersButton(page)).toHaveAccessibleName(/^Filters\s*1 on$/);
   await expect(page.getByText("2 notes", { exact: true })).toBeVisible();

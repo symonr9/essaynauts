@@ -18,7 +18,7 @@ Results come in one collection, best match first, and each card names its type. 
 
 ## Smart search
 
-Smart search finds ideas close to yours, even when the words are different. It also suggests [sources as you write](Essays.md#see-sources-as-you-write).
+Smart search finds ideas close to yours, even when the words are different. It also gives you [suggestions as you write](Essays.md#suggestions-as-you-write).
 
 Open **Settings**, then **Search and AI**, and choose **Turn on smart search**. Essaynauts downloads about 34 MB once and goes through your library in the background. It runs on your computer and uses about 250 MB of memory while it works. It works best in English.
 

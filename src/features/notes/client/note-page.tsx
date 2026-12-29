@@ -443,7 +443,7 @@ function Uses({ note }: { note: Note }) {
             {note.essays.map((essay) => (
               <li key={essay.id}>
                 <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
-                <span className="small quiet"> {essay.cites ? "Cites this" : "Began here"}</span>
+                <span className="small quiet"> {essay.cites ? "Quotes this" : "Started from this"}</span>
               </li>
             ))}
           </ul>
