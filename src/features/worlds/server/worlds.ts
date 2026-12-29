@@ -20,7 +20,8 @@ import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { eventOf } from "./wonders";
 import { makePlanet, moonsFor, type Stage } from "../shared/planet";
-import { encounter, type Offer } from "../shared/specimens";
+import { encounter } from "../shared/specimen-words";
+import { type Offer } from "../shared/specimens";
 import type {
   BookWorld,
   EssayArt,
@@ -110,10 +111,11 @@ const specimenColumns = {
   bookId: specimen.bookId,
   bookTitle: visibleTitle,
   recipe: specimen.recipe,
+  signature: specimen.signature,
 };
 type SpecimenRow = Pick<
   typeof specimen.$inferSelect,
-  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe"
+  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe" | "signature"
 > & { bookTitle: string | null };
 
 const present = (row: SpecimenRow): Specimen => ({
@@ -125,7 +127,7 @@ const present = (row: SpecimenRow): Specimen => ({
   foundAt: row.foundAt,
   book: row.bookId && row.bookTitle !== null ? { id: row.bookId, title: row.bookTitle } : null,
   ...(row.bookId && row.bookTitle === null && { inHidden: true }),
-  recipe: readSpecimen(row.recipe),
+  recipe: readSpecimen(row),
 });
 
 /** The first few residents of each world, found in one query. */

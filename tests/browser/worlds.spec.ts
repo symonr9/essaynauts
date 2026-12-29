@@ -97,12 +97,12 @@ test("BW-03 and BW-09: names and links work when pictures cannot be drawn", asyn
   await page.reload();
   await page.getByRole("link", { name: "The Last Orchard" }).click();
   await page.getByRole("tab", { name: "World" }).click();
-  await expect(page.getByText(/orchard in uneven rows/i)).toBeVisible();
+  await expect(page.getByText(/an old orchard/i)).toBeVisible();
   // On a work's page, a resident opens in a modal and the page stays where it is.
   await page.locator(".resident-entry a").click();
   const entry = page.getByRole("dialog");
   await expect(entry.getByRole("heading", { name: "Natural history" })).toBeVisible();
-  await expect(entry.locator("dl").first()).toContainText("Growth habit");
+  await expect(entry.locator("dl").first()).toContainText("Water");
   await expect(entry.locator("dl").last()).toContainText("Height");
 });
 
@@ -117,7 +117,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
   await page.getByText("What stayed with you?").click();
   await page.getByRole("button", { name: "Add it to this world" }).click();
   await expect(page.getByText("Choose something first.")).toBeVisible();
-  await page.getByLabel("Something to add to this world").selectOption({ label: "Something someone tended" });
+  await page.getByLabel("Something to add to this world").selectOption({ label: "Gardens and orchards" });
   await page.getByRole("button", { name: "Add it to this world" }).click();
   await expect(view).toBeFocused();
   await expect.poll(() => page.locator(".world-view canvas").first().evaluate(picture)).not.toBe(plain);
@@ -140,7 +140,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   const shown = page.getByRole("dialog");
   await expect(shown.getByRole("heading", { level: 1 })).toHaveText(species!);
   expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255] });
-  for (const trait of ["Size", "Habitat", "Growth habit", "Light", "Moisture"]) {
+  for (const trait of ["Size", "Light", "Water", "Height", "Spreads by"]) {
     await expect(page.locator("dt", { hasText: new RegExp(`^${trait}$`) })).toBeVisible();
   }
 
@@ -263,7 +263,7 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
   await page.reload();
   await expect(page.locator(".gesture canvas")).toHaveCount(2);
   expect(await moving(".gesture > :last-child")).toBe("none");
-  await expect(page.locator("dl").first()).toContainText("Growth habit");
+  await expect(page.locator("dl").first()).toContainText("Water");
 });
 
 test("O-03: worlds and entries fit a narrow window in both themes", async ({ server, page }) => {

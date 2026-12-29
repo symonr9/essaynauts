@@ -23,7 +23,7 @@ Don't like a planet? Choose **Change this world**. **Randomize** draws again fro
 
 ## Keep a Field Journal
 
-The Field Journal holds everything you find. Open an entry to see its traits, give it a nickname and write what you noticed.
+The Field Journal holds everything you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed.
 
 ![The Field Journal, open like a book.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/field-journal.webp)
 

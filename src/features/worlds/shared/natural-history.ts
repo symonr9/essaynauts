@@ -1,9 +1,11 @@
+import type { FaunaPlan } from "./fauna";
+import { type FloraPlan, hasFlowers } from "./flora";
 import { random, type Random } from "./random";
 import type { FaunaRecipe, FloraRecipe, SpecimenRecipe } from "./specimens";
 
 /*
  * Measurements and habits a field guide would list. They are worked out from the saved recipe every time, so they
- * never change and need nothing new stored. Each size class has its own range, so a Tiny creature is never heavier
+ * stay the same and need nothing new stored. Each size class has its own range, so a Tiny creature is never heavier
  * than a Large one.
  */
 
@@ -44,58 +46,71 @@ const SPEED: Record<Size, readonly [number, number]> = {
 
 const LONG = new Set(["fish", "ray", "serpent", "lizard", "crawler", "snail"]);
 const WINGED = new Set(["bird", "moth", "owl"]);
-const SLOW = new Set(["snail", "jelly", "house", "chair", "book", "stamps"]);
+const SLOW = new Set(["snail", "jelly", "house", "chair", "book"]);
 /** Things that are not quite animals. A naturalist can measure them, but not say how long they live. */
 const STRANGE = new Set(["house", "chair", "horn", "cloud", "loop", "stamps", "book", "lantern"]);
 
-const ACTIVE = ["At dawn", "By day", "In the late afternoon", "At dusk", "By night", "In any weather"];
+const ACTIVE = ["At dawn", "By day", "Late afternoon", "At dusk", "By night", "In any weather"];
 const ACTIVE_STRANGE = [
   "During storms",
-  "When it is watched",
-  "When nobody is looking",
-  "Only on the first frost",
+  "Only when it’s being watched",
+  "Only when no one is looking",
+  "On the first day of frost",
 ];
 const SOCIAL = [
   "Alone",
   "In pairs that stay together for life",
   "In small families",
-  "In loose herds",
-  "Alone, but gathers once a year",
+  "In loose groups",
+  "Alone, except for one big gathering a year",
   "In noisy colonies",
 ];
 const VOICE = [
   "Silent",
   "A low hum",
   "A two-note whistle",
-  "Clicks, like a cooling stove",
+  "Quick clicks",
   "A soft chime",
-  "A rasping cough",
-  "A song that changes each season",
-  "A purr felt more than heard",
+  "A raspy cough",
+  "A song that changes with the season",
+  "A deep purr",
 ];
 const SENSES = [
-  "Sees well in near darkness",
-  "Smells rain a day before it falls",
-  "Hears footsteps through stone",
-  "Feels the tide turn from far inland",
-  "Tastes the air with its feet",
-  "Knows north without looking",
+  "Sees well in the dark",
+  "Can smell rain a day away",
+  "Hears footsteps from far off",
+  "Feels a change in the weather early",
+  "Notices the smallest movement",
+  "Always knows which way is north",
 ];
-const SIGN = [
-  "Neat rows of prints",
-  "Shed scales left in a spiral",
-  "Small cairns of pebbles",
-  "Scratches on bark at shoulder height",
-  "A clean, warm smell",
-  "Feathers tucked into cracks",
+const SIGNS = [
+  "Small piles of pebbles",
+  "Small things moved slightly out of place",
+  "A faint, clean smell",
+  "A neat trail through the dust",
 ];
+/** What only some bodies could leave behind. */
+const SIGNS_OF: Partial<Record<FaunaPlan, readonly string[]>> = {
+  bird: ["A few dropped feathers", "Three-toed prints"],
+  owl: ["A few dropped feathers", "Small pellets under a branch"],
+  lizard: ["Shed skin on a warm stone", "A thin line where its tail dragged"],
+  serpent: ["Shed skin", "Long curves in the dust"],
+  fish: ["A few shed scales"],
+  snail: ["A thin, silvery trail"],
+  crab: ["Rows of tiny, sideways prints"],
+  walker: ["Scratches on low bark", "Neat rows of prints"],
+  hopper: ["Pairs of prints, far apart"],
+  strider: ["Deep prints, very far apart"],
+  book: ["A loose page"],
+  stamps: ["A stray scrap of paper"],
+};
 
 const LIFE_CYCLE = [
-  "Lives one season",
-  "Returns every spring",
-  "Lives a few years",
-  "Lives for decades",
-  "Outlives the trees around it",
+  "One season",
+  "A year or two",
+  "A few years",
+  "Decades",
+  "Longer than the trees around it",
 ];
 const BLOOMS = [
   "Early spring",
@@ -105,25 +120,30 @@ const BLOOMS = [
   "Autumn",
   "Midwinter",
   "After rain",
-  "Once in seven years",
+  "After a long warm spell",
 ];
 const SCENT = ["None", "Honey", "Cut grass", "Pepper", "Rain on stone", "Old paper", "Cloves", "Sea air"];
 const SEEDS = [
-  "Carried by the wind",
-  "Dropped and rolled",
-  "Carried off by birds",
-  "Floated away on water",
-  "Flung out when touched",
-  "Buried by foragers and forgotten",
+  "Seeds that blow away on the wind",
+  "Seeds that drop and roll",
+  "Seeds that birds carry off",
+  "Seeds that float away on water",
+  "Seeds that shoot out when touched",
+  "Seeds that animals bury and forget",
 ];
-const ROOTS = [
-  "Shallow and wide",
-  "One deep taproot",
-  "Clings to rock",
-  "Floats free",
-  "Shares roots with its neighbors",
-];
-const VISITORS = ["Bees", "Moths at night", "Small birds", "Beetles", "Nothing that anyone has seen", "Bats"];
+/** How plants without seeds spread. */
+const SEEDLESS: Partial<Record<FloraPlan, string>> = {
+  caps: "Spores on the wind",
+  spiral: "Spores on the wind",
+  kelp: "Loose pieces that drift somewhere new",
+  crystal: "Broken pieces that grow again",
+};
+const ROOTS = ["Shallow and wide", "One deep taproot", "Gripping solid rock", "Fine, like threads"];
+/** What an entry has already said is left out here, so nothing is said twice or said differently. */
+const SAYS_WHEN = /morning|noon|evening|sunset|sun goes down|dusk|night|all day|when it rains|watching it/i;
+const SAYS_SOUND = /hum|quiet|calls out|chime|creak|ticking|tune/i;
+const SAYS_SMELL = /smell/i;
+const VISITORS = ["Bees", "Moths, at night", "Small birds", "Beetles", "Nothing anyone has seen", "Bats"];
 
 const within = (choose: Random, [low, high]: readonly [number, number]) =>
   Math.round(low * (high / low) ** choose.next());
@@ -153,6 +173,7 @@ function faunaHistory(recipe: FaunaRecipe): Record<string, string> {
   const choose = (purpose: string) => random(seed, `history/${purpose}`);
   const { plan } = recipe.outline;
   const strange = STRANGE.has(plan);
+  const said = [recipe.habit, recipe.quirk, recipe.movement, recipe.temperament, recipe.diet].join(" ");
   const odd = strange || recipe.tier === "mythical";
   const span = lengthText(within(choose("span"), SPAN[recipe.size]));
   const dimension = WINGED.has(plan)
@@ -160,7 +181,7 @@ function faunaHistory(recipe: FaunaRecipe): Record<string, string> {
     : LONG.has(plan)
       ? "Length"
       : plan === "jelly" || plan === "cloud" || plan === "school"
-        ? "Across"
+        ? "Width"
         : "Height";
   const measure: Record<string, string> = { [dimension]: span };
   const [low, high, unit] = LIFESPAN[recipe.size];
@@ -168,17 +189,16 @@ function faunaHistory(recipe: FaunaRecipe): Record<string, string> {
   const fastest = SLOW.has(plan) ? 0.5 : within(choose("speed"), SPEED[recipe.size]);
   return {
     ...measure,
-    Weight:
-      plan === "cloud"
-        ? "Less than the air around it"
-        : weightText(within(choose("weight"), WEIGHT[recipe.size])),
-    Lifespan: strange ? "Unknown. Some are older than the stories about them." : `About ${age} ${unit}`,
-    "Top speed": plan === "school" ? "As fast as the slowest of them" : `${fastest} km/h`,
-    Active: choose("active").pick(odd ? [...ACTIVE, ...ACTIVE_STRANGE] : ACTIVE),
-    Lives: plan === "school" ? "In shoals of hundreds" : choose("social").pick(SOCIAL),
-    Voice: choose("voice").pick(VOICE),
+    Weight: plan === "cloud" ? "Almost nothing" : weightText(within(choose("weight"), WEIGHT[recipe.size])),
+    Lifespan: strange ? "No one knows yet" : `About ${age} ${unit}`,
+    "Top speed": plan === "school" ? "As fast as its slowest fish" : `${fastest} km/h`,
+    ...(!SAYS_WHEN.test(said) && {
+      Active: choose("active").pick(odd ? [...ACTIVE, ...ACTIVE_STRANGE] : ACTIVE),
+    }),
+    Lives: plan === "school" ? "In groups of hundreds" : choose("social").pick(SOCIAL),
+    ...(!SAYS_SOUND.test(said) && { Voice: choose("voice").pick(VOICE) }),
     Senses: choose("senses").pick(SENSES),
-    "Signs it was here": choose("sign").pick(SIGN),
+    "Signs to look for": choose("sign").pick([...SIGNS, ...(SIGNS_OF[plan] ?? [])]),
   };
 }
 
@@ -194,12 +214,17 @@ function floraHistory(recipe: FloraRecipe): Record<string, string> {
   return {
     Height: lengthText(height),
     Spread: lengthText(spread),
-    "Life cycle": LIFE_CYCLE[Math.max(0, cycle)]!,
-    Flowers: recipe.growth.bloom === "none" ? "Never seen in flower" : choose("blooms").pick(BLOOMS),
-    Scent: choose("scent").pick(SCENT),
+    Lifespan: LIFE_CYCLE[Math.max(0, cycle)]!,
+    Flowers: hasFlowers(recipe.growth) ? choose("blooms").pick(BLOOMS) : "None",
+    ...(!SAYS_SMELL.test(recipe.quirk) && { Scent: choose("scent").pick(SCENT) }),
     Visitors: choose("visitors").pick(VISITORS),
-    Seeds: choose("seeds").pick(SEEDS),
-    Roots: recipe.growth.plan === "kelp" ? "Holds fast to the seabed" : choose("roots").pick(ROOTS),
+    "Spreads by": SEEDLESS[recipe.growth.plan] ?? choose("seeds").pick(SEEDS),
+    Roots:
+      recipe.growth.plan === "kelp"
+        ? "Gripping solid rock"
+        : recipe.growth.plan === "raft"
+          ? "Hanging free in the water"
+          : choose("roots").pick(ROOTS),
   };
 }
 

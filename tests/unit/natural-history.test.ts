@@ -29,7 +29,7 @@ describe("BW-31 natural history of a discovery", () => {
         const history = naturalHistoryOf(recipe);
         expect(naturalHistoryOf(structuredClone(recipe))).toEqual(history);
         expect(Object.values(history).every((value) => value.length > 0)).toBe(true);
-        const measure = history.Height ?? history.Length ?? history.Wingspan ?? history.Across!;
+        const measure = history.Height ?? history.Length ?? history.Wingspan ?? history.Width!;
         const size = centimetres(measure);
         expect(size).toBeGreaterThan(0);
         const index = SIZES.indexOf(recipe.size);
@@ -48,11 +48,11 @@ describe("BW-31 natural history of a discovery", () => {
     expect(Object.keys(flora)).toEqual([
       "Height",
       "Spread",
-      "Life cycle",
+      "Lifespan",
       "Flowers",
       "Scent",
       "Visitors",
-      "Seeds",
+      "Spreads by",
       "Roots",
     ]);
   });

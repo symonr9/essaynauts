@@ -448,6 +448,30 @@ describe("BW-16 encounters", () => {
   });
 });
 
+describe("BW-32 words written since a discovery", () => {
+  it("shows an older entry with new words and leaves what is saved alone", async () => {
+    await addBook("The Sea", { status: "reading" });
+    await settleAll();
+    const [found] = (await journal()).specimens;
+    const row = () => app.db.select().from(specimen).where(eq(specimen.id, found!.id)).get()!;
+    const old = "It rattles before rain and is usually wrong.";
+    const saved = JSON.stringify({ ...JSON.parse(row().recipe), quirk: old });
+    app.db.update(specimen).set({ recipe: saved }).where(eq(specimen.id, found!.id)).run();
+    const before = row();
+    const read = (): Promise<SpecimenPage> => ok("GET", `/journal/${found!.id}`);
+    const page = await read();
+    expect(page.recipe!.quirk).not.toBe(old);
+    expect(page.recipe).toEqual({ ...found!.recipe, quirk: page.recipe!.quirk });
+    await ok("PUT", `/journal/${found!.id}`, {
+      baseRevision: page.revision,
+      nickname: "Pip",
+      observation: "",
+    });
+    expect((await read()).recipe).toEqual(page.recipe);
+    expect(row()).toMatchObject({ recipe: before.recipe, signature: before.signature, name: before.name });
+  });
+});
+
 describe("BW-01, BW-02 and BW-03 the map", () => {
   it("reads a series from a title", () => {
     expect(readSeries("The Second Tide (Tides, #2)")).toEqual({ series: "Tides", seriesPlace: 2 });

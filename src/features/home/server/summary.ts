@@ -234,6 +234,7 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
       bookId: specimen.bookId,
       bookTitle: book.title,
       recipe: specimen.recipe,
+      signature: specimen.signature,
     })
     .from(specimen)
     // A book the reader hid keeps its name off Home, as it does everywhere else.
@@ -268,7 +269,7 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
               newest.bookId && newest.bookTitle !== null
                 ? { id: newest.bookId, title: newest.bookTitle }
                 : null,
-            recipe: readSpecimen(newest.recipe),
+            recipe: readSpecimen(newest),
           }
         : null,
     },

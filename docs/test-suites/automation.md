@@ -258,6 +258,7 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | BW-29 | Jest and Playwright. Request drafts, keep one, send a false tier, an unknown shape and the reader's influence. | Assert that drafts save nothing, the tier is corrected, bad designs are refused and undo returns the exact first picture. |
 | BW-30 | Jest. Capture the request and return known and unknown books. | Assert that only the medium, title and creator are sent, with the year for other media, the saved names, and that a new title removes them. |
 | BW-31 | Jest and Playwright. Make Flora and Fauna of every size, then open a resident from a work’s World tab. | Assert that measurements repeat for the same recipe and stay within each size class, and that the resident opens in a modal with its natural history. |
+| BW-32 | Jest. Draw 3,000 Fauna and 3,000 Flora from fixed seeds and check every line against its shape. Replace the words of saved ones, read them twice through the API and compare everything else with what was stored. |
 | DISC-01 | Jest and Playwright. Reflect on Quotes from two books, repeat the request and remove the reflection. | Assert one artifact for each book and that it survives. |
 | DISC-02 | Jest and Playwright. Complete essays about the same pair in both orders and about three books. | Assert one event for each essay and pair, and no hidden title. |
 | DISC-03 | Jest. Draw 200 seeded designs. | Assert repeatable output and all twelve shapes. |

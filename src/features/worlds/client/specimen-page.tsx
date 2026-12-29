@@ -50,26 +50,19 @@ function Entry({ id }: { id: string }) {
 }
 
 const SIZES: Record<SpecimenRecipe["size"], string> = {
-  tiny: "Tiny, about the size of a fingernail",
+  tiny: "Tiny, smaller than your thumb",
   small: "Small enough to hold in two hands",
-  medium: "Medium, about knee high",
-  large: "Large, taller than a doorway",
-  vast: "Enormous, as big as a hill",
+  medium: "Medium, about as big as a dog",
+  large: "Large, about as big as a car",
+  vast: "Enormous, as big as a house or bigger",
 };
 
-/** Every trait this kind has, in the order a naturalist would ask. */
+/** The rest of what sets it apart, with a short label for each. */
 function traitsOf(recipe: SpecimenRecipe): Record<string, string> {
-  const { habitat, habit } = recipe;
-  const place = { Size: SIZES[recipe.size], Habitat: habitat };
+  const size = { Size: SIZES[recipe.size] };
   return recipe.kind === "flora"
-    ? { ...place, "Growth habit": habit, Light: recipe.light, Moisture: recipe.moisture }
-    : {
-        ...place,
-        Movement: recipe.movement,
-        Temperament: recipe.temperament,
-        Habit: habit,
-        Diet: recipe.diet,
-      };
+    ? { ...size, Light: recipe.light, Water: recipe.moisture }
+    : { ...size, Personality: recipe.temperament, Moves: recipe.movement, Eats: recipe.diet };
 }
 
 /** The themes it grew from, by where they came from. */
@@ -78,9 +71,12 @@ function originsOf({ roots = [] }: SpecimenRecipe): Record<string, string> {
     roots
       .filter((root) => root.from === place)
       .map(({ motif }) => motifOf(motif).label)
-      .join(". ");
+      .join("; ");
   const [essay, book] = [from("essay"), from("book")];
-  return { ...(essay && { "From the essay": essay }), ...(book && { "From its sources": book }) };
+  return {
+    ...(essay && { "Inspired by the essay": essay }),
+    ...(book && { "Inspired by its sources": book }),
+  };
 }
 
 /** Everything about one discovery, with the reader's own observations below. */
@@ -164,8 +160,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           </div>
           {recipe ? (
             <>
-              <p>{recipe.shape}</p>
-              <p>{recipe.quirk}</p>
+              <p>{[recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}</p>
               {recipe.power && <p>{recipe.power}</p>}
               <Traits traits={{ ...traitsOf(recipe), ...originsOf(recipe) }} />
             </>
@@ -178,7 +173,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
                 Lives in <Link href={worldPath(book.id)}>{book.title}</Link>
               </>
             ) : specimen.inHidden ? (
-              "Lives in a hidden work"
+              "Its world is hidden from your library"
             ) : (
               "Not linked to anything"
             )}
@@ -326,7 +321,7 @@ function Observation({ specimen, onSaved, onReload }: ObservationProps) {
             <p>{error.text} Your changes are still here.</p>
             {error.stale && (
               <div>
-                <Button onClick={() => void reload()}>Use the other version</Button>
+                <Button onClick={() => void reload()}>Load the latest, keep my changes</Button>
               </div>
             )}
           </Message>
