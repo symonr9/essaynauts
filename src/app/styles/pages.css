@@ -453,6 +453,17 @@
         min-inline-size: 0;
         padding-inline: var(--gap-2);
       }
+      /* The chosen type stays readable on the narrowest phones. */
+      @media (max-width: 24rem) {
+        gap: var(--gap-2);
+        & .switch-button {
+          min-inline-size: 2rem;
+        }
+        & select {
+          padding-inline: var(--gap-1);
+          font-size: var(--text-small);
+        }
+      }
     }
   }
   .found {
@@ -537,6 +548,10 @@
       flex-wrap: nowrap;
       margin-block: -0.6rem;
     }
+    /* Why it matched, below the words and after its button. */
+    & > :nth-child(n + 4) {
+      grid-column: 1 / -1;
+    }
   }
   /* Cards of one row are as tall as the tallest, with their sources on one line. */
   .grid > li > .found {
@@ -558,9 +573,12 @@
     }
     @container (min-width: 40rem) {
       & .found {
-        grid-template: "head words tools" auto / 8rem minmax(0, 1fr) auto;
+        grid-template: "head words tools" auto / 11rem minmax(0, 1fr) auto;
         column-gap: var(--gap-4);
         align-items: start;
+      }
+      & .found > :nth-child(n + 4) {
+        grid-column: 2;
       }
       & .found-words {
         gap: var(--gap-1);

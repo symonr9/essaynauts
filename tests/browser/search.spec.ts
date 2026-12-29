@@ -139,7 +139,7 @@ test("SEARCH-01 finds a Quote by the reader's thoughts, says why, and Back retur
   await box(page).press("Enter");
   const results = page.getByRole("region", { name: "Results" });
   await expect(results.getByRole("article")).toHaveCount(1);
-  await expect(results).toContainText("Your thoughts");
+  await expect(results).toContainText("Quote, your thoughts");
   await results.getByRole("button", { name: "Why this match?" }).click();
   await expect(results).toContainText("contains “mercy”, “punishment”");
   await results.getByRole("link", { name: /^Open/ }).click();
@@ -244,7 +244,7 @@ test("SEARCH-03 shows every type in one grid or list and filters by type, with n
   const card = (words: string) => cards.filter({ hasText: words });
   await expect(card("said the bishop")).toContainText("Quote");
   await expect(card("Mercy is a habit.")).toContainText("Thought");
-  await expect(card("mercy instead of punishment")).toContainText("Your thoughts");
+  await expect(card("mercy instead of punishment")).toContainText("Quote, your thoughts");
   await expect(card("On mercy")).toContainText("Essay");
   // Only the words of others have the typeface of a Quote.
   await expect(card("said the bishop").locator(".prose")).toHaveClass(/serif/);
@@ -285,8 +285,14 @@ test("SEARCH-03 shows every type in one grid or list and filters by type, with n
   await type.selectOption({ label: "Thoughts" });
   await expect(card("Mercy is a habit.")).toHaveCount(1);
   await expect(cards).toHaveCount(1);
+  await type.selectOption({ label: "Links" });
+  await expect(page.getByText("Nothing of this type matches that. Try All types.")).toBeVisible();
+  // The results follow the filter even when the box was cleared.
+  await box(page).fill("");
+  await type.focus();
   await type.selectOption({ label: "All types" });
   await expect(cards).toHaveCount(4);
+  await expect(type).toBeFocused();
   expect(providers.asked).toEqual([]);
 });
 

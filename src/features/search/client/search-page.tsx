@@ -111,11 +111,18 @@ export function SearchPage() {
     };
   }, []);
   const wanted = text.trim();
-  const search = async (next: { style?: SearchStyle; place?: Place } = {}) => {
+  const search = async () => {
     if (!wanted) return void box.current?.focus();
     asking.stop();
     keepAnswer(null);
-    await look({ text: wanted, style, place, ...next });
+    await look({ text: wanted, style, place });
+  };
+  /** Another choice above the results looks again at once, even while a search runs or after the box was cleared. */
+  const change = (next: { style?: SearchStyle; place?: Place }) => {
+    if (!asked) return;
+    asking.stop();
+    keepAnswer(null);
+    void look({ text: wanted || asked.text, style, place, ...next });
   };
   /** The passages show at once, whether or not a summary of them follows. */
   const summarize = async () => {
@@ -201,7 +208,7 @@ export function SearchPage() {
                 options={STYLE_OPTIONS}
                 onChange={(next) => {
                   setStyle(next);
-                  if (reply) void search({ style: next });
+                  change({ style: next });
                 }}
               />
               <select
@@ -211,7 +218,7 @@ export function SearchPage() {
                 onChange={(event) => {
                   const next = event.target.value as Place;
                   setPlace(next);
-                  if (reply) void search({ place: next });
+                  change({ place: next });
                 }}
               >
                 {PLACES.map((option) => (
@@ -264,9 +271,11 @@ export function SearchPage() {
             </section>
           ) : (
             <p className="empty quiet">
-              {style === "exact"
-                ? "Nothing contains all of those words. Try Words and meaning."
-                : "Nothing you saved matches that. Try other words."}
+              {place
+                ? "Nothing of this type matches that. Try All types."
+                : style === "exact"
+                  ? "Nothing contains all of those words. Try Words and meaning."
+                  : "Nothing you saved matches that. Try other words."}
             </p>
           )}
           <Unmatched words={reply.unmatched} />

@@ -25,10 +25,15 @@ const ICONS: Record<Found["root"]["kind"], IconName> = {
   reflection: "challenge",
 };
 /** The kinds of Note have the same icons as on their own cards. */
-function iconOf({ root, label, isThought }: Found): IconName {
-  if (isThought) return "thought";
+function iconOf({ root, label }: Found): IconName {
   const kind = root.kind === "note" && KINDS.find((one) => one.label === label);
   return kind ? iconOfKind(kind.value) : ICONS[root.kind];
+}
+
+/** The type first, in the words of the filter. A Quote found by the reader's thoughts on it is still a Quote. */
+function typeOf({ root, label, isThought }: Found): string {
+  const type = root.kind === "essay" && !/essay/i.test(label) ? `Essay, ${label.toLowerCase()}` : label;
+  return isThought ? `${type}, your thoughts` : type;
 }
 
 /** One passage of the reader's library, with where it is from and why it is here. */
@@ -52,7 +57,7 @@ export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
         {number !== undefined && <span className="badge">{number}</span>}
         <span className="words-kind">
           <Icon name={iconOf(found)} />
-          {isThought ? "Your thoughts" : label}
+          {typeOf(found)}
         </span>
         {isRead && <span className="badge">Being read</span>}
       </p>
@@ -78,13 +83,13 @@ export function FoundCard({ found, number, isRead, action }: FoundCardProps) {
             )}
           </p>
         )}
-        {reason.text}
       </div>
       <div className="card-tools">
         {action}
         <IconLink icon="external" label={`Open: ${text.slice(0, 60)}`} data-tip={opens} href={hrefOf(root)} />
         {reason.button}
       </div>
+      {reason.text}
     </article>
   );
 }

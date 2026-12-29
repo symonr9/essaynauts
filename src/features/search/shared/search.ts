@@ -19,7 +19,7 @@ export const PLACES = [
   { value: "link", label: "Links" },
   { value: "essay", label: "Essays" },
   { value: "reflection", label: "Reflections" },
-  { value: "book", label: "Your library" },
+  { value: "book", label: "Works in your library" },
 ] as const;
 export type Place = (typeof PLACES)[number]["value"];
 
