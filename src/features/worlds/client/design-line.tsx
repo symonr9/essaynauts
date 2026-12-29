@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { api, messageOf } from "@/ui/api";
+import { tellArrived } from "@/ui/changes";
 import { Button } from "@/ui/controls";
 import type { DesignLine } from "../shared/worlds";
 import { settleAll } from "./settling";
@@ -42,12 +44,15 @@ const wakeAt = (time: number) => {
 /** Take in what the server says. Another tab may have made a design, or one ended before this page opened. */
 async function learn(line: DesignLine) {
   const before = state.line;
+  const isBusy = line.hold?.why === "busy";
   const isDone =
-    line.made !== null || (before && (line.waiting < before.waiting || before.hold?.why === "busy"));
+    line.made !== null ||
+    (before && (line.waiting < before.waiting || (before.hold?.why === "busy" && !isBusy)));
   // One that became a preset gets its built-in design now.
   if (isDone) await settleAll().catch(() => {});
   const isNews = isDone || line.waiting !== before?.waiting;
   publish({ line, version: state.version + (isNews ? 1 : 0) });
+  if (isDone) tellArrived();
 }
 
 async function run() {
@@ -102,6 +107,7 @@ async function change(work: () => Promise<DesignLine>) {
   // The choice is saved by now, so a design that fails here must not report it as lost.
   await settleAll().catch(() => {});
   publish({ line, version: state.version + 1 });
+  tellArrived();
   nudgeDesigns();
 }
 export const choosePreset = (essayId: string, preset: boolean) =>
@@ -122,8 +128,19 @@ export const retryDesigns = () => change(() => api<DesignLine>("POST", "/designs
 const shownTime = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-/** The place of a creature while it waits for its design. Only what needs the design is missing. */
-export function Forming({ essayId }: { essayId: string }) {
+interface FormingProps {
+  /** Null while its essay is in Trash. */
+  essayId: string | null;
+  /** Leave out on its own entry. */
+  entry?: string;
+}
+
+/** What stands beside a silhouette until its design is ready. Its entry works meanwhile. */
+export function Forming({ essayId, entry }: FormingProps) {
+  // Its essay was just unlocked, or the page opened on one that waits.
+  useEffect(() => {
+    if (essayId) nudgeDesigns();
+  }, [essayId]);
   const { line } = useDesignLine();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,6 +162,8 @@ export function Forming({ essayId }: { essayId: string }) {
               ? `Your Fauna will start forming around ${shownTime(hold.until)}.`
               : "Your Fauna will keep its place."}
           </>
+        ) : !essayId ? (
+          "Its design waits until its essay leaves Trash."
         ) : (
           <span className="forming-now">
             <span className="working" aria-hidden="true" />
@@ -152,6 +171,11 @@ export function Forming({ essayId }: { essayId: string }) {
           </span>
         )}
       </p>
+      {entry && (
+        <p>
+          <Link href={`/journal/${entry}`}>Open its entry</Link>
+        </p>
+      )}
       <div className="row">
         {hold?.why === "failed" && (
           <Button busy={busy} onClick={act(retryDesigns)}>
@@ -163,9 +187,11 @@ export function Forming({ essayId }: { essayId: string }) {
             Resume
           </Button>
         )}
-        <Button busy={busy} onClick={act(() => choosePreset(essayId, true))}>
-          Use a preset
-        </Button>
+        {essayId && (
+          <Button busy={busy} onClick={act(() => choosePreset(essayId, true))}>
+            Use a preset
+          </Button>
+        )}
       </div>
       {error && (
         <p role="alert" className="small">

@@ -28,6 +28,7 @@ import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
 import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
 import { KIND_LABEL } from "./journal-page";
+import { Forming } from "./design-line";
 import { Settling } from "./settling";
 
 export function SpecimenPageView({ id }: { id: string }) {
@@ -157,14 +158,20 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
   const [first] = encounters;
   const look = recipe?.kind === "fauna" ? recipe.look : undefined;
   const drawn = recipe?.kind === "fauna" ? recipe.drawn : undefined;
+  const { isForming } = specimen;
   return (
     <article className={compact ? "stack" : "panel stack"}>
       <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
-          {look ? (
+          {look && !isForming ? (
             <Habitat look={look} small={compact} />
           ) : (
-            <Portrait specimen={specimen} size={compact ? "medium" : "large"} moving label={recipe?.shape} />
+            <Portrait
+              specimen={specimen}
+              size={compact ? "medium" : "large"}
+              moving
+              label={isForming ? "Its silhouette" : recipe?.shape}
+            />
           )}
         </div>
         <div className="stack">
@@ -175,10 +182,14 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               <span className="badge">
                 {TIER_LABEL[tier]} {KIND_LABEL[kind]}
               </span>{" "}
-              {kind === "fauna" && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
+              {kind === "fauna" && !isForming && (
+                <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>
+              )}
             </p>
           </div>
-          {recipe ? (
+          {isForming ? (
+            <Forming essayId={essay?.id ?? null} />
+          ) : recipe ? (
             <>
               <p>
                 {drawn ? drawn.about : [recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}
@@ -210,14 +221,16 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           </p>
         </div>
       </div>
-      {(look || drawn) && specimen.keywords.length > 0 && <Origins look={look} specimen={specimen} />}
-      {recipe && (
+      {!isForming && (look || drawn) && specimen.keywords.length > 0 && (
+        <Origins look={look} specimen={specimen} />
+      )}
+      {recipe && !isForming && (
         <section className="stack-tight" aria-labelledby={`${specimen.id}-history`}>
           <h2 id={`${specimen.id}-history`}>Natural history</h2>
           <Traits traits={historyOf(recipe)} />
         </section>
       )}
-      {recipe && (
+      {recipe && !isForming && (
         <Scene
           small={compact}
           home={home}

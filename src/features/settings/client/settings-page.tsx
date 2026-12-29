@@ -27,10 +27,11 @@ export function SettingsPage() {
   const answers = useAnswers();
   const backup = useResource<BackupStatus>("/backup");
   const { say } = saving;
-  // A new key, model or limit can let creatures that wait go on.
+  // A new key, model or limit can let creatures that wait go on. Reading the same settings again changes nothing.
+  const chosen = answers.data && JSON.stringify(answers.data);
   useEffect(() => {
-    if (answers.data) refreshDesigns().catch(() => {});
-  }, [answers.data]);
+    if (chosen) refreshDesigns().catch(() => {});
+  }, [chosen]);
   const current = useRef(category);
   // What was saved in one category says nothing about the next. A failure stays until something else is saved.
   useEffect(() => {

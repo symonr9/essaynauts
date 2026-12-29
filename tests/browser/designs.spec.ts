@@ -92,6 +92,34 @@ test("BW-37: a creature forms while the writer goes on, and its entry is all abo
     await expect(page.getByText(text, { exact: true })).toBeVisible();
 });
 
+test("BW-37: a creature has an entry while it forms, and the design takes its place there", async ({
+  server,
+  page,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  await page.goto(`${server.url}/journal`);
+  await expect(page.locator("main canvas").first()).toBeVisible();
+  await page.getByRole("link", { name: "Forming Fauna" }).click();
+  await expect(page.getByRole("img", { name: "Its silhouette" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Natural history" })).toBeHidden();
+  await page.getByLabel("Nickname").fill("Rook");
+  await page.getByRole("button", { name: "Save observations" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByLabel("What you noticed").fill("It waits.");
+  model.release();
+  await expect(page.getByText(example.about, { exact: true })).toBeVisible();
+  // What was being typed when the design came is still there, and can be saved.
+  await expect(page.getByLabel("What you noticed")).toHaveValue("It waits.");
+  await page.getByRole("button", { name: "Save observations" }).click();
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Old Zugzwang", { exact: true }).first()).toBeVisible();
+});
+
 test("BW-37: a creature that forms shows up after a reload and in a second tab", async ({
   server,
   page,
@@ -148,6 +176,53 @@ test("BW-37: the preset choice stays as saved when other designs fail", async ({
   await box.check();
   await page.waitForResponse(/\/api\/essays\/[^/]+\/worlds$/);
   await expect(box).toBeChecked();
+});
+
+test("BW-37: Settings stays quiet while a design is being made", async ({ server, page, model }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  let looks = 0;
+  page.on("request", (request) => {
+    if (/\/api\/(designs|answers|worlds\/settle)/.test(request.url())) looks++;
+  });
+  await page.goto(`${server.url}/settings#worlds`);
+  await expect(page.getByText(/1 waiting/)).toBeVisible();
+  // Long enough for a loop to show, and shorter than the wait before the next look.
+  await page.waitForTimeout(2500);
+  expect(looks).toBeLessThan(12);
+  model.release();
+  await expect(page.getByText(/1 waiting/)).toBeHidden({ timeout: 15_000 });
+});
+
+test("BW-37: a work's page swaps a silhouette for the design", async ({ server, page, model }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const headers = {
+    origin: server.url,
+    "x-essaynauts-key": await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? ""),
+  };
+  const post = async (path: string, data: object) => {
+    const reply = await page.request.post(`${server.url}/api${path}`, { data, headers });
+    expect(reply.status(), await reply.text()).toBe(200);
+    return reply.json();
+  };
+  const { id } = await post("/books", { title: "The Slow Harbor", author: "A. Vale" });
+  const essay = await post("/essays", { books: [id] });
+  await page.goto(`${server.url}/essays/${essay.id}`);
+  await writeIn(page, "Markdown");
+  await page.getByLabel("Essay text in Markdown").fill("The board waits in the kitchen. ".repeat(100));
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  await side.getByRole("tab", { name: "Properties" }).click();
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  await page.goto(`${server.url}/library/${id}`);
+  await expect(page.getByRole("link", { name: "Forming Fauna" }).first()).toBeVisible();
+  model.release();
+  await expect(page.getByRole("link", { name: "Old Zugzwang" }).first()).toBeVisible({ timeout: 15_000 });
 });
 
 test("BW-37: a preset skips the wait, and one chosen first sends nothing", async ({

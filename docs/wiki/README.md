@@ -70,7 +70,7 @@ Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words
 
 ### What does Dynamic Fauna send to my AI?
 
-The essay's title and up to 40 single words from it, never a sentence. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices, and BW-36 in `tests/unit/designs.test.ts` checks them.
+The essay's title and up to 40 single words from it, never a sentence. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices, and BW-36 in `tests/unit/designs.test.ts` checks them.
 
 ### Will my creature evolve?
 

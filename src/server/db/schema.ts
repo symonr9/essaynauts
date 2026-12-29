@@ -444,6 +444,8 @@ export const specimen = sqliteTable(
     offers: text("offers").notNull(),
     needs: text("needs").notNull(),
     recipe: text("recipe").notNull(),
+    /** A model is making its design. Until then it is shown as a silhouette of this built-in one, without its name. */
+    forming: integer("forming", { mode: "boolean" }).notNull().default(false),
     revision: integer("revision").notNull().default(1),
     nickname: text("nickname").notNull().default(""),
     observation: text("observation").notNull().default(""),

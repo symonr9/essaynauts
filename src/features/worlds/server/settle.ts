@@ -1,6 +1,19 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, not, notExists, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  notInArray,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { present, readAnswers } from "@/features/answers/server/settings";
 import { isDynamic } from "@/features/answers/shared/answers";
@@ -100,6 +113,8 @@ export interface Found {
   keywords?: Keyword[];
   /** The other books its essay was about. */
   alsoAbout?: string[];
+  /** Its essay is still here and did not choose a preset. */
+  canForm?: boolean;
 }
 
 const bodyOf = ({ look, outline }: FaunaRecipe): string => look?.body ?? outline.plan;
@@ -161,7 +176,7 @@ function homeOf(app: App, tx: Db, found: Found): Required<Neighborhood> {
   };
 }
 
-function keep(app: App, tx: Db, found: Found, recipe: SpecimenRecipe, signature: string) {
+function keep(app: App, tx: Db, found: Found, recipe: SpecimenRecipe, signature: string, forming: boolean) {
   tx.insert(specimen)
     .values({
       id: found.id,
@@ -174,37 +189,55 @@ function keep(app: App, tx: Db, found: Found, recipe: SpecimenRecipe, signature:
       offers: recipe.offers,
       needs: recipe.needs,
       recipe: JSON.stringify(recipe),
+      forming,
       foundAt: found.foundAt,
     })
     .run();
 }
 
-/** What the rules decide about a creature before a model designs it: how rare it is, its size and what it offers. */
-export const faunaBase = (app: App, tx: Db, found: Found): FaunaRecipe =>
-  makeKeywordFauna(found.seed, 0, homeOf(app, tx, found), found.keywords ?? []).recipe;
-
 /** Whether another discovery has this look or this name already. */
-const isUsed = (app: App, tx: Db, same: ReturnType<typeof eq>) =>
+const isUsed = (app: App, tx: Db, same: SQL) =>
   tx
     .select({ id: specimen.id })
     .from(specimen)
     .where(and(eq(specimen.ownerId, app.ownerId), same))
     .get() !== undefined;
 
-/** Keep a creature a model designed. Returns false when it looks or is named like another one. */
-export function settleDrawn(app: App, tx: Db, found: Found, recipe: FaunaRecipe): boolean {
+/**
+ * Give a creature that forms the design a model made. Its rarity, its neighbors and what the reader wrote stay. Returns
+ * false when it looks or is named like another one.
+ */
+export function settleDrawn(app: App, tx: Db, id: string, recipe: FaunaRecipe): boolean {
   const signature = signatureOf(recipe);
-  if (isUsed(app, tx, eq(specimen.signature, signature))) return false;
-  if (isUsed(app, tx, sql`lower(${specimen.name}) = lower(${recipe.name})`)) return false;
-  keep(app, tx, found, recipe, signature);
+  const isTaken = (same: SQL) => isUsed(app, tx, and(ne(specimen.id, id), same)!);
+  if (isTaken(eq(specimen.signature, signature))) return false;
+  if (isTaken(sql`lower(${specimen.name}) = lower(${recipe.name})`)) return false;
+  tx.update(specimen)
+    .set({ name: recipe.name, signature, recipe: JSON.stringify(recipe), forming: false })
+    .where(eq(specimen.id, id))
+    .run();
   return true;
 }
+
+/** Show the built-in design behind a silhouette. Without an ID, behind all of them. */
+export const showPreset = (app: App, tx: Db, id?: string) =>
+  tx
+    .update(specimen)
+    .set({ forming: false })
+    .where(
+      and(
+        eq(specimen.ownerId, app.ownerId),
+        eq(specimen.forming, true),
+        id === undefined ? undefined : eq(specimen.id, id),
+      ),
+    )
+    .run();
 
 /**
  * Give one earned discovery its design and save it. The tier comes from the event alone, so looking for something
  * distinct never changes how rare it is. Returns false when nothing distinct was found.
  */
-function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
+function settleOne(app: App, tx: Db, found: Found, recent: Recent, waits = false): boolean {
   const home = homeOf(app, tx, found);
   const { tuning, roots } = home;
   const motifs = roots.map(({ motif }) => motif);
@@ -215,7 +248,7 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
     const outline = shapeFrom(seed, attempt, motifs, tuning.fantasy, tuning.source);
     return { recipe: makeFauna(seed, attempt, home, outline) };
   };
-  const isTaken = (same: ReturnType<typeof eq>) => isUsed(app, tx, same);
+  const isTaken = (same: SQL) => isUsed(app, tx, same);
   type Choice = { recipe: SpecimenRecipe; signature: string };
   let chosen: Choice | null = null;
   /** A distinct species whose name is used. */
@@ -247,7 +280,7 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent): boolean {
   }
   if (!chosen) return false;
   const { recipe, signature } = chosen;
-  keep(app, tx, found, recipe, signature);
+  keep(app, tx, found, recipe, signature, waits && found.canForm === true);
   recent.quirks = [recipe.quirk, ...recent.quirks].slice(0, RECENT);
   if (recipe.kind === "fauna") recent.bodies = [bodyOf(recipe), ...recent.bodies].slice(0, RECENT_BODIES);
   return true;
@@ -313,7 +346,18 @@ const unsettledFauna = (app: App, tx: Db) =>
 
 /** Creatures that wait for a model. An essay that is gone, or that chose a preset, never waits. */
 export const formingFauna = (app: App, tx: Db) =>
-  and(unsettledFauna(app, tx), isNotNull(creature.essayId), eq(creature.preset, false));
+  and(
+    eq(creature.ownerId, app.ownerId),
+    isNotNull(creature.unlockedAt),
+    isNotNull(creature.essayId),
+    eq(creature.preset, false),
+    notExists(
+      tx
+        .select({ id: specimen.id })
+        .from(specimen)
+        .where(and(eq(specimen.id, creature.id), eq(specimen.forming, false))),
+    ),
+  );
 
 export function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): Found {
   const { id, seed, unlockedAt } = row;
@@ -336,16 +380,19 @@ export function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): 
     themes: context.themes,
     keywords: context.keywords,
     alsoAbout,
+    canForm: row.essayId !== null && !row.preset,
   };
 }
 
-/** Settle one essay's creature now, before its link goes away. Returns false if its design is still owed. */
+/** Settle one essay's creature now, before its link goes away. It takes a preset. Returns false if one is still owed. */
 export function settleCreature(app: App, tx: Db, essayId: string): boolean {
   const row = tx
     .select()
     .from(creature)
-    .where(and(unsettledFauna(app, tx), eq(creature.essayId, essayId)))
+    .where(and(eq(creature.ownerId, app.ownerId), eq(creature.essayId, essayId)))
     .get();
+  if (row) showPreset(app, tx, row.id);
+  if (row && isUsed(app, tx, eq(specimen.id, row.id))) return true;
   return !row || settleOne(app, tx, faunaFrom(app, tx, row), recentOf(app, tx));
 }
 
@@ -364,10 +411,9 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
   stuckIn.set(app, stuck);
   const waits = isDynamic(present(readAnswers(app)));
   return app.write((tx) => {
-    /** Creatures to settle here, without the ones a model will design. */
-    const owedFauna = waits
-      ? and(unsettledFauna(app, tx), not(formingFauna(app, tx)!))
-      : unsettledFauna(app, tx);
+    // Nothing is on its way any more once the reader turned AI off or chose presets.
+    if (!waits) showPreset(app, tx);
+    const owedFauna = unsettledFauna(app, tx);
     const blank = and(eq(planet.ownerId, app.ownerId), isNull(planet.recipe), isNotNull(planet.revealedAt));
     const grown = and(
       eq(milestone.ownerId, app.ownerId),
@@ -409,7 +455,7 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
     let failures = 0;
     for (const item of found) {
       stuck.delete(item.id);
-      if (settleOne(app, tx, item, recent)) continue;
+      if (settleOne(app, tx, item, recent, waits)) continue;
       stuck.add(item.id);
       if (++failures === FAILURES) break;
     }
@@ -431,8 +477,7 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
         .from(creature)
         .where(and(owedFauna, inArray(creature.id, ids)))
         .get()!.total;
-    const forming = waits ? tx.select(count).from(creature).where(formingFauna(app, tx)).get()!.total : 0;
-    return { left: total - unresolved, unresolved, forming };
+    return { left: total - unresolved, unresolved };
   });
 }
 

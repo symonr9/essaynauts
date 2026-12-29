@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "./api";
-import { onChanged } from "./changes";
+import { onArrived, onChanged } from "./changes";
 import { afterPress } from "./press";
 
 export interface Resource<T> {
@@ -66,7 +66,11 @@ export function useResource<T>(path: string | null, { keep = false, still = fals
     void load();
     return () => request.current?.abort();
   }, [load]);
-  useEffect(() => (still ? undefined : onChanged(() => void load())), [load, still]);
+  useEffect(() => {
+    if (still) return;
+    const stops = [onChanged, onArrived].map((listen) => listen(() => void load()));
+    return () => stops.forEach((stop) => stop());
+  }, [load, still]);
   const set = useCallback(
     (data: T) => {
       // An answer that is under way is older than this.

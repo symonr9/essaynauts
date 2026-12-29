@@ -28,7 +28,7 @@ An essay's nouns and verbs shape its Fauna. How it gets drawn depends on the mod
 - **Preset** picks from about 500 built-in creatures. It works without AI.
 - **Dynamic** makes a new creature for your essay, with its own name, story and habits. It is the default once you [set up AI](Search-and-summaries.md).
 
-A Dynamic creature takes a while to form. Keep writing, and it will appear when it is ready. If you don't want to wait, choose **Use a preset**. Choose that before unlocking, and nothing from the essay is sent.
+A Dynamic creature takes a while to form. Until then you'll see a silhouette. You can already open its entry, give it a nickname and write what you noticed. If you don't want to wait, choose **Use a preset**. Choose that before unlocking, and nothing from the essay is sent.
 
 Dynamic makes up to 20 creatures an hour, counting tries that fail. You can change the limit or pause it. Creatures over the limit wait their turn.
 

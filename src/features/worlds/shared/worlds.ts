@@ -23,6 +23,8 @@ export const WORLD_KINDS = [
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
 
+/** What a creature is called until its design is ready. */
+export const FORMING_NAME = "Forming Fauna";
 export interface Specimen {
   id: string;
   kind: "flora" | "fauna";
@@ -34,6 +36,8 @@ export interface Specimen {
   book: { id: string; title: string } | null;
   /** Its book is hidden, so the book is not named. */
   inHidden?: boolean;
+  /** A model is making its design. The recipe only gives its silhouette. */
+  isForming?: boolean;
   /** Null when this version cannot read the saved design. The name and observations still work. */
   recipe: SpecimenRecipe | null;
 }
@@ -146,8 +150,6 @@ export interface EssayCreature {
   found: Specimen | null;
   /** The writer chose a built-in design for it, or no model could make one. */
   isPreset: boolean;
-  /** It waits for a model. */
-  isForming: boolean;
   /** A model designs new creatures, so there is a choice to make before one is unlocked. */
   isDynamic: boolean;
 }
@@ -169,8 +171,6 @@ export interface EssayWorlds {
 export interface Settled {
   left: number;
   unresolved: number;
-  /** Creatures that wait for a model. */
-  forming: number;
 }
 
 /** Why no design is being made while some wait. */

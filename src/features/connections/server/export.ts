@@ -10,6 +10,7 @@ import { shownDate, shownDay } from "@/features/library/shared/dates";
 import { wordsFor } from "@/features/library/shared/media";
 import { readNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
+import { shownSpecies } from "@/features/worlds/server/worlds";
 import { book, connection, essay, note, specimen, subject, wonder } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -323,7 +324,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       .select({
         id: specimen.id,
         kind: specimen.kind,
-        name: specimen.name,
+        name: shownSpecies,
         nickname: specimen.nickname,
         tier: specimen.tier,
         book: specimen.bookId,

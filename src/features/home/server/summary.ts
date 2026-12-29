@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { listBooks } from "@/features/library/server/books";
 import { readMotif, readPlanet, readSpecimen } from "@/features/worlds/server/settle";
+import { FORMING_NAME } from "@/features/worlds/shared/worlds";
 import { moonsFor } from "@/features/worlds/shared/planet";
 import {
   book,
@@ -235,6 +236,7 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
       bookTitle: book.title,
       recipe: specimen.recipe,
       signature: specimen.signature,
+      forming: specimen.forming,
     })
     .from(specimen)
     // A book the reader hid keeps its name off Home, as it does everywhere else.
@@ -261,7 +263,8 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
         ? {
             id: newest.id,
             kind: newest.kind,
-            name: newest.name,
+            name: newest.forming ? FORMING_NAME : newest.name,
+            ...(newest.forming && { isForming: true }),
             nickname: newest.nickname,
             tier: newest.tier,
             foundAt: newest.foundAt,

@@ -203,10 +203,16 @@ describe("BW-36 the line of designs", () => {
   it("waits for a model, sends the title and words alone, and shows what came back", async () => {
     await withClaude();
     const id = await unlock();
-    expect(await settle()).toEqual({ left: 0, unresolved: 0, forming: 1 });
-    expect(await creatureOf(id)).toEqual({ found: null, isPreset: false, isForming: true, isDynamic: true });
+    expect(await settle()).toEqual({ left: 0, unresolved: 0 });
+    expect(await creatureOf(id)).toMatchObject({
+      found: { name: "Forming Fauna", isForming: true },
+      isPreset: false,
+      isDynamic: true,
+    });
     expect(await next()).toMatchObject({ waiting: 0, sent: 1, hold: null });
-    expect(await creatureOf(id)).toMatchObject({ isForming: false, found: { name: "Creature 1" } });
+    const { found } = await creatureOf(id);
+    expect(found).toMatchObject({ name: "Creature 1" });
+    expect(found).not.toHaveProperty("isForming");
     const page = await pageOf(id);
     expect(page.recipe).toMatchObject({ drawn: { eats: example.eats }, shape: example.about });
     expect(page.recipe).not.toHaveProperty("look");
@@ -266,6 +272,72 @@ describe("BW-36 the line of designs", () => {
     expect(await next()).toMatchObject({ waiting: 0, sent: 1, hold: null });
     await settle();
     expect(await isDrawn(id)).toBe(false);
+  });
+
+  it("lets the reader name and describe a creature while it forms, and keeps that with its design", async () => {
+    await withClaude();
+    const id = await unlock();
+    await settle();
+    const rules = () => {
+      const { offers, needs, bookId, foundAt, tier } = app.db.select().from(specimen).get()!;
+      return { offers, needs, bookId, foundAt, tier };
+    };
+    const [before, kept] = [await pageOf(id), rules()];
+    expect(before).toMatchObject({ name: "Forming Fauna", isForming: true, encounters: [] });
+    await ok("PUT", `/journal/${before.id}`, {
+      baseRevision: before.revision,
+      nickname: "Rook",
+      observation: "It waits.",
+    });
+    await next();
+    const after = await pageOf(id);
+    expect(rules()).toEqual(kept);
+    expect(after).toMatchObject({
+      name: "Creature 1",
+      nickname: "Rook",
+      observation: "It waits.",
+      tier: before.tier,
+    });
+    // What the reader was typing when the design came can still be saved.
+    const { nickname, observation, revision } = after;
+    await ok("PUT", `/journal/${after.id}`, { baseRevision: revision, nickname, observation });
+    expect(revision).toBe(before.revision + 1);
+  });
+
+  it("keeps the name behind a silhouette to itself", async () => {
+    await withClaude();
+    await unlock();
+    await settle();
+    const { name } = app.db.select().from(specimen).get()!;
+    const told = [
+      await ok("GET", "/journal"),
+      await ok("GET", `/journal?q=${encodeURIComponent(name)}`),
+      await ok("GET", "/home"),
+    ];
+    const { found } = (await creatureOf(app.db.select().from(essay).get()!.id))!;
+    expect(found!.name).toBe("Forming Fauna");
+    expect(told[0].specimens).toMatchObject([{ name: "Forming Fauna", isForming: true }]);
+    expect(told[1].total).toBe(0);
+    expect(told[2].journal.newest).toMatchObject({ name: "Forming Fauna", isForming: true });
+  });
+
+  it("never makes Flora wait", async () => {
+    await withClaude();
+    await ok("POST", "/books", { title: "A Book", author: "A. Vale", status: "reading" });
+    await settle();
+    const rows = app.db.select().from(specimen).all();
+    expect(rows.map(({ kind, forming }) => [kind, forming])).toEqual([["flora", false]]);
+  });
+
+  it("shows the built-in design at once when the writer stops waiting", async () => {
+    await withClaude();
+    const id = await unlock();
+    await settle();
+    const { name } = app.db.select().from(specimen).get()!;
+    await ok("PUT", `/essays/${id}/preset`, { preset: true });
+    expect(await pageOf(id)).toMatchObject({ name });
+    expect(await next()).toMatchObject({ waiting: 0 });
+    expect(sent).toEqual([]);
   });
 
   it("makes the newest first", async () => {
@@ -368,7 +440,7 @@ describe("BW-36 the line of designs", () => {
       expect(line.sent).toBe(length);
       await next();
       expect(sent.length).toBe(length);
-      expect((await creatureOf(id)).isForming).toBe(true);
+      expect((await creatureOf(id)).found!.isForming).toBe(true);
       reply = () => says(another());
       expect(await ok("POST", "/designs/retry")).toMatchObject({ hold: null });
       expect(await next()).toMatchObject({ waiting: 1 });
@@ -408,7 +480,7 @@ describe("BW-36 the line of designs", () => {
       else await ok("PATCH", "/answers", { provider: "off" });
       release();
       await making;
-      expect(app.db.select().from(specimen).all()).toEqual([]);
+      expect(app.db.select().from(specimen).get()!.recipe).not.toContain("drawn");
       if (how === "Trash") return;
       await settle();
       expect(await isDrawn(id)).toBe(false);
@@ -524,8 +596,11 @@ describe("BW-36 the line of designs", () => {
     await next();
     const { name } = await pageOf(first);
     const second = await unlock("Another");
+    await settle();
+    expect((await creatureOf(second)).found!.isForming).toBe(true);
     await designs({ mode: "preset" });
     await settle();
+    expect((await creatureOf(second)).found).not.toHaveProperty("isForming");
     expect(await isDrawn(second)).toBe(false);
     expect((await pageOf(first)).name).toBe(name);
   });
@@ -542,9 +617,12 @@ describe("BW-36 the line of designs", () => {
   it("leaves nothing of a deleted essay waiting, and no word of it with a kept creature", async () => {
     await withClaude();
     const id = await unlock();
+    await settle();
     const { id: row } = app.db.select().from(creature).where(eq(creature.essayId, id)).get()!;
+    expect(app.db.select().from(specimen).get()!.forming).toBe(true);
     await ok("POST", `/essays/${id}/move/trash`);
     await ok("POST", "/trash/delete", { items: [{ id, keepCreature: true }] });
+    expect(app.db.select().from(specimen).get()!.forming).toBe(false);
     expect(await next()).toMatchObject({ waiting: 0 });
     expect(sent).toEqual([]);
     expect(app.db.select().from(essay).all()).toEqual([]);

@@ -10,7 +10,7 @@ import type { App } from "@/server/platform/app";
 import { faunaDesign, isPicture, SHAPES } from "../shared/drawn";
 import { type FaunaRecipe, withDesign } from "../shared/specimens";
 import type { DesignHold, DesignLine } from "../shared/worlds";
-import { faunaBase, faunaFrom, formingFauna, readContext, settleDrawn } from "./settle";
+import { formingFauna, readContext, readSpecimen, settle, settleDrawn, showPreset } from "./settle";
 
 /*
  * One line for every design a model makes. One is made at a time, newest first, and no more than the reader's limit in
@@ -163,8 +163,9 @@ export function retryDesigns(app: App): DesignLine {
 
 const find = (app: App, tx: Db, id?: string) =>
   tx
-    .select({ row: creature, title: essay.title })
+    .select({ row: creature, title: essay.title, recipe: specimen.recipe, signature: specimen.signature })
     .from(creature)
+    .innerJoin(specimen, eq(specimen.id, creature.id))
     .innerJoin(essay, eq(essay.id, creature.essayId))
     .where(and(formingFauna(app, tx), isNull(essay.trashedAt), id ? eq(creature.id, id) : undefined))
     .orderBy(desc(creature.unlockedAt), asc(creature.id))
@@ -192,20 +193,19 @@ export async function makeDesign(app: App): Promise<DesignLine> {
   making.add(app);
   const consent = consentOf(app);
   try {
-    const next = await app.write((tx) => {
-      const found = find(app, tx);
-      return found && { ...found, base: faunaBase(app, tx, faunaFrom(app, tx, found.row)) };
-    });
-    // The ones that wait are in Trash.
-    if (!next) return { ...before, waiting: 0 };
-    const { id } = next.row;
-    const isMade = await ask(app, consent, next).catch((error: unknown) => {
-      if (error instanceof AppError && OWN_FAULT.has(error.code)) return false;
-      throw error;
-    });
-    if (!isMade) {
-      await app.write((tx) => tx.update(creature).set({ preset: true }).where(eq(creature.id, id)).run());
-    }
+    // A creature unlocked a moment ago may have no place yet.
+    await settle(app);
+    const found = find(app, app.db);
+    if (!found) return { ...before, waiting: 0 };
+    const { id } = found.row;
+    const base = readSpecimen(found);
+    const isMade =
+      base?.kind === "fauna" &&
+      (await ask(app, consent, { ...found, base }).catch((error: unknown) => {
+        if (error instanceof AppError && OWN_FAULT.has(error.code)) return false;
+        throw error;
+      }));
+    if (!isMade) await app.write((tx) => showPreset(app, tx, id));
     making.delete(app);
     return designLine(app, id);
   } catch (error) {
@@ -292,7 +292,7 @@ function ask(app: App, consent: Consent, { row, title, base }: Next): Promise<bo
         const power = base.power === null ? null : drawn.power;
         const isKept =
           (base.power === null) === (power === null) &&
-          settleDrawn(app, tx, faunaFrom(app, tx, now.row), withDesign(base, { ...drawn, power }));
+          settleDrawn(app, tx, row.id, withDesign(base, { ...drawn, power }));
         note(tx, isKept ? "kept" : "unusable");
         return isKept ? "kept" : "again";
       });
@@ -303,7 +303,7 @@ function ask(app: App, consent: Consent, { row, title, base }: Next): Promise<bo
   });
 }
 
-/** Choose a built-in design for one essay's creature, or let a model design it. Only before it has a design. */
+/** Choose a built-in design for one essay's creature, or let a model design it. One that has its design keeps it. */
 export async function choosePreset(app: App, essayId: string, preset: boolean): Promise<DesignLine> {
   await app.write((tx) => {
     const { changes } = tx
@@ -312,6 +312,8 @@ export async function choosePreset(app: App, essayId: string, preset: boolean): 
       .where(and(eq(creature.essayId, essayId), eq(creature.ownerId, app.ownerId)))
       .run();
     if (!changes) throw notFound("essay");
+    const { id } = tx.select({ id: creature.id }).from(creature).where(eq(creature.essayId, essayId)).get()!;
+    if (preset) showPreset(app, tx, id);
     app.audit(tx, preset ? "essay.preset_on" : "essay.preset_off", essayId);
   });
   return designLine(app);

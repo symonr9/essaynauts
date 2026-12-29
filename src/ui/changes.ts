@@ -19,6 +19,19 @@ export function beginWrite(): (isDone: boolean) => void {
 export const writesSoFar = () => writes;
 export const isWriting = () => begun.size > 0;
 
+/**
+ * A design arrived that no write of this page made. Pages that show one read again. What the reader is choosing from or
+ * writing in does not hear of it, because nothing of theirs changed.
+ */
+const waiters = new Set<() => void>();
+export function onArrived(read: () => void): () => void {
+  waiters.add(read);
+  return () => void waiters.delete(read);
+}
+export const tellArrived = (): void => {
+  for (const read of [...waiters]) read();
+};
+
 function tell(): void {
   for (const read of [...readers]) read();
 }

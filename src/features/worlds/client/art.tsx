@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { describeHabitat, drawHabitat, type Look } from "../shared/menagerie/creatures";
 import type { MotifKey } from "../shared/motifs";
 import { drawGlobe, type PlanetRecipe, planetColors, type Stage } from "../shared/planet";
-import { type Raster, toRgba } from "../shared/raster";
+import { type Raster, silhouette, toRgba } from "../shared/raster";
 import { drawScene, nowhere } from "../shared/scene";
 import { drawSpecimen, specimenColors } from "../shared/specimens";
 import { tint } from "../shared/tuning";
@@ -76,18 +76,23 @@ interface PortraitProps {
   moving?: boolean;
 }
 
-export function Portrait({ specimen: { recipe }, size = "small", label, moving }: PortraitProps) {
+/** One quiet color for every creature that forms. It shows on a light and a dark page. */
+const SHADE = ["#71679c"];
+
+export function Portrait({ specimen: { recipe, isForming }, size = "small", label, moving }: PortraitProps) {
   const [poses, palette] = useMemo(
     () =>
       recipe
-        ? ([[drawSpecimen(recipe, 0), drawSpecimen(recipe, 1)], specimenColors(recipe)] as const)
+        ? isForming
+          ? ([[silhouette(drawSpecimen(recipe, 0))], SHADE] as const)
+          : ([[drawSpecimen(recipe, 0), drawSpecimen(recipe, 1)], specimenColors(recipe)] as const)
         : [null, []],
-    [recipe],
+    [recipe, isForming],
   );
   const className = `art-sprite-${size}`;
   if (!recipe || !poses) return <span className={`art-missing ${className}`} aria-hidden="true" />;
   const still = <Pixels raster={poses[0]} palette={palette} className={className} label={label} />;
-  if (!moving) return still;
+  if (!moving || !poses[1]) return still;
   return (
     <span className="gesture">
       {still}
@@ -131,7 +136,7 @@ interface SceneProps {
 
 export function Scene({ home, residents, label, small }: SceneProps) {
   const painting = useMemo(() => {
-    const recipes = residents.flatMap(({ recipe }) => recipe ?? []);
+    const recipes = residents.flatMap(({ recipe, isForming }) => (isForming ? [] : (recipe ?? [])));
     const first = recipes[0];
     const recipe = home?.recipe ?? (first && nowhere(first.motif, first.name));
     return recipe && drawScene(recipe, home?.stage ?? 0, recipes, 0, home?.influence);

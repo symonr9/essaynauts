@@ -15,7 +15,7 @@ The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their n
 5. **One line, one at a time.** The newest creature goes first. A design that cannot be used, or a reply that breaks off, is asked for once more, and then the creature takes a preset. When the model declines, the creature takes a preset at once. A name or picture that is already in the collection counts as one that cannot be used.
 6. **A limit for each hour.** It is 20 unless the reader changes it. Retries and failures count. The count comes from the activity log, so restarting the app or opening another tab changes nothing. Past the limit, creatures wait.
 7. **A problem with the account holds the whole line.** Nothing switches to a preset unless the reader says so. The page says why, and offers **Try again** and **Use a preset**.
-8. **Only the creature waits.** Writing, saving and questions to AI go on. A design has its own lane, so it never blocks a question.
+8. **Nothing waits for a design.** At unlock the creature gets an entry with a built-in creature behind a silhouette. The reader can open it, give it a nickname and write about it. The design takes its place when it is ready, and what the reader wrote stays. **Use a preset** shows the built-in one at once. The silhouette is only a stand-in, so the design can have another shape. A design has its own lane, so it never blocks a question to AI. The maintainer asked for this on 2026-12-29, after an earlier version left the place empty.
 9. **An essay can opt out.** **Use a preset**, before unlocking, keeps its title and keywords from being sent.
 10. **A restore pauses the line,** so an old library cannot spend anything by itself. The pause is saved before anything is replaced. With AI off or in Preset mode there is nothing to pause, and creatures that waited take presets.
 11. **A creature that is kept keeps its name and story.** When an essay is deleted for good, its keywords go. A Dynamic creature the reader chose to keep stays whole, and the dialog says it may mention the essay. Its name is no longer sent to a model.
@@ -23,6 +23,7 @@ The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their n
 ## Alternatives
 
 - Asking for an image would leave the style, cost more and could not be checked.
+- An empty place until the design is ready is simpler. It kept the creature out of the Field Journal and left nothing to open.
 - Making designs only when an entry is opened would spend less, but the wait would come at the moment of the reveal.
 - A limit in money would be clearer. Providers do not all report a cost, so the limit counts requests.
 
@@ -59,6 +60,7 @@ New flows: an essay's title and keywords out to the chosen provider, and a desig
 - An essay in a language without spaces, or one other than English, gives few or no keywords. The design then rests on its title.
 - **Seen together** still uses fixed lines, because it is about two creatures.
 - Designs continue only while a page of the app is open. One that was already sent is kept if the page closes.
+- The name of the built-in creature is hidden, but its recipe reaches the page to draw the silhouette.
 
 ## Revisit
 
