@@ -219,17 +219,16 @@ export function settleDrawn(app: App, tx: Db, id: string, recipe: FaunaRecipe): 
   return true;
 }
 
+/** Written out, because SQLite uses the small index only for a value that it can see. */
+const isForming = sql`${specimen.forming} = 1`;
+
 /** Show the built-in design behind a silhouette. Without an ID, behind all of them. */
 export const showPreset = (app: App, tx: Db, id?: string) =>
   tx
     .update(specimen)
     .set({ forming: false })
     .where(
-      and(
-        eq(specimen.ownerId, app.ownerId),
-        eq(specimen.forming, true),
-        id === undefined ? undefined : eq(specimen.id, id),
-      ),
+      and(eq(specimen.ownerId, app.ownerId), isForming, id === undefined ? undefined : eq(specimen.id, id)),
     )
     .run();
 
@@ -402,6 +401,27 @@ export function settleCreature(app: App, tx: Db, essayId: string): boolean {
  */
 const stuckIn = new WeakMap<App, Set<string>>();
 
+const blankPlanets = (app: App) =>
+  and(eq(planet.ownerId, app.ownerId), isNull(planet.recipe), isNotNull(planet.revealedAt));
+const unsettledFlora = (app: App, tx: Db) =>
+  and(
+    eq(milestone.ownerId, app.ownerId),
+    isNotNull(milestone.revealedAt),
+    notExists(tx.select({ id: specimen.id }).from(specimen).where(eq(specimen.id, milestone.id))),
+  );
+
+/** Whether anything needs a design. Pages ask often, and a write would make every save wait and search catch up. */
+function isOwed(app: App, waits: boolean): boolean {
+  const { db } = app;
+  const isMine = and(eq(specimen.ownerId, app.ownerId), isForming);
+  return !!(
+    (!waits && db.select({ id: specimen.id }).from(specimen).where(isMine).limit(1).get()) ||
+    db.select({ id: planet.bookId }).from(planet).where(blankPlanets(app)).limit(1).get() ||
+    db.select({ id: milestone.id }).from(milestone).where(unsettledFlora(app, db)).limit(1).get() ||
+    db.select({ id: creature.id }).from(creature).where(unsettledFauna(app, db)).limit(1).get()
+  );
+}
+
 /**
  * Give designs to the next few discoveries. The browser calls this until none are left, so a large import, a save and
  * an export never wait for art. Calling it again changes nothing that is already settled.
@@ -410,16 +430,13 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
   const stuck = stuckIn.get(app) ?? new Set<string>();
   stuckIn.set(app, stuck);
   const waits = isDynamic(present(readAnswers(app)));
+  if (!isOwed(app, waits)) return { left: 0, unresolved: 0 };
   return app.write((tx) => {
     // Nothing is on its way any more once the reader turned AI off or chose presets.
     if (!waits) showPreset(app, tx);
     const owedFauna = unsettledFauna(app, tx);
-    const blank = and(eq(planet.ownerId, app.ownerId), isNull(planet.recipe), isNotNull(planet.revealedAt));
-    const grown = and(
-      eq(milestone.ownerId, app.ownerId),
-      isNotNull(milestone.revealedAt),
-      notExists(tx.select({ id: specimen.id }).from(specimen).where(eq(specimen.id, milestone.id))),
-    );
+    const blank = blankPlanets(app);
+    const grown = unsettledFlora(app, tx);
     const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
     const owed = (ids: string[], isStuck: boolean, room: number): Found[] => {
       if (room <= 0) return [];

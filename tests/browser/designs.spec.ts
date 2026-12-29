@@ -225,6 +225,37 @@ test("BW-37: a work's page swaps a silhouette for the design", async ({ server, 
   await expect(page.getByRole("link", { name: "Old Zugzwang" }).first()).toBeVisible({ timeout: 15_000 });
 });
 
+test("BW-37: a design reads only what shows it again", async ({ server, page, model }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  await page.goto(`${server.url}/journal`);
+  const entry = page.getByRole("link", { name: "Forming Fauna" });
+  await expect(entry).toBeVisible();
+  const reads: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET" && request.url().includes("/api/"))
+      reads.push(new URL(request.url()).pathname);
+  });
+  // An entry that was opened and closed unchanged reads nothing again, even while a design is being made.
+  await entry.click();
+  await expect(page.getByRole("img", { name: "Its silhouette" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.waitForTimeout(500);
+  expect(reads.filter((path) => path === "/api/journal")).toEqual([]);
+  await page.goto(`${server.url}/settings#worlds`);
+  await expect(page.getByText(/1 waiting/)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  reads.length = 0;
+  model.release();
+  await expect(page.getByText(/1 waiting/)).toBeHidden({ timeout: 15_000 });
+  await page.waitForTimeout(500);
+  expect(reads.filter((path) => /answers|backup|search|tags/.test(path))).toEqual([]);
+});
+
 test("BW-37: a preset skips the wait, and one chosen first sends nothing", async ({
   server,
   page,

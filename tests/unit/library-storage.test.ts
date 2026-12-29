@@ -59,6 +59,7 @@ const SHIPPED: Record<string, string> = {
   "0021_auto_sources.sql": "834b1511e0bfff91",
   "0022_dynamic_designs.sql": "c3957094279689f0",
   "0023_forming_fauna.sql": "c61b6beba34e524a",
+  "0024_forming_index.sql": "0ec00b715cc95618",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */

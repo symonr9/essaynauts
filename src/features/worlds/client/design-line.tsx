@@ -50,7 +50,8 @@ async function learn(line: DesignLine) {
     (before && (line.waiting < before.waiting || (before.hold?.why === "busy" && !isBusy)));
   // One that became a preset gets its built-in design now.
   if (isDone) await settleAll().catch(() => {});
-  const isNews = isDone || line.waiting !== before?.waiting;
+  // A page that just opened has read everything, unless a design came at that moment.
+  const isNews = isDone || (before ? line.waiting !== before.waiting : line.waiting + line.sent > 0);
   publish({ line, version: state.version + (isNews ? 1 : 0) });
   if (isDone) tellArrived();
 }

@@ -102,10 +102,16 @@ const countWords = (text: string) => {
 export function namesIn(text: string): (word: string, common: number) => boolean {
   const inside = new Set<string>();
   const plain = new Set<string>();
-  for (const [, before = "", word = ""] of text.replace(/[’']s\b/g, "").matchAll(/([^\p{L}]*)(\p{L}+)/gu)) {
+  const plainText = text.replace(/[’']s\b/g, "");
+  let end = 0;
+  // Matching the text before a word as well would start again at each character of a long table of numbers.
+  for (const { 0: word, index } of plainText.matchAll(/\p{L}+/gu)) {
+    const before = plainText.slice(end, index);
+    end = index + word.length;
     const key = word.toLowerCase();
     if (/^\p{Ll}/u.test(word)) plain.add(key);
-    else if (/^[ ,;-]+$/.test(before)) inside.add(key);
+    // Only the start of the text, a line or a sentence gives any word a capital.
+    else if (before && !/[.!?…\n\r]/.test(before)) inside.add(key);
   }
   return (word, common) => !plain.has(word) && (inside.has(word) || common < 2);
 }

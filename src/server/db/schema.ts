@@ -457,6 +457,10 @@ export const specimen = sqliteTable(
     index("specimen_found").on(table.ownerId, table.foundAt),
     index("specimen_offer").on(table.bookId, table.offers, table.id),
     index("specimen_need").on(table.bookId, table.needs, table.id),
+    // Few wait at a time, so looking for them never reads the rest.
+    index("specimen_forming")
+      .on(table.ownerId)
+      .where(sql`${table.forming} = 1`),
   ],
 );
 

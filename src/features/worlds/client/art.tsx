@@ -85,9 +85,12 @@ export function Portrait({ specimen: { recipe, isForming }, size = "small", labe
       recipe
         ? isForming
           ? ([[silhouette(drawSpecimen(recipe, 0))], SHADE] as const)
-          : ([[drawSpecimen(recipe, 0), drawSpecimen(recipe, 1)], specimenColors(recipe)] as const)
+          : ([
+              [0, 1].slice(0, moving ? 2 : 1).map((pose) => drawSpecimen(recipe, pose as 0 | 1)),
+              specimenColors(recipe),
+            ] as const)
         : [null, []],
-    [recipe, isForming],
+    [recipe, isForming, moving],
   );
   const className = `art-sprite-${size}`;
   if (!recipe || !poses) return <span className={`art-missing ${className}`} aria-hidden="true" />;

@@ -66,8 +66,8 @@ async function confirmServer(signal?: AbortSignal): Promise<void> {
   );
 }
 
-/** Sent as a POST, but they change nothing a page shows. Whoever needs new designs reads again after settleAll. */
-const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle|answers\/ask)$|\/presence$/;
+/** Sent as a POST, but they change nothing a page shows. Whoever shows designs hears when one is ready. */
+const ONLY_ASKS = /^\/(search(\/(beside|quotes))?|worlds\/settle|designs\/next|answers\/ask)$|\/presence$/;
 
 async function request(
   method: string,

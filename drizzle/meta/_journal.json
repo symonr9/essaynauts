@@ -169,6 +169,13 @@
       "when": 1798565500163,
       "tag": "0023_forming_fauna",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798569533391,
+      "tag": "0024_forming_index",
+      "breakpoints": true
     }
   ]
 }

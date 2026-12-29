@@ -606,6 +606,7 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "DROP INDEX specimen_forming",
   "ALTER TABLE specimen DROP COLUMN forming;",
   "ALTER TABLE creature DROP COLUMN preset; DROP INDEX audit_recent",
   "ALTER TABLE reader_settings DROP COLUMN auto_sources;",
@@ -694,7 +695,7 @@ describe("BACKUP-01 pictures and older backups", () => {
   it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
     const { browse } = await filled();
     await browse("PATCH", "/settings", { theme: "day" });
-    const bytes = altered(await backupOf(browse), (db) => rewind(db, 3));
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 4));
     await browse("PATCH", "/settings", { theme: "night", autoSources: false });
     const checked = await browse("POST", "/restore", bytes);
     expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);

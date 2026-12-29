@@ -30,7 +30,7 @@ Creatures already found keep their look. One unlocked before this change, but no
 | Disclosure. Words stay behind after the essay is deleted. | Permanent deletion removes them, even when the creature is kept or still waiting for its design | BW-34 in `keyword-fauna.test.ts` |
 | Disclosure. A quoted passage is kept as the writer's own. | Quoted passages, headings and code are left out before any word is counted | BW-34 in `keyword-fauna.test.ts` |
 | Tampering. A saved design names a creature the app cannot draw. | The recipe is checked against the fixed lists every time it is read | BW-34 in `keyword-fauna.test.ts` |
-| Denial of service. A very long essay slows its save. | At most 400 words are kept. Picking them took 0.6 seconds for a million words in one local run. | Manual timing |
+| Denial of service. A very long essay slows its save. | At most 400 words are kept. Picking them took 0.6 seconds for a million words in one local run. Names are found in one pass, after a review found that a long table of numbers took time with the square of its length. | Manual timing |
 | Repudiation. A reader cannot tell why they got a creature. | The entry lists the words behind each part | BW-34 in `worlds.spec.ts` |
 
 ## Limits

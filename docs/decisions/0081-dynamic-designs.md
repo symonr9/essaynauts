@@ -12,12 +12,12 @@ The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their n
 2. **The model gets a title and single words.** It is sent the essay's title, up to 40 keywords, the rarity, the size and up to 12 names it gave earlier creatures. It never gets a sentence. Words that look like names of people or places are left out.
 3. **The model describes and the app draws.** The reply is JSON in a [fixed shape](../ai/contracts.md): a name, the text of the entry, up to 8 colors and up to 48 simple shapes. The app paints them on the same 48 pixel grid with the same outline and three tones as every preset. It never accepts an image.
 4. **The rules still decide the rest.** Rarity, size and what a creature offers its neighbors come from its seed, as before. A model cannot make a creature rare.
-5. **One line, one at a time.** The newest creature goes first. A design that cannot be used, or a reply that breaks off, is asked for once more, and then the creature takes a preset. When the model declines, the creature takes a preset at once. A name or picture that is already in the collection counts as one that cannot be used.
+5. **One line, one at a time.** The newest creature goes first. A design that cannot be used, or a reply that breaks off, is asked for once more, and then the creature takes a preset. It is not asked for again while the line is paused. When the model declines, the creature takes a preset at once. A name or picture that is already in the collection counts as one that cannot be used.
 6. **A limit for each hour.** It is 20 unless the reader changes it. Retries and failures count. The count comes from the activity log, so restarting the app or opening another tab changes nothing. Past the limit, creatures wait.
 7. **A problem with the account holds the whole line.** Nothing switches to a preset unless the reader says so. The page says why, and offers **Try again** and **Use a preset**.
 8. **Nothing waits for a design.** At unlock the creature gets an entry with a built-in creature behind a silhouette. The reader can open it, give it a nickname and write about it. The design takes its place when it is ready, and what the reader wrote stays. **Use a preset** shows the built-in one at once. The silhouette is only a stand-in, so the design can have another shape. A design has its own lane, so it never blocks a question to AI. The maintainer asked for this on 2026-12-29, after an earlier version left the place empty.
 9. **An essay can opt out.** **Use a preset**, before unlocking, keeps its title and keywords from being sent.
-10. **A restore pauses the line,** so an old library cannot spend anything by itself. The pause is saved before anything is replaced. With AI off or in Preset mode there is nothing to pause, and creatures that waited take presets.
+10. **A restore pauses the line,** so an old library cannot spend anything by itself. The pause is saved before anything is replaced. It is paused with AI off or in Preset mode too, because the reader may turn a model on before the waiting creatures have taken presets. A restore stops when the AI settings cannot be read, so it never writes over a key.
 11. **A creature that is kept keeps its name and story.** When an essay is deleted for good, its keywords go. A Dynamic creature the reader chose to keep stays whole, and the dialog says it may mention the essay. Its name is no longer sent to a model.
 
 ## Alternatives
@@ -53,7 +53,7 @@ New flows: an essay's title and keywords out to the chosen provider, and a desig
 
 ## Limits
 
-- Leaving out names is a guess. A name that is also a common word, such as Grace, can be sent when it only ever starts sentences. A rare word can be held back.
+- Leaving out names is a guess. A name that is also a common word, such as Grace, can be sent when it only ever starts a sentence or a line. A rare word can be held back.
 - A restore also replaces the activity log, so the count for the hour starts again from what the backup held.
 - A title is sent whole, with any name in it.
 - The model is asked to be gentle about grief, illness and violence. Nothing checks that it was.

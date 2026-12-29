@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { stopped } from "@/features/answers/server/providers";
 import { type Consent, consentOf, readJson, withModel } from "@/features/answers/server/ask";
 import { present, readAnswers, turnOf } from "@/features/answers/server/settings";
 import { isDynamic } from "@/features/answers/shared/answers";
@@ -139,7 +140,11 @@ export function designLine(app: App, made: string | null = null): DesignLine {
   const isHeld =
     held && held.turn === turnOf(app) && (held.hold.until === null || held.hold.until > app.timestamp());
   const hold: DesignHold | null = paused
-    ? { why: "paused", message: "New designs are paused.", until: null }
+    ? {
+        why: "paused",
+        message: "New designs are paused. This also happens after you restore a backup.",
+        until: null,
+      }
     : making.has(app)
       ? { why: "busy", message: "Another design is being made.", until: later(app, SOON) }
       : isHeld
@@ -246,7 +251,7 @@ function ask(app: App, consent: Consent, { row, title, base }: Next): Promise<bo
   return withModel(app, consent, purpose, { signal: stopOf(app) }, async (send) => {
     // Only names that a model made for an essay that is still here. A preset's name can come from an essay's words.
     const taken = app.db
-      .select({ name: specimen.name })
+      .select({ recipe: specimen.recipe, signature: specimen.signature })
       .from(specimen)
       .innerJoin(creature, eq(creature.id, specimen.id))
       .innerJoin(essay, eq(essay.id, creature.essayId))
@@ -254,15 +259,22 @@ function ask(app: App, consent: Consent, { row, title, base }: Next): Promise<bo
         and(
           eq(specimen.ownerId, app.ownerId),
           isNull(essay.trashedAt),
-          sql`json_type(${specimen.recipe}, '$.drawn') is not null`,
+          sql`iif(json_valid(${specimen.recipe}), json_type(${specimen.recipe}, '$.drawn'), null) is not null`,
         ),
       )
       .orderBy(desc(specimen.foundAt), desc(specimen.id))
       .limit(RECENT_NAMES)
       .all()
-      .map(({ name }) => name);
+      // A name from the design was checked. The one beside it could hold anything in a restored library.
+      .flatMap((row) => {
+        const recipe = readSpecimen(row);
+        return recipe?.kind === "fauna" && recipe.drawn ? [recipe.drawn.name] : [];
+      });
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (attempt && recent(app, app.db).length >= readAnswers(app).designs.hourly) break;
+      const { paused, hourly } = readAnswers(app).designs;
+      // Paused since the first request. It waits, and is asked for again when the line goes on.
+      if (attempt && paused) throw stopped();
+      if (attempt && recent(app, app.db).length >= hourly) break;
       // Deleted, moved to Trash or given a preset since. Nothing more is sent.
       if (!find(app, app.db, row.id)) return true;
       const input = JSON.stringify(materialOf(title, row.context, base, taken));

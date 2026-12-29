@@ -1,0 +1,1 @@
+CREATE INDEX `specimen_forming` ON `specimen` (`owner_id`) WHERE "specimen"."forming" = 1;

@@ -6,7 +6,6 @@ import { writeDurably } from "@/server/platform/profile";
 import {
   type AnswersChange,
   type AnswerSettings,
-  isDynamic,
   type KeyedProvider,
   type SavedAnswers,
   savedAnswers,
@@ -49,11 +48,13 @@ const essence = ({ designs: { mode }, ...rest }: SavedAnswers) => JSON.stringify
 
 /**
  * Hold every design before a restore replaces the library. Creatures that waited in the backup would be sent to a model
- * otherwise. Returns a way back for a restore that did not happen.
+ * otherwise, now or once the reader turns AI on. Returns a way back for a restore that did not happen.
  */
 export function holdDesigns(app: App): () => void {
+  // Settings that cannot be read just now stop the restore. Writing over them would lose the key.
+  if (fs.existsSync(fileOf(app))) fs.readFileSync(fileOf(app));
   const before = readAnswers(app);
-  if (!isDynamic(present(before)) || before.designs.paused) return () => {};
+  if (before.designs.paused) return () => {};
   const write = (paused: boolean) =>
     writeDurably(fileOf(app), JSON.stringify({ ...before, designs: { ...before.designs, paused } }), 0o600);
   write(true);
