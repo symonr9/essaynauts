@@ -97,6 +97,7 @@ const ALWAYS: Setting[] = [
     options: [
       ["tag", "Use as a tag"],
       ["chapter", "Use as part of the chapter"],
+      ["context", "Use as context"],
     ],
   },
 ];

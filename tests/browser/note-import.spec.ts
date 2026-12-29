@@ -64,6 +64,30 @@ const cards = (page: Page) => page.getByRole("list", { name: "Your notes" }).loc
 const problem = (page: Page) => page.getByRole("main").getByRole("alert");
 const PASTED = "> A lamp is a small promise.\n>\n> It asks for oil.\n\nI like this one.\n\nNot this.";
 
+test("NF-06 labels name the book, the quote and its context", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await page
+    .getByLabel("Your notes")
+    .fill(
+      "Book: The Quiet Harbor\nAuthor: Ada Example\n\n## Patience\nContext: Mara waits\nQuote: The lamp is lit for the ship that is late.",
+    );
+  await page.getByRole("button", { name: "Sort my notes" }).click();
+  await expect(page.getByText("Context: Mara waits")).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Add (all|1)/ })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "See your notes" }).click();
+  await expect(page.getByText("The lamp is lit for the ship that is late.")).toBeVisible();
+  await expect(page.getByText("The Quiet Harbor").first()).toBeVisible();
+  await expect(
+    page
+      .getByText(/^patience$/i)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+});
+
 test("NF-06 paste, change, add and undo without a model", async ({ server, page }) => {
   await openReady(server, page);
   await page.getByRole("main").getByRole("button", { name: /^New/ }).click();
@@ -76,7 +100,7 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await help.getByRole("button", { name: "Next" }).click();
   await expect(help).toContainText("Have notes from several books");
   await help.getByRole("button", { name: "Next" }).click();
-  await expect(help).toContainText("Without AI, leave a blank line");
+  await expect(help).toContainText("Leave a blank line between notes");
   await help.getByRole("button", { name: "Next" }).click();
   await expect(help).toContainText("With AI on, you can paste your notes as they are.");
   await page.keyboard.press("Escape");

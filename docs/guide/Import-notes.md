@@ -19,14 +19,30 @@ Bullets and headings are kept.
 
 ## Help it sort
 
-Without AI, a few marks tell Essaynauts what each part is.
+A few marks tell Essaynauts what each part is. They work with and without AI.
 
 | Write this | To get this |
 | --- | --- |
 | An empty line | A new Note |
-| `>` at the start of a line | A Quote |
+| `Quote:` or `>` at the start of a line | A Quote |
+| `Context:` at the start of a line | Context kept with the Quote beside it, or in the Thought beside it |
+| `Book:` and `Author:` | The book for the notes below, or for the Quote right above |
 | `#` at the start of a line | A chapter |
+| `##` at the start of a line | A subheading, which becomes a tag |
 | A bullet | A Note that keeps the bullets below it |
+
+For example:
+
+```text
+Book: The Quiet Harbor
+Author: Ada Example
+
+## Patience
+Context: Mara waits for the last ship
+Quote: The lamp is lit for the ship that is late.
+```
+
+Small and capital letters are the same. `Movie:`, `TV show:`, `Game:`, `Article:` and `Podcast:` work like `Book:`. To turn subheadings into part of the chapter or into context instead, open **Settings**, **Your data** and **Advanced**.
 
 Most other text becomes a Thought.
 

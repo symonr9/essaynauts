@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cleanTag, MAX_TAG, tagKey } from "@/features/library/shared/library";
 import { MEDIA } from "@/features/library/shared/media";
 import { bulletOf } from "./bullets";
+import { labelOf, withoutQuoteLabel } from "./labels";
 import { isSmall } from "./repairs";
 
 /** The most tags a model may suggest for one Note. */
@@ -10,7 +11,7 @@ export const MOST_TOPICS = 10;
 /** How the reader writes, and how much a model may suggest. */
 export const sortRules = z.strictObject({
   /** What a heading below another one is. */
-  lowerHeading: z.enum(["tag", "chapter"]).default("tag"),
+  lowerHeading: z.enum(["tag", "chapter", "context"]).default("tag"),
   /** What a short line above a passage is, such as “To her”. */
   label: z.enum(["comment", "thought"]).default("comment"),
   /** What a list is: a Note for each bullet with the ones below it, or one Note. */
@@ -95,6 +96,13 @@ export function headingWords(text: string): string {
   let end = inner.length;
   while (inner[end - 1] === "#") end--;
   return (end === 0 || /\s/.test(inner[end - 1]!) ? inner.slice(0, end) : inner).trim();
+}
+/** Without the empty lines around it. Counted by hand, so that many empty lines inside stay quick. */
+function withoutEdges(text: string): string {
+  let [start, end] = [0, text.length];
+  while (text[start] === "\n") start++;
+  while (end > start && text[end - 1] === "\n") end--;
+  return text.slice(start, end);
 }
 /** Enough to act on. After these, looking further is wasted. */
 const MOST_FAULTS = 20;
@@ -460,6 +468,20 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
         return before + to + (!to && before.endsWith(" ") ? after.trimStart() : after);
       }, at(number));
   return reply.notes.map((note) => {
+    /** The first two lines that hold words of the Note itself. */
+    const firsts: number[] = [];
+    for (let number = note.start; number <= note.end && firsts.length < 2; number++)
+      if (!isBlank(at(number)) && !dropped.has(number) && labelOf(at(number))?.label !== "context")
+        firsts.push(number);
+    const label = firsts.length ? labelOf(at(firsts[0]!)) : null;
+    const isLabeled = label?.label === "quote" && (label.words !== "" || firsts.length > 1);
+    // Nothing would be left of a Quote that is only context or an empty label.
+    const isEmpty = !firsts.length || (label?.label === "quote" && !isLabeled);
+    const kind = isLabeled ? "quote" : isEmpty ? "thought" : note.kind;
+    /** Context that stands inside a Quote is no part of its words. */
+    const context: number[] = [];
+    for (let number = note.start; kind === "quote" && number <= note.end; number++)
+      if (!dropped.has(number) && labelOf(at(number))?.label === "context") context.push(number);
     // The mark of a bullet goes when the Note is that bullet. The ones below it keep theirs.
     const own = bulletOf(at(note.start));
     const below: number[] = [];
@@ -477,11 +499,11 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
       let before = 0;
       let isJoined = false;
       for (let number = note.start; number <= note.end; number++) {
-        if (dropped.has(number)) {
+        if (dropped.has(number) || context.includes(number)) {
           isJoined ||= joins.has(before);
           continue;
         }
-        const line = note.kind === "quote" ? read(number).replace(/^ {0,3}> ?/, "") : read(number);
+        const line = kind === "quote" ? read(number).replace(/^ {0,3}> ?/, "") : read(number);
         const bullet = bulletOf(line);
         const words =
           bullet && isBullet && number === note.start
@@ -494,13 +516,14 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
         before = number;
         isJoined = false;
       }
-      return text;
+      const trimmed = context.length ? withoutEdges(text) : text;
+      return isLabeled ? withoutQuoteLabel(trimmed) : trimmed;
     };
     return {
-      kind: note.kind,
+      kind,
       text: write(at),
       repaired: write(mend),
-      comment: note.comment.map((number) => at(number).trim()).join("\n"),
+      comment: [...context, ...note.comment].map((number) => at(number).trim()).join("\n"),
       chapter: note.chapters.map((number) => headingWords(at(number))).join(", "),
       tags: note.headingTags.map((number) => cleanTag(headingWords(at(number)))),
       topics: note.topics.map(cleanTag),

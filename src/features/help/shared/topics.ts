@@ -126,9 +126,10 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Without AI, leave a blank line between notes. Start a line with > for a quote or # for a chapter. Each bullet becomes its own note.",
+          "Leave a blank line between notes. Each bullet becomes its own note. Start a line with # for a chapter, or ## for a subheading, which becomes a tag.",
+          "You can also say what a line is. Start it with Quote:, Context:, Book: or Author:. Context is kept with the quote next to it.",
         ],
-        example: "> A lamp is a small promise.",
+        example: "Quote: A lamp is a small promise.",
       },
       {
         body: [

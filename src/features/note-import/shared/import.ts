@@ -181,7 +181,8 @@ export const addInput = z.strictObject({
         bookId: z.string().min(1).max(64).nullable(),
       }),
     )
-    .max(100),
+    // As many as a review can hold. Only those that a Note uses are added.
+    .max(2000),
   notes: z
     .array(
       z.strictObject({

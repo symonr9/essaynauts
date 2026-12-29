@@ -451,3 +451,31 @@ describe("SORT-04 asking a model", () => {
     for (const rule of Object.keys(DEFAULT_RULES)) expect(system).toContain(`rules.${rule}`);
   });
 });
+
+describe("SORT-03 labels of the reader", () => {
+  it("makes a Quote of Quote: and takes Context: out of its words, whatever the reply says", () => {
+    const lines = ["Quote: The tide keeps", "Context: At the funeral", "no diary."];
+    const { best } = keyOf(NOTES.find(({ id }) => id === "sermon")!);
+    const reply = {
+      ...best,
+      notes: [{ ...best.notes[0]!, kind: "thought" as const, start: 1, end: 3 }],
+    };
+    expect(makeNotes(lines, reply)[0]).toMatchObject({
+      kind: "quote",
+      text: "The tide keeps\nno diary.",
+      repaired: "The tide keeps\nno diary.",
+      comment: "Context: At the funeral",
+    });
+    const above = { ...reply, notes: [{ ...reply.notes[0]!, kind: "quote" as const, end: 2 }] };
+    expect(makeNotes(["Context: x", "Quote: y"], above)[0]).toMatchObject({
+      text: "y",
+      comment: "Context: x",
+    });
+    const only = { ...reply, notes: [{ ...reply.notes[0]!, kind: "quote" as const, end: 1 }] };
+    expect(makeNotes(["Context: x"], only)[0]).toMatchObject({ kind: "thought", comment: "" });
+    // A Thought keeps every line.
+    const own = ["Context: In June", "The sea was calm."];
+    const thought = { ...reply, notes: [{ ...reply.notes[0]!, end: 2 }] };
+    expect(makeNotes(own, thought)[0]).toMatchObject({ kind: "thought", text: own.join("\n"), comment: "" });
+  });
+});

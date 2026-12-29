@@ -19,6 +19,8 @@ Years of notes sit in phone and document apps. They have few marks to go by. Two
 
 9. **Ask whether a new work is finished.** Finishing a work unlocks discoveries, so the review never assumes it. A new work comes in as not started unless the reader ticks it.
 
+10. **Let labels say what a line is.** On 2026-12-29 the maintainer asked for `##` as a subheading that can be a tag or context, and for the labels `Quote:`, `Context:`, `Book:` and `Author:`. They [work the same](../note-import.md#labels) with and without a model. Context has no field of its own. It stays in a Quote’s thoughts with its label, so the library needs no change.
+
 ## Alternatives
 
 | Option | Why not |

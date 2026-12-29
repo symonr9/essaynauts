@@ -120,11 +120,217 @@ describe("NF-01 sorting without a model", () => {
   it.each(NOTES.map(({ id }) => id))("keeps every word of %s", async (id) => {
     const { text } = noteOf(id);
     const words = (value: string): string[] => value.match(/[\p{L}\p{N}]+/gu) ?? [];
-    const made = (await sort(text)).notes;
+    const { notes: made, works } = await sort(text);
     const shown: string[] = words(
-      made.map((one) => [one.text, one.chapter, ...one.tags].join(" ")).join(" "),
+      [
+        ...made.map((one) => [one.text, one.comment, one.chapter, ...one.tags].join(" ")),
+        ...works.map((one) => `Book by ${one.title} ${one.author}`),
+      ].join(" "),
     );
     expect(words(text).filter((word) => !shown.includes(word))).toEqual([]);
+  });
+
+  const read = async (...text: string[]) => {
+    const { works, notes: made } = await sort(text.join("\n"));
+    const from = (one: ImportNote) => (one.work === null ? "" : works[one.work]!.title);
+    return {
+      works: works.map(({ title, author, medium }) => [title, author, medium]),
+      notes: made.map((one) => [one.kind, one.text, one.comment, from(one)]),
+    };
+  };
+
+  it("reads Quote:, Context:, Book: and Author:", async () => {
+    expect(
+      await read(
+        ...["Book: The Quiet Harbor", "Author: Ada Example", ""],
+        ...["Context: At the funeral", "Quote: The tide keeps", "no diary.", "My answer: it should.", ""],
+        ...["Quote:", "", "“Lamps need oil.”", "", "I like this one.", ""],
+        ...["**Movie:** Salt Roads - Bo Sample", "", "- quote: A road is long.", "- Context: The last scene"],
+      ),
+    ).toEqual({
+      works: [
+        ["The Quiet Harbor", "Ada Example", "book"],
+        ["Salt Roads", "Bo Sample", "film"],
+      ],
+      notes: [
+        [
+          "quote",
+          "The tide keeps\nno diary.\nMy answer: it should.",
+          "Context: At the funeral",
+          "The Quiet Harbor",
+        ],
+        ["quote", "“Lamps need oil.”", "", "The Quiet Harbor"],
+        ["thought", "I like this one.", "", "The Quiet Harbor"],
+        ["quote", "A road is long.", "- Context: The last scene", "Salt Roads"],
+      ],
+    });
+  });
+
+  it("reads the labels in small and capital letters", async () => {
+    const text = "Book: Salt\nAuthor: Ada Example\n\nContext: In June\nQuote: The sea.";
+    const lines = (change: (label: string) => string) => text.replace(/^\w+(?=:)/gm, change);
+    const usual = await read(text);
+    expect(usual.notes).toEqual([["quote", "The sea.", "Context: In June", "Salt"]]);
+    for (const change of [(label: string) => label.toLowerCase(), (label: string) => label.toUpperCase()]) {
+      const { works, notes: made } = await read(lines(change));
+      expect(works).toEqual(usual.works);
+      expect(made).toEqual([["quote", "The sea.", `${change("Context")}: In June`, "Salt"]]);
+    }
+  });
+
+  it("puts context and credits with the passage they stand beside", async () => {
+    // Below each passage, with empty lines between them.
+    const below = ["Quote: One.", "", "Context: First", "", "Quote: Two.", "", "Context: Second"];
+    expect((await read(...below)).notes.map((one) => one.slice(1, 3))).toEqual([
+      ["One.", "Context: First"],
+      ["Two.", "Context: Second"],
+    ]);
+    // Above each passage.
+    const above = ["Context: First", "", "Quote: One.", "", "Context: Second", "", "> Two."];
+    expect((await read(...above)).notes.map((one) => one.slice(1, 3))).toEqual([
+      ["One.", "Context: First"],
+      ["Two.", "Context: Second"],
+    ]);
+    // A Thought keeps it in its text, and nothing gets lost at the end.
+    expect((await read("Context: In June", "The sea was calm.", "", "Context: Later")).notes).toEqual([
+      ["thought", "Context: In June\nThe sea was calm.", "", ""],
+      ["thought", "Context: Later", "", ""],
+    ]);
+    // A bullet is a Note of its own, and the lines with ">" below a label stay one Quote.
+    expect((await read("- Quote: One.", "- Context: In June", "- An idea.")).notes).toEqual([
+      ["quote", "One.", "- Context: In June", ""],
+      ["thought", "An idea.", "", ""],
+    ]);
+    expect((await read("Quote:", "> One.", "> Two.")).notes).toEqual([["quote", "One.\nTwo.", "", ""]]);
+    const credits = ["Quote: One.", "Book: Salt", "Author: Ada Example", "", "Quote: Two.", "Book: Fog"];
+    expect(await read(...credits)).toEqual({
+      works: [
+        ["Salt", "Ada Example", "book"],
+        ["Fog", "", "book"],
+      ],
+      notes: [
+        ["quote", "One.", "", "Salt"],
+        ["quote", "Two.", "", "Fog"],
+      ],
+    });
+  });
+
+  it("gives no Note a work or context of another", async () => {
+    const of = async (...text: string[]) =>
+      (await read(...text)).notes.map(([, words, comment, from]) => [words, comment, from].join("|"));
+    // A credit is for one Quote, and what stands above every title is from none.
+    expect(
+      await of("Quote: One.", "Book: Salt", "", "Quote: Two.", "", "Quote: Three.", "Book: Fog"),
+    ).toEqual(["One.||Salt", "Two.||", "Three.||Fog"]);
+    expect(await of("My notes", "Book: Salt", "", "Quote: One.", "Quote: Two.")).toEqual([
+      "My notes||",
+      "One.||Salt",
+      "Two.||Salt",
+    ]);
+    expect(await of("Book: Salt", "", "Quote: One.", "", "Book: Fog", "", "Context: Late")).toEqual([
+      "One.||Salt",
+      "Context: Late||Fog",
+    ]);
+    const alone = [
+      "Quote:",
+      "",
+      "I went out.",
+      "Book: Salt",
+      "Author: Ada Example",
+      "",
+      "Quote:",
+      "",
+      "Call me.",
+    ];
+    expect(await of(...alone, "Book: Fog")).toEqual(["I went out.||Salt", "Call me.||Fog"]);
+    const turned = ["Quote: A.", "Book: Salt", "", "Author: Bo Sample", "Book: Fog", "Quote: B."];
+    expect((await read(...turned)).works).toEqual([
+      ["Salt", "", "book"],
+      ["Fog", "Bo Sample", "book"],
+    ]);
+    const wrapped = ["Quote: A.", "", "Context: late,", "in the rain", "", "Quote: B.", "", "Context: June"];
+    expect(await of(...wrapped, "", "Quote: C.")).toContain("B.|Context: June|");
+    // Other lines above the first context do not turn the order around.
+    for (const first of [
+      ["Book: Salt", "by Ada Example"],
+      ["Book: Salt", "", "My notes from June"],
+    ]) {
+      const all = await of(...first, "", "Context: c1", "", "Quote: a", "", "Context: c2", "", "Quote: b");
+      expect(all.slice(-2)).toEqual(["a|Context: c1|Salt", "b|Context: c2|Salt"]);
+    }
+  });
+
+  it("makes no empty Quote, and leaves no label in the words", async () => {
+    const bare = ["Quote:", "Context: In June", "The tide keeps no diary."];
+    expect((await read(...bare)).notes).toEqual([
+      ["quote", "The tide keeps no diary.", "Context: In June", ""],
+    ]);
+    expect((await read("Quote:", "", "Context: In June", "", "# End")).notes[0]).toEqual([
+      "thought",
+      "Quote:\n\nContext: In June",
+      "",
+      "",
+    ]);
+    for (const text of [
+      ["> Quote: One.", "> Two."],
+      ["**Quote**: One.", "Two."],
+      [">Quote: One.", ">Two."],
+    ])
+      expect((await read(...text)).notes).toEqual([["quote", "One.\nTwo.", "", ""]]);
+    expect((await read("1. Quote: One.")).notes).toEqual([["quote", "One.", "", ""]]);
+    const { notes: made } = await sort("Quote: One.\nAuthor: Ada Example\nMine.");
+    expect(made.map((one) => [one.kind, one.text, one.speaker])).toEqual([
+      ["quote", "One.", "Ada Example"],
+      ["thought", "Mine.", ""],
+    ]);
+  });
+
+  it("adds Quotes from more than a hundred works, and refuses thousands quickly", async () => {
+    const quotes = (total: number) =>
+      Array.from({ length: total }, (_, at) => `Quote: Line ${at}.\nBook: Salt ${at}`).join("\n\n");
+    const made = await sort(quotes(101));
+    expect(made.works).toHaveLength(101);
+    await add(made);
+    expect((await notes()).length).toBeGreaterThan(0);
+    const started = performance.now();
+    const text = Array.from({ length: 6000 }, (_, at) => `> a\nBook:B${at}`).join("\n\n");
+    expect(await browse("POST", "/note-import/sort", { text })).toMatchObject({ status: 413 });
+    const titles = `x\n${"Book: A\n".repeat(12_000)}`;
+    expect(await browse("POST", "/note-import/sort", { text: titles })).toMatchObject({ status: 413 });
+    const gap = `Quote:\nContext: x\n${"\n".repeat(99_900)}passage`;
+    expect((await sort(gap)).notes[0]).toMatchObject({ kind: "quote", text: "passage" });
+    expect(performance.now() - started).toBeLessThan(4000);
+  });
+
+  it("keeps a label that names nothing as words", async () => {
+    const text = ["The book: flights to Oslo", "", "Author: Ada Example", "", "Book:", "", "Quotes: many"];
+    expect((await read(...text)).notes.map(([, words]) => words)).toEqual(text.filter(Boolean));
+    const { notes: made } = await sort("A thought.\n\nBook: Nothing below");
+    expect(made.map(({ text: words, out }) => [words, out])).toEqual([
+      ["A thought.", ""],
+      ["Book: Nothing below", "heading"],
+    ]);
+  });
+
+  it("takes ## for a subheading of a chapter, and makes it a tag, a chapter or context", async () => {
+    const text = "## regret\n\n> We regret letters.\n\nSo do I.\n\n## Chapter 2\n\n> The lamp.";
+    const places = async (words = text) =>
+      (await sort(words)).notes.map((one) => [one.chapter, one.tags.join(), one.comment]);
+    expect(await places()).toEqual([
+      ["", "regret", ""],
+      ["", "regret", ""],
+      ["Chapter 2", "", ""],
+    ]);
+    // Below the title of the book it is a chapter.
+    expect((await places(`# Book: Salt\n${text}`))[0]).toEqual(["regret", "", ""]);
+    await ok("PATCH", "/answers", { sorting: { lowerHeading: "context" } });
+    expect(await places(`# The pier\n${text}`)).toEqual([
+      ["The pier", "", "Context: regret"],
+      ["The pier, regret", "", ""],
+      ["The pier", "", "Context: Chapter 2"],
+    ]);
+    await ok("PATCH", "/answers", { sorting: { lowerHeading: "chapter" } });
+    expect((await places())[0]).toEqual(["regret", "", ""]);
   });
 
   it("saves every word of a chapter above a Thought, and knows it again", async () => {
@@ -450,7 +656,8 @@ describe("NF-04 the same notes again, and undo", () => {
     await ok("PATCH", `/notes/${second}`, { baseRevision: 1, text: "Two, changed." });
     expect(await ok("POST", "/note-import/undo", { ids: [first, second, third] })).toEqual({ moved: 2 });
     expect((await notes()).map(({ text }) => text).sort()).toEqual(["From before.", "Two, changed."]);
-    expect(await ok("POST", "/note-import/undo", { ids: [first] })).toEqual({ moved: 0 });
+    // Asking again, after an answer that got lost, says the same.
+    expect(await ok("POST", "/note-import/undo", { ids: [first] })).toEqual({ moved: 1 });
     const quote = await sort("> A lamp is a small promise.");
     await add(quote);
     const { id } = quote.notes[0]!;

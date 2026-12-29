@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MEDIA, type Medium, TALK_KINDS, wordsFor } from "@/features/library/shared/media";
+import { creditIn, labelOf } from "./labels";
 
 /** The most letters in one paste of many sources. They are sorted a few at a time. */
 export const MOST_LETTERS = 500_000;
@@ -123,9 +124,13 @@ const isHeading = (line: string) => /^\s*#{1,6}\s*\S/.test(line);
 /** A chapter or a page is a part of what stands above it. */
 const IS_PLACE =
   /^(?:#{1,6}\s*)?(?:(?:chapter|chap\.|ch\.|part|section|page)\s+(?:\d+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\p{L}{3,7}teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty(?:-\p{L}+)?)|pp?\.\s*\d+)(?![\p{L}\p{N}])/iu;
+/** Whether a line only says which chapter or page follows. */
+export const isPlace = (line: string) => IS_PLACE.test(line.trim());
 /** A short line that is no sentence, bullet or quotation can name what stands below it. A title can ask a question. */
 const isName = (line: string) => {
   const words = line.trim();
+  const label = labelOf(line)?.label;
+  if (label) return label === "work";
   return (
     !IS_PLACE.test(words) &&
     /[\p{L}\p{N}]/u.test(words) &&
@@ -134,6 +139,10 @@ const isName = (line: string) => {
     !/^(?:[-*•>"“„«]|\d+[.)]\s)/.test(words)
   );
 };
+
+/** The author can stand above the title. */
+const isNamed = ([first, second = ""]: string[]) =>
+  isName(first!) || (labelOf(first!)?.label === "author" && labelOf(second)?.label === "work");
 
 /** Parts of the text that an empty line or a heading begins, as lines. */
 function partsOf(text: string): string[][] {
@@ -154,8 +163,7 @@ export function divide(text: string): string[] {
   const sources: string[][] = [];
   let isOpen = false;
   for (const part of partsOf(text)) {
-    if (sources.length && (isOpen || !isName(part[0]!)))
-      sources.at(-1)!.push(...(isOpen ? [] : [""]), ...part);
+    if (sources.length && (isOpen || !isNamed(part))) sources.at(-1)!.push(...(isOpen ? [] : [""]), ...part);
     else sources.push([...part]);
     isOpen = sources.at(-1)!.length < HEAD_LINES && sources.at(-1)!.every(isHeading);
   }
@@ -183,7 +191,7 @@ function isNamedAlone(text: string): boolean {
 const SHARE = 0.6;
 export function isFromMany(text: string): boolean {
   const parts = partsOf(text);
-  const named = parts.filter((lines) => lines.length >= HEAD_LINES && isName(lines[0]!));
+  const named = parts.filter((lines) => lines.length >= HEAD_LINES && isNamed(lines));
   if (parts.length < 3) return false;
   if (named.length < parts.length * SHARE) return isNamedAlone(text);
   // Headings can also be the chapters of one book. Those seldom name a person.
@@ -199,11 +207,15 @@ export const headOf = (text: string): string[] =>
     .slice(0, HEAD_LINES)
     .map((line) => line.trim().slice(0, HEAD_LETTERS));
 
-/** Read "Title - Person" from the first line. A comma can stand in a title, so it divides nothing. */
+/** Read "Title - Person" from the first line, or "Book:" and "Author:". */
 export function nameFrom(text: string): SourceName {
-  const line = (headOf(text)[0] ?? "").replace(/^#{1,6}\s*/, "");
-  const [title, person = ""] = line.split(/\s+[-–—]\s+(?!.*\s[-–—]\s)/);
-  return { title: title!.trim(), person: person.trim(), show: "", medium: "book", kind: null };
+  const head = headOf(text);
+  const labels = head.map(labelOf);
+  const named = labels.find((one) => one?.label === "work");
+  const person = labels.find((one) => one?.label === "author")?.words;
+  const words = named?.words ?? (head[0] ?? "").replace(/^#{1,6}\s*/, "");
+  const name = person ? { title: words, person } : creditIn(words);
+  return { ...name, show: "", medium: named?.medium ?? "book", kind: null };
 }
 
 /** What the reader sees as one choice: a medium, a kind of talk, or nothing. */

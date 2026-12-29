@@ -53,7 +53,24 @@ Each bullet is a Note and keeps the more indented ones below it. A list right be
 
 ## Without a model
 
-An empty line starts a new Note. A line that starts with `>` is a Quote, and so is a single line in quotation marks. A line that starts with `#` is a chapter, each bullet is a Note, and a heading below another one is a tag. Everything else is a Thought. A Thought has no field for a chapter, page or speaker, so these go at the start of its text. **Change all** can turn them into Quotes or give them a work.
+An empty line starts a new Note. A line that starts with `>` is a Quote, and so is a single line in quotation marks. A line that starts with `#` is a chapter, each bullet is a Note, and a heading below another one is a tag. [Labels](#labels) say more. Everything else is a Thought. A Thought has no field for a chapter, page or speaker, so these go at the start of its text. **Change all** can turn them into Quotes or give them a work.
+
+## Labels
+
+A reader can say what a line is. Small and capital letters are the same. Bold labels and labels in a list count too.
+
+| Label | What it does |
+| --- | --- |
+| `Quote:` | Begins a Quote, which goes on until an empty line or another label. It can stand alone above its passage. The label is taken out of the text. |
+| `Context:` | Stays with one passage. A Quote keeps it in its thoughts, with the label. A Thought keeps it in its text. Context with nothing beside it becomes a Thought. |
+| `Book:`, `Movie:`, `TV show:`, `Game:`, `Article:`, `Podcast:` | Names the work for the Notes below. Right below a Quote it is the credit of that Quote alone. “Title - Person” also names the author. |
+| `Author:` | Names the author, below or above the title. Without a title, it names who said the Quote right above. “by” and a name on the line below the title does the same. |
+
+Context between two passages, with empty lines around it, belongs to the one below when the first context in the paste stands above a passage. Otherwise it belongs to the one above.
+
+`##` is a subheading even when no `#` stands above it. It stays a chapter when it says so, as in “Chapter 2”, or when the heading above it names the work. The setting **Subheadings** makes it a tag, a part of the chapter or context.
+
+A model is told the same rules. The app takes out `Quote:`, makes that Note a Quote and moves a `Context:` line out of its words, whatever the reply says.
 
 ## With a model
 
@@ -88,7 +105,7 @@ Claude and Ollama Cloud get up to ten minutes for one reply. A model on this com
 | --- | --- | --- |
 | Bulleted lists | One Note per bullet, or one for the whole list | Per bullet |
 | Long quotes | Keep in one piece, or split into paragraphs | One piece |
-| Subheadings | Use as a tag, or as part of the chapter | Tag |
+| Subheadings | Use as a tag, as part of the chapter, or as context | Tag |
 | Suggest tags | No, or up to 1, 2, 3, 5 or 10 per Note | Up to 5 |
 | Tags to choose from | Any that fit, or only tags already in use | Any that fit |
 | When it’s unclear who wrote something | A best guess, a Quote, or a Thought. The review marks them | Best guess |

@@ -11,6 +11,7 @@ import { importSource } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { isComing, type Proposal } from "../shared/import";
+import { labelOf } from "../shared/labels";
 import { sortPlainly } from "../shared/plain";
 import { cut, isOnlyNames, type Sorting, sortRules } from "../shared/sorting";
 import {
@@ -388,9 +389,11 @@ export async function sortSources(
   const split = (row: Row) => {
     const own = linesOf(row);
     // An empty line begins a source here, so inside one that has no marks either, each line is a Note.
-    const isBare = !/\n\s*\n|^\s*(?:[>#]|[-*•]\s|\d+[.)]\s)/m.test(own.join("\n").trim());
+    const isBare =
+      !own.some(labelOf) && !/\n\s*\n|^\s*(?:[>#]|[-*•]\s|\d+[.)]\s)/m.test(own.join("\n").trim());
     const lines = isBare ? own.flatMap((line) => [line, ""]) : own;
-    return keep(row, lines, sortPlainly(lines, rules), "");
+    const isUnderTitle = row.text.split(/\r\n?|\n/).some((line, at) => /^\s*#(?!#)/.test(line) && !own[at]);
+    return keep(row, lines, sortPlainly(lines, rules, isUnderTitle), "");
   };
   if (!isAsking) {
     for (const row of rows) {
