@@ -27,6 +27,7 @@ import { TIER_LABEL } from "../shared/random";
 import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
 import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
+import { ChangeDesign } from "./change-design";
 import { KIND_LABEL } from "./journal-page";
 import { Forming } from "./design-line";
 import { Settling } from "./settling";
@@ -194,7 +195,12 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
             </p>
           </div>
           {isForming ? (
-            <Forming kind={kind} from={kind === "flora" ? specimen.id : (essay?.id ?? null)} />
+            <Forming
+              kind={kind}
+              id={specimen.id}
+              isAway={kind === "fauna" && !essay}
+              hasDesign={drawn !== undefined}
+            />
           ) : recipe ? (
             <>
               <p>
@@ -225,6 +231,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               </>
             )}
           </p>
+          <ChangeDesign specimen={specimen} canDesign={specimen.canDesign} />
         </div>
       </div>
       {!isForming && (look || drawn) && specimen.keywords.length > 0 && (

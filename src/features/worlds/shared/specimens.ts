@@ -295,6 +295,8 @@ export interface Neighborhood {
   /** What the essay dwells on, then what its book is about. */
   roots?: Roots;
   tuning?: Tuning;
+  /** Set for one that was found before, so another look never changes how rare it is. */
+  tier?: Tier;
 }
 export type Roots = NonNullable<SpecimenRecipe["roots"]>;
 
@@ -331,7 +333,7 @@ function common(
   const plant = growth !== null;
   const { motif, roots = [], tuning = BALANCED } = home;
   const source = tuning.source;
-  const tier = drawTier(seed, plant ? tuning.floraLuck : tuning.faunaLuck);
+  const tier = home.tier ?? drawTier(seed, plant ? tuning.floraLuck : tuning.faunaLuck);
   const choose = random(seed, `life/${attempt}`);
   const theme = themeOf(seed, attempt, home);
   const kin = KIN[theme];

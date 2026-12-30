@@ -296,8 +296,7 @@ describe("BW-07 and BW-08 creatures", () => {
     const reply = await browse("GET", `/essays/${id}/worlds`);
     expect((reply.body as EssayWorlds).creature).toEqual({
       found: null,
-      isPreset: false,
-      isDynamic: false,
+      canDesign: false,
     });
     expect(reply.text).not.toContain(creatureOf(id).seed);
     expect((await journal()).total).toBe(0);

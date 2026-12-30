@@ -12,6 +12,8 @@ const [example, plant, planet] = ["fauna-design", "flora-design", "world-design"
 class Model {
   asked: { title: string; words: string[] }[] = [];
   release = () => {};
+  /** What its next planets have that the example does not. */
+  planet = {};
   private readonly server = http.createServer((request, response) => {
     let text = "";
     request.on("data", (chunk) => (text += chunk));
@@ -24,7 +26,7 @@ class Model {
       const { messages } = JSON.parse(text);
       this.asked.push(JSON.parse(messages[1].content));
       const design = messages[0].content.includes("imaginary planet")
-        ? planet
+        ? { ...planet, ...this.planet }
         : {
             ...(messages[0].content.includes("imaginary plant ") ? plant : example),
             power: "It sees every move.",
@@ -84,7 +86,8 @@ test("BW-37: a creature forms while the writer goes on, and its entry is all abo
   const side = await write(server, page, "Chess with My Father");
   await side.getByRole("button", { name: "Unlock Fauna" }).click();
   await expect(side.getByText("Creating your Fauna…")).toBeVisible();
-  await expect(side.getByRole("button", { name: "Use a preset" })).toBeVisible();
+  // Nothing offers to interrupt it.
+  await expect(side.locator(".forming").getByRole("button")).toHaveCount(0);
   // Only the creature waits. The essay stays open for writing.
   await page.getByLabel("Essay text in Markdown").fill("The board waits in the garden. ".repeat(100));
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
@@ -173,16 +176,20 @@ test("BW-37: a tab that was away learns that another one resumed the line", asyn
   await expect(side.getByText(/^You found the Old Zugzwang/)).toBeVisible();
 });
 
-test("BW-37: the preset choice stays as saved when other designs fail", async ({ server, page }) => {
+test("BW-37: a preset chosen while the line is paused is kept when other designs fail", async ({
+  server,
+  page,
+}) => {
   await openReady(server, page, "/");
-  await useModel(server, page);
+  await useModel(server, page, { paused: true });
   const side = await write(server, page, "Private");
-  const box = side.getByRole("checkbox", { name: /Use a preset/ });
-  await expect(box).toBeVisible();
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  const choose = side.getByRole("button", { name: "Use a preset" });
+  await expect(choose).toBeVisible();
   await page.route(/\/api\/worlds\/settle$/, (route) => route.fulfill({ status: 500, json: {} }));
-  await box.check();
-  await page.waitForResponse(/\/api\/essays\/[^/]+\/worlds$/);
-  await expect(box).toBeChecked();
+  await choose.click();
+  await expect(side.getByText(/^You found the/)).toBeVisible();
+  await expect(side.getByRole("alert")).toHaveCount(0);
 });
 
 test("BW-37: Settings stays quiet while a design is being made", async ({ server, page, model }) => {
@@ -289,30 +296,89 @@ test("BW-37: restoring an essay lets its creature form again", async ({ server, 
   model.release();
 });
 
-test("BW-37: a preset skips the wait, and one chosen first sends nothing", async ({
+test("BW-37: a preset ends the wait on a paused line and sends nothing", async ({ server, page, model }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page, { paused: true });
+  const side = await write(server, page, "Private");
+  await expect(side.getByRole("checkbox", { name: /preset/i })).toHaveCount(0);
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect(side.getByRole("button", { name: "Resume" })).toBeVisible();
+  await side.getByRole("button", { name: "Use a preset" }).press("Enter");
+  await expect(side.getByText(/^You found the/)).toBeVisible();
+  // The button is gone, and the keyboard goes on from the creature.
+  await expect(side.locator(".essay-creature")).toBeFocused();
+  expect(model.asked).toEqual([]);
+});
+
+test("BW-40: a finished creature takes a preset, then a new design", async ({ server, page, model }) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  model.release();
+  await side.getByRole("link", { name: "Old Zugzwang" }).click();
+  // On its own page, away from the same buttons beside the essay.
+  await expect(page.getByLabel("Nickname")).toBeVisible();
+  await page.reload();
+  await expect(side).toHaveCount(0);
+  await page.getByLabel("Nickname").fill("Rook");
+  const preset = page.getByRole("button", { name: "Use a preset" });
+  await preset.click();
+  const ask = page.getByRole("dialog", { name: "Use a preset?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Dynamic", { exact: true })).toBeVisible();
+  await preset.click();
+  await ask.getByRole("button", { name: "Use a preset" }).click();
+  await expect(page.getByText("Preset", { exact: true })).toBeVisible();
+  await expect(preset).toBeHidden();
+  await expect(page.getByLabel("Nickname")).toHaveValue("Rook");
+  // A preset can be made again, so nothing is asked first.
+  await page.getByRole("button", { name: "New design" }).click();
+  await expect(page.getByText("Creating your Fauna…")).toBeVisible();
+  await expect(page.locator("[data-creature]").getByRole("button")).toHaveCount(0);
+  await expect.poll(() => model.asked.length).toBe(2);
+  model.release();
+  await expect(page.getByText("Dynamic", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Nickname")).toHaveValue("Rook");
+});
+
+test("BW-39: Undo takes back a new planet with the same name, after its window was closed", async ({
   server,
   page,
   model,
 }) => {
   await openReady(server, page, "/");
   await useModel(server, page);
-  let side = await write(server, page, "Private");
-  await side.getByRole("checkbox", { name: /Use a preset/ }).check();
-  await side.getByRole("button", { name: "Unlock Fauna" }).click();
-  await expect(side.getByText(/^You found the/)).toBeVisible();
-  expect(model.asked).toEqual([]);
-  side = await write(server, page, "Open");
-  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  const reply = await page.request.post(`${server.url}/api/books`, {
+    data: { title: "The Slow Harbor", author: "A. Vale" },
+    headers: { origin: server.url, "x-essaynauts-key": key },
+  });
+  const { id } = await reply.json();
+  await page.goto(`${server.url}/library/${id}`);
   await expect.poll(() => model.asked.length).toBe(1);
-  await side.getByRole("button", { name: "Use a preset" }).press("Enter");
-  await expect(side.getByText(/^You found the/)).toBeVisible();
-  // The button is gone, and the keyboard goes on from the creature.
-  await expect(side.locator(".essay-creature")).toBeFocused();
-  // The reply comes too late and changes nothing.
-  const name = await side.locator(".essay-creature a").textContent();
   model.release();
-  await page.reload();
-  await expect(side.locator(".essay-creature a")).toHaveText(name!);
+  const open = () =>
+    page
+      .locator(".book-header")
+      .getByRole("link", { name: /^The world of/ })
+      .click();
+  await open();
+  const popup = page.getByRole("dialog", { name: "The world of The Slow Harbor", exact: true });
+  await expect(popup.getByText(planet.about, { exact: true })).toBeVisible();
+  const about = "A harbor that froze in the middle of a wave.";
+  model.planet = { about, colors: [...planet.colors].reverse() };
+  await popup.getByRole("button", { name: "Change this world" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  await expect(popup.getByText("Creating your planet…")).toBeVisible();
+  await popup.getByRole("button", { name: "Close" }).click();
+  await expect.poll(() => model.asked.length).toBe(2);
+  model.release();
+  await open();
+  await expect(popup.getByText(about, { exact: true })).toBeVisible();
+  await popup.getByRole("button", { name: "Undo the last change" }).click();
+  await expect(popup.getByText(planet.about, { exact: true })).toBeVisible();
 });
 
 test("BW-37: Settings holds the mode, the hourly limit and a pause", async ({ server, page, model }) => {
@@ -344,6 +410,74 @@ test("BW-37: Settings holds the mode, the hourly limit and a pause", async ({ se
   await page.goto(`${server.url}/journal`);
   await expect(page.getByText("Old Zugzwang")).toBeHidden();
   await expect(page.locator("main canvas").first()).toBeVisible();
+});
+
+test("BW-40: the essay page shuffles its creature, and asks for a new design", async ({
+  server,
+  page,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  const side = await write(server, page, "Chess with My Father");
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  const name = side.locator(".essay-creature a");
+  const shuffle = side.getByRole("button", { name: "Shuffle" });
+  await expect(shuffle).toBeVisible();
+  await expect(side.getByRole("button", { name: "New design" })).toHaveCount(0);
+  // The buttons sit under the words, and leave them the room beside the picture.
+  const words = (await side.locator(".essay-creature p").boundingBox())!;
+  expect(words.width).toBeGreaterThan(110);
+  expect((await shuffle.boundingBox())!.y).toBeGreaterThanOrEqual(words.y + words.height);
+  for (let turn = 0; turn < 2; turn++) {
+    const before = await name.textContent();
+    await shuffle.press("Enter");
+    await expect(name).not.toHaveText(before!);
+    // The keyboard stays, to shuffle again.
+    await expect(shuffle).toBeFocused();
+  }
+  await useModel(server, page);
+  await page.reload();
+  await side.getByRole("button", { name: "New design" }).click();
+  await expect(side.getByText("Creating your Fauna…")).toBeVisible();
+  await expect.poll(() => model.asked.length).toBe(1);
+  model.release();
+  await expect(name).toHaveText("Old Zugzwang");
+  await side.getByRole("button", { name: "Use a preset" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Use a preset" }).click();
+  await expect(name).not.toHaveText("Old Zugzwang");
+  await expect(shuffle).toBeVisible();
+});
+
+test("BW-40: a creature keeps its old design when its essay goes to Trash during a new one", async ({
+  server,
+  page,
+  model,
+}) => {
+  await openReady(server, page, "/");
+  await useModel(server, page);
+  const side = await write(server, page, "Chess with My Father");
+  const essay = page.url().split("/").at(-1);
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  await expect.poll(() => model.asked.length).toBe(1);
+  model.release();
+  await side.getByRole("link", { name: "Old Zugzwang" }).click();
+  // On its own page, away from the same buttons beside the essay.
+  await expect(page.getByLabel("Nickname")).toBeVisible();
+  await page.reload();
+  await expect(side).toHaveCount(0);
+  await useModel(server, page, { paused: true });
+  await page.getByRole("button", { name: "New design" }).click();
+  await page.getByRole("button", { name: "Make a new design" }).click();
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
+  await page.request.post(`${server.url}/api/essays/${essay}/move/trash`, {
+    headers: { origin: server.url, "x-essaynauts-key": key },
+  });
+  await page.reload();
+  await expect(page.getByText("Its design waits until its essay leaves Trash.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Keep the old design" }).click();
+  await expect(page.getByText(example.about, { exact: true })).toBeVisible();
 });
 
 test("BW-39: a new planet and its Flora form on the work’s page, and a new design can be asked for", async ({
@@ -381,18 +515,19 @@ test("BW-39: a new planet and its Flora form on the work’s page, and a new des
   await page.goto(`${server.url}/library/${id}?tab=world`);
   await page.getByRole("button", { name: "Change this world" }).click();
   await page.getByRole("button", { name: "New design" }).click();
-  await expect(page.getByRole("button", { name: "Keep the old design" })).toBeVisible();
+  await expect(page.getByText("Creating your planet…")).toBeVisible();
+  await expect(page.locator(".world-view").getByRole("button")).toHaveCount(0);
   // The button that opened the dialog is gone, and the keyboard goes on from the planet.
   await expect(page.getByRole("region", { name: "This world" })).toBeFocused();
   await expect.poll(() => model.asked.length).toBe(3);
-  await page.getByRole("button", { name: "Keep the old design" }).click();
-  await expect(page.getByRole("heading", { name: planet.name })).toBeVisible();
   model.release();
+  await expect(page.getByRole("button", { name: "Change this world" })).toBeVisible();
   // Undo still reaches the look before the last change, not the request that came to nothing.
   await page.getByRole("button", { name: "Change this world" }).click();
   await page.getByRole("button", { name: "Surprise me" }).click();
   await page.getByRole("button", { name: "Keep this look" }).click();
   await expect(page.getByRole("heading", { name: planet.name })).toBeHidden();
+  await useModel(server, page, { paused: true });
   await page.getByRole("button", { name: "Change this world" }).click();
   await page.getByRole("button", { name: "New design" }).click();
   await page.getByRole("button", { name: "Use a preset" }).click();

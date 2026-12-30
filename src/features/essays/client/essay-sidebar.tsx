@@ -6,7 +6,6 @@ import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
 import { TagEditor } from "@/features/library/client/tags";
-import { PresetChoice } from "@/features/worlds/client/design-line";
 import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/essay-worlds";
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
@@ -420,13 +419,7 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
       </section>
       <section className="card stack-tight" aria-label="Flora and Fauna">
         {worlds ? (
-          <EssayCreature
-            essayId={essay.id}
-            creature={worlds.creature}
-            unlocked={essay.unlocked}
-            busy={isArtBusy}
-            announce
-          />
+          <EssayCreature creature={worlds.creature} unlocked={essay.unlocked} busy={isArtBusy} announce />
         ) : (
           isArtBusy && (
             // Keep the creature's place, so its arrival never moves something the writer is about to press.
@@ -449,9 +442,6 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
               Unlock Fauna
             </Button>
           </div>
-        )}
-        {!essay.unlocked && worlds?.creature?.isDynamic && (
-          <PresetChoice essayId={essay.id} isPreset={worlds.creature.isPreset} />
         )}
         <EssayEvent event={worlds?.event ?? null} />
         {worlds && <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />}

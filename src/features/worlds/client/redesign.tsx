@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { api, messageOf } from "@/ui/api";
-import { Button, CancelButton, Dialog, Field, Message } from "@/ui/controls";
+import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { useEntered } from "@/ui/entered";
 import { Slider } from "@/ui/slider";
 import { CLIMATES, MOTIF_KEYS, type MotifKey, motifOf, TERRAINS } from "../shared/motifs";
@@ -28,19 +28,21 @@ interface RedesignProps {
   isDynamic: boolean;
   open: boolean;
   onClose: () => void;
+  /** A new design was asked for. The look it has now stays until that is ready. */
+  onAsked: () => void;
   onSaved: (next: BookWorld) => void;
 }
 
 /** Try other looks for a world, then keep one. */
-export function Redesign({ open, onClose, world, isDynamic, onSaved }: RedesignProps) {
+export function Redesign({ open, onClose, world, isDynamic, onAsked, onSaved }: RedesignProps) {
   return (
     <Dialog title={`Change the world of ${world.title}`} open={open} onClose={onClose} wide>
-      <Workbench world={world} isDynamic={isDynamic} onClose={onClose} onSaved={onSaved} />
+      <Workbench world={world} isDynamic={isDynamic} onClose={onClose} onAsked={onAsked} onSaved={onSaved} />
     </Dialog>
   );
 }
 
-function Workbench({ world, isDynamic, onClose, onSaved }: Omit<RedesignProps, "open">) {
+function Workbench({ world, isDynamic, onClose, onAsked, onSaved }: Omit<RedesignProps, "open">) {
   const { bookId, stage, moons, influence } = world;
   // The page under this may be read again meanwhile, which changes nothing here.
   const [start] = useState(world.recipe);
@@ -73,6 +75,8 @@ function Workbench({ world, isDynamic, onClose, onSaved }: Omit<RedesignProps, "
   const design = () =>
     run("new", async () => {
       await chooseWorldPreset(bookId, false);
+      // Before anything else can fail, since the design now comes either way.
+      onAsked();
       onSaved(await api<BookWorld>("GET", `/worlds/${bookId}`));
       onClose();
     });
@@ -83,36 +87,33 @@ function Workbench({ world, isDynamic, onClose, onSaved }: Omit<RedesignProps, "
         <div className="sky">
           <Globe recipe={recipe} stage={stage} moons={moons} influence={influence} size="large" />
         </div>
-        <div className="row">
+        <div className="row" role="group" aria-label="Try another look">
           <Button
             data-autofocus=""
             icon="random"
+            iconOnly="Randomize"
             busy={busy === "book"}
-            data-tip="Try another look based on its details"
+            data-tip="Randomize from its details"
             onClick={() => void draft("book")}
-          >
-            Randomize
-          </Button>
+          />
           <Button
             icon="new"
+            iconOnly="Surprise me"
             busy={busy === "any"}
-            data-tip="Try something completely different"
+            data-tip="Surprise me with anything"
             onClick={() => void draft("any")}
-          >
-            Surprise me
-          </Button>
+          />
           {isDynamic && (
             <Button
-              icon="edit"
+              icon="design"
+              iconOnly="New design"
               busy={busy === "new"}
-              data-tip="Make a new design with your AI"
+              data-tip="New Dynamic design"
               onClick={() => void design()}
-            >
-              New design
-            </Button>
+            />
           )}
+          <Research bookId={bookId} onFound={() => void draft("book")} />
         </div>
-        <Research bookId={bookId} onFound={() => void draft("book")} />
         <div role="status" className="small">
           {recipe && text && (
             <>
@@ -127,7 +128,9 @@ function Workbench({ world, isDynamic, onClose, onSaved }: Omit<RedesignProps, "
       <div className="stack-tight">
         {/* A design is one whole. What to change part by part starts from a built-in look. */}
         {recipe?.drawn && (
-          <p className="small quiet">To change its parts, choose Randomize or Surprise me first.</p>
+          <p className="small quiet">
+            To change its parts, press Randomize or Surprise me first. Both give it a preset look.
+          </p>
         )}
         {recipe && !recipe.drawn && (
           <>
@@ -178,14 +181,13 @@ function Workbench({ world, isDynamic, onClose, onSaved }: Omit<RedesignProps, "
           >
             Keep this look
           </Button>
-          <CancelButton />
           <Button
             kind="quiet"
+            icon="retry"
+            iconOnly="Start over"
             aria-disabled={recipe === start || busy !== null}
             onClick={() => setRecipe(start)}
-          >
-            Start over
-          </Button>
+          />
         </div>
       </div>
     </div>

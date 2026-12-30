@@ -7,6 +7,7 @@ import { afterPress } from "@/ui/press";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
+import { ChangeDesign } from "./change-design";
 import { Forming, useDesignLine } from "./design-line";
 import { settleAll } from "./settling";
 
@@ -146,7 +147,6 @@ export function EssayEvent({ event }: { event: EssayWorlds["event"] }) {
 }
 
 interface EssayCreatureProps {
-  essayId: string;
   creature: EssayWorlds["creature"];
   unlocked: boolean;
   /** True while its design is on the way. */
@@ -156,7 +156,7 @@ interface EssayCreatureProps {
 }
 
 /** The creature of this essay: an empty place until it is unlocked, then itself. */
-export function EssayCreature({ essayId, creature, unlocked, busy, announce }: EssayCreatureProps) {
+export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreatureProps) {
   // Only a creature that was still missing here makes an entrance. Coming back to an essay never repeats it.
   const [hid, setHid] = useState(false);
   if (creature && (!creature.found || creature.found.isForming) && !hid) setHid(true);
@@ -170,14 +170,17 @@ export function EssayCreature({ essayId, creature, unlocked, busy, announce }: E
         {found ? <Portrait specimen={found} size={size} /> : <Unshaped size={size} />}
       </span>
       {found?.isForming ? (
-        <Forming kind="fauna" from={essayId} entry={found.id} />
+        <Forming kind="fauna" id={found.id} hasLink hasDesign={found.recipe?.drawn !== undefined} />
       ) : found ? (
-        <p>
-          You found the <Link href={`/journal/${found.id}`}>{shownName(found)}</Link>.{" "}
-          <span className="quiet">
-            {TIER_LABEL[found.tier]} Fauna{found.book && `, living in ${found.book.title}`}
-          </span>
-        </p>
+        <div className="stack-tight found">
+          <p>
+            You found the <Link href={`/journal/${found.id}`}>{shownName(found)}</Link>.{" "}
+            <span className="quiet">
+              {TIER_LABEL[found.tier]} Fauna{found.book && `, living in ${found.book.title}`}
+            </span>
+          </p>
+          <ChangeDesign specimen={found} canDesign={creature.canDesign} />
+        </div>
       ) : !unlocked ? (
         <p className="quiet">No Fauna yet. Unlock it to see what this essay brings to life.</p>
       ) : (

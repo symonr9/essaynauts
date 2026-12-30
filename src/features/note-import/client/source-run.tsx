@@ -48,6 +48,8 @@ export function SourceRun(props: RunProps) {
     total("added"),
   ];
   const isDone = added === sources.length;
+  /** Sorting is the main action, so the next review shows only its icon. */
+  const isSortFirst = !isRunning && waiting + failed > 0;
   const done = `${ready + added} of ${sources.length} sources sorted`;
   const next = sources.find(({ state }) => state === "sorted");
   return (
@@ -85,17 +87,21 @@ export function SourceRun(props: RunProps) {
         )}
         {next && (
           <Button
-            kind={!isRunning && waiting + failed ? "quiet" : "primary"}
+            kind={isSortFirst ? undefined : "primary"}
+            icon={isSortFirst ? "next" : undefined}
+            iconOnly={isSortFirst ? "Review the next one" : undefined}
             busy={opening !== null}
             onClick={() => onOpen(next.id)}
           >
-            Review the next one
+            {!isSortFirst && "Review the next one"}
           </Button>
         )}
         {!isRunning && hasModel && failed > 0 && (
-          <Button onClick={() => onSort(true)}>
-            Split {failed === 1 ? "the one" : `the ${failed}`} that failed without AI
-          </Button>
+          <Button
+            icon="blank-lines"
+            iconOnly={`Split ${failed === 1 ? "the one" : `the ${failed}`} that failed without AI`}
+            onClick={() => onSort(true)}
+          />
         )}
         <Button icon="plus" iconOnly="Import other notes" onClick={onLeave} />
         {!isRunning && (

@@ -1403,6 +1403,9 @@
     & p {
       flex: 1 1 10rem;
     }
+    & .found {
+      flex: 1 1 0;
+    }
     /* Words stay beside the art here, so their arrival never moves the buttons below. */
     .essay-sidebar & {
       flex-wrap: nowrap;

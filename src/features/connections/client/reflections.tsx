@@ -650,10 +650,11 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
             Save reflection
           </Button>
           {/* Closing keeps what was typed, in case it was a mistake. */}
-          <Button onClick={onClose}>Close</Button>
+          <Button icon="close" iconOnly="Close" onClick={onClose} />
           <DiscardButton
             dirty={draft.dirty}
             label="Discard reflection"
+            icon="trash"
             busy={busy}
             onDiscard={() => {
               draft.clear();

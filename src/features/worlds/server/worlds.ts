@@ -43,6 +43,7 @@ import type {
   WaitingFauna,
 } from "../shared/worlds";
 import { OBSERVATION_EXCERPT, FORMING_NAME } from "../shared/worlds";
+import { hasSource } from "./designs";
 import { readContext, readMotif, readPlanet, readSpecimen } from "./settle";
 
 const PAGE_SIZE = 48;
@@ -218,7 +219,7 @@ function worldsBy(app: App, bookIds: string[]): Map<string, World> {
 }
 
 export function getWorld(app: App, bookId: string): BookWorld {
-  findBook(app, app.db, bookId);
+  const { hiddenAt } = findBook(app, app.db, bookId);
   const row = selectWorlds(app, eq(book.id, bookId)).get();
   const unopened = (table: typeof planet | typeof milestone) =>
     app.db
@@ -229,7 +230,8 @@ export function getWorld(app: App, bookId: string): BookWorld {
   return {
     world: row ? presentWorlds(app, [row])[0]! : null,
     waiting: unopened(planet) + unopened(milestone),
-    isDynamic: isDynamic(presentAnswers(readAnswers(app))),
+    // Nothing about a hidden work is sent.
+    isDynamic: hiddenAt === null && canDesign(app),
   };
 }
 
@@ -489,6 +491,9 @@ function findSpecimen(app: App, id: string) {
   return row;
 }
 
+/** Whether a model may design something new. */
+const canDesign = (app: App) => isDynamic(presentAnswers(readAnswers(app)));
+
 export function getSpecimen(app: App, id: string): SpecimenPage {
   const row = findSpecimen(app, id);
   const world = row.bookId ? selectWorlds(app, eq(book.id, row.bookId)).get() : undefined;
@@ -507,6 +512,7 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     revision: row.revision,
     observation: row.observation,
     essay: from ? { id: from.id, title: from.title } : null,
+    canDesign: canDesign(app) && hasSource(app, app.db, row),
     keywords: from ? readContext(from.context).keywords.map(({ word }) => word) : [],
     // A world that forms keeps its look to itself until it is ready.
     home:
@@ -636,13 +642,11 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
   const linked = sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${book.id})
     or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id} and ${essayCitation.used}))`;
   const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
-  const hasModel = isDynamic(presentAnswers(readAnswers(app)));
   return {
     creature: reserved
       ? {
           found: found ? present(found) : null,
-          isPreset: reserved.preset,
-          isDynamic: hasModel,
+          canDesign: canDesign(app),
         }
       : null,
     event: eventOf(app, essayId),

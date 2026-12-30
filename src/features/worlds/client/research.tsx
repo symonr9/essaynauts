@@ -44,30 +44,29 @@ export function Research({ bookId, onFound }: { bookId: string; onFound: () => v
         <details className="small">
           <summary>Researched for this world</summary>
           <p>{names}</p>
-          <Button onClick={() => void remove()}>Remove</Button>
+          <Button icon="trash" iconOnly="Remove the research" onClick={() => void remove()} />
         </details>
       ) : asking.busy ? (
         <div className="row small">
           <span className="working" aria-hidden="true" />
           <span>{nameOf(settings)} is thinking about this…</span>
           <Button
+            icon="stop"
+            iconOnly="Stop"
             onClick={() => {
               asking.stop();
               follow();
             }}
-          >
-            Stop
-          </Button>
+          />
         </div>
       ) : (
         <div>
           <Button
             icon="search"
-            data-tip={`${nameOf(settings)} will suggest places and objects based on the title, creator and year`}
+            iconOnly="Research this world"
+            data-tip={`Research this world: ${nameOf(settings)} will suggest places and objects based on the title, creator and year`}
             onClick={() => void find()}
-          >
-            Research this world
-          </Button>
+          />
         </div>
       )}
       {(error ?? asking.error) && <Message tone="bad">{error ?? asking.error}</Message>}

@@ -559,7 +559,7 @@ function Unsorted({ review, isStuck, reader, onStop, onSort, onLeave, onText }: 
       {problem && <Message tone="bad">{problem}</Message>}
       <div className="row">
         {isSorting ? (
-          <Button onClick={onStop}>Stop</Button>
+          <Button icon="stop" iconOnly="Stop" onClick={onStop} />
         ) : (
           <>
             {reader && (
@@ -567,17 +567,32 @@ function Unsorted({ review, isStuck, reader, onStop, onSort, onLeave, onText }: 
                 Sort again
               </Button>
             )}
-            <Button onClick={() => onSort(true)}>Split at blank lines instead</Button>
-            {onText && (
-              <Button onClick={() => void onText().catch((reason) => setProblem(messageOf(reason)))}>
-                Back to the text
+            {reader ? (
+              <Button
+                icon="blank-lines"
+                iconOnly="Split at blank lines instead"
+                onClick={() => onSort(true)}
+              />
+            ) : (
+              <Button kind="primary" onClick={() => onSort(true)}>
+                Split at blank lines instead
               </Button>
+            )}
+            {onText && (
+              <Button
+                icon="back"
+                iconOnly="Back to the text"
+                onClick={() => void onText().catch((reason) => setProblem(messageOf(reason)))}
+              />
             )}
           </>
         )}
-        <Button kind="quiet" onClick={onLeave}>
-          {isSorting ? "Import other notes" : "Finish later"}
-        </Button>
+        <Button
+          kind="quiet"
+          icon={isSorting ? "plus" : "clock"}
+          iconOnly={isSorting ? "Import other notes" : "Finish later"}
+          onClick={onLeave}
+        />
       </div>
     </div>
   );
@@ -821,6 +836,8 @@ function Paste({
           </Button>
           {running && (
             <Button
+              icon="stop"
+              iconOnly="Stop"
               onClick={() => {
                 // The server answers once it has stopped, and until then the paste would come back as another one.
                 if (sorting)
@@ -828,29 +845,27 @@ function Paste({
                 else running.abort();
                 rescueFocus(submit);
               }}
-            >
-              Stop
-            </Button>
+            />
           )}
           {!running && !book && hasParts && (
             <Button
+              icon="split"
+              iconOnly="Split by source"
               onClick={() => {
                 findSources();
                 rescueFocus(submit);
               }}
-            >
-              Split by source
-            </Button>
+            />
           )}
           {error && hasModel && text.trim() && !running && (
             <Button
+              icon="blank-lines"
+              iconOnly="Split at blank lines instead"
               onClick={() => {
                 void sort(true);
                 rescueFocus(submit);
               }}
-            >
-              Split at blank lines instead
-            </Button>
+            />
           )}
         </div>
         <p role="status" className="visually-hidden">

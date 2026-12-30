@@ -26,6 +26,7 @@ import { type Keyword, keyword, MOST_KEYWORDS } from "../shared/keywords";
 import { MOTIF_KEYS, type MotifKey } from "../shared/motifs";
 import { makePlanet, type PlanetRecipe, planetRecipe } from "../shared/planet";
 import { random } from "../shared/random";
+import type { Tuning } from "../shared/tuning";
 import {
   type FaunaRecipe,
   makeFauna,
@@ -160,14 +161,16 @@ function rootsOf(app: App, tx: Db, found: Found, recipe: PlanetRecipe | undefine
 }
 
 /** Where a discovery lives and what it grows from. */
-function homeOf(app: App, tx: Db, found: Found): Required<Neighborhood> {
+function homeOf(app: App, tx: Db, found: Found): Required<Omit<Neighborhood, "tier">> {
   const world = found.bookId ? planetOf(app, tx, found.bookId) : null;
   const neighbors =
     found.kind === "flora" && found.bookId
       ? tx
           .select({ recipe: specimen.recipe, signature: specimen.signature })
           .from(specimen)
-          .where(and(eq(specimen.bookId, found.bookId), eq(specimen.kind, "flora")))
+          .where(
+            and(eq(specimen.bookId, found.bookId), eq(specimen.kind, "flora"), ne(specimen.id, found.id)),
+          )
           .all()
           .map(readSpecimen)
       : [];
@@ -211,13 +214,14 @@ const isUsed = (app: App, tx: Db, same: SQL) =>
     .get() !== undefined;
 
 /**
- * Give a discovery that forms the design a model made. Its rarity, its neighbors and what the reader wrote stay. Returns
+ * Give a discovery another design. Its rarity, its neighbors and what the reader wrote stay. Returns
  * false when it looks or is named like another one.
  */
 export function settleDrawn(app: App, tx: Db, id: string, recipe: SpecimenRecipe): boolean {
   const signature = signatureOf(recipe);
   const isTaken = (same: SQL) => isUsed(app, tx, and(ne(specimen.id, id), same)!);
-  if (isTaken(eq(specimen.signature, signature))) return false;
+  // Its own last picture counts too, so asking for a new one never brings back the same.
+  if (isUsed(app, tx, eq(specimen.signature, signature))) return false;
   if (isTaken(sql`lower(${specimen.name}) = lower(${recipe.name})`)) return false;
   tx.update(specimen)
     .set({ name: recipe.name, signature, recipe: JSON.stringify(recipe), forming: false })
@@ -266,13 +270,25 @@ function showAllPresets(app: App, tx: Db): void {
   tx.update(planet).set({ formingSince: null }).where(formingPlanets(app)).run();
 }
 
+interface Choice {
+  recipe: SpecimenRecipe;
+  signature: string;
+}
+
 /**
- * Give one earned discovery its design and save it. The tier comes from the event alone, so looking for something
- * distinct never changes how rare it is. Returns false when nothing distinct was found.
+ * Choose a built-in design that no other discovery has. The tier comes from the event alone, so looking for something
+ * distinct never changes how rare it is. `stays` holds what one that was found before keeps. Returns null when nothing
+ * distinct was found.
  */
-function settleOne(app: App, tx: Db, found: Found, recent: Recent, waits = false): boolean {
-  const home = homeOf(app, tx, found);
-  const { tuning, roots } = home;
+function chooseBuiltIn(
+  app: App,
+  tx: Db,
+  found: Found,
+  recent: Recent,
+  stays?: Pick<SpecimenRecipe, "tier" | "offers" | "needs">,
+): Choice | null {
+  const home: Neighborhood & { tuning: Tuning } = { ...homeOf(app, tx, found), tier: stays?.tier };
+  const { tuning, roots = [] } = home;
   const motifs = roots.map(({ motif }) => motif);
   const design = (attempt: number): { recipe: SpecimenRecipe; isNamed?: boolean } => {
     const { seed } = found;
@@ -281,14 +297,15 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent, waits = false
     const outline = shapeFrom(seed, attempt, motifs, tuning.fantasy, tuning.source);
     return { recipe: makeFauna(seed, attempt, home, outline) };
   };
+  // The look and name it has now count too, so another look is never the same one.
   const isTaken = (same: SQL) => isUsed(app, tx, same);
-  type Choice = { recipe: SpecimenRecipe; signature: string };
   let chosen: Choice | null = null;
   /** A distinct species whose name is used. */
   let namesake: Choice | null = null;
   for (let attempt = 0; attempt < TRIES; attempt++) {
     if ((chosen && attempt >= VARIED) || (namesake && attempt >= NAMED)) break;
-    const { recipe, isNamed } = design(attempt);
+    const { recipe: made, isNamed } = design(attempt);
+    const recipe = stays ? { ...made, offers: stays.offers, needs: stays.needs } : made;
     const isFresh =
       !recent.quirks.includes(recipe.quirk) &&
       (recipe.kind === "flora" || isNamed || !recent.bodies.includes(bodyOf(recipe)));
@@ -311,6 +328,12 @@ function settleOne(app: App, tx: Db, found: Found, recent: Recent, waits = false
     while (isTaken(eq(specimen.name, `${name} No. ${number}`))) number++;
     chosen = { ...namesake, recipe: { ...namesake.recipe, name: `${name} No. ${number}` } };
   }
+  return chosen;
+}
+
+/** Give one earned discovery its design and save it. Returns false when nothing distinct was found. */
+function settleOne(app: App, tx: Db, found: Found, recent: Recent, waits = false): boolean {
+  const chosen = chooseBuiltIn(app, tx, found, recent);
   if (!chosen) return false;
   const { recipe, signature } = chosen;
   keep(app, tx, found, recipe, signature, waits && found.canForm === true);
@@ -427,6 +450,42 @@ export function settleCreature(app: App, tx: Db, essayId: string): boolean {
   if (row) showPreset(app, tx, row.id);
   if (row && isUsed(app, tx, eq(specimen.id, row.id))) return true;
   return !row || settleOne(app, tx, faunaFrom(app, tx, row), recentOf(app, tx));
+}
+
+/**
+ * Put another built-in design in place of the one it has. Its rarity, its neighbors and what the reader wrote stay.
+ * Returns false when nothing distinct was found.
+ */
+export function settleBuiltIn(
+  app: App,
+  tx: Db,
+  row: typeof specimen.$inferSelect,
+  { isShuffled = false } = {},
+): boolean {
+  const { id, kind, bookId, foundAt, tier } = row;
+  const origin = kind === "fauna" ? tx.select().from(creature).where(eq(creature.id, id)).get() : undefined;
+  const grown =
+    kind === "flora"
+      ? tx.select({ seed: milestone.seed }).from(milestone).where(eq(milestone.id, id)).get()
+      : undefined;
+  const found: Found = {
+    ...(origin?.unlockedAt ? faunaFrom(app, tx, origin) : { seed: grown?.seed ?? id }),
+    id,
+    kind,
+    // It stays where it lives now.
+    bookId,
+    // The same seed would only go back and forth between a few looks.
+    ...(isShuffled && { seed: freshSeed() }),
+    foundAt,
+  };
+  const known = readSpecimen(row);
+  if (!known) return false;
+  const chosen = chooseBuiltIn(app, tx, found, recentOf(app, tx), {
+    tier,
+    offers: known.offers,
+    needs: known.needs,
+  });
+  return chosen !== null && settleDrawn(app, tx, id, chosen.recipe);
 }
 
 /**

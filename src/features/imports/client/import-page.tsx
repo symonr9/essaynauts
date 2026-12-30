@@ -8,6 +8,7 @@ import { statusLabel, type Status } from "@/features/library/shared/library";
 import { type Medium, wordsFor } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message } from "@/ui/controls";
+import { IconLink } from "@/ui/icon-link";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { Loaded } from "@/ui/loaded";
 import { PageHeader } from "@/features/help/client/page-header";
@@ -598,10 +599,14 @@ function Result({ batch, onAgain }: { batch: ImportSummary; onAgain: () => void 
             See what you found
           </Link>
         )}
-        <Link className="button" href="/library">
-          Open the library
-        </Link>
-        <Button onClick={onAgain}>Import another file</Button>
+        {batch.gained > 0 ? (
+          <IconLink icon="library" label="Open the library" href="/library" />
+        ) : (
+          <Link className="button" href="/library">
+            Open the library
+          </Link>
+        )}
+        <Button icon="upload" iconOnly="Import another file" onClick={onAgain} />
       </div>
     </section>
   );

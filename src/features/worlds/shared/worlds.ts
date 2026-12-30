@@ -143,6 +143,8 @@ export interface SpecimenPage extends Specimen {
   revision: number;
   observation: string;
   essay: { id: string; title: string } | null;
+  /** A model can make a new design for it. */
+  canDesign: boolean;
   /** The words of its essay that it came from, strongest first. Gone when the essay is. */
   keywords: string[];
   home: { recipe: PlanetRecipe; influence: MotifKey | null; stage: Stage } | null;
@@ -153,10 +155,8 @@ export interface SpecimenPage extends Specimen {
 /** The creature of one essay. It has no shape at all until the writer unlocks it. */
 export interface EssayCreature {
   found: Specimen | null;
-  /** The writer chose a built-in design for it, or no model could make one. */
-  isPreset: boolean;
-  /** A model designs new creatures, so there is a choice to make before one is unlocked. */
-  isDynamic: boolean;
+  /** A model can make a new design for it. */
+  canDesign: boolean;
 }
 /** What an essay's card shows. Books the reader hid are left out. */
 export interface EssayArt {

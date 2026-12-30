@@ -19,7 +19,7 @@ Planets, Flora and Fauna can be Common, Rare or Mythical. Works in a series shar
 
 Choose **World** on a work's page to look around. You can add one thing that stayed with you, and it appears in the distance. You can choose only once for each world.
 
-Don't like a planet? Choose **Change this world**. **Randomize** draws again from what the work is about, and **Surprise me** does not. Nothing changes until you keep one.
+Don't like a planet? Choose **Change this world**, there or in the window that opens when you press the planet on a work's page. **Randomize** draws again from what the work is about, and **Surprise me** does not. Nothing changes until you keep one.
 
 ## Dynamic and Preset
 
@@ -28,9 +28,11 @@ Planets and Flora grow from their work, and Fauna from an essay's nouns and verb
 - **Preset** picks from the built-in designs. It works without AI.
 - **Dynamic** makes a new design for each one, with its own name, story and details. It is the default once you [set up AI](Search-and-summaries.md).
 
-A Dynamic design takes a while to form. Until then you'll see a silhouette. You can already open the entry of a plant or creature, give it a nickname and write what you noticed. If you don't want to wait, choose **Use a preset**. For Fauna, choose that before unlocking, and nothing from the essay is sent. Nothing is sent about a work you hid.
+A Dynamic design takes a while to form. Until then you'll see a silhouette. You can already open the entry of a plant or creature, give it a nickname and write what you noticed. If the line is paused or stops, you can choose **Use a preset** instead of waiting. To send nothing from an essay, choose **Preset** in Settings before you unlock its Fauna. Nothing is sent about a work you hid.
 
-Planets you already have keep their look. To get a new one, choose **Change this world**, then **New design**. The old planet stays if you change your mind before the new one is ready.
+Planets you already have keep their look. To get a new one, choose **Change this world**, then **New design**. The old planet stays if the new one fails.
+
+The entry of a plant or creature has **New design** and **Use a preset** too, and so does an essay's page once you unlock its Fauna. With a preset, **Shuffle** picks another one and needs no AI. Its rarity, your nickname and what you wrote stay. A Dynamic design you replace is gone for good, so the app asks first.
 
 Dynamic makes up to 20 designs an hour, counting tries that fail. You can change the limit or pause it. The rest wait their turn, newest first.
 

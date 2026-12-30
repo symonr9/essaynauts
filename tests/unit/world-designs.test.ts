@@ -292,6 +292,7 @@ describe("BW-38 planets and Flora from a model", () => {
     expect(await next()).toMatchObject({ waiting: 0 });
     expect(sent).toEqual([]);
     expect((await browse("PUT", `/worlds/${id}/preset`, { preset: false })).status).toBe(409);
+    expect((await worldOf(id)).isDynamic).toBe(false);
   });
 
   it("asks a second time only while the work is still shown", async () => {
@@ -388,10 +389,29 @@ describe("BW-38 planets and Flora from a model", () => {
     await withClaude();
     await add();
     await settle();
-    await ok("POST", `/journal/${flora()[0]!.id}/preset`);
+    await ok("PUT", `/journal/${flora()[0]!.id}/preset`, { preset: true });
     expect(flora()[0]!.forming).toBe(false);
     await makeAll();
     expect(inputs().map((one) => one.isWorld)).toEqual([true]);
+  });
+
+  it("changes finished Flora to a preset and back to a new design, and asks nothing about a hidden work", async () => {
+    await withClaude();
+    const id = await add();
+    await makeAll();
+    const { id: plant, name, tier } = flora()[0]!;
+    const choose = (preset: boolean) => browse("PUT", `/journal/${plant}/preset`, { preset });
+    expect((await choose(true)).status).toBe(200);
+    expect(flora()[0]).toMatchObject({ tier, forming: false });
+    expect(flora()[0]!.name).not.toBe(name);
+    expect(flora()[0]!.recipe).not.toContain("drawn");
+    await choose(false);
+    expect(flora()[0]!.forming).toBe(true);
+    await makeAll();
+    expect(flora()[0]!.recipe).toContain("drawn");
+    await ok("POST", `/books/${id}/hide`);
+    expect((await choose(false)).body.error.code).toBe("source_gone");
+    expect(flora()[0]!.forming).toBe(false);
   });
 
   it("makes a new design for a planet on request, and keeps the old one when that fails", async () => {

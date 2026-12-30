@@ -9,13 +9,13 @@ import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "../shared/motifs";
-import { describePlanet, landmarkOf, MOON_PAGES, type PlanetRecipe, weatherOf } from "../shared/planet";
+import { describePlanet, landmarkOf, MOON_PAGES, weatherOf } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld, JournalPage, Slot, System, World } from "../shared/worlds";
 import { Globe, Scene, worldPath } from "./art";
+import { ChangeWorld } from "./change-world";
 import { Forming } from "./design-line";
 import { SpecimenList } from "./journal-page";
-import { Redesign } from "./redesign";
 import { Settling } from "./settling";
 
 interface BookWorldProps {
@@ -78,28 +78,6 @@ function Landscape({ world, isDynamic, onChange }: LandscapeProps) {
   const text = recipe && describePlanet(recipe, stage, influence);
   const view = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [isOpen, setIsOpen] = useState(false);
-  /** How the world looked before the last change, for as long as this page is open. */
-  const [before, setBefore] = useState<PlanetRecipe | null>(null);
-  /** The look a new design was asked for in place of. Undo reaches it once that design is here. */
-  const [asked, setAsked] = useState<PlanetRecipe | null>(null);
-  if (asked && recipe && !isForming) {
-    setAsked(null);
-    if (recipe.drawn?.name !== asked.drawn?.name) setBefore(asked);
-  }
-  const undo = async () => {
-    setProblem(null);
-    try {
-      onChange(await api<BookWorld>("PUT", `/worlds/${bookId}`, { recipe: before }));
-      setBefore(null);
-      setNotice("Back to the previous look.");
-    } catch (error) {
-      setNotice(null);
-      setProblem(messageOf(error));
-    }
-    rescueFocus(() => view.current);
-  };
-  const [problem, setProblem] = useState<string | null>(null);
   return (
     <>
       <section ref={view} tabIndex={-1} className="panel world-view" data-creature aria-label="This world">
@@ -116,7 +94,7 @@ function Landscape({ world, isDynamic, onChange }: LandscapeProps) {
         </div>
         <div className="stack">
           {recipe && isForming ? (
-            <Forming kind="planet" from={bookId} hasDesign={recipe.drawn !== undefined} />
+            <Forming kind="planet" id={bookId} hasDesign={recipe.drawn !== undefined} />
           ) : recipe && text ? (
             <>
               {recipe.drawn && <h2>{recipe.drawn.name}</h2>}
@@ -151,34 +129,10 @@ function Landscape({ world, isDynamic, onChange }: LandscapeProps) {
                 : "No moons. Add a page count to your edition to see some."}
             </p>
           )}
-          {recipe && !isForming && (
-            <div className="row">
-              <Button icon="random" onClick={() => setIsOpen(true)}>
-                Change this world
-              </Button>
-              {before && <Button onClick={() => void undo()}>Undo the last change</Button>}
-            </div>
-          )}
+          <ChangeWorld world={world} isDynamic={isDynamic} onChange={onChange} around={view} />
         </div>
       </section>
       <Notice>{notice}</Notice>
-      {problem && <Message tone="bad">{problem}</Message>}
-      <Redesign
-        world={world}
-        isDynamic={isDynamic}
-        open={isOpen}
-        onClose={() => setIsOpen(false)}
-        onSaved={(next) => {
-          setProblem(null);
-          const isAsked = next.world?.isForming === true;
-          if (isAsked) setAsked(recipe);
-          else setBefore(recipe);
-          onChange(next);
-          setNotice(isAsked ? null : "World updated.");
-          // The button that opened the dialog is gone while the planet forms.
-          if (isAsked) rescueFocus(() => view.current);
-        }}
-      />
       {recipe && !isForming && previews.length > 0 && (
         <Scene
           small
@@ -193,8 +147,6 @@ function Landscape({ world, isDynamic, onChange }: LandscapeProps) {
           own={recipe.motif}
           onChosen={(next) => {
             onChange(next);
-            // A world never repeats what stayed with the reader, so that earlier look is gone for good.
-            if (before?.motif === next.world?.influence) setBefore(null);
             setNotice("Added. Look for it on the horizon.");
             rescueFocus(() => view.current);
           }}

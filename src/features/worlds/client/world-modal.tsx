@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Dialog } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { useResource } from "@/ui/use-resource";
@@ -8,6 +8,7 @@ import { describePlanet, weatherOf } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld } from "../shared/worlds";
 import { Globe } from "./art";
+import { ChangeWorld } from "./change-world";
 import { Forming } from "./design-line";
 import { OpenWorld } from "./world-open";
 
@@ -25,20 +26,21 @@ export function WorldModals({ children }: { children: ReactNode }) {
   );
 }
 
-/** A work's planet and what can be seen on it. Changing it stays on the World tab. */
+/** A work's planet and what can be seen on it. The rest is on the World tab. */
 function WorldModal({ bookId, onClose }: { bookId: string; onClose: () => void }) {
   const resource = useResource<BookWorld>(`/worlds/${bookId}`);
   const world = resource.data?.world;
+  const view = useRef<HTMLDivElement>(null);
   return (
     <Dialog title={world ? `The world of ${world.title}` : "This world"} open onClose={onClose}>
       <Loaded resource={resource} what="this world">
-        {({ world: found }) => {
+        {({ world: found, isDynamic }) => {
           const text = found?.recipe && describePlanet(found.recipe, found.stage, found.influence);
           if (!found?.recipe || !text) {
             return <p>Couldn’t show this world’s picture. Your library and discoveries are safe.</p>;
           }
           return (
-            <div className="journal-spread" data-compact="" data-creature tabIndex={-1}>
+            <div ref={view} className="journal-spread" data-compact="" data-creature tabIndex={-1}>
               <div className="sky">
                 <Globe
                   recipe={found.recipe}
@@ -49,22 +51,25 @@ function WorldModal({ bookId, onClose }: { bookId: string; onClose: () => void }
                   size="medium"
                 />
               </div>
-              {found.isForming ? (
-                <Forming kind="planet" from={bookId} hasDesign={found.recipe.drawn !== undefined} />
-              ) : (
-                <div className="stack-tight">
-                  {found.recipe.drawn && <h3>{found.recipe.drawn.name}</h3>}
-                  <p className="row">
-                    <span className="badge">{TIER_LABEL[found.recipe.tier]}</span>
-                    <span className="quiet">{weatherOf(found.recipe)}</span>
-                  </p>
-                  <p>{text.landscape}</p>
-                  <p>{text.change}</p>
-                  <p>{text.feature}</p>
-                  {text.influence && <p>{text.influence}</p>}
-                  <p className="small quiet">{text.why}</p>
-                </div>
-              )}
+              <div className="stack-tight">
+                {found.isForming ? (
+                  <Forming kind="planet" id={bookId} hasDesign={found.recipe.drawn !== undefined} />
+                ) : (
+                  <>
+                    {found.recipe.drawn && <h3>{found.recipe.drawn.name}</h3>}
+                    <p className="row">
+                      <span className="badge">{TIER_LABEL[found.recipe.tier]}</span>
+                      <span className="quiet">{weatherOf(found.recipe)}</span>
+                    </p>
+                    <p>{text.landscape}</p>
+                    <p>{text.change}</p>
+                    <p>{text.feature}</p>
+                    {text.influence && <p>{text.influence}</p>}
+                    <p className="small quiet">{text.why}</p>
+                  </>
+                )}
+                <ChangeWorld world={found} isDynamic={isDynamic} around={view} onChange={resource.set} />
+              </div>
             </div>
           );
         }}

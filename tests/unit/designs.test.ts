@@ -111,6 +111,12 @@ const isDrawn = async (id: string) => {
   return recipe?.kind === "fauna" && recipe.drawn !== undefined;
 };
 const settle = () => ok("POST", "/worlds/settle");
+const choose = (id: string, preset: boolean) => browse("PUT", `/journal/${id}/preset`, { preset });
+/** Take the preset behind an essay's silhouette. */
+async function stopWaiting(essayId: string) {
+  await settle();
+  expect((await choose((await creatureOf(essayId)).found!.id, true)).status).toBe(200);
+}
 /** Start a design and hold its reply until the test lets it go. */
 async function held(answer: () => Response) {
   let release = () => {};
@@ -224,8 +230,6 @@ describe("BW-36 the line of designs", () => {
     expect(await settle()).toEqual({ left: 0, unresolved: 0, isForming: true });
     expect(await creatureOf(id)).toMatchObject({
       found: { name: "Forming Fauna", isForming: true },
-      isPreset: false,
-      isDynamic: true,
     });
     expect(await next()).toMatchObject({ waiting: 0, sent: 1, hold: null });
     const { found } = await creatureOf(id);
@@ -344,9 +348,99 @@ describe("BW-36 the line of designs", () => {
     const id = await unlock();
     await settle();
     const { name } = app.db.select().from(specimen).get()!;
-    await ok("PUT", `/essays/${id}/preset`, { preset: true });
+    await stopWaiting(id);
     expect(await pageOf(id)).toMatchObject({ name });
     expect(await next()).toMatchObject({ waiting: 0 });
+    expect(sent).toEqual([]);
+  });
+
+  it("puts a preset in place of a design, and keeps its rarity, neighbors and what the reader wrote", async () => {
+    await withClaude();
+    const id = await unlock();
+    await next();
+    const before = await pageOf(id);
+    await ok("PUT", `/journal/${before.id}`, { baseRevision: 1, nickname: "Rook", observation: "It waits." });
+    const row = () => app.db.select().from(specimen).get()!;
+    const { tier, offers, needs, bookId, foundAt } = row();
+    // Its luck changed since it was found, which changes nothing for this one.
+    const { worlds } = await ok("GET", "/settings");
+    await ok("PATCH", "/settings", { worlds: { ...worlds, faunaLuck: tier === "common" ? 10 : 0 } });
+    expect((await choose(before.id, true)).status).toBe(200);
+    const after = await pageOf(id);
+    expect(after).toMatchObject({ nickname: "Rook", observation: "It waits.", tier });
+    expect(after.name).not.toBe(before.name);
+    expect(after.recipe!.drawn).toBeUndefined();
+    expect(after.recipe).toMatchObject({ tier, offers, needs });
+    expect(row()).toMatchObject({ tier, offers, needs, bookId, foundAt, forming: false });
+    // It is a preset now, so asking again changes nothing.
+    await choose(before.id, true);
+    expect((await pageOf(id)).name).toBe(after.name);
+    expect(await next()).toMatchObject({ waiting: 0 });
+    expect(sent).toHaveLength(1);
+  });
+
+  it("shuffles a preset without a model, and leaves a model's design alone", async () => {
+    const id = await unlock();
+    await settle();
+    const before = await pageOf(id);
+    const shuffle = () => browse("POST", `/journal/${before.id}/shuffle`);
+    const names = new Set([before.name]);
+    for (let turn = 0; turn < 5; turn++) {
+      expect((await shuffle()).status).toBe(200);
+      const { name, recipe } = await pageOf(id);
+      names.add(name);
+      expect(recipe).toMatchObject({
+        tier: before.tier,
+        offers: before.recipe!.offers,
+        needs: before.recipe!.needs,
+      });
+    }
+    expect(names.size).toBeGreaterThan(3);
+    expect(sent).toEqual([]);
+    await withClaude();
+    await choose(before.id, false);
+    expect((await shuffle()).body.error.code).toBe("not_preset");
+    await next();
+    expect((await shuffle()).body.error.code).toBe("not_preset");
+    expect(await isDrawn(id)).toBe(true);
+    expect((await browse("POST", "/journal/nobody/shuffle")).status).toBe(404);
+  });
+
+  it("makes a new design on request, and keeps the old one when that fails", async () => {
+    await withClaude();
+    const id = await unlock();
+    await next();
+    const first = await pageOf(id);
+    expect(first.canDesign).toBe(true);
+    reply = () => says("no");
+    await choose(first.id, false);
+    expect((await pageOf(id)).isForming).toBe(true);
+    await next();
+    expect(await pageOf(id)).toMatchObject({ name: first.name, recipe: first.recipe });
+    // The same picture under another name is not a new design.
+    const { v, ...same } = first.recipe!.drawn as Drawn;
+    expect(v).toBe(1);
+    const replies = [{ ...same, name: "Another name" }, another()];
+    reply = () => says(replies.shift());
+    await choose(first.id, false);
+    await next();
+    expect(replies).toEqual([]);
+    expect((await pageOf(id)).name).not.toBe(first.name);
+    expect((await pageOf(id)).name).not.toBe("Another name");
+  });
+
+  it("asks for no new design without its essay or a model", async () => {
+    const id = await unlock();
+    await settle();
+    const page = await pageOf(id);
+    expect(page.canDesign).toBe(false);
+    expect((await choose(page.id, false)).body.error.code).toBe("designs_off");
+    await withClaude();
+    await ok("POST", `/essays/${id}/move/trash`);
+    expect(await ok("GET", `/journal/${page.id}`)).toMatchObject({ canDesign: false });
+    expect((await choose(page.id, false)).body.error.code).toBe("source_gone");
+    expect((await choose("nobody", false)).status).toBe(404);
+    expect(app.db.select().from(specimen).get()!.forming).toBe(false);
     expect(sent).toEqual([]);
   });
 
@@ -498,7 +592,7 @@ describe("BW-36 the line of designs", () => {
       const making = next();
       while (!sent.length) await new Promise((done) => setTimeout(done, 5));
       if (how === "Trash") await ok("POST", `/essays/${id}/move/trash`);
-      else if (how === "a preset") await ok("PUT", `/essays/${id}/preset`, { preset: true });
+      else if (how === "a preset") await stopWaiting(id);
       else await ok("PATCH", "/answers", { provider: "off" });
       release();
       await making;
@@ -514,7 +608,7 @@ describe("BW-36 the line of designs", () => {
     const id = await unlock();
     const { making, release } = await held(() => says("no"));
     if (how === "Trash") await ok("POST", `/essays/${id}/move/trash`);
-    else await ok("PUT", `/essays/${id}/preset`, { preset: true });
+    else await stopWaiting(id);
     release();
     await making;
     expect(sent.length).toBe(1);
@@ -639,7 +733,7 @@ describe("BW-36 the line of designs", () => {
   it("names no creature of an essay that chose a preset or is gone", async () => {
     await withClaude();
     const [preset, gone] = [await unlock("Private"), await unlock("Gone")];
-    await ok("PUT", `/essays/${preset}/preset`, { preset: true });
+    await stopWaiting(preset);
     await settle();
     await next();
     await ok("POST", `/essays/${gone}/move/trash`);
@@ -665,7 +759,7 @@ describe("BW-36 the line of designs", () => {
     expect(outcomes().sort()).toEqual(["kept", "sent", "sent", "unusable"]);
     const id = await unlock("Another");
     const { making, release } = await held(() => says(another()));
-    await ok("PUT", `/essays/${id}/preset`, { preset: true });
+    await stopWaiting(id);
     release();
     await making;
     expect(outcomes()).toContain("discarded");
@@ -674,7 +768,7 @@ describe("BW-36 the line of designs", () => {
   it("sends nothing of an essay that chose a preset, while others wait", async () => {
     await withClaude();
     const [mine, other] = [await unlock("Private"), await unlock("Open")];
-    await ok("PUT", `/essays/${mine}/preset`, { preset: true });
+    await stopWaiting(mine);
     await settle();
     await next();
     expect([await isDrawn(mine), await isDrawn(other)]).toEqual([false, true]);

@@ -384,6 +384,38 @@ test("BW-28 and BW-29: the reader tries other looks, keeps one and takes it back
   await expect.poll(() => globe.evaluate(picture)).toBe(first);
 });
 
+test("BW-29: the planet's pop-up changes the world, also on the page under it", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  const { id } = await addBook(page, "The Keeper");
+  await page.goto(`${server.url}/library/${id}?tab=world`);
+  const under = page.locator(".world-view canvas");
+  await expect(under).toBeVisible();
+  await page.getByRole("button", { name: "Change this world" }).click();
+  await page.getByRole("button", { name: "Surprise me" }).click();
+  await page.getByRole("button", { name: "Keep this look" }).click();
+  await expect(page.getByRole("button", { name: "Undo the last change" })).toBeVisible();
+  const first = await under.evaluate(picture);
+  await page.locator(".book-header").getByRole("link", { name: "The world of The Keeper" }).click();
+  const popup = page.getByRole("dialog", { name: "The world of The Keeper", exact: true });
+  await popup.getByRole("button", { name: "Change this world" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change the world of The Keeper" });
+  await dialog.getByRole("button", { name: "Surprise me" }).click();
+  const large = dialog.locator("canvas");
+  await expect.poll(() => large.evaluate(picture)).not.toBe(first);
+  await dialog.getByRole("button", { name: "Start over" }).click();
+  await expect.poll(() => large.evaluate(picture)).toBe(first);
+  await dialog.getByRole("button", { name: "Surprise me" }).click();
+  await expect.poll(() => large.evaluate(picture)).not.toBe(first);
+  await dialog.getByRole("button", { name: "Keep this look" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(popup.getByText("World updated.")).toBeVisible();
+  await expect.poll(() => under.evaluate(picture)).not.toBe(first);
+  // The World tab takes back the same change, not the one before it.
+  await popup.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Undo the last change" }).click();
+  await expect.poll(() => under.evaluate(picture)).toBe(first);
+});
+
 test("BW-28: sliders and styles show a sample and are kept", async ({ server, page }) => {
   await openReady(server, page, "/settings#worlds");
   const sample = page

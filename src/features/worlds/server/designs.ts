@@ -35,6 +35,7 @@ import {
   readPlanet,
   readSpecimen,
   settle,
+  settleBuiltIn,
   settleDrawn,
   showPreset,
   showPresetWorld,
@@ -395,7 +396,7 @@ function aboutWork(
 
 /**
  * Make the next design. Returns at once when nothing waits or the line is held. A design that cannot be used is asked
- * for once more, and then the creature takes a preset.
+ * for once more. Then a new one takes a preset, and one that had a design keeps it.
  */
 export async function makeDesign(app: App): Promise<DesignLine> {
   const before = designLine(app);
@@ -499,20 +500,71 @@ function ask(app: App, consent: Consent, { kind, id, since }: Waiting): Promise<
   });
 }
 
-/** Show a plant's built-in design instead of waiting. */
-export async function chooseFloraPreset(app: App, id: string): Promise<DesignLine> {
+/**
+ * Choose how a plant or creature looks. A preset ends the wait for a design, or takes the place of one that is here.
+ * Otherwise a model is asked for a new design, and what is here stays until that is ready.
+ */
+export async function chooseDesign(app: App, id: string, preset: boolean): Promise<DesignLine> {
   await app.write((tx) => {
-    const found = tx
-      .select({ kind: specimen.kind })
-      .from(specimen)
-      .where(and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId), eq(specimen.kind, "flora")))
-      .get();
-    if (!found) throw notFound("discovery");
-    showPreset(app, tx, id);
-    app.audit(tx, "flora.preset_on", id);
+    const mine = and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId));
+    const row = tx.select().from(specimen).where(mine).get();
+    if (!row) throw notFound("discovery");
+    if (preset) {
+      if (row.forming) showPreset(app, tx, id);
+      else if (readSpecimen(row)?.drawn && !settleBuiltIn(app, tx, row)) throw noPreset();
+    } else {
+      if (!isDynamic(present(readAnswers(app)))) throw designsOff();
+      if (!hasSource(app, tx, row)) {
+        const [what, how] = row.kind === "fauna" ? ["essay", "Restore"] : ["work", "Unhide"];
+        throw new AppError("source_gone", 409, `${how} its ${what} first, then try again.`);
+      }
+      tx.update(specimen).set({ forming: true }).where(mine).run();
+    }
+    if (row.kind === "fauna") tx.update(creature).set({ preset }).where(eq(creature.id, id)).run();
+    app.audit(tx, `${row.kind}.${preset ? "preset_on" : "design"}`, id);
   });
   return designLine(app);
 }
+
+/** Pick another preset for a plant or creature that has one. A model's design is never dropped here. */
+export async function shuffleDesign(app: App, id: string): Promise<DesignLine> {
+  await app.write((tx) => {
+    const mine = and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId));
+    const row = tx.select().from(specimen).where(mine).get();
+    if (!row) throw notFound("discovery");
+    if (row.forming || readSpecimen(row)?.drawn)
+      throw new AppError("not_preset", 409, "This was changed in another tab. Reload to see it.");
+    if (!settleBuiltIn(app, tx, row, { isShuffled: true })) throw noPreset();
+    app.audit(tx, `${row.kind}.shuffle`, id);
+  });
+  return designLine(app);
+}
+
+/** Whether what a design would grow from is still here: an essay that is not in Trash, or a work that is not hidden. */
+export function hasSource(
+  app: App,
+  tx: Tx,
+  { id, kind, bookId }: Pick<typeof specimen.$inferSelect, "id" | "kind" | "bookId">,
+): boolean {
+  if (kind === "fauna")
+    return !!tx
+      .select({ id: essay.id })
+      .from(creature)
+      .innerJoin(essay, eq(essay.id, creature.essayId))
+      .where(and(eq(creature.id, id), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
+      .get();
+  return (
+    bookId !== null &&
+    !!tx
+      .select({ id: book.id })
+      .from(book)
+      .where(and(eq(book.id, bookId), eq(book.ownerId, app.ownerId), shown))
+      .get()
+  );
+}
+const noPreset = () => new AppError("no_preset", 409, "Couldn’t find a preset that you don’t have yet.");
+const designsOff = () =>
+  new AppError("designs_off", 409, "Set up AI and choose Dynamic in Settings, then try again.");
 
 /** Keep the planet a work has, or ask a model for a new one. The one it has stays until the new one is ready. */
 export async function chooseWorldPreset(app: App, bookId: string, preset: boolean): Promise<DesignLine> {
@@ -524,27 +576,10 @@ export async function chooseWorldPreset(app: App, bookId: string, preset: boolea
     if (preset) showPresetWorld(app, tx, bookId);
     else {
       if (hiddenAt) throw new AppError("world_hidden", 409, "Unhide this first, then try again.");
-      if (!isDynamic(present(readAnswers(app))))
-        throw new AppError("designs_off", 409, "Set up AI and choose Dynamic in Settings, then try again.");
+      if (!isDynamic(present(readAnswers(app)))) throw designsOff();
       if (!world.formingSince) tx.update(planet).set({ formingSince: app.timestamp() }).where(mine).run();
     }
     app.audit(tx, preset ? "world.preset_on" : "world.design", bookId);
-  });
-  return designLine(app);
-}
-
-/** Choose a built-in design for one essay's creature, or let a model design it. One that has its design keeps it. */
-export async function choosePreset(app: App, essayId: string, preset: boolean): Promise<DesignLine> {
-  await app.write((tx) => {
-    const { changes } = tx
-      .update(creature)
-      .set({ preset })
-      .where(and(eq(creature.essayId, essayId), eq(creature.ownerId, app.ownerId)))
-      .run();
-    if (!changes) throw notFound("essay");
-    const { id } = tx.select({ id: creature.id }).from(creature).where(eq(creature.essayId, essayId)).get()!;
-    if (preset) showPreset(app, tx, id);
-    app.audit(tx, preset ? "essay.preset_on" : "essay.preset_off", essayId);
   });
   return designLine(app);
 }

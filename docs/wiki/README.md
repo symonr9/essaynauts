@@ -62,7 +62,11 @@ You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#w
 
 ### Can I change a planet I do not like?
 
-Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
+Yes. Open the book's **World** tab, or press the planet at the top of its page, and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
+
+### Can I change a plant or creature I do not like?
+
+Yes, once it has formed. Its entry offers **New design** when AI is on, and **Use a preset** when it has a Dynamic design. With a preset, **Shuffle** picks another one without AI. A creature can be changed on its essay's page too. Its rarity, nickname and observations stay. The app does not keep the Dynamic design it replaces, so it asks first. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 and BW-38 in `tests/unit` and BW-40 in `tests/browser/designs.spec.ts` check them.
 
 ### Why did my essay get this creature?
 
@@ -70,7 +74,7 @@ Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words
 
 ### What does Dynamic send to my AI?
 
-For Fauna, the essay's title and up to 40 single words from it. For a planet or Flora, the work's kind, title and creator and up to 40 single words from its description, genre and research. For Flora, also whether you started or finished it. Each request also holds the names of up to 12 earlier designs, so none repeats. It never sends a sentence, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
+For Fauna, the essay's title and up to 40 single words from it. For a planet or Flora, the work's kind, title and creator and up to 40 single words from its description, genre and research. For Flora, also whether you started or finished it. Each request also holds the names of up to 12 earlier designs, so none repeats. It never sends a sentence, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Preset** in Settings, under Worlds, to send nothing at all. There is no such choice for one essay. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
 
 ### Will my creature evolve?
 
