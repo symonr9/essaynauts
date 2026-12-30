@@ -20,23 +20,18 @@ import {
   turnOf,
 } from "./service";
 
-type Kind = "film" | "game" | "talk";
-const NOUNS: Record<Kind, string> = { film: "movie", game: "game", talk: "podcast" };
-/** One queue for all, because Wikidata sees one visitor. The noun only changes what the reader is told. */
+type Kind = "film" | "game";
+/** One queue for both, because Wikidata sees one visitor. The noun only changes what the reader is told. */
 const serviceFor = (kind: Kind): Service => ({
   id: "wikidata",
   name: "Wikidata",
-  noun: NOUNS[kind],
+  noun: kind === "film" ? "movie" : "game",
   origins: ({ items, articles }) => [items, articles],
   allows: ({ hostname }) => hostname === "www.wikidata.org" || hostname === "en.wikipedia.org",
   contact: () => false,
   spacing: 250,
 });
-const SERVICE: Record<Kind, Service> = {
-  film: serviceFor("film"),
-  game: serviceFor("game"),
-  talk: serviceFor("talk"),
-};
+const SERVICE: Record<Kind, Service> = { film: serviceFor("film"), game: serviceFor("game") };
 
 /** Records of twelve well-known films can pass five megabytes, because each fact carries its sources. */
 const ITEMS_BYTES = 16 * 1024 * 1024;
@@ -51,8 +46,6 @@ const KINDS: Record<Kind, string[]> = {
   film: ["Q11424", "Q506240", "Q24862", "Q202866", "Q29168811", "Q93204", "Q226730", "Q20650540", "Q229390"],
   // Video game, expansion, remake, remaster and compilation.
   game: ["Q7889", "Q209163", "Q4393107", "Q65963104", "Q16070115"],
-  // Podcast show and audio podcast. An episode is no entry of its own.
-  talk: ["Q24634210", "Q24633474"],
 };
 const GAME_FORMS: Record<string, string> = {
   Q209163: "expansion",
@@ -100,15 +93,9 @@ function itemsIn(item: Entity, property: string, most: number): string[] {
   );
 }
 
-/** Who made it. A podcast is known by its host, or else by who created it. */
-const MAKERS: Record<Kind, string[]> = { film: ["P57"], game: ["P178"], talk: ["P371", "P170"] };
-const makersOf = (item: Entity, kind: Kind) =>
-  MAKERS[kind].map((property) => itemsIn(item, property, CREATORS)).find((ids) => ids.length) ?? [];
-
-/** The year it first came out. Every country and festival has its own date. A podcast can have a start instead. */
-function firstYear(item: Entity, kind: Kind): number | null {
-  const dated = statements(item, "P577");
-  const years = (dated.length || kind !== "talk" ? dated : statements(item, "P580")).flatMap((one) => {
+/** The year it first came out. Every country and festival has its own date. */
+function firstYear(item: Entity): number | null {
+  const years = statements(item, "P577").flatMap((one) => {
     const value = valueOf(one) as { time?: unknown; precision?: unknown } | undefined;
     const found = /^\+(\d{4})-/.exec(typeof value?.time === "string" ? value.time : "");
     // Nine means that at least the year is known.
@@ -163,7 +150,7 @@ type Role = keyof typeof ROLES;
 function readItem(item: Entity, kind: Kind) {
   const title = titleOf(item);
   if (!title) return null;
-  const creators = makersOf(item, kind);
+  const creators = itemsIn(item, kind === "film" ? "P57" : "P178", CREATORS);
   const inSeries = statements(item, "P179")[0]?.qualifiers?.P1545?.[0]?.datavalue?.value;
   const place =
     typeof inSeries === "string" && /^\d{1,3}(\.\d{1,2})?$/.test(inSeries) ? Number(inSeries) : null;
@@ -180,7 +167,7 @@ function readItem(item: Entity, kind: Kind) {
       Object.entries(ROLES).map(([role, [property, most]]) => [role, itemsIn(item, property, most)]),
     ) as Known["named"],
   };
-  return { id: item.id, title, creators, year: firstYear(item, kind), known };
+  return { id: item.id, title, creators, year: firstYear(item), known };
 }
 
 /** Ask Wikidata's API. It reports a wrong or refused request inside an ordinary reply. */
@@ -359,14 +346,12 @@ export function itemDetails(app: App, key: string): Promise<FoundDetails> {
             countries: all("countries"),
             languages: all("languages"),
           }
-        : kind === "talk"
-          ? { kind: "podcast" }
-          : {
-              platforms: all("platforms"),
-              publisher: all("publisher"),
-              modes: all("modes"),
-              ...(known.form ? { form: known.form } : {}),
-            };
+        : {
+            platforms: all("platforms"),
+            publisher: all("publisher"),
+            modes: all("modes"),
+            ...(known.form ? { form: known.form } : {}),
+          };
     const genres = [...new Set(named("genre").map((name) => genreOf(name.slice(0, 40))))];
     const series = named("series")[0]?.slice(0, 200) ?? null;
     return {

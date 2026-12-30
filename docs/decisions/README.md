@@ -88,6 +88,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0082. No subjects](0082-no-subjects.md) | Accepted | Why do tags and links do the work of subjects? |
 | [0083. Imports that go on](0083-imports-that-go-on.md) | Accepted, details proposed | What happens to pasted notes when I leave the page? |
 | [0084. Questions about imported notes](0084-questions-about-imported-notes.md) | Accepted, details proposed | How does the app sort notes that could mean two things? |
+| [0085. Podcast search](0085-podcast-search.md) | Accepted, details proposed | Where do podcast details and covers come from? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

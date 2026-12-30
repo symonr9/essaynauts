@@ -15,6 +15,11 @@ const SHOW = {
   summary: "<p>A harbor and its <b>keeper</b>.</p>",
 };
 
+const FEED = `<?xml version="1.0"?><rss><channel><title>The Harbor Hour</title>
+<itunes:author>R. Moss</itunes:author><itunes:image href="/b/id/2"/>
+<description><![CDATA[<p>Keepers talk about <b>lamps</b>.</p>]]></description>
+<item><title>Why lamps go out</title></item></channel></rss>`;
+
 /** Every source on 127.0.0.1, with synthetic records. */
 const test = base.extend<{ sources: { url: string; asked: string[] } }>({
   sources: async ({}, provide) => {
@@ -35,6 +40,31 @@ const test = base.extend<{ sources: { url: string; asked: string[] } }>({
             crew: [{ type: "Creator", person: { name: "A. Vale" } }],
           },
         });
+      if (url.pathname === "/search") {
+        const own = `http://${request.headers.host}`;
+        return send({
+          results: [
+            {
+              collectionId: 40,
+              collectionName: "Harbor News",
+              artistName: "B. Other",
+              feedUrl: `${own}/gone`,
+            },
+            {
+              ...{ collectionId: 41, collectionName: "The Harbor Hour", artistName: "Harbor Radio" },
+              ...{ feedUrl: `${own}/feed`, artworkUrl600: `${own}/b/id/1`, genres: ["History", "Podcasts"] },
+            },
+          ],
+        });
+      }
+      if (url.pathname === "/slow") {
+        response.writeHead(200, { "content-type": "text/html" });
+        return void setTimeout(() => response.end("<title>Another talk</title>"), 1500);
+      }
+      if (url.pathname === "/feed") {
+        response.writeHead(200, { "content-type": "application/rss+xml" });
+        return response.end(FEED);
+      }
       if (url.pathname === "/works/OL9W.json") return send({ covers: [5, 7] });
       if (url.pathname.startsWith("/b/id/")) {
         response.writeHead(200, { "content-type": "image/png" });
@@ -237,6 +267,73 @@ test("MED-17: a work that is not in the library is suggested, added and picked i
   await expect(page.getByText("In your library", { exact: false }).first()).toBeVisible();
   const { books } = (await call(page, "GET", "/books?sort=title")) as { books: object[] };
   expect(books).toMatchObject([{ title: "The Slow Tide", author: "A. Vale", medium: "show" }]);
+});
+
+test("MED-18: a podcast is found, filled in from its feed and added with its cover", async ({
+  server,
+  page,
+  sources,
+}) => {
+  await openReady(server, page, "/library");
+  const dialog = await openAdd(page, "Talk");
+  const search = dialog.getByRole("searchbox", { name: "Search podcasts by title or host" });
+  await search.fill("harbor hour");
+  await search.press("Enter");
+  const results = dialog.getByRole("list", { name: "Search results" }).getByRole("listitem");
+  await expect(results).toHaveCount(2);
+  await expect(results.first()).toContainText("The Harbor Hour");
+  // Nothing but the search was asked before the choice.
+  expect(sources.asked).toEqual(["/search"]);
+  // A link that is still being read gives way to a choice made after it, and what was typed there stays.
+  const link = `${sources.url}/slow`;
+  await dialog.getByLabel("Web address").fill(link);
+  await dialog.getByRole("button", { name: "Get details" }).click();
+  await expect.poll(() => sources.asked).toContain("/slow");
+  await results.first().getByRole("button").click();
+  await expect(dialog.getByLabel("What it’s about")).toHaveValue("Keepers talk about lamps.");
+  await expect(dialog.getByLabel("Speaker or host")).toHaveValue("R. Moss");
+  await expect(dialog.getByLabel("Type of talk")).toHaveValue("podcast");
+  await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("The Harbor Hour");
+  await expect(dialog.getByLabel("Web address")).toHaveValue(link);
+  // One whose feed is gone keeps what the search said, and lets go of the other's cover.
+  await results.nth(1).getByRole("button").click();
+  await expect(dialog.getByText("Some details couldn’t be loaded.")).toBeVisible();
+  await expect(dialog.getByLabel("Title (required)")).toHaveValue("Harbor News");
+  await expect(dialog.getByLabel("What it’s about")).toHaveValue("");
+  await expect(dialog.getByRole("img", { name: "The cover you chose" })).toHaveCount(0);
+  await dialog.getByLabel("Web address").fill("");
+  await results.first().getByRole("button").click();
+  await expect(dialog.getByRole("img", { name: "The cover you chose" })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expectNoSpill(page);
+  await dialog.getByRole("button", { name: "Add talk", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "The Harbor Hour" })).toBeVisible();
+  await expect(page.getByText("Podcast · R. Moss")).toBeVisible();
+  await expect(page.locator("header .cover img")).toHaveCount(1);
+});
+
+test("MED-18: a suggested podcast is added with its cover, and by link with search off", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/import/notes");
+  await page.getByRole("textbox", { name: /notes/i }).fill("Podcast: The Harbor Hour\n\nThe keeper waits.");
+  await page.getByRole("button", { name: "Sort my notes" }).click();
+  await page.getByRole("button", { name: "Choose from your library: The Harbor Hour" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Podcast", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Add The Harbor Hour/ }).click();
+  await expect(dialog).toBeHidden();
+  const { books } = (await call(page, "GET", "/books?sort=title")) as { books: { cover: string | null }[] };
+  expect(books).toMatchObject([{ title: "The Harbor Hour", medium: "talk", form: "podcast" }]);
+  expect(books[0]!.cover).toBeTruthy();
+  await call(page, "PATCH", "/settings", { bookSearch: false });
+  await page.goto(`${server.url}/library`);
+  const add = await openAdd(page, "Talk");
+  await expect(add.getByRole("searchbox")).toHaveCount(0);
+  await expect(add.getByLabel("Web address")).toBeVisible();
 });
 
 test("MED-09: a book here already can take another of its covers", async ({ server, page }) => {

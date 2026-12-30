@@ -39,6 +39,7 @@ interface BookSearchProps {
 /** Search the source for this medium when the reader asks. Nothing is sent while they type. */
 export function BookSearch({ medium, chosen, onChoose }: BookSearchProps) {
   const source = sourceFor(medium);
+  const label = `Search ${medium === "talk" ? "podcasts" : source.name} by ${source.by}`;
   const [text, setText] = useState("");
   const [shown, setShown] = useState<Shown>({ state: "idle" });
   const [empty, setEmpty] = useState(false);
@@ -109,8 +110,8 @@ export function BookSearch({ medium, chosen, onChoose }: BookSearchProps) {
           <SearchBox
             wide
             first
-            label={`Search ${source.name} by ${source.by}`}
-            placeholder={`Search ${source.name} by ${source.by}`}
+            label={label}
+            placeholder={label}
             error={empty ? (medium === "book" ? "Enter a title, author or ISBN." : "Enter a title.") : null}
             value={text}
             onChange={(value) => {
@@ -200,11 +201,14 @@ function summary(
   { total, results, next }: Pick<FoundPage, "total" | "results" | "next">,
   medium: Medium,
 ): string {
-  const { noun, plural } = wordsFor(medium);
+  // Only the podcasts among talks can be searched.
+  const { noun, plural } = medium === "talk" ? { noun: "podcast", plural: "podcasts" } : wordsFor(medium);
   if (!results.length) return `No ${plural} match. Try fewer words, or add the ${noun} by hand.`;
   // Wikidata lists longer titles before a short one, and the year brings the right work to the top.
   const hint =
     medium === "film" || medium === "game" ? ` Add the year to find the right ${noun} sooner.` : "";
   if (next !== null) return `Showing ${results.length} of ${count.format(total)} ${plural}.${hint}`;
+  if (medium === "talk" && results.length > 9)
+    return `${results.length} podcasts found. Add the host’s name to find the right one sooner.`;
   return results.length === 1 ? `1 ${noun} found.` : `${results.length} ${plural} found.`;
 }

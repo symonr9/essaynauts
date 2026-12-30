@@ -18,8 +18,8 @@ import { deadline, trim } from "./service";
 const PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_PICTURE_SIDE = 5000;
 const MAX_HOPS = 5;
-/** Pictures the page may ask for: those that recently read articles named. */
-const PICTURES_KEPT = 20;
+/** Pictures the page may ask for: those that recently read articles and podcasts named. */
+const PICTURES_KEPT = 100;
 
 const BY_HAND = "You can fill in the rest by hand.";
 const off = () =>
@@ -116,6 +116,29 @@ async function readStart(reply: Response, limit: number): Promise<Buffer> {
   return Buffer.concat(chunks).subarray(0, limit);
 }
 
+/** Read the start of any public address that a source named, such as the feed of a podcast. */
+export async function openStart(
+  app: App,
+  address: string,
+  accept: string,
+  limit: number,
+  signal: AbortSignal,
+) {
+  const until = AbortSignal.any([signal, stateOf(app).off.signal]);
+  const { reply, url } = await open(app, address, accept, until);
+  const bytes = await readStart(reply, limit);
+  return { bytes, type: reply.headers.get("content-type") ?? "", url: url.href };
+}
+
+/** Let the page ask for this picture, under a name that says nothing about where it is. */
+export function offerPicture(app: App, address: string): string {
+  const { pictures } = stateOf(app);
+  const id = randomUUID();
+  pictures.set(id, address);
+  trim(pictures, PICTURES_KEPT);
+  return id;
+}
+
 function inLibrary(app: App, address: string): ArticleReply["inLibrary"] {
   const row = app.db
     .select({ id: book.id, title: book.title, hiddenAt: book.hiddenAt })
@@ -154,12 +177,7 @@ export async function readArticle(
     if (running.signal.aborted) throw replaced();
     const { picture, ...found } = readPage(decodePage(bytes, type), asked, url.href, medium);
     if (!found.title) throw nameless();
-    let id: string | null = null;
-    if (picture) {
-      id = randomUUID();
-      state.pictures.set(id, picture);
-      trim(state.pictures, PICTURES_KEPT);
-    }
+    const id = picture && offerPicture(app, picture);
     return { inLibrary: again ? null : inLibrary(app, found.url), found: { ...found, picture: id } };
   } catch (error) {
     if (!running.signal.aborted) throw error;

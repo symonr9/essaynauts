@@ -137,6 +137,8 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   const [ownCover, setOwnCover] = useState<File | null>(null);
   /** The page of an article or a talk is being read. */
   const [isReading, setIsReading] = useState(false);
+  /** Rises when that page is no longer wanted, which starts the link form afresh. */
+  const [linkTurn, setLinkTurn] = useState(0);
   /** The picture that page names, for as long as the reader has not chosen another. */
   const pagePicture = useRef<Promise<File | null> | null>(null);
   const [isFromPage, setIsFromPage] = useState(false);
@@ -162,7 +164,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     setCoverError(problem ?? (isUsable ? null : PICTURE_TYPE_ERROR));
     if (problem || !isUsable) return;
     pagePicture.current = null;
-    draft.set({ picture: null });
+    draft.set({ picture: null, coverLeftOut: coverLeftOut || (isFromPage && !file) });
     setIsFromPage(false);
     setOwnCover(file);
     setPreview(file && URL.createObjectURL(file));
@@ -182,6 +184,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     set((now) => ({ ...more, facts: { ...now.facts, ...change } }));
   const setFact = (name: Fact, value: string) => setFacts({ [name]: value });
 
+  const askForPicture = useRef<(id: string) => void>(() => {});
   // Starts with the choice, and again when the reader comes back to a form that was still waiting.
   const waiting = details === "waiting" && lookupKey !== null;
   useEffect(() => {
@@ -203,6 +206,10 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           details: more.partial ? "partial" : "done",
         }));
         setSaid("Details added.");
+        // Trying again brings no cover back that the reader changed or took off.
+        if (!more.picture || cover.current.ownCover || latest.current.value.coverLeftOut) return;
+        latest.current.set({ picture: more.picture });
+        askForPicture.current(more.picture);
       },
       () => controller.signal.aborted || latest.current.set({ details: "failed" }),
     );
@@ -210,6 +217,11 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   }, [waiting, lookupKey]);
 
   const fill = (found: Found, isbn: string | null) => {
+    letGoOfPicture();
+    if (isReading) {
+      setIsReading(false);
+      setLinkTurn(linkTurn + 1);
+    }
     draft.set({
       ...fillFrom(draft.value, found, isbn),
       ...clearSpecial(draft.value),
@@ -218,6 +230,10 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       details: "waiting",
       coverId: found.coverId,
       coverLeftOut: false,
+      picture: null,
+      // The address of another page is not one of this result.
+      page: null,
+      ...(url === page && { url: "" }),
     });
     setSaid(`Filled in the details for ${found.title}. Check them, then choose Add ${words.noun}.`);
     // After the confirmation closes, the browser returns focus to the result. Title takes it after that.
@@ -250,20 +266,25 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         latest.current.set({ picture: null });
         // The words and the way to add another stand together.
         setOpen(true);
-        return setCoverError("Couldn’t use the picture from that page. You can add your own.");
+        return setCoverError("Couldn’t load that cover. You can add your own.");
       }
       setIsFromPage(true);
       setOwnCover(file);
       setPreview(URL.createObjectURL(file));
-      setSaid("We used the picture from the page as the cover.");
+      setSaid("Cover added.");
     });
   };
+  useEffect(() => {
+    askForPicture.current = loadPicture;
+  });
   const fillFromPage = (found: FoundArticle) => {
     letGoOfPicture();
     const isOwn = cover.current.ownCover !== null && !cover.current.isFromPage;
     draft.set((now) => ({
       ...fillArticle(now, found),
       ...fillSpecial({ ...now, ...clearSpecial(now) }, now.medium, found.details),
+      lookupKey: null,
+      details: "none",
       url: found.url,
       page: found.url,
       picture: isOwn ? null : found.picture,
@@ -320,9 +341,11 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
     );
   };
   const retitle = (title: string) => {
+    if (busy) return;
     const isOther = lookupKey !== null && (replaced.current || !title.trim());
     replaced.current = false;
     if (!isOther) return setFact("title", title);
+    letGoOfPicture();
     set((now) => {
       const rest = clear(now);
       return {
@@ -330,6 +353,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         ...clearSpecial(now),
         covers: [],
         facts: { ...rest.facts, title },
+        picture: null,
         lookupKey: null,
         details: "none",
         coverId: null,
@@ -381,7 +405,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
       const missed = () => noteCoverMissed(book.id);
       const late = await pending;
       // With another address, that picture is no longer the one of this page.
-      const isSamePage = page !== null && cleanAddress(url) === cleanAddress(page);
+      const isSamePage = page === null ? lookupKey !== null : cleanAddress(url) === cleanAddress(page);
       if (ownCover)
         await saveCover(book.id, ownCover, { fromPage: isFromPage && isSamePage, crop }).catch(missed);
       else if (late) await saveCover(book.id, late, { fromPage: isSamePage }).catch(missed);
@@ -430,10 +454,21 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           onChange={switchTo}
         />
       </div>
-      {!isSearched(medium) ? (
+      {isSearched(medium) &&
+        (search ? (
+          // A new medium is a new search.
+          <BookSearch key={medium} medium={medium} chosen={lookupKey} onChoose={choose} />
+        ) : (
+          !hasPage(medium) && (
+            <p className="small quiet">
+              Online search is off. Turn it on in <Link href="/settings#book-search">Settings</Link>.
+            </p>
+          )
+        ))}
+      {hasPage(medium) && (
         // Another medium stops a page that is still being read.
         <ArticleLink
-          key={medium}
+          key={`${medium}${linkTurn}`}
           medium={medium}
           value={url}
           canAsk={search}
@@ -442,13 +477,6 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           onFound={fillFromPage}
           onBusy={setIsReading}
         />
-      ) : search ? (
-        // A new medium is a new search.
-        <BookSearch key={medium} medium={medium} chosen={lookupKey} onChoose={choose} />
-      ) : (
-        <p className="small quiet">
-          Online search is off. Turn it on in <Link href="/settings#book-search">Settings</Link>.
-        </p>
       )}
       <form
         ref={form}
@@ -465,7 +493,11 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
         </p>
         {lookupKey && isSearched(medium) && (
           <div className="row found-chosen">
-            <FoundCover coverId={foundCover} size="tiny" medium={medium} crop={crop} />
+            {preview ? (
+              <CoverFrame has url={preview} crop={crop} size="tiny" medium={medium} />
+            ) : (
+              <FoundCover coverId={foundCover} size="tiny" medium={medium} crop={crop} />
+            )}
             <div className="grow stack-tight small">
               <p>
                 {waiting

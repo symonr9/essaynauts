@@ -2,17 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
-import type { Found, FoundDetails, FoundPage, Suggested } from "@/features/lookup/shared/lookup";
-import { api, ApiError, messageOf } from "@/ui/api";
+import type { Found, FoundDetails, FoundPage, Searched } from "@/features/lookup/shared/lookup";
+import { api, ApiError, apiFile, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
 import { useCreate } from "@/ui/use-create";
 import { fillDetails, fillFrom, NO_FACTS } from "../shared/fill";
 import type { Book } from "../shared/library";
 import type { PickedBook } from "./book-picker";
-import { FoundCover, noteCoverMissed } from "./cover";
+import { FoundCover, noteCoverMissed, saveCover } from "./cover";
 import { editionValues, NO_EDITION } from "./edition-fields";
 
-const KINDS: { medium: Suggested; label: string; plural: string }[] = [
+const KINDS: { medium: Searched; label: string; plural: string }[] = [
   { medium: "book", label: "Book", plural: "books" },
   { medium: "film", label: "Movie", plural: "movies" },
   { medium: "show", label: "TV show", plural: "TV shows" },
@@ -38,7 +38,7 @@ interface SuggestionsProps {
 export function Suggestions({ text, isMissing, onPick }: SuggestionsProps) {
   const { settings } = useSettings();
   const create = useCreate();
-  const [medium, setMedium] = useState<Suggested | null>(null);
+  const [medium, setMedium] = useState<Searched | null>(null);
   const [shown, setShown] = useState<Shown>({ state: "idle" });
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +52,7 @@ export function Suggestions({ text, isMissing, onPick }: SuggestionsProps) {
     };
   }, []);
 
-  const look = async (kind: Suggested) => {
+  const look = async (kind: Searched) => {
     running.current?.abort();
     const controller = new AbortController();
     running.current = controller;
@@ -70,7 +70,7 @@ export function Suggestions({ text, isMissing, onPick }: SuggestionsProps) {
       else setShown({ state: "failed", message: messageOf(reason) });
     }
   };
-  const add = async (found: Found, kind: Suggested) => {
+  const add = async (found: Found, kind: Searched) => {
     // A hidden one is still the same work, and its Notes can be added.
     if (found.inLibrary)
       return onPick({
@@ -109,6 +109,10 @@ export function Suggestions({ text, isMissing, onPick }: SuggestionsProps) {
         await api("POST", `/books/${book.id}/cover/lookup`, { coverId }).catch(() =>
           noteCoverMissed(book.id),
         );
+      else if (details?.picture)
+        await apiFile("GET", `/lookup/article/pictures/${details.picture}`)
+          .then((picture) => saveCover(book.id, picture, { fromPage: true }))
+          .catch(() => noteCoverMissed(book.id));
       // Whoever closed the window meanwhile did not pick it. It is in the library.
       if (isHere.current)
         onPick({ id: book.id, title: book.title, author: book.author, medium: book.medium });

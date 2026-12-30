@@ -163,7 +163,7 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   const dialog = await openAdd(page);
   await dialog.getByLabel("Web address").fill(`${web.url}/broken`);
   await dialog.getByRole("button", { name: "Get details" }).click();
-  await expect(dialog.getByText("Couldn’t use the picture from that page.")).toBeVisible();
+  await expect(dialog.getByText("Couldn’t load that cover.")).toBeVisible();
   await dialog
     .locator('input[type="file"]')
     .setInputFiles({ name: "mine.png", mimeType: "image/png", buffer: png(8, 12) });

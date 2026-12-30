@@ -8,7 +8,7 @@ import type { Found } from "../shared/lookup";
 
 /**
  * Works already in the library that the results name, by their key or by their title. A title alone is not enough: a
- * book needs its author, and anything else its year, because a remake has the same title.
+ * book or a podcast needs its author, and anything else its year, because a remake has the same title.
  */
 export function matchLibrary(app: App, medium: Medium, results: Omit<Found, "inLibrary">[]): Found[] {
   if (!results.length) return [];
@@ -33,12 +33,13 @@ export function matchLibrary(app: App, medium: Medium, results: Omit<Found, "inL
     )
     .limit(500)
     .all();
+  const isByAuthor = medium === "book" || medium === "talk";
   return results.map((result) => {
     const first = result.authors[0] ? fold(result.authors[0]) : "";
     const isSame = (row: (typeof rows)[number]) =>
       fold(row.title) === fold(result.title) &&
       // One added from another result with this title is that other work.
-      (medium === "book"
+      (isByAuthor
         ? first !== "" && fold(row.author).includes(first)
         : row.key === null && row.year !== null && row.year === result.year);
     const row = rows.find((candidate) => candidate.key === result.key) ?? rows.find(isSame);
@@ -46,9 +47,10 @@ export function matchLibrary(app: App, medium: Medium, results: Omit<Found, "inL
       !row &&
       rows.some(
         ({ title, author, year, key }) =>
-          key === null &&
+          // A podcast from Wikidata has another key, and often another name for its host.
+          (key === null || (medium === "talk" && key.startsWith("wikidata:"))) &&
           fold(title) === fold(result.title) &&
-          (medium === "book" ? author === "" : year === null),
+          (medium === "book" ? author === "" : medium === "talk" || year === null),
       );
     return {
       ...result,

@@ -12,8 +12,9 @@ Many notes come from something heard, not read. Filing them under a book or an a
 2. **Its kind is one of its details.** The kind is a checked `facts` value, `kind`, and may be empty. The library and the page of a talk show it in place of "Talk".
 3. **A podcast is one entry.** An episode is a place in a Note, as it is for a TV show. Catching up on a new episode does not count as hearing the show again.
 4. **Links work as they do for an article.** The `url` column, **Get details** and the rules for reaching only the public web come from [Decision 0069](0069-articles.md). A page can give the title, speaker, date, length, kind and picture.
-5. **Covers work as they do for everything else.** Upload, paste, drop or search the web, or take the picture from the page.
-6. **The library filters by kind.** **Show** lists all talks and then each kind, such as **Sermons**. A talk without a kind appears only under **All talks**. The maintainer asked for this on 2026-12-24.
+5. **Podcasts can be searched.** [Decision 0085](0085-podcast-search.md) adds a search and reads the chosen show’s feed.
+6. **Covers work as they do for everything else.** Upload, paste, drop or search the web, or take the picture from the page.
+7. **The library filters by kind.** **Show** lists all talks and then each kind, such as **Sermons**. A talk without a kind appears only under **All talks**. The maintainer asked for this on 2026-12-24.
 
 ## Alternatives
 

@@ -17,7 +17,7 @@ const DETAILS_KEPT = 50;
 
 /** One outside site that knows about works. Everything a site may differ in is here. */
 export interface Service {
-  id: "openlibrary" | "tvmaze" | "wikidata";
+  id: "openlibrary" | "tvmaze" | "wikidata" | "podcastindex";
   /** As the reader knows it. */
   name: string;
   /** What it looks up, inside a sentence. */

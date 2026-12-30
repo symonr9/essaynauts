@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_ADDRESS } from "@/features/library/shared/address";
 import { coverCrop } from "@/features/library/shared/cover-crop";
-import { hasPage, type Medium, type Paged, type WorkFacts } from "@/features/library/shared/media";
+import type { Medium, WorkFacts } from "@/features/library/shared/media";
 
 /** One search result, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
 export interface Found {
@@ -53,6 +53,8 @@ export interface FoundDetails {
   facts?: WorkFacts;
   /** Every cover the source has for the work, the usual one first. */
   covers?: number[];
+  /** Names a cover the source offers, so it can be asked for next. */
+  picture?: string | null;
   /** Part of the answer did not arrive. */
   partial: boolean;
 }
@@ -85,6 +87,8 @@ export const PAGE_RESULTS = 12;
 export const MAX_PAGES = 20;
 export const WORK_KEY = /^\/works\/OL[1-9]\d{0,11}W$/;
 export const SHOW_KEY = /^tvmaze:([1-9]\d{0,9})$/;
+/** The number Apple gives a show, which Podcast Index uses too. */
+export const PODCAST_KEY = /^podcastindex:([1-9]\d{0,10})$/;
 export const ITEM_KEY = /^wikidata:(Q[1-9]\d{0,11})$/;
 
 interface Source {
@@ -112,21 +116,26 @@ const SOURCES: readonly Source[] = [
     link: (id) => `https://www.tvmaze.com/shows/${id}`,
   },
   {
+    name: "Podcast Index",
+    by: "title or host",
+    media: ["talk"],
+    key: PODCAST_KEY,
+    link: () => "https://podcastindex.org",
+  },
+  {
     name: "Wikidata",
     by: "title",
+    // Some podcasts were added from here before Podcast Index.
     media: ["film", "game", "talk"],
     key: ITEM_KEY,
     link: (id) => `https://www.wikidata.org/wiki/${id}`,
   },
 ];
-/** An article or a talk has no source to search. Its own page says what it is. */
-export type Searched = Exclude<Medium, Paged>;
-export const isSearched = (kind: Medium): kind is Searched => !hasPage(kind);
+/** An article has no source to search. Its own page says what it is. Of talks, only podcasts have a source. */
+export type Searched = Exclude<Medium, "article">;
+export const isSearched = (kind: Medium): kind is Searched => kind !== "article";
 export const sourceFor = (kind: Searched): Source => SOURCES.find(({ media }) => media.includes(kind))!;
 const sourceWith = (key: string) => SOURCES.find((source) => source.key.test(key));
-/** What can be suggested from a title alone. Of talks, only podcasts have a source. */
-export type Suggested = Searched | "talk";
-export const canSuggest = (kind: Medium): kind is Suggested => kind !== "article";
 /** Whether a result belongs to this medium. */
 export const isKeyFor = (key: string, kind: Medium): boolean =>
   SOURCES.some(({ media, key: own }) => media.includes(kind) && own.test(key));

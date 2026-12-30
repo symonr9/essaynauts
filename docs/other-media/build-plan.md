@@ -145,4 +145,4 @@ Done when no screen, prompt or model instruction calls a movie a book. Case MED-
 
 ## Not in scope
 
-Podcasts, comics, music, episode tracking, playback, streaming availability, social features, public covers and automatic syncing with another service. The [roadmap](../roadmap.md#writing-about-other-media) mentions podcasts and other media as later ideas. The design leaves room for another value of `medium`.
+Comics, music, episode tracking, playback, streaming availability, social features, public covers and automatic syncing with another service. The [roadmap](../roadmap.md#writing-about-other-media) mentions podcasts and other media as later ideas. The design leaves room for another value of `medium`.

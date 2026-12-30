@@ -110,7 +110,11 @@ Yes. Paste up to 500,000 characters in Import notes. When most parts begin with 
 
 ### Can the app suggest a work that my library lacks?
 
-Yes. When a search in a picker finds nothing, press **Book**, **Movie**, **TV show**, **Podcast** or **Game** to look online, then choose a result to add it. A review of imported Notes offers this for each new title. Nothing is sent before you press one. Podcasts come from Wikidata, which may lack smaller shows ([Decision 0068](../decisions/0068-media-sources.md), [MED-17](../test-suites/02-library-and-imports.md)).
+Yes. When a search in a picker finds nothing, press **Book**, **Movie**, **TV show**, **Podcast** or **Game** to look online, then choose a result to add it. A review of imported Notes offers this for each new title. Nothing is sent before you press one. [Decision 0068](../decisions/0068-media-sources.md) gives the reasons and [MED-17](../test-suites/02-library-and-imports.md#other-media) the checks.
+
+### Where do podcast details and covers come from?
+
+Search for a show under **Talk** when you add to the library. The search uses Podcast Index, which needs no key. When you choose a show, the app opens that show’s own feed once and takes its description, hosts and cover. A common title such as a single word can hide the right show, so add the host’s name. Episodes stay places in your Notes. [Decision 0085](../decisions/0085-podcast-search.md) gives the reasons and [MED-18 and MED-19](../test-suites/02-library-and-imports.md#other-media) the checks.
 
 ### Can I change or turn off the hourly limit on designs?
 
@@ -126,7 +130,7 @@ Yes. Uploading, pasting or dropping a cover opens a popup, and **Crop** under a 
 
 ### Can I add podcasts and sermons?
 
-Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
+Yes. Choose **Talk** in Add to library, then its kind. Search for a podcast, paste a link and choose **Get details**, or type the details. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
 
 ### Can I add an article from its link?
 

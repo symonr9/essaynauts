@@ -84,6 +84,8 @@ These cases belong to the [movies, TV shows and games design](../other-media/REA
 | MED-15 | Import an IMDb file with movies, shows, episodes and odd ratings. Import it again after typing another director. | Ratings convert to half stars, episodes are skipped with a count and a rating date is not a watched date. The second import changes nothing. | Jest. |
 | MED-16 | Ask for prompts, open worlds, search and ask a question in a library of all four media. | No text calls a movie, show or game a book. Page prompts appear only for books. World research names the medium and year. | Jest and Playwright. |
 | MED-17 | Look in a picker for a work the library does not have. Choose what it is, then add a suggestion. Repeat for a podcast and with online search off. | Nothing is sent before the choice. The work is added with its details and picked at once. A podcast keeps its kind and host. | Jest and Playwright. |
+| MED-18 | Search for a podcast under **Talk** and in a picker. Choose one, then one whose feed is gone. Repeat with online search off and at 320 pixels. | The title that was typed comes first. The feed is opened only after a choice. Description, host, type and cover are filled in. A missing feed keeps what the search said and offers **Try again**. | Jest and Playwright. |
+| MED-19 | Read feeds that are cut off, nested without end, in an old encoding, full of repeated names, or with made-up entities and unsafe addresses. | Only the show’s own words are read, never those of an episode. Nothing in the feed is loaded, and an email address or a life story is no name. | Jest. |
 
 ## Articles
 

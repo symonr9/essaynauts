@@ -45,6 +45,7 @@ function online(table: Record<string, Answer>, spacing = 0) {
     search: "https://openlibrary.org",
     covers: "https://covers.openlibrary.org",
     shows: null,
+    podcasts: null,
     items: null,
     articles: null,
     page: null,

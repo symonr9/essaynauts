@@ -13,11 +13,13 @@ export interface Network {
   covers: string | null;
   /** TVmaze, for TV shows. */
   shows: string | null;
+  /** Podcast Index, for podcasts. */
+  podcasts: string | null;
   /** Wikidata, for movies and games. */
   items: string | null;
   /** The English Wikipedia, for what a movie or game is about. */
   articles: string | null;
-  /** One page anywhere on the public web, for the link of an article. Every other lookup has its own exact hosts. */
+  /** One page anywhere on the public web, for the link of an article or the feed of a podcast. Every other lookup has its own exact hosts. */
   page: OpenPage | null;
   /** The Hugging Face site, for the search model the reader chooses to download. */
   models: string | null;
@@ -41,6 +43,7 @@ export const OPEN_LIBRARY: Pick<Network, "search" | "covers" | "spacing"> = {
 
 const OTHER_MEDIA = {
   shows: "https://api.tvmaze.com",
+  podcasts: "https://api.podcastindex.org",
   items: "https://www.wikidata.org",
   articles: "https://en.wikipedia.org",
 };
@@ -91,6 +94,7 @@ export function networkFor(profile: ProfileName, env: Record<string, string | un
     search: origin,
     covers: origin,
     shows: origin,
+    podcasts: origin,
     items: origin,
     articles: origin,
     page:
