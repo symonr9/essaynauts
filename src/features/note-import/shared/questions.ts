@@ -268,7 +268,18 @@ function settle(
         const tag = cleanTag(name).slice(0, MAX_TAG);
         return {
           works,
-          notes: change((note, own) => (own === null ? {} : { chapter: "", tags: [...note.tags, tag] })),
+          notes: change((note, own) =>
+            own === null
+              ? {}
+              : {
+                  ...{ chapter: "", tags: [...note.tags, tag] },
+                  // A tag has no room for all of a long heading.
+                  ...(cleanTag(name).length > MAX_TAG &&
+                    !note.comment.includes(name) && {
+                      comment: [name, note.comment].filter(Boolean).join("\n"),
+                    }),
+                },
+          ),
         };
       }
       const { title, person } = namedIn(name) ?? { title: name, person: "" };
@@ -291,15 +302,49 @@ function settle(
   }
 }
 
+/** A title that no Note is from any more stands in the list, left out, like any other line of the paste. */
+function withTitles(before: Proposal, after: Proposal): Proposal {
+  const gone = before.works.flatMap((work, index) => {
+    const first = before.notes.find((note) => note.work === index);
+    if (!first || after.notes.some((note) => note.work === index)) return [];
+    return [
+      {
+        first,
+        text: [[work.title, work.author].filter(Boolean).join(", "), work.url].filter(Boolean).join("\n"),
+      },
+    ];
+  });
+  if (!gone.length) return after;
+  const notes = [...after.notes];
+  for (const { first, text } of gone) {
+    const title: ImportNote = {
+      ...{ id: crypto.randomUUID(), kind: "thought", text, repaired: null, isRepaired: false },
+      ...{ comment: "", speaker: "", work: null, chapter: "", page: "" },
+      ...{ tags: [], suggested: [], checks: [], out: "heading" },
+      ...(first.line !== undefined && { line: first.line }),
+    };
+    notes.splice(
+      Math.max(
+        0,
+        notes.findIndex(({ id }) => id === first.id),
+      ),
+      0,
+      title,
+    );
+  }
+  return { ...after, notes };
+}
+
 /** Every answer on the Notes, and nothing left to ask. What a longer import already said goes along. */
 export function applyAnswers(proposal: Proposal): Proposal {
   const { asked: now, ...rest } = proposal;
   if (!now) return proposal;
   // Bullets come last, because the other answers are about each of them.
   const last = ({ type }: Question) => Number(type === "bullets");
-  return now.questions
+  const made = now.questions
     .toSorted((one, other) => last(one) - last(other))
-    .reduce<Proposal>((made, one) => ({ ...made, ...settle(made, one) }), rest);
+    .reduce<Proposal>((so, one) => ({ ...so, ...settle(so, one) }), rest);
+  return withTitles(rest, made);
 }
 
 /** The answers about how the reader writes, for the sources that come after. */
@@ -313,7 +358,7 @@ export const habitsOf = ({ questions }: Asked): Habits =>
 
 /** Use what the reader answered for an earlier source, without asking again. */
 export function withHabits(proposal: Proposal, known: Habits): Proposal {
-  return HABITS.reduce<Proposal>((made, habit) => {
+  const sorted = HABITS.reduce<Proposal>((made, habit) => {
     const answer = known[habit];
     const type = typeOf(habit);
     // What the app took each for, before any answer changed it.
@@ -328,6 +373,7 @@ export function withHabits(proposal: Proposal, known: Habits): Proposal {
     };
     return { ...made, ...settle(made, one) };
   }, proposal);
+  return withTitles(proposal, sorted);
 }
 
 /** Whether a question still shows what the app guessed. */

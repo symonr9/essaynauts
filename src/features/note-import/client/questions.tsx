@@ -290,6 +290,7 @@ export function Questions(props: QuestionsProps) {
         open={isPicking}
         single
         picked={question?.book ? [question.book] : []}
+        first={question && !question.book ? workOf(question)?.title : undefined}
         onClose={() => setIsPicking(false)}
         onPick={([book]) => {
           const { id, title, author, medium } = book!;

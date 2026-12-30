@@ -145,7 +145,7 @@ describe("NF-22 questions about many notes", () => {
     const book = { id: "x", title: "Storm Signals", author: "Bo Sample", medium: "book" as const };
     const other = applyAnswers(answered(proposal, { work: { answer: "other", book } }));
     expect(other.works[1]).toMatchObject({ title: "Storm Signals", book });
-    expect(other.notes.map(({ work }) => work)).toEqual([1, 1, null]);
+    expect(other.notes.map(({ work }) => work)).toEqual([null, 1, 1, null]);
   });
   it("never asks more than five, the ones about the most notes first", () => {
     const names = Array.from({ length: 9 }, (_, at) => `Name${"abcdefghi"[at]}`);
@@ -357,5 +357,29 @@ describe("NF-24 answers lose nothing", () => {
     const [one] = proposal.asked!.questions;
     const chosen = { ...proposal, asked: { at: 0, questions: [{ ...one!, except: [one!.notes[0]!] }] } };
     expect(withKnown(chosen, { quote: "thought" })).toBe(chosen);
+  });
+
+  it.each([
+    ["work", { answer: "none" }],
+    ["work", { answer: "other", book: { id: "b", title: "Else", author: "", medium: "book" as const } }],
+    ["work", { answer: "yes", except: ["a"] }],
+  ] as [string, Partial<Question>][])(
+    "shows a title that no note is from any more, after %s %j",
+    (type, answer) => {
+      const proposal = about([note("a", { work: 0, flags: ["check_work"] })]);
+      const { notes } = applyAnswers(answered(proposal, { [type]: answer }));
+      expect(notes).toMatchObject([{ text: "The Quiet Harbor, Ada Example", out: "heading" }, { id: "a" }]);
+    },
+  );
+  it("adds no title while a note is still from it", () => {
+    const flags = ["check_work" as const];
+    const proposal = about([note("a", { work: 0, flags }), note("b", { work: 0, flags })]);
+    const { notes } = applyAnswers(answered(proposal, { work: { answer: "yes", except: ["a"] } }));
+    expect(notes).toHaveLength(2);
+  });
+  it("keeps all of a heading that is too long for a tag", () => {
+    const chapter = "What the harbor keeper said about the long dark winter nights - Ada Example";
+    const proposal = about([note("a", { chapter, flags: ["heading"] })], []);
+    expect(applyAnswers(answered(proposal, { heading: { answer: "tag" } })).notes[0]!.comment).toBe(chapter);
   });
 });

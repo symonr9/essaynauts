@@ -22,8 +22,17 @@ function isShort(short: string, long: string): boolean {
 }
 /** One letter in a short name and two in a long one can be a slip. */
 const isSlip = (one: string, other: string) => {
-  const [a, b] = [plain(one), plain(other)];
-  return a.length >= 5 && b.length >= 5 && distance(a, b) <= (Math.min(a.length, b.length) >= 10 ? 2 : 1);
+  let [a, b] = [plain(one), plain(other)];
+  const most = Math.min(a.length, b.length) >= 10 ? 2 : 1;
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > most) return false;
+  // Only what is between the same beginning and the same end is compared, because many titles can be there.
+  let same = 0;
+  while (same < a.length && a[same] === b[same]) same++;
+  [a, b] = [a.slice(same), b.slice(same)];
+  same = 0;
+  while (same < Math.min(a.length, b.length) && a.at(-1 - same) === b.at(-1 - same)) same++;
+  [a, b] = [a.slice(0, a.length - same), b.slice(0, b.length - same)];
+  return distance(a, b, most) <= most;
 };
 /** "Caitlyn Example" and "Kaitlyn Example". Two short names that are close, such as "Ann Lee" and "Dan Lee", are two people. */
 const isSamePerson = (one: string, other: string) => {
@@ -63,12 +72,20 @@ export function withShows(sources: PastedSource[]): PastedSource[] {
   });
   const known = [...sources.map(({ show }) => show).filter(Boolean)];
   const all = [...known, ...tails.flatMap((one) => one?.tail ?? [])];
+  const counts = new Map<string, number>();
+  for (const name of all) counts.set(plain(name), (counts.get(plain(name)) ?? 0) + 1);
+  const unique = [...new Set(all)];
   // Several works of one author end the same way, so a name that could be a person's stays one.
-  const isSure = (tail: string) => all.some((other) => isShort(tail, other) || isShort(other, tail));
-  const isShow = (tail: string) =>
-    ((isClearShow(tail) || isMaybeShow(tail)) &&
-      all.filter((other) => plain(other) === plain(tail) || isSlip(other, tail)).length > 1) ||
-    isSure(tail);
+  const isSure = (tail: string) => unique.some((other) => isShort(tail, other) || isShort(other, tail));
+  const isTwice = (tail: string) =>
+    counts.get(plain(tail))! > 1 ||
+    [...counts.keys()].some((other) => other !== plain(tail) && isSlip(other, tail));
+  const seen = new Map<string, boolean>();
+  const isShow = (tail: string) => {
+    if (!seen.has(tail))
+      seen.set(tail, ((isClearShow(tail) || isMaybeShow(tail)) && isTwice(tail)) || isSure(tail));
+    return seen.get(tail)!;
+  };
   return sources.map((source, index) => {
     const found = tails[index];
     if (!found || !isShow(found.tail)) return source;

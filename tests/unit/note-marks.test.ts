@@ -483,6 +483,26 @@ describe("NF-19 days and numbers", () => {
   it("knows one without a day by another with the same word", () => {
     expect(days("Thought 1\na\n\nThought 2\n4/13/2023\nb\n\nNote 1\nc")).toEqual([null, "2023-04-13"]);
   });
+  it.each([
+    ...["2023-04-05", "April 5, 2023", "Apr. 5th 2023", "5 April 2023", "the 5th of April 2023".slice(4)],
+    ...["Wed 4/5/2023", "Wednesday, April 5, 2023", "4/5/2023, 9:30 PM", "4/5/2023 9pm", "**4/5/2023**"],
+    ...["2023-04-05 (Wed)", "2023-04-05 Wed", "4/5/2023 (Wednesday)", "2023-04-05T09:30", "(4/5/2023)"],
+    ...["9:30 PM, 4/5/2023", "4/5/2023 — 9:30 PM", "Wed 4/5/2023 at 9:30 pm"],
+  ])("reads the day %s, below its number or beside it", (written) => {
+    expect(days(`Thought 1\n${written}\na`)).toEqual(["2023-04-05"]);
+    expect(days(`Thought 1: ${written}\na`)).toEqual(["2023-04-05"]);
+  });
+  it("leaves notes about the days of history alone", () => {
+    expect(days("Note 1\nJune 6, 1944\na\n\nNote 2\n6/7/1944\nb")).toEqual([]);
+    expect(days("Entry 1: 3 May 1865\na")).toEqual([]);
+    // A day that is wrong is no reason to send the others anywhere.
+    expect(days("Thought 1\n13/45/2023\na")).toEqual([null]);
+  });
+  it("takes no other words for a day", () => {
+    for (const line of ["May the lamp burn 2023", "Mark 5 2023", "2023", "2023-13-45x", "Sunday morning"])
+      expect(days(`Thought 1\n${line}\na`)).toEqual([]);
+    expect(days("Thought 2023-04-05\na")).toEqual([]);
+  });
   it("leaves numbered notes without a day to the book they are about", () => {
     expect(days("Note 1\n“A line.”\nNote 2\n“A line.”\nNote 3\n“A line.”")).toEqual([]);
   });
@@ -538,5 +558,17 @@ describe("NF-20 an author is no show", () => {
     expect(each[0]!.text).toBe("# Evening Talks");
     const one = settleSources(group, { at: 0, questions: [{ ...part[0]!, answer: "one" }] });
     expect(one).toMatchObject([{ title: "Evening Talks", unmarked: "quote" }]);
+  });
+  it("stays quick with hundreds of names that are nearly the same", () => {
+    const many = Array.from({ length: 300 }, (_, index) =>
+      source(
+        `Tide ${index}`,
+        `The Quiet Harbor beside the long road to the sea ${String(index).padStart(5, "ab")}`,
+      ),
+    );
+    const from = performance.now();
+    withShows(many);
+    // About 0.2 s here. It was 30 s.
+    expect(performance.now() - from).toBeLessThan(3000);
   });
 });

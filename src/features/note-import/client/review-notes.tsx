@@ -504,6 +504,7 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
         open={open === "pick"}
         single
         picked={work.book ? [work.book] : []}
+        first={work.book ? "" : work.title}
         onClose={() => setOpen(null)}
         onPick={([book]) => onChange({ ...work, book: book! })}
       />

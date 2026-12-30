@@ -61,6 +61,10 @@ Every Note comes from the chosen work unless the notes name another. The app dec
 - A new book is saved when the reader adds it, before any Note is. It stays when the import is dropped or undone.
 - **Import more** keeps the choice for the next part.
 
+## A work the library lacks
+
+A work that is not in the library shows **Will be added to your library** in the review. **Choose from your library** beside it also offers to look for its title online, as a book, movie, TV show, podcast or game. Choosing a result adds it with its details, and the Notes use it. Every other picker offers the same when a search finds nothing. Nothing is sent until the reader presses one of the five, and nothing is offered while online search is off. [Decision 0068](decisions/0068-media-sources.md) names the sources.
+
 ## Many sources at once
 
 A page can hold notes from many books and talks. The page divides a paste when most of its parts begin with a short name after an empty line or a heading. A line such as “Title - Person” may also stand alone above its notes. A chapter, part or page number is no name. A paste that is too long for one review is divided too, unless the reader chose a book or said it is from one work. **Divide it by source** does the same for any other text with several parts. Up to 500,000 characters and 300 sources go in one import. [Decision 0073](decisions/0073-many-sources.md) gives the reasons.
@@ -85,7 +89,7 @@ An empty line starts a new Note. A line that starts with `>` is a Quote, and so 
 - A slanted line is a Quote. So is a line whose passage is slanted or in quotation marks beside a name, as in “*Salt keeps.* - Ada Example”. The name becomes the speaker.
 - A place in the Bible beside a Quote goes with it as context.
 - A bullet keeps up to three smaller ones below it, of about 60 words together. More or longer ones become Notes of their own that name the line above. Another person’s words are always a Quote of their own. Settings can change both numbers.
-- Numbered thoughts with a day, such as “Thought 12” above “4/5/2023”, stay whole. They come from no work and get the day they were written. A day after the twelfth settles for the whole file which number is the month. Numbers without any day are ordinary notes. In a paste with several sources, all of these thoughts are one source.
+- Numbered thoughts with a day, such as “Thought 12” above “4/5/2023”, “2023-04-05” or “April 5, 2023”, stay whole. A weekday or a time can stand beside the day. A heading ends the last one before it. They come from no work, also when you chose a book for the paste, and get the day they were written. A day after the twelfth settles for the whole file which number is the month. Numbers without any day, or only with days before 1980, are ordinary notes, because those are mostly about history. In a paste with several sources, all of these thoughts are one source.
 - A title with a web address below it is an article.
 - Marks of bold letters that a copy left behind go away.
 

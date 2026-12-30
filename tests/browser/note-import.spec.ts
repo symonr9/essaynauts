@@ -1111,15 +1111,16 @@ test("NF-22 questions come one at a time, are kept when the reader leaves, and c
   await nextSlide(page);
   await page.getByRole("button", { name: "Review your notes" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  await expect(cards(page)).toHaveCount(3);
+  // The title that no note is from any more is still in the list, left out.
+  await expect(cards(page)).toHaveCount(4);
   await expect(cards(page).filter({ hasText: "Salt keeps" })).toContainText("Quote");
   await expect(cards(page).filter({ hasText: "Low tide" })).toContainText("Thought");
-  await expect(page.getByText("The Quiet Harbor")).toHaveCount(0);
+  await expect(cards(page).filter({ hasText: "The Quiet Harbor" })).toHaveCount(1);
   await expect(cards(page).filter({ hasText: "litera-ture" })).toHaveCount(1);
   await expect(page.getByText("Your progress is saved.")).toBeVisible();
   // The questions do not come back.
   await page.reload();
-  await expect(cards(page)).toHaveCount(3);
+  await expect(cards(page)).toHaveCount(4);
 });
 
 test("NF-22 best guesses skip the rest, and another work can be chosen", async ({ server, page }) => {
@@ -1161,4 +1162,21 @@ test("NF-20 sources are asked about before they are checked", async ({ server, p
   await expect(sources(page)).toHaveCount(4);
   await expect(sources(page).nth(2)).toContainText("Lamps · The Long Shore · Podcast");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("NF-12 a review is not dropped while the box for its text cannot be read", async ({ server, page }) => {
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(PASTED);
+  await sort(page);
+  const back = page.getByRole("button", { name: "Back to the text" });
+  await expect(back).toBeVisible();
+  await page.route("**/api/note-import/draft", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  await page.reload();
+  await expect(cards(page).first()).toBeVisible();
+  await expect(back).toBeHidden();
+  await page.unroute("**/api/note-import/draft");
+  await page.reload();
+  await expect(back).toBeVisible();
 });

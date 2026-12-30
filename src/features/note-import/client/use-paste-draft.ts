@@ -90,7 +90,9 @@ export function usePasteDraft(): PasteBox {
   const running = useRef<Promise<boolean> | null>(null);
   const flush = async (): Promise<boolean> => {
     while (running.current) await running.current;
-    if (!waiting.current || !stored.data) return true;
+    if (!waiting.current) return true;
+    // Until the box is read, nothing can be saved over it.
+    if (!stored.data) return false;
     const run = holdDraft(save(waiting.current));
     running.current = run;
     void run.finally(() => (running.current = null));
@@ -133,6 +135,8 @@ export function usePasteDraft(): PasteBox {
       const isSaved = await flush();
       // Nothing was typed meanwhile. What the box held before is not wanted.
       if (isSaved) draft.clear();
+      // This was not typed here, so it must not be saved later either.
+      else if (!stored.data) waiting.current = null;
       return isSaved;
     },
     revision: () => seen ?? 0,

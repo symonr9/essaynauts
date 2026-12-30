@@ -380,7 +380,7 @@ export function present(
         repaired: mended === text ? null : mended,
         comment: isFirst ? comment : "",
         speaker: (thought ? "" : one.speaker || origin?.speaker || "").slice(0, MOST_SHORT),
-        work: thought ? (chosen ? 0 : null) : (places.get(work ?? 0) ?? blank.work),
+        work: thought ? null : (places.get(work ?? 0) ?? blank.work),
         chapter: chapter.slice(0, MOST_SHORT),
         page: place.page,
         tags: (context ? [] : one.tags).map((name) => name.slice(0, MAX_TAG)).filter(Boolean),

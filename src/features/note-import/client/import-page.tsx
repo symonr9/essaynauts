@@ -216,6 +216,8 @@ export function NoteImportPage() {
     setOpenProblem(null);
     await run.act("DELETE", path);
   };
+  /** Nothing waits in the box. Before it is read, nobody can tell. */
+  const isBoxFree = draft.stored.data !== undefined && !text.trim();
   /** Put a paste back into the box, and only then let go of the other copy. */
   const giveBack = async (id: string, change: { text: string; book?: PickedBook | null }) => {
     if (!(await draft.save(change))) return;
@@ -257,7 +259,7 @@ export function NoteImportPage() {
           onAsked={() => heading.current?.focus()}
           onText={
             // Text that waits in the box, or Notes that are added already, would be lost or come twice.
-            opened!.text && !opened!.added && !text.trim()
+            opened!.text && !opened!.added && isBoxFree
               ? () => {
                   const { id, text: pasted } = opened!;
                   forgetReview(id);
@@ -276,7 +278,7 @@ export function NoteImportPage() {
           onSort={(isPlain) => void run.act("POST", `/note-import/sources/${wanted}/sort`, { isPlain })}
           onLeave={leave}
           onText={
-            text.trim()
+            !isBoxFree
               ? null
               : async () => {
                   const { text: pasted } = await api<{ text: string }>(

@@ -82,8 +82,8 @@ function isNear(word: string, wanted: string): boolean {
   return distance(word, wanted) <= (word.length > 3 ? 2 : 1);
 }
 
-/** How many letters differ. Both words are short. */
-export function distance(one: string, other: string): number {
+/** How many letters differ. It stops counting once that is more than anybody asks about. */
+export function distance(one: string, other: string, most = Infinity): number {
   let row = Array.from({ length: other.length + 1 }, (_, index) => index);
   for (let i = 1; i <= one.length; i++) {
     const next = [i];
@@ -91,6 +91,7 @@ export function distance(one: string, other: string): number {
       next.push(Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (one[i - 1] === other[j - 1] ? 0 : 1)));
     }
     row = next;
+    if (Math.min(...row) > most) return most + 1;
   }
   return row[other.length]!;
 }
