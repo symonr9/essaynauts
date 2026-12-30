@@ -2,7 +2,7 @@
 
 # Essaynauts
 
-**The best thing you read this year deserves more than a highlight you never open again.** Essaynauts keeps your library, your notes and your essays together, so the right passage is there when you write. Every work becomes a small world, and every essay can bring a creature to it.
+**The best thing you read this year deserves more than a highlight you never open again.** Essaynauts keeps your library, your notes and your essays together, so the right passage is there when you write. Works lead you to new planets, notes grow plants and essays bring creatures to live there.
 
 **[Download for Windows](https://github.com/symonr9/essaynauts/releases)** · [Run it on macOS or Linux](#run-it-from-the-command-line) · [Read the user guide](https://github.com/symonr9/essaynauts/wiki)
 
@@ -10,9 +10,9 @@ Free and open source. No account needed.
 
 ## One library for everything you love
 
-Books, movies, TV shows, games, articles, podcasts and talks live side by side, and each one becomes its own small world.
+Books, movies, TV shows, games, articles, podcasts and talks live side by side.
 
-![The Library page. Cards show the cover, rating and planet of Frankenstein, Treasure Island and other classics.](docs/images/library.webp)
+![The Library page. Cards show the cover and rating of Frankenstein, Treasure Island and other classics.](docs/images/library.webp)
 
 **Type a title and the details fill themselves in.** Essaynauts looks up each kind of work where it is known best.
 
@@ -30,9 +30,7 @@ No key or account is needed for any of them.
 
 - **Bring your history.** Import from Goodreads, Letterboxd or IMDb, and review each change before it is saved.
 - **Remember it your way.** Track progress, dates, rereads and half-star ratings. Group works with tags and series.
-- **See it as a map.** Every world you have read, in one sky.
-
-![The library as a map of pixel-art planets, each with its cover and rating.](docs/images/map.webp)
+- **See what it leads to.** Your first work brings a planet, and so does every fifth after that.
 
 ## Essays with your sources beside you
 
@@ -63,9 +61,13 @@ Copy a page from Apple Notes or Google Docs. Essaynauts sorts it into Quotes and
 
 ![Pasted notes about Middlemarch, sorted into Quotes and Thoughts and ready to review.](docs/images/import.webp)
 
-## A Field Journal of what you discover
+## Planets that fill up as you read and write
 
-Your essays decide who moves in. The words you use most shape your **Fauna**. An essay about power and a crown can bring a dragon, and one about memory can bring a mammoth made of stars.
+Each planet is shaped by the works that led you to it. Choose who lives there, and watch it change as plants take root and creatures build their homes.
+
+![The Planets page, with a grid of pixel-art planets and some of the plants and creatures on each.](docs/images/planets.webp)
+
+Save notes on a work and a seed grows into a plant. Your essays bring the creatures. The words you use most shape your **Fauna**. An essay about power and a crown can bring a dragon, and one about memory can bring a mammoth made of stars.
 
 ![Six pixel-art creatures, each above the words that shaped it, such as a dragon for "throne, power, crown, rule".](docs/images/creatures.webp)
 
@@ -73,11 +75,12 @@ Everything comes from built-in designs, including about 500 creatures. Connect A
 
 The **Field Journal** keeps them all. Turn its pages, mark your favorites with a heart, and save any plant or creature as a picture. Give a creature a nickname and write down what you notice.
 
-![The Field Journal, open like a book of Fauna, with hearts beside favorites and page numbers below.](docs/images/field-journal.webp)
+![The Field Journal, open like a book, with Fauna on the left page, Flora on the right and page numbers below.](docs/images/field-journal.webp)
 
 | You do this | You find this |
 | --- | --- |
-| Start or finish a work | **Flora**, a plant for its world |
+| Add your first work, then every fifth | **A planet**, shaped by those works |
+| Save five notes on a work | **Flora**, a plant that grows with each note |
 | Write enough of an essay | **Fauna**, a creature shaped by its words |
 | Save your first reflection that uses a Quote from a work | **An artifact** from that work |
 | Complete an essay about two or more works | **A celestial event** between two of them |
@@ -120,10 +123,10 @@ Essaynauts is a full-stack TypeScript application that ships as a Windows deskto
 | Backend | Node.js 24, Next.js route handlers, Zod | One validated route table behind a signed local session |
 | Data | SQLite, Drizzle ORM | Versioned migrations, crash-safe autosave, backup and restore |
 | Search | SQLite FTS5, sqlite-vec, ONNX Runtime | Combines word search with embeddings that run on the reader's computer |
-| AI | Claude API, Ollama, JSON schemas | Summaries with numbered sources, note sorting and designs for worlds, all checked before use |
+| AI | Claude API, Ollama, JSON schemas | Summaries with numbered sources, note sorting and designs for planets, all checked before use |
 | Graphics | Canvas, procedural generation | Draws planets, plants and creatures as pixel art from a seed and keywords |
 | Desktop | C#, WebView2, Inno Setup | A native window, a tray icon and a per-user installer |
-| Quality | Jest, Playwright, ESLint, Prettier | More than 1,400 unit and integration tests and about 300 browser tests |
+| Quality | Jest, Playwright, ESLint, Prettier | More than 1,500 unit and integration tests and about 350 browser tests |
 | Delivery | GitHub Actions, npm | Checks in Chromium, Firefox and WebKit, then installs, upgrades and removes the Windows package |
 
 **Engineering highlights**

@@ -10,7 +10,7 @@ In v1, readers should be able to write offline, test their arguments against sav
 | 2. Library, Notes and links | Link Notes, Essays and highlights offline, then follow backlinks. Import a Goodreads CSV, save passages with page and chapter references, and refresh the import without losing edits. | [Library and imports](test-suites/02-library-and-imports.md) and [links](test-suites/04-reading-prompts.md#links-and-intellectual-history) |
 | 3. Writing sidebar | Follow links between Essays and Notes. Start a challenge from the sidebar or selected text. Find a related passage while drafting, check the source, and cite it. Look up words and review repetition. | [Writing sidebar](test-suites/03-writing-sidebar.md) |
 | 4. Challenge my thinking and reading prompts | Test a claim from a draft, highlight or Note. Compare dated reflections with their evidence. Start a new essay from a [model-free question or exercise](decisions/0043-writing-invitations.md) about selected books or a reading period. | [Challenges and prompts](test-suites/04-reading-prompts.md) |
-| 5. Book Worlds and Field Journal | Browse series in order. Watch [planets change and specimens interact](decisions/0044-living-worlds.md). Preview and [unlock a creature while drafting](decisions/0042-personal-worlds.md). Keep private journal observations. | [Book Worlds](test-suites/05-book-worlds.md) |
+| 5. Book Worlds and Field Journal | [Find planets with works, grow Flora with Notes and choose where each find lives](decisions/0088-planets.md). [Unlock a creature while drafting](decisions/0042-personal-worlds.md). Keep private journal observations. | [Book Worlds](test-suites/05-book-worlds.md) |
 | 6. Sync and private pilot | Continue on another device and recover both versions when edits overlap. | [Accounts and sync](test-suites/06-accounts-and-sync.md) |
 
 ## Before the pilot
@@ -52,7 +52,7 @@ Start by exploring manual entries and links from one essay to several works. Dis
 
 ## Later possibilities
 
-Consider optional Fauna evolution in a later release. Explore whether a reader would want to preserve the original form, compare changes or decline them. No timing or trigger is agreed. Phase 1 keeps [unlocked Fauna stable](decisions/0044-living-worlds.md#what-changes-after-discovery) through interactions and planetary changes.
+Next, give each planet a log of what happens there, with friendships and Fauna that evolve. The maintainer approved the plan, and nothing is built. A creature keeps its earlier forms, and the reader can hold it as it is. Until then the app keeps [unlocked Fauna stable](decisions/0044-living-worlds.md#what-changes-after-discovery) through interactions and planetary changes.
 
 After v1, explore a Ship Garden where readers can display and interact with selected Flora and Fauna. Independent discoveries live in the Field Journal in v1.
 

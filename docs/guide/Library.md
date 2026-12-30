@@ -38,6 +38,4 @@ Open the entry you want to keep and choose **Merge with another entry** from its
 
 ## Change the view
 
-Browse your library as a map, a grid, cards or a list.
-
-![The library as a map of planets.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/map.webp)
+Browse your library as a grid, cards or a list. The first work you add brings a [planet](Planets.md), and so does every fifth after that.

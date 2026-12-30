@@ -15,7 +15,8 @@
 - [Import notes](Import-notes.md)
 - [Essays](Essays.md)
 - [Search and summaries](Search-and-summaries.md)
-- [Worlds and the Field Journal](Worlds-and-the-Field-Journal.md)
+- [Planets](Planets.md)
+- [Field Journal](Field-Journal.md)
 - [Backups and export](Backups-and-export.md)
 
 **Help**

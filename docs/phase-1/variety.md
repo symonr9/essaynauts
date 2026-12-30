@@ -2,6 +2,8 @@
 
 Follow [living worlds and rarity](../decisions/0044-living-worlds.md), [personal worlds and unlocks](../decisions/0042-personal-worlds.md) and [writing invitations](../decisions/0043-writing-invitations.md).
 
+**Changed on 2026-12-30.** [Decision 0088](../decisions/0088-planets.md) replaced one planet for each work and the plants for starting and finishing it. Works now lead to planets, Notes grow Flora, and residents and time change the scenery. Read the parts about reading steps below as history.
+
 **Design goal.** Even after many books, readers should encounter unfamiliar planets, plants and creatures. Several questions in a row should invite genuinely different kinds of writing. The examples and experiments below are proposals. The approved odds are 78% Common, 20% Rare and 2% Mythical. Reveal the tier in the Field Journal and details. Artwork and prompt selection algorithms remain open.
 
 ## Two readers of one book

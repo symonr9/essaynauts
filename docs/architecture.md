@@ -19,7 +19,7 @@ Use a [modular monolith](decisions/0012-application-workers.md). Ship one local 
 | Library and imports | Works, editions, reading milestones and approved CSV changes | Publish stable associations and reading events. Keep batch work bounded. |
 | Notes, links and evidence | Source revisions, highlight ranges, links and citations | Supply authorized references and check availability again after removal. |
 | Search and questions | Rebuildable indexes, selected evidence, prompts and reflections | Use public feature operations and exclude trashed material. |
-| Book Worlds | Planet identity, discovery traits, rendering and Field Journal | Consume each eligible event once. Derive [world changes and interactions](decisions/0044-living-worlds.md) from earned milestones and available specimens. Never delay a save for generated art. |
+| Book Worlds | Planets, plants, where each find lives, rendering and Field Journal | Count each work and Note once, in the transaction that saves it. [Earn and place finds](decisions/0088-planets.md) by those rules. Derive interactions from who shares a planet. Never delay a save for generated art. |
 | Shared UI and platform | Reusable controls, tokens, server-only storage and process adapters | Share controls without importing feature rules. Keep platform adapters out of client bundles. |
 
 A use case coordinates a transaction across public operations where atomicity matters. Never duplicate a domain rule in the UI or let one feature manipulate another's tables. See [efficient autosave](decisions/0015-revision-storage.md), [Trash](decisions/0040-trash.md) and [visual reuse](decisions/0041-prototype-and-components.md).
@@ -66,7 +66,7 @@ The local process serves bundled assets and owns all file access. Restrict reque
 
 A [Note or Essay](decisions/0032-notes-and-essays.md) has a stable identity. Book associations, tags and backlinks refer to it. A Quote points to the original passage or highlight. Renaming a study or lifting a word target preserves its links. Search indexes and optional model summaries can be rebuilt from authorized records.
 
-[Flora and Fauna](decisions/0033-flora-and-fauna.md) belong to the reader. A reading milestone identifies a Flora entry by reader, book and milestone. A [personal planet](decisions/0042-personal-worlds.md) belongs to a reader and work. A Fauna preview belongs to a reader and essay. Unlock it once, from a draft or on completion. Never expose previews as unlocked journal entries. Keep the selected origin and traits independently of cached artwork. A delayed render must never block saving or exporting an essay.
+[Flora and Fauna](decisions/0033-flora-and-fauna.md) belong to the reader. A [planet](decisions/0088-planets.md) belongs to a reader and keeps a list of the works that led to it. A growing plant keeps a list of the Notes it grew from. Each find records the work or essay it came from and, apart from that, the planet it lives on. A Fauna preview belongs to a reader and essay. Unlock it once, from a draft or on completion. Never expose previews as unlocked journal entries. Keep the selected origin and traits independently of cached artwork. A delayed render must never block saving or exporting an essay.
 
 ## Save on the device first
 

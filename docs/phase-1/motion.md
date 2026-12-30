@@ -8,8 +8,8 @@ A reader should notice a world coming to life when exploring it and have a quiet
 | --- | --- | --- |
 | Welcome and tutorial | Let a sample planet settle once. Fade between steps on request. | Keep Skip, Back and Next available throughout. Reserve the reader’s first planet for their first book. |
 | Book import and search | Show progress for long work. Let the first new planet settle into its slot once. | Keep counts, errors, results and keyboard selection stable. Summarize bulk imports once. |
-| Library map | Float the selected planet up and down by about two display pixels over six seconds. Ease at each turn. | Anchor the label, focus ring and click area. Leave the rest of the map and list still. |
-| Open planet | Drift a cloud behind a landmark. At a reading milestone, show one change such as a bridge freezing across the channel. | Keep the final landscape visible. Reopening never replays the reward automatically. |
+| Map of planets | Float the selected planet up and down by about two display pixels over six seconds. Ease at each turn. | Anchor the label, focus ring and click area. Leave the rest of the map and list still. |
+| Open planet | Drift a cloud behind a landmark. When its scenery fills in, show one change such as a bridge freezing across the channel. | Keep the final landscape visible. Reopening never replays the reward automatically. |
 | Flora and Fauna | Let a bell reed nod, a crab tap one claw or a crane unfold a wing. Pause between gestures. | Preserve the outline of the resting pose. Keep locked previews still and tier-neutral. |
 | Discovery and encounters | On successful unlock, replace the silhouette with the portrait. Let the elk’s antlers meet and a mouse cross the ice. | Show the path, tracks and journal observation without waiting. A failed save never plays a reveal. |
 | Field Journal | Animate the selected portrait in details. Let readers replay an encounter on request. | Keep rows, filters and page positions steady. Keep the name and tier readable. |

@@ -39,7 +39,7 @@ Select a word and open **Dictionary** for its meanings and other words to use. I
 
 ## Finish and share
 
-Once the essay has enough words, you can unlock its Fauna or mark it complete. The default is 500, and you can change it in Settings. A complete essay stays editable.
+Once the essay has enough words, you can unlock its Fauna or mark it complete. The default is 500, and you can change it in Settings. When you unlock Fauna, a window asks [which planet it should live on](Planets.md#choose-where-they-live). If you are typing by then, a message offers it instead. A complete essay stays editable.
 
 | Download | Use it for |
 | --- | --- |

@@ -107,6 +107,8 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 
 ## 1G. Book Worlds and Field Journal
 
+[Decision 0088](../decisions/0088-planets.md) changed C01, C06a, C07, G03c, G03d and G04 after they were built. Works lead to planets, Notes grow Flora, and reading changes neither. [PLANET-01 to PLANET-12](../test-suites/05-book-worlds.md#planets-and-homes) hold the current checks.
+
 Requires 1B and 1C. The artwork work can proceed independently of 1D through 1F. Use the [variety study](variety.md) to compare designs.
 
 | ID | Deliverable | Acceptance |

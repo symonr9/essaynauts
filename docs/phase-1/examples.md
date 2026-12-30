@@ -5,7 +5,7 @@ Use these synthetic inputs as independent expectations for the first packaged en
 ## From a book to a question
 
 1. Start offline in a clean data directory. Finish the welcome tour. Try the guided example separately. Start a blank essay without importing anything.
-2. Preview this small Goodreads CSV excerpt. Cancel once and verify an empty library. Approve it once, then repeat. Expect one work and one planet. Start reading explicitly and expect one Flora entry.
+2. Preview this small Goodreads CSV excerpt. Cancel once and verify an empty library. Approve it once, then repeat. Expect one work and one planet. Save five Notes on it and expect one Flora entry.
 
 ```csv
 Book Id,Title,Author,Exclusive Shelf
@@ -35,8 +35,10 @@ The **gate** stays open.
 
 Save “April”, then type “May” and force a write failure while following a backlink. Expect no new confirmation. Export the visible text and find “May”. In a separate restart check, reopen “April”. Repeat with a successful retry and reopen “May”. Verify another essay retains its own sidebar setting.
 
-In a fresh essay linked to the book, use 499 space-separated copies of “gate” as the entire body. Export successfully. Check the silhouette against the saved preview. Add one word. Choose **Unlock Fauna** and reopen the draft. Check the unlocked creature in the journal while the essay is still a draft. Mark it complete, retry, edit and restart. Expect one Fauna with the same traits and origin. Finish reading the book and expect two Flora in total. Verify a private Field Journal observation survives restart.
+In a fresh essay linked to the book, use 499 space-separated copies of “gate” as the entire body. Export successfully. Check the silhouette against the saved preview. Add one word. Choose **Unlock Fauna** and reopen the draft. Check the unlocked creature in the journal while the essay is still a draft. Mark it complete, retry, edit and restart. Expect one Fauna with the same traits and origin. Finish reading the book and expect no new Flora. Verify a private Field Journal observation survives restart.
 
 ## Revisit a changed planet
+
+_This part describes the design before [Decision 0088](../decisions/0088-planets.md). Now finds and time change a planet, not reading._
 
 Use a separate fixture based on [the two shores](variety.md#a-landscape-that-learns-to-ring). Compare the open channel, two ice spurs and joined bridge after adding, starting and finishing. With no essay, expect one bridge and two Flora. Force a chime elk in a test build. Verify the second path and bowing reeds. Unlock the shore mouse and find its prints on the longer path. Repeat in reverse discovery order. Confirm the same relationships and counts after a restart. Hide the tier before discovery. Verify the visible and accessible tier in the journal and details afterward.
