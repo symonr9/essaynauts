@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
 import { nudgeDesigns } from "@/features/worlds/client/design-line";
+import { freshJournal } from "@/features/worlds/client/journal-place";
 import { settleAll } from "@/features/worlds/client/settling";
 import { api, messageOf } from "@/ui/api";
 import { readAgain } from "@/ui/changes";
@@ -109,7 +110,7 @@ export function DiscoveriesPage() {
               <p className="quiet">That’s everything! You’ve seen all your discoveries.</p>
               <p className="row">
                 <Link href="/library">Open your library</Link>
-                <Link href="/journal?kind=both">Open the Field Journal</Link>
+                <Link href={freshJournal("both")}>Open the Field Journal</Link>
               </p>
             </div>
           )

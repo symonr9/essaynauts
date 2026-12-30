@@ -14,7 +14,7 @@ import {
   redesignInput,
   seenInput,
 } from "../shared/worlds";
-import { type Tier, TIER_LABEL } from "../shared/random";
+import { TIERS } from "../shared/random";
 import {
   chooseDesign,
   chooseWorldPreset,
@@ -29,6 +29,7 @@ import { settle } from "./settle";
 import {
   chooseInfluence,
   getEssayWorlds,
+  getOrder,
   getSpecimen,
   getSpread,
   getSystem,
@@ -46,8 +47,6 @@ const words = (query: URLSearchParams) => (query.get("q") ?? "").trim().slice(0,
 
 const moment = (value: string | null) => z.iso.datetime().safeParse(value).data ?? null;
 
-const TIERS = Object.keys(TIER_LABEL).map((value) => ({ value: value as Tier }));
-
 function journalFilter(query: URLSearchParams): JournalFilter {
   const kind = oneOf(JOURNAL_KINDS, query.get("kind"));
   return {
@@ -56,7 +55,7 @@ function journalFilter(query: URLSearchParams): JournalFilter {
     bookId: query.get("book"),
     since: moment(query.get("since")),
     until: moment(query.get("until")),
-    tier: oneOf(TIERS, query.get("tier")),
+    tier: TIERS.find((tier) => tier === query.get("tier")) ?? null,
     unwritten: query.get("unwritten") === "1",
     favorite: query.get("favorite") === "1",
     sort: oneOf(JOURNAL_SORTS, query.get("sort")) ?? "found",
@@ -96,6 +95,7 @@ export const worldRoutes = [
   route("GET /spreads", {}, ({ app, query }) =>
     getSpread(app, { ...journalFilter(query), page: readPage(query) }),
   ),
+  route("GET /spreads/order", {}, ({ app, query }) => getOrder(app, journalFilter(query))),
   route("POST /journal/seen", { input: seenInput }, ({ app, input }) => markSeen(app, input)),
   route("PUT /journal/:id/favorite", { input: favoriteInput }, ({ app, params, input }) =>
     setFavorite(app, params.id!, input),

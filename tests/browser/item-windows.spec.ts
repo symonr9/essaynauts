@@ -696,34 +696,32 @@ test("UI-16 what Reveal all found is in the Field Journal under it", async ({ se
   await expect(page.getByRole("group", { name: "Page 1 of 1" })).toBeFocused();
 });
 
-test("BW-23 a link to another part of the Field Journal works while the journal is under the window", async ({
-  server,
-  page,
-}) => {
-  await openReady(server, page, "/library/import");
-  await page.getByLabel("Exported file (CSV)").setInputFiles({
-    name: "goodreads.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      "Book Id,Title,Author,Exclusive Shelf,Read Count\n101,The Harbor Clock,R. Moss,read,1",
-    ),
+for (const from of ["", "?kind=both"])
+  test(`BW-23 a link to a part of the Field Journal works over /journal${from}`, async ({ server, page }) => {
+    await openReady(server, page, "/library/import");
+    await page.getByLabel("Exported file (CSV)").setInputFiles({
+      name: "goodreads.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Book Id,Title,Author,Exclusive Shelf,Read Count\n101,The Harbor Clock,R. Moss,read,1",
+      ),
+    });
+    await page.getByLabel("When you exported it").fill("2026-05-01");
+    await page.getByRole("button", { name: "Preview import" }).click();
+    await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();
+    await page.goto(`${server.url}/journal${from}`);
+    await page.getByRole("link", { name: "New discoveries from your import" }).click();
+    await itemWindow(page).getByRole("button", { name: "Reveal all" }).click();
+    await itemWindow(page).getByRole("link", { name: "Open the Field Journal" }).click();
+    await expect(itemWindow(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Everything" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/\/journal\?kind=both$/);
+    await expect(page.locator("main .specimen-card").first()).toBeVisible();
+    // Choosing by hand still works after that, and the address follows.
+    await page.getByRole("button", { name: "Flora only" }).click();
+    await expect(page).toHaveURL(/\/journal\?kind=flora$/);
+    await page.getByRole("button", { name: "Everything" }).click();
+    await page.getByRole("button", { name: "Fauna only" }).click();
+    await expect(page).toHaveURL(/\/journal$/);
   });
-  await page.getByLabel("When you exported it").fill("2026-05-01");
-  await page.getByRole("button", { name: "Preview import" }).click();
-  await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();
-  await page.goto(`${server.url}/journal`);
-  await page.getByRole("link", { name: "New discoveries from your import" }).click();
-  await itemWindow(page).getByRole("button", { name: "Reveal all" }).click();
-  await itemWindow(page).getByRole("link", { name: "Open the Field Journal" }).click();
-  await expect(itemWindow(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Everything" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page).toHaveURL(/\/journal\?kind=both$/);
-  await expect(page.locator("main .specimen-card").first()).toBeVisible();
-  // Choosing by hand still works after that, and the address follows.
-  await page.getByRole("button", { name: "Flora only" }).click();
-  await expect(page).toHaveURL(/\/journal\?kind=flora$/);
-  await page.getByRole("button", { name: "Everything" }).click();
-  await page.getByRole("button", { name: "Fauna only" }).click();
-  await expect(page).toHaveURL(/\/journal$/);
-});

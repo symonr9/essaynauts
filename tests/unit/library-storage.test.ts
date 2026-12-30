@@ -133,8 +133,22 @@ describe("LOCAL-02 migrations", () => {
         "INSERT INTO specimen (id, owner_id, kind, tier, name, signature, offers, needs, recipe, nickname, observation, found_at) VALUES ('s', ?, 'flora', 'rare', 'Reed', 's', 'seed', 'light', '{}', 'Pip', 'It hums.', '2026-01-01T00:00:00.000Z')",
       )
       .run(before.ownerId);
+    before.sqlite
+      .prepare(
+        "INSERT INTO book (id, owner_id, title, author, created_at, updated_at) VALUES ('b', ?, 'Tide', 'A. Vale', '2026', '2026')",
+      )
+      .run(before.ownerId);
+    before.sqlite
+      .prepare(
+        "INSERT INTO wonder (id, owner_id, kind, book_id, name, recipe, found_at) VALUES ('w', ?, 'artifact', 'b', 'Lamp', '{}', '2026-01-02T00:00:00.000Z')",
+      )
+      .run(before.ownerId);
     before.close();
     const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT favorite, seen_at FROM wonder").get()).toEqual({
+      favorite: 0,
+      seen_at: "2026-01-02T00:00:00.000Z",
+    });
     expect(after.sqlite.prepare("SELECT * FROM specimen").get()).toMatchObject({
       ...{ nickname: "Pip", observation: "It hums.", revision: 1 },
       ...{ favorite: 0, seen_at: "2026-01-01T00:00:00.000Z" },

@@ -373,13 +373,6 @@
     }
   }
 
-  .filter-check {
-    display: flex;
-    gap: var(--gap-2);
-    align-items: center;
-    min-block-size: var(--target);
-  }
-
   /* Try looks on the left, change parts on the right. */
   .workbench {
     display: grid;

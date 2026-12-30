@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { BackLink } from "@/ui/back-link";
 import { useWindow } from "@/ui/in-window";
@@ -25,13 +25,11 @@ import { motifOf } from "../shared/motifs";
 import { naturalHistoryOf } from "../shared/natural-history";
 import { TIER_LABEL } from "../shared/random";
 import { drawSpecimen, specimenColors, type SpecimenRecipe } from "../shared/specimens";
-import { type JournalSpread, shownName, type SpecimenPage } from "../shared/worlds";
+import { type JournalOrder, KIND_LABEL, shownName, type SpecimenPage } from "../shared/worlds";
 import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
 import { ChangeDesign } from "./change-design";
 import { FavoriteButton } from "./favorite";
-import { KIND_LABEL } from "./journal-page";
-import { showedEntry, turnJournal } from "./journal-place";
-import { across, type JournalOrder } from "./journal-steps";
+import { JOURNAL_STEPS, type JournalSteps, markSeen, showedEntry, turnJournal } from "./journal-place";
 import { savePicture } from "./save-picture";
 import { Forming } from "./design-line";
 import { Settling } from "./settling";
@@ -124,20 +122,22 @@ function SpecimenDetails(props: ObservationProps) {
   );
 }
 
-export const JOURNAL_ORDER = "journal:order";
-
-/** The reader has looked at these. A mark that stays a little longer is no reason for a message. */
-export const markSeen = (ids: string[]) => void api("POST", "/journal/seen", { ids }).catch(() => {});
-
 /** The step that led to the entry shown now. Its button keeps focus, so the reader can press it again. */
 let lastStep: { label: string; to: string } | null = null;
 const keepStep = (step: typeof lastStep) => void (lastStep = step);
 
+/** The finds before and after one, each with its spread. */
+function placesAround({ pages }: JournalOrder, id: string) {
+  const all = pages.flatMap((ids, at) => ids.map((one) => ({ id: one, page: at + 1 })));
+  const at = all.findIndex((one) => one.id === id);
+  return at < 0 ? null : { [-1]: all[at - 1], 1: all[at + 1] };
+}
+
 /** The discoveries before and after this one, while its window is over the Field Journal. */
 function Neighbors({ id }: { id: string }) {
-  const around = useWindow();
+  const shown = useWindow();
   const replace = useReplace();
-  const steps = useRef<HTMLDivElement>(null);
+  const buttons = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const isHere = useRef(false);
@@ -150,27 +150,36 @@ function Neighbors({ id }: { id: string }) {
     lastStep = null;
     // The window moved focus to its middle while the entry loaded. A reader who went elsewhere since stays there.
     if (step?.to === id && document.activeElement?.matches("body, .window-body"))
-      steps.current
+      buttons.current
         ?.querySelector<HTMLElement>(`[aria-label="${step.label}"]`)
         ?.focus({ preventScroll: true });
   }, [id]);
-  if (around?.under !== "/journal") return null;
-  const order = keptAt<JournalOrder>(JOURNAL_ORDER);
-  const at = order?.entries.findIndex((one) => one.id === id) ?? -1;
-  if (!order || at < 0 || (order.entries.length < 2 && order.pages < 2)) return null;
-  const last = order.entries.at(-1)!;
-  const read = (page: number) => api<JournalSpread>("GET", `/spreads?${order.query}&page=${page}`);
+  const isOver = shown?.under === "/journal";
+  const [steps, setSteps] = useState(() => keptAt<JournalSteps>(JOURNAL_STEPS));
+  const read = useCallback(async (from: JournalSteps) => {
+    const order = await api<JournalOrder>("GET", `/spreads/order?${from.query}`);
+    const next = { ...from, order };
+    // The window may have closed meanwhile, and the journal then left another question.
+    if (!isHere.current) return null;
+    leaveFor(JOURNAL_STEPS, next);
+    setSteps(next);
+    return order;
+  }, []);
+  useEffect(() => {
+    // Read before the reader can change the find, which may take it off a filtered list. A step tries again.
+    if (isOver && steps && !steps.order) read(steps).catch(() => {});
+  }, [isOver, steps, read]);
+  if (!isOver || !steps || steps.total < 2) return null;
+  const around = steps.order && placesAround(steps.order, id);
+  if (steps.order && !around) return null;
   const go = async (label: string, by: -1 | 1) => {
     setProblem(null);
     setBusy(true);
     try {
-      const next = order.entries[at + by] ? order : await across(order, by, read);
-      // The window may have closed while the next spread was read.
-      if (!isHere.current) return;
-      leaveFor(JOURNAL_ORDER, next);
-      const to = next.entries[next.entries.findIndex((one) => one.id === id) + by];
+      const order = steps.order ?? (await read(steps));
+      const to = order && placesAround(order, id)?.[by];
       if (!to) return;
-      turnJournal(to.page);
+      turnJournal(to.page, id);
       keepStep({ label, to: to.id });
       replace(`/journal/${to.id}`);
     } catch (reason) {
@@ -179,8 +188,7 @@ function Neighbors({ id }: { id: string }) {
       setBusy(false);
     }
   };
-  const hasStep = (by: -1 | 1) =>
-    order.entries[at + by] !== undefined || (by < 0 ? !order.isStart : last.page < order.pages);
+  const hasStep = (by: -1 | 1) => !around || around[by] !== undefined;
   const step = (label: string, icon: IconName, by: -1 | 1) => (
     <Button
       kind="quiet"
@@ -194,7 +202,7 @@ function Neighbors({ id }: { id: string }) {
     />
   );
   return (
-    <div ref={steps} className="item-steps" role="group" aria-label="Other discoveries">
+    <div ref={buttons} className="item-steps" role="group" aria-label="Other discoveries">
       {problem && (
         <span role="alert" className="small field-error">
           {problem}

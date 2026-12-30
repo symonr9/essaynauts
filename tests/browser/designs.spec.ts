@@ -537,3 +537,53 @@ test("BW-39: a new planet and its Flora form on the work’s page, and a new des
   await page.getByRole("button", { name: "Undo the last change" }).click();
   await expect(page.getByRole("heading", { name: planet.name })).toBeVisible();
 });
+
+test("BW-37: a choice made while an earlier one is being saved stays", async ({ server, page, model }) => {
+  void model;
+  await openReady(server, page, "/");
+  await useModel(server, page, { hourly: null });
+  await page.goto(`${server.url}/settings#worlds`);
+  const waiting: (() => void)[] = [];
+  const sent: string[] = [];
+  await page.route("**/api/answers", async (route) => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    sent.push(route.request().postData()!);
+    await new Promise<void>((resolve) => waiting.push(resolve));
+    await route.continue();
+  });
+  await page.getByRole("switch", { name: "Limit designs per hour" }).check();
+  await expect.poll(() => sent.length).toBe(1);
+  // Moved but not let go, while the first save ends.
+  const slider = page.getByRole("slider", { name: "Hourly limit" });
+  await slider.focus();
+  await page.keyboard.down("ArrowRight");
+  const moved = await slider.inputValue();
+  const saved = page.waitForResponse("**/api/answers");
+  waiting[0]!();
+  await saved;
+  await expect(slider).toHaveValue(moved);
+  await page.keyboard.up("ArrowRight");
+  await expect.poll(() => sent.at(-1)).toBe(JSON.stringify({ designs: { hourly: Number(moved) } }));
+  await page.getByRole("radio", { name: /Preset/ }).check();
+  const again = page.waitForResponse("**/api/answers");
+  waiting[1]!();
+  await again;
+  await expect.poll(() => sent.length).toBe(3);
+  await expect(page.getByRole("radio", { name: /Preset/ })).toBeChecked();
+  waiting[2]!();
+  await expect(page.getByRole("radio", { name: /Preset/ })).toBeChecked();
+
+  // Going back to the saved number while another is on its way is a change too.
+  await page.getByRole("radio", { name: /Dynamic/ }).check();
+  await expect.poll(() => sent.length).toBe(4);
+  waiting[3]!();
+  await slider.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => sent.length).toBe(5);
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue(moved);
+  waiting[4]!();
+  await expect.poll(() => sent.length).toBe(6);
+  waiting[5]!();
+  expect(sent[5]).toBe(JSON.stringify({ designs: { hourly: Number(moved) } }));
+});

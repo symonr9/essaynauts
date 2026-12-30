@@ -9,6 +9,7 @@ import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World 
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
 import { ChangeDesign } from "./change-design";
 import { Forming, useDesignLine } from "./design-line";
+import { freshJournal } from "./journal-place";
 import { settleAll } from "./settling";
 
 /**
@@ -138,7 +139,7 @@ export function EssayEvent({ event }: { event: EssayWorlds["event"] }) {
           </span>
           <p>
             You saw the {event.name}. <span className="quiet">Celestial event, in your </span>
-            <Link href="/journal?kind=wonders">Field Journal</Link>
+            <Link href={freshJournal("wonders")}>Field Journal</Link>
           </p>
         </>
       )}

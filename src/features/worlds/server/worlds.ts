@@ -6,7 +6,7 @@ import { isDynamic } from "@/features/answers/shared/answers";
 import { findBook, summariesOf } from "@/features/library/server/books";
 import type { BookPage, BookSummary, Status } from "@/features/library/shared/library";
 import type { Medium } from "@/features/library/shared/media";
-import { contains, pageOf, readCursor } from "@/server/db/query";
+import { checked, contains, pageOf, readCursor } from "@/server/db/query";
 import {
   book,
   creature,
@@ -33,6 +33,7 @@ import type {
   influenceInput,
   JournalEntry,
   JournalFilter,
+  JournalOrder,
   JournalPage,
   JournalSpread,
   Kept,
@@ -390,6 +391,7 @@ function specimensFor(app: App, query: JournalFilter) {
         )
       : undefined,
   );
+  const order = down ? [desc(by), desc(specimen.id)] : [asc(by), asc(specimen.id)];
   const rows = (where?: SQL) =>
     app.db
       .select({
@@ -403,8 +405,8 @@ function specimensFor(app: App, query: JournalFilter) {
       .from(specimen)
       .leftJoin(book, eq(book.id, specimen.bookId))
       .where(and(matching, where))
-      .orderBy(down ? desc(by) : asc(by), down ? desc(specimen.id) : asc(specimen.id));
-  return { down, by, matching, rows };
+      .orderBy(...order);
+  return { down, by, matching, order, rows };
 }
 type EntryRow = SpecimenRow & Pick<typeof specimen.$inferSelect, "observation" | "favorite" | "seenAt">;
 const presentEntry = (row: EntryRow): JournalEntry => ({
@@ -434,6 +436,9 @@ export function listJournal(app: App, query: JournalFilter & { after: string | n
   return { specimens: items.map(presentEntry), total, next };
 }
 
+/** How many finds of one kind a spread shows. A kind on its own fills both sides. */
+const sideOf = ({ kind }: JournalFilter) => (kind ? 2 * LEAF : LEAF);
+
 /** One spread of the Field Journal. A spread past the last one shows the last, because finds can leave a list. */
 export function getSpread(app: App, asked: JournalFilter & { page: number }): JournalSpread {
   const wonders = wondersFor(app, asked);
@@ -452,8 +457,7 @@ export function getSpread(app: App, asked: JournalFilter & { page: number }): Jo
     wonders: wonders.count(),
   };
   const shown = (kind: keyof typeof totals) => (!asked.kind || asked.kind === kind ? totals[kind] : 0);
-  // One kind alone fills both sides.
-  const each = asked.kind ? 2 * LEAF : LEAF;
+  const each = sideOf(asked);
   const specimenPages = Math.ceil(Math.max(shown("fauna"), shown("flora")) / each);
   const pages = Math.max(1, specimenPages + Math.ceil(shown("wonders") / (2 * LEAF)));
   const page = Math.min(asked.page, pages);
@@ -465,12 +469,11 @@ export function getSpread(app: App, asked: JournalFilter & { page: number }): Jo
           .all()
           .map(presentEntry)
       : [];
-  const isWhole =
-    !asked.search && !asked.bookId && !asked.since && !asked.until && !asked.tier && !asked.unwritten;
+  const { search, bookId, since, until, tier, unwritten, favorite } = asked;
+  const isWhole = !(search || bookId || since || until || tier || unwritten || favorite);
   return {
     page,
     pages,
-    specimenPages,
     fauna: leaf("fauna"),
     flora: leaf("flora"),
     wonders:
@@ -478,12 +481,39 @@ export function getSpread(app: App, asked: JournalFilter & { page: number }): Jo
         ? wonders.list(2 * LEAF, (page - specimenPages - 1) * 2 * LEAF)
         : [],
     totals,
-    waiting:
-      page === 1 && isWhole && !asked.favorite && (!asked.kind || asked.kind === "fauna")
-        ? waitingFauna(app)
-        : [],
+    waiting: page === 1 && isWhole && (!asked.kind || asked.kind === "fauna") ? waitingFauna(app) : [],
   };
 }
+
+/**
+ * Every Flora and Fauna that matches, a spread at a time. An open entry steps through this one answer, so nothing that
+ * leaves the list or joins it meanwhile can make a step skip or repeat a find.
+ */
+export function getOrder(app: App, asked: JournalFilter): JournalOrder {
+  const { matching, order } = specimensFor(app, { ...asked, kind: null });
+  const idsOf = (kind: Specimen["kind"]) =>
+    !asked.kind || asked.kind === kind
+      ? app.db
+          .select({ id: specimen.id })
+          .from(specimen)
+          .leftJoin(book, eq(book.id, specimen.bookId))
+          .where(and(matching, eq(specimen.kind, kind)))
+          .orderBy(...order)
+          .all()
+          .map(({ id }) => id)
+      : [];
+  const sides = [idsOf("fauna"), idsOf("flora")];
+  const each = sideOf(asked);
+  const pages = Math.ceil(Math.max(...sides.map((side) => side.length)) / each);
+  return {
+    pages: Array.from({ length: pages }, (_, at) =>
+      sides.flatMap((side) => side.slice(at * each, (at + 1) * each)),
+    ),
+  };
+}
+
+/** Hearts and seen marks are not words, so search has nothing to read again. */
+const UNSEARCHED = { isSearched: false };
 
 /** Mark any find as a favorite, or stop. It leaves the revision alone, so words being written can still be saved. */
 export async function setFavorite(
@@ -501,7 +531,7 @@ export async function setFavorite(
           .run().changes > 0,
     );
     if (!changed) throw notFound("discovery");
-  });
+  }, UNSEARCHED);
   return { favorite };
 }
 
@@ -510,13 +540,13 @@ export async function markSeen(app: App, { ids }: z.output<typeof seenInput>): P
   const seenAt = app.timestamp();
   await app.write((tx) => {
     const unseen = (table: typeof specimen | typeof wonder) =>
-      and(eq(table.ownerId, app.ownerId), inArray(table.id, ids), isNull(table.seenAt));
+      and(checked(table.ownerId, app.ownerId), inArray(table.id, ids), isNull(table.seenAt));
     tx.update(specimen)
       .set({ seenAt })
       .where(and(unseen(specimen), eq(specimen.forming, false)))
       .run();
     tx.update(wonder).set({ seenAt }).where(unseen(wonder)).run();
-  });
+  }, UNSEARCHED);
   return { seen: true };
 }
 

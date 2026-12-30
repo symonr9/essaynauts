@@ -867,7 +867,10 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
     expect((await spread("kind=flora")).waiting).toEqual([]);
     for (const query of ["q=anything", "favorite=1", "tier=rare", "unwritten=1"])
       expect((await spread(query)).waiting).toEqual([]);
-    expect((await spread("page=2")).waiting).not.toEqual([]);
+    // They stand under the first spread, and not under a later one.
+    expect((await spread("page=2")).page).toBe(1);
+    for (let at = 0; at < 7; at++) resident({ id: `f-late-${at}`, bookId: null, kind: "fauna" });
+    expect(await spread("page=2")).toMatchObject({ page: 2, waiting: [] });
   });
 
   it("leaves a hidden book out of the world tabs", async () => {

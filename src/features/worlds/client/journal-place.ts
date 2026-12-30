@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { api } from "@/ui/api";
 import { useIsCovered, usePageSearch } from "@/ui/page-address";
 import type { Direction } from "@/ui/switch";
 import { keptAt, leaveFor } from "@/ui/use-kept";
-import { TIER_LABEL } from "../shared/random";
+import { TIERS } from "../shared/random";
 import {
   JOURNAL_KINDS,
   JOURNAL_SORTS,
   JOURNAL_VIEWS,
   type JournalKind,
+  type JournalOrder,
   type JournalSort,
   type JournalView,
 } from "../shared/worlds";
@@ -47,6 +49,10 @@ export const START: JournalPlace = {
 };
 const KEY = "journal";
 
+/** Links that lead to a new find. FRESH tells them from Back, which keeps the words that were searched. */
+const FRESH = "fresh";
+export const freshJournal = (kind: JournalKind) => `/journal?kind=${kind}&${FRESH}=1`;
+
 /** The place as an address. Searched words may be private, so they stay out, and so does a page among their results. */
 export function addressOf(place: JournalPlace): string {
   const named = Object.entries(place).filter(
@@ -69,7 +75,7 @@ export function placeAt(search: URLSearchParams): JournalPlace {
     book: search.get("book") ?? "",
     since: day("since"),
     until: day("until"),
-    tier: one("tier", Object.keys(TIER_LABEL), ""),
+    tier: one("tier", TIERS as readonly string[], ""),
     unwritten: one("unwritten", ["1"], "" as string),
     favorite: one("favorite", ["1"], "" as string),
     kind: one("kind", values(JOURNAL_KINDS), START.kind),
@@ -80,13 +86,35 @@ export function placeAt(search: URLSearchParams): JournalPlace {
   };
 }
 
-/** Turn the journal under a window, so that closing the window finds the entry it last showed. */
-let turn: ((page: number) => void) | null = null;
-export const turnJournal = (page: number) => turn?.(page);
-/** The entry a window showed last, which gets focus if the journal turned under the window. */
+/** The reader has looked at these. A mark that stays a little longer is no reason for a message. */
+export const markSeen = (ids: string[]) => void api("POST", "/journal/seen", { ids }).catch(() => {});
+
+/** What an entry's window steps through. The journal leaves its question, and the window reads the whole order once. */
+export interface JournalSteps {
+  query: string;
+  /** How many Flora and Fauna there are. */
+  total: number;
+  order?: JournalOrder;
+}
+export const JOURNAL_STEPS = "journal:steps";
+
+/** The entry that opened the window, once a step has led away from it. */
+let opener = "";
+/** The entry a window showed last. */
 let entry = "";
 export const showedEntry = (id: string) => void (entry = id);
-export const lastEntry = () => entry;
+let turn: ((page: number) => void) | null = null;
+/** Turn the journal under a window as a step leaves an entry, so that closing the window finds the one it last showed. */
+export function turnJournal(page: number, from: string) {
+  opener ||= from;
+  turn?.(page);
+}
+/** Where the steps in a window that just closed began and ended, or null if there were none. */
+export function takeSteps(): { opener: string; entry: string } | null {
+  const steps = opener ? { opener, entry } : null;
+  opener = "";
+  return steps;
+}
 
 /**
  * The reader's place in the journal. The address holds it through Back and a reload. This tab also remembers it, with
@@ -96,7 +124,8 @@ export function useJournalPlace(onVisit: () => void): [JournalPlace, (next: Part
   const search = usePageSearch().toString();
   const isCovered = useIsCovered();
   const [place, setPlace] = useState<JournalPlace>(() => {
-    const kept = keptAt<JournalPlace>(KEY) ?? START;
+    const kept = keptAt<JournalPlace>(KEY);
+    if (!kept) return placeAt(new URLSearchParams(search));
     // Back can open an entry again, and steps in its window may have turned the journal since that address was kept.
     return !search || isCovered || search === addressOf(kept) ? kept : placeAt(new URLSearchParams(search));
   });
@@ -105,10 +134,16 @@ export function useJournalPlace(onVisit: () => void): [JournalPlace, (next: Part
   const before = useRef(search);
   /** Addresses written here that the router has yet to report. */
   const written = useRef<string[]>([]);
+  const write = (next: string) => {
+    written.current.push(next);
+    window.history.replaceState(null, "", next ? `?${next}` : window.location.pathname);
+  };
   const visit = useEffectEvent(() => {
     const next = placeAt(new URLSearchParams(search));
     setPlace(next);
     onVisit();
+    // The link may say more than the place does.
+    if (addressOf(next) !== search) write(addressOf(next));
   });
   useEffect(() => {
     if (isCovered) return;
@@ -119,8 +154,7 @@ export function useJournalPlace(onVisit: () => void): [JournalPlace, (next: Part
     if (search === address) return;
     // A link led to another place in the journal that is already open. A bare link only leads back to it.
     if (isMoved && own < 0 && search) return visit();
-    written.current.push(address);
-    window.history.replaceState(null, "", address ? `?${address}` : window.location.pathname);
+    write(address);
   }, [isCovered, search, address]);
   useEffect(() => {
     turn = (page) => setPlace((now) => ({ ...now, page }));

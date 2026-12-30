@@ -27,6 +27,7 @@ it("reads again only what shows a design when one arrives", () => {
     "/books/one",
     "/essays?q=a",
     "/journal/one",
+    "/spreads?kind=fauna&page=1",
     "/worlds/one/system",
     "/discoveries",
   ];

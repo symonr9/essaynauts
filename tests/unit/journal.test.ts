@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { JournalSpread, SpecimenPage } from "@/features/worlds/shared/worlds";
+import { exportWriting } from "@/features/connections/server/export";
+import type { JournalOrder, JournalSpread, SpecimenPage } from "@/features/worlds/shared/worlds";
 import { makeWonder } from "@/features/worlds/shared/wonders";
 import { book, owner, specimen, wonder } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
@@ -81,7 +82,6 @@ describe("BW-23 spreads of the Field Journal", () => {
     expect(pages[0]).toMatchObject({
       page: 1,
       pages: 5,
-      specimenPages: 3,
       totals: { fauna: 14, flora: 3, wonders: 13 },
     });
     // Found last comes first, and equal dates go by ID.
@@ -107,7 +107,7 @@ describe("BW-23 spreads of the Field Journal", () => {
   });
 
   it("shows the last spread when a later one is gone, and one spread when nothing is there", async () => {
-    expect(await spread("page=4")).toMatchObject({ page: 1, pages: 1, specimenPages: 0 });
+    expect(await spread("page=4")).toMatchObject({ page: 1, pages: 1 });
     many("flora", 7);
     for (const page of ["9", "2"]) expect(await spread(`page=${page}`)).toMatchObject({ page: 2 });
     for (const page of ["0", "-1", "1.5", "last", ""])
@@ -134,6 +134,38 @@ describe("BW-23 spreads of the Field Journal", () => {
     await ok("PUT", "/journal/blank/favorite", { favorite: false });
     expect(await spread("favorite=1")).toMatchObject({ totals: { fauna: 0, flora: 0, wonders: 1 } });
     expect((await browse("GET", "/spreads?dir=sideways")).status).toBe(400);
+  });
+});
+
+describe("BW-42 the order an entry steps through", () => {
+  it("holds every Flora and Fauna once, as the spreads show them", async () => {
+    many("fauna", 14);
+    many("flora", 7, { observation: "It hums." });
+    find("flora", "rare", { tier: "rare" });
+    await artifacts(2);
+    for (const query of [
+      "",
+      "kind=fauna",
+      "kind=flora",
+      "sort=name",
+      "unwritten=1",
+      "tier=rare",
+      "q=fauna",
+    ]) {
+      const { pages }: JournalOrder = await ok("GET", `/spreads/order?${query}`);
+      expect(pages.length).toBeGreaterThan(0);
+      for (const [at, ids] of pages.entries()) {
+        const { fauna, flora } = await spread(`${query}&page=${at + 1}`);
+        expect({ query, at, ids }).toEqual({ query, at, ids: idsOf([...fauna, ...flora]) });
+      }
+      const { totals } = await spread(query);
+      const kinds = query.startsWith("kind=") ? [query.slice(5) as "fauna"] : (["fauna", "flora"] as const);
+      expect(pages.flat()).toHaveLength(kinds.reduce((sum, kind) => sum + totals[kind], 0));
+    }
+    expect(await ok("GET", "/spreads/order?kind=wonders")).toEqual({ pages: [] });
+    app.db.insert(owner).values({ id: "other", createdAt: app.timestamp() }).run();
+    app.db.update(specimen).set({ ownerId: "other" }).run();
+    expect(await ok("GET", "/spreads/order")).toEqual({ pages: [] });
   });
 });
 
@@ -171,6 +203,28 @@ describe("BW-41 favorites and new finds", () => {
     await ok("POST", "/journal/seen", { ids });
     expect(row("one").seenAt).toBe(first);
     expect((await browse("POST", "/journal/seen", { ids: Array(13).fill("one") })).status).toBe(400);
+  });
+
+  it("gives search nothing to read again, because neither holds words", async () => {
+    find("fauna", "one");
+    const changed = jest.fn();
+    app.onWrite = changed;
+    await ok("PUT", "/journal/one/favorite", { favorite: true });
+    await ok("POST", "/journal/seen", { ids: ["one"] });
+    expect(changed).not.toHaveBeenCalled();
+    await ok("PUT", "/journal/one", { baseRevision: 1, nickname: "Pip", observation: "" });
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a favorite in an export", async () => {
+    for (const id of ["one", "two"]) find("flora", id);
+    await ok("PUT", "/journal/one/favorite", { favorite: true });
+    const text = await exportWriting(app).text();
+    const favorites = [...text.matchAll(/"id": "(one|two)"[^}]*"favorite": (true|false)/g)];
+    expect(favorites.map(([, id, favorite]) => [id, favorite])).toEqual([
+      ["one", "true"],
+      ["two", "false"],
+    ]);
   });
 
   it("refuses another reader's finds", async () => {

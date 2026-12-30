@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
+import { freshJournal } from "@/features/worlds/client/journal-place";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Dialog, DiscardButton, Field, Message, Notice } from "@/ui/controls";
 import { useEntered } from "@/ui/entered";
@@ -356,7 +357,7 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
       {item.artifacts.length > 0 && (
         <p className="small quiet">
           Artifact found: {item.artifacts.join(", ")}.{" "}
-          <Link href="/journal?kind=wonders">Open the Field Journal</Link>
+          <Link href={freshJournal("wonders")}>Open the Field Journal</Link>
         </p>
       )}
       {item.correctedAt && <p className="small quiet">Edited {shownDay(item.correctedAt)}</p>}

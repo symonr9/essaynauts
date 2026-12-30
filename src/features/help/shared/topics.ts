@@ -240,7 +240,7 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Every plant and creature you’ve found lives here. Open one to learn about it, give it a nickname and write down what you notice.",
+          "Every plant and creature you’ve found lives here. The journal opens on Fauna. Use Show for Flora, artifacts and events, or everything. Open one to learn about it, give it a nickname and write down what you notice.",
           "Turn the pages with the numbers under the journal or your left and right arrow keys. Press a heart to keep a favorite.",
         ],
       },

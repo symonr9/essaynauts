@@ -75,8 +75,11 @@ export class App {
     return this.clock.now().toISOString();
   }
 
-  /** Run one transaction. The caller may confirm a save only after this resolves. */
-  write<T>(work: (tx: Db) => T): Promise<T> {
+  /**
+   * Run one transaction. The caller may confirm a save only after this resolves. Search reads what changed soon after,
+   * unless the change holds nothing it could find.
+   */
+  write<T>(work: (tx: Db) => T, { isSearched = true } = {}): Promise<T> {
     if (this.closing) {
       return Promise.reject(
         new AppError(
@@ -86,7 +89,7 @@ export class App {
         ),
       );
     }
-    const running = this.commit(work);
+    const running = this.commit(work, isSearched);
     this.pending.add(running);
     const forget = () => void this.pending.delete(running);
     running.then(forget, forget);
@@ -106,7 +109,7 @@ export class App {
     return finished;
   }
 
-  private async commit<T>(work: (tx: Db) => T): Promise<T> {
+  private async commit<T>(work: (tx: Db) => T, isSearched: boolean): Promise<T> {
     if (this.faults.hold) await this.faults.hold;
     try {
       const saved = this.db.transaction(
@@ -117,7 +120,7 @@ export class App {
         },
         { behavior: "immediate" },
       );
-      this.onWrite?.();
+      if (isSearched) this.onWrite?.();
       return saved;
     } catch (error) {
       if (error instanceof AppError) throw error;

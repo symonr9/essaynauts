@@ -111,7 +111,7 @@ export type JournalSort = (typeof JOURNAL_SORTS)[number]["value"];
 export const JOURNAL_KINDS = [
   { value: "fauna", label: "Fauna only" },
   { value: "flora", label: "Flora only" },
-  { value: "wonders", label: "Artifacts and skies" },
+  { value: "wonders", label: "Artifacts and events" },
   { value: "both", label: "Everything" },
 ] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number]["value"];
@@ -166,8 +166,6 @@ export interface JournalSpread {
   page: number;
   /** At least 1, so an empty journal has a page to say so on. */
   pages: number;
-  /** How many of them show Flora and Fauna. */
-  specimenPages: number;
   fauna: JournalEntry[];
   flora: JournalEntry[];
   wonders: Wonder[];
@@ -176,6 +174,11 @@ export interface JournalSpread {
   /** Only on the first page of an unfiltered journal that includes Fauna. */
   waiting: WaitingFauna[];
 }
+/** The IDs of the Flora and Fauna on each spread, in the order they are read. */
+export interface JournalOrder {
+  pages: string[][];
+}
+export const KIND_LABEL: Record<Specimen["kind"], string> = { flora: "Flora", fauna: "Fauna" };
 export const favoriteInput = z.strictObject({ favorite: z.boolean() });
 export const seenInput = z.strictObject({ ids: z.array(z.string().max(100)).max(2 * LEAF) });
 
