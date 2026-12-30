@@ -1,4 +1,4 @@
-![Essaynauts. Make something of what you read. Pixel-art animals stand under a sky of small planets.](docs/images/hero.webp)
+![Essaynauts. Make something of what you read. A pixel-art dragon stands among a mammoth, a turtle, a stag, a phoenix and a winged rabbit, under small planets.](docs/images/hero.webp)
 
 # Essaynauts
 
@@ -8,39 +8,33 @@
 
 Free and open source. No account needed.
 
-![The library as a map of pixel-art planets, each with its cover and rating.](docs/images/map.webp)
+## One library for everything you love
 
-## From a good line to a finished essay
+Books, movies, TV shows, games, articles, podcasts and talks live side by side, and each one becomes its own small world.
 
-1. **Collect.** Add what you read, watch, play and hear.
-2. **Keep.** Save the lines that stay with you, and what you think of them.
-3. **Write.** Turn them into an essay with your sources beside the page.
-4. **Discover.** Watch a world grow from the work you put in.
+![The Library page. Cards show the cover, rating and planet of Frankenstein, Treasure Island and other classics.](docs/images/library.webp)
 
-## One home for everything you love
+**Type a title and the details fill themselves in.** Essaynauts looks up each kind of work where it is known best.
 
-Books, movies, TV shows, games, articles, podcasts and talks all live in one library.
+![Add to library, with a search for H. G. Wells and four books found with their covers.](docs/images/lookup.webp)
 
-![The Library page. Cards show a cover, a rating, reading progress and the planet of each work.](docs/images/library.webp)
+| You add | It looks in |
+| --- | --- |
+| Books | [Open Library](https://openlibrary.org) |
+| Movies and games | [Wikidata](https://www.wikidata.org) |
+| TV shows | [TVmaze](https://www.tvmaze.com) |
+| Podcasts and their episodes | [Podcast Index](https://podcastindex.org) |
+| Articles and talks | The link you paste |
 
-- **Add a work in seconds.** Search for it to fill in the details and cover, or paste the link of an article or talk.
+No key or account is needed for any of them.
+
 - **Bring your history.** Import from Goodreads, Letterboxd or IMDb, and review each change before it is saved.
 - **Remember it your way.** Track progress, dates, rereads and half-star ratings. Group works with tags and series.
+- **See it as a map.** Every world you have read, in one sky.
 
-## Notes that keep their story
+![The library as a map of pixel-art planets, each with its cover and rating.](docs/images/map.webp)
 
-A Quote keeps the author's exact words and where they came from. Highlight the sentence that matters and write your thoughts beside it.
-
-![A Quote from Jane Eyre open in a window over the Notes page, with one sentence highlighted and a thought about it.](docs/images/note.webp)
-
-**Years of notes in another app? Paste them in.** Essaynauts sorts a page from Apple Notes or Google Docs into Quotes and Thoughts, matched to their book. You check each one, and you can stop and finish another day.
-
-![Pasted notes about Middlemarch, sorted into Quotes and Thoughts and ready to review.](docs/images/import.webp)
-
-- **Connect ideas.** Link notes and essays, and gather a topic with tags.
-- **See your mind change.** Save a dated reflection, then compare it with what you believe months later.
-
-## Write with your sources beside you
+## Essays with your sources beside you
 
 Your saved Quotes sit next to the page. Insert one and its reference comes with it.
 
@@ -52,25 +46,34 @@ Your saved Quotes sit next to the page. Insert one and its reference comes with 
 - **Write your way.** Switch between formatted text and Markdown, with a dictionary and thesaurus at hand.
 - **Take it with you.** Download Markdown, a Word document or a web page to print.
 
-## Find the line you half remember
+## Quotes that keep their story
 
-Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search your notes, highlights, essays, reflections and library at once. Turn on smart search to find an idea even when you forgot the words.
+A Quote keeps the author's exact words and where they came from. Highlight the sentence that matters and write your thoughts beside it.
 
-![Search results for "maker", in one grid of Thoughts, reflections, works and essays.](docs/images/search.webp)
+![A Quote from Jane Eyre open in a window over the Notes page, with one sentence highlighted and a thought about it.](docs/images/note.webp)
 
-Want a summary? Connect Claude, Ollama Cloud or Ollama. Each point is numbered to the passages behind it, so you can check it. AI is optional, and the rest of the app works without it.
+- **Find the line you half remember.** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search your notes, highlights, essays and library at once. Turn on smart search to find an idea even when you forgot the words.
+- **Get a summary you can check.** Connect Claude, Ollama Cloud or Ollama, and each point is numbered to the passages behind it. AI is optional.
+- **Connect ideas.** Link notes and essays, and gather a topic with tags.
+- **See your mind change.** Save a dated reflection, then compare it with what you believe months later.
 
-## Watch your library come alive
+## Years of notes, sorted in one paste
 
-What a work is about shapes its planet. *Frankenstein* gets a frozen sea, and it changes as you start and finish the book.
+Copy a page from Apple Notes or Google Docs. Essaynauts sorts it into Quotes and Thoughts, matched to their book. You check each one, and you can stop and finish another day.
 
-![The world of Frankenstein, a frozen planet with icy peaks and two plants.](docs/images/world.webp)
+![Pasted notes about Middlemarch, sorted into Quotes and Thoughts and ready to review.](docs/images/import.webp)
 
-Your essays decide who moves in. The words you use most shape your **Fauna**, so an essay about a detective in the fog can lead to a crow with a key.
+## A Field Journal of what you discover
 
-![Six pixel-art creatures, each above the words that shaped it, such as a whale carrying a boat for "whale, ocean, obsession, captain".](docs/images/creatures.webp)
+Your essays decide who moves in. The words you use most shape your **Fauna**. An essay about power and a crown can bring a dragon, and one about memory can bring a mammoth made of stars.
+
+![Six pixel-art creatures, each above the words that shaped it, such as a dragon for "throne, power, crown, rule".](docs/images/creatures.webp)
 
 Everything comes from built-in designs, including about 500 creatures. Connect AI, and new planets, plants and creatures are made for your works and essays.
+
+The **Field Journal** keeps them all. Give a creature a nickname and write down what you notice.
+
+![The Field Journal, open like a book with nicknamed Fauna on the left page and Flora on the right.](docs/images/field-journal.webp)
 
 | You do this | You find this |
 | --- | --- |
@@ -78,16 +81,6 @@ Everything comes from built-in designs, including about 500 creatures. Connect A
 | Write enough of an essay | **Fauna**, a creature shaped by its words |
 | Save your first reflection that uses a Quote from a work | **An artifact** from that work |
 | Complete an essay about two or more works | **A celestial event** between two of them |
-
-The **Field Journal** keeps them all. Give a creature a nickname and write down what you notice.
-
-![The Field Journal, open like a book with nicknamed Fauna on the left page and Flora on the right.](docs/images/field-journal.webp)
-
-## Pick up where you left off
-
-Home brings back your draft, the works you are in the middle of and your latest notes. Choose a night or day theme.
-
-![Home in the day theme, with an essay to continue, works in progress and recent notes.](docs/images/home.webp)
 
 **Your library is yours to keep.** It is stored on your computer and works offline. Essays save as you type, one file backs up everything, and you can export all your writing as Markdown. Looking up works and covers uses the internet. If you connect Claude or Ollama Cloud, some of your text and details of your works are sent there. [See what each feature sends](https://github.com/symonr9/essaynauts/wiki/Search-and-summaries#what-a-service-receives).
 
@@ -150,7 +143,7 @@ Essaynauts is a full-stack TypeScript application that ships as a Windows deskto
 
 Bug reports and suggestions are welcome. Please [discuss substantial changes](CONTRIBUTING.md) before you start, and report security problems [privately](SECURITY.md).
 
-The screenshots show a sample library, not the one `dev:demo` opens. Its covers were drawn for this page.
+The screenshots show a sample library, not the one `dev:demo` opens. The classic book covers come from [Standard Ebooks](https://standardebooks.org), which releases its work under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) and uses paintings it believes are in the public domain in the United States. The other covers were drawn for this page.
 
 ## License
 

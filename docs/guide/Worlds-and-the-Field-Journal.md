@@ -2,7 +2,7 @@
 
 Every work has a planet. What the work is about gives it its theme, and no two readers get the same one. An article gets its planet when you start it.
 
-![The world of Frankenstein, with frozen peaks and two plants.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/world.webp)
+![The world of Frankenstein, with icy peaks, a lighthouse and an open door on the rim.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/world.webp)
 
 ## What you can find
 
