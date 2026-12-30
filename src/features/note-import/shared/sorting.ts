@@ -531,13 +531,19 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
     /** What stands around the words on their own lines: names, places in the Bible and labels. */
     const around: string[] = [];
     let speaker = note.speaker?.text ?? "";
+    const flags = [...note.flags];
     for (let number = note.start; kind === "quote" && number <= note.end; number++) {
       const passage = dropped.has(number) || context.includes(number) ? null : passageOf(at(number));
       // The line can name the work as well, and then it stays whole.
       if (!passage || titles.has(number)) continue;
       const { before, credit } = passage;
       const names = [isPerson(before) ? before : "", credit?.person ?? ""].filter(Boolean);
-      speaker ||= names[0] ?? "";
+      if (!speaker && names[0]) {
+        speaker = names[0];
+        // One word, or what stands before a colon, can also be a label.
+        if ((isPerson(before) || !speaker.includes(" ")) && !flags.includes("check_speaker"))
+          flags.push("check_speaker");
+      }
       // Nobody who said a part of it gets lost.
       around.push(...names.filter((name) => name !== speaker));
       if (before && !isPerson(before)) around.push(before);
@@ -601,7 +607,7 @@ export function makeNotes(lines: string[], reply: Sorting): Made[] {
       topics: note.topics.map(cleanTag),
       speaker,
       under: note.under === null ? null : { line: note.under, text: wordsAt(at(note.under)) },
-      flags: note.flags,
+      flags,
       lines: [note.start, note.end],
     };
   });

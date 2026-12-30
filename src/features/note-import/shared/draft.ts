@@ -17,7 +17,7 @@ export interface PasteDraft {
 export interface SavedDraft extends PasteDraft {
   revision: number;
 }
-export const NO_DRAFT: PasteDraft = { text: "", book: null, sources: null, isEdited: false };
+export const NO_DRAFT: PasteDraft = { text: "", book: null, sources: null, isEdited: false, asked: null };
 
 /** A text that is too long can still be made shorter tomorrow. */
 export const MOST_DRAFTED = 2 * MOST_LETTERS;
@@ -41,6 +41,7 @@ export const draftInput = z.strictObject({
         text: z.string().max(MOST_LETTERS),
         isOut: z.boolean(),
         isGuess: z.boolean().optional(),
+        isShowGuess: z.boolean().optional(),
       }),
     )
     .max(MOST_SOURCES)

@@ -1,7 +1,9 @@
 import type { ImportNote, Proposal } from "@/features/note-import/shared/import";
 import { reviewInput } from "@/features/note-import/shared/import";
 import {
+  ANSWERS,
   applyAnswers,
+  habits,
   habitsOf,
   MOST_ASKED,
   type Question,
@@ -181,7 +183,7 @@ describe("NF-22 questions about many notes", () => {
     expect(one.notes.map(({ id }) => id)).toEqual(["p", "a"]);
   });
   it("makes a heading a tag or a work", () => {
-    const proposal = about([note("a", { chapter: "Storm Signals - Bo Sample" })], []);
+    const proposal = about([note("a", { chapter: "Storm Signals - Bo Sample", flags: ["heading"] })], []);
     expect(proposal.asked!.questions).toMatchObject([{ type: "heading", answer: "chapter" }]);
     expect(applyAnswers(answered(proposal, { heading: { answer: "work" } }))).toMatchObject({
       works: [{ title: "Storm Signals", author: "Bo Sample" }],
@@ -254,7 +256,106 @@ describe("NF-23 answers for the other sources of a long import", () => {
     const flags = ["check_kind" as const];
     const proposal = about([note("a", { flags })]);
     const begun = answered(proposal, {});
-    expect(withKnown(begun, { kind: "quote" })).toBe(begun);
-    expect(withKnown(proposal, { kind: "quote" })).toMatchObject({ notes: [{ kind: "quote" }] });
+    expect(withKnown(begun, { thought: "quote" })).toBe(begun);
+    expect(withKnown(proposal, { thought: "quote" })).toMatchObject({ notes: [{ kind: "quote" }] });
+  });
+});
+
+describe("NF-24 answers lose nothing", () => {
+  it("keeps who said it and the remark when a bullet goes back below its line", async () => {
+    const proposal = await sort(
+      `- Mara waits for the ship.\n  - ${LONG} ${LONG}\n  - ${LONG} ${LONG} Again.`,
+    );
+    const [first, second] = proposal.notes.filter(({ under }) => under);
+    const said = { ...first!, kind: "quote" as const, speaker: "Ada Lane", comment: "Said at sea." };
+    const notes = proposal.notes.map((note) => (note.id === first!.id ? said : note));
+    const asked: Question = {
+      ...{ type: "bullets", notes: [first!.id, second!.id], except: [], answer: "together" },
+      ...{ isAnswered: true, work: null, name: "", book: null },
+    };
+    const { notes: made } = applyAnswers({ ...proposal, notes, asked: { questions: [asked], at: 1 } });
+    const words = made.map(({ text, comment }) => `${text}\n${comment}`).join("\n");
+    for (const part of [LONG, "Ada Lane", "Said at sea.", "Again."]) expect(words).toContain(part);
+  });
+
+  it("keeps what a reader said about quotes apart from what they said about thoughts", () => {
+    const kind = (name: string, answer: string): Question => ({
+      ...{ type: "kind", notes: ["a"], except: [], answer, isAnswered: true, work: null, name, book: null },
+    });
+    expect(habitsOf({ at: 2, questions: [kind("quote", "quote"), kind("thought", "thought")] })).toEqual({
+      quote: "quote",
+      thought: "thought",
+    });
+  });
+
+  it("refuses a habit that is no answer", () => {
+    expect(habits.safeParse({ quote: "poem" }).success).toBe(false);
+    expect(habits.safeParse({ copied: "out" }).success).toBe(true);
+  });
+
+  it("does not take a thought about a chapter for a copy of it", async () => {
+    const { notes } = await sort(`Romans 8 is the chapter I return to. ${LONG}`);
+    expect(notes[0]!.flags ?? []).not.toContain("copied");
+  });
+
+  it("shows a link that no work kept", async () => {
+    const { notes } = await sort(
+      "Salt roads\nhttps://a.example/x\n\nHarbors\nhttps://b.example/y\n\nMy note.",
+    );
+    expect(notes.map(({ text }) => text).join("\n")).toContain("https://a.example/x");
+  });
+
+  it("dates no note later than today", async () => {
+    const proposal = await sort("Mara waits.");
+    const notes = proposal.notes.map((note) => ({ ...note, written: "9999-12-31" }));
+    await add({ ...proposal, notes });
+    const { notes: saved } = await ok("GET", "/notes");
+    expect(JSON.stringify(saved)).not.toContain("9999");
+  });
+
+  const wordsOf = (text: string) => new Set(text.match(/[\p{L}\p{N}]+/gu));
+  it.each([
+    [["speaker", "copied"], `Harbor Life: *a store of salt*\n\n*The salt keeps.*\n- Courage\n\n${VERSES}`],
+    [
+      ["bullets", "words"],
+      `- Mara waits.\n  - ${LONG} The litera-ture.\n  - ${LONG} Ada Lane: “It is late.”\n  - ${LONG}`,
+    ],
+  ])("keeps every word whatever the reader answers about %j", async (types, text) => {
+    const proposal = await sort(text);
+    const { questions } = proposal.asked!;
+    expect(questions.map(({ type }) => type)).toEqual(expect.arrayContaining(types));
+    for (const { type } of questions)
+      for (const answer of ANSWERS[type])
+        for (const isExcept of [false, true]) {
+          const about = questions.filter((one) => one.type === type).flatMap(({ notes }) => notes);
+          const made = applyAnswers(
+            answered(proposal, { [type]: { answer, except: isExcept ? about : [] } }),
+          );
+          const kept = wordsOf(JSON.stringify([made.notes, made.works]));
+          const lost = [...wordsOf(text.replace("litera-ture", ""))].filter((word) => !kept.has(word));
+          expect({ type, answer, isExcept, lost }).toEqual({ type, answer, isExcept, lost: [] });
+        }
+  });
+
+  it("joins words that were split in bullets that go back together", async () => {
+    const proposal = await sort(`- Mara waits.\n  - ${LONG} The litera-ture.\n  - ${LONG} ${LONG}`);
+    const { notes } = applyAnswers(answered(proposal, { bullets: { answer: "together" }, words: {} }));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.text).toContain("literature");
+  });
+
+  it("puts no new bullet into a note that stays out", async () => {
+    const first = await sort("- Mara waits for the ship.");
+    await add(first);
+    const again = await sort(`- Mara waits for the ship.\n  - ${LONG} ${LONG}\n  - ${LONG} ${LONG} Again.`);
+    const { notes } = applyAnswers(answered(again, { bullets: { answer: "together" } }));
+    expect(notes.find(({ out }) => !out)!.text).toContain("Again.");
+  });
+
+  it("does not replace what the reader chose on the first slide", async () => {
+    const proposal = await sort("*Salt keeps*\n\n*Low tide*");
+    const [one] = proposal.asked!.questions;
+    const chosen = { ...proposal, asked: { at: 0, questions: [{ ...one!, except: [one!.notes[0]!] }] } };
+    expect(withKnown(chosen, { quote: "thought" })).toBe(chosen);
   });
 });

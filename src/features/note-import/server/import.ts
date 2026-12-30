@@ -279,12 +279,12 @@ export function present(
   const keys = new Map(works.map((work, index) => [keyOf(work), index]));
   for (const { title, author, medium } of reply.works) {
     const link = medium === "article" ? linkIn(lines.slice(title.line - 1, title.line + 1).join("\n")) : null;
-    if (link) links.add(link);
     const found = {
       ...{ title: title.text, author: author?.text ?? "", medium },
       ...(link && { url: cleanAddress(link) }),
     };
     const work = matched(books, found);
+    if (link && work.url && !chosen) links.add(link);
     if (chosen && isChosen(chosen, called, { ...work, ...found }, isOnly)) {
       // The page shows what the notes call it, so a wrong choice is easy to see.
       if (plain(found.title) !== plain(chosen.title) && found.title.length > (called?.title.length ?? 0)) {
@@ -380,7 +380,7 @@ export function present(
         repaired: mended === text ? null : mended,
         comment: isFirst ? comment : "",
         speaker: (thought ? "" : one.speaker || origin?.speaker || "").slice(0, MOST_SHORT),
-        work: thought ? null : (places.get(work ?? 0) ?? blank.work),
+        work: thought ? (chosen ? 0 : null) : (places.get(work ?? 0) ?? blank.work),
         chapter: chapter.slice(0, MOST_SHORT),
         page: place.page,
         tags: (context ? [] : one.tags).map((name) => name.slice(0, MAX_TAG)).filter(Boolean),
@@ -391,6 +391,10 @@ export function present(
           ...one.flags,
           ...(isParted ? (["parted"] as const) : []),
           ...(isFromBible ? (["copied"] as const) : []),
+          // The heading itself, and not what stands before or after it in the same field.
+          ...(chapter && chapter === one.chapter && reply.notes[index]!.chapters.length === 1
+            ? (["heading"] as const)
+            : []),
         ],
         ...(one.under && { under: one.under }),
         ...(thought?.day && { written: thought.day }),
@@ -549,6 +553,7 @@ export async function addNotes(
   if (notes.some(({ work }) => work !== null && work >= works.length)) {
     throw new AppError("invalid_input", 400, "One of these sources is missing. Choose it again.");
   }
+  const latest = latestDay(app.timestamp());
   const added = await app.write((tx) => {
     let total = 0;
     // Another review can have added the same work since this one was opened.
@@ -611,7 +616,7 @@ export async function addNotes(
         attribution: isQuote ? speaker : "",
         tags,
       });
-      if (insertNote(app, tx, { ...input, id }, written)) total++;
+      if (insertNote(app, tx, { ...input, id }, written && written <= latest ? written : null)) total++;
     }
     // Only what is still to be reviewed holds the pasted words.
     if (review && !isBehind) {

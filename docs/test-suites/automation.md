@@ -155,6 +155,14 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | NF-14 | Playwright with a stand-in model. | Assert the name of the model and the kept text. |
 | NF-15 | Jest in `note-runs.test.ts` with a stand-in that waits for the test, and an app that is closed and opened again. Playwright with a held reply. | Compare what each request held, the state of every row and the reason shown. |
 | NF-16 | Jest through the real routes. Playwright with two tabs and a refused save. | Compare the box before and after, and read the library file for cleared words. |
+| NF-17 | Table-driven Jest in `note-marks.test.ts`. | Compare the kind, speaker and lines of each Note, and time very long lines. |
+| NF-18 | Jest in `note-marks.test.ts` with each setting. | Compare where each Note begins and which line it stands under. |
+| NF-19 | Jest in `note-marks.test.ts`, and through the real routes in `note-questions.test.ts`. | Compare the day, the work and the lines of each thought. |
+| NF-20 | Jest on lists of sources. Playwright in `note-import.spec.ts` for the slides. | Compare the questions, then the sources after the answers. |
+| NF-21 | Jest in `note-questions.test.ts` through the real routes. | Compare the text before and after an answer. |
+| NF-22 | Jest on the answers. Playwright at two widths, with a reload and a return from Home. | Assert the place, the focus and what became of each Note. |
+| NF-23 | Jest in `note-questions.test.ts` with a long import. | Assert that the second source asks nothing about habits. |
+| NF-24 | Jest on named cases and on lists from a fixed random seed. | Assert that no line is missing from the reply. |
 | SORT-01 | Jest. Compare the schema file with the contract in code. | Assert the exact schema, a usable example and that the order is only in the data. |
 | SORT-02 | Table-driven Jest on replies with one fault each. | Assert that the unchanged reply passes and that each fault is named. |
 | SORT-03 | Jest on Notes made from answer keys. | Compare the text with the lines that were pasted. |

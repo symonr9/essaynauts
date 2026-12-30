@@ -18,6 +18,7 @@ import { BookCover } from "@/features/library/client/cover";
 import { type ReadingChange, ReadingDialog } from "@/features/library/client/reading-dialog";
 import { LIBRARY_START } from "@/features/library/shared/filters";
 import { aboutLine, iconOfKind } from "@/features/notes/client/note-card";
+import { ImportsWaiting } from "@/features/note-import/client/in-progress";
 import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { shownDay } from "@/features/library/shared/dates";
@@ -102,6 +103,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         }
       />
       <BackupNotice />
+      <ImportsWaiting />
       <Loaded resource={resource} what="your library">
         {(summary) => <Summary summary={summary} reload={reload} onAddBook={() => setAdding(true)} />}
       </Loaded>

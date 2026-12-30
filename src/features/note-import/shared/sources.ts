@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MEDIA, type Medium, TALK_KINDS, wordsFor } from "@/features/library/shared/media";
 import { bulletOf } from "./bullets";
-import { datedIn, withoutDated } from "./dated";
+import { beginsDated, datedIn, withoutDated } from "./dated";
 import { creditIn, labelOf } from "./labels";
 import { isPerson, linkIn, namedIn } from "./marks";
 
@@ -38,6 +38,8 @@ export interface PastedSource extends SourceName {
   isOut: boolean;
   /** A model named the others and gave no name for this one. */
   isGuess?: boolean;
+  /** The show was read from names that end alike. They could also be books by one author. */
+  isShowGuess?: boolean;
 }
 
 const name = z.string().trim().max(300);
@@ -119,6 +121,8 @@ export interface SavedSources {
   /** The newest first. */
   reviews: SavedReview[];
   run: ImportRun;
+  /** What the box holds that is not in an import yet. */
+  draft: "text" | "sources" | null;
 }
 
 /** The names that a model reads from the first lines. Each has to stand there. */
@@ -183,24 +187,23 @@ export function divide(text: string): string[] {
   const lines = text.split(/\r\n?|\n/);
   const dated = datedIn(lines, LAST_DAY);
   if (!dated.length) return divideRest(text);
-  // Numbered thoughts are one source together, whatever stands inside them.
+  // Numbered thoughts are one source together, wherever they stand. Only then do all of them show which ones they are and
+  // whether the day or the month comes first.
   const sources: string[] = [];
-  let from = 0;
+  let [from, place] = [0, 0];
   dated.forEach(({ start, end }, at) => {
     const before = lines.slice(from, start - 1).join("\n");
-    const isNext = at > 0 && !before.trim();
     if (before.trim()) sources.push(...divideRest(before));
-    const own = lines.slice(start - 1, end).join("\n");
-    if (isNext) sources[sources.length - 1] += `\n\n${own}`;
-    else sources.push(own);
+    if (at === 0) place = sources.push("") - 1;
     from = end;
   });
+  sources[place] = dated.map(({ start, end }) => lines.slice(start - 1, end).join("\n")).join("\n\n");
   const after = lines.slice(from).join("\n");
   return after.trim() ? [...sources, ...divideRest(after)] : sources;
 }
 /** Where a day falls matters only once the thought is kept. */
 const LAST_DAY = "9999-12-31";
-const isDated = (text: string) => datedIn(text.split("\n"), LAST_DAY)[0]?.start === 1;
+export const isDated = (text: string) => beginsDated(text, LAST_DAY);
 function divideRest(text: string): string[] {
   const sources: string[][] = [];
   let isOpen = false;

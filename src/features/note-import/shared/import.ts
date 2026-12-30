@@ -37,7 +37,7 @@ export const sortInput = z.strictObject({
 
 /** Why a Note starts out of the import. The reader can put it back. */
 export type OutReason = "" | "saved" | "repeated" | "unrelated" | "heading" | "named" | "copied" | "reader";
-const FLAGS = [...NOTE_FLAGS, "parted", "copied"] as const;
+const FLAGS = [...NOTE_FLAGS, "parted", "copied", "heading"] as const;
 
 /** One Note on the review page. */
 export interface ImportNote {

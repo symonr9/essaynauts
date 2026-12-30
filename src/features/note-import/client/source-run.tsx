@@ -74,7 +74,7 @@ export function SourceRun(props: RunProps) {
         {isRunning ? (
           <>
             <span className="working" aria-hidden="true" />
-            <Button onClick={onStop}>Stop</Button>
+            <Button icon="stop" iconOnly="Stop" onClick={onStop} />
           </>
         ) : (
           waiting + failed > 0 && (
@@ -97,26 +97,26 @@ export function SourceRun(props: RunProps) {
             Split {failed === 1 ? "the one" : `the ${failed}`} that failed without AI
           </Button>
         )}
-        <Button kind="quiet" onClick={onLeave}>
-          Import other notes
-        </Button>
+        <Button icon="plus" iconOnly="Import other notes" onClick={onLeave} />
         {!isRunning && (
           <Button
-            kind={isDone ? "primary" : "quiet"}
+            kind={isDone ? "primary" : undefined}
+            icon={isDone ? undefined : "trash"}
+            iconOnly={isDone ? undefined : "End this import"}
             onClick={() => (isDone ? onFinish() : setIsEnding(true))}
           >
-            {isDone ? "Finish" : "End this import"}
+            {isDone && "Finish"}
           </Button>
         )}
       </div>
-      <ol className="stack-tight import-sources" role="list" aria-label="Your sources">
+      <ol className="panel import-list import-sources" role="list" aria-label="Your sources">
         {sources.map((source) => {
           const { id, state, problem, notes, added: before, lines } = source;
           const name = nameOf(source);
           return (
             <li
               key={id}
-              className="panel row row-between import-source"
+              className="row row-between import-source"
               data-out={state === "added" ? "" : undefined}
             >
               <span>

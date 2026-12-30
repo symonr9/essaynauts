@@ -3,7 +3,7 @@ import { labelOf } from "./labels";
 import { creditOf, isPerson, namedIn, passageOf } from "./marks";
 import { type Asked, MOST_ASKED, type Question, type QuestionType } from "./questions";
 import { distance } from "./repairs";
-import { nameFrom, type PastedSource } from "./sources";
+import { MOST_SOURCES, nameFrom, type PastedSource } from "./sources";
 
 const plain = (name: string) =>
   name
@@ -43,6 +43,10 @@ function counted(names: string[]): string[] {
 const headingLevel = (text: string) => /^\s*(#{1,6})\s*\S/.exec(text)?.[1]!.length ?? 0;
 const titleOf = (line: string) => line.replace(/^\s*#+\s*/, "").trim();
 
+/** What says so clearly. "The Long Shore" and "The Good Doctor" can be either, so the reader is asked. */
+const isClearShow = (words: string) =>
+  /^\p{Lu}{2,}$/u.test(words) || /\b(?:podcast|show|radio|talks|sermons)\b/i.test(words);
+const isMaybeShow = (words: string) => /^(?:the|a|an|this)\s/i.test(words);
 /** A few words without quotation marks. */
 const IS_SHOW = /^[\p{L}\p{N}][^“”"():.!?]{1,60}$/u;
 
@@ -59,9 +63,12 @@ export function withShows(sources: PastedSource[]): PastedSource[] {
   });
   const known = [...sources.map(({ show }) => show).filter(Boolean)];
   const all = [...known, ...tails.flatMap((one) => one?.tail ?? [])];
+  // Several works of one author end the same way, so a name that could be a person's stays one.
+  const isSure = (tail: string) => all.some((other) => isShort(tail, other) || isShort(other, tail));
   const isShow = (tail: string) =>
-    all.filter((other) => plain(other) === plain(tail)).length > 1 ||
-    all.some((other) => isShort(tail, other) || isShort(other, tail));
+    ((isClearShow(tail) || isMaybeShow(tail)) &&
+      all.filter((other) => plain(other) === plain(tail) || isSlip(other, tail)).length > 1) ||
+    isSure(tail);
   return sources.map((source, index) => {
     const found = tails[index];
     if (!found || !isShow(found.tail)) return source;
@@ -72,6 +79,7 @@ export function withShows(sources: PastedSource[]): PastedSource[] {
       show: found.tail,
       medium: "talk" as const,
       kind: source.kind ?? "podcast",
+      ...(!isClearShow(found.tail) && !isSure(found.tail) && { isShowGuess: true }),
     };
   });
 }
@@ -90,6 +98,17 @@ const isUnmarked = (line: string) =>
   !bulletOf(line) &&
   !/^\s*[>#]/.test(line);
 const LEAST_UNMARKED = 2;
+/** Some of those passages, so the reader sees what a question about them means. */
+export const unmarkedIn = (text: string): string[] =>
+  text
+    .split("\n")
+    .slice(1)
+    .filter(isUnmarked)
+    .slice(0, 2)
+    .map((line) => line.trim().slice(0, 200));
+
+/** The name of a question has room for this much. */
+const headingOf = (text: string) => titleOf(text.split("\n").find((line) => line.trim()) ?? "").slice(0, 300);
 
 /** What to ask before the sources are sorted, the questions about the most of them first. */
 export function questionsAbout(sources: PastedSource[]): Asked | null {
@@ -107,7 +126,8 @@ export function questionsAbout(sources: PastedSource[]): Asked | null {
       const same = names.filter(
         (other) => other === name || (!used.has(other) && plain(other) !== "" && isSame(name, other)),
       );
-      if (same.length < 2) continue;
+      if (same.length < 2 && !(type === "show" && coming.some((one) => one.show === name && one.isShowGuess)))
+        continue;
       for (const one of same) used.add(one);
       // "The Long Shore" says more than "TLS", however often each is there.
       const best = same.find((one) => same.some((other) => isShort(other, one))) ?? name;
@@ -143,7 +163,7 @@ export function questionsAbout(sources: PastedSource[]): Asked | null {
       if (headingLevel(next.text) !== below) break;
       group.push(next.id);
     }
-    if (group.length > 1) found.push(ask("part", group, "each", titleOf(lines[0]!)));
+    if (group.length > 1) found.push(ask("part", group, "each", headingOf(source.text)));
   });
   const unmarked = coming.filter(
     ({ text, unmarked: known }) =>
@@ -164,9 +184,19 @@ export function questionsAbout(sources: PastedSource[]): Asked | null {
 
 /** The sources with every answer. */
 export function settleSources(sources: PastedSource[], { questions }: Asked): PastedSource[] {
-  return questions.reduce((now, { type, notes, except, answer, name }) => {
+  // Joining some comes last, so that what was said about each is known by then.
+  const last = ({ type }: Question) => Number(type === "part");
+  const ordered = questions.toSorted((one, other) => last(one) - last(other));
+  return ordered.reduce((now, { type, notes, except, answer, name }) => {
     const isIn = new Set(notes.filter((id) => !except.includes(id)));
     const isAbout = new Set(notes);
+    if (type === "show" && now.every((one) => !isAbout.has(one.id) || one.show === name))
+      // Only one name, which can be the author's as well.
+      return now.map((one) =>
+        isAbout.has(one.id) && one.isShowGuess && !(answer === "yes" && isIn.has(one.id))
+          ? { ...one, person: one.show, show: "", medium: "book" as const, kind: null }
+          : one,
+      );
     if (type === "show" || type === "person")
       return answer === "yes" ? now.map((one) => (isIn.has(one.id) ? { ...one, [type]: name } : one)) : now;
     if (type === "unmarked") {
@@ -184,15 +214,29 @@ export function settleSources(sources: PastedSource[], { questions }: Asked): Pa
     if (answer === "one")
       return now.flatMap((one) => {
         if (one.id === first.id)
-          return [{ ...one, title: name, text: group.map(({ text }) => text).join("\n\n") }];
+          return [
+            {
+              ...one,
+              title: name,
+              text: group.map(({ text }) => text).join("\n\n"),
+              unmarked: group.find(({ unmarked }) => unmarked)?.unmarked,
+            },
+          ];
         return isIn.has(one.id) ? [] : [one];
       });
-    // The heading above them names none of them.
-    return now.map((one) => {
-      if (one.id !== first.id || titleOf(one.text.split("\n")[0]!) !== name) return one;
-      const text = one.text.split("\n").slice(1).join("\n").trimStart();
+    // The heading above them names none of them. It stays in the list, left out.
+    return now.flatMap((one) => {
+      if (one.id !== first.id || headingOf(one.text) !== name) return [one];
+      const [heading, ...rest] = one.text.trimStart().split("\n");
+      const text = rest.join("\n").trimStart();
       const { title, person } = nameFrom(text);
-      return { ...one, text, title, person };
+      const own = { ...one, text, ...(one.title.slice(0, 300) === name && { title, person }) };
+      if (now.length >= MOST_SOURCES) return [one];
+      const above: PastedSource = {
+        ...{ id: crypto.randomUUID(), text: heading!, title: name, person: "", show: "" },
+        ...{ medium: null, kind: null, isOut: true },
+      };
+      return [above, own];
     });
   }, sources);
 }

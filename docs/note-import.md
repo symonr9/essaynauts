@@ -1,13 +1,14 @@
 # Import notes
 
-Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons, [Decision 0074](decisions/0074-saved-reviews.md) those for saved reviews and [Decision 0083](decisions/0083-imports-that-go-on.md) those for drafts and for sorting that goes on.
+Paste notes from another app, check what they became and add them. **Import notes** is under **New** on Home and on the Notes page. The question mark on the page explains the steps and what a model adds. [Decision 0071](decisions/0071-paste-and-sort-notes.md) gives the reasons, [Decision 0074](decisions/0074-saved-reviews.md) those for saved reviews, [Decision 0083](decisions/0083-imports-that-go-on.md) those for drafts and for sorting that goes on, and [Decision 0084](decisions/0084-questions-about-imported-notes.md) those for the questions.
 
 ## What happens
 
 1. **Paste.** Up to 100,000 characters go in one box. Nothing reads a file or a folder. [Bullets and headings](#lists-and-headings) of a formatted copy are kept. The reader can first choose the book from their library or add a new one with the usual window, which includes library search. A movie, show, game, article or talk works the same way.
 2. **Sort.** The model chosen under **Search and AI** in Settings proposes Quotes, Thoughts, works, chapters, speakers and tags. Without a model, the app splits the text itself. While a model reads, the page shows a spinner, the time so far and **Stop**. Sorting [goes on](#leave-and-come-back) when the page is left. The page names the model below the box and links to the settings for importing.
-3. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note and choose the work. **Change all** acts on every Note that is coming in, or on the ones left out when nothing is. **Put back** then brings back what the reader left out, before anything the app did. Holding Shift selects a range. A new work starts as not started, and a box beside it marks it as finished, which also counts for its [discoveries](decisions/0067-other-media.md). The box never starts ticked.
-4. **Add.** All approved Notes and the works they need are saved together or not at all. The reader can add [a part first](#review-in-parts). **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay, a reflection or a saved prompt since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
+3. **Questions.** When something is unclear, the page [asks](#questions) before the review.
+4. **Review.** Every line that says something is on the page, in its order. The reader can edit, divide, leave out or put back a Note and choose the work. **Change all** acts on every Note that is coming in, or on the ones left out when nothing is. **Put back** then brings back what the reader left out, before anything the app did. Holding Shift selects a range. A new work starts as not started, and a box beside it marks it as finished, which also counts for its [discoveries](decisions/0067-other-media.md). The box never starts ticked.
+5. **Add.** All approved Notes and the works they need are saved together or not at all. The reader can add [a part first](#review-in-parts). **Undo this import** moves the Notes to Trash. It leaves a Note the reader has changed, highlighted, linked or used in an essay, a reflection or a saved prompt since, and keeps new works. New tags alone do not keep a Note out of Trash. If the answer to **Add** is lost, the page stays as it was sent until **Try again** finds out what happened.
 
 A Note that is already in the library starts left out, with the reason. Notes in Trash do not count.
 
@@ -18,6 +19,24 @@ The box is a draft. Its text, the chosen book and the sources it was divided int
 Sorting goes on when the page is left or closed. **Continue your import** shows what is being sorted. A paste that could not be sorted waits there with the reason, and can be sorted again, split without a model or put back into the box. When sorting fails while the reader watches, the text is still in the box and nothing is added to the list.
 
 Quitting the app cuts sorting short. It goes on when Import notes is next open, with the model it began with. If AI is off or another model was chosen since, the page says so and waits for the reader.
+
+Home shows the same list as links while something waits, up to three rows.
+
+## Questions
+
+A few questions come one at a time, and each can cover many Notes. The app asks only about what it is unsure of.
+
+| Question | When |
+| --- | --- |
+| Which work is this from? | Nothing marks the title as one |
+| A Quote or a Thought? | A few slanted words, or a model was unsure |
+| Did this person say it? | The name was only guessed |
+| Is this heading a chapter, a tag or a source? | It reads like a title with a name |
+| Should longer bullets be their own Notes? | They are more or longer than the settings keep together |
+| Join split words? Leave out copied Bible text? | The app found some |
+| Is this one podcast, one person, one source with parts? Whose words is the plain text? | Before the sources of a long paste are checked |
+
+The best guess is already chosen. The reader can untick a Note the answer does not fit, which gives it the other answer or leaves it as it was. At most five questions come for one paste or source. **Use best guesses** goes to the end, where each answer can be changed. The answers and the place are saved, so **Finish later** loses nothing. In a long import, the app remembers the answers about how the reader writes and does not ask them again for the next source.
 
 ## Review in parts
 
@@ -61,7 +80,16 @@ Each bullet is a Note and keeps the more indented ones below it. A list right be
 
 ## Without a model
 
-An empty line starts a new Note. A line that starts with `>` is a Quote, and so is a single line in quotation marks. A line that starts with `#` is a chapter, each bullet is a Note, and a heading below another one is a tag. [Labels](#labels) say more. Everything else is a Thought. A Thought has no field for a chapter, page or speaker, so these go at the start of its text. **Change all** can turn them into Quotes or give them a work.
+An empty line starts a new Note. A line that starts with `>` is a Quote, and so is a single line in quotation marks. A line that starts with `#` is a chapter, each bullet is a Note, and a heading below another one is a tag. [Labels](#labels) say more. These habits count too:
+
+- A slanted line is a Quote. So is a line whose passage is slanted or in quotation marks beside a name, as in “*Salt keeps.* - Ada Example”. The name becomes the speaker.
+- A place in the Bible beside a Quote goes with it as context.
+- A bullet keeps up to three smaller ones below it, of about 60 words together. More or longer ones become Notes of their own that name the line above. Another person’s words are always a Quote of their own. Settings can change both numbers.
+- Numbered thoughts with a day, such as “Thought 12” above “4/5/2023”, stay whole. They come from no work and get the day they were written. A day after the twelfth settles for the whole file which number is the month. Numbers without any day are ordinary notes. In a paste with several sources, all of these thoughts are one source.
+- A title with a web address below it is an article.
+- Marks of bold letters that a copy left behind go away.
+
+Everything else is a Thought. A Thought has no field for a chapter, page or speaker, so these go at the start of its text. **Change all** can turn them into Quotes or give them a work.
 
 ## Labels
 
@@ -114,6 +142,7 @@ Claude and Ollama Cloud get up to ten minutes for one reply. A model on this com
 | Bulleted lists | One Note per bullet, or one for the whole list | Per bullet |
 | Long quotes | Keep in one piece, or split into paragraphs | One piece |
 | Subheadings | Use as a tag, as part of the chapter, or as context | Tag |
+| Smaller bullets kept together | How many, and how many words | 3 and 60 |
 | Suggest tags | No, or up to 1, 2, 3, 5 or 10 per Note | Up to 5 |
 | Tags to choose from | Any that fit, or only tags already in use | Any that fit |
 | When it’s unclear who wrote something | A best guess, a Quote, or a Thought. The review marks them | Best guess |
@@ -148,5 +177,6 @@ A tag name can be private, and up to 200 of them go to the provider when notes a
 
 - **No real model has been scored.** [The roadmap](roadmap.md#bringing-in-existing-notes) has the eval suite.
 - The paste was tried with made-up copies in the shape of Google Docs and web pages, not with a real one from Google Docs or iCloud.
+- The rules for names and speakers know Latin letters with capitals and English words only.
 - Only Chromium was tried. One part can still take two replies of up to ten minutes each. Naming the sources is a single request, which can also take long with a model on this computer.
 - A change made less than a second before a tab closes can be lost, after a warning. Saving a review of many hundred Notes was not timed.

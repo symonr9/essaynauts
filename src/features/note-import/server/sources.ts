@@ -26,7 +26,7 @@ import {
   savedTexts,
   wordsOf,
 } from "./import";
-import { forgetHabits, readHabits, takeSources } from "./drafts";
+import { draftState, forgetHabits, readHabits, takeSources } from "./drafts";
 import { schemaFor, sortWith } from "./sort";
 
 /** Letters in one request. More at once is no cheaper, and one mistake would then spoil more. */
@@ -82,6 +82,7 @@ export const listStored = (app: App) => ({
     .where(mine(app))
     .orderBy(asc(importSource.place))
     .all(),
+  draft: draftState(app),
 });
 
 /** Keep the sources, so that a long import outlives its tab. */

@@ -7,6 +7,7 @@ import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { rescueFocus } from "@/ui/rescue-focus";
 import {
   fromType,
+  isDated,
   nameFrom,
   type PastedSource,
   type SourceName,
@@ -60,7 +61,14 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         if (one.id === id) return [];
         const next = now[index + 1];
         if (next?.id !== id) return [one];
-        return [{ ...one, text: `${one.text}\n\n${next.text}`, isOut: one.isOut && next.isOut }];
+        return [
+          {
+            ...one,
+            text: `${one.text}\n\n${next.text}`,
+            isOut: one.isOut && next.isOut,
+            unmarked: one.unmarked ?? next.unmarked,
+          },
+        ];
       }),
     );
     if (chosen.has(id)) toggle(id);
@@ -75,7 +83,7 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
         const next = { ...nameFrom(rest), medium: one.medium, kind: one.kind, show: one.show };
         return [
           { ...one, text: lines.slice(0, line).join("\n").trimEnd() },
-          { ...next, id: crypto.randomUUID(), text: rest, isOut: one.isOut },
+          { ...next, id: crypto.randomUUID(), text: rest, isOut: one.isOut, unmarked: one.unmarked },
         ];
       }),
     );
@@ -117,24 +125,28 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
   return (
     <div className="stack">
       {problem && <Message tone="bad">{problem} You can type the names yourself.</Message>}
-      <p>
-        {sources.length === 1
-          ? "It looks like your notes are all from one source. "
-          : `It looks like your notes are from ${count(sources.length)}. `}
-        Check the names and types before you sort. For a podcast, use the episode’s name as the title.
-      </p>
-      <div className="row">
-        <Button onClick={() => leave(onBack)}>Back to the text</Button>
-        <Button onClick={() => leave(onOne)}>They’re all from one source</Button>
+      <div className="import-lead">
+        <p className="quiet">
+          {sources.length === 1
+            ? "It looks like your notes are all from one source. "
+            : `It looks like your notes are from ${count(sources.length)}. `}
+          Check the names and types before you sort. For a podcast, use the episode’s name as the title.
+        </p>
+        <div className="row">
+          <Button icon="paste" iconOnly="Back to the text" onClick={() => leave(onBack)} />
+          <Button kind="quiet" onClick={() => leave(onOne)}>
+            They’re all from one source
+          </Button>
+        </div>
       </div>
-      <ol className="stack-tight import-sources" role="list" aria-label="Your sources">
+      <ol className="panel import-list import-sources" role="list" aria-label="Your sources">
         {sources.map((source, index) => {
           const name = nameOf(source);
           const total = linesOf(source.text).length;
           return (
             <li
               key={source.id}
-              className="panel row row-between import-source"
+              className="row row-between import-source"
               data-out={source.isOut ? "" : undefined}
               data-source={source.id}
             >
@@ -169,7 +181,8 @@ export function EditSources({ sources, problem, isEdited, onChange, onBack, onOn
                     ...(index > 0
                       ? [{ label: "Merge with the one above", onSelect: () => join(source.id) }]
                       : []),
-                    ...(total > 1
+                    // Apart from the others, a numbered thought would no longer show what it is.
+                    ...(total > 1 && !isDated(source.text)
                       ? [{ label: "Split", onSelect: () => setOpen({ id: source.id, what: "divide" }) }]
                       : []),
                     {

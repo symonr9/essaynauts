@@ -37,6 +37,8 @@ Select a known schema before parsing. Reject oversized responses, duplicate keys
 - **SourceNames** — Each name must stand in the first lines of its source. One that does not is dropped, and the reader checks the rest. A long list goes in parts, and a part without a usable reply leaves only its own names to the reader. Its example file holds a request and a reply.
 - **Search reply** — Results are already in order. `score` orders them and says nothing about truth. `byMeaning` is false when only words were compared.
 
+In NoteSorting, a flag such as `check_kind` marks a Note as unclear, and `under` names the line a smaller bullet stands below. The app turns flags into [questions with fixed words](../decisions/0084-questions-about-imported-notes.md). A reply cannot hold a question.
+
 A malformed model reply is dropped. Only NoteSorting and FaunaDesign are asked for again, once. `tests/unit/answers.test.ts` checks that GroundedAnswer, GroundedQuestion and BookResearch match the code. `tests/unit/note-sorting.test.ts` and `tests/unit/note-sources.test.ts` do so for NoteSorting and SourceNames, and `tests/unit/designs.test.ts` for FaunaDesign.
 
 For incompatible changes, add a new version alongside the old one. Update the [decision](../decisions/0019-json-output.md), fixtures and [planned validation tests](../test-suites/04-reading-prompts.md) together. Use synthetic reader data throughout.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useIsCovered, usePageSearch } from "@/ui/page-address";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
@@ -18,6 +19,7 @@ import { type AddInput, MOST_PASTED, type Proposal } from "../shared/import";
 import {
   divide,
   headOf,
+  isDated,
   isFromMany,
   MOST_LETTERS,
   MOST_SOURCES,
@@ -27,8 +29,10 @@ import {
   type SavedReview as WaitingReview,
   type SourceName,
 } from "../shared/sources";
-import { withShows } from "../shared/source-questions";
-import { EditSources, lineCount, nameOf } from "./edit-sources";
+import { questionsAbout, settleSources, unmarkedIn, withShows } from "../shared/source-questions";
+import { Questions } from "./questions";
+import type { Asked } from "../shared/questions";
+import { about, EditSources, lineCount, nameOf } from "./edit-sources";
 import { markedText } from "./pasted";
 import { InProgress } from "./in-progress";
 import { forgetReview, openReview, type Review, SavedReview } from "./saved-review";
@@ -58,6 +62,7 @@ export function NoteImportPage() {
   const settings = answers.data;
   const saved = useResource<SavedSources>("/note-import/sources");
   const run = useRun(saved);
+  const router = useRouter();
   // The address says what is open, so Back and a reload lead to the same place.
   const search = usePageSearch().toString();
   /** Where this page is going. The router says so a moment later, and what is on the page must fit until then. */
@@ -228,7 +233,7 @@ export function NoteImportPage() {
         back="/notes"
         headingRef={heading}
       />
-      <div className="stack-tight">
+      <div className="stack-tight import-news">
         {stage !== "done" && <AddedNotes added={added} focus={() => heading.current} />}
         {/* A run goes on during a review, so its news shows in both places. */}
         {runProblem && <Message tone="bad">{runProblem}</Message>}
@@ -249,6 +254,7 @@ export function NoteImportPage() {
           onSaved={(proposal) => setReview((now) => (now?.id === opened!.id ? { ...now, proposal } : now))}
           onReopen={() => void open(opened!.id)}
           onLeave={leave}
+          onAsked={() => heading.current?.focus()}
           onText={
             // Text that waits in the box, or Notes that are added already, would be lost or come twice.
             opened!.text && !opened!.added && !text.trim()
@@ -321,6 +327,14 @@ export function NoteImportPage() {
             {() => null}
           </Loaded>
         )
+      ) : stage === "names" && draft.value.asked ? (
+        <SourceQuestions
+          box={draft}
+          asked={draft.value.asked}
+          sources={sources!}
+          onAsked={() => heading.current?.focus()}
+          onLeave={() => void draft.flush().then((isSaved) => isSaved && router.push("/notes"))}
+        />
       ) : stage === "names" ? (
         <div className="stack">
           <SavedState box={draft} isQuiet />
@@ -329,24 +343,28 @@ export function NoteImportPage() {
             problem={namesProblem}
             isEdited={draft.value.isEdited}
             onChange={(change) => draft.set((now) => ({ sources: change(now.sources!), isEdited: true }))}
-            onBack={() => draft.set({ sources: null })}
+            onBack={() => draft.set({ sources: null, asked: null })}
             onOne={() => {
               isOne.current = true;
-              draft.set({ sources: null });
+              draft.set({ sources: null, asked: null });
             }}
             onSave={async (coming) => {
               // A change on its way would bring the box back once it is emptied.
               if (!(await draft.flush())) return;
               const change = api<SavedSources>("POST", "/note-import/sources", {
                 draft: draft.revision(),
-                sources: coming.map(({ text: words, title: name, person, show, medium, kind }) => ({
-                  text: words,
-                  title: name,
-                  person,
-                  show,
-                  medium,
-                  kind,
-                })),
+                sources: coming.map(
+                  ({ text: words, title: name, person, show, medium, kind, url, unmarked }) => ({
+                    text: words,
+                    title: name,
+                    person,
+                    show,
+                    medium,
+                    kind,
+                    url,
+                    unmarked,
+                  }),
+                ),
               });
               saved.set(
                 await change.catch((reason: unknown) => {
@@ -380,7 +398,7 @@ export function NoteImportPage() {
             isOne={isOne}
             onSources={(found, problem) => {
               setNamesProblem(problem);
-              draft.set({ sources: found, isEdited: false });
+              draft.set({ sources: found, isEdited: false, asked: questionsAbout(found) });
             }}
             onFailed={async () => {
               await draft.readAgain();
@@ -416,6 +434,54 @@ export function NoteImportPage() {
         </div>
       )}
     </>
+  );
+}
+
+interface SourceQuestionsProps {
+  box: PasteBox;
+  asked: Asked;
+  sources: PastedSource[];
+  /** The slides are over, and the button that ended them is gone. */
+  onAsked: () => void;
+  onLeave: () => void;
+}
+/** What the app wants to know about the sources before the reader checks them. */
+function SourceQuestions({ box, asked, sources, onAsked, onLeave }: SourceQuestionsProps) {
+  const items = useMemo(
+    () =>
+      new Map(
+        sources.map((source) => [
+          source.id,
+          {
+            text: [nameOf(source), about(source)].filter(Boolean).join(" · "),
+            sample: unmarkedIn(source.text),
+          },
+        ]),
+      ),
+    [sources],
+  );
+  return (
+    <Questions
+      asked={asked}
+      items={items}
+      done="Check your sources"
+      state={<SavedState box={box} />}
+      onChange={(change) => box.set((now) => (now.asked ? { asked: change(now.asked) } : {}))}
+      onLeave={onLeave}
+      onDone={() => {
+        box.set((now) =>
+          now.asked
+            ? {
+                sources: settleSources(now.sources!, now.asked),
+                asked: null,
+                // Going back loses the answers, but not a guess that nobody looked at.
+                isEdited: now.asked.questions.some(({ isAnswered }) => isAnswered),
+              }
+            : {},
+        );
+        onAsked();
+      }}
+    />
   );
 }
 
@@ -576,13 +642,19 @@ function Paste({
     setError(null);
     const isSaved = await box.flush();
     const base = box.revision();
-    let names = parts.map(nameFrom);
+    /** What the first lines say by themselves. */
+    const first = withShows(
+      parts.map((words) => ({ ...nameFrom(words), id: crypto.randomUUID(), text: words, isOut: false })),
+    );
+    let names: SourceName[] = first;
+    // The app knows numbered thoughts by itself.
+    const open = parts.flatMap((words, index) => (isDated(words) ? [] : [index]));
     let problem: string | null = null;
     const missed = new Set<number>();
-    if (hasModel) {
+    if (hasModel && open.length) {
       setIsAsking("names");
       try {
-        const heads = parts.map(headOf);
+        const heads = open.map((index) => headOf(parts[index]!));
         const read = await api<{ sources: (SourceName | null)[] }>(
           "POST",
           "/note-import/sources/names",
@@ -590,14 +662,14 @@ function Paste({
           control.signal,
         );
         // Where the model found no name, the first line is still a better start than nothing.
-        names = read.sources.map((one, index) => {
-          const guess = names[index]!;
+        names = first.map((guess, index) => {
+          const one = read.sources[open.indexOf(index)];
           if (!one) return guess;
           return one.title || one.show
             ? { ...one, url: one.medium === "article" ? guess.url : null }
             : { ...one, title: guess.title, person: one.person || guess.person };
         });
-        read.sources.forEach((one, index) => one ?? missed.add(index));
+        read.sources.forEach((one, at) => one ?? missed.add(open[at]!));
         if (missed.size) problem = "AI could only name some of these sources. Fill in the rest.";
       } catch (reason) {
         problem = messageOf(reason);
@@ -606,18 +678,18 @@ function Paste({
     setRunning(null);
     setIsAsking(null);
     if (control.signal.aborted) return;
-    const found = withShows(
-      parts.map((words, index) => ({
-        ...names[index]!,
-        id: crypto.randomUUID(),
-        text: words,
-        isOut: false,
-        isGuess: missed.has(index),
-      })),
-    );
+    const found = first.map((one, index) => ({
+      ...one,
+      ...names[index]!,
+      isGuess: missed.has(index),
+      isShowGuess: names[index] === one ? one.isShowGuess : undefined,
+    }));
     if (isHere.current) onSources(found, problem);
     // The reader finds them on return.
-    else if (isSaved) await saveLater(base, { text, book, sources: found, isEdited: false }).catch(() => {});
+    else if (isSaved)
+      await saveLater(base, {
+        ...{ text, book, sources: found, isEdited: false, asked: questionsAbout(found) },
+      }).catch(() => {});
   };
   const submit = () => form.current?.querySelector<HTMLElement>("[type=submit]");
   const sort = async (isPlain: boolean) => {
@@ -876,7 +948,7 @@ function Source({
   const [open, setOpen] = useState<"pick" | "add" | null>(null);
   const group = useRef<HTMLDivElement>(null);
   return (
-    <div ref={group} role="group" aria-labelledby="import-source" className="stack-tight">
+    <div ref={group} role="group" aria-labelledby="import-source" className="import-book">
       <strong id="import-source">Book (optional)</strong>
       <p role="status" className={book ? undefined : "small quiet"}>
         {book ? (
@@ -888,27 +960,27 @@ function Source({
             </span>
           </>
         ) : (
-          "Choose a book if all your notes are from it."
+          "Choose one if all your notes are from it."
         )}
       </p>
       <div className="row">
-        <Button busy={busy} onClick={() => setOpen("pick")}>
-          {book ? "Choose another" : "Choose from your library"}
-        </Button>
-        <Button icon="plus" busy={busy} onClick={() => setOpen("add")}>
-          Add a new book
-        </Button>
+        <Button
+          icon="library"
+          iconOnly={book ? "Choose another" : "Choose from your library"}
+          busy={busy}
+          onClick={() => setOpen("pick")}
+        />
+        <Button icon="plus" iconOnly="Add a new book" busy={busy} onClick={() => setOpen("add")} />
         {book && (
           <Button
-            kind="quiet"
+            icon="close"
+            iconOnly="Remove"
             busy={busy}
             onClick={() => {
               onChange(null);
               rescueFocus(() => group.current?.querySelector<HTMLElement>("button"));
             }}
-          >
-            Remove
-          </Button>
+          />
         )}
       </div>
       <BookPicker

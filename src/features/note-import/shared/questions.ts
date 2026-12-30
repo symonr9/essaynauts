@@ -35,9 +35,23 @@ export const ANSWERS = {
 } as const;
 export type QuestionType = keyof typeof ANSWERS;
 /** Answers about how the reader writes. They hold for the other sources of a long import as well. */
-export const HABITS = ["kind", "bullets", "words", "copied"] as const satisfies QuestionType[];
-export type Habits = Partial<Record<(typeof HABITS)[number], string>>;
-export const habits = z.partialRecord(z.enum(HABITS), z.string().max(20)) satisfies z.ZodType<Habits>;
+/** "quote" and "thought" are for what the app took for one of these. */
+export const HABITS = ["quote", "thought", "words", "copied", "bullets"] as const;
+type Habit = (typeof HABITS)[number];
+export type Habits = Partial<Record<Habit, string>>;
+export const habits = z
+  .strictObject({
+    quote: z.enum(ANSWERS.kind),
+    thought: z.enum(ANSWERS.kind),
+    bullets: z.enum(ANSWERS.bullets),
+    words: z.enum(ANSWERS.words),
+    copied: z.enum(ANSWERS.copied),
+  })
+  .partial() satisfies z.ZodType<Habits>;
+const typeOf = (habit: Habit): QuestionType => (habit === "quote" || habit === "thought" ? "kind" : habit);
+/** Which habit a question is about. */
+const habitOf = ({ type, name }: Pick<Question, "type" | "name">): Habit | undefined =>
+  HABITS.find((one) => one === (type === "kind" ? name : type));
 
 const id = z.string().min(1).max(64);
 export const question = z
@@ -116,18 +130,17 @@ export function questionsFor({ notes, works }: Proposal, known: Habits = {}): Qu
   };
   for (const [work, about] of Map.groupBy(has("check_work"), (note) => note.work))
     if (work !== null && works[work]) ask("work", about, "yes", { work });
-  for (const [kind, about] of Map.groupBy(has("check_kind"), (note) => note.kind)) ask("kind", about, kind);
+  for (const [kind, about] of Map.groupBy(has("check_kind"), (note) => note.kind))
+    ask("kind", about, kind, { name: kind });
   for (const [name, about] of Map.groupBy(has("check_speaker"), (note) => note.speaker))
     if (name) ask("speaker", about, "yes", { name });
-  for (const [name, about] of Map.groupBy(coming, (note) => note.chapter))
+  for (const [name, about] of Map.groupBy(has("heading"), (note) => note.chapter))
     if (name && namedIn(name)) ask("heading", about, "chapter", { name });
   ask("bullets", has("check_parts"), "apart");
   ask("words", has("parted"), "yes");
   ask("copied", has("copied"), "out");
-  const isHabit = (type: QuestionType): type is (typeof HABITS)[number] =>
-    (HABITS as readonly string[]).includes(type);
   return all
-    .filter(({ type }) => !(isHabit(type) && known[type] !== undefined))
+    .filter((one) => known[habitOf(one)!] === undefined)
     .sort(
       (one, other) =>
         Number(other.type === "work") - Number(one.type === "work") || other.notes.length - one.notes.length,
@@ -144,34 +157,55 @@ const withoutContext = (comment: string, text: string) =>
     .filter((line) => line !== contextOf(text))
     .join("\n");
 
-/** Put smaller bullets back below the line above them. When that line is no Note, it begins one. */
+/** Put smaller bullets back below the line above them. When that line is no Note that comes in, it begins one. */
 function together(notes: ImportNote[], targets: ReadonlySet<string>): ImportNote[] {
   const left = [...notes];
+  const isIn = (note: ImportNote) => note.under && targets.has(note.id) && !note.out;
   // The deepest ones first, so that a bullet takes its own along.
-  const lines = [
-    ...new Set(notes.flatMap(({ id, under }) => (under && targets.has(id) ? [under.line] : []))),
-  ].sort((a, b) => b - a);
+  const lines = [...new Set(notes.flatMap((note) => (isIn(note) ? [note.under!.line] : [])))].sort(
+    (a, b) => b - a,
+  );
   for (const line of lines) {
-    const below = left.filter((note) => note.under?.line === line && targets.has(note.id));
-    const text = below.map((note) => `- ${note.text.replaceAll("\n", "\n  ")}`).join("\n");
-    const parent = left.findIndex((note) => note.line === line);
-    const first = left.indexOf(below[0]!);
-    const flags = below[0]!.flags?.filter((flag) => flag !== "check_parts") ?? [];
+    const below = left.filter((note) => isIn(note) && note.under!.line === line);
+    /** What was said about it, and who said it, comes along. */
+    const listed = (words: (note: ImportNote) => string) =>
+      below
+        .map((note) => {
+          const { speaker, comment, under } = note;
+          const said = speaker ? `${words(note)} - ${speaker}` : words(note);
+          return `- ${[said, withoutContext(comment, under!.text)].filter(Boolean).join("\n").replaceAll("\n", "\n  ")}`;
+        })
+        .join("\n");
+    /** As the reader wants it by now, and with every fix that is still only suggested. */
+    const current = ({ text, repaired, isRepaired }: ImportNote) => (isRepaired && repaired) || text;
+    const mended = ({ text, repaired }: ImportNote) => repaired ?? text;
+    const joined = (above: [now: string, mended: string]) => {
+      const [text, repaired] = [`${above[0]}\n${listed(current)}`, `${above[1]}\n${listed(mended)}`];
+      return { text, repaired: repaired === text ? null : repaired, isRepaired: false };
+    };
+    const parent = left.findIndex((note) => note.line === line && !note.out);
+    const all = parent >= 0 ? [left[parent]!, ...below] : below;
+    const shared = {
+      checks: [...new Set(all.flatMap(({ checks }) => checks))],
+      tags: [...new Set(all.flatMap(({ tags }) => tags))],
+      suggested: [...new Set(all.flatMap(({ suggested }) => suggested))],
+    };
     if (parent >= 0) {
       const one = left[parent]!;
       left[parent] =
         one.kind === "quote"
-          ? { ...one, comment: [one.comment, text].filter(Boolean).join("\n") }
-          : { ...one, text: `${one.text}\n${text}`, repaired: null, isRepaired: false };
+          ? { ...one, ...shared, comment: [one.comment, listed(current)].filter(Boolean).join("\n") }
+          : { ...one, ...shared, ...joined([current(one), mended(one)]) };
     } else {
-      const { under, comment, ...rest } = below[0]!;
-      left[first] = {
+      const { under, ...rest } = below[0]!;
+      left[left.indexOf(below[0]!)] = {
         ...rest,
-        text: `${under!.text}\n${text}`,
-        comment: withoutContext(comment, under!.text),
-        repaired: null,
-        isRepaired: false,
-        flags,
+        ...shared,
+        ...joined([under!.text, under!.text]),
+        kind: "thought",
+        speaker: "",
+        comment: "",
+        flags: rest.flags?.filter((flag) => flag !== "check_parts") ?? [],
         line,
       };
     }
@@ -221,7 +255,13 @@ function settle(
     case "kind":
       return { works, notes: change((_, own) => ({ kind: own as ImportNote["kind"] })) };
     case "speaker":
-      return { works, notes: change((_, own) => (own === "yes" ? {} : { speaker: "" })) };
+      return {
+        works,
+        notes: change(({ speaker, comment }, own) =>
+          // What was taken for a name is still a part of what was pasted.
+          own === "yes" ? {} : { speaker: "", comment: [comment, speaker].filter(Boolean).join("\n") },
+        ),
+      };
     case "heading": {
       if (answer === "chapter") return { works, notes };
       if (answer === "tag") {
@@ -255,37 +295,56 @@ function settle(
 export function applyAnswers(proposal: Proposal): Proposal {
   const { asked: now, ...rest } = proposal;
   if (!now) return proposal;
-  return now.questions.reduce<Proposal>((made, one) => ({ ...made, ...settle(made, one) }), rest);
+  // Bullets come last, because the other answers are about each of them.
+  const last = ({ type }: Question) => Number(type === "bullets");
+  return now.questions
+    .toSorted((one, other) => last(one) - last(other))
+    .reduce<Proposal>((made, one) => ({ ...made, ...settle(made, one) }), rest);
 }
 
 /** The answers about how the reader writes, for the sources that come after. */
 export const habitsOf = ({ questions }: Asked): Habits =>
   Object.fromEntries(
-    questions.flatMap(({ type, answer, isAnswered }) =>
-      isAnswered && (HABITS as readonly string[]).includes(type) ? [[type, answer]] : [],
-    ),
+    questions.flatMap((one) => {
+      const habit = one.isAnswered && habitOf(one);
+      return habit ? [[habit, one.answer]] : [];
+    }),
   );
 
 /** Use what the reader answered for an earlier source, without asking again. */
 export function withHabits(proposal: Proposal, known: Habits): Proposal {
-  const about = (flag: Flag) =>
-    proposal.notes.filter(({ out, flags }) => out === "" && flags?.includes(flag)).map(({ id }) => id);
-  return HABITS.reduce<Proposal>((made, type) => {
-    const answer = known[type];
-    const notes = about(FLAG_OF[type]!);
+  return HABITS.reduce<Proposal>((made, habit) => {
+    const answer = known[habit];
+    const type = typeOf(habit);
+    // What the app took each for, before any answer changed it.
+    const notes = proposal.notes.filter(
+      ({ out, flags, kind }) =>
+        out === "" && flags?.includes(FLAG_OF[type]!) && (type !== "kind" || kind === habit),
+    );
     if (answer === undefined || !notes.length) return made;
     const one: Question = {
-      ...{ type, notes, except: [], answer, isAnswered: true, work: null, name: "", book: null },
+      ...{ type, notes: notes.map(({ id }) => id), except: [], answer, isAnswered: true },
+      ...{ work: null, name: "", book: null },
     };
     return { ...made, ...settle(made, one) };
   }, proposal);
 }
 
+/** Whether a question still shows what the app guessed. */
+const isUntouched = ({ type, name, answer, except, book, isAnswered }: Question) =>
+  !isAnswered &&
+  !except.length &&
+  !book &&
+  answer ===
+    (type === "kind"
+      ? name
+      : (({ bullets: "apart", copied: "out", heading: "chapter" } as Record<string, string>)[type] ?? "yes"));
+
 /** A saved review whose reader has answered nothing yet, with what they said about another source since. */
 export function withKnown(proposal: Proposal, known: Habits): Proposal {
   const { asked: now, ...rest } = proposal;
-  if (!now || now.at > 0 || now.questions.some(({ isAnswered }) => isAnswered)) return proposal;
-  if (!now.questions.some(({ type }) => type in known)) return proposal;
+  if (!now || now.at > 0 || !now.questions.every(isUntouched)) return proposal;
+  if (!now.questions.some((one) => known[habitOf(one)!] !== undefined)) return proposal;
   const made = withHabits(rest, known);
   const questions = questionsFor(made, known);
   return questions.length ? { ...made, asked: { questions, at: 0 } } : made;

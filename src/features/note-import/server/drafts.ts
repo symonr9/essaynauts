@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/library";
 import { book as bookTable, importDraft } from "@/server/db/schema";
@@ -19,9 +19,22 @@ export function readDraft(app: App): SavedDraft {
     text: row.text,
     book: row.book === null ? null : (JSON.parse(row.book) as SavedDraft["book"]),
     ...(row.sources === null
-      ? { sources: null, isEdited: false }
+      ? { sources: null, isEdited: false, asked: null }
       : (JSON.parse(row.sources) as Pick<SavedDraft, "sources" | "isEdited" | "asked">)),
   };
+}
+
+/** Whether something waits in the box. The words themselves stay where they are. */
+export function draftState(app: App): "text" | "sources" | null {
+  const row = app.db
+    .select({
+      hasText: sql<number>`trim(${importDraft.text}, char(32, 9, 10, 13)) <> ''`,
+      hasSources: sql<number>`${importDraft.sources} is not null`,
+    })
+    .from(importDraft)
+    .where(own(app))
+    .get();
+  return row?.hasSources ? "sources" : row?.hasText ? "text" : null;
 }
 
 export async function saveDraft(

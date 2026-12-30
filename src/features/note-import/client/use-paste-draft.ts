@@ -23,13 +23,14 @@ export function holdDraft<T>(work: Promise<T>): Promise<T> {
 /** The revision that this tab has seen last. Unsaved changes began from it, also when their page was left since. */
 let seen: number | null = null;
 
-const put = (base: number, { text, book, sources, isEdited }: PasteDraft) =>
+const put = (base: number, { text, book, sources, isEdited, asked }: PasteDraft) =>
   api<{ revision: number }>("PUT", PATH, {
     base,
     text,
     book: book && { id: book.id, title: book.title, author: book.author, medium: book.medium },
     sources,
     isEdited,
+    asked: sources && asked,
   });
 
 /** Save something after its page is gone. When the box was changed since, that stays. */

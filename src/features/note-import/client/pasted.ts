@@ -34,9 +34,10 @@ const ANY_SLANT = new RegExp(`[${OPEN}${CLOSE}]`, "g");
 function starred(line: string): string {
   // One passage often comes in several pieces.
   const joined = line
-    .replace(new RegExp(`${CLOSE}(\\s*)${OPEN}`, "g"), "$1")
-    .replace(new RegExp(`${OPEN}(\\s*)`, "g"), `$1${OPEN}`)
-    .replace(new RegExp(`(\\s*)${CLOSE}`, "g"), `${CLOSE}$1`);
+    .replace(/\s+/g, " ")
+    .replace(new RegExp(`${CLOSE}( ?)${OPEN}`, "g"), "$1")
+    .replace(new RegExp(`${OPEN}( ?)`, "g"), `$1${OPEN}`)
+    .replace(new RegExp(`( ?)${CLOSE}`, "g"), `${CLOSE}$1`);
   const bare = joined.replace(ANY_SLANT, "").replace(/\s+/g, " ").trim();
   if (bare.includes("*") || joined.split(OPEN).length !== 2) return bare;
   const marked = joined.replace(ANY_SLANT, "*").replace(/\s+/g, " ").trim();

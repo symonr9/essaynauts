@@ -12,7 +12,13 @@ import {
 } from "@/features/note-import/shared/marks";
 import { sortPlainly } from "@/features/note-import/shared/plain";
 import { faultsOf, makeNotes, sortRules } from "@/features/note-import/shared/sorting";
-import { divide, isFromMany, nameFrom, type PastedSource } from "@/features/note-import/shared/sources";
+import {
+  divide,
+  isDated,
+  isFromMany,
+  nameFrom,
+  type PastedSource,
+} from "@/features/note-import/shared/sources";
 import { questionsAbout, settleSources, withShows } from "@/features/note-import/shared/source-questions";
 
 const RULES = { lowerHeading: "context" as const, bullets: "each" as const, nested: 3, nestedWords: 60 };
@@ -331,7 +337,9 @@ describe("NF-20 finding sources", () => {
     ];
     const asked = questionsAbout(all)!;
     expect(asked.questions).toMatchObject([{ type: "part", notes: ["a", "b"], name: "Evening Talks" }]);
-    expect(settleSources(all, asked).map(({ title }) => title)).toEqual(["On patience", "On salt"]);
+    expect(settleSources(all, asked).map(({ title }) => title)).toEqual([
+      ...["Evening Talks", "On patience", "On salt"],
+    ]);
     const one = { ...asked, questions: [{ ...asked.questions[0]!, answer: "one" }] };
     expect(settleSources(all, one)).toMatchObject([
       { title: "Evening Talks", text: "# Evening Talks\n## On patience\nWait.\n\n## On salt\nKeep." },
@@ -348,5 +356,187 @@ describe("NF-20 finding sources", () => {
     const quotes = { ...asked, questions: [{ ...asked.questions[0]!, answer: "quote" }] };
     expect(settleSources(all, quotes).map(({ unmarked }) => unmarked)).toEqual(["quote", undefined]);
     expect(sorted(line, { unmarked: "quote" }).notes).toMatchObject([{ kind: "quote" }]);
+  });
+});
+
+describe("NF-24 no word is lost or changed on the way", () => {
+  /** Every line that says something is in a Note, a heading, a work or what was left out. */
+  const missing = (lines: string[], reply: ReturnType<typeof sortPlainly>) => {
+    const held = new Set<number>();
+    const span = ({ start, end }: { start: number; end: number }) => {
+      for (let line = start; line <= end; line++) held.add(line);
+    };
+    for (const note of reply.notes) {
+      span(note);
+      for (const line of [...note.comment, note.speaker?.line, note.under]) if (line) held.add(line);
+    }
+    reply.leftOut.forEach(span);
+    for (const { line } of reply.headings) held.add(line);
+    for (const { title, author } of reply.works) held.add(title.line).add(author?.line ?? title.line);
+    return lines.filter((line, index) => line.trim() && !held.has(index + 1));
+  };
+
+  it("keeps a topic that stands above another topic", () => {
+    const lines = ["- Endings", "  - Slow", ...["One", "Two", "Six", "Ten"].map((n) => `    - ${long(n)}`)];
+    expect(missing(lines, sortPlainly(lines, { rules: RULES }))).toEqual([]);
+  });
+
+  it("holds every line of lists in lists of any shape", () => {
+    let seed = 7;
+    const next = (most: number) => (seed = (seed * 48271) % 2147483647) % most;
+    const WORDS = [
+      ...["Endings", "*Salt keeps.*", "Mara waits for it.", "*Lamps burn.* - Ada Lane"],
+      ...["Bo Moor: *Oil runs out.*", "Harbor Life: *a store of salt*", "*What a f***", long("It")],
+    ];
+    const wordsIn = (text: string) => new Set(text.match(/[\p{L}\p{N}]+/gu));
+    for (let round = 0; round < 300; round++) {
+      let depth = 0;
+      const lines = Array.from({ length: 3 + next(9) }, () => {
+        depth = Math.min(depth + 1, next(4));
+        return `${"  ".repeat(depth)}- ${WORDS[next(WORDS.length)]}`;
+      });
+      expect({ lines, missing: missing(lines, sortPlainly(lines, { rules: RULES })) }).toEqual({
+        lines,
+        missing: [],
+      });
+      const { notes, reply } = sorted(lines.join("\n"));
+      const kept = notes.flatMap(({ text, comment, speaker, under }) => [
+        text,
+        comment,
+        speaker,
+        under?.text,
+      ]);
+      const other = [...reply.headings.map(({ line }) => line), ...reply.leftOut.map(({ start }) => start)];
+      const all = wordsIn([...kept, ...other.map((line) => lines[line - 1])].join("\n"));
+      expect({ lines, lost: [...wordsIn(lines.join("\n"))].filter((word) => !all.has(word)) }).toEqual({
+        lines,
+        lost: [],
+      });
+    }
+  });
+
+  it.each([
+    ["2**10 = 1024 and 2**11 = 2048", "2**10 = 1024 and 2**11 = 2048"],
+    ["f**k this and s**t", "f**k this and s**t"],
+    ["**Salt** keeps **what it touches**.", "Salt keeps what it touches."],
+    ["**Salt keeps", "Salt keeps"],
+    ["What the f***", "What the f***"],
+    ["What the f**", "What the f**"],
+    ["*Salt keeps***", "Salt keeps"],
+    ["- Salt keeps**", "- Salt keeps"],
+  ])("reads the bold marks of %j", (line, text) => expect(withoutMarks(line)).toBe(text));
+
+  it("keeps the link of a title that got no notes", () => {
+    const lines = ["Salt roads", "https://a.example/x", "", "Harbors", "https://b.example/y", "", "My note."];
+    expect(missing(lines, sortPlainly(lines, { rules: RULES }))).toEqual([]);
+  });
+
+  it("keeps the brackets of an address", () => {
+    expect(linkIn("https://a.example/Salt_(chemistry)")).toBe("https://a.example/Salt_(chemistry)");
+    expect(linkIn("(see https://a.example/x)")).toBe("https://a.example/x");
+  });
+});
+
+describe("NF-17 whose words they are", () => {
+  it.each([
+    ["Ada Lane: *Salt keeps.*\nBo Moor: *Lamps burn.*"],
+    ["*Salt keeps.* - Ada Lane\n*Lamps burn.* - Bo Moor"],
+  ])("makes the words of two people two Quotes: %j", (text) =>
+    expect(sorted(text).notes.map(({ speaker, comment }) => [speaker, comment])).toEqual([
+      ["Ada Lane", ""],
+      ["Bo Moor", ""],
+    ]),
+  );
+  it("keeps a passage of several lines with one name whole", () => {
+    expect(sorted("*Salt keeps,*\n*lamps burn.* - Ada Lane").notes).toMatchObject([{ speaker: "Ada Lane" }]);
+    expect(sorted("Ada Lane: *Salt keeps,*\n*lamps burn.*").notes).toMatchObject([{ speaker: "Ada Lane" }]);
+  });
+  it("makes a smaller bullet with another name a Quote of its own", () => {
+    expect(
+      sorted("- *Salt keeps.* - Ada Lane\n  - *Lamps burn.* - Bo Moor").notes.map(({ speaker }) => speaker),
+    ).toEqual(["Ada Lane", "Bo Moor"]);
+  });
+  it("does not take a label or the next bullet for a name", () => {
+    expect(sorted("Definition: *a store of salt*").notes[0]!.speaker).toBe("");
+    const { notes } = sorted("*The salt keeps the lamp.*\n- Main Idea\n- Courage");
+    expect(notes[0]!.speaker).toBe("");
+  });
+  it("says when a name was only guessed", () => {
+    expect(sorted("Harbor Life: *a store of salt*").notes[0]!.flags).toContain("check_speaker");
+  });
+});
+
+describe("NF-19 days and numbers", () => {
+  const days = (text: string) => datedIn(text.split("\n"), "2026-01-01").map(({ day }) => day);
+  it("reads the days of a file in one order", () => {
+    expect(days("Thought 1\n13.04.2023\na\nThought 2\n04.05.2023\nb")).toEqual(["2023-04-13", "2023-05-04"]);
+    expect(days("Thought 1\n4/13/2023\na\nThought 2\n4/5/2023\nb")).toEqual(["2023-04-13", "2023-04-05"]);
+  });
+  it("stays one source, so that each is known by the others", () => {
+    const parts = divide(
+      "Thought 1\n13/4/2023\na\n\nThought 2\n5/6/2023\nb\n\n# Later\n\nThought 3\nprivate words\n\n# Last\nThought 4\n4/5/2023\nd",
+    );
+    const [thoughts, ...rest] = [parts.find(isDated)!, ...parts.filter((part) => !isDated(part))];
+    expect(rest.join("\n")).not.toMatch(/private|Thought/);
+    expect(days(thoughts)).toEqual(["2023-04-13", "2023-06-05", null, "2023-05-04"]);
+  });
+  it("knows one without a day by another with the same word", () => {
+    expect(days("Thought 1\na\n\nThought 2\n4/13/2023\nb\n\nNote 1\nc")).toEqual([null, "2023-04-13"]);
+  });
+  it("leaves numbered notes without a day to the book they are about", () => {
+    expect(days("Note 1\n“A line.”\nNote 2\n“A line.”\nNote 3\n“A line.”")).toEqual([]);
+  });
+  it("reads a line of many spaces in a moment", () => {
+    const began = performance.now();
+    datedIn([`Note 1${" ".repeat(50_000)}x`, `Note 1 ${" ".repeat(250)}x`], "2026-01-01");
+    expect(performance.now() - began).toBeLessThan(200);
+  });
+});
+
+describe("NF-20 an author is no show", () => {
+  const source = (title: string, person: string): PastedSource => ({
+    ...{ id: title, title, person, show: "", medium: "book", kind: null, text: title, isOut: false },
+  });
+  it.each(["Plato", "bell hooks", "Ada Example"])("keeps two books by %s books", (person) => {
+    const found = withShows([source("Republic", person), source("Symposium", person)]);
+    expect(found.map(({ medium, show }) => [medium, show])).toEqual([
+      ["book", ""],
+      ["book", ""],
+    ]);
+    const read = withShows(
+      [`Republic - ${person}`, `Symposium - ${person}`].map((text, index) => ({
+        ...{ ...nameFrom(text), id: String(index), text, isOut: false },
+      })),
+    );
+    expect(read.map(({ show }) => show)).toEqual(["", ""]);
+  });
+  it("asks when a name could be a show or an author, and goes back on No", () => {
+    const found = withShows([source("Joy", "The Good Doctor"), source("Sorrow", "The Good Doctor")]);
+    const asked = questionsAbout(found)!;
+    expect(asked.questions).toMatchObject([{ type: "show", name: "The Good Doctor" }]);
+    const no = { ...asked, questions: [{ ...asked.questions[0]!, answer: "no" }] };
+    expect(settleSources(found, no)).toMatchObject([
+      { person: "The Good Doctor", show: "", medium: "book" },
+      { person: "The Good Doctor", show: "", medium: "book" },
+    ]);
+    expect(settleSources(found, asked)[0]).toMatchObject({ show: "The Good Doctor", medium: "talk" });
+  });
+  it("keeps the heading above a group, and what was said about its text", () => {
+    const text = `# Evening Talks\n## Salt\n${long("It")}\n${long("We")}`;
+    const group = [
+      { ...source("Evening Talks", ""), text },
+      { ...source("Oil", ""), text: `## Oil\n${long("It")}\n${long("We")}`, unmarked: "quote" as const },
+    ];
+    const asked = questionsAbout(group)!;
+    const part = asked.questions.filter(({ type }) => type === "part");
+    const each = settleSources(group, { at: 0, questions: part });
+    expect(each.map(({ title, isOut }) => [title, isOut])).toEqual([
+      ["Evening Talks", true],
+      ["Salt", false],
+      ["Oil", false],
+    ]);
+    expect(each[0]!.text).toBe("# Evening Talks");
+    const one = settleSources(group, { at: 0, questions: [{ ...part[0]!, answer: "one" }] });
+    expect(one).toMatchObject([{ title: "Evening Talks", unmarked: "quote" }]);
   });
 });

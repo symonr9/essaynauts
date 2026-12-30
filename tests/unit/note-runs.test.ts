@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { NO_DRAFT } from "@/features/note-import/shared/draft";
-import type { SavedSources } from "@/features/note-import/shared/sources";
+import { divide, nameFrom, type SavedSources } from "@/features/note-import/shared/sources";
 import { startReview } from "@/features/note-import/server/reviews";
 import { importDraft, importSource, owner } from "@/server/db/schema";
 import type { App, Startup } from "@/server/platform/app";
@@ -481,4 +481,27 @@ describe("NF-16 the box is saved", () => {
       if (file.isFile())
         expect(fs.readFileSync(path.join(file.parentPath, file.name)).includes(cleared)).toBe(false);
   });
+});
+
+it("NF-19 sends no numbered thought to a model, wherever it stands in a long paste", async () => {
+  await withModel();
+  const paste = [
+    ...[
+      "Thought 1",
+      "4/5/2023",
+      "First private.",
+      "",
+      "# Tide - Ada Example",
+      "The sea keeps its hours.",
+      "",
+    ],
+    ...["# Later", "", "Thought 2", "Second private.", "", "# Salt - Bo Sample", "It keeps what it touches."],
+  ].join("\n");
+  const sources = divide(paste).map((text) => ({ ...nameFrom(text), text }));
+  await ok("POST", "/note-import/sources", { sources });
+  await ok("POST", "/note-import/run", { isPlain: false });
+  const now = await until(({ run }) => !run.isRunning);
+  expect(now.sources.every(({ state }) => state === "sorted")).toBe(true);
+  expect(JSON.stringify(asked)).toContain("The sea keeps its hours.");
+  expect(JSON.stringify(asked)).not.toMatch(/private|Thought \d/);
 });

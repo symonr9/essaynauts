@@ -116,7 +116,14 @@ export function sortPlainly(
 
   let chapters: { line: number; level: number }[] = [];
   let tag: number | null = null;
-  let open: { note: SortedNote; by: "mark" | "label" | null } | null = null;
+  let open: {
+    note: SortedNote;
+    by: "mark" | "label" | null;
+    /** A line in it says whose words they are. */
+    hasName: boolean;
+    /** Its last line ended in a name. */
+    isSaid: boolean;
+  } | null = null;
   const used = new Set<number>();
   /** Whether the bullets here are Notes of their own. */
   let isEach = false;
@@ -307,8 +314,13 @@ export function sortPlainly(
       return;
     }
     // A name or a place in the Bible right below a Quote says who or what that is.
+    const isListed = bullet !== null && bulletOf(lines[index + 1] ?? "") !== null;
     const credit =
-      beside?.kind === "quote" && beside.end === line - 1 && !isMark(index) && (!isEach || started === null)
+      beside?.kind === "quote" &&
+      !isListed &&
+      beside.end === line - 1 &&
+      !isMark(index) &&
+      (!isEach || started === null)
         ? creditOf(text)
         : null;
     if (credit && (credit.verse || !beside!.speaker)) {
@@ -325,7 +337,11 @@ export function sortPlainly(
     }
     if (context && !isMark(index) && !(isEach && isOver)) return context(line);
     context = null;
-    const isSame = open?.by === by || (open?.by === "label" && (by === null || isBare()));
+    const said = passageOf(text);
+    const isFrom = said !== null && (isPerson(said.before) || Boolean(said.credit?.person));
+    // Each person's words are a Quote of their own. A name at the end can still be for the lines before it.
+    const isNew = open !== null && (open.isSaid || (isFrom && (open.hasName || isPerson(said.before))));
+    const isSame = !isNew && (open?.by === by || (open?.by === "label" && (by === null || isBare())));
     if (isEach && open && bullet && started !== null && bullet.indent > started) {
       open.note.end = line;
       beside = open.note;
@@ -333,6 +349,8 @@ export function sortPlainly(
     }
     if (open && isSame && label !== "quote") {
       open.note.end = line;
+      open.hasName ||= isFrom;
+      open.isSaid = Boolean(said?.credit?.person);
       beside = open.note;
       // The marks go on from here.
       if (by === "mark") open.by = by;
@@ -342,7 +360,7 @@ export function sortPlainly(
       }
       return;
     }
-    const kind = by || isQuoted(bullet?.words ?? text) || passageOf(text) ? "quote" : "thought";
+    const kind = by || isQuoted(bullet?.words ?? text) || said ? "quote" : "thought";
     // A Thought holds its context in its text, in the order of the lines.
     const isWhole = kind === "thought" && waiting.length > 0 && isNext(waiting[0]!, line, waiting);
     const note: SortedNote = {
@@ -362,7 +380,12 @@ export function sortPlainly(
     reply.notes.push(note);
     waiting = [];
     unnamed = null;
-    open = { note, by: by === "label" && MARKED.test(text) ? "mark" : by };
+    open = {
+      note,
+      by: by === "label" && MARKED.test(text) ? "mark" : by,
+      hasName: isFrom,
+      isSaid: Boolean(said?.credit?.person),
+    };
     last = beside = note;
     started = bullet?.indent ?? null;
   });
@@ -414,6 +437,7 @@ export function sortPlainly(
     ...[...unused].map((line) => ({ line, role: "ignored" as const })),
   ];
   reply.works = reply.works.filter(({ title }) => named.has(title.line));
+  for (const index of links) reply.headings.push({ line: index + 1, role: "ignored" });
   return reply;
 }
 
@@ -444,7 +468,12 @@ function partBullets(lines: string[], note: SortedNote, most: number, mostWords:
         { ...head, comment: [...note.comment, ...Array.from({ length: count }, (_, at) => starts[0]! + at)] },
       ];
   }
-  const firstQuote = parts.findIndex((part) => note.kind === "thought" && isQuote(part));
+  // Another person's words are never a part of this Quote.
+  const isSaid = ({ start }: { start: number }) => {
+    const passage = passageOf(lines[start - 1]!);
+    return Boolean(passage?.credit?.person) || (passage !== null && isPerson(passage.before));
+  };
+  const firstQuote = parts.findIndex((part) => isQuote(part) && (note.kind === "thought" || isSaid(part)));
   if (isSmall && firstQuote < 0) return [note];
   // The small ones before the first Quote can stay where they are.
   const kept = isSmall && firstQuote > 0 ? firstQuote : 0;
@@ -472,5 +501,6 @@ function partBullets(lines: string[], note: SortedNote, most: number, mostWords:
   // A few words such as "Endings" say what the others are about and are no Note themselves.
   const isOnlyTopic =
     note.kind === "thought" && isTopic(own.words) && head.start === head.end && words.length <= 200;
-  return isOnlyTopic ? below : [head, ...below];
+  // It stays when a smaller one that only names others stands between them.
+  return isOnlyTopic && below.some(({ under }) => under === note.start) ? below : [head, ...below];
 }

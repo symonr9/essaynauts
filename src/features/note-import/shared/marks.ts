@@ -4,7 +4,7 @@
 const INSIDE = new Set("von van der den de del della di da la le al el bin ibn of the st".split(" "));
 /** A title often begins with one of these, and a name never does. */
 const NO_NAME = new Set(
-  "a an and are as at book chapter christ consolation context context day days do does episode every example ex faith for from god he her his how i idea in into is it journal lesson letters my no not note notes nota on or our part poem prayer proverb psalm ps question quote quotes scripture section she summary that the their these they this thought thoughts to tldr verse we week what when where who why with you your".split(
+  "a an and answer are as at book chapter christ consolation context context day days definition do does episode every example ex faith for from god he her his how i idea in into is it journal key lesson letters main meaning my no not note notes nota on or our part poem prayer proverb psalm ps question quote quotes scripture section she summary that the their these they this thought thoughts to tldr verse we week what when where who why with you your".split(
     " ",
   ),
 );
@@ -17,6 +17,14 @@ const NO_PART = new Set(
 const TITLE =
   /^(?:dr|mr|mrs|ms|prof|professor|pastor|rev|reverend|father|fr|sister|brother|bishop|pope|sir|saint|st)\.?$/i;
 const WORD = /^\p{Lu}[\p{L}\p{M}.'’-]*$/u;
+
+/** Around a word or more. "2**10" and "f**k" hold no bold letters. */
+const BOLD = /(?<![\p{L}\p{N}*])\*\*(?=[^\s*])([^*]*[^\s*]|[^\s*])\*\*(?![\p{L}\p{N}*])/gu;
+/** One half that a copy left at an edge of the line. */
+const HALF =
+  /^(\s*(?:[-*•◦▪●○■‣–]\s+|>\s*|#{1,6}\s*)?)\*\*(?=[^\s*]|\*[^\s*])|(?<=[^\s*\p{L}\p{N}]|\p{L}{4}|(?<![\p{L}\p{N}*])\*[^\s*][^*]*\*)\*\*(?=\s*$)/gu;
+const withoutBold = (line: string) =>
+  line.includes("**") ? line.replace(BOLD, "$1").replace(HALF, "$1") : line;
 
 /** Whether some words could be the name of a person. "Full" asks for two of them. This cannot tell a short title apart. */
 export function isPerson(words: string, isFull = false): boolean {
@@ -42,7 +50,6 @@ const ONLY_VERSE = new RegExp(
   `^\\(?${VERSE}(?:\\s*;\\s*${VERSE})*(?:,?\\s*\\(?[A-Z]{2,5}\\)?)?\\)?\\.?$`,
   "i",
 );
-const FIRST_VERSE = new RegExp(`^\\(?${VERSE}\\)?`, "i");
 /** Whether some words only name a place in the Bible, such as "John 3:16" or "1 Cor. 13:4-7 (NIV)". */
 export const isVerse = (words: string): boolean => words.length <= 120 && ONLY_VERSE.test(words.trim());
 
@@ -88,7 +95,7 @@ const PAIRS: Record<string, string> = { "“": "”", "„": "“", "«": "»", 
  * keeps."”. The stars stand for slanted letters. Null when the reader's own words are around it.
  */
 export function passageOf(line: string): Passage | null {
-  const rest = line.replaceAll("**", "").replace(BULLET, "").trim();
+  const rest = withoutBold(line).replace(BULLET, "").trim();
   const start = rest.search(/[*_“„«"]/);
   if (start < 0 || start > LONGEST_BEFORE + 2) return null;
   const mark = rest[start]!;
@@ -120,7 +127,7 @@ export const isItalic = (line: string): boolean => passageOf(line)?.isItalic ?? 
 
 /** Without the marks of bold letters, and without those around a line that is slanted as a whole. */
 export function withoutMarks(line: string): string {
-  const bare = line.replaceAll("**", "");
+  const bare = withoutBold(line);
   const lead = BULLET.exec(bare)![0];
   const found = /^([^*_]*:\s*)?([*_])(?=\S)([^\n]*\S)\2([^*_]*)$/.exec(bare.slice(lead.length).trimEnd());
   if (!found || found[3]!.includes(found[2]!) || !isItalic(bare)) return bare;
@@ -130,7 +137,7 @@ export function withoutMarks(line: string): string {
 /** The words of a passage without who said it, and with the mark of its bullet. */
 export function onlyWords(line: string): string {
   const passage = passageOf(line);
-  return passage ? BULLET.exec(line.replaceAll("**", ""))![0] + passage.words : withoutMarks(line);
+  return passage ? BULLET.exec(withoutBold(line))![0] + passage.words : withoutMarks(line);
 }
 
 /** Translations of the Bible. Other capital letters after a title can be short for a name. */
@@ -178,14 +185,19 @@ export function namedIn(words: string): Named | null {
 export function isCopied(text: string): boolean {
   const words = text.match(/\S+/g)?.length ?? 0;
   if (words < 25) return false;
-  if (FIRST_VERSE.test(text.trim())) return true;
+  // The place alone on the first line, and then the words.
+  if (isVerse(text.trim().split("\n")[0]!)) return true;
   const numbers = [...text.matchAll(/(?:^|[\s.,;:!?”"’])(\d{1,3})\s?(?=[\p{Lu}“"])/gu)].map(([, number]) =>
     Number(number),
   );
   return numbers.some((number, at) => numbers[at + 1] === number + 1 && numbers[at + 2] === number + 2);
 }
 
-const LINK = /\bhttps?:\/\/[^\s<>"”)\]]+/i;
-export const linkIn = (text: string): string | null => LINK.exec(text)?.[0].replace(/[.,;]$/, "") ?? null;
+const LINK = /\bhttps?:\/\/[^\s<>"”\]]+/i;
+export function linkIn(text: string): string | null {
+  const found = LINK.exec(text)?.[0].replace(/[.,;]$/, "");
+  // A bracket belongs to an address only when it began there.
+  return found === undefined ? null : found.includes("(") ? found : found.split(")")[0]!;
+}
 /** The rest of a word that a line or a scan parted, such as "litera-ture". */
 export const PARTED = /(?<![\p{L}-])(\p{L}{2,})-\s?(\p{Ll}{2,})(?![\p{L}-])/gu;

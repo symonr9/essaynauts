@@ -183,19 +183,19 @@ export function ChangeMenu({
   const text = total ? `Change ${total} selected` : all;
   return (
     <>
-      <span role="status" className="visually-hidden">
+      <span role="status" className="small">
         {total > 0 && `${total} selected`}
       </span>
-      <ActionMenu label={text} text={text} items={items} />
+      <ActionMenu label={text} items={items} />
       {total > 0 && (
         <Button
+          icon="close"
+          iconOnly="Clear selection"
           onClick={() => {
             onClear();
             rescueFocus(() => document.querySelector<HTMLElement>(".import-bar button"));
           }}
-        >
-          Clear selection
-        </Button>
+        />
       )}
     </>
   );

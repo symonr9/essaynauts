@@ -91,7 +91,7 @@ const pause = (time: number, signal: AbortSignal) =>
 
 /** Everything that waits, and whether something works on it. */
 export function listSources(app: App): SavedSources {
-  const { sources, reviews } = listStored(app);
+  const { sources, reviews, draft } = listStored(app);
   const state = stateOf(app);
   const isWanted = sources.some(({ isWanted }) => isWanted);
   const run: ImportRun = {
@@ -121,6 +121,7 @@ export function listSources(app: App): SavedSources {
       error: state.problems.get(review.id) ?? null,
     })),
     run,
+    draft,
   };
 }
 
