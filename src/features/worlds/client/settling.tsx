@@ -8,14 +8,23 @@ import type { Settled } from "../shared/worlds";
 
 let queue: Promise<unknown> = Promise.resolve();
 
+/** The line of designs listens here, so a new planet or plant never waits for a page to ask. */
+let heard: () => void = () => {};
+export const whenForming = (next: () => void): void => void (heard = next);
+
 /** Ask for designs until every discovery has one. Requests from several places wait for each other. */
 export function settleAll(onStep?: (state: Settled) => void): Promise<Settled> {
   const run = async () => {
+    let isForming = false;
     for (let before = Infinity; ;) {
       const state = await api<Settled>("POST", "/worlds/settle");
       onStep?.(state);
+      isForming ||= state.isForming === true;
       // Without progress, another request would change nothing.
-      if (!state.left || state.left >= before) return state;
+      if (!state.left || state.left >= before) {
+        if (isForming) heard();
+        return state;
+      }
       before = state.left;
     }
   };

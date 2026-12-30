@@ -10,7 +10,14 @@ import {
   presetInput,
   redesignInput,
 } from "../shared/worlds";
-import { choosePreset, designLine, makeDesign, retryDesigns } from "./designs";
+import {
+  chooseFloraPreset,
+  choosePreset,
+  chooseWorldPreset,
+  designLine,
+  makeDesign,
+  retryDesigns,
+} from "./designs";
 import { draftPlanet, redesignPlanet } from "./redesign";
 import { getResearch, research, setResearch } from "./research";
 import { settle } from "./settle";
@@ -50,6 +57,10 @@ export const worldRoutes = [
   route("PUT /essays/:id/preset", { input: presetInput }, ({ app, params, input }) =>
     choosePreset(app, params.id!, input.preset),
   ),
+  route("PUT /worlds/:id/preset", { input: presetInput }, ({ app, params, input }) =>
+    chooseWorldPreset(app, params.id!, input.preset),
+  ),
+  route("POST /journal/:id/preset", {}, ({ app, params }) => chooseFloraPreset(app, params.id!)),
   route("GET /worlds/:id", {}, ({ app, params }) => getWorld(app, params.id!)),
   route("POST /worlds/:id/draft", { input: draftInput }, ({ app, params, input }) =>
     draftPlanet(app, params.id!, input),

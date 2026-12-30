@@ -10,7 +10,7 @@ import { wordsFor } from "@/features/library/shared/media";
 import { statusLabel } from "@/features/library/shared/library";
 import { Globe } from "@/features/worlds/client/art";
 import { LateGlobe } from "@/features/worlds/client/essay-worlds";
-import { climateLabel } from "@/features/worlds/shared/planet";
+import { weatherOf } from "@/features/worlds/shared/planet";
 import type { WorldBook } from "@/features/worlds/shared/worlds";
 import { api, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
@@ -296,6 +296,7 @@ function BookCard({ book }: { book: WorldBook }) {
         {world?.recipe ? (
           <Globe
             recipe={world.recipe}
+            isForming={world.isForming}
             stage={world.stage}
             moons={world.moons}
             influence={world.influence}
@@ -312,7 +313,7 @@ function BookCard({ book }: { book: WorldBook }) {
           <span className="badge">{statusLabel(status, medium)}</span>
           <Stars rating={rating} />
         </p>
-        {world?.recipe && <p className="small quiet">{climateLabel(world.recipe.climate)}</p>}
+        {world?.recipe && !world.isForming && <p className="small quiet">{weatherOf(world.recipe)}</p>}
         <p>
           <Link className="button" href={`/library/${id}`} aria-label={`View ${title}`}>
             <Icon name="library" />

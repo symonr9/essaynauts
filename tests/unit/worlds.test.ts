@@ -122,7 +122,7 @@ describe("BW-04 and BW-15 a world grows with reading", () => {
     app.db.update(planet).set({ revealedAt: null, recipe: null }).run();
     app.db.update(milestone).set({ revealedAt: null }).run();
     await settleAll();
-    expect(await world(made.id)).toEqual({ world: null, waiting: 3 });
+    expect(await world(made.id)).toEqual({ world: null, waiting: 3, isDynamic: false });
     expect((await journal()).total).toBe(0);
     expect((await library()).books).toMatchObject([{ id: made.id, world: null }]);
     await ok("POST", "/discoveries/reveal");
@@ -135,7 +135,7 @@ describe("BW-04 and BW-15 a world grows with reading", () => {
     app.db.update(planet).set({ revealedAt: null }).run();
     const id = await unlock([made.id]);
     await settleAll();
-    expect(await world(made.id)).toEqual({ world: null, waiting: 1 });
+    expect(await world(made.id)).toEqual({ world: null, waiting: 1, isDynamic: false });
     expect((await journal()).specimens[0]).toMatchObject({ id: creatureOf(id).id, book: { id: made.id } });
   });
 

@@ -221,7 +221,7 @@ describe("BW-36 the line of designs", () => {
   it("waits for a model, sends the title and words alone, and shows what came back", async () => {
     await withClaude();
     const id = await unlock();
-    expect(await settle()).toEqual({ left: 0, unresolved: 0 });
+    expect(await settle()).toEqual({ left: 0, unresolved: 0, isForming: true });
     expect(await creatureOf(id)).toMatchObject({
       found: { name: "Forming Fauna", isForming: true },
       isPreset: false,
@@ -337,14 +337,6 @@ describe("BW-36 the line of designs", () => {
     expect(told[0].specimens).toMatchObject([{ name: "Forming Fauna", isForming: true }]);
     expect(told[1].total).toBe(0);
     expect(told[2].journal.newest).toMatchObject({ name: "Forming Fauna", isForming: true });
-  });
-
-  it("never makes Flora wait", async () => {
-    await withClaude();
-    await ok("POST", "/books", { title: "A Book", author: "A. Vale", status: "reading" });
-    await settle();
-    const rows = app.db.select().from(specimen).all();
-    expect(rows.map(({ kind, forming }) => [kind, forming])).toEqual([["flora", false]]);
   });
 
   it("shows the built-in design at once when the writer stops waiting", async () => {

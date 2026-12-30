@@ -48,6 +48,8 @@ type Size = "tiny" | "small" | "medium" | "large";
 
 interface GlobeProps {
   recipe: PlanetRecipe | null;
+  /** A model is making its design, so only its outline shows. */
+  isForming?: boolean;
   stage: Stage;
   moons?: number;
   influence?: MotifKey | null;
@@ -55,11 +57,25 @@ interface GlobeProps {
   label?: string;
 }
 
-export function Globe({ recipe, stage, moons = 0, influence = null, size = "small", label }: GlobeProps) {
-  const painting = useMemo(
-    () => recipe && { raster: drawGlobe(recipe, stage, moons, influence), palette: planetColors(recipe) },
-    [recipe, stage, moons, influence],
-  );
+/** One quiet color for everything that forms. It shows on a light and a dark page. */
+const SHADE = ["#71679c"];
+
+export function Globe({
+  recipe,
+  isForming,
+  stage,
+  moons = 0,
+  influence = null,
+  size = "small",
+  label,
+}: GlobeProps) {
+  const painting = useMemo(() => {
+    if (!recipe) return null;
+    const raster = drawGlobe(recipe, stage, moons, influence);
+    return isForming
+      ? { raster: silhouette(raster), palette: SHADE }
+      : { raster, palette: planetColors(recipe) };
+  }, [recipe, isForming, stage, moons, influence]);
   const className = `art-globe-${size}`;
   return painting ? (
     <Pixels {...painting} className={className} label={label} />
@@ -75,9 +91,6 @@ interface PortraitProps {
   /** Show its gesture a few times, then rest. */
   moving?: boolean;
 }
-
-/** One quiet color for every creature that forms. It shows on a light and a dark page. */
-const SHADE = ["#71679c"];
 
 export function Portrait({ specimen: { recipe, isForming }, size = "small", label, moving }: PortraitProps) {
   const [poses, palette] = useMemo(
@@ -169,12 +182,12 @@ export const worldPath = (bookId: string) => `/library/${bookId}?tab=world`;
 
 /** A small world that leads to its place in the book. */
 export function WorldLink({ world, label }: { world: World; label: string }) {
-  const { recipe, stage, influence, moons, bookId } = world;
+  const { recipe, isForming, stage, influence, moons, bookId } = world;
   const opens = useOpensWorld(bookId);
   return (
     <Link className="art-link" href={worldPath(bookId)} aria-label={label} title={label} onClick={opens}>
       <span className="sky">
-        <Globe recipe={recipe} stage={stage} influence={influence} moons={moons} />
+        <Globe recipe={recipe} isForming={isForming} stage={stage} influence={influence} moons={moons} />
       </span>
     </Link>
   );

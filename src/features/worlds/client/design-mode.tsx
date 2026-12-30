@@ -17,12 +17,16 @@ import { Slider } from "@/ui/slider";
 import { useDesignLine } from "./design-line";
 
 const MODES = [
-  { value: "dynamic", label: "Dynamic", hint: "Makes a new design for each creature." },
-  { value: "preset", label: "Preset", hint: "Picks from about 500 built-in creatures." },
+  {
+    value: "dynamic",
+    label: "Dynamic",
+    hint: "Makes new planets, Flora and Fauna for your works and essays.",
+  },
+  { value: "preset", label: "Preset", hint: "Picks from the built-in designs." },
 ] as const;
 const SPARSE = 5;
 
-/** Whether new Fauna is designed for its essay or picked from the built-in set, and how many may be made in an hour. */
+/** Whether new planets, Flora and Fauna are designed for their source or picked from the built-in set, and how many may be made in an hour. */
 export function DesignMode({ answers }: { answers: Answers }) {
   const { line } = useDesignLine();
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +37,8 @@ export function DesignMode({ answers }: { answers: Answers }) {
   if (!canAnswer(settings)) {
     return (
       <p>
-        New Fauna comes from the presets. <PlaceLink to="answers">Set up AI</PlaceLink> to get a new design
-        for each creature.
+        New planets, Flora and Fauna come from the presets. <PlaceLink to="answers">Set up AI</PlaceLink> to
+        get a new design for each one.
       </p>
     );
   }
@@ -54,7 +58,7 @@ export function DesignMode({ answers }: { answers: Answers }) {
   return (
     <div className="stack">
       <ChoiceGroup
-        legend="New Fauna"
+        legend="New planets, Flora and Fauna"
         name="design-mode"
         value={designs.mode}
         onChange={(mode) => save({ mode })}
@@ -62,7 +66,7 @@ export function DesignMode({ answers }: { answers: Answers }) {
           mode.value === "dynamic"
             ? {
                 ...mode,
-                hint: `${mode.hint} Sends the essay’s title and keywords to ${modelLabel(settings)}.`,
+                hint: `${mode.hint} Sends the title and keywords of a work or essay, a work’s creator and whether you started or finished it, and names of earlier designs to ${modelLabel(settings)}.`,
               }
             : mode,
         )}
@@ -71,7 +75,7 @@ export function DesignMode({ answers }: { answers: Answers }) {
         <>
           <SwitchRow
             label="Limit designs per hour"
-            hint={designs.hourly === null ? "Every creature that waits gets a design." : undefined}
+            hint={designs.hourly === null ? "Everything that waits gets a design." : undefined}
             checked={designs.hourly !== null}
             onChange={(isLimited) => save({ hourly: isLimited ? HOURLY.usual : null })}
           />

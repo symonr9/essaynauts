@@ -32,6 +32,7 @@ import type {
 } from "../shared/library";
 import { readCrop } from "../shared/cover-crop";
 import { checkFacts, formOf, hasPage, type Medium, readFacts, writeFacts } from "../shared/media";
+import { showPresetWorld } from "@/features/worlds/server/settle";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -453,6 +454,8 @@ export async function setHidden(app: App, id: string, hidden: boolean): Promise<
       })
       .where(own(app, id))
       .run();
+    // Its title may not reach a model any more, so what waits takes its built-in design.
+    if (hidden) showPresetWorld(app, tx, id, true);
     app.audit(tx, hidden ? "book.hide" : "book.unhide", id);
   });
   return getBook(app, id);

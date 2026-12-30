@@ -23,8 +23,8 @@ export const WORLD_KINDS = [
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
 
-/** What a creature is called until its design is ready. */
-export const FORMING_NAME = "Forming Fauna";
+/** What a discovery is called until its design is ready. */
+export const FORMING_NAME = { flora: "Forming Flora", fauna: "Forming Fauna" } as const;
 export interface Specimen {
   id: string;
   kind: "flora" | "fauna";
@@ -53,6 +53,8 @@ export interface World {
   /** How many works the edition holds, when it is an anthology. */
   works: number;
   recipe: PlanetRecipe | null;
+  /** A model is making its design. The recipe only gives its silhouette. */
+  isForming?: boolean;
   influence: MotifKey | null;
   stage: Stage;
   moons: number;
@@ -79,6 +81,8 @@ export interface WorldResearch {
 export interface BookWorld {
   world: World | null;
   waiting: number;
+  /** A model designs new planets, so the reader can ask for one. */
+  isDynamic: boolean;
 }
 
 export interface Slot {
@@ -89,6 +93,7 @@ export interface Slot {
   /** The reader hid this volume. Its place is kept and its title is not shown. */
   hidden?: boolean;
   recipe: PlanetRecipe | null;
+  isForming?: boolean;
   influence: MotifKey | null;
   stage: Stage;
 }
@@ -171,6 +176,8 @@ export interface EssayWorlds {
 export interface Settled {
   left: number;
   unresolved: number;
+  /** Something now waits for a model, so the line has work. */
+  isForming?: boolean;
 }
 
 /** Why no design is being made while some wait. */
@@ -186,7 +193,7 @@ export interface DesignLine {
   sent: number;
   hourly: number | null;
   hold: DesignHold | null;
-  /** The creature that was just finished. */
+  /** The discovery or planet that was just finished. */
   made: string | null;
 }
 export const presetInput = z.strictObject({ preset: z.boolean() });

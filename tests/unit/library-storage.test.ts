@@ -65,6 +65,7 @@ const SHIPPED: Record<string, string> = {
   "0027_import_drafts.sql": "9b3e65e7d0d6d127",
   "0028_import_sources_known.sql": "5f015e06669cdf6b",
   "0029_linked_parts.sql": "867555048f73f02d",
+  "0030_forming_worlds.sql": "10f21810defa8e19",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */

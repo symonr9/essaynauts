@@ -367,8 +367,8 @@ export const quirkNumber = ({ kind, quirk, theme }: SpecimenRecipe): number =>
  * species told apart by their quirks still are.
  */
 export function reworded(recipe: SpecimenRecipe, signature = ""): SpecimenRecipe {
-  // Words written for one creature have no newer version.
-  if (recipe.kind === "fauna" && recipe.drawn) return recipe;
+  // Words written for one discovery have no newer version.
+  if (recipe.drawn) return recipe;
   const { motif, theme, adaptation, wonder } = recipe;
   const kin = KIN[theme];
   const choose = (field: string, saved: string, lines: readonly string[]) =>

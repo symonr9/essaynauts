@@ -81,8 +81,11 @@ function planetOf(app: App, tx: Db, bookId: string) {
       seed: planet.seed,
       recipe: planet.recipe,
       influence: planet.influence,
+      revealedAt: planet.revealedAt,
+      hiddenAt: book.hiddenAt,
     })
     .from(planet)
+    .innerJoin(book, eq(book.id, planet.bookId))
     .where(and(eq(planet.bookId, bookId), eq(planet.ownerId, app.ownerId)))
     .get();
   if (!row) return null;
@@ -95,7 +98,11 @@ function planetOf(app: App, tx: Db, bookId: string) {
     avoid: influence,
   });
   tx.update(planet)
-    .set({ recipe: JSON.stringify(recipe) })
+    .set({
+      recipe: JSON.stringify(recipe),
+      // Nothing about a work the reader hid is sent to a model. Its place in the line is when the reader met it.
+      formingSince: row.hiddenAt === null && mayWait(app) ? (row.revealedAt ?? app.timestamp()) : null,
+    })
     .where(eq(planet.id, row.id))
     .run();
   return { recipe, influence };
@@ -113,7 +120,7 @@ export interface Found {
   keywords?: Keyword[];
   /** The other books its essay was about. */
   alsoAbout?: string[];
-  /** Its essay is still here and did not choose a preset. */
+  /** Its essay is still here and did not choose a preset, or its work is not hidden. */
   canForm?: boolean;
 }
 
@@ -204,10 +211,10 @@ const isUsed = (app: App, tx: Db, same: SQL) =>
     .get() !== undefined;
 
 /**
- * Give a creature that forms the design a model made. Its rarity, its neighbors and what the reader wrote stay. Returns
+ * Give a discovery that forms the design a model made. Its rarity, its neighbors and what the reader wrote stay. Returns
  * false when it looks or is named like another one.
  */
-export function settleDrawn(app: App, tx: Db, id: string, recipe: FaunaRecipe): boolean {
+export function settleDrawn(app: App, tx: Db, id: string, recipe: SpecimenRecipe): boolean {
   const signature = signatureOf(recipe);
   const isTaken = (same: SQL) => isUsed(app, tx, and(ne(specimen.id, id), same)!);
   if (isTaken(eq(specimen.signature, signature))) return false;
@@ -222,15 +229,42 @@ export function settleDrawn(app: App, tx: Db, id: string, recipe: FaunaRecipe): 
 /** Written out, because SQLite uses the small index only for a value that it can see. */
 const isForming = sql`${specimen.forming} = 1`;
 
-/** Show the built-in design behind a silhouette. Without an ID, behind all of them. */
-export const showPreset = (app: App, tx: Db, id?: string) =>
+/** Show the built-in design behind a silhouette. */
+export const showPreset = (app: App, tx: Db, id: string) =>
   tx
     .update(specimen)
     .set({ forming: false })
-    .where(
-      and(eq(specimen.ownerId, app.ownerId), isForming, id === undefined ? undefined : eq(specimen.id, id)),
-    )
+    .where(and(eq(specimen.ownerId, app.ownerId), isForming, eq(specimen.id, id)))
     .run();
+
+/** Planets that wait for a model. */
+export const formingPlanets = (app: App) =>
+  and(eq(planet.ownerId, app.ownerId), isNotNull(planet.formingSince));
+/** Flora that waits for a model. */
+export const formingFlora = (app: App) =>
+  and(eq(specimen.ownerId, app.ownerId), isForming, eq(specimen.kind, "flora"));
+
+/** Show the planet a work had before a model was asked, and the built-in Flora on it when `withFlora` is set. */
+export function showPresetWorld(app: App, tx: Db, bookId: string, withFlora = false): void {
+  tx.update(planet)
+    .set({ formingSince: null })
+    .where(and(formingPlanets(app), eq(planet.bookId, bookId)))
+    .run();
+  if (withFlora)
+    tx.update(specimen)
+      .set({ forming: false })
+      .where(and(formingFlora(app), eq(specimen.bookId, bookId)))
+      .run();
+}
+
+/** Show every built-in design behind a silhouette. */
+function showAllPresets(app: App, tx: Db): void {
+  tx.update(specimen)
+    .set({ forming: false })
+    .where(and(eq(specimen.ownerId, app.ownerId), isForming))
+    .run();
+  tx.update(planet).set({ formingSince: null }).where(formingPlanets(app)).run();
+}
 
 /**
  * Give one earned discovery its design and save it. The tier comes from the event alone, so looking for something
@@ -415,7 +449,9 @@ function isOwed(app: App, waits: boolean): boolean {
   const { db } = app;
   const isMine = and(eq(specimen.ownerId, app.ownerId), isForming);
   return !!(
-    (!waits && db.select({ id: specimen.id }).from(specimen).where(isMine).limit(1).get()) ||
+    (!waits &&
+      (db.select({ id: specimen.id }).from(specimen).where(isMine).limit(1).get() ||
+        db.select({ id: planet.id }).from(planet).where(formingPlanets(app)).limit(1).get())) ||
     db.select({ id: planet.bookId }).from(planet).where(blankPlanets(app)).limit(1).get() ||
     db.select({ id: milestone.id }).from(milestone).where(unsettledFlora(app, db)).limit(1).get() ||
     db.select({ id: creature.id }).from(creature).where(unsettledFauna(app, db)).limit(1).get()
@@ -442,7 +478,7 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
   if (!isOwed(app, waits)) return { left: 0, unresolved: 0 };
   return app.write((tx) => {
     // Nothing is on its way any more once the reader turned AI off or chose presets.
-    if (!waits) showPreset(app, tx);
+    if (!waits) showAllPresets(app, tx);
     const owedFauna = unsettledFauna(app, tx);
     const blank = blankPlanets(app);
     const grown = unsettledFlora(app, tx);
@@ -451,8 +487,9 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
       if (room <= 0) return [];
       const pick = isStuck ? inArray : notInArray;
       const flora = tx
-        .select()
+        .select({ row: milestone, hiddenAt: book.hiddenAt })
         .from(milestone)
+        .innerJoin(book, eq(book.id, milestone.bookId))
         .where(and(grown, pick(milestone.id, among(ids))))
         .orderBy(asc(milestone.createdAt), desc(milestone.kind), asc(milestone.id))
         .limit(room)
@@ -465,8 +502,9 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
         .limit(room - flora.length)
         .all();
       return [
-        ...flora.map(({ id, seed, bookId, createdAt }): Found => {
-          return { id, kind: "flora", seed, bookId, foundAt: createdAt };
+        ...flora.map(({ row: { id, seed, bookId, createdAt }, hiddenAt }): Found => {
+          // As with a planet, nothing about a hidden work is sent.
+          return { id, kind: "flora", seed, bookId, foundAt: createdAt, canForm: hiddenAt === null };
         }),
         ...fauna.map((row) => faunaFrom(app, tx, row)),
       ];
@@ -503,7 +541,8 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
         .from(creature)
         .where(and(owedFauna, inArray(creature.id, ids)))
         .get()!.total;
-    return { left: total - unresolved, unresolved };
+    const isNew = waits && (planets.length > 0 || found.length > 0);
+    return { left: total - unresolved, unresolved, ...(isNew && { isForming: true }) };
   });
 }
 

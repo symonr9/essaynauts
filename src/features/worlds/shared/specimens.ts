@@ -11,7 +11,7 @@ import {
   SPRITE,
   TAILS,
 } from "./fauna";
-import { drawDrawn, type Drawn, drawnColors, drawnShape } from "./drawn";
+import { drawDrawn, type Drawn, drawnColors, type DrawnPlant, drawnPlant, drawnShape } from "./drawn";
 import {
   BLOOMS,
   describeGrowth,
@@ -133,6 +133,8 @@ export const specimenRecipe = z.discriminatedUnion("kind", [
       height: z.int().min(8).max(28),
       lean: z.int().min(-4).max(4),
     }),
+    /** Its picture and words, when a model designed it. The rest stays, as it does for a creature. */
+    drawn: drawnPlant.optional(),
     light: words,
     moisture: words,
   }),
@@ -275,8 +277,7 @@ const lookKey = ({ body, head, item, pattern }: Look) =>
 
 /** What makes a species distinct: its shape and markings, what it does and what it offers. Never its name or color. */
 export function signatureOf(recipe: SpecimenRecipe): string {
-  if (recipe.kind === "fauna" && recipe.drawn)
-    return [recipe.kind, "drawn", shapeKey(drawDrawn(recipe.drawn))].join(":");
+  if (recipe.drawn) return [recipe.kind, "drawn", shapeKey(drawDrawn(recipe.drawn))].join(":");
   if (recipe.kind === "fauna" && recipe.look)
     return [recipe.kind, lookKey(recipe.look), recipe.offers, quirkNumber(recipe)].join(":");
   const bare = recipe.kind === "fauna" ? drawFauna(recipe.outline) : drawFlora(recipe.growth);
@@ -443,21 +444,30 @@ export function withDesign(base: FaunaRecipe, drawn: Drawn): FaunaRecipe {
   delete recipe.look;
   return recipe;
 }
+/** The same for a plant. */
+export const withPlantDesign = (base: FloraRecipe, drawn: DrawnPlant): FloraRecipe => ({
+  ...base,
+  drawn,
+  name: drawn.name,
+  shape: drawn.about,
+  power: drawn.power,
+  colors: drawnColors(drawn).slice(0, base.colors.length),
+});
 
 export const drawSpecimen = (recipe: SpecimenRecipe, pose: 0 | 1 = 0): Raster =>
-  recipe.kind === "flora"
-    ? drawFlora(recipe.growth, pose)
-    : recipe.drawn
-      ? drawDrawn(recipe.drawn, pose)
+  recipe.drawn
+    ? drawDrawn(recipe.drawn, pose)
+    : recipe.kind === "flora"
+      ? drawFlora(recipe.growth, pose)
       : recipe.look
         ? drawLook(recipe.look, pose)
         : drawFauna(recipe.outline, recipe.marking, pose);
 /** The colors of its picture, in ink order. */
 export const specimenColors = (recipe: SpecimenRecipe): string[] =>
-  recipe.kind === "flora"
-    ? recipe.colors
-    : recipe.drawn
-      ? drawnColors(recipe.drawn)
+  recipe.drawn
+    ? drawnColors(recipe.drawn)
+    : recipe.kind === "flora"
+      ? recipe.colors
       : recipe.look
         ? paletteOf(recipe.look, tint)
         : recipe.colors;

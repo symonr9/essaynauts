@@ -171,8 +171,16 @@ export const planet = sqliteTable(
     recipe: text("recipe"),
     /** What the reader said stayed with them. Chosen once and free to skip. */
     influence: text("influence"),
+    /** Since when a model has been asked for its design. Until it is ready the recipe only gives a silhouette. */
+    formingSince: text("forming_since"),
   },
-  (table) => [uniqueIndex("planet_book").on(table.bookId)],
+  (table) => [
+    uniqueIndex("planet_book").on(table.bookId),
+    // Few wait at a time, so looking for them never reads the rest.
+    index("planet_forming")
+      .on(table.ownerId, table.formingSince)
+      .where(sql`${table.formingSince} is not null`),
+  ],
 );
 
 /** The first start and the first finish of a book. Each earns one Flora and is never earned twice. */

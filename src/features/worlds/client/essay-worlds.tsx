@@ -40,6 +40,7 @@ export function LateGlobe({ bookId, size }: { bookId: string; size?: ComponentPr
   return (
     <Globe
       recipe={world?.recipe ?? null}
+      isForming={world?.isForming}
       stage={world?.stage ?? 0}
       moons={world?.moons}
       influence={world?.influence}
@@ -169,7 +170,7 @@ export function EssayCreature({ essayId, creature, unlocked, busy, announce }: E
         {found ? <Portrait specimen={found} size={size} /> : <Unshaped size={size} />}
       </span>
       {found?.isForming ? (
-        <Forming essayId={essayId} entry={found.id} />
+        <Forming kind="fauna" from={essayId} entry={found.id} />
       ) : found ? (
         <p>
           You found the <Link href={`/journal/${found.id}`}>{shownName(found)}</Link>.{" "}

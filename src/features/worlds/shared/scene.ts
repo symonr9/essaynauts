@@ -1,6 +1,6 @@
 import { CLOUD, drawWonder, GLOW, GROUND, LAND, MARK, SEA } from "./landmarks";
 import type { MotifKey } from "./motifs";
-import { type PlanetRecipe, placeLandmark, planetColors, type Stage } from "./planet";
+import { type PlanetRecipe, placeLandmark, placeThing, planetColors, type Stage } from "./planet";
 import { random } from "./random";
 import { Canvas, type Raster } from "./raster";
 import { drawSpecimen, specimenColors, type SpecimenRecipe } from "./specimens";
@@ -28,6 +28,12 @@ export const nowhere = (motif: MotifKey, grain: string): PlanetRecipe => ({
   mirrored: false,
   grain,
 });
+
+/** What stands on a world, larger than on its globe. A design's own things are smaller, so they grow by one step more. */
+function placeMain(art: Canvas, home: PlanetRecipe, x: number, ground: number, by = 1) {
+  if (home.drawn) placeThing(art, home.drawn, 0, x, ground, by > 1 ? by + 1 : 1, home.mirrored);
+  else placeLandmark(art, home, x, ground, by);
+}
 
 /**
  * A close view of one place on a world. The landmark shows how large a resident is: it towers over small ones, and a
@@ -66,13 +72,14 @@ export function drawScene(
   art.flat(far, LAND.landShade);
   art.part(art.mask().rect(0, GROUND_LINE, width - 1, height), GROUND, null);
 
-  if (home.far) placeLandmark(art, { motif: home.far.motif, mirrored: true }, 140, 58, 0.5);
+  if (home.drawn) placeThing(art, home.drawn, 1, 140, 60, 1, true);
+  else if (home.far) placeLandmark(art, { motif: home.far.motif, mirrored: true }, 140, 58, 0.5);
   if (influence) placeLandmark(art, { motif: influence, mirrored: false }, 84, 58, 0.5);
   const [main] = residents;
   const by = main?.size === "vast" ? 1 : main?.size === "large" ? 2 : 3;
   const landmarkX = main ? (by === 3 ? 38 : by === 2 ? 30 : 20) : 80;
   drawGround(art, home, stage, landmarkX);
-  placeLandmark(art, home, landmarkX, GROUND_LINE + (by === 3 ? 4 : 2), main ? by : 2);
+  placeMain(art, home, landmarkX, GROUND_LINE + (by === 3 ? 4 : 2), main ? by : 2);
 
   const spots = [96, 156, 124] as const;
   if (main?.wonder) drawWonder(art, main.wonder, main.size === "vast" ? 134 : 125, GROUND_LINE + 1);
@@ -137,7 +144,7 @@ function drawAdaptation(
       art.part(art.mask().ellipse(left + 3, top - 2, 1, 1), GLOW, null);
     }
   } else if (adaptation === "carry") {
-    placeLandmark(art, home, x + 27, ground);
+    placeMain(art, home, x + 27, ground);
   }
 }
 

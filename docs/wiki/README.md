@@ -68,9 +68,9 @@ Yes. Open the book's **World** tab and choose **Change this world**. Randomize i
 
 Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words can choose what it carries, where it lives and its pattern. The creature's entry lists them under **From your words**. Longer essays give more keywords. They stay with the creature until you permanently delete the essay. [Decision 0080](../decisions/0080-keyword-fauna.md) explains the choices, and BW-34 in `tests/unit/keyword-fauna.test.ts` checks them.
 
-### What does Dynamic Fauna send to my AI?
+### What does Dynamic send to my AI?
 
-The essay's title and up to 40 single words from it, never a sentence. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices, and BW-36 in `tests/unit/designs.test.ts` checks them.
+For Fauna, the essay's title and up to 40 single words from it. For a planet or Flora, the work's kind, title and creator and up to 40 single words from its description, genre and research. For Flora, also whether you started or finished it. Each request also holds the names of up to 12 earlier designs, so none repeats. It never sends a sentence, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
 
 ### Will my creature evolve?
 
@@ -118,7 +118,7 @@ Search for a show under **Talk** when you add to the library. The search uses Po
 
 ### Can I change or turn off the hourly limit on designs?
 
-Yes. **Settings**, under worlds, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new Fauna, the only thing a model designs so far. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
+Yes. **Settings**, under worlds, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new planets, Flora and Fauna together. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
 
 ### Can I hide covers on Quotes and Notes?
 

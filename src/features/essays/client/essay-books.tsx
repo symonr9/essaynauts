@@ -172,6 +172,7 @@ export function EssayPill({ books, worlds, isArtBusy, unlocked, onOpen }: EssayP
           <Globe
             key={book.id}
             recipe={world.recipe}
+            isForming={world.isForming}
             stage={world.stage}
             influence={world.influence}
             moons={world.moons}

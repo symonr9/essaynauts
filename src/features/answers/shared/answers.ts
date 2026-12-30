@@ -38,7 +38,7 @@ const claudeModel = z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haik
 export type ClaudeModel = z.infer<typeof claudeModel>;
 const ollamaModel = z.string().trim().max(200);
 
-/** Whether a model designs new Fauna. Presets are the built-in designs. */
+/** Whether a model designs new planets, Flora and Fauna. Presets are the built-in designs. */
 export const DESIGN_MODES = ["dynamic", "preset"] as const;
 /** Twenty is a guess until the cost of a design has been measured with real keys. */
 export const HOURLY = { least: 1, most: 100, usual: 20 };
@@ -119,7 +119,7 @@ export function canAnswer(settings: AnswerSettings): boolean {
   }
 }
 
-/** Whether new Fauna waits for a model instead of taking a preset. */
+/** Whether a new planet or discovery waits for a model instead of taking a preset. */
 export const isDynamic = (settings: AnswerSettings) =>
   settings.designs.mode === "dynamic" && canAnswer(settings);
 

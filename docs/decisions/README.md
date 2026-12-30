@@ -84,7 +84,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0078. Simple settings](0078-simple-settings.md) | Accepted as a direction, details proposed | How can Settings and its words stay easy for a new reader? |
 | [0079. Theme grounds](0079-theme-grounds.md) | Proposed | What follows Day and Night? |
 | [0080. Keyword Fauna](0080-keyword-fauna.md) | Accepted as a direction, details proposed | How does a creature match its essay, and which words are kept? |
-| [0081. Dynamic designs](0081-dynamic-designs.md) | Accepted as a direction, details proposed | When does a model design Fauna, what does it get and what limits it? |
+| [0081. Dynamic designs](0081-dynamic-designs.md) | Accepted as a direction, details proposed | When does a model design planets, Flora and Fauna, what does it get and what limits it? |
 | [0082. No subjects](0082-no-subjects.md) | Accepted | Why do tags and links do the work of subjects? |
 | [0083. Imports that go on](0083-imports-that-go-on.md) | Accepted, details proposed | What happens to pasted notes when I leave the page? |
 | [0084. Questions about imported notes](0084-questions-about-imported-notes.md) | Accepted, details proposed | How does the app sort notes that could mean two things? |

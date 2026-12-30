@@ -1,0 +1,53 @@
+{
+  "name": "Lowlamp",
+  "about": "A gray sea with one crooked coast of sand. A harbor lamp leans over the water, a rowboat rests upside down, and a kettle steams on a crate beside the nets.",
+  "weather": "Fog until noon, then gulls",
+  "feature": "A pale ring of drifting rope circles the whole world.",
+  "change": "lights",
+  "stages": {
+    "added": "One lamp burns at the end of the jetty.",
+    "started": "More lamps come on along the shore, one for each boat that is out.",
+    "finished": "Every lamp is lit, and two long beams reach over the water."
+  },
+  "shell": "round",
+  "terrain": "continent",
+  "surface": {
+    "sea": "4f7486",
+    "land": "c9b184",
+    "stone": "8b8790",
+    "glow": "f2c14e",
+    "cloud": "d8dfe4",
+    "sky": "7a86a8"
+  },
+  "colors": ["8a4f3a", "f2c14e", "3f6b73", "d9d2c0"],
+  "things": [
+    {
+      "name": "a leaning harbor lamp",
+      "parts": [
+        { "shape": "line", "color": 0, "at": [6, 15, 8, 6, 3, 2], "flat": false },
+        { "shape": "box", "color": 0, "at": [4, 14, 9, 15], "flat": false },
+        { "shape": "oval", "color": 1, "at": [9, 5, 3, 3], "flat": false },
+        { "shape": "poly", "color": 0, "at": [5, 3, 9, 0, 13, 3], "flat": false }
+      ]
+    },
+    {
+      "name": "an upturned rowboat",
+      "parts": [
+        { "shape": "poly", "color": 2, "at": [1, 15, 4, 10, 11, 10, 14, 15], "flat": false },
+        { "shape": "line", "color": 3, "at": [3, 12, 12, 12, 1, 1], "flat": true }
+      ]
+    },
+    {
+      "name": "a kettle on a crate",
+      "parts": [
+        { "shape": "box", "color": 0, "at": [3, 10, 12, 15], "flat": false },
+        { "shape": "oval", "color": 3, "at": [7, 7, 4, 3], "flat": false },
+        { "shape": "line", "color": 3, "at": [11, 7, 13, 4, 2, 2], "flat": false }
+      ]
+    }
+  ],
+  "markings": [
+    { "shape": "line", "color": 3, "at": [10, 30, 22, 34, 1, 1], "flat": true },
+    { "shape": "line", "color": 3, "at": [12, 34, 24, 38, 1, 1], "flat": true }
+  ]
+}

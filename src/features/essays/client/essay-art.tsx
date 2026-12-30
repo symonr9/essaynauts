@@ -30,6 +30,7 @@ export function EssayArtwork({ art: { books, more, creature } }: { art: EssayArt
       <Globe
         key={id}
         recipe={world?.recipe ?? null}
+        isForming={world?.isForming}
         stage={world?.stage ?? 0}
         moons={world?.moons}
         influence={world?.influence}

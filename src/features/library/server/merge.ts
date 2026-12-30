@@ -28,6 +28,7 @@ import {
 } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
+import { showPresetWorld } from "@/features/worlds/server/settle";
 import { type Book, MAX_REFLECTION } from "../shared/library";
 import { checkFacts, oneOf, readFacts, writeFacts } from "../shared/media";
 import type { mergeInput, MergePreview } from "../shared/merge";
@@ -376,6 +377,8 @@ export async function mergeBooks(app: App, id: string, input: z.output<typeof me
     moveLinks(app, tx, into.id, from.id);
     const preferredEditionId = moveEditions(app, tx, into, from);
     moveDiscoveries(tx, into.id, from.id);
+    // Nothing about a hidden work is sent, so what waited takes its built-in design.
+    if (into.hiddenAt) showPresetWorld(app, tx, into.id, true);
     tx.delete(book).where(own(app, from.id)).run();
     tx.update(book)
       .set({ ...values, preferredEditionId, revision: into.revision + 1, updatedAt: app.timestamp() })

@@ -18,7 +18,7 @@ import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
-import { HISTORY, HISTORY_LABEL } from "../shared/drawn";
+import { HISTORY, HISTORY_LABEL, PLANT_HISTORY, PLANT_HISTORY_LABEL } from "../shared/drawn";
 import { type Part, reasonsFor } from "../shared/menagerie/choose";
 import type { Look } from "../shared/menagerie/creatures";
 import { motifOf } from "../shared/motifs";
@@ -67,6 +67,10 @@ function traitsOf(recipe: SpecimenRecipe): Record<string, string> {
     const { size, personality, moves, eats } = recipe.drawn;
     return { Size: size, Personality: personality, Moves: moves, Eats: eats };
   }
+  if (recipe.kind === "flora" && recipe.drawn) {
+    const { size, light, water } = recipe.drawn;
+    return { Size: size, Light: light, Water: water };
+  }
   const size = { Size: SIZES[recipe.size] };
   return recipe.kind === "flora"
     ? { ...size, Light: recipe.light, Water: recipe.moisture }
@@ -74,7 +78,11 @@ function traitsOf(recipe: SpecimenRecipe): Record<string, string> {
 }
 
 function historyOf(recipe: SpecimenRecipe): Record<string, string> {
-  if (recipe.kind !== "fauna" || !recipe.drawn) return naturalHistoryOf(recipe);
+  if (!recipe.drawn) return naturalHistoryOf(recipe);
+  if (recipe.kind === "flora") {
+    const { history } = recipe.drawn;
+    return Object.fromEntries(PLANT_HISTORY.map((key) => [PLANT_HISTORY_LABEL[key], history[key]]));
+  }
   const { history } = recipe.drawn;
   return Object.fromEntries(HISTORY.map((key) => [HISTORY_LABEL[key], history[key]]));
 }
@@ -157,7 +165,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
   const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
   const look = recipe?.kind === "fauna" ? recipe.look : undefined;
-  const drawn = recipe?.kind === "fauna" ? recipe.drawn : undefined;
+  const drawn = recipe?.drawn;
   const { isForming } = specimen;
   return (
     <article className={compact ? "stack" : "panel stack"} data-creature tabIndex={-1}>
@@ -182,13 +190,11 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               <span className="badge">
                 {TIER_LABEL[tier]} {KIND_LABEL[kind]}
               </span>{" "}
-              {kind === "fauna" && !isForming && (
-                <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>
-              )}
+              {recipe && !isForming && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
             </p>
           </div>
           {isForming ? (
-            <Forming essayId={essay?.id ?? null} />
+            <Forming kind={kind} from={kind === "flora" ? specimen.id : (essay?.id ?? null)} />
           ) : recipe ? (
             <>
               <p>

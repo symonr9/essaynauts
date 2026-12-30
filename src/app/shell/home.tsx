@@ -214,10 +214,10 @@ function Section({ title, more, children }: SectionProps) {
 }
 
 function Thumbnail({ world }: { world: HomeWorld }) {
-  const { recipe, stage, moons, influence } = world;
+  const { recipe, isForming, stage, moons, influence } = world;
   return (
     <span className="sky home-globe">
-      <Globe recipe={recipe} stage={stage} moons={moons} influence={influence} />
+      <Globe recipe={recipe} isForming={isForming} stage={stage} moons={moons} influence={influence} />
     </span>
   );
 }

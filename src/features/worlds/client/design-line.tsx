@@ -7,7 +7,7 @@ import { tellArrived } from "@/ui/changes";
 import { Button } from "@/ui/controls";
 import { rescueFocus, SLOW_LIST } from "@/ui/rescue-focus";
 import type { DesignLine } from "../shared/worlds";
-import { settleAll } from "./settling";
+import { settleAll, whenForming } from "./settling";
 
 /*
  * One line for every design a model makes. It goes on while any page is open. The server decides what comes next and
@@ -92,6 +92,7 @@ export const useDesignLine = (): State =>
 /** Keeps the line going, wherever the reader is. */
 export function DesignLineRunner() {
   useEffect(() => {
+    whenForming(nudgeDesigns);
     const look = () => {
       if (document.visibilityState === "visible") refreshDesigns().catch(() => wakeAt(Date.now() + LOST_MS));
     };
@@ -114,6 +115,10 @@ async function change(work: () => Promise<DesignLine>) {
 }
 export const choosePreset = (essayId: string, preset: boolean) =>
   change(() => api<DesignLine>("PUT", `/essays/${essayId}/preset`, { preset }));
+/** Show the planet a work has now, or ask for a new design. */
+export const chooseWorldPreset = (bookId: string, preset: boolean) =>
+  change(() => api<DesignLine>("PUT", `/worlds/${bookId}/preset`, { preset }));
+const chooseFloraPreset = (id: string) => change(() => api<DesignLine>("POST", `/journal/${id}/preset`));
 /** Look at the line, when the app opens or the AI settings change, and go on when something waits. */
 export async function refreshDesigns() {
   const line = await api<DesignLine>("GET", "/designs");
@@ -130,19 +135,30 @@ export const retryDesigns = () => change(() => api<DesignLine>("POST", "/designs
 const shownTime = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
+/** How each kind is named, and how to stop waiting for it. */
+const KINDS = {
+  fauna: { name: "Fauna", stop: (essayId: string) => choosePreset(essayId, true) },
+  flora: { name: "Flora", stop: chooseFloraPreset },
+  planet: { name: "planet", stop: (bookId: string) => chooseWorldPreset(bookId, true) },
+};
+
 interface FormingProps {
-  /** Null while its essay is in Trash. */
-  essayId: string | null;
+  kind: keyof typeof KINDS;
+  /** The essay of a creature, the entry of a plant or the work of a planet. Null while the essay is in Trash. */
+  from: string | null;
   /** Leave out on its own entry. */
   entry?: string;
+  /** It has a design already, which stays when the reader stops waiting. */
+  hasDesign?: boolean;
 }
 
 /** What stands beside a silhouette until its design is ready. Its entry works meanwhile. */
-export function Forming({ essayId, entry }: FormingProps) {
-  // Its essay was just unlocked, or the page opened on one that waits.
+export function Forming({ kind, from, entry, hasDesign }: FormingProps) {
+  const { name, stop } = KINDS[kind];
+  // It was just found, or the page opened on one that waits.
   useEffect(() => {
-    if (essayId) nudgeDesigns();
-  }, [essayId]);
+    if (from) nudgeDesigns();
+  }, [from]);
   const { line } = useDesignLine();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,15 +180,17 @@ export function Forming({ essayId, entry }: FormingProps) {
           <>
             {hold.message}{" "}
             {hold.why === "limit" && hold.until
-              ? `Your Fauna will start forming around ${shownTime(hold.until)}.`
-              : "Your Fauna will keep its place."}
+              ? `Your ${name} will start forming around ${shownTime(hold.until)}.`
+              : `Your ${name} will keep its place.`}
           </>
-        ) : !essayId ? (
+        ) : !from ? (
           "Its design waits until its essay leaves Trash."
         ) : (
           <span className="forming-now">
             <span className="working" aria-hidden="true" />
-            {(line?.waiting ?? 0) > 1 ? "Forming. New Fauna are made one at a time." : "Creating your Fauna…"}
+            {(line?.waiting ?? 0) > 1
+              ? "Forming. New designs are made one at a time."
+              : `Creating your ${name}…`}
           </span>
         )}
       </p>
@@ -192,9 +210,9 @@ export function Forming({ essayId, entry }: FormingProps) {
             Resume
           </Button>
         )}
-        {essayId && (
-          <Button busy={busy} onClick={act(() => choosePreset(essayId, true))}>
-            Use a preset
+        {from && (
+          <Button busy={busy} onClick={act(() => stop(from))}>
+            {hasDesign ? "Keep the old design" : "Use a preset"}
           </Button>
         )}
       </div>

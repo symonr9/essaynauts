@@ -76,6 +76,7 @@ const worldColumns = {
   contents: edition.contents,
   pages: edition.pages,
   recipe: planet.recipe,
+  forming: sql<number>`${planet.formingSince} is not null`,
   influence: planet.influence,
   started: reached("started"),
   finished: reached("finished"),
@@ -92,6 +93,7 @@ interface WorldRow {
   contents: string | null;
   pages: number | null;
   recipe: string | null;
+  forming: number;
   influence: string | null;
   started: number;
   finished: number;
@@ -103,8 +105,8 @@ const stageOf = (row: Pick<WorldRow, "started" | "finished">): Stage =>
 
 /** A hidden book's title stays out of lists, searches and their order. */
 const visibleTitle = sql<string | null>`case when ${book.hiddenAt} is null then ${book.title} end`;
-/** A creature that forms keeps the name behind its silhouette out of searches and their order as well. */
-export const shownSpecies = sql<string>`case when ${specimen.forming} then ${FORMING_NAME} else ${specimen.name} end`;
+/** A discovery that forms keeps the name behind its silhouette out of searches and their order as well. */
+export const shownSpecies = sql<string>`case when not ${specimen.forming} then ${specimen.name} when ${specimen.kind} = 'flora' then ${FORMING_NAME.flora} else ${FORMING_NAME.fauna} end`;
 const specimenColumns = {
   id: specimen.id,
   kind: specimen.kind,
@@ -126,7 +128,7 @@ type SpecimenRow = Pick<
 const present = (row: SpecimenRow): Specimen => ({
   id: row.id,
   kind: row.kind,
-  name: row.forming ? FORMING_NAME : row.name,
+  name: row.forming ? FORMING_NAME[row.kind] : row.name,
   nickname: row.nickname,
   tier: row.tier,
   foundAt: row.foundAt,
@@ -173,6 +175,7 @@ function presentWorlds(app: App, rows: WorldRow[]): World[] {
     seriesPlace: row.seriesPlace,
     works: lines(row.contents).length,
     recipe: readPlanet(row.recipe),
+    ...(row.forming && { isForming: true }),
     influence: readMotif(row.influence),
     stage: stageOf(row),
     moons: moonsFor(row.pages),
@@ -226,6 +229,7 @@ export function getWorld(app: App, bookId: string): BookWorld {
   return {
     world: row ? presentWorlds(app, [row])[0]! : null,
     waiting: unopened(planet) + unopened(milestone),
+    isDynamic: isDynamic(presentAnswers(readAnswers(app))),
   };
 }
 
@@ -296,6 +300,7 @@ function seriesOf(app: App, bookId: string, name: string): Slot[] {
       title: row.title,
       bookId: row.bookId,
       recipe: row.revealedAt ? readPlanet(row.recipe) : null,
+      ...(row.revealedAt && row.forming && { isForming: true }),
       influence: readMotif(row.influence),
       stage: stageOf(row),
     });
@@ -503,7 +508,11 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     observation: row.observation,
     essay: from ? { id: from.id, title: from.title } : null,
     keywords: from ? readContext(from.context).keywords.map(({ word }) => word) : [],
-    home: world && recipe ? { recipe, influence: readMotif(world.influence), stage: stageOf(world) } : null,
+    // A world that forms keeps its look to itself until it is ready.
+    home:
+      world && recipe && !world.forming
+        ? { recipe, influence: readMotif(world.influence), stage: stageOf(world) }
+        : null,
     encounters: encountersOf(app, row),
   };
 }

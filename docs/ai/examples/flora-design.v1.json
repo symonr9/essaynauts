@@ -1,0 +1,30 @@
+{
+  "name": "Lantern Tidewort",
+  "about": "A bent sea kale whose bud is a brass harbor lamp. It grows between the boards of an old jetty. It opens a little wider each time a boat comes home.",
+  "power": null,
+  "size": "Small, about as tall as a mooring post",
+  "light": "Dusk, and the glow of its own bud",
+  "water": "Spray twice a day, never rain",
+  "history": {
+    "height": "Knee high at low tide",
+    "spread": "Two boards of the jetty",
+    "lifespan": "One winter for every boat it lit",
+    "flowers": "On the first foggy evening of autumn",
+    "scent": "Lamp oil and cold rope",
+    "visitors": "Moths, and gulls who have lost their way",
+    "seeds": "Drops brass seeds that float to other piers",
+    "roots": "Knotted around a rusted iron ring"
+  },
+  "colors": ["5f8f7a", "d9a441", "8a5a3c", "f3dc9a"],
+  "parts": [
+    { "shape": "box", "color": 2, "at": [9, 41, 38, 44], "flat": false },
+    { "shape": "curve", "color": 0, "at": [22, 41, 20, 24, 30, 16, 4, 3], "flat": false },
+    { "shape": "curve", "color": 0, "at": [21, 40, 9, 38, 7, 26, 5, 2], "flat": false },
+    { "shape": "curve", "color": 0, "at": [23, 40, 36, 38, 39, 29, 5, 2], "flat": false },
+    { "shape": "curve", "color": 0, "at": [22, 34, 14, 30, 13, 20, 4, 2], "flat": false },
+    { "shape": "oval", "color": 1, "at": [31, 13, 7, 7], "flat": false },
+    { "shape": "poly", "color": 2, "at": [24, 8, 31, 2, 38, 8], "flat": false },
+    { "shape": "box", "color": 3, "at": [29, 11, 33, 16], "flat": true },
+    { "shape": "box", "color": 2, "at": [28, 20, 34, 21], "flat": false }
+  ]
+}

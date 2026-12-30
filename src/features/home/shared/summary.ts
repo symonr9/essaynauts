@@ -12,6 +12,7 @@ export interface HomeWorld {
   bookId: string;
   title: string;
   recipe: PlanetRecipe | null;
+  isForming?: boolean;
   influence: MotifKey | null;
   stage: Stage;
   moons: number;
