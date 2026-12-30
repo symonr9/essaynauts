@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import type { ImportNote, Proposal } from "@/features/note-import/shared/import";
 import { reviewInput } from "@/features/note-import/shared/import";
 import {
@@ -15,11 +18,22 @@ import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./s
 
 let app: TestApp;
 let browse: ReturnType<typeof browserFor>;
+let folder: string;
 beforeEach(() => {
   app = openTestApp();
   browse = browserFor(app);
+  // The full word list is made by a build, so a fresh checkout has none.
+  folder = fs.mkdtempSync(path.join(os.tmpdir(), "essaynauts-words-"));
+  const words = ["known", "law", "literature", "mother", "sea", "well"];
+  const sense = JSON.stringify([["n", "A meaning", [], [], []]]);
+  fs.writeFileSync(path.join(folder, "words.txt"), words.map((word) => `${word}\t${sense}\n`).join(""));
+  process.env.ESSAYNAUTS_WORDS = path.join(folder, "words.txt");
 });
-afterEach(() => app.close());
+afterEach(() => {
+  delete process.env.ESSAYNAUTS_WORDS;
+  fs.rmSync(folder, { recursive: true });
+  app.close();
+});
 afterAll(removeTemporaryRoots);
 const ok = async (method: string, url: string, body?: unknown) => {
   const answer = await browse(method, url, body);
