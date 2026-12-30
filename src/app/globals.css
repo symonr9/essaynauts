@@ -244,6 +244,15 @@
   .row-between {
     justify-content: space-between;
   }
+  /* A long title takes more lines, and Close stays beside its first. */
+  .dialog-head {
+    flex-wrap: nowrap;
+    align-items: start;
+    & > h2 {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+  }
   .grow {
     flex: 1 1 14rem;
     min-inline-size: 0;
@@ -602,6 +611,10 @@
     inline-size: 100%;
     justify-content: start;
     text-align: start;
+    & > span {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
   }
   mark {
     border-block-end: 2px solid var(--accent);

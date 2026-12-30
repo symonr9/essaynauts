@@ -7,6 +7,7 @@ import { TYPES } from "@/features/essays/server/images";
 import { medium } from "@/features/library/shared/media";
 import { articleInput, isSearched, lookupKey, MAX_PAGES, WORK_KEY } from "../shared/lookup";
 import { articlePicture, readArticle } from "./article";
+import { listEpisodes } from "./episodes";
 import { searchWorks, workDetails } from "./lookup";
 import { workCovers } from "./open-library";
 
@@ -45,6 +46,12 @@ export const lookupRoutes = [
     return new Response(new Uint8Array(picture.bytes), {
       headers: { "content-type": TYPES[picture.extension], "cache-control": "no-store" },
     });
+  }),
+  route("GET /lookup/episodes", {}, ({ app, query }) => {
+    const after = Number(query.get("after") ?? 0);
+    if (!Number.isInteger(after) || after < 0)
+      throw new AppError("invalid_input", 400, "There are no more episodes.");
+    return listEpisodes(app, query.get("book") ?? "", (query.get("q") ?? "").trim().slice(0, 200), after);
   }),
   route("GET /lookup/details", {}, ({ app, query }) => {
     const key = lookupKey.safeParse(query.get("work") ?? "");

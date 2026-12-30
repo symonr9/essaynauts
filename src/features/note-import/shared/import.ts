@@ -107,7 +107,13 @@ export function savedText(
   words: string,
 ): string {
   if (note.kind === "quote") return words;
-  const place = [note.chapter, note.page && `p. ${note.page}`, note.speaker].filter(Boolean).join(", ");
+  const place = [
+    note.chapter,
+    note.page && (/^\d/.test(note.page) && !note.page.includes(":") ? `p. ${note.page}` : note.page),
+    note.speaker,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return [place, words, note.comment].filter((part) => part.trim()).join("\n\n");
 }
 
@@ -137,7 +143,15 @@ export const reviewInput = z.strictObject({
             kind: z.string().max(40).nullable().optional(),
             isFinished: z.boolean().optional(),
             url: z.string().max(2000).nullable().optional(),
-            book: z.strictObject({ id, title: words, author: words, medium: z.enum(MEDIA) }).nullable(),
+            book: z
+              .strictObject({
+                id,
+                title: words,
+                author: words,
+                medium: z.enum(MEDIA),
+                form: z.string().max(40).nullable().optional(),
+              })
+              .nullable(),
           }),
         )
         .max(2000),

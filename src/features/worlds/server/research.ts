@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { researchBook } from "@/features/answers/server/ask";
 import { findBook } from "@/features/library/server/books";
-import { wordsFor } from "@/features/library/shared/media";
+import { storedKind, wordsFor } from "@/features/library/shared/media";
 import { book } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -32,7 +32,7 @@ export async function research(app: App, bookId: string, request: Request): Prom
   const { research: found, by } = await researchBook(
     app,
     {
-      medium: words.label,
+      medium: storedKind(medium, asked.facts),
       title,
       creator: author,
       // A remake shares its title, so the year says which one is meant.

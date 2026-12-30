@@ -117,8 +117,8 @@ function found(books: Book[], work: Proposal["works"][number]): Pick<Proposal["w
   // The reader has seen the medium by now, so a film is not taken for the book of the same name.
   const alike = books.filter(({ medium }) => medium === work.medium);
   if (!chosen) return { book: matched(alike, work).book };
-  const { id, title, author, medium } = chosen;
-  return { book: { id, title, author, medium } };
+  const { id, title, author, medium, form } = chosen;
+  return { book: { id, title, author, medium, ...(form && { form }) } };
 }
 
 /** Keep the reader's changes. */

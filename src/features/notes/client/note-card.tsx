@@ -108,11 +108,14 @@ interface NoteCardProps {
 function origin(note: NoteSummary, from?: string): { line?: string; work: CoveredWork | null } {
   const isHere = note.source !== null && note.source.id === from;
   const source = isHere ? note.place : sourceLine(note);
-  if (source) return { line: source, work: isHere ? null : note.source };
+  const here = note.books.find(({ id }) => id === from)?.part;
+  if (source) return { line: here ? `${here} · ${source}` : source, work: isHere ? null : note.source };
   // One without a source says what it is about.
   const [first, ...others] = note.books.filter(({ id }) => id !== from);
-  if (!first) return { work: null };
-  return { line: `About ${first.title}${others.length ? ` and ${others.length} more` : ""}`, work: first };
+  if (!first) return { line: here || undefined, work: null };
+  const about = [first.title, first.part].filter(Boolean).join(", ");
+  const line = `About ${about}${others.length ? ` and ${others.length} more` : ""}`;
+  return { line: here ? `${here} · ${line}` : line, work: first };
 }
 export const aboutLine = (note: NoteSummary, from?: string) => origin(note, from).line;
 export const workOf = (note: NoteSummary, from?: string) => origin(note, from).work;

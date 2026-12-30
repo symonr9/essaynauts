@@ -31,6 +31,7 @@ export const draftInput = z.strictObject({
       title: z.string().max(2000),
       author: z.string().max(2000),
       medium: z.enum(MEDIA),
+      form: z.string().max(40).nullable().optional(),
     })
     .nullable(),
   sources: z

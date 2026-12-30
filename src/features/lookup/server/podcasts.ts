@@ -6,9 +6,9 @@ import { offerPicture, openStart } from "./article";
 import { clean, decode, NO_FOUND_EDITION, whole } from "./describe";
 import { decodeFeed, hostName, readFeed } from "./feed";
 import { matchLibrary } from "./match";
-import { detailsOf, offerWorks, problems, type Service, searchOf } from "./service";
+import { detailsOf, offerWorks, problems, type Service, searchOf, stillOn, turnOf } from "./service";
 
-const PODCASTS: Service = {
+export const PODCASTS: Service = {
   id: "podcastindex",
   name: "Podcast Index",
   noun: "podcast",
@@ -23,10 +23,10 @@ const { unreadable } = problems(PODCASTS);
 /** A show describes itself before its episodes, so the rest of a long feed is not needed. */
 const FEED_BYTES = 1024 * 1024;
 const MOST_RESULTS = 24;
-const FEED_TYPES = "application/rss+xml,application/xml;q=0.9,text/xml;q=0.8,*/*;q=0.1";
+export const FEED_TYPES = "application/rss+xml,application/xml;q=0.9,text/xml;q=0.8,*/*;q=0.1";
 
 /** What the search said about a show, until the reader picks it. */
-interface Known {
+export interface KnownShow {
   feed: string;
   picture: string | null;
   genres: string[];
@@ -38,7 +38,7 @@ const webAddress = (value: unknown): string | null => {
   return ["http:", "https:"].includes(new URL(value).protocol) ? value : null;
 };
 
-function readShow(value: unknown): { found: Omit<Found, "inLibrary">; known: Known } | null {
+function readShow(value: unknown): { found: Omit<Found, "inLibrary">; known: KnownShow } | null {
   const show = object(value);
   const id = whole(show.collectionId, 1, 99_999_999_999);
   const title = clean(decode(clean(show.collectionName, 1000)), 500);
@@ -59,7 +59,27 @@ function readShow(value: unknown): { found: Omit<Found, "inLibrary">; known: Kno
   };
 }
 
-const plain = (text: string) =>
+/** Every show in a reply, in the order it came. */
+export async function askPodcasts(
+  app: App,
+  way: "search" | "lookup",
+  asked: Record<string, string>,
+  isPatient = false,
+) {
+  const url = new URL(`/${way}`, app.network.podcasts ?? "http://off.invalid");
+  for (const [name, value] of Object.entries(asked)) url.searchParams.set(name, value);
+  const reply = object(await searchOf(app, PODCASTS, url, isPatient)).results;
+  if (!Array.isArray(reply)) throw unreadable();
+  const shows = reply
+    .slice(0, 100)
+    .map(readShow)
+    .filter((show) => show !== null);
+  // A service that changed its answers must not pass for one that found nothing.
+  if (reply.length && !shows.length) throw unreadable();
+  return shows;
+}
+
+export const plain = (text: string) =>
   fold(text)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -72,14 +92,7 @@ function rank(title: string, asked: string): number {
 
 /** Shows, never episodes. The service answers once and has no further pages. */
 export async function searchPodcasts(app: App, text: string): Promise<FoundPage> {
-  const url = new URL("/search", app.network.podcasts ?? "http://off.invalid");
-  url.searchParams.set("term", text);
-  const reply = object(await searchOf(app, PODCASTS, url)).results;
-  if (!Array.isArray(reply)) throw unreadable();
-  const shows = reply
-    .slice(0, 100)
-    .map(readShow)
-    .filter((show) => show !== null)
+  const shows = (await askPodcasts(app, "search", { term: text }))
     .map((show) => ({ ...show, rank: rank(show.found.title, text) }))
     .sort((one, other) => one.rank - other.rank)
     .slice(0, MOST_RESULTS);
@@ -94,23 +107,28 @@ export async function searchPodcasts(app: App, text: string): Promise<FoundPage>
 
 /** The show's own feed says the rest. It can be anywhere, so it is opened as carefully as a reader's link. */
 export function podcastDetails(app: App, key: string): Promise<FoundDetails> {
-  return detailsOf<Known>(app, PODCASTS, key, async ({ feed, picture, genres }, signal) => {
-    const read = await openStart(app, feed, FEED_TYPES, FEED_BYTES, signal)
-      .then(({ bytes, type, url }) => readFeed(decodeFeed(bytes, type), url))
+  const turn = turnOf(app);
+  const read = async ({ feed, picture, genres }: KnownShow, signal: AbortSignal): Promise<FoundDetails> => {
+    const found = await openStart(app, feed, FEED_TYPES, FEED_BYTES, signal)
+      .then(({ bytes, type, url, isLate }) => ({ show: readFeed(decodeFeed(bytes, type), url), isLate }))
       // What the search said is still worth having.
       .catch(() => null);
-    const cover = read?.picture ?? picture;
+    stillOn(app, PODCASTS, turn);
+    const show = found?.show ?? null;
+    const cover = show?.picture ?? picture;
     return {
-      description: read?.description ?? null,
+      description: show?.description ?? null,
       genre: genres[0] ?? null,
       series: null,
       seriesPlace: null,
       tags: genres,
       edition: NO_FOUND_EDITION,
-      creator: read?.host ?? null,
+      creator: show?.host ?? null,
       facts: { kind: "podcast" },
       picture: cover && offerPicture(app, cover),
-      partial: read === null,
+      // A feed that ran out of time before the show was described can bring more.
+      partial: !show || (found!.isLate && !show.description),
     };
-  });
+  };
+  return detailsOf(app, PODCASTS, key, read, true);
 }

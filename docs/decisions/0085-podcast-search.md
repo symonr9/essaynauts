@@ -10,7 +10,7 @@ A podcast had to be added from the link of its page or found in Wikidata, which 
 
 1. **Search Podcast Index without a key.** Its search for replacing Apple’s gives the title, author, genres, cover and feed address of a show. The app sends its name and version, as the terms ask.
 2. **Read the feed of the chosen show.** One request brings the description, hosts and cover. Nothing is opened before the choice, and nothing is checked later.
-3. **Read the show, not its episodes.** The app reads at most the first megabyte of a feed.
+3. **Read the show, not its episodes.** The app reads at most the first megabyte of a feed. [Decision 0086](0086-episodes-in-notes.md) adds the list of episodes, read only when the reader opens it.
 4. **Put the typed title first.** The service matches any of the words, so the app sorts what arrives.
 5. **Keep going without the feed.** The title, author, genres and cover from the search stay, and the reader can try again.
 6. **Keep a copy of the cover.** It is made smaller and saved with the work, like any other cover.
@@ -43,7 +43,7 @@ The new boundaries are the app to Podcast Index, and the app to a feed and a pic
 | PS-T3 | Tampering | A feed or picture address is not a web address | Only `http` and `https`, checked again when opened | MED-18, MED-19 |
 | PS-T4 | Repudiation | Nobody can tell where a cover came from | The audit row says it came from the page, and the work keeps its key | ART-04 |
 | PS-T5 | Information disclosure | A show’s host learns what the reader searched for | Only the chosen show’s feed and cover are asked for, wherever they are kept, without cookies or a referrer. Those sites see the network address, as they do when any podcast app opens the feed | MED-18 |
-| PS-T6 | Denial of service | A huge, slow or deeply nested feed holds up the app | Limits for bytes, time and nesting. A slow feed can still delay the next podcast search by up to 12 seconds | MED-19 |
+| PS-T6 | Denial of service | A huge, slow or deeply nested feed holds up the app | Limits for bytes, time and nesting. The next podcast search does not wait for a feed | MED-19 |
 | PS-T7 | Elevation of privilege | The page asks the server to open any feed or picture | Only shows a search has offered, and pictures under names the server made up | MED-18 |
 
 ## Verification
@@ -54,4 +54,4 @@ The new boundaries are the app to Podcast Index, and the app to a feed and a pic
 
 ## Revisit
 
-Revisit when choosing an episode for a Note is built, if the search without a key ends, or before a hosted release.
+Revisit if the search without a key ends, or before a hosted release.

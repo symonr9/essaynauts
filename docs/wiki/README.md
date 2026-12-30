@@ -128,9 +128,13 @@ Yes. Settings has one choice for Quotes under **General** and one for other Note
 
 Yes. Uploading, pasting or dropping a cover opens a popup, and **Crop** under a cover opens it again. Choose tall or wide, then zoom and move the picture. The whole picture is kept, so the crop can change later. [Decision 0075](../decisions/0075-cover-shapes.md) gives the reasons, and [LIB-37](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
 
+### How do I say which episode a Note is about?
+
+Link the Note to the podcast, then press the list button beside **Episode**. Search the titles or show notes and choose one. You can also type it, which is the only way with online search off or for an older episode the show no longer lists. [Decision 0086](../decisions/0086-episodes-in-notes.md)
+
 ### Can I add podcasts and sermons?
 
-Yes. Choose **Talk** in Add to library, then its kind. Search for a podcast, paste a link and choose **Get details**, or type the details. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
+Yes. Choose **Talk** in Add to library, then its kind. Search for a podcast, paste a link and choose **Get details**, or type the details. Add a podcast once, and pick or type the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
 
 ### Can I add an article from its link?
 

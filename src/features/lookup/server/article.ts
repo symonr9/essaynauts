@@ -101,14 +101,20 @@ async function open(app: App, start: string, accept: string, signal: AbortSignal
   throw refused();
 }
 
-/** The start of a long page. What comes after is not needed, so it is not waited for. */
-async function readStart(reply: Response, limit: number): Promise<Buffer> {
+/**
+ * The start of a long page. What comes after is not needed, so it is not waited for. With a signal, what arrived before
+ * time ran out is enough.
+ */
+async function readStart(reply: Response, limit: number, until?: AbortSignal): Promise<Buffer> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   const reader = reply.body?.getReader();
   while (reader && size < limit) {
-    const { done, value } = await reader.read();
-    if (done) break;
+    const { done, value } = await reader.read().catch((error: unknown) => {
+      if (until?.aborted && size > 0) return { done: true, value: undefined };
+      throw error;
+    });
+    if (done || !value) break;
     chunks.push(value);
     size += value.byteLength;
   }
@@ -126,8 +132,16 @@ export async function openStart(
 ) {
   const until = AbortSignal.any([signal, stateOf(app).off.signal]);
   const { reply, url } = await open(app, address, accept, until);
-  const bytes = await readStart(reply, limit);
-  return { bytes, type: reply.headers.get("content-type") ?? "", url: url.href };
+  const bytes = await readStart(reply, limit, signal);
+  /** Time ran out, so another try can bring more. */
+  const isLate = signal.aborted;
+  return {
+    bytes,
+    isLate,
+    isCut: isLate || bytes.length >= limit,
+    type: reply.headers.get("content-type") ?? "",
+    url: url.href,
+  };
 }
 
 /** Let the page ask for this picture, under a name that says nothing about where it is. */

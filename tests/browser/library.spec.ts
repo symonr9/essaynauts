@@ -523,7 +523,9 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
   await page.getByRole("link", { name: "Open the library" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games, podcasts, articles and talks will show up here.", {
+      exact: false,
+    }),
   ).toBeVisible();
 });
 

@@ -137,6 +137,12 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
               </p>
             )}
             {lost && <p>These will be removed, because this entry already has them: {lost}.</p>}
+            {found.parts > 0 && (
+              <p>
+                {found.parts === 1 ? "One note names" : `${found.parts} notes name`} a different episode for
+                each entry. Only one episode stays on {found.parts === 1 ? "it" : "each"}.
+              </p>
+            )}
             {found.between && <p>The celestial event between these two worlds will be removed.</p>}
             {unused && <p>These will be removed, because they may not match this entry: {unused}.</p>}
             {book.hidden && <p>This entry is hidden, so everything you merge into it will be hidden too.</p>}

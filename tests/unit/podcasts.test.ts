@@ -143,6 +143,25 @@ describe("MED-18 podcasts", () => {
     expect((await details()).partial).toBe(false);
   });
 
+  it("offers another try when time ran out before the show was described", async () => {
+    app.network = { ...app.network, deadline: 100 };
+    const { page } = app.network;
+    app.network.page = async (url, options) => {
+      await page!(url, options);
+      const start = new TextEncoder().encode("<rss><channel><title>The Harbor Hour</title>");
+      return new Response(
+        new ReadableStream({
+          start(stream) {
+            stream.enqueue(start);
+            options.signal.addEventListener("abort", () => stream.error(options.signal.reason));
+          },
+        }),
+      );
+    };
+    await search();
+    expect((await details()).partial).toBe(true);
+  });
+
   it("never opens a feed that is not on the public web", async () => {
     found = { results: [{ ...HOUR, feedUrl: "http://inside.example/feed" }] };
     await search();

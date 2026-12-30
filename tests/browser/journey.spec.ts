@@ -41,7 +41,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
     await page.goto(`${server.url}/library`);
     await expect(
-      page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
+      page.getByText("Books, movies, TV shows, games, podcasts, articles and talks will show up here.", {
         exact: false,
       }),
     ).toBeVisible();
@@ -239,7 +239,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
     await page.getByRole("link", { name: "Go to my library" }).click();
     await expect(
-      page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
+      page.getByText("Books, movies, TV shows, games, podcasts, articles and talks will show up here.", {
         exact: false,
       }),
     ).toBeVisible();

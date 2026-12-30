@@ -6,7 +6,7 @@ import { useEntered } from "@/ui/entered";
 import { Paged } from "@/ui/paged";
 import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";
-import { type Medium, wordsFor } from "../shared/media";
+import { kindName, type Medium } from "../shared/media";
 import { BookCover } from "./cover";
 import { Suggestions } from "./suggestions";
 
@@ -15,6 +15,8 @@ export interface PickedBook {
   title: string;
   author: string;
   medium: Medium;
+  /** The kind of a talk, where it is known. */
+  form?: string | null;
 }
 
 export const bookLabel = ({ title, author }: { title: string; author: string }) =>
@@ -44,11 +46,11 @@ export function BookPicker({ title, open, onClose, ...props }: BookPickerProps) 
 }
 
 /** Names anything but a book, because a novel and its movie often share a title. */
-function PickLabel(book: PickedBook) {
+function PickLabel({ form = null, ...book }: PickedBook) {
   return (
     <span>
       {bookLabel(book)}
-      {book.medium !== "book" && <span className="small quiet"> · {wordsFor(book.medium).label}</span>}
+      {book.medium !== "book" && <span className="small quiet"> · {kindName(book.medium, form)}</span>}
     </span>
   );
 }
@@ -85,8 +87,8 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
         {({ books }) =>
           books.length ? (
             <ul className="stack-tight pick-list">
-              {books.map(({ id, title: name, author, cover, coverCrop, medium }) => {
-                const book = { id, title: name, author, medium };
+              {books.map(({ id, title: name, author, cover, coverCrop, medium, form }) => {
+                const book = { id, title: name, author, medium, ...(form && { form }) };
                 const label = <PickLabel {...book} />;
                 return (
                   <li key={id}>

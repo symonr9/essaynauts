@@ -71,7 +71,13 @@ export const question = z
     name: z.string().max(500).default(""),
     /** The work that the reader chose instead. */
     book: z
-      .strictObject({ id, title: z.string(), author: z.string(), medium: z.enum(MEDIA) })
+      .strictObject({
+        id,
+        title: z.string(),
+        author: z.string(),
+        medium: z.enum(MEDIA),
+        form: z.string().max(40).nullable().optional(),
+      })
       .nullable()
       .default(null),
   })

@@ -125,6 +125,8 @@ Built, with the [open parts](02-library-and-imports.md#other-media) listed besid
 | MED-17 | Jest with synthetic records. Playwright with a 127.0.0.1 server. | Assert the asked address, the kind filter, no request before the press, the saved work and that the review uses it. |
 | MED-18 | Jest with synthetic replies in the shape of real ones. Playwright with a 127.0.0.1 server. | Assert the order, each asked address, the filled fields, the stored cover and no request before the choice or with search off. |
 | MED-19 | Jest. Pass synthetic feeds to the reader. | Compare exact facts, and a time limit for the hostile ones. |
+| MED-20 | Jest with a synthetic feed. Playwright with a 127.0.0.1 server. | Assert each asked address, the order, the pages, the found show, what a slow feed keeps and that other work goes on. |
+| MED-21 | Jest and Playwright. | Assert the episode of each link after a save, a change, a search and a merge. |
 | ART-01 | Jest. Post valid and hostile addresses through the real routes. | Assert the stored address and facts, a 400 for each refusal and an empty address after the medium changes. |
 | ART-02 | Jest and Playwright. Move one article through every status. | Count one planet and two milestones, and compare the series slots. |
 | ART-03 | Jest. Pass synthetic pages to the page reader. | Compare exact fields, and bound the time for hostile pages. |

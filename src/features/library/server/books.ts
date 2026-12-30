@@ -12,6 +12,7 @@ import {
   importLink,
   milestone,
   note,
+  noteBook,
   planet,
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
@@ -158,7 +159,8 @@ function isMediumFixed(app: App, db: Db, row: Row): boolean {
   if (row.lookupKey) return true;
   const used = db
     .select({
-      notes: sql<number>`exists (select 1 from ${note} where ${note.bookId} = ${row.id})`,
+      notes: sql<number>`exists (select 1 from ${note} where ${note.bookId} = ${row.id})
+        or exists (select 1 from ${noteBook} where ${noteBook.bookId} = ${row.id} and ${noteBook.part} <> '')`,
       links: sql<number>`exists (select 1 from ${importLink} where ${importLink.bookId} = ${row.id})`,
       editions: sql<number>`(select count(*) from ${edition} where ${edition.bookId} = ${row.id})`,
     })

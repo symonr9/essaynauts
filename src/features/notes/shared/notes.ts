@@ -46,6 +46,8 @@ const fields = {
   happenedOn: readingDate.nullable(),
   books: z.array(id).max(50),
 };
+/** Which part of a linked work a Note is about, by the ID of the work. One left out keeps what it had. */
+const parts = z.record(id, short).refine((named) => Object.keys(named).length <= 50);
 
 export const noteInput = z.strictObject({
   /** Chosen by the page, so a repeated request finds the record the first one made. */
@@ -61,13 +63,17 @@ export const noteInput = z.strictObject({
   url: fields.url.default(null),
   happenedOn: fields.happenedOn.default(null),
   books: fields.books.default([]),
+  parts: parts.optional(),
   tags: z
     .array(z.string().transform(cleanTag).pipe(z.string().min(1).max(60)))
     .max(50)
     .default([]),
 });
 
-export const noteChange = z.strictObject(fields).partial().extend({ baseRevision: z.int().positive() });
+export const noteChange = z
+  .strictObject({ ...fields, parts })
+  .partial()
+  .extend({ baseRevision: z.int().positive() });
 
 export const highlightInput = z.strictObject({
   /** Chosen by the page, so a repeated request finds the record the first one made. */
@@ -101,12 +107,19 @@ export interface BookLabel {
   title: string;
   author: string;
   medium: Medium;
+  /** The kind of a talk, where it is known. */
+  form?: string | null;
 }
 
 /** A work with what its cover needs, for a card or a page that can show it. */
 export interface CoveredWork extends BookLabel {
   cover: string | null;
   coverCrop: CoverCrop | null;
+}
+
+/** A work that a Note is about, and the part of it, such as an episode. */
+export interface LinkedWork extends CoveredWork {
+  part: string;
 }
 
 export interface NoteSummary {
@@ -120,7 +133,7 @@ export interface NoteSummary {
   url: string | null;
   updatedAt: string;
   /** What it is about, apart from its source. */
-  books: CoveredWork[];
+  books: LinkedWork[];
   tags: Tag[];
 }
 

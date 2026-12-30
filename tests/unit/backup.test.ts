@@ -606,6 +606,7 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "ALTER TABLE note_book DROP COLUMN part",
   "ALTER TABLE import_source DROP COLUMN url; ALTER TABLE import_source DROP COLUMN unmarked",
   "ALTER TABLE import_source DROP COLUMN sorting; ALTER TABLE import_source DROP COLUMN book_id; DROP TABLE import_draft",
   // A restore compares the words of each index, so these are as they shipped.
@@ -715,7 +716,7 @@ describe("BACKUP-01 pictures and older backups", () => {
     await browse("POST", `/linked/note/${one}`, { kind: "note", id: two });
     await browse("POST", "/reflections", { claim: "Kept", text: "T" });
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 3);
+      rewind(db, 4);
       db.exec(`INSERT INTO subject SELECT 's', id, 'Trust', 'trust', NULL, '2026-01-01' FROM owner;
         INSERT INTO connection (id, owner_id, pair, note_id, subject_id, created_at)
           SELECT 'c', id, 'p', '${one}', 's', '2026-01-01' FROM owner;
@@ -733,7 +734,7 @@ describe("BACKUP-01 pictures and older backups", () => {
   it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
     const { browse } = await filled();
     await browse("PATCH", "/settings", { theme: "day" });
-    const bytes = altered(await backupOf(browse), (db) => rewind(db, 7));
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 9));
     await browse("PATCH", "/settings", { theme: "night", autoSources: false });
     const checked = await browse("POST", "/restore", bytes);
     expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);
@@ -816,7 +817,7 @@ describe("BACKUP-02 what a sound backup must never trip over", () => {
   it("does not call a backup damaged when another program holds its upgrade copy", async () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 2);
+      rewind(db, 3);
     });
     const real = fs.renameSync;
     jest.spyOn(fs, "renameSync").mockImplementation((from, to) => {

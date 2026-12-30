@@ -288,7 +288,7 @@ export function readPage(html: string, asked: string, reached: string, medium: P
     year: published ? Number(published.slice(0, 4)) : null,
     picture: pictures.map((one) => resolve(one, reached)).find(Boolean) ?? null,
     details: {
-      description: described.map(readHtml).find(Boolean) ?? null,
+      description: described.map((one) => readHtml(one)).find(Boolean) ?? null,
       genre: null,
       series: null,
       seriesPlace: null,

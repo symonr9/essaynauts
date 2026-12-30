@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
+import { EpisodeField, EpisodePicker, hasEpisodes } from "@/features/library/client/episode-field";
 import { ReadingDate } from "@/features/library/client/reading-date";
 import { type Book, type BookPage, describeEdition } from "@/features/library/shared/library";
 import { TagChips, withTags } from "@/features/library/client/tags";
@@ -32,6 +33,8 @@ export interface NoteValues {
   url: string;
   happenedOn: string;
   books: PickedBook[];
+  /** Which episode or part of a linked work, by the ID of the work. */
+  parts: Record<string, string>;
   tags: string[];
   /** A tag typed and not yet added. It is saved with the rest. */
   tag: string;
@@ -49,6 +52,7 @@ export const EMPTY_NOTE: NoteValues = {
   url: "",
   happenedOn: "",
   books: [],
+  parts: {},
   tags: [],
   tag: "",
 };
@@ -68,6 +72,7 @@ export const noteValues = (note: Note): NoteValues => ({
   url: note.url ?? "",
   happenedOn: note.happenedOn ?? "",
   books: note.books.map(pickedFrom),
+  parts: Object.fromEntries(note.books.filter(({ part }) => part).map(({ id, part }) => [id, part])),
   tags: [],
   tag: "",
 });
@@ -86,6 +91,9 @@ function requestOf(value: NoteValues) {
     url: kind === "link" ? value.url.trim() || null : null,
     happenedOn: kind === "anecdote" ? value.happenedOn || null : null,
     books: value.books.map((book) => book.id),
+    parts: Object.fromEntries(
+      value.books.filter(({ medium }) => hasEpisodes(medium)).map(({ id }) => [id, value.parts[id] ?? ""]),
+    ),
   };
 }
 
@@ -99,6 +107,10 @@ const TEXT_LABEL: Record<NoteKind, string> = {
 /** Choosing the same book again, or returning to the saved one, keeps its edition. */
 const editionFor = (bookId: string | undefined, ...known: NoteValues[]) =>
   known.find((item) => item.editionId && item.source?.id === bookId)?.editionId ?? "";
+
+/** An episode, and a time in it, belong to their show alone. */
+const leavingEpisode = (from: PickedBook | null, to?: PickedBook) =>
+  from && hasEpisodes(from.medium) && from.id !== to?.id ? { chapter: "", page: "" } : {};
 
 interface NoteFormProps {
   /** Keeps unsaved text apart for each Note. */
@@ -141,6 +153,8 @@ export function NoteForm({
   }, [isToWrite]);
   const dateHint = useId();
   const [picking, setPicking] = useState<"source" | "books" | null>(null);
+  /** The podcast whose episodes are listed. A linked one keeps its episode apart from the source of a Quote. */
+  const [listed, setListed] = useState<(PickedBook & { isSource: boolean }) | null>(null);
   // Nothing typed during a save can be lost, because the form takes no changes until it ends.
   const set: typeof draft.set = (change) => !busy && draft.set(change);
   const own = value.kind === "thought" || value.kind === "anecdote";
@@ -162,8 +176,8 @@ export function NoteForm({
           });
       draft.clear();
       if (!isAnother || !onAnother) return onSaved(saved);
-      const { kind, source, editionId, chapter, attribution, books } = value;
-      onAnother(saved, { kind, source, editionId, chapter, attribution, books });
+      const { kind, source, editionId, chapter, attribution, books, parts } = value;
+      onAnother(saved, { kind, source, editionId, chapter, attribution, books, parts });
       setStale(false);
       setBusy(false);
       form.current?.querySelector<HTMLElement>(kind === "link" ? "input[type=url]" : "textarea")?.focus();
@@ -250,7 +264,12 @@ export function NoteForm({
           )}
         </Field>
         {value.kind === "quote" && (
-          <Source draft={{ ...draft, set }} isNew={!note} onPick={() => setPicking("source")} />
+          <Source
+            draft={{ ...draft, set }}
+            isNew={!note}
+            onPick={() => setPicking("source")}
+            onChoose={(source) => setListed({ ...source, isSource: true })}
+          />
         )}
         {value.kind === "anecdote" && (
           <div className="stack-tight">
@@ -300,7 +319,18 @@ export function NoteForm({
           {value.books.length > 0 && (
             <ul className="stack-tight">
               {value.books.map((book) => (
-                <li key={book.id}>{bookLabel(book)}</li>
+                <li key={book.id} className="stack-tight">
+                  <span>{bookLabel(book)}</span>
+                  {hasEpisodes(book.medium) && (
+                    <EpisodeField
+                      work={book}
+                      isLinked
+                      value={value.parts[book.id] ?? ""}
+                      onChange={(part) => set((now) => ({ parts: { ...now.parts, [book.id]: part } }))}
+                      onChoose={() => setListed({ ...book, isSource: false })}
+                    />
+                  )}
+                </li>
               ))}
             </ul>
           )}
@@ -373,6 +403,16 @@ export function NoteForm({
           </div>
         </InWindowPart>
       </form>
+      <EpisodePicker
+        work={listed}
+        chosen={listed?.isSource ? value.chapter : ((listed && value.parts[listed.id]) ?? "")}
+        onClose={() => setListed(null)}
+        onPick={(title) =>
+          set((now) =>
+            listed!.isSource ? { chapter: title } : { parts: { ...now.parts, [listed!.id]: title } },
+          )
+        }
+      />
       <BookPicker
         title={picking === "source" ? "Where is this quote from?" : "What is this about?"}
         open={picking !== null}
@@ -382,7 +422,11 @@ export function NoteForm({
         onPick={(books) =>
           set(
             picking === "source"
-              ? { source: books[0] ?? null, editionId: editionFor(books[0]?.id, value, initial) }
+              ? {
+                  source: books[0] ?? null,
+                  editionId: editionFor(books[0]?.id, value, initial),
+                  ...leavingEpisode(value.source, books[0]),
+                }
               : { books },
           )
         }
@@ -423,9 +467,10 @@ interface SourceProps {
   draft: Draft<NoteValues>;
   isNew: boolean;
   onPick: () => void;
+  onChoose: (source: PickedBook) => void;
 }
 
-function Source({ draft, isNew, onPick }: SourceProps) {
+function Source({ draft, isNew, onPick, onChoose }: SourceProps) {
   const { value, set } = draft;
   const book = useResource<Book>(value.source ? `/books/${value.source.id}` : null);
   const words = wordsFor(value.source?.medium ?? "book");
@@ -456,7 +501,7 @@ function Source({ draft, isNew, onPick }: SourceProps) {
             <Button
               onClick={(event) => {
                 const row = event.currentTarget.parentElement;
-                set({ source: null, editionId: "" });
+                set({ source: null, editionId: "", ...leavingEpisode(value.source) });
                 rescueFocus(() => row?.querySelector("button"));
               }}
             >
@@ -491,7 +536,16 @@ function Source({ draft, isNew, onPick }: SourceProps) {
             )}
           </Field>
         )}
-        {text("chapter", words.chapter.label, words.chapter.hint)}
+        {value.source && hasEpisodes(value.source.medium) ? (
+          <EpisodeField
+            work={value.source}
+            value={value.chapter}
+            onChange={(chapter) => set({ chapter })}
+            onChoose={() => onChoose(value.source!)}
+          />
+        ) : (
+          text("chapter", words.chapter.label, words.chapter.hint)
+        )}
         {text("page", words.page.label, words.page.hint)}
       </div>
     </fieldset>

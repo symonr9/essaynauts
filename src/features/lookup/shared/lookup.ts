@@ -69,6 +69,25 @@ export interface FoundArticle {
   picture: string | null;
   details: FoundDetails;
 }
+/** One episode of a podcast in the library, as the show's own feed describes it. */
+export interface Episode {
+  title: string;
+  /** The day it came out, such as 2026-05-04. */
+  date: string | null;
+  minutes: number | null;
+  /** The show notes, in plain paragraphs. */
+  notes: string | null;
+}
+export interface EpisodePage {
+  /** The show as Podcast Index names it, when it was found by its title and not by its number. */
+  guess: { title: string; host: string | null } | null;
+  total: number;
+  episodes: Episode[];
+  next: number | null;
+  /** The feed was too long or too slow to read to its end. */
+  isCut: boolean;
+}
+
 /** An article already in the library is named without asking its site again. */
 export interface ArticleReply {
   inLibrary: { id: string; title: string; hidden: boolean } | null;

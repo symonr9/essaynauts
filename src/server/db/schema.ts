@@ -247,6 +247,8 @@ export const noteBook = sqliteTable(
     bookId: text("book_id")
       .notNull()
       .references(() => book.id),
+    /** Which part of it the Note is about, such as an episode. A Quote keeps the place of its source on the Note. */
+    part: text("part").notNull().default(""),
   },
   (table) => [
     primaryKey({ columns: [table.noteId, table.bookId] }),

@@ -312,7 +312,9 @@ test("Fills what it can when the details do not arrive, and tries again", async 
   await search(dialog, "left hand of darkness");
   openLibrary.silent = true;
   await dialog.getByRole("button", { name: /^Choose The Left Hand of Darkness/ }).click();
-  await expect(dialog.getByText("Couldn’t load the description and other details.")).toBeVisible();
+  await expect(
+    dialog.getByRole("paragraph").filter({ hasText: "Couldn’t load the description and other details." }),
+  ).toBeVisible();
   await expect(dialog.getByLabel("First published")).toHaveValue("1969");
   await dialog.getByLabel("What it’s about").fill("My own words");
   openLibrary.silent = false;

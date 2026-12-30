@@ -133,6 +133,8 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  /** The reader asked again for the details of this result. */
+  const [isAgain, setIsAgain] = useState(false);
   /** The reader's own picture. The browser cannot keep it with the typed words, so leaving the form lets it go. */
   const [ownCover, setOwnCover] = useState<File | null>(null);
   /** The page of an article or a talk is being read. */
@@ -205,18 +207,23 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           coverId: now.coverId ?? more.covers?.[0] ?? null,
           details: more.partial ? "partial" : "done",
         }));
-        setSaid("Details added.");
+        setSaid(more.partial ? "Some details couldn’t be loaded." : "Details added.");
         // Trying again brings no cover back that the reader changed or took off.
         if (!more.picture || cover.current.ownCover || latest.current.value.coverLeftOut) return;
         latest.current.set({ picture: more.picture });
         askForPicture.current(more.picture);
       },
-      () => controller.signal.aborted || latest.current.set({ details: "failed" }),
+      () => {
+        if (controller.signal.aborted) return;
+        latest.current.set({ details: "failed" });
+        setSaid("Couldn’t load the description and other details.");
+      },
     );
     return () => controller.abort();
   }, [waiting, lookupKey]);
 
   const fill = (found: Found, isbn: string | null) => {
+    setIsAgain(false);
     letGoOfPicture();
     if (isReading) {
       setIsReading(false);
@@ -514,8 +521,17 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
               </p>
               {medium === "book" && coverId === null && <p>No cover found.</p>}
             </div>
-            {(details === "failed" || details === "partial") && (
-              <Button kind="quiet" onClick={() => set({ details: "waiting" })}>
+            {(details === "failed" || details === "partial" || (isAgain && waiting)) && (
+              // It stays while it works, so focus stays on it.
+              <Button
+                kind="quiet"
+                busy={waiting}
+                onClick={() => {
+                  setIsAgain(true);
+                  setSaid("Getting more details…");
+                  set({ details: "waiting" });
+                }}
+              >
                 Try again
               </Button>
             )}

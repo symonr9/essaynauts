@@ -9,7 +9,7 @@ import { type AnswerSettings, canAnswer, modelLabel, providerLabel } from "@/fea
 import { PageHeader } from "@/features/help/client/page-header";
 import { AddBook } from "@/features/library/client/add-book";
 import { BookPicker, type PickedBook } from "@/features/library/client/book-picker";
-import { wordsFor } from "@/features/library/shared/media";
+import { kindName } from "@/features/library/shared/media";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice } from "@/ui/controls";
 import { rescueFocus } from "@/ui/rescue-focus";
@@ -958,7 +958,7 @@ function Source({
             {book.title}
             <span className="small quiet">
               {book.author && ` · ${book.author}`}
-              {book.medium !== "book" && ` · ${wordsFor(book.medium).label}`}
+              {book.medium !== "book" && ` · ${kindName(book.medium, book.form ?? null)}`}
             </span>
           </>
         ) : (

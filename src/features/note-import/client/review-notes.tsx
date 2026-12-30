@@ -465,7 +465,9 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
         <strong>{bookLabel(work.book ?? work)}</strong>
         <span className="small quiet">
           {" · "}
-          {work.book ? wordsFor(work.book.medium).label : kindName(work.medium, work.kind ?? null)}
+          {work.book
+            ? kindName(work.book.medium, work.book.form ?? null)
+            : kindName(work.medium, work.kind ?? null)}
           {" · "}
           {work.book ? "In your library" : "Will be added to your library"}
           {work.book && isNamedOtherwise(work, work.book) && ` · Your notes say ${bookLabel(work)}`}
@@ -738,6 +740,8 @@ function EditNote({ note, works, onSave }: EditProps) {
   useEntered({ dirty: tag !== "" || JSON.stringify(value) !== JSON.stringify(first) });
   const set = (change: Partial<ImportNote>) => setValue((now) => ({ ...now, ...change }));
   const isQuote = value.kind === "quote";
+  const about = value.work === null ? undefined : works[value.work];
+  const place = wordsFor((about?.book ?? about)?.medium ?? "book");
   return (
     <form
       className="stack"
@@ -818,7 +822,7 @@ function EditNote({ note, works, onSave }: EditProps) {
       {(isQuote || value.chapter || value.page || value.speaker) && (
         <div className="grid">
           <Field
-            label="Chapter"
+            label={place.chapter.label}
             hint={isQuote ? undefined : "This will be added to the start of your thought."}
           >
             {(control) => (
@@ -830,7 +834,7 @@ function EditNote({ note, works, onSave }: EditProps) {
               />
             )}
           </Field>
-          <Field label="Page">
+          <Field label={place.page.label}>
             {(control) => (
               <input
                 {...control}

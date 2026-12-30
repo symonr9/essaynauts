@@ -29,7 +29,7 @@ import { EMPTY_BATCH, type EmptyTrash } from "@/server/trash";
 import type { Emptied, TrashCount } from "@/ui/empty-trash";
 import { follow, isRange } from "../shared/anchor";
 import {
-  type CoveredWork,
+  type LinkedWork,
   describePlace,
   type highlightChange,
   type highlightInput,
@@ -84,11 +84,21 @@ function check(app: App, tx: Db, row: Pick<Row, "kind" | "text" | "url" | "bookI
   }
 }
 
-function linkBooks(app: App, tx: Db, noteId: string, books: string[]) {
+function linkBooks(
+  app: App,
+  tx: Db,
+  noteId: string,
+  books: string[] | undefined,
+  parts: Record<string, string> = {},
+) {
+  const before = tx.select().from(noteBook).where(eq(noteBook.noteId, noteId)).all();
+  const kept = new Map(before.map(({ bookId, part }) => [bookId, part]));
+  const named = new Map(Object.entries(parts));
   tx.delete(noteBook).where(eq(noteBook.noteId, noteId)).run();
-  for (const bookId of new Set(books)) {
+  for (const bookId of new Set(books ?? kept.keys())) {
     findBook(app, tx, bookId);
-    tx.insert(noteBook).values({ noteId, bookId }).run();
+    const part = named.get(bookId) ?? kept.get(bookId) ?? "";
+    tx.insert(noteBook).values({ noteId, bookId, part }).run();
   }
 }
 
@@ -100,7 +110,7 @@ export function insertNote(
   /** The day an imported one was written. */
   written: string | null = null,
 ): boolean {
-  const { books, tags, id, ...values } = input;
+  const { books, parts, tags, id, ...values } = input;
   if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return false;
   // Noon is the same day in nearly every time zone.
   const now = written === null ? app.timestamp() : `${written}T12:00:00.000Z`;
@@ -118,7 +128,7 @@ export function insertNote(
   };
   check(app, tx, row);
   tx.insert(note).values(row).run();
-  linkBooks(app, tx, id, books);
+  linkBooks(app, tx, id, books, parts);
   for (const name of tags) attachTag(app, tx, "notes", id, name);
   return true;
 }
@@ -132,7 +142,7 @@ export async function createNote(app: App, input: z.output<typeof noteInput>): P
 export async function changeNote(app: App, id: string, input: z.output<typeof noteChange>): Promise<Note> {
   await app.write((tx) => {
     const current = findUsableNote(app, tx, id);
-    const { baseRevision, books, ...changes } = input;
+    const { baseRevision, books, parts, ...changes } = input;
     if (current.revision !== baseRevision) throw stale();
     const next = { ...current, ...changes, revision: current.revision + 1, updatedAt: app.timestamp() };
     if (!changes.editionId) {
@@ -155,16 +165,16 @@ export async function changeNote(app: App, id: string, input: z.output<typeof no
       }
     }
     tx.update(note).set(next).where(own(app, id)).run();
-    if (books) linkBooks(app, tx, id, books);
+    if (books || parts) linkBooks(app, tx, id, books, parts);
   });
   return getNote(app, id);
 }
 
 /** What each Note on one page of a list is about, read at once. */
-function booksOfAll(app: App, ids: string[]): Map<string, CoveredWork[]> {
-  const found = new Map<string, CoveredWork[]>();
+function booksOfAll(app: App, ids: string[]): Map<string, LinkedWork[]> {
+  const found = new Map<string, LinkedWork[]>();
   const rows = app.db
-    .select({ noteId: noteBook.noteId, ...sourceBook })
+    .select({ noteId: noteBook.noteId, part: noteBook.part, ...sourceBook })
     .from(noteBook)
     .innerJoin(book, eq(book.id, noteBook.bookId))
     .where(and(inArray(noteBook.noteId, ids), checked(book.ownerId, app.ownerId)))
@@ -216,7 +226,7 @@ export function readNote(app: App, id: string): Omit<Note, "hasLinks" | "hasRefl
     updatedAt: row.updatedAt,
     trashed: row.trashedAt !== null,
     books: db
-      .select(sourceBook)
+      .select({ ...sourceBook, part: noteBook.part })
       .from(noteBook)
       .innerJoin(book, eq(book.id, noteBook.bookId))
       .where(eq(noteBook.noteId, id))
@@ -285,7 +295,10 @@ const PREVIEW = 1200;
 
 export function listNotes(app: App, query: NoteQuery): NotePage {
   const { bookId, search, limit = PAGE_SIZE } = query;
-  const searched = [note.text, note.commentary, note.attribution, note.url, book.title, book.author];
+  const searched = [
+    ...[note.text, note.commentary, note.chapter, note.attribution],
+    ...[note.url, book.title, book.author],
+  ];
   const down = query.down ?? true;
   const by = query.sort === "added" ? note.createdAt : note.updatedAt;
   const matching = and(
@@ -298,7 +311,12 @@ export function listNotes(app: App, query: NoteQuery): NotePage {
       ? sql`${note.id} in (select ${note.id} from ${note} where ${note.bookId} = ${bookId}
           union select ${noteBook.noteId} from ${noteBook} where ${noteBook.bookId} = ${bookId})`
       : undefined,
-    search ? or(...searched.map((column) => contains(column, search))) : undefined,
+    search
+      ? or(
+          ...searched.map((column) => contains(column, search)),
+          sql`exists (select 1 from ${noteBook} where ${noteBook.noteId} = ${note.id} and ${noteBook.part} <> '' and ${contains(noteBook.part, search)})`,
+        )
+      : undefined,
   );
   const rows = app.db
     .select({
@@ -448,7 +466,7 @@ export function listQuotes(
   const matching = (...columns: Parameters<typeof contains>[0][]) =>
     search
       ? or(
-          ...[...columns, note.attribution, book.title, book.author].map((column) =>
+          ...[...columns, note.chapter, note.attribution, book.title, book.author].map((column) =>
             contains(column, search),
           ),
         )

@@ -157,6 +157,15 @@ export function previewMerge(app: App, id: string, fromId: string): MergePreview
     startedOn: lost("startedOn"),
     finishedOn: lost("finishedOn"),
     description: lost("description") !== null,
+    // Everything a Note says about either entry comes together in one place.
+    parts: db.get<{ total: number }>(sql`select count(*) as total from (
+      select id from (
+        select ${note.id} as id, ${note.chapter} as part from ${note}
+          where ${note.bookId} in (${id}, ${fromId}) and ${note.trashedAt} is null
+        union
+        select ${note.id}, ${noteBook.part} from ${noteBook} join ${note} on ${note.id} = ${noteBook.noteId}
+          where ${noteBook.bookId} in (${id}, ${fromId}) and ${note.trashedAt} is null
+      ) where part <> '' group by id having count(*) > 1)`)!.total,
     world: hasWorld(db, id) && hasWorld(db, fromId),
     artifacts: left.filter(({ kind }) => kind === "artifact").length,
     events: left.filter(({ kind }) => kind === "celestial").length - between.length,
@@ -281,6 +290,13 @@ function moveDiscoveries(tx: Db, intoId: string, fromId: string): void {
   }
 }
 
+/** A Note linked to both entries keeps the part it names, such as an episode, when only one link has it. */
+function keepParts(tx: Db, intoId: string, fromId: string): void {
+  tx.run(sql`update note_book set part = other.part from note_book as other
+    where note_book.book_id = ${intoId} and note_book.part = ''
+    and other.part <> '' and other.note_id = note_book.note_id and other.book_id = ${fromId}`);
+}
+
 /** Point every link at the entry that stays, once each. */
 function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
   tx.update(note).set({ bookId: intoId }).where(eq(note.bookId, fromId)).run();
@@ -292,6 +308,7 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
     [essayBook, essayBook.bookId, essayBook.essayId],
     [savedPromptBook, savedPromptBook.bookId, savedPromptBook.promptId],
   ] as const) {
+    if (links === noteBook) keepParts(tx, intoId, fromId);
     const has = tx.select({ id: item }).from(links).where(eq(column, intoId));
     tx.delete(links)
       .where(and(eq(column, fromId), inArray(item, has)))
@@ -304,6 +321,9 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
     .run();
   tx.update(bookTag).set({ itemId: intoId }).where(eq(bookTag.itemId, fromId)).run();
   // A Quote from one that also linked to the other now has it as its source only.
+  tx.run(sql`update note set chapter = link.part from note_book as link
+    where note.book_id = ${intoId} and note.chapter = ''
+    and link.note_id = note.id and link.book_id = ${intoId} and link.part <> ''`);
   const quoted = tx.select({ id: note.id }).from(note).where(eq(note.bookId, intoId));
   tx.delete(noteBook)
     .where(and(eq(noteBook.bookId, intoId), inArray(noteBook.noteId, quoted)))

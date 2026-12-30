@@ -7,7 +7,7 @@ import { readAnswers } from "@/features/answers/server/settings";
 import { insertBook } from "@/features/library/server/books";
 import { cleanAddress } from "@/features/library/shared/address";
 import { editionInput, MAX_TAG } from "@/features/library/shared/library";
-import { checkFacts, hasPage, writeFacts } from "@/features/library/shared/media";
+import { checkFacts, formOf, hasPage, readFacts, writeFacts } from "@/features/library/shared/media";
 import { insertNote } from "@/features/notes/server/notes";
 import { noteInput } from "@/features/notes/shared/notes";
 import { lookUp } from "@/features/words/server/thesaurus";
@@ -67,7 +67,10 @@ export const wordsOf = (words: string) =>
       .match(/[\p{L}\p{N}\p{M}]+/gu)
       ?.join(" ") ?? ""
   } `;
-export type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt">;
+export type Book = Pick<typeof book.$inferSelect, "id" | "title" | "author" | "medium" | "hiddenAt"> & {
+  /** The kind of a talk. */
+  form?: string | null;
+};
 
 export const booksOf = (app: App, db: Pick<App["db"], "select"> = app.db): Book[] =>
   db
@@ -77,10 +80,15 @@ export const booksOf = (app: App, db: Pick<App["db"], "select"> = app.db): Book[
       author: book.author,
       medium: book.medium,
       hiddenAt: book.hiddenAt,
+      facts: book.facts,
     })
     .from(book)
     .where(eq(book.ownerId, app.ownerId))
-    .all();
+    .all()
+    .map(({ facts, ...one }) => {
+      const form = formOf(one.medium, one.medium === "talk" ? readFacts(one.medium, facts) : {});
+      return form ? { ...one, form } : one;
+    });
 
 /** What the library already calls things that the text names. Tags suggested earlier in this import come first. */
 export function knownFor(app: App, books: Book[], text: string, before: string[] = []) {
@@ -464,7 +472,13 @@ const inLibrary = (
   title,
   author,
   medium,
-  book: { id, title: book.title, author: book.author, medium: book.medium },
+  book: {
+    id,
+    title: book.title,
+    author: book.author,
+    medium: book.medium,
+    ...(book.form && { form: book.form }),
+  },
 });
 
 /** A title without what follows it, such as ": A Novel". Notes seldom repeat that part. */

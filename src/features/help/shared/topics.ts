@@ -51,7 +51,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Your library is everything you read, watch, play and listen to. Choose Add to library, pick a type and search for it. You only need a title, and you can change the details anytime.",
-          "For an article or talk, paste its link and choose Get details. For a podcast, add the show once, then add the episode to each note.",
+          "For an article or talk, paste its link and choose Get details. For a podcast, search for the show and add it once. When you write a note about it, you can pick the episode too.",
           "Need a cover? Choose Search the web, copy a picture you like, then come back and choose Paste cover. You can also upload your own.",
         ],
         example:

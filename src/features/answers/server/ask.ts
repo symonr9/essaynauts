@@ -1,6 +1,5 @@
 import "server-only";
 import type { z } from "zod";
-import { wordsFor } from "@/features/library/shared/media";
 import { type Hit, finderOf } from "@/features/search/server/finder";
 import { wordsOf } from "@/features/search/shared/ranking";
 import type { Search } from "@/features/search/shared/search";
@@ -249,7 +248,7 @@ const evidence = (hits: Hit[]) =>
   hits.map(({ found, record }, at) => ({
     id: `source_${at + 1}`,
     kind: found.isThought ? "Reader's thoughts" : found.label,
-    ...(record.medium && { medium: wordsFor(record.medium).label }),
+    ...(record.medium && { medium: record.form }),
     from: found.source,
     text: found.text,
     ...(found.quote ? { aboutQuote: found.quote } : {}),
