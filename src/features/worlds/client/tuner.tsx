@@ -1,16 +1,18 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import type { Answers } from "@/features/answers/client/use-answers";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Message } from "@/ui/controls";
 import { Advanced } from "@/ui/setting-row";
 import { Slider } from "@/ui/slider";
-import { shapeFrom } from "../shared/fauna";
+import { keywordTotal } from "../shared/keywords";
 import { drawGlobe, makePlanet, planetColors } from "../shared/planet";
-import { drawSpecimen, makeFauna, makeFlora } from "../shared/specimens";
+import { drawSpecimen, makeFlora, makeKeywordFauna, specimenColors } from "../shared/specimens";
 import { BALANCED, oddsOf, PRESETS, type Tuning } from "../shared/tuning";
 import { Pixels } from "./art";
+import { DesignMode } from "./design-mode";
 
 export const vividness = (color: number) =>
   color < 20
@@ -49,6 +51,9 @@ function chances(luck: number): string {
   return `Rare ${percent(rare)}, Mythical ${percent(mythical)}`;
 }
 
+const weighed = (times: number) =>
+  times === 0 ? "Ignored" : times === 1 ? "Same as other words" : `Count ${times} times as much`;
+
 /** Invented books, so the preview shows what details do without reading the library. */
 const SAMPLES = [
   "A lighthouse keeper on a storm coast writes letters to a brother across the sea and winds the harbor clock.",
@@ -56,7 +61,19 @@ const SAMPLES = [
   "A desert caravan follows the stars to a ruined city, where a river once ran beside an orchard.",
 ];
 
+/** Keywords of invented essays about them, one for each creature in the preview. */
+const SAMPLE_WORDS = [
+  ["promise lighthouse letter wait", "grief sea clock remember", "travel ship map drift"],
+  ["learn library read child", "snow fear dark hide", "home village bread mother"],
+  ["power city king rule", "freedom desert fly star", "nature river garden grow"],
+].map((essays) =>
+  essays.map((words) =>
+    words.split(" ").map((word, at) => ({ word, kind: "noun" as const, weight: 9 - at })),
+  ),
+);
+
 interface TunerProps {
+  answers: Answers;
   /** Called with what to say on the page, or null when a save begins. */
   say: (said: { tone: "good"; text: string } | null) => void;
   /** A failure shows here. Called as well, for when the reader has moved on. */
@@ -64,7 +81,7 @@ interface TunerProps {
 }
 
 /** How new planets, Flora and Fauna are made, with a sample of what to expect. */
-export function WorldTuner({ say, onFailed }: TunerProps) {
+export function WorldTuner({ answers, say, onFailed }: TunerProps) {
   const { settings, change } = useSettings();
   const [tuning, setTuning] = useState(settings.worlds);
   const [sample, setSample] = useState(0);
@@ -104,6 +121,7 @@ export function WorldTuner({ say, onFailed }: TunerProps) {
   return (
     <div className="stack">
       <p>Choose how new worlds, plants and creatures look. The ones you already have won’t change.</p>
+      <DesignMode answers={answers} />
       <ChoiceGroup
         legend="Style"
         name="world-style"
@@ -200,6 +218,40 @@ export function WorldTuner({ say, onFailed }: TunerProps) {
             {...slider("faunaLuck")}
             onCommit={() => save()}
           />
+          <Slider
+            label="Keywords that shape Fauna"
+            min={4}
+            max={16}
+            text={`${keywordTotal(500, tuning.keywordRate)} from a 500-word essay`}
+            ends={["Fewer", "More"]}
+            {...slider("keywordRate")}
+            onCommit={() => save()}
+          />
+          <Slider
+            label="Words in the title"
+            min={0}
+            max={6}
+            text={weighed(tuning.titleWeight)}
+            {...slider("titleWeight")}
+            onCommit={() => save()}
+          />
+          <Slider
+            label="Words about ideas, like trust or grief"
+            min={1}
+            max={6}
+            text={weighed(tuning.ideaWeight)}
+            {...slider("ideaWeight")}
+            onCommit={() => save()}
+          />
+          <Slider
+            label="Share of keywords that are verbs"
+            min={0}
+            max={60}
+            step={1}
+            text={tuning.verbShare ? `Up to ${tuning.verbShare}%` : "None"}
+            {...slider("verbShare")}
+            onCommit={() => save()}
+          />
         </div>
       </Advanced>
       {error && <Message tone="bad">{error}</Message>}
@@ -226,19 +278,14 @@ function Preview({ tuning, sample }: { tuning: Tuning; sample: number }) {
       tuning,
     };
     const flora = makeFlora(`${seed} flora`, 0, home);
-    const creatures = [0, 1, 2].map((at) =>
-      makeFauna(
-        `${seed} fauna ${at}`,
-        0,
-        home,
-        shapeFrom(`${seed} fauna ${at}`, 0, motifs, tuning.fantasy, tuning.source),
-      ),
+    const creatures = SAMPLE_WORDS[sample % SAMPLE_WORDS.length]!.map(
+      (words, at) => makeKeywordFauna(`${seed} fauna ${at}`, 0, home, words).recipe,
     );
     return {
       globe: { raster: drawGlobe(planet, 2), palette: planetColors(planet) },
       lives: [flora, ...creatures].map((recipe) => ({
         raster: drawSpecimen(recipe),
-        palette: recipe.colors,
+        palette: specimenColors(recipe),
       })),
     };
   }, [tuning, sample]);

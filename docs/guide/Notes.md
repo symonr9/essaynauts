@@ -21,9 +21,11 @@ Open the Quote and highlight the words you want. You can add thoughts about the 
 
 Removing a highlight also deletes the thoughts you saved about it.
 
-## Gather Notes under a subject
+## Gather and connect Notes
 
-A subject collects your Notes and essays on one topic, such as "trust". Choose **All subjects** and type a name under **New subject**. Then link writing to it and choose the main essay about it.
+Use a tag such as "trust" to gather Notes, essays and works on one topic. Then filter a list by that tag.
+
+When one Note leads to another, or to an essay, open it and choose **Link writing**. The link shows on both.
 
 ## See how your thinking changes
 

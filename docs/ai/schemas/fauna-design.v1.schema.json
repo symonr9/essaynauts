@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:essaynauts:fauna-design:v1",
+  "title": "FaunaDesign",
+  "description": "One creature a model designed for an essay.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "about": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "power": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "size": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 110,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "personality": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 110,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "moves": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 110,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "eats": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 110,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "history": {
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "weight": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "lifespan": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "awake": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "voice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "senses": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "signs": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 110,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        }
+      },
+      "required": [
+        "height",
+        "weight",
+        "lifespan",
+        "awake",
+        "voice",
+        "senses",
+        "signs"
+      ],
+      "additionalProperties": false
+    },
+    "colors": {
+      "minItems": 3,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^#?[0-9a-f]{6}$"
+      }
+    },
+    "parts": {
+      "minItems": 3,
+      "maxItems": 48,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "string",
+            "enum": [
+              "oval",
+              "box",
+              "line",
+              "curve",
+              "poly"
+            ]
+          },
+          "color": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "at": {
+            "minItems": 4,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -8,
+              "maximum": 56
+            }
+          },
+          "flat": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shape",
+          "color",
+          "at",
+          "flat"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "eyes": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 46
+          },
+          "y": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 46
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "name",
+    "about",
+    "power",
+    "size",
+    "personality",
+    "moves",
+    "eats",
+    "history",
+    "colors",
+    "parts",
+    "eyes"
+  ],
+  "additionalProperties": false
+}

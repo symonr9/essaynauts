@@ -1,6 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { present as presentAnswers, readAnswers } from "@/features/answers/server/settings";
+import { isDynamic } from "@/features/answers/shared/answers";
 import { findBook, summariesOf } from "@/features/library/server/books";
 import type { BookPage, BookSummary, Status } from "@/features/library/shared/library";
 import type { Medium } from "@/features/library/shared/media";
@@ -40,8 +42,8 @@ import type {
   WorldBookPage,
   WaitingFauna,
 } from "../shared/worlds";
-import { OBSERVATION_EXCERPT } from "../shared/worlds";
-import { readMotif, readPlanet, readSpecimen } from "./settle";
+import { OBSERVATION_EXCERPT, FORMING_NAME } from "../shared/worlds";
+import { readContext, readMotif, readPlanet, readSpecimen } from "./settle";
 
 const PAGE_SIZE = 48;
 const PREVIEWS = 3;
@@ -74,6 +76,7 @@ const worldColumns = {
   contents: edition.contents,
   pages: edition.pages,
   recipe: planet.recipe,
+  forming: sql<number>`${planet.formingSince} is not null`,
   influence: planet.influence,
   started: reached("started"),
   finished: reached("finished"),
@@ -90,6 +93,7 @@ interface WorldRow {
   contents: string | null;
   pages: number | null;
   recipe: string | null;
+  forming: number;
   influence: string | null;
   started: number;
   finished: number;
@@ -101,6 +105,8 @@ const stageOf = (row: Pick<WorldRow, "started" | "finished">): Stage =>
 
 /** A hidden book's title stays out of lists, searches and their order. */
 const visibleTitle = sql<string | null>`case when ${book.hiddenAt} is null then ${book.title} end`;
+/** A discovery that forms keeps the name behind its silhouette out of searches and their order as well. */
+export const shownSpecies = sql<string>`case when not ${specimen.forming} then ${specimen.name} when ${specimen.kind} = 'flora' then ${FORMING_NAME.flora} else ${FORMING_NAME.fauna} end`;
 const specimenColumns = {
   id: specimen.id,
   kind: specimen.kind,
@@ -112,19 +118,21 @@ const specimenColumns = {
   bookTitle: visibleTitle,
   recipe: specimen.recipe,
   signature: specimen.signature,
+  forming: specimen.forming,
 };
 type SpecimenRow = Pick<
   typeof specimen.$inferSelect,
-  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe" | "signature"
+  "id" | "kind" | "name" | "nickname" | "tier" | "foundAt" | "bookId" | "recipe" | "signature" | "forming"
 > & { bookTitle: string | null };
 
 const present = (row: SpecimenRow): Specimen => ({
   id: row.id,
   kind: row.kind,
-  name: row.name,
+  name: row.forming ? FORMING_NAME[row.kind] : row.name,
   nickname: row.nickname,
   tier: row.tier,
   foundAt: row.foundAt,
+  ...(row.forming && { isForming: true }),
   book: row.bookId && row.bookTitle !== null ? { id: row.bookId, title: row.bookTitle } : null,
   ...(row.bookId && row.bookTitle === null && { inHidden: true }),
   recipe: readSpecimen(row),
@@ -167,6 +175,7 @@ function presentWorlds(app: App, rows: WorldRow[]): World[] {
     seriesPlace: row.seriesPlace,
     works: lines(row.contents).length,
     recipe: readPlanet(row.recipe),
+    ...(row.forming && { isForming: true }),
     influence: readMotif(row.influence),
     stage: stageOf(row),
     moons: moonsFor(row.pages),
@@ -220,6 +229,7 @@ export function getWorld(app: App, bookId: string): BookWorld {
   return {
     world: row ? presentWorlds(app, [row])[0]! : null,
     waiting: unopened(planet) + unopened(milestone),
+    isDynamic: isDynamic(presentAnswers(readAnswers(app))),
   };
 }
 
@@ -290,6 +300,7 @@ function seriesOf(app: App, bookId: string, name: string): Slot[] {
       title: row.title,
       bookId: row.bookId,
       recipe: row.revealedAt ? readPlanet(row.recipe) : null,
+      ...(row.revealedAt && row.forming && { isForming: true }),
       influence: readMotif(row.influence),
       stage: stageOf(row),
     });
@@ -360,7 +371,7 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
   const down = query.down ?? query.sort === "found";
   const by = {
     found: sql`${specimen.foundAt}`,
-    name: sql`fold(case when ${specimen.nickname} = '' then ${specimen.name} else ${specimen.nickname} end)`,
+    name: sql`fold(case when ${specimen.nickname} = '' then ${shownSpecies} else ${specimen.nickname} end)`,
     book: sql`fold(coalesce(${visibleTitle}, ''))`,
   }[query.sort];
   const atBook = query.bookId === "none" ? isNull(specimen.bookId) : eq(specimen.bookId, query.bookId ?? "");
@@ -372,7 +383,7 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
     query.until ? lt(specimen.foundAt, query.until) : undefined,
     query.search
       ? or(
-          contains(specimen.name, query.search),
+          contains(shownSpecies, query.search),
           contains(specimen.nickname, query.search),
           contains(specimen.observation, query.search),
           contains(sql`coalesce(${visibleTitle}, '')`, query.search),
@@ -434,7 +445,8 @@ const GUESTS = 3;
  * name the same pair and a newcomer never replaces a pair the reader already knows. Only indexed lookups in one world are used, however crowded it is.
  */
 function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage["encounters"] {
-  if (!own.bookId) return [];
+  if (!own.bookId || own.forming) return [];
+  // One that still forms keeps its place in a pair, so its design never replaces a pair the reader knows. Its scene waits.
   const here = and(eq(specimen.ownerId, app.ownerId), eq(specimen.bookId, own.bookId));
   const pick = (where: SQL, limit: number) =>
     app.db
@@ -449,7 +461,7 @@ function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage
   const guestsOf = (offer: string) => pick(eq(specimen.needs, offer), GUESTS);
   const found: SpecimenPage["encounters"] = [];
   const giver = giverOf(own.needs);
-  if (giver && guestsOf(own.needs).some((guest) => guest.id === own.id)) {
+  if (giver && !giver.forming && guestsOf(own.needs).some((guest) => guest.id === own.id)) {
     found.push({
       text: encounter({ ...giver, offers: giver.offers as Offer }, own),
       partner: present(giver),
@@ -457,6 +469,7 @@ function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage
   }
   if (giverOf(own.offers)?.id === own.id) {
     for (const guest of guestsOf(own.offers)) {
+      if (guest.forming) continue;
       found.push({
         text: encounter({ ...own, offers: own.offers as Offer }, guest),
         partner: present(guest),
@@ -484,7 +497,7 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     : undefined;
   const recipe = world ? readPlanet(world.recipe) : null;
   const from = app.db
-    .select({ id: essay.id, title: essay.title })
+    .select({ id: essay.id, title: essay.title, context: creature.context })
     .from(creature)
     .innerJoin(essay, eq(essay.id, creature.essayId))
     .where(and(eq(creature.id, id), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
@@ -493,8 +506,13 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     ...present({ ...row, bookTitle: home?.title ?? null }),
     revision: row.revision,
     observation: row.observation,
-    essay: from ?? null,
-    home: world && recipe ? { recipe, influence: readMotif(world.influence), stage: stageOf(world) } : null,
+    essay: from ? { id: from.id, title: from.title } : null,
+    keywords: from ? readContext(from.context).keywords.map(({ word }) => word) : [],
+    // A world that forms keeps its look to itself until it is ready.
+    home:
+      world && recipe && !world.forming
+        ? { recipe, influence: readMotif(world.influence), stage: stageOf(world) }
+        : null,
     encounters: encountersOf(app, row),
   };
 }
@@ -543,7 +561,7 @@ export function artOf(app: App, essayIds: string[]): Map<string, EssayArt> {
     .selectDistinct({ essayId: essayCitation.essayId, ...columns })
     .from(essayCitation)
     .innerJoin(book, eq(book.id, essayCitation.bookId))
-    .where(and(inArray(essayCitation.essayId, essayIds), visible))
+    .where(and(inArray(essayCitation.essayId, essayIds), eq(essayCitation.used, true), visible))
     .orderBy(asc(book.title), asc(book.id))
     .all();
   const linked = new Map<string, Map<string, (typeof chosen)[number]>>(essayIds.map((id) => [id, new Map()]));
@@ -616,10 +634,17 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
         .get()
     : undefined;
   const linked = sql`(exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${book.id})
-    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id}))`;
+    or exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${book.id} and ${essayCitation.used}))`;
   const rows = selectWorlds(app, linked).orderBy(asc(book.title), asc(book.id)).limit(12).all();
+  const hasModel = isDynamic(presentAnswers(readAnswers(app)));
   return {
-    creature: reserved ? { found: found ? present(found) : null } : null,
+    creature: reserved
+      ? {
+          found: found ? present(found) : null,
+          isPreset: reserved.preset,
+          isDynamic: hasModel,
+        }
+      : null,
     event: eventOf(app, essayId),
     worlds: presentWorlds(app, rows),
   };

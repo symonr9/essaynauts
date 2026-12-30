@@ -80,6 +80,14 @@
     --warn: #f3c887;
     --bad: #ffa9a4;
     --shade: rgb(0 0 0 / 55%);
+    /* What planets, Flora and Fauna stand on where they have a sky of their own. */
+    --sky: #11101a;
+    --sky-star: #d9d4e6;
+    --sky-dust: #9a93b0;
+    --sun: #ffe27a;
+    --sun-glow: #e0a040;
+    --unshaped: #37334d;
+    --unshaped-end: #221f33;
     --paper: #f1e9d8;
     --paper-ink: #2c2433;
     --paper-quiet: #5f5462;
@@ -100,6 +108,13 @@
     --warn: #7a4b00;
     --bad: #a52824;
     --shade: rgb(30 22 50 / 40%);
+    --sky: #e4e1f2;
+    --sky-star: #8a80ad;
+    --sky-dust: #78718f;
+    --sun: #f5b52e;
+    --sun-glow: #f7cf73;
+    --unshaped: #d3cde6;
+    --unshaped-end: #bdb5d6;
   }
 }
 
@@ -228,6 +243,15 @@
   }
   .row-between {
     justify-content: space-between;
+  }
+  /* A long title takes more lines, and Close stays beside its first. */
+  .dialog-head {
+    flex-wrap: nowrap;
+    align-items: start;
+    & > h2 {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
   }
   .grow {
     flex: 1 1 14rem;
@@ -587,6 +611,10 @@
     inline-size: 100%;
     justify-content: start;
     text-align: start;
+    & > span {
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
   }
   mark {
     border-block-end: 2px solid var(--accent);
@@ -614,9 +642,14 @@
     text-align: center;
   }
 
+  /* Folder tabs on one line. The chosen one opens onto what is below it, so it has the color of the ground there. */
   .tabs {
+    --tab-ground: var(--page);
+    :is(.panel, .dialog) & {
+      --tab-ground: var(--surface);
+    }
     display: flex;
-    gap: var(--gap-4);
+    gap: var(--gap-1);
     /* One row that scrolls sideways when there is no room, with a fade where more tabs wait. */
     overflow-x: auto;
     scrollbar-width: none;
@@ -624,7 +657,8 @@
     overscroll-behavior-x: contain;
     /* A mouse can drag the row, so dragging selects no words. */
     user-select: none;
-    border-block-end: 1px solid var(--line);
+    /* A shadow, because a tab cannot cover a border of the row that scrolls it. */
+    box-shadow: inset 0 -1px var(--edge);
     @supports (animation-timeline: scroll()) {
       mask-image: linear-gradient(
         to right,
@@ -642,21 +676,33 @@
       align-items: center;
       gap: var(--gap-1);
       white-space: nowrap;
-      padding: var(--gap-2) 0;
+      padding: var(--gap-2) var(--gap-3);
       min-block-size: 2.5rem;
-      border: 0;
-      border-block-end: 2px solid transparent;
-      background: none;
+      border: 1px solid transparent;
+      border-block-start-width: 3px;
+      border-block-end: 0;
+      border-radius: var(--round-control) var(--round-control) 0 0;
+      background: color-mix(in oklab, var(--tab-ground), var(--ink) 7%);
+      background-clip: padding-box;
+      /* The line of the row runs on under the tabs that are not chosen. */
+      box-shadow: inset 0 -1px var(--edge);
       color: var(--quiet);
       font-weight: 600;
       cursor: pointer;
+      &:hover {
+        color: var(--ink);
+        background-color: var(--selected);
+      }
       &:focus-visible {
         outline-offset: -2px;
       }
     }
-    & [aria-selected="true"] {
+    & [role="tab"][aria-selected="true"] {
+      border-color: var(--edge);
+      border-block-start-color: var(--accent);
+      background: var(--tab-ground);
+      box-shadow: none;
       color: var(--accent);
-      border-block-end-color: var(--accent);
     }
   }
 
@@ -831,6 +877,7 @@
   @media (forced-colors: active) {
     .rail-link[aria-current="page"],
     .settings-nav a[aria-current],
+    .tabs [role="tab"][aria-selected="true"],
     .choice:has(:checked),
     .button[aria-pressed="true"] {
       border: 2px solid Highlight;
@@ -1107,10 +1154,27 @@
     image-rendering: pixelated;
     max-inline-size: none;
   }
+  /* Newer creatures are 48 pixels wide. Padding keeps their place the same size and each pixel a whole square. */
+  .art-sprite-tiny[width="48"] {
+    image-rendering: auto;
+  }
+  .art-sprite-small[width="48"],
+  .art-sprite-large[width="48"] {
+    padding: 8px;
+  }
+  /* A creature where it lives, 120 pixels by 68. */
+  .art-habitat {
+    inline-size: 360px;
+    block-size: 204px;
+  }
+  .art-habitat-small {
+    inline-size: 240px;
+    block-size: 136px;
+  }
   .art-missing,
   .art-gap {
     display: inline-block;
-    border: 2px dashed #77738f;
+    border: 2px dashed var(--edge);
     border-radius: 50%;
   }
   /* A picture takes the same room as the empty place it fills, so nothing below it moves. */
@@ -1125,7 +1189,7 @@
   .art-unshaped {
     display: inline-block;
     border-radius: var(--round-control);
-    background: linear-gradient(160deg, #37334d, #221f33);
+    background: linear-gradient(160deg, var(--unshaped), var(--unshaped-end));
   }
   /* Whole multiples only, so each pixel stays a square. A tiny globe is half size, so it is smoothed instead. */
   .art-globe-tiny {
@@ -1169,7 +1233,7 @@
   .scene {
     container-type: inline-size;
     border-radius: var(--round-card);
-    background: #11101a;
+    background: var(--sky);
     overflow: hidden;
     & .art {
       inline-size: 176px;
@@ -1214,10 +1278,10 @@
     align-items: start;
     padding: var(--gap-6) var(--gap-4);
     background:
-      radial-gradient(circle at 18% 24%, #d9d4e6 0 1px, transparent 1.5px),
-      radial-gradient(circle at 72% 12%, #9a93b0 0 1px, transparent 1.5px),
-      radial-gradient(circle at 44% 68%, #d9d4e6 0 1px, transparent 1.5px),
-      radial-gradient(circle at 88% 82%, #9a93b0 0 1px, transparent 1.5px), #11101a;
+      radial-gradient(circle at 18% 24%, var(--sky-star) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 72% 12%, var(--sky-dust) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 44% 68%, var(--sky-star) 0 1px, transparent 1.5px),
+      radial-gradient(circle at 88% 82%, var(--sky-dust) 0 1px, transparent 1.5px), var(--sky);
     background-size:
       190px 170px,
       230px 210px,
@@ -1240,7 +1304,7 @@
   /* A ring marks a world that belongs to a system. */
   .orbit {
     padding: var(--gap-2);
-    border: 1px dashed #9a93b0;
+    border: 1px dashed var(--sky-dust);
     border-radius: 50%;
   }
   /* A cover beside the planet it grew into. */
@@ -1280,9 +1344,8 @@
       border-inline-start-color: var(--accent);
     }
   }
-  /* A system keeps its night sky in both themes, like the library map, because its star and labels need it. */
   .system {
-    background: #11101a;
+    background: var(--sky);
     grid-template-columns: auto minmax(0, 1fr);
     justify-items: start;
     gap: var(--gap-5);
@@ -1305,8 +1368,8 @@
     inline-size: 2.5rem;
     block-size: 2.5rem;
     border-radius: 50%;
-    background: #ffe27a;
-    box-shadow: 0 0 24px 6px #e0a040;
+    background: var(--sun);
+    box-shadow: 0 0 24px 6px var(--sun-glow);
   }
   .specimen-card {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1322,6 +1385,15 @@
       font-size: var(--text-small);
       font-weight: 600;
     }
+  }
+  .forming {
+    flex: 1 1 10rem;
+    min-inline-size: 0;
+  }
+  .forming-now {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
   }
   .essay-creature {
     display: flex;
@@ -1405,6 +1477,13 @@
     .art-sprite-large {
       inline-size: 192px;
       block-size: 192px;
+    }
+    .art-sprite-large[width="48"] {
+      padding: 0;
+    }
+    .art-habitat {
+      inline-size: 240px;
+      block-size: 136px;
     }
   }
 }

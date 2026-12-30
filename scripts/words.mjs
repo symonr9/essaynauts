@@ -80,9 +80,35 @@ export function thesaurusLines() {
     .map(([, line]) => line);
 }
 
+/** Verbs and nouns with how often each was seen in WordNet's own sample of English. */
+export function keywordLines() {
+  const rows = new Map();
+  const rowFor = (word) => {
+    if (!rows.has(word)) rows.set(word, { noun: "", verb: "" });
+    return rows.get(word);
+  };
+  const isPlain = (word) => /^[a-z]{2,40}$/.test(word);
+  for (const part of ["noun", "verb"]) {
+    for (const line of fs.readFileSync(path.join(SOURCE, `index.${part}`), "utf8").split("\n")) {
+      const [word] = line.split(" ");
+      if (word && isPlain(word)) rowFor(word)[part] = 0;
+    }
+  }
+  for (const line of fs.readFileSync(path.join(SOURCE, "index.sense"), "utf8").split("\n")) {
+    const [key, , , count] = line.trim().split(" ");
+    const [word, kind] = (key ?? "").split("%");
+    const part = { 1: "noun", 2: "verb" }[kind?.[0]];
+    if (part && isPlain(word)) rowFor(word)[part] = Number(rowFor(word)[part]) + Number(count);
+  }
+  return [...rows]
+    .sort(([one], [two]) => (one < two ? -1 : 1))
+    .map(([word, { noun, verb }]) => [word, noun, verb].join("\t"));
+}
+
 export function writeWords(folder) {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, "thesaurus.txt"), `${thesaurusLines().join("\n")}\n`);
+  fs.writeFileSync(path.join(folder, "keywords.txt"), `${keywordLines().join("\n")}\n`);
   fs.writeFileSync(path.join(folder, "LICENSE.txt"), `${wordnetLicense()}\n`);
 }
 

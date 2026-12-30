@@ -1,4 +1,13 @@
 import { z } from "zod";
+import {
+  drawMarkings,
+  drawnWorld,
+  type DrawnWorld,
+  drawnWorldColors,
+  drawThing,
+  SHELLS,
+  THING,
+} from "./drawn-world";
 import { CLOUD, drawWonder, GLOW, GROUND, LAND, LANDMARK, landmark, MARK, SEA, WONDERS } from "./landmarks";
 import {
   type BookDetails,
@@ -20,7 +29,7 @@ import { Canvas, type Raster } from "./raster";
 import { BALANCED, follow, lean, tint, type Tuning } from "./tuning";
 
 export const GLOBE = 80;
-export const SHELLS = ["round", "wide", "lobes", "broken", "stepped", "tilted"] as const;
+export { SHELLS };
 const NATURAL_SHELLS = ["round", "wide"] as const;
 const STRANGE_SHELLS = ["lobes", "broken", "stepped", "tilted"] as const;
 const COMMON = ["mist", "peaks", "lakes", "dust", "craters", "aurora", "reefs", "canyon", "storm"] as const;
@@ -106,8 +115,16 @@ export const planetRecipe = z.strictObject({
   lean: z.int().min(-6).max(6),
   mirrored: z.boolean(),
   grain: z.string().max(40),
+  /** Its picture and words, when a model designed it. The rest stays, for its rarity and what the reader adds. */
+  drawn: drawnWorld.optional(),
 });
 export type PlanetRecipe = z.infer<typeof planetRecipe>;
+
+/** Put a model's planet in place of a built-in one. Its rarity and what is remarkable stay as they were drawn. */
+export function withWorldDesign(base: PlanetRecipe, drawn: DrawnWorld): PlanetRecipe {
+  const { shell, terrain, change } = drawn;
+  return { ...base, shell, terrain, change, drawn };
+}
 
 /** 0 when added, 1 once started, 2 once finished. */
 export type Stage = 0 | 1 | 2;
@@ -341,9 +358,21 @@ const CLIMATE_LABEL: Record<Climate, string> = {
   amber: "Autumn, all year",
 };
 export const climateLabel = (climate: Climate): string => CLIMATE_LABEL[climate];
+export const weatherOf = ({ climate, drawn }: Pick<PlanetRecipe, "climate" | "drawn">): string =>
+  drawn?.weather ?? CLIMATE_LABEL[climate];
+/** What stands on it, for the text beside a picture. */
+export const landmarkOf = ({ motif, drawn }: Pick<PlanetRecipe, "motif" | "drawn">): string =>
+  drawn?.things[0]?.name ?? motifOf(motif).landmark;
+/** The words for what makes it remarkable, which a model rewrites for its work. */
+export const featureText = (feature: PlanetRecipe["feature"]): string => FEATURE_TEXT[feature];
 
 /** Colors in ink order, for globes and scenes alike. */
-export function planetColors({ climate, color = 50 }: Pick<PlanetRecipe, "climate" | "color">): string[] {
+export function planetColors({
+  climate,
+  color = 50,
+  drawn,
+}: Pick<PlanetRecipe, "climate" | "color" | "drawn">): string[] {
+  if (drawn) return drawnWorldColors(drawn).map((hex) => tint(hex, color));
   const { sea, land, mark, glow, cloud, sky } = COLORS[climate];
   return ["#14121f", ...sea, ...land, ...mark, ...glow, cloud, "#d9d4e6", "#9a93b0", ...sky].map((hex) =>
     tint(hex, color),
@@ -388,6 +417,26 @@ export function placeLandmark(
       const from = Math.floor(column / by);
       const ink = source.at(recipe.mirrored ? LANDMARK - 1 - from : from, Math.floor(row / by));
       if (ink) art.put(x - (LANDMARK * by) / 2 + column, ground - LANDMARK * by + 1 + row, ink);
+    }
+  }
+}
+
+/** Place one of a design's own things. Whole steps only, so every pixel stays square. */
+export function placeThing(
+  art: Canvas,
+  drawn: DrawnWorld,
+  at: number,
+  x: number,
+  ground: number,
+  by = 1,
+  mirrored = false,
+) {
+  const source = drawThing(drawn, at);
+  for (let row = 0; row < THING * by; row++) {
+    for (let column = 0; column < THING * by; column++) {
+      const from = Math.floor(column / by);
+      const ink = source.data[Math.floor(row / by) * THING + (mirrored ? THING - 1 - from : from)]!;
+      if (ink) art.put(x - (THING * by) / 2 + column, ground - THING * by + 1 + row, ink);
     }
   }
 }
@@ -518,6 +567,12 @@ const ECHO_SPOTS = [
   [14, 3],
 ] as const;
 
+/** Where the things of a design stand on the ground in front. */
+const THING_SPOTS = [
+  [-9, 11],
+  [8, 17],
+] as const;
+
 /** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
 export function drawGlobe(
   recipe: PlanetRecipe,
@@ -565,17 +620,19 @@ export function drawGlobe(
   });
   art.part(shell, SEA);
   art.flat(land, LAND.land);
+  const isDark = (x: number, y: number) => ((x - CX + 5) / 23) ** 2 + ((y - CY + 5) / 21) ** 2 > 1;
   // Coasts, then the side that faces away from the light.
   for (let y = 0; y < GLOBE; y++) {
     for (let x = 0; x < GLOBE; x++) {
       if (!shell.has(x, y)) continue;
       const isLand = land.has(x, y);
-      const dark = ((x - CX + 5) / 23) ** 2 + ((y - CY + 5) / 21) ** 2 > 1;
-      if (dark) art.put(x, y, isLand ? LAND.landShade : LAND.seaShade);
+      if (isDark(x, y)) art.put(x, y, isLand ? LAND.landShade : LAND.seaShade);
       else if (isLand && !land.has(x, y - 1)) art.put(x, y, LAND.landLight);
       else if (!isLand && fine(x + 40, y) > 0.8) art.put(x, y, LAND.seaLight);
     }
   }
+  const { drawn } = recipe;
+  if (drawn) drawMarkings(art, drawn, shell, [CX, CY], isDark);
   const spot = CX + recipe.lean;
   let top = 0;
   while (top < CY && !shell.has(spot, top)) top++;
@@ -589,7 +646,7 @@ export function drawGlobe(
     return edge;
   };
   // Without a landmark, the land itself breaks the rim, and what else the work names shows as smaller ground.
-  if (!built) {
+  if (!built && !drawn) {
     drawHorizon(art, recipe.motif, spot, top + 2, 1, recipe.mirrored);
     if (recipe.far) {
       const side = CX + (recipe.lean > 0 ? -18 : 18);
@@ -598,6 +655,13 @@ export function drawGlobe(
   }
   // Smaller things from the book stand on the face. What reading earned and what is remarkable go in front of them.
   const drawEchoes = () => {
+    if (drawn) {
+      for (let at = 2; at < drawn.things.length; at++) {
+        const [dx, dy] = THING_SPOTS[at - 2]!;
+        placeThing(art, drawn, at, CX + (recipe.lean > 0 ? -dx : dx), CY + dy);
+      }
+      return;
+    }
     for (const [at, { motif }] of (recipe.echoes ?? []).entries()) {
       const [dx, dy] = ECHO_SPOTS[at]!;
       const x = CX + (recipe.lean > 0 ? -dx : dx);
@@ -623,13 +687,17 @@ export function drawGlobe(
     if (built) placeLandmark(art, { motif: influence, mirrored: false }, side, edge + 2, 0.5);
     else drawHorizon(art, influence, side, edge + 2, 0.5, false);
   }
-  if (recipe.far && built) {
+  if (drawn) {
+    const side = CX + (recipe.lean > 0 ? -18 : 18);
+    placeThing(art, drawn, 1, side, edgeAt(side) + 3, 1, true);
+    placeThing(art, drawn, 0, spot, ground, 1, recipe.mirrored);
+  } else if (recipe.far && built) {
     const side = CX + (recipe.lean > 0 ? -18 : 18);
     let edge = 0;
     while (edge < CY && !shell.has(side, edge)) edge++;
     placeLandmark(art, { motif: recipe.far.motif, mirrored: true }, side, edge + 2, 0.5);
   }
-  if (built) placeLandmark(art, recipe, spot, ground);
+  if (built && !drawn) placeLandmark(art, recipe, spot, ground);
   for (let moon = 0; moon < Math.min(6, moons); moon++) {
     const angle = 2.5 + moon * 0.62 + (moon > 2 ? 1 : 0);
     art.part(art.mask().ellipse(CX + Math.cos(angle) * 34, CY - 4 + Math.sin(angle) * 33, 2, 2), [
@@ -995,6 +1063,19 @@ export function describePlanet(
   stage: Stage,
   influence: MotifKey | null = null,
 ): PlanetText {
+  const stayed = influence
+    ? `${upper(motifOf(influence).landmark)} stands in the distance, because something like it stayed with you.`
+    : null;
+  if (recipe.drawn) {
+    const { about, stages, feature } = recipe.drawn;
+    return {
+      landscape: about,
+      change: [stages.added, stages.started, stages.finished][stage]!,
+      feature,
+      why: "Imagined from its title and what it is about.",
+      influence: stayed,
+    };
+  }
   const { place, landmark: name } = motifOf(recipe.motif);
   const { cue, far, echoes = [] } = recipe;
   const nearby = echoes.length
@@ -1017,8 +1098,6 @@ export function describePlanet(
     ]
       .filter(Boolean)
       .join(" "),
-    influence: influence
-      ? `${upper(motifOf(influence).landmark)} stands in the distance, because something like it stayed with you.`
-      : null,
+    influence: stayed,
   };
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_ADDRESS } from "@/features/library/shared/address";
 import { coverCrop } from "@/features/library/shared/cover-crop";
-import { hasPage, type Medium, type Paged, type WorkFacts } from "@/features/library/shared/media";
+import type { Medium, WorkFacts } from "@/features/library/shared/media";
 
 /** One search result, as Essaynauts keeps it. Nothing else from a reply reaches the page. */
 export interface Found {
@@ -18,6 +18,8 @@ export interface Found {
   note?: string | null;
   /** A book already in the library that this result names. */
   inLibrary: { id: string; hidden: boolean } | null;
+  /** The library has this title without the year or creator that could tell them apart. */
+  isAlike?: boolean;
 }
 
 export interface FoundPage {
@@ -51,6 +53,8 @@ export interface FoundDetails {
   facts?: WorkFacts;
   /** Every cover the source has for the work, the usual one first. */
   covers?: number[];
+  /** Names a cover the source offers, so it can be asked for next. */
+  picture?: string | null;
   /** Part of the answer did not arrive. */
   partial: boolean;
 }
@@ -65,6 +69,25 @@ export interface FoundArticle {
   picture: string | null;
   details: FoundDetails;
 }
+/** One episode of a podcast in the library, as the show's own feed describes it. */
+export interface Episode {
+  title: string;
+  /** The day it came out, such as 2026-05-04. */
+  date: string | null;
+  minutes: number | null;
+  /** The show notes, in plain paragraphs. */
+  notes: string | null;
+}
+export interface EpisodePage {
+  /** The show as Podcast Index names it, when it was found by its title and not by its number. */
+  guess: { title: string; host: string | null } | null;
+  total: number;
+  episodes: Episode[];
+  next: number | null;
+  /** The feed was too long or too slow to read to its end. */
+  isCut: boolean;
+}
+
 /** An article already in the library is named without asking its site again. */
 export interface ArticleReply {
   inLibrary: { id: string; title: string; hidden: boolean } | null;
@@ -83,6 +106,8 @@ export const PAGE_RESULTS = 12;
 export const MAX_PAGES = 20;
 export const WORK_KEY = /^\/works\/OL[1-9]\d{0,11}W$/;
 export const SHOW_KEY = /^tvmaze:([1-9]\d{0,9})$/;
+/** The number Apple gives a show, which Podcast Index uses too. */
+export const PODCAST_KEY = /^podcastindex:([1-9]\d{0,10})$/;
 export const ITEM_KEY = /^wikidata:(Q[1-9]\d{0,11})$/;
 
 interface Source {
@@ -110,21 +135,29 @@ const SOURCES: readonly Source[] = [
     link: (id) => `https://www.tvmaze.com/shows/${id}`,
   },
   {
+    name: "Podcast Index",
+    by: "title or host",
+    media: ["talk"],
+    key: PODCAST_KEY,
+    link: () => "https://podcastindex.org",
+  },
+  {
     name: "Wikidata",
     by: "title",
-    media: ["film", "game"],
+    // Some podcasts were added from here before Podcast Index.
+    media: ["film", "game", "talk"],
     key: ITEM_KEY,
     link: (id) => `https://www.wikidata.org/wiki/${id}`,
   },
 ];
-/** An article or a talk has no source to search. Its own page says what it is. */
-export type Searched = Exclude<Medium, Paged>;
-export const isSearched = (kind: Medium): kind is Searched => !hasPage(kind);
+/** An article has no source to search. Its own page says what it is. Of talks, only podcasts have a source. */
+export type Searched = Exclude<Medium, "article">;
+export const isSearched = (kind: Medium): kind is Searched => kind !== "article";
 export const sourceFor = (kind: Searched): Source => SOURCES.find(({ media }) => media.includes(kind))!;
 const sourceWith = (key: string) => SOURCES.find((source) => source.key.test(key));
 /** Whether a result belongs to this medium. */
 export const isKeyFor = (key: string, kind: Medium): boolean =>
-  isSearched(kind) && sourceFor(kind).key.test(key);
+  SOURCES.some(({ media, key: own }) => media.includes(kind) && own.test(key));
 
 export const lookupKey = z
   .string()

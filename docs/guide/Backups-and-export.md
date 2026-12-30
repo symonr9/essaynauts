@@ -27,6 +27,6 @@ Then turn on daily backups and smart search again, and set up any Claude or Olla
 
 ## Export your writing
 
-**Download files** saves your Notes, essays, subjects and reflections as a ZIP of Markdown files, up to 200 MB. It includes private Anecdotes and leaves out Trash. Essaynauts cannot read this file back in, so it does not replace a backup.
+**Download files** saves your Notes, essays and reflections as a ZIP of Markdown files, up to 200 MB. It includes private Anecdotes and leaves out Trash. Essaynauts cannot read this file back in, so it does not replace a backup.
 
 A very large library can take over a minute to export, and saving waits until it finishes.

@@ -1,6 +1,6 @@
 # 0064. Let readers shape how worlds are made
 
-**Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for these controls, for a way to randomize a planet and for later Fauna on 2026-12-21. The stored format needs their approval. Revises [0056](0056-drawn-worlds.md). [0070](0070-source-led-worlds.md) adds a seventh control and removes landmarks from Common worlds.
+**Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for these controls, for a way to randomize a planet and for later Fauna on 2026-12-21. The stored format needs their approval. Revises [0056](0056-drawn-worlds.md). [0070](0070-source-led-worlds.md) adds a seventh control and removes landmarks from Common worlds. [0080](0080-keyword-fauna.md) replaces how Fauna follow an essay and keeps its keywords.
 
 ## Context
 
@@ -25,7 +25,7 @@ Randomizing makes rarity on a planet a matter of patience. That is accepted, bec
 | --- | --- | --- |
 | Tampering. A crafted request saves a design the app cannot draw. | The recipe is checked against the same schema as every stored one. The server works out the rarity. | BW-29 in `worlds.test.ts` |
 | Disclosure. A locked creature gives something away. | The server sends no shape, seed or tier | BW-14 in `worlds.test.ts` |
-| Disclosure. Writing stays behind after its essay is deleted. | Only theme names from a fixed list are kept | BW-27 in `worlds.test.ts` |
+| Disclosure. Writing stays behind after its essay is deleted. | Theme names from a fixed list are kept. Keywords go with the essay, as [0080](0080-keyword-fauna.md) explains. | BW-27 in `worlds.test.ts` and BW-34 in `keyword-fauna.test.ts` |
 | Repudiation. A reader cannot tell why a world changed. | The page says "Shaped by you" or "Imagined by chance". A randomized look names the words it came from. The change is in the audit log without its content. | BW-29 in `worlds.spec.ts` |
 
 ## Limits

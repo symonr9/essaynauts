@@ -12,7 +12,7 @@ Book Id,Title,Author,Exclusive Shelf
 81001,The Orchard Gate,A. Vale,to-read
 ```
 
-3. Save the Quote “I left the gate open.” on page 17. Add a separate Note “Who was expected to return?” and link it to the subject Trust. Preview the same CSV, keep the local reading status and refresh. Preserve the page, words, Note and links.
+3. Save the Quote “I left the gate open.” on page 17. Add a separate Note “Who was expected to return?” and link it to another Note, “Trust needs an open gate.” Preview the same CSV, keep the local reading status and refresh. Preserve the page, words, Note and links.
 4. Select the book and choose a curated question such as “What might change your interpretation of the ending?” Expect an empty essay linked to the book. Dismissal must leave the library unchanged. Find “gate open” and cite the verified passage.
 
 ## Test a claim

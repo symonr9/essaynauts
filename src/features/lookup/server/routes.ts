@@ -7,6 +7,7 @@ import { TYPES } from "@/features/essays/server/images";
 import { medium } from "@/features/library/shared/media";
 import { articleInput, isSearched, lookupKey, MAX_PAGES, WORK_KEY } from "../shared/lookup";
 import { articlePicture, readArticle } from "./article";
+import { listEpisodes } from "./episodes";
 import { searchWorks, workDetails } from "./lookup";
 import { workCovers } from "./open-library";
 
@@ -16,10 +17,15 @@ export const lookupRoutes = [
   route("GET /lookup/books", {}, ({ app, query }) => {
     const kind = medium.default("book").safeParse(query.get("medium") ?? undefined);
     if (!kind.success || !isSearched(kind.data))
-      throw new AppError("invalid_input", 400, "Choose a book, movie, TV show or game.");
+      throw new AppError("invalid_input", 400, "Choose a book, movie, TV show, game or podcast.");
     const text = searchText.safeParse(query.get("q") ?? "");
     if (!text.success) {
-      const what = kind.data === "book" ? "a title, an author or an ISBN" : "a title";
+      const what =
+        kind.data === "book"
+          ? "a title, an author or an ISBN"
+          : kind.data === "talk"
+            ? "a title or a host"
+            : "a title";
       throw new AppError(
         "invalid_input",
         400,
@@ -40,6 +46,12 @@ export const lookupRoutes = [
     return new Response(new Uint8Array(picture.bytes), {
       headers: { "content-type": TYPES[picture.extension], "cache-control": "no-store" },
     });
+  }),
+  route("GET /lookup/episodes", {}, ({ app, query }) => {
+    const after = Number(query.get("after") ?? 0);
+    if (!Number.isInteger(after) || after < 0)
+      throw new AppError("invalid_input", 400, "There are no more episodes.");
+    return listEpisodes(app, query.get("book") ?? "", (query.get("q") ?? "").trim().slice(0, 200), after);
   }),
   route("GET /lookup/details", {}, ({ app, query }) => {
     const key = lookupKey.safeParse(query.get("work") ?? "");

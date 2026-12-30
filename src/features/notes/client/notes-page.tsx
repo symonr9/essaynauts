@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { newKey, Reflections } from "@/features/connections/client/reflections";
-import { AllSubjects } from "@/features/connections/client/subjects-page";
 import { TagSelect } from "@/features/library/client/tags";
 import { api, messageOf } from "@/ui/api";
 import { Button, Dialog, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -40,7 +39,6 @@ const shownTitle = (note: NoteSummary) => titleOf(note).replace(/^./, (first) =>
 const VIEWS = [
   { value: "all", label: "All notes" },
   { value: "quotes", label: "All quotes" },
-  { value: "subjects", label: "All subjects" },
   { value: "reflections", label: "All reflections" },
   { value: "trash", label: "Trash" },
 ] as const;
@@ -74,7 +72,6 @@ export function NotesPage() {
       <Tabs label="Notes" value={view} onChange={setView} options={[...VIEWS]} inTop>
         {view === "all" && <AllNotes />}
         {view === "quotes" && <AllQuotes />}
-        {view === "subjects" && <AllSubjects />}
         {view === "reflections" && <Reflections />}
         {view === "trash" && <TrashedNotes />}
       </Tabs>

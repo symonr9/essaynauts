@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, Message } from "@/ui/controls";
 import { forgetDraft, hasDraft, useDraft } from "@/ui/use-draft";
 import type { AddInput, OpenedReview, Proposal } from "../shared/import";
+import { applyAnswers, type Habits, habitsOf } from "../shared/questions";
+import { Questions } from "./questions";
 import { ReviewNotes } from "./review-notes";
 
 /** Only the tab that opened a review last may change it. */
@@ -45,6 +47,8 @@ interface SavedProps {
   /** Read it again, after another tab had it. */
   onReopen: () => void;
   onLeave: () => void;
+  /** The slides are over, and the button that ended them is gone. */
+  onAsked: () => void;
   /** Drop it and go back to the text. Null when that would lose something. */
   onText: (() => void) | null;
   onAdd: (input: AddInput) => Promise<void>;
@@ -52,10 +56,13 @@ interface SavedProps {
 
 /** A review whose changes are saved a moment after they are made, so it can go on another day. */
 export function SavedReview(props: SavedProps) {
-  const { review, place, hasNext, onSaved, onReopen, onLeave, onText, onAdd } = props;
+  const { review, place, hasNext, onSaved, onReopen, onLeave, onAsked, onText, onAdd } = props;
   const path = `/note-import/sources/${review.id}`;
   /** Changes that are not on the server yet. They outlive the page when a save fails. */
-  const draft = useDraft<{ proposal: Proposal | null }>(draftKey(review.id), { proposal: null });
+  const draft = useDraft<{ proposal: Proposal | null; habits: Habits | null }>(draftKey(review.id), {
+    proposal: null,
+    habits: null,
+  });
   const unsaved = draft.value.proposal;
   const [problem, setProblem] = useState<string | null>(null);
   const [isMoved, setIsMoved] = useState(false);
@@ -64,13 +71,14 @@ export function SavedReview(props: SavedProps) {
   /** From the press until the answer. A change made meanwhile would miss what is being added. */
   const [isAdding, setIsAdding] = useState(false);
   const waiting = useRef<Proposal | null>(null);
+  const { habits } = draft.value;
   const save = async (proposal: Proposal) => {
     try {
-      await api("PUT", path, { editor: EDITOR, proposal });
+      await api("PUT", path, { editor: EDITOR, proposal, ...(habits && { habits }) });
       if (waiting.current === proposal) waiting.current = null;
       onSaved(proposal);
       // The reader may have dropped the review meanwhile, and its draft with it.
-      if (hasDraft(draftKey(review.id))) draft.clear({ proposal });
+      if (hasDraft(draftKey(review.id))) draft.clear({ proposal, habits });
       setProblem(null);
       return true;
     } catch (reason) {
@@ -133,38 +141,80 @@ export function SavedReview(props: SavedProps) {
       throw reason;
     }
   };
+  const proposal = unsaved ?? review.proposal;
+  const { notes } = proposal;
+  const isAsking = proposal.asked !== undefined;
+  const items = useMemo(
+    () =>
+      isAsking
+        ? new Map(
+            notes.map(({ id, text, kind, under }) => [
+              id,
+              { text, isQuote: kind === "quote", above: under?.text },
+            ]),
+          )
+        : null,
+    [notes, isAsking],
+  );
+  const status = problem ? (
+    <Message tone="bad">
+      <p>{problem}</p>
+      <div>
+        {isMoved ? (
+          <Button onClick={onReopen}>Open it here</Button>
+        ) : (
+          <Button onClick={() => void flush()}>Save again</Button>
+        )}
+      </div>
+    </Message>
+  ) : (
+    // Not announced, because it changes with every decision.
+    <p className="small quiet">{unsaved ? "Saving…" : "Your progress is saved."}</p>
+  );
+  const edit = (change: (now: Proposal) => Partial<Proposal>) =>
+    draft.set(({ proposal }) => {
+      const now = proposal ?? review.proposal;
+      return { proposal: { ...now, ...change(now) } };
+    });
+  const leave = () => void flush().then((isSaved) => (isSaved || isMoved) && onLeave());
+  if (proposal.asked) {
+    const { works } = proposal;
+    return (
+      <Questions
+        asked={proposal.asked}
+        items={items!}
+        workOf={({ work }) => {
+          const one = work === null ? undefined : works[work];
+          if (!one) return null;
+          const { title, author, medium } = one.book ?? one;
+          return { id: one.book?.id ?? null, title, author, medium, kind: one.kind ?? null };
+        }}
+        done="Review your notes"
+        state={status}
+        isInert={isMoved}
+        onChange={(change) => edit((now) => (now.asked ? { asked: change(now.asked) } : {}))}
+        onLeave={leave}
+        onDone={() => {
+          draft.set(({ proposal: latest }) => {
+            const now = latest ?? review.proposal;
+            return { proposal: applyAnswers(now), habits: now.asked ? habitsOf(now.asked) : null };
+          });
+          onAsked();
+        }}
+      />
+    );
+  }
   return (
     <ReviewNotes
-      proposal={unsaved ?? review.proposal}
+      proposal={proposal}
       isSent={sent !== null || isMoved || isAdding}
       isMoved={isMoved}
       place={place}
       added={review.added}
       hasNext={hasNext}
-      state={
-        problem ? (
-          <Message tone="bad">
-            <p>{problem}</p>
-            <div>
-              {isMoved ? (
-                <Button onClick={onReopen}>Open it here</Button>
-              ) : (
-                <Button onClick={() => void flush()}>Save again</Button>
-              )}
-            </div>
-          </Message>
-        ) : (
-          // Not announced, because it changes with every decision.
-          <p className="small quiet">{unsaved ? "Saving…" : "Your progress is saved."}</p>
-        )
-      }
-      onChange={(change) =>
-        draft.set(({ proposal }) => {
-          const now = proposal ?? review.proposal;
-          return { proposal: { ...now, ...change(now) } };
-        })
-      }
-      onLeave={() => void flush().then((isSaved) => (isSaved || isMoved) && onLeave())}
+      state={status}
+      onChange={edit}
+      onLeave={leave}
       onText={onText}
       onAdd={add}
     />

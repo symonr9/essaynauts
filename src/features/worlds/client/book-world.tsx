@@ -9,10 +9,11 @@ import { Paged } from "@/ui/paged";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useResource } from "@/ui/use-resource";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "../shared/motifs";
-import { climateLabel, describePlanet, MOON_PAGES, type PlanetRecipe } from "../shared/planet";
+import { describePlanet, landmarkOf, MOON_PAGES, type PlanetRecipe, weatherOf } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld, JournalPage, Slot, System, World } from "../shared/worlds";
 import { Globe, Scene, worldPath } from "./art";
+import { Forming } from "./design-line";
 import { SpecimenList } from "./journal-page";
 import { Redesign } from "./redesign";
 import { Settling } from "./settling";
@@ -36,7 +37,7 @@ function Place({ bookId, onChange }: BookWorldProps) {
   const found = useResource<BookWorld>(`/worlds/${bookId}`);
   return (
     <Loaded resource={found} what="this world">
-      {({ world, waiting }) => (
+      {({ world, waiting, isDynamic }) => (
         <>
           {waiting > 0 && (
             <Message>
@@ -51,6 +52,7 @@ function Place({ bookId, onChange }: BookWorldProps) {
           {world && (
             <Landscape
               world={world}
+              isDynamic={isDynamic}
               onChange={(next) => {
                 found.set(next);
                 onChange();
@@ -65,14 +67,26 @@ function Place({ bookId, onChange }: BookWorldProps) {
 
 const STAGES = ["Added to your library", "Started", "Finished"];
 
-function Landscape({ world, onChange }: { world: World; onChange: (next: BookWorld) => void }) {
-  const { recipe, stage, influence, moons, previews, bookId, title, medium } = world;
+interface LandscapeProps {
+  world: World;
+  isDynamic: boolean;
+  onChange: (next: BookWorld) => void;
+}
+
+function Landscape({ world, isDynamic, onChange }: LandscapeProps) {
+  const { recipe, isForming, stage, influence, moons, previews, bookId, title, medium } = world;
   const text = recipe && describePlanet(recipe, stage, influence);
   const view = useRef<HTMLElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   /** How the world looked before the last change, for as long as this page is open. */
   const [before, setBefore] = useState<PlanetRecipe | null>(null);
+  /** The look a new design was asked for in place of. Undo reaches it once that design is here. */
+  const [asked, setAsked] = useState<PlanetRecipe | null>(null);
+  if (asked && recipe && !isForming) {
+    setAsked(null);
+    if (recipe.drawn?.name !== asked.drawn?.name) setBefore(asked);
+  }
   const undo = async () => {
     setProblem(null);
     try {
@@ -88,23 +102,28 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <>
-      <section ref={view} tabIndex={-1} className="panel world-view" aria-label="This world">
+      <section ref={view} tabIndex={-1} className="panel world-view" data-creature aria-label="This world">
         <div className="sky">
           <Globe
             recipe={recipe}
+            isForming={isForming}
             stage={stage}
             moons={moons}
             influence={influence}
             size="medium"
-            label={`The world of ${title}`}
+            label={isForming ? `The silhouette of the world of ${title}` : `The world of ${title}`}
           />
         </div>
         <div className="stack">
-          {recipe && text ? (
+          {recipe && isForming ? (
+            <Forming kind="planet" from={bookId} hasDesign={recipe.drawn !== undefined} />
+          ) : recipe && text ? (
             <>
+              {recipe.drawn && <h2>{recipe.drawn.name}</h2>}
               <p className="row">
                 <span className="badge">{TIER_LABEL[recipe.tier]}</span>
-                <span className="quiet">{climateLabel(recipe.climate)}</span>
+                <span className="quiet">{weatherOf(recipe)}</span>
+                <span className="badge">{recipe.drawn ? "Dynamic" : "Preset"}</span>
               </p>
               <p>{text.landscape}</p>
               <p>{text.change}</p>
@@ -132,7 +151,7 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
                 : "No moons. Add a page count to your edition to see some."}
             </p>
           )}
-          {recipe && (
+          {recipe && !isForming && (
             <div className="row">
               <Button icon="random" onClick={() => setIsOpen(true)}>
                 Change this world
@@ -146,24 +165,29 @@ function Landscape({ world, onChange }: { world: World; onChange: (next: BookWor
       {problem && <Message tone="bad">{problem}</Message>}
       <Redesign
         world={world}
+        isDynamic={isDynamic}
         open={isOpen}
         onClose={() => setIsOpen(false)}
         onSaved={(next) => {
           setProblem(null);
-          setBefore(recipe);
+          const isAsked = next.world?.isForming === true;
+          if (isAsked) setAsked(recipe);
+          else setBefore(recipe);
           onChange(next);
-          setNotice("World updated.");
+          setNotice(isAsked ? null : "World updated.");
+          // The button that opened the dialog is gone while the planet forms.
+          if (isAsked) rescueFocus(() => view.current);
         }}
       />
-      {recipe && previews.length > 0 && (
+      {recipe && !isForming && previews.length > 0 && (
         <Scene
           small
           home={{ recipe, influence, stage }}
           residents={previews}
-          label={`On the ground: ${previews.map((item) => item.name).join(", ")} beside ${motifOf(recipe.motif).landmark}`}
+          label={`On the ground: ${previews.map((item) => item.name).join(", ")} beside ${landmarkOf(recipe)}`}
         />
       )}
-      {recipe && !influence && (
+      {recipe && !isForming && !influence && (
         <Influence
           bookId={bookId}
           own={recipe.motif}
@@ -305,7 +329,7 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
     <section className="stack-tight" aria-label={title}>
       <h2>{title}</h2>
       <p className="small quiet">In order, from the star outward.</p>
-      <div className="sky system" data-theme="night">
+      <div className="sky system">
         <span className="star" aria-hidden="true" />
         <ol>
           {slots.map((slot, at) => {
@@ -315,7 +339,12 @@ function Orbits({ title, slots, here, what }: OrbitsProps) {
                 {slot.title === null ? (
                   <span className="art-gap" aria-hidden="true" />
                 ) : (
-                  <Globe recipe={slot.recipe} stage={slot.stage} influence={slot.influence} />
+                  <Globe
+                    recipe={slot.recipe}
+                    isForming={slot.isForming}
+                    stage={slot.stage}
+                    influence={slot.influence}
+                  />
                 )}
                 <span className="small quiet">{place}</span>
                 <span>{slot.title ?? (slot.hidden ? "One you hid" : "Not in your library")}</span>

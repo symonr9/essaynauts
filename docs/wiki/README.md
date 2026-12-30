@@ -8,7 +8,7 @@ Explore the evidence behind design choices. Each brief answers one question and 
 
 ## Can I challenge a claim without AI?
 
-Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts from an essay, a highlight, a Note or a subject. One press shows some of the words there and a question about them, with nothing to fill in. If you decide to write an answer, you can add passages you saved. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
+Yes. [Challenge my thinking](../decisions/0027-challenge-my-thinking.md) starts from an essay, a highlight or a Note. One press shows some of the words there and a question about them, with nothing to fill in. If you decide to write an answer, you can add passages you saved. Decide for yourself whether a passage changes your view. You can keep a dated reflection without changing the essay. If no passage fits, the question stays open. [CHAL-01, CHAL-02 and WIKI-03](../test-suites/04-reading-prompts.md) cover these outcomes.
 
 ## Can I edit raw Markdown?
 
@@ -64,6 +64,14 @@ You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#w
 
 Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
 
+### Why did my essay get this creature?
+
+Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words can choose what it carries, where it lives and its pattern. The creature's entry lists them under **From your words**. Longer essays give more keywords. They stay with the creature until you permanently delete the essay. [Decision 0080](../decisions/0080-keyword-fauna.md) explains the choices, and BW-34 in `tests/unit/keyword-fauna.test.ts` checks them.
+
+### What does Dynamic send to my AI?
+
+For Fauna, the essay's title and up to 40 single words from it. For a planet or Flora, the work's kind, title and creator and up to 40 single words from its description, genre and research. For Flora, also whether you started or finished it. Each request also holds the names of up to 12 earlier designs, so none repeats. It never sends a sentence, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
+
 ### Will my creature evolve?
 
 [Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).
@@ -98,7 +106,19 @@ Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays
 
 ### Can I import a whole notebook at once?
 
-Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one, so you can stop and go on later. Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Review in progress**. [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
+Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one. Sorting goes on when you leave the page, and the text in the box is saved too ([Decision 0083](../decisions/0083-imports-that-go-on.md)). Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Continue your import**. When something is unclear, such as whether slanted lines are Quotes, the app asks a few questions that each cover many Notes ([Decision 0084](../decisions/0084-questions-about-imported-notes.md)). [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
+
+### Can the app suggest a work that my library lacks?
+
+Yes. When a search in a picker finds nothing, press **Book**, **Movie**, **TV show**, **Podcast** or **Game** to look online, then choose a result to add it. A review of imported Notes offers this for each new title. Nothing is sent before you press one. [Decision 0068](../decisions/0068-media-sources.md) gives the reasons and [MED-17](../test-suites/02-library-and-imports.md#other-media) the checks.
+
+### Where do podcast details and covers come from?
+
+Search for a show under **Talk** when you add to the library. The search uses Podcast Index, which needs no key. When you choose a show, the app opens that show’s own feed once and takes its description, hosts and cover. A common title such as a single word can hide the right show, so add the host’s name. Episodes stay places in your Notes. [Decision 0085](../decisions/0085-podcast-search.md) gives the reasons and [MED-18 and MED-19](../test-suites/02-library-and-imports.md#other-media) the checks.
+
+### Can I change or turn off the hourly limit on designs?
+
+Yes. **Settings**, under worlds, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new planets, Flora and Fauna together. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
 
 ### Can I hide covers on Quotes and Notes?
 
@@ -108,9 +128,13 @@ Yes. Settings has one choice for Quotes under **General** and one for other Note
 
 Yes. Uploading, pasting or dropping a cover opens a popup, and **Crop** under a cover opens it again. Choose tall or wide, then zoom and move the picture. The whole picture is kept, so the crop can change later. [Decision 0075](../decisions/0075-cover-shapes.md) gives the reasons, and [LIB-37](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.
 
+### How do I say which episode a Note is about?
+
+Link the Note to the podcast, then press the list button beside **Episode**. Search the titles or show notes and choose one. You can also type it, which is the only way with online search off or for an older episode the show no longer lists. [Decision 0086](../decisions/0086-episodes-in-notes.md)
+
 ### Can I add podcasts and sermons?
 
-Yes. Choose **Talk** in Add to library, then its kind. Paste a link and choose **Get details** to fill in the title, speaker and picture, or type them. Add a podcast once, and name the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
+Yes. Choose **Talk** in Add to library, then its kind. Search for a podcast, paste a link and choose **Get details**, or type the details. Add a podcast once, and pick or type the episode in each Note. In the library, **Show** under Filters lists one kind, such as **Sermons**. [Decision 0072](../decisions/0072-talks.md) gives the reasons, and [TALK-01 to TALK-04](../test-suites/02-library-and-imports.md#talks) hold the checks.
 
 ### Can I add an article from its link?
 

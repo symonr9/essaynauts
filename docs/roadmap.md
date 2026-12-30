@@ -2,14 +2,14 @@
 
 Follow the [Phase 1 desktop contract](phase-1/README.md) for implementation order. [Next.js, SQLite and Drizzle](decisions/0037-local-nextjs-sqlite.md) run locally. Netlify with PostgreSQL remains an option for the hosted phase. The table groups reader workflows across releases. Milestones 1 through 5 cover local work. Stage 1F includes a lightweight, model-free Challenge my thinking. Phase 2 extends local features with guides, backup, restore and library transfer. Revisit milestone 6 and SaaS in Phase 3 or 4.
 
-In v1, readers should be able to write offline, test their arguments against saved evidence and take a readable copy with them. [Challenge my thinking](decisions/0027-challenge-my-thinking.md) and [subjects, backlinks and intellectual history](decisions/0032-notes-and-essays.md) are v1 release requirements. The first editor milestone focuses on reliable writing, export and [Trash](decisions/0040-trash.md). Internal recovery protects writing without a version history screen. Book Worlds, Flora, Fauna and the Field Journal are required in Phase 1.
+In v1, readers should be able to write offline, test their arguments against saved evidence and take a readable copy with them. [Challenge my thinking](decisions/0027-challenge-my-thinking.md) and [links and intellectual history](decisions/0032-notes-and-essays.md) are v1 release requirements. The first editor milestone focuses on reliable writing, export and [Trash](decisions/0040-trash.md). Internal recovery protects writing without a version history screen. Book Worlds, Flora, Fauna and the Field Journal are required in Phase 1.
 
 | Milestone | What a reader should be able to do | Test plan |
 | --- | --- | --- |
 | 1. Private editor | Write a draft, reopen the last confirmed save offline, and export Markdown. Start in Night mode and keep the chosen theme across visits. | [Private writing](test-suites/01-private-writing.md) |
-| 2. Library, Notes and subjects | Link Notes, Essays and highlights offline, then follow backlinks. Import a Goodreads CSV, save passages with page and chapter references, and refresh the import without losing edits. | [Library and imports](test-suites/02-library-and-imports.md) and [subjects](test-suites/04-reading-prompts.md#subjects-and-intellectual-history) |
+| 2. Library, Notes and links | Link Notes, Essays and highlights offline, then follow backlinks. Import a Goodreads CSV, save passages with page and chapter references, and refresh the import without losing edits. | [Library and imports](test-suites/02-library-and-imports.md) and [links](test-suites/04-reading-prompts.md#links-and-intellectual-history) |
 | 3. Writing sidebar | Follow links between Essays and Notes. Start a challenge from the sidebar or selected text. Find a related passage while drafting, check the source, and cite it. Look up words and review repetition. | [Writing sidebar](test-suites/03-writing-sidebar.md) |
-| 4. Challenge my thinking and reading prompts | Test a claim from a draft, highlight, Note or subject. Compare dated reflections with their evidence. Start a new essay from a [model-free question or exercise](decisions/0043-writing-invitations.md) about selected books or a reading period. | [Challenges and prompts](test-suites/04-reading-prompts.md) |
+| 4. Challenge my thinking and reading prompts | Test a claim from a draft, highlight or Note. Compare dated reflections with their evidence. Start a new essay from a [model-free question or exercise](decisions/0043-writing-invitations.md) about selected books or a reading period. | [Challenges and prompts](test-suites/04-reading-prompts.md) |
 | 5. Book Worlds and Field Journal | Browse series in order. Watch [planets change and specimens interact](decisions/0044-living-worlds.md). Preview and [unlock a creature while drafting](decisions/0042-personal-worlds.md). Keep private journal observations. | [Book Worlds](test-suites/05-book-worlds.md) |
 | 6. Sync and private pilot | Continue on another device and recover both versions when edits overlap. | [Accounts and sync](test-suites/06-accounts-and-sync.md) |
 
@@ -17,7 +17,7 @@ In v1, readers should be able to write offline, test their arguments against sav
 
 Run the [v1 challenge checks](test-suites/04-reading-prompts.md#challenge-my-thinking) offline without an account or model. A reader can examine a competing interpretation, keep or change their view and reopen their reasoning with its source. A search with no useful evidence must leave the question open.
 
-Run the [subject and history checks](test-suites/04-reading-prompts.md#subjects-and-intellectual-history). Reopen a subject offline, follow a backlink, compare two judgments, export the linked material and remove a reflection without losing independent writing.
+Run the [link and history checks](test-suites/04-reading-prompts.md#links-and-intellectual-history). Reopen a Note offline, follow a backlink, compare two judgments, export the linked material and remove a reflection without losing independent writing.
 
 Verify keyboard and screen reader access, readability in both themes, and typing performance while search is slow. Test account isolation, interrupted saves, and recovery from backup. See the [pilot checks](test-suites/09-delivery-and-operations.md).
 
@@ -44,7 +44,7 @@ To do: an eval suite that scores how well each model sorts. Use made-up notes wi
 
 ## Writing about other media
 
-Expand the library beyond books so one essay can compare a novel, its film adaptation, a TV episode, a podcast and a video game. Keep free-form subjects available for other media. Schedule this after Phase 1. No delivery phase is assigned yet.
+Expand the library beyond books so one essay can compare a novel, its film adaptation, a TV episode, a podcast and a video game. Keep free-form tags available for other media. Schedule this after Phase 1. No delivery phase is assigned yet.
 
 Start by exploring manual entries and links from one essay to several works. Distinguish films and cuts, TV shows and episodes, podcasts and episodes, and games and versions. Try timestamps, scenes, quests and level names as optional citation locations. Preserve the source of each passage. Design medium-specific prompts, worlds and milestones separately. Keep book milestones intact. Imports from other services, downloads and playback need separate decisions.
 

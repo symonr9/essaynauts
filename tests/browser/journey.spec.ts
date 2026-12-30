@@ -41,7 +41,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
     await page.goto(`${server.url}/library`);
     await expect(
-      page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
+      page.getByText("Books, movies, TV shows, games, podcasts, articles and talks will show up here.", {
         exact: false,
       }),
     ).toBeVisible();
@@ -239,7 +239,7 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
     await expect(page.getByRole("article", { name: "Example essay" })).toContainText("A kind lie.");
     await page.getByRole("link", { name: "Go to my library" }).click();
     await expect(
-      page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", {
+      page.getByText("Books, movies, TV shows, games, podcasts, articles and talks will show up here.", {
         exact: false,
       }),
     ).toBeVisible();
@@ -248,16 +248,14 @@ test("DESK-01, CHAL-02, ED-03, ED-06 and W-02: the journey's other steps, from t
   });
 
   await addNote(QUOTE, "quote");
-  const note = await test.step("links a note to Trust, and each leads to the other", async () => {
+  const note = await test.step("links two notes, and each leads to the other", async () => {
     const path = await addNote("Who was expected to return?", "thought");
-    await page.goto(`${server.url}/subjects`);
-    await page.getByLabel("New subject").fill("Trust");
-    await page.getByRole("button", { name: "Add subject" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Trust" })).toBeVisible();
+    const other = await addNote("Trust needs an open gate.", "thought");
     await link("Who was expected to return?", "Notes");
     await region(page, "Linked writing").getByRole("link", { name: "Who was expected to return?" }).click();
     await expect(page).toHaveURL(server.url + path);
-    await expect(region(page, "Linked writing").getByRole("link", { name: "Trust" })).toBeVisible();
+    await region(page, "Linked writing").getByRole("link", { name: "Trust needs an open gate." }).click();
+    await expect(page).toHaveURL(server.url + other);
     return path;
   });
 

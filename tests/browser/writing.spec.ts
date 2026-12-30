@@ -158,7 +158,7 @@ test("TRASH-01: an essay goes to Trash, returns and is deleted only after a choi
   await saved(page);
   await page.getByRole("tab", { name: "Properties" }).click();
   await page.getByRole("button", { name: "Unlock Fauna" }).click();
-  await expect(page.getByText("You discovered a new creature")).toBeVisible();
+  await expect(page.getByText("You unlocked a new creature")).toBeVisible();
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   const choose = async (item: string) => {
     await page.getByRole("button", { name: "Actions for Kept" }).click();

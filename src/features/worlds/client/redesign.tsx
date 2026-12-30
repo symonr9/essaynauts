@@ -18,31 +18,36 @@ import {
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld, DraftInput, World } from "../shared/worlds";
 import { Globe } from "./art";
+import { chooseWorldPreset } from "./design-line";
 import { Research } from "./research";
 import { vividness } from "./tuner";
 
 interface RedesignProps {
   world: World;
+  /** A model can design a new one. */
+  isDynamic: boolean;
   open: boolean;
   onClose: () => void;
   onSaved: (next: BookWorld) => void;
 }
 
 /** Try other looks for a world, then keep one. */
-export function Redesign({ open, onClose, world, onSaved }: RedesignProps) {
+export function Redesign({ open, onClose, world, isDynamic, onSaved }: RedesignProps) {
   return (
     <Dialog title={`Change the world of ${world.title}`} open={open} onClose={onClose} wide>
-      <Workbench world={world} onClose={onClose} onSaved={onSaved} />
+      <Workbench world={world} isDynamic={isDynamic} onClose={onClose} onSaved={onSaved} />
     </Dialog>
   );
 }
 
-function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
+function Workbench({ world, isDynamic, onClose, onSaved }: Omit<RedesignProps, "open">) {
   const { bookId, stage, moons, influence } = world;
-  const [recipe, setRecipe] = useState(world.recipe);
-  const [busy, setBusy] = useState<"book" | "any" | "save" | null>(null);
+  // The page under this may be read again meanwhile, which changes nothing here.
+  const [start] = useState(world.recipe);
+  const [recipe, setRecipe] = useState(start);
+  const [busy, setBusy] = useState<"book" | "any" | "new" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEntered({ dirty: recipe !== world.recipe, busy: busy === "save" });
+  useEntered({ dirty: recipe !== start, busy: busy === "save" || busy === "new" });
   const run = async (what: NonNullable<typeof busy>, work: () => Promise<void>) => {
     if (busy) return;
     setBusy(what);
@@ -63,6 +68,12 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
   const save = () =>
     run("save", async () => {
       onSaved(await api<BookWorld>("PUT", `/worlds/${bookId}`, { recipe }));
+      onClose();
+    });
+  const design = () =>
+    run("new", async () => {
+      await chooseWorldPreset(bookId, false);
+      onSaved(await api<BookWorld>("GET", `/worlds/${bookId}`));
       onClose();
     });
   const text = recipe && describePlanet(recipe, stage, influence);
@@ -90,6 +101,16 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
           >
             Surprise me
           </Button>
+          {isDynamic && (
+            <Button
+              icon="edit"
+              busy={busy === "new"}
+              data-tip="Make a new design with your AI"
+              onClick={() => void design()}
+            >
+              New design
+            </Button>
+          )}
         </div>
         <Research bookId={bookId} onFound={() => void draft("book")} />
         <div role="status" className="small">
@@ -104,7 +125,11 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
         </div>
       </div>
       <div className="stack-tight">
-        {recipe && (
+        {/* A design is one whole. What to change part by part starts from a built-in look. */}
+        {recipe?.drawn && (
+          <p className="small quiet">To change its parts, choose Randomize or Surprise me first.</p>
+        )}
+        {recipe && !recipe.drawn && (
           <>
             <Choice
               label="Landmark"
@@ -148,7 +173,7 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
           <Button
             kind="primary"
             busy={busy === "save"}
-            aria-disabled={recipe === world.recipe}
+            aria-disabled={recipe === start || busy !== null}
             onClick={() => void save()}
           >
             Keep this look
@@ -156,8 +181,8 @@ function Workbench({ world, onClose, onSaved }: Omit<RedesignProps, "open">) {
           <CancelButton />
           <Button
             kind="quiet"
-            aria-disabled={recipe === world.recipe}
-            onClick={() => setRecipe(world.recipe)}
+            aria-disabled={recipe === start || busy !== null}
+            onClick={() => setRecipe(start)}
           >
             Start over
           </Button>

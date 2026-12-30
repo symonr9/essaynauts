@@ -51,7 +51,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Your library is everything you read, watch, play and listen to. Choose Add to library, pick a type and search for it. You only need a title, and you can change the details anytime.",
-          "For an article or talk, paste its link and choose Get details. For a podcast, add the show once, then add the episode to each note.",
+          "For an article or talk, paste its link and choose Get details. For a podcast, search for the show and add it once. When you write a note about it, you can pick the episode too.",
           "Need a cover? Choose Search the web, copy a picture you like, then come back and choose Paste cover. You can also upload your own.",
         ],
         example:
@@ -101,10 +101,10 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Use subjects to group notes and essays by topic. Choose All subjects, add one, then link your writing to it.",
+          "Use tags to group notes and essays by topic. Link a note to an essay, or to another note, when one leads to the other.",
           "All reflections shows what you thought over time. Come back in a few months and see if you still agree.",
         ],
-        example: "Create a subject called “trust” and link a quote, a memory and two essays to it.",
+        example: "Tag a quote, a memory and an essay “trust”, then link the memory to the essay it inspired.",
       },
       { body: ["Have notes in another app? Choose Import notes and paste them in."] },
     ],
@@ -115,7 +115,7 @@ export const HELP_TOPICS = {
       {
         body: [
           "Paste notes from another app, and we’ll turn them into quotes and thoughts. If they’re all from one book, choose it first. Then choose Sort my notes.",
-          "Check the results before you add them. You can edit, split or leave out any note. Add the ones you keep now and finish the rest later. If you change your mind, choose Undo right after.",
+          "If something is unclear, we’ll ask a few questions first. One answer can cover many notes, and your place is saved. Then check the results before you add them. You can edit, split or leave out any note. Add the ones you keep now and finish the rest later. If you change your mind, choose Undo right after.",
         ],
       },
       {
@@ -126,9 +126,10 @@ export const HELP_TOPICS = {
       },
       {
         body: [
-          "Without AI, leave a blank line between notes. Start a line with > for a quote or # for a chapter. Each bullet becomes its own note.",
+          "Leave a blank line between notes. Each bullet becomes its own note, and a line in italics becomes a quote. Start a line with # for a chapter, or ## for a subheading, which becomes a tag.",
+          "You can also say what a line is. Start it with Quote:, Context:, Book: or Author:. Context is kept with the quote next to it.",
         ],
-        example: "> A lamp is a small promise.",
+        example: "Quote: A lamp is a small promise.",
       },
       {
         body: [

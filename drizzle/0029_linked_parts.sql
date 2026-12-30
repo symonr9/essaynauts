@@ -1,0 +1,1 @@
+ALTER TABLE `note_book` ADD `part` text DEFAULT '' NOT NULL;

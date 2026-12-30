@@ -12,6 +12,7 @@ import {
   importLink,
   milestone,
   note,
+  noteBook,
   planet,
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
@@ -31,6 +32,7 @@ import type {
 } from "../shared/library";
 import { readCrop } from "../shared/cover-crop";
 import { checkFacts, formOf, hasPage, type Medium, readFacts, writeFacts } from "../shared/media";
+import { showPresetWorld } from "@/features/worlds/server/settle";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -158,7 +160,8 @@ function isMediumFixed(app: App, db: Db, row: Row): boolean {
   if (row.lookupKey) return true;
   const used = db
     .select({
-      notes: sql<number>`exists (select 1 from ${note} where ${note.bookId} = ${row.id})`,
+      notes: sql<number>`exists (select 1 from ${note} where ${note.bookId} = ${row.id})
+        or exists (select 1 from ${noteBook} where ${noteBook.bookId} = ${row.id} and ${noteBook.part} <> '')`,
       links: sql<number>`exists (select 1 from ${importLink} where ${importLink.bookId} = ${row.id})`,
       editions: sql<number>`(select count(*) from ${edition} where ${edition.bookId} = ${row.id})`,
     })
@@ -200,7 +203,7 @@ export function getBook(app: App, id: string): Book {
         isNull(essay.trashedAt),
         or(
           sql`exists (select 1 from ${essayBook} where ${essayBook.essayId} = ${essay.id} and ${essayBook.bookId} = ${id})`,
-          sql`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.bookId} = ${id})`,
+          sql`exists (select 1 from ${essayCitation} where ${essayCitation.essayId} = ${essay.id} and ${essayCitation.bookId} = ${id} and ${essayCitation.used})`,
         ),
       ),
     )
@@ -451,6 +454,8 @@ export async function setHidden(app: App, id: string, hidden: boolean): Promise<
       })
       .where(own(app, id))
       .run();
+    // Its title may not reach a model any more, so what waits takes its built-in design.
+    if (hidden) showPresetWorld(app, tx, id, true);
     app.audit(tx, hidden ? "book.hide" : "book.unhide", id);
   });
   return getBook(app, id);

@@ -13,7 +13,6 @@ In the app, ordinary things take lowercase: notes, quotes, thoughts, anecdotes, 
 | Talk | A work that is heard: a podcast, sermon, lecture, interview or video. A podcast is one work, and an episode is a place in it. See [Decision 0072](decisions/0072-talks.md). |
 | Book | A work of the book medium. A book can have several editions. |
 | Edition | A particular publication of a book. Page numbers and ISBNs belong to the edition. Other media say Version, such as a director’s cut. |
-| Subject | A topic that brings linked Notes and Essays together. Readers can choose a main essay. |
 | Flora | Plants discovered when a reader starts and finishes a work. Each represents a unique species in that collection. |
 | Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
 | Artifact | An object found with the first saved reflection that rests on a Quote from a work. |

@@ -2,7 +2,7 @@ import "server-only";
 import { ownWords } from "@/features/essays/shared/document";
 import { displayTitle, typeLabel } from "@/features/essays/shared/essays";
 import { asDoc } from "@/features/essays/shared/markdown";
-import { type Medium, wordsFor } from "@/features/library/shared/media";
+import { type Medium, storedKind, wordsFor } from "@/features/library/shared/media";
 import { describePlace, kindLabel, type NoteKind } from "@/features/notes/shared/notes";
 import type { App } from "@/server/platform/app";
 import { passagesOf } from "../shared/ranking";
@@ -27,9 +27,11 @@ export interface LiveRecord {
   place: Place;
   /** Something that happened to the reader. It never leaves for a model unless they said it may. */
   isPrivate: boolean;
-  books: { id: string; title: string; author: string }[];
+  books: { id: string; title: string; author: string; part?: string }[];
   /** What a Quote, a highlight or a library entry is from. Others can be about several works. */
   medium?: Medium;
+  /** What to call that work, such as "Podcast". */
+  form?: string;
   tags: string[];
   passages: Passage[];
   /** The Quote or highlight that the reader's thoughts here are about. */
@@ -61,7 +63,7 @@ const STAMPS = [
     FROM highlight h JOIN note n ON n.id = h.note_id LEFT JOIN book b ON b.id = n.book_id
     WHERE +h.owner_id = @owner AND h.unplaced = 0 AND n.trashed_at IS NULL
     AND h.id > @after ORDER BY h.id LIMIT @most`,
-  `SELECT 'essay' AS kind, e.id, e.revision || '|' || e.modified_at || '|' || ${TAGS("essay_tag", "essay_id", "e.id")} || '|' || ${BOOKS("book b WHERE b.id IN (SELECT book_id FROM essay_book WHERE essay_id = e.id UNION SELECT book_id FROM essay_citation WHERE essay_id = e.id)")} AS stamp
+  `SELECT 'essay' AS kind, e.id, e.revision || '|' || e.modified_at || '|' || ${TAGS("essay_tag", "essay_id", "e.id")} || '|' || ${BOOKS("book b WHERE b.id IN (SELECT book_id FROM essay_book WHERE essay_id = e.id UNION SELECT book_id FROM essay_citation WHERE essay_id = e.id AND used)")} AS stamp
     FROM essay e WHERE +e.owner_id = @owner AND e.trashed_at IS NULL
     AND e.id > @after ORDER BY e.id LIMIT @most`,
   `SELECT 'reflection' AS kind, r.id, r.revision || '|' || ${BOOKS("reflection_evidence v JOIN note n ON n.id = v.note_id JOIN book b ON b.id = n.book_id WHERE v.reflection_id = r.id")} AS stamp FROM reflection r WHERE +r.owner_id = @owner
@@ -104,7 +106,10 @@ const sourceOf = (row: Row) =>
     .filter(Boolean)
     .join(", ");
 
-const mediumOf = (row: Row) => (row.medium && !row.bookHidden ? { medium: row.medium as Medium } : {});
+const mediumOf = (row: Row) =>
+  row.medium && !row.bookHidden
+    ? { medium: row.medium as Medium, form: storedKind(row.medium as Medium, row.facts!) }
+    : {};
 
 /** Read one record. Returns null when it was deleted, moved to Trash or hidden. */
 export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord | null {
@@ -116,14 +121,14 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       `SELECT t.name FROM ${table} j JOIN tag t ON t.id = j.tag_id WHERE j.${column} = @id ORDER BY t.name`,
     ).map((row) => row.name!);
   const SOURCE =
-    "n.kind, n.chapter, n.page, n.attribution, n.book_id AS bookId, b.title, b.author, b.medium, b.hidden_at AS bookHidden";
+    "n.kind, n.chapter, n.page, n.attribution, n.book_id AS bookId, b.title, b.author, b.medium, b.facts, b.hidden_at AS bookHidden";
   if (kind === "note") {
     const row = get(
       `SELECT n.text, n.commentary, ${SOURCE} FROM note n LEFT JOIN book b ON b.id = n.book_id WHERE n.id = @id AND n.owner_id = @owner AND n.trashed_at IS NULL`,
     );
     if (!row) return null;
     const about = all(
-      "SELECT b.id, b.title, b.author FROM note_book j JOIN book b ON b.id = j.book_id WHERE j.note_id = @id AND b.hidden_at IS NULL",
+      "SELECT b.id, b.title, b.author, j.part FROM note_book j JOIN book b ON b.id = j.book_id WHERE j.note_id = @id AND b.hidden_at IS NULL",
     ) as unknown as LiveRecord["books"];
     const noteKind = row.kind as NoteKind;
     return {
@@ -182,7 +187,7 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
       isPrivate: false,
       books: all(
         `SELECT b.id, b.title, b.author FROM book b WHERE b.hidden_at IS NULL AND b.id IN
-          (SELECT book_id FROM essay_book WHERE essay_id = @id UNION SELECT book_id FROM essay_citation WHERE essay_id = @id)`,
+          (SELECT book_id FROM essay_book WHERE essay_id = @id UNION SELECT book_id FROM essay_citation WHERE essay_id = @id AND used)`,
       ) as unknown as LiveRecord["books"],
       tags: tags("essay_tag", "essay_id"),
       passages: words ? passages(words) : passages(row.title),
@@ -214,15 +219,15 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
     };
   }
   const row = get(
-    "SELECT title, author, medium, genre, series, description, reflection FROM book WHERE id = @id AND owner_id = @owner AND hidden_at IS NULL",
+    "SELECT title, author, medium, facts, genre, series, description, reflection FROM book WHERE id = @id AND owner_id = @owner AND hidden_at IS NULL",
   );
   if (!row) return null;
   return {
     kind,
     id,
     root: { kind, id },
-    label: wordsFor(row.medium as Medium).label,
-    medium: row.medium as Medium,
+    label: storedKind(row.medium as Medium, row.facts!),
+    ...mediumOf(row),
     source: [row.author, row.title].filter(Boolean).join(", "),
     place: "book",
     isPrivate: false,
@@ -242,4 +247,4 @@ export function readRecord(app: App, kind: RecordKind, id: string): LiveRecord |
 
 /** Words that lead to a record without being in its text. */
 export const aboutOf = ({ source, books, tags }: LiveRecord): string =>
-  [source, ...books.flatMap(({ title, author }) => [title, author]), ...tags].join("\n");
+  [source, ...books.flatMap(({ title, author, part = "" }) => [title, author, part]), ...tags].join("\n");

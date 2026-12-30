@@ -12,6 +12,7 @@ import {
   renamePatiently,
   restoreFolder,
 } from "@/server/platform/swap";
+import { holdDesigns } from "@/features/answers/server/settings";
 import { BACKUP_EXTENSION, type CheckedRestore, EARLIER_KEPT } from "../shared/backup";
 import { buildFromBackup, countLibrary, librarySize, needSpace, writeBackup } from "./file";
 
@@ -119,11 +120,24 @@ export async function applyRestore(app: App, id: string) {
       const partial = path.join(recovery, `${kept}.partial`);
       ({ missing } = await writeBackup(app, partial, path.join(recovery, "damaged-pictures")));
       renamePatiently(partial, path.join(recovery, kept));
+      let release = () => {};
       try {
+        // Before the commit, so it also holds when the restore finishes at the next start.
+        release = holdDesigns(app);
         commitRestore(root, id);
       } catch (error) {
         // Nothing was replaced, so a copy in the list of earlier libraries would be untrue.
-        if (!isCommitted(root)) fs.rmSync(path.join(recovery, kept), { force: true });
+        if (!isCommitted(root)) {
+          try {
+            fs.rmSync(path.join(recovery, kept), { force: true });
+          } finally {
+            try {
+              release();
+            } catch {
+              // The reader can resume in Settings. What stopped the restore matters more.
+            }
+          }
+        }
         throw error;
       }
     }),

@@ -1,6 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { and, eq, ne } from "drizzle-orm";
 import type { z } from "zod";
+import { stopped } from "@/features/answers/server/providers";
+import { readAnswers } from "@/features/answers/server/settings";
 import { importSource } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -12,20 +15,13 @@ import {
   type sortInput,
 } from "../shared/import";
 import { MOST_REVIEWS } from "../shared/sources";
-import {
-  type Book,
-  booksOf,
-  isSaved,
-  knownNotes,
-  matched,
-  propose,
-  reviewMoved,
-  savedTexts,
-  titleOf,
-} from "./import";
-import { gone, listSources, own } from "./sources";
+import { type Book, booksOf, isSaved, knownNotes, matched, reviewMoved, savedTexts, titleOf } from "./import";
+import { withKnown } from "../shared/questions";
+import { giveBack, readHabits, saveHabits, takeText } from "./drafts";
+import { isStoppedEarly, listSources, readerOf, sortAlone } from "./runs";
+import { gone, own } from "./sources";
 
-/** Sort a paste and keep its review, so that nothing a model was paid for is lost with the tab. */
+/** Save a paste and sort it. The answer comes when it is sorted, and the work goes on when nobody waits for it. */
 export async function startReview(
   app: App,
   input: z.output<typeof sortInput>,
@@ -38,32 +34,50 @@ export async function startReview(
       `You have ${MOST_REVIEWS} imports in progress. Finish or delete one first.`,
     );
   }
-  const proposal = await propose(app, input, request);
-  const id = randomUUID();
-  // The reader pressed Stop or left, so nobody waits for this.
-  if (request.signal.aborted) return { ...proposal, id };
+  const id = input.id ?? randomUUID();
+  const settings = readAnswers(app);
+  const sorting = input.isPlain || settings.provider === "off" ? "plain" : readerOf(settings);
+  if (isStoppedEarly(app, id)) throw stopped();
   await app.write((tx) => {
+    if (tx.select({ id: importSource.id }).from(importSource).where(eq(importSource.id, id)).get()) {
+      throw new AppError("already_sorting", 409, "These notes are being sorted already.");
+    }
     tx.insert(importSource)
       .values({
         id,
         ownerId: app.ownerId,
         isAlone: true,
         place: 0,
-        title: titleOf(proposal, input.text),
+        title: titleOf({ works: [], notes: [], by: "" }, input.text),
         person: "",
         show: "",
         medium: null,
         text: input.text,
         lines: 0,
-        state: "sorted",
-        proposal: JSON.stringify(proposal),
-        notes: proposal.notes.filter(isComing).length,
+        state: "waiting",
+        sorting,
+        bookId: input.bookId,
         createdAt: app.timestamp(),
       })
       .run();
-    app.audit(tx, "note_import.review", null, `Notes ${proposal.notes.length}`);
+    // From here on the paste is in one place only, whatever happens to the page or the app.
+    takeText(app, tx, input.text);
   });
-  return { ...proposal, id };
+  try {
+    return { ...(await sortAlone(app, id)), id };
+  } catch (error) {
+    // The page says what went wrong and shows the text again. When it is gone, or another tab has filled the box, the
+    // paste waits in the list with the reason.
+    if (!request.signal.aborted) {
+      await app.write((tx) => {
+        const isLeft = and(own(app, id), ne(importSource.state, "sorted"));
+        if (!tx.select({ id: importSource.id }).from(importSource).where(isLeft).get()) return;
+        if (giveBack(app, tx, input.text, input.bookId)) tx.delete(importSource).where(isLeft).run();
+      });
+      app.library.forget();
+    }
+    throw error;
+  }
 }
 
 /**
@@ -78,7 +92,9 @@ export async function openReview(app: App, id: string, editor: string): Promise<
     return found;
   });
   const isSameTab = row.editor === editor;
-  const proposal = JSON.parse(row.proposal!) as Proposal;
+  const stored = JSON.parse(row.proposal!) as Proposal;
+  // Another source has answered some of its questions since.
+  const proposal = row.isAlone ? stored : withKnown(stored, readHabits(app));
   const books = booksOf(app);
   const saved = savedTexts(app);
   return {
@@ -101,19 +117,19 @@ function found(books: Book[], work: Proposal["works"][number]): Pick<Proposal["w
   // The reader has seen the medium by now, so a film is not taken for the book of the same name.
   const alike = books.filter(({ medium }) => medium === work.medium);
   if (!chosen) return { book: matched(alike, work).book };
-  const { id, title, author, medium } = chosen;
-  return { book: { id, title, author, medium } };
+  const { id, title, author, medium, form } = chosen;
+  return { book: { id, title, author, medium, ...(form && { form }) } };
 }
 
 /** Keep the reader's changes. */
 export async function saveReview(
   app: App,
   id: string,
-  { editor, proposal }: z.output<typeof reviewInput>,
+  { editor, proposal, habits }: z.output<typeof reviewInput>,
 ): Promise<{ notes: number }> {
   return app.write((tx) => {
     const row = tx
-      .select({ editor: importSource.editor, state: importSource.state })
+      .select({ editor: importSource.editor, state: importSource.state, isAlone: importSource.isAlone })
       .from(importSource)
       .where(own(app, id))
       .get();
@@ -131,6 +147,7 @@ export async function saveReview(
       .set({ proposal: JSON.stringify({ ...proposal, notes: left }), notes })
       .where(own(app, id))
       .run();
+    if (habits && !row.isAlone) saveHabits(app, tx, habits);
     return { notes };
   });
 }

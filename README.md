@@ -1,103 +1,111 @@
+![Essaynauts. Make something of what you read. Pixel-art animals stand under a sky of small planets.](docs/images/hero.webp)
+
 # Essaynauts
 
-**Make something of what you read.** Essaynauts is an open-source app that keeps your library, your notes and your essays in one place, so the passages you saved are there when you write. Each work becomes a small world that grows as you read and write about it.
+**The best thing you read this year deserves more than a highlight you never open again.** Essaynauts keeps your library, your notes and your essays together, so the right passage is there when you write. Every work becomes a small world, and every essay can bring a creature to it.
+
+**[Download for Windows](https://github.com/symonr9/essaynauts/releases)** · [Run it on macOS or Linux](#run-it-from-the-command-line) · [Read the user guide](https://github.com/symonr9/essaynauts/wiki)
+
+Free and open source. No account needed.
+
+![The library as a map of pixel-art planets, each with its cover and rating.](docs/images/map.webp)
+
+## From a good line to a finished essay
+
+1. **Collect.** Add what you read, watch, play and hear.
+2. **Keep.** Save the lines that stay with you, and what you think of them.
+3. **Write.** Turn them into an essay with your sources beside the page.
+4. **Discover.** Watch a world grow from the work you put in.
+
+## One home for everything you love
+
+Books, movies, TV shows, games, articles, podcasts and talks all live in one library.
 
 ![The Library page. Cards show a cover, a rating, reading progress and the planet of each work.](docs/images/library.webp)
 
-## Install on Windows
+- **Add a work in seconds.** Search for it to fill in the details and cover, or paste the link of an article or talk.
+- **Bring your history.** Import from Goodreads, Letterboxd or IMDb, and review each change before it is saved.
+- **Remember it your way.** Track progress, dates, rereads and half-star ratings. Group works with tags and series.
 
-**[Download Essaynauts for Windows](https://github.com/symonr9/essaynauts/releases)**
+## Notes that keep their story
 
-1. Open the newest release and download the file that ends in `.exe`.
-2. Open it. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The installer is not signed yet.
-3. Open Essaynauts from the Start menu.
-
-You need 64-bit Windows 10 or 11. You don't need an account or administrator rights. To update, run a newer installer. Updating or removing Essaynauts keeps your library.
-
-On macOS or Linux, [run it from the command line](#run-it-from-the-command-line).
-
-> **This is a prototype.** Expect rough edges, and [make a backup](#your-library-is-yours-to-keep) of anything you would hate to lose.
-
-[Library](#keep-everything-you-read-watch-and-hear) · [Notes](#save-what-stays-with-you) · [Essays](#write-with-your-sources-beside-you) · [Search](#find-it-again) · [Worlds](#watch-your-library-come-alive)
-
-## Keep everything you read, watch and hear
-
-- **Six kinds of works.** Add books, movies, TV shows, games, articles and talks, including podcasts.
-- **Less typing.** Search for a work to fill in its details, or paste the link of an article or talk. Add a cover from a search, a file or the clipboard, then crop it tall or wide.
-- **Your own record.** Track progress, dates, rereads and half-star ratings. Group works with tags and series.
-- **Bring your history.** Import an export from Goodreads, Letterboxd or IMDb. You review each change before anything is saved.
-- **Tidy up quickly.** Change status, rating or date from a card, tag several works at once, and merge two entries for the same one.
-
-## Save what stays with you
-
-A Note is a Quote, a Thought, an Anecdote or a Link. A Quote keeps the author's exact words and where they came from. Your own thoughts stay beside it, and you can highlight just the sentence that matters.
+A Quote keeps the author's exact words and where they came from. Highlight the sentence that matters and write your thoughts beside it.
 
 ![A Quote from Jane Eyre open in a window over the Notes page, with one sentence highlighted and a thought about it.](docs/images/note.webp)
 
-- **Stay in your place.** Notes, subjects and discoveries open in a window over the list. Close it and you are where you left off.
-- **Paste years of notes.** Copy a page from Apple Notes or Google Docs and turn it into Quotes and Thoughts. Review them a few at a time and finish another day.
-- **Connect ideas.** Link Notes and essays to each other, or gather them under a subject such as "What makers owe".
-- **See how your thinking changes.** Save a dated reflection, then compare it with what you believe months later.
+**Years of notes in another app? Paste them in.** Essaynauts sorts a page from Apple Notes or Google Docs into Quotes and Thoughts, matched to their book. You check each one, and you can stop and finish another day.
+
+![Pasted notes about Middlemarch, sorted into Quotes and Thoughts and ready to review.](docs/images/import.webp)
+
+- **Connect ideas.** Link notes and essays, and gather a topic with tags.
+- **See your mind change.** Save a dated reflection, then compare it with what you believe months later.
 
 ## Write with your sources beside you
 
+Your saved Quotes sit next to the page. Insert one and its reference comes with it.
+
 ![An essay with a cited quotation. The sidebar offers saved Quotes to insert.](docs/images/essay.webp)
 
-- **Cite without copying.** Insert a saved Quote with its reference. If you change the quoted words later, the sidebar tells you they no longer match.
-- **Two ways to write.** Switch between formatted text and Markdown at any time. Add images, tables and footnotes.
-- **Start your way.** Begin with a blank page, an outline, or a prompt about something in your library.
-- **Challenge my thinking.** Pick a claim and get a question about it. Weigh it against passages you saved, and decide whether it still holds.
-- **Dictionary.** Look up definitions and synonyms without leaving the essay.
-- **Take it with you.** Download an essay as Markdown, a Word document or a web page to print.
+- **Never misquote.** If quoted words stop matching their source, the sidebar tells you.
+- **Beat the blank page.** Start from an outline or a prompt about something in your library.
+- **Challenge my thinking.** Pick a claim, get a question about it and weigh it against passages you saved.
+- **Write your way.** Switch between formatted text and Markdown, with a dictionary and thesaurus at hand.
+- **Take it with you.** Download Markdown, a Word document or a web page to print.
 
-## Find it again
+## Find the line you half remember
 
-One search covers your Notes, highlights, essays, reflections and library. Press <kbd>Ctrl</kbd>+<kbd>K</kbd> on any page to open it. Results come in one grid or list, best match first. Each names its type and can tell you why it matched.
+Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search your notes, highlights, essays, reflections and library at once. Turn on smart search to find an idea even when you forgot the words.
 
-![Search results for "responsibility", in one grid of essays, Thoughts and thoughts on Quotes.](docs/images/search.webp)
+![Search results for "maker", in one grid of Thoughts, reflections, works and essays.](docs/images/search.webp)
 
-- **Search by idea.** Download the optional search model to find a passage when you remember the thought but not the words.
-- **Summaries you can check.** Connect Claude, Ollama Cloud or Ollama to sum up what you saved. Each point is numbered to its passages.
-
-Models are optional. Reading, writing, word search, prompts and challenges all work without one.
+Want a summary? Connect Claude, Ollama Cloud or Ollama. Each point is numbered to the passages behind it, so you can check it. AI is optional, and the rest of the app works without it.
 
 ## Watch your library come alive
 
-Every work has a planet, shaped by what it is about and different for each reader. An article gets its planet when you start it. Browse them as a map, a grid, cards or a list. Books in a series share a star.
+What a work is about shapes its planet. *Frankenstein* gets a frozen sea, and it changes as you start and finish the book.
 
-![The library as a map of pixel-art planets, with covers and any ratings.](docs/images/map.webp)
+![The world of Frankenstein, a frozen planet with icy peaks and two plants.](docs/images/world.webp)
+
+Your essays decide who moves in. The words you use most shape your **Fauna**, so an essay about a detective in the fog can lead to a crow with a key.
+
+![Six pixel-art creatures, each above the words that shaped it, such as a whale carrying a boat for "whale, ocean, obsession, captain".](docs/images/creatures.webp)
+
+Everything comes from built-in designs, including about 500 creatures. Connect AI, and new planets, plants and creatures are made for your works and essays.
 
 | You do this | You find this |
 | --- | --- |
-| Start or finish a work | **Flora**, a new plant for its world |
-| Reach the word minimum in an essay and unlock its Fauna | **Fauna**, a creature that lives on the world of a work in the essay |
-| Save your first reflection that rests on a Quote from a work | **An artifact** from that work |
-| Complete an essay about two or more works | **A celestial event** between two of them, once for each pair |
+| Start or finish a work | **Flora**, a plant for its world |
+| Write enough of an essay | **Fauna**, a creature shaped by its words |
+| Save your first reflection that uses a Quote from a work | **An artifact** from that work |
+| Complete an essay about two or more works | **A celestial event** between two of them |
 
-A world changes when you start and finish the work. This one took its ice and peaks from the description of *Frankenstein*.
+The **Field Journal** keeps them all. Give a creature a nickname and write down what you notice.
 
-![The world of Frankenstein. Frozen peaks, two plants and the residents listed below.](docs/images/world.webp)
+![The Field Journal, open like a book with nicknamed Fauna on the left page and Flora on the right.](docs/images/field-journal.webp)
 
-The **Field Journal** collects everything you find. Give a creature a nickname and write down what you notice.
+## Pick up where you left off
 
-![The Field Journal, open like a book with Fauna on the left page and Flora on the right.](docs/images/field-journal.webp)
+Home brings back your draft, the works you are in the middle of and your latest notes. Choose a night or day theme.
 
-## Make it yours
+![Home in the day theme, with an essay to continue, works in progress and recent notes.](docs/images/home.webp)
 
-Choose a night or day theme, reduce or pause movement, and set how many words an essay needs before you can complete it or unlock its Fauna. Home picks up where you left off.
+**Your library is yours to keep.** It is stored on your computer and works offline. Essays save as you type, one file backs up everything, and you can export all your writing as Markdown. Looking up works and covers uses the internet. If you connect Claude or Ollama Cloud, some of your text and details of your works are sent there. [See what each feature sends](https://github.com/symonr9/essaynauts/wiki/Search-and-summaries#what-a-service-receives).
 
-![Home in the day theme, with an essay to continue, works in progress, recent Notes and worlds.](docs/images/home.webp)
+## Get Essaynauts
 
-## Your library is yours to keep
+### Install on Windows
 
-- **Works offline.** Your library is stored on your computer. Looking up works and covers and downloading the search model use the internet. If you connect Claude or Ollama Cloud, the passages and notes you ask it to read are sent there.
-- **Saved as you type.** Essays save on their own and keep recent recovery points. Trash holds the Notes and essays you remove until you empty it.
-- **One-file backups.** Back up by hand or let Essaynauts make a daily copy, and restore the whole library from it.
-- **Open export.** Take all your writing with you as Markdown files.
+1. Open the [newest release](https://github.com/symonr9/essaynauts/releases) and download the file that ends in `.exe`.
+2. Open it. If Windows says it protected your PC, choose **More info**, then **Run anyway**. The installer is not signed yet.
+3. Open Essaynauts from the Start menu.
 
-## Run it from the command line
+You need 64-bit Windows 10 or 11, and no administrator rights. To update, run a newer installer. Your library stays.
 
-Use this on macOS or Linux, or to work on the code. The checks run on Windows and Linux, and nobody has recorded a run on macOS yet. You need Git and [Node.js](https://nodejs.org) 24.22.3 with npm 11. There is no account to make and no database to set up.
+> **This is an early prototype.** Expect rough edges and keep backups. This page shows the newest version of the code, so a few things here may arrive in the next release.
+
+### Run it from the command line
+
+Use this on macOS or Linux, or to work on the code. The checks run on Windows and Linux, and nobody has recorded a run on macOS yet. You need Git and [Node.js](https://nodejs.org) 24.22.3 with npm 11.
 
 ```sh
 git clone https://github.com/symonr9/essaynauts.git
@@ -106,16 +114,37 @@ npm ci
 npm run dev:demo
 ```
 
-The terminal prints a link that works once. Open it within a minute. `dev:demo` starts with a few made-up books, Quotes and essays, and `npm run dev` gives you a library of your own to experiment with. The [development guide](docs/development.md) covers tests, profiles and the Windows installer.
+The terminal prints a link that works once. Open it within a minute. `dev:demo` starts with a few made-up books, Quotes and essays, and `npm run dev` gives you a library of your own to experiment with.
 
-## Project
+## Under the hood
+
+Essaynauts is a full-stack TypeScript application that ships as a Windows desktop app.
+
+| Area | Technologies | What they do here |
+| --- | --- | --- |
+| Frontend | TypeScript, React 19, Next.js 16, CSS | Server-rendered pages, windows over lists, and night and day themes |
+| Editor | Tiptap, ProseMirror, micromark | Switches one essay between formatted text and Markdown, with checked citations |
+| Backend | Node.js 24, Next.js route handlers, Zod | One validated route table behind a signed local session |
+| Data | SQLite, Drizzle ORM | Versioned migrations, crash-safe autosave, backup and restore |
+| Search | SQLite FTS5, sqlite-vec, ONNX Runtime | Combines word search with embeddings that run on the reader's computer |
+| AI | Claude API, Ollama, JSON schemas | Summaries with numbered sources, note sorting and designs for worlds, all checked before use |
+| Graphics | Canvas, procedural generation | Draws planets, plants and creatures as pixel art from a seed and keywords |
+| Desktop | C#, WebView2, Inno Setup | A native window, a tray icon and a per-user installer |
+| Quality | Jest, Playwright, ESLint, Prettier | More than 1,400 unit and integration tests and about 300 browser tests |
+| Delivery | GitHub Actions, npm | Checks in Chromium, Firefox and WebKit, then installs, upgrades and removes the Windows package |
+
+**Engineering highlights**
+
+- **A modular monolith.** Each feature owns its server, client and shared code, and lint rules enforce the boundaries.
+- **Documented decisions.** [More than 80 decision records](docs/decisions/README.md) explain the options, trade-offs and reasons to revisit.
+- **Tested at scale.** A repeatable run measures a library of [500 books and 10,000 essays](docs/test-suites/10-scalability.md#measure-a-large-library).
+- **Security by design.** Local requests are signed and origin-checked, and the [session design](docs/decisions/0049-local-session.md) pairs each threat with a check.
 
 | Read this | To learn about |
 | --- | --- |
-| [User guide](https://github.com/symonr9/essaynauts/wiki) | How to use each part of the app |
-| [Roadmap](docs/roadmap.md) and [current status](docs/phase-1/README.md#stage-handoff) | What works, what people still need to check, and what comes next |
-| [Architecture](docs/architecture.md) | How Next.js, SQLite and Drizzle run on one computer |
-| [Decision records](docs/decisions/README.md) | Why the app works the way it does |
+| [Architecture](docs/architecture.md) | How the parts fit together |
+| [Development guide](docs/development.md) | Tests, profiles and the Windows installer |
+| [Roadmap](docs/roadmap.md) and [current status](docs/phase-1/README.md#stage-handoff) | What works, what still needs checking and what comes next |
 | [Project wiki](docs/wiki/README.md) | Research and answers to common questions |
 | [Documentation guide](docs/README.md) | Everything else, including test plans |
 

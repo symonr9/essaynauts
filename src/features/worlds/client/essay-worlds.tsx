@@ -7,6 +7,7 @@ import { afterPress } from "@/ui/press";
 import { TIER_LABEL } from "../shared/random";
 import { type BookWorld, type EssayWorlds, shownName, type Specimen, type World } from "../shared/worlds";
 import { Globe, Portrait, SpecimenLink, Unshaped, WonderArt, WorldLink } from "./art";
+import { Forming, useDesignLine } from "./design-line";
 import { settleAll } from "./settling";
 
 /**
@@ -14,7 +15,8 @@ import { settleAll } from "./settling";
  * reading or writing. Change the version to look again.
  */
 function useArt<T>(path: string, version: string): { data: T | null; busy: boolean } {
-  const wanted = `${path} ${version}`;
+  // A design that arrives can change any of these pictures.
+  const wanted = `${path} ${version} ${useDesignLine().version}`;
   const [{ data, seen }, setFound] = useState<{ data: T | null; seen: string }>({ data: null, seen: "" });
   useEffect(() => {
     const request = new AbortController();
@@ -38,6 +40,7 @@ export function LateGlobe({ bookId, size }: { bookId: string; size?: ComponentPr
   return (
     <Globe
       recipe={world?.recipe ?? null}
+      isForming={world?.isForming}
       stage={world?.stage ?? 0}
       moons={world?.moons}
       influence={world?.influence}
@@ -143,6 +146,7 @@ export function EssayEvent({ event }: { event: EssayWorlds["event"] }) {
 }
 
 interface EssayCreatureProps {
+  essayId: string;
   creature: EssayWorlds["creature"];
   unlocked: boolean;
   /** True while its design is on the way. */
@@ -152,32 +156,35 @@ interface EssayCreatureProps {
 }
 
 /** The creature of this essay: an empty place until it is unlocked, then itself. */
-export function EssayCreature({ creature, unlocked, busy, announce }: EssayCreatureProps) {
+export function EssayCreature({ essayId, creature, unlocked, busy, announce }: EssayCreatureProps) {
   // Only a creature that was still missing here makes an entrance. Coming back to an essay never repeats it.
   const [hid, setHid] = useState(false);
-  if (creature && !creature.found && !hid) setHid(true);
+  if (creature && (!creature.found || creature.found.isForming) && !hid) setHid(true);
   if (!creature) return null;
   const { found } = creature;
+  const isReady = found !== null && !found.isForming;
   const size = announce ? "medium" : "small";
   return (
-    <div className="essay-creature" role={announce ? "status" : undefined}>
-      <span className={found && hid && announce ? "sky settle" : "sky"} key={found ? "found" : "hidden"}>
+    <div className="essay-creature" data-creature tabIndex={-1} role={announce ? "status" : undefined}>
+      <span className={isReady && hid && announce ? "sky settle" : "sky"} key={isReady ? "found" : "hidden"}>
         {found ? <Portrait specimen={found} size={size} /> : <Unshaped size={size} />}
       </span>
-      {found ? (
+      {found?.isForming ? (
+        <Forming kind="fauna" from={essayId} entry={found.id} />
+      ) : found ? (
         <p>
           You found the <Link href={`/journal/${found.id}`}>{shownName(found)}</Link>.{" "}
           <span className="quiet">
             {TIER_LABEL[found.tier]} Fauna{found.book && `, living in ${found.book.title}`}
           </span>
         </p>
+      ) : !unlocked ? (
+        <p className="quiet">No Fauna yet. Unlock it to see what this essay brings to life.</p>
       ) : (
         <p className="quiet">
-          {!unlocked
-            ? "No Fauna yet. Unlock it to see what this essay brings to life."
-            : busy
-              ? "Your Fauna is on its way…"
-              : "Your Fauna is here, but its picture isn’t ready yet. Reload the page to check again."}
+          {busy
+            ? "Your Fauna is on its way…"
+            : "Your Fauna is here, but its picture isn’t ready yet. Reload the page to check again."}
         </p>
       )}
     </div>

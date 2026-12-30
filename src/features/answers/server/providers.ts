@@ -14,6 +14,8 @@ export interface Task {
   schema: Record<string, unknown>;
   /** The reply grows with what is sent, so it needs more room and time than an answer does. */
   isLong?: boolean;
+  /** Send it once only, for work that counts each request. */
+  isOnce?: boolean;
 }
 export interface Reply {
   text: string;
@@ -40,7 +42,7 @@ const tooLong = () =>
   failed("answer_too_long", 502, "That was too much for AI to handle at once. Try smaller parts.");
 export const stopped = () => failed("answer_stopped", 499, "Stopped.");
 
-function claude(app: App, apiKey: string): Anthropic {
+function claude(app: App, apiKey: string, maxRetries = 1): Anthropic {
   if (!app.network.claude) throw failed("claude_offline", 503, "Claude needs an internet connection.");
   // The SDK would add headers from here to every request.
   delete process.env.ANTHROPIC_CUSTOM_HEADERS;
@@ -53,7 +55,7 @@ function claude(app: App, apiKey: string): Anthropic {
     // Passages go to the fixed address or nowhere.
     fetchOptions: { redirect: "error" },
     timeout: CLAUDE_MS,
-    maxRetries: 1,
+    maxRetries,
     logLevel: "off",
   });
 }
@@ -90,7 +92,7 @@ const writer = (model: string) => {
 async function askClaude(app: App, settings: SavedAnswers, task: Task, signal: AbortSignal): Promise<Reply> {
   if (!settings.key) throw failed("claude_key", 409, "Add your Claude key in Settings first.");
   const model = settings.claudeModel;
-  const { messages } = claude(app, settings.key).beta;
+  const { messages } = claude(app, settings.key, task.isOnce ? 0 : 1).beta;
   const limit = AbortSignal.timeout(task.isLong ? LONG_MS : SHORT_MS);
   const ends = { signal: AbortSignal.any([signal, limit]) };
   try {

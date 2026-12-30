@@ -80,9 +80,7 @@ export function ArticleLink({
         hint={
           canAsk
             ? `Paste a link, then choose Get details.${
-                medium === "talk"
-                  ? " For a podcast, use the show’s page. You can add the episode to each note."
-                  : ""
+                medium === "talk" ? " If you can’t find a podcast above, use the show’s page." : ""
               }`
             : "Online search is off in Settings, so you’ll need to fill in the details."
         }

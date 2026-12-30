@@ -1,0 +1,163 @@
+{
+  "request": {
+    "known": {
+      "works": [
+        {
+          "title": "Letters from the Harbor",
+          "author": "Tomas Example",
+          "medium": "book"
+        }
+      ],
+      "tags": [
+        "love"
+      ]
+    },
+    "rules": {
+      "lowerHeading": "tag",
+      "label": "comment",
+      "bullets": "each",
+      "unclear": "sound",
+      "topics": 5,
+      "knownTagsOnly": false,
+      "repairs": true,
+      "leaveOut": true,
+      "nested": 3,
+      "nestedWords": 60,
+      "wishes": ""
+    },
+    "lines": [
+      "Letters from the Harbor",
+      "Tomas Example",
+      "",
+      "# from Mara von Example",
+      "",
+      "To her",
+      "",
+      "You ask whether I am afraid. Only in the mornings, and only until I have read your letter again. Our house will have a blue door (4 May 1931).",
+      "",
+      "He used to say that a letter should be posted before it is finished. When I visited, Tomas made the clerks laugh so loudly that the visit was cut short.",
+      "",
+      "He could not dance at all, though he believed that this was the fault of the floor in my parents' house.",
+      "",
+      "- The rooms in the letters",
+      "  - The kitchen is always warm. He writes about it as if someone were still sitting there, and I wonder whether the blue door was ever painted or only promised.",
+      "  - The office is where nobody laughs until Tomas does. That is the same week in which the cousin’s letters stop, and no page says why."
+    ]
+  },
+  "reply": {
+    "version": 2,
+    "works": [
+      {
+        "title": {
+          "line": 1,
+          "text": "Letters from the Harbor"
+        },
+        "author": {
+          "line": 2,
+          "text": "Tomas Example"
+        },
+        "medium": "book"
+      }
+    ],
+    "headings": [
+      {
+        "line": 4,
+        "role": "chapter"
+      }
+    ],
+    "notes": [
+      {
+        "kind": "quote",
+        "start": 8,
+        "end": 8,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [
+          "love"
+        ],
+        "comment": [
+          6
+        ],
+        "speaker": null,
+        "under": null,
+        "flags": []
+      },
+      {
+        "kind": "quote",
+        "start": 10,
+        "end": 10,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": {
+          "line": 4,
+          "text": "Mara von Example"
+        },
+        "under": null,
+        "flags": []
+      },
+      {
+        "kind": "quote",
+        "start": 12,
+        "end": 12,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": {
+          "line": 4,
+          "text": "Mara von Example"
+        },
+        "under": null,
+        "flags": []
+      },
+      {
+        "kind": "thought",
+        "start": 15,
+        "end": 15,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": null,
+        "under": 14,
+        "flags": [
+          "check_parts"
+        ]
+      },
+      {
+        "kind": "thought",
+        "start": 16,
+        "end": 16,
+        "work": 1,
+        "chapters": [
+          4
+        ],
+        "headingTags": [],
+        "topics": [],
+        "comment": [],
+        "speaker": null,
+        "under": 14,
+        "flags": [
+          "check_parts"
+        ]
+      }
+    ],
+    "leftOut": [],
+    "joins": [],
+    "repairs": []
+  }
+}

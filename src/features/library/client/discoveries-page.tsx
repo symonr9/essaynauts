@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
+import { nudgeDesigns } from "@/features/worlds/client/design-line";
 import { settleAll } from "@/features/worlds/client/settling";
 import { api, messageOf } from "@/ui/api";
 import { readAgain } from "@/ui/changes";
@@ -46,6 +47,8 @@ export function DiscoveriesPage() {
       if (one) setRevealed((current) => [one, ...current]);
       // A page under the window shows them once they have designs, also when the reader has closed it by then.
       settleAll().then(readAgain, () => {});
+      // A planet that got its place earlier starts to form now that the reader opened it.
+      nudgeDesigns();
       setNotice(
         one
           ? `${FOUND[one.kind]} ${one.title}.`

@@ -1,12 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import type {
-  LinkedPage,
-  Reflection,
-  ReflectionPage,
-  Subject,
-  SubjectPage,
-} from "@/features/connections/shared/connections";
+import type { LinkedPage, Reflection, ReflectionPage } from "@/features/connections/shared/connections";
 import { exportWriting } from "@/features/connections/server/export";
 import { plainText } from "@/features/essays/shared/document";
 import { fromSource } from "@/features/essays/shared/markdown";
@@ -16,7 +10,6 @@ import {
   owner,
   note as noteTable,
   reflection as reflectionTable,
-  subject as subjectTable,
 } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
@@ -42,21 +35,15 @@ const linked = async (kind: string, id: string): Promise<string[]> =>
 const link = (kind: string, id: string, other: string, otherId: string) =>
   ok("POST", `/linked/${kind}/${id}`, { kind: other, id: otherId });
 
-describe("WIKI-02 subjects and links", () => {
-  it("keeps links and the main essay through a rename, and unlinks without deleting", async () => {
-    const trust: Subject = await ok("POST", "/subjects", { name: " Trust " });
+describe("WIKI-02 links", () => {
+  it("keeps links through a rename, and unlinks without deleting", async () => {
     const study = await essay("The gatekeeper");
     const other = await essay("Who waits");
     const idea = await thought("Nobody checked the rope.");
-    expect(await ok("PATCH", `/subjects/${trust.id}`, { mainEssayId: study.id })).toMatchObject({
-      name: "Trust",
-      links: 1,
-      mainEssay: { title: "The gatekeeper" },
-    });
     await link("essay", study.id, "note", idea.id);
     await link("essay", other.id, "essay", study.id);
     await link("essay", study.id, "essay", other.id);
-    expect(await linked("essay", study.id)).toEqual(["Nobody checked the rope.", "Trust", "Who waits"]);
+    expect(await linked("essay", study.id)).toEqual(["Nobody checked the rope.", "Who waits"]);
     expect(await linked("note", idea.id)).toEqual(["The gatekeeper"]);
     expect(await linked("essay", other.id)).toEqual(["The gatekeeper"]);
 
@@ -67,56 +54,39 @@ describe("WIKI-02 subjects and links", () => {
       title: "The keeper of the gate",
       document: study.content.document,
     });
-    await ok("PATCH", `/subjects/${trust.id}`, { name: "Trust and doubt" });
     expect(await linked("note", idea.id)).toEqual(["The keeper of the gate"]);
-    expect((await ok("GET", `/subjects/${trust.id}`)).mainEssay.title).toBe("The keeper of the gate");
 
     const [first] = ((await ok("GET", `/linked/essay/${other.id}`)) as LinkedPage).links;
     expect((await browse("DELETE", `/linked/note/${idea.id}/${first!.id}`)).status).toBe(404);
     await ok("DELETE", `/linked/essay/${other.id}/${first!.id}`);
-    expect(await linked("essay", study.id)).toEqual(["Nobody checked the rope.", "Trust and doubt"]);
+    expect(await linked("essay", study.id)).toEqual(["Nobody checked the rope."]);
     expect((await ok("GET", `/essays/${other.id}`)).title).toBe("Who waits");
   });
 
-  it("hides and restores links with Trash, counts included, and removes only the subject", async () => {
-    const trust: Subject = await ok("POST", "/subjects", { name: "Trust" });
+  it("hides and restores links with Trash, counts included", async () => {
     const study = await essay("Study");
     const idea = await thought("Idea");
-    await ok("PATCH", `/subjects/${trust.id}`, { mainEssayId: study.id });
-    await link("subject", trust.id, "note", idea.id);
+    const other = await thought("Other");
+    await link("note", idea.id, "essay", study.id);
+    await link("note", idea.id, "note", other.id);
     await trash(study.id);
-    expect(await ok("GET", `/subjects/${trust.id}`)).toMatchObject({ links: 1, mainEssay: null });
-    expect(await ok("GET", `/linked/subject/${trust.id}`)).toMatchObject({ total: 1 });
+    expect(await ok("GET", `/linked/note/${idea.id}`)).toMatchObject({ total: 1 });
+    expect(await linked("note", idea.id)).toEqual(["Other"]);
     expect((await browse("POST", `/linked/note/${idea.id}`, { kind: "essay", id: study.id })).status).toBe(
       404,
     );
     await ok("POST", `/essays/${study.id}/move/restore`);
-    expect(await ok("GET", `/subjects/${trust.id}`)).toMatchObject({
-      links: 2,
-      mainEssay: { title: "Study" },
-    });
-    const main = ((await ok("GET", `/linked/subject/${trust.id}`)) as LinkedPage).links.find(
-      (item) => item.kind === "essay",
-    )!;
-    await ok("DELETE", `/linked/subject/${trust.id}/${main.id}`);
-    expect((await ok("GET", `/subjects/${trust.id}`)).mainEssay).toBeNull();
-    await ok("DELETE", `/subjects/${trust.id}`);
-    expect(await linked("note", idea.id)).toEqual([]);
-    expect(((await ok("GET", "/subjects")) as SubjectPage).total).toBe(0);
+    expect(await ok("GET", `/linked/note/${idea.id}`)).toMatchObject({ total: 2 });
+    expect(await linked("note", idea.id)).toEqual(["Other", "Study"]);
   });
 
-  it("refuses a repeated name, a link to itself and records of another reader", async () => {
-    const trust: Subject = await ok("POST", "/subjects", { name: "Trust" });
-    expect((await browse("POST", "/subjects", { name: "TRUST" })).status).toBe(409);
-    expect(
-      (await browse("POST", `/linked/subject/${trust.id}`, { kind: "subject", id: trust.id })).status,
-    ).toBe(400);
+  it("refuses a link to itself, a kind that does not exist and records of another reader", async () => {
+    const mine = await thought("Mine");
+    for (const kind of ["note", "subject"]) {
+      expect((await browse("POST", `/linked/note/${mine.id}`, { kind, id: mine.id })).status).toBe(400);
+    }
     const now = app.timestamp();
     app.db.insert(owner).values({ id: "other-reader", createdAt: now }).run();
-    app.db
-      .insert(subjectTable)
-      .values({ id: "theirs", ownerId: "other-reader", name: "Hidden", key: "hidden", createdAt: now })
-      .run();
     app.db
       .insert(noteTable)
       .values({
@@ -131,7 +101,7 @@ describe("WIKI-02 subjects and links", () => {
       .run();
     app.db
       .insert(connection)
-      .values({ id: "their-link", ownerId: "other-reader", pair: "x", subjectId: "theirs", createdAt: now })
+      .values({ id: "their-link", ownerId: "other-reader", pair: "x", noteId: "their-note", createdAt: now })
       .run();
     app.db
       .insert(reflectionTable)
@@ -145,16 +115,13 @@ describe("WIKI-02 subjects and links", () => {
       })
       .run();
     const tries: [string, string, object?][] = [
-      ["GET", "/subjects/theirs"],
-      ["PATCH", "/subjects/theirs", { name: "Mine" }],
-      ["DELETE", "/subjects/theirs"],
-      ["GET", "/linked/subject/theirs"],
-      ["PATCH", `/subjects/${trust.id}`, { mainEssayId: "their-essay" }],
-      ["DELETE", `/linked/subject/${trust.id}/their-link`],
+      ["GET", "/linked/note/their-note"],
+      ["GET", `/linked/subject/${mine.id}`],
+      ["DELETE", `/linked/note/${mine.id}/their-link`],
       ["PATCH", "/reflections/their-reflection", { baseRevision: 1, claim: "A", text: "B" }],
       ["DELETE", "/reflections/their-reflection"],
-      ["POST", `/linked/subject/${trust.id}`, { kind: "note", id: "their-note" }],
-      ["POST", "/reflections", { claim: "A", text: "B", from: { kind: "subject", id: "theirs" } }],
+      ["POST", `/linked/note/${mine.id}`, { kind: "note", id: "their-note" }],
+      ["POST", "/reflections", { claim: "A", text: "B", from: { kind: "note", id: "their-note" } }],
       [
         "POST",
         "/reflections",
@@ -164,7 +131,6 @@ describe("WIKI-02 subjects and links", () => {
     for (const [method, path, body] of tries) {
       expect([path, (await browse(method, path, body)).status]).toEqual([path, 404]);
     }
-    expect(JSON.stringify(await ok("GET", "/subjects"))).not.toContain("Hidden");
     expect((await ok("GET", "/reflections")).total).toBe(0);
   });
 });
@@ -199,7 +165,7 @@ describe("1D review", () => {
       words: "DROPPED-CITATION",
     });
     await ok("POST", `/notes/${cited.id}/trash`);
-    for (const name of ["../../x", "C:\\x", "NUL", "\u202ehidden"]) await ok("POST", "/subjects", { name });
+    for (const name of ["../../x", "C:\\x", "NUL", "\u202ehidden"]) await essay(name);
     const day = { kind: "anecdote", text: "We moved to the coast.", happenedOn: "2019-07" };
     const moved = await ok("POST", "/notes", day);
     const files = await unpack();
@@ -211,9 +177,7 @@ describe("1D review", () => {
       expect.objectContaining({ id: moved.id, happenedOn: "2019-07", recordedAt: moved.createdAt }),
     );
     for (const name of files.keys()) {
-      expect(name).toMatch(
-        /^(?:(?:notes|essays|subjects)\/[\p{L}\p{N}-]+-[0-9a-f]{8}\.md|relationships\.json)$/u,
-      );
+      expect(name).toMatch(/^(?:(?:notes|essays)\/[\p{L}\p{N}-]+-[0-9a-f]{8}\.md|relationships\.json)$/u);
     }
     const all = [...files.values()].join("\n");
     expect(all).not.toContain("BINNED-THOUGHT");
@@ -229,16 +193,16 @@ describe("1D review", () => {
     expect(() => exportWriting(app, 10)).toThrow("too large");
   });
 
-  it("pages through subjects, links and reflections once each", async () => {
-    const hub: Subject = await ok("POST", "/subjects", { name: "Hub" });
+  it("pages through links and reflections once each", async () => {
+    const hub = await thought("Hub");
     for (let index = 0; index < 55; index++) {
-      const made = await ok("POST", "/subjects", { name: `Topic ${index}` });
-      await link("subject", hub.id, "subject", made.id);
+      const made = await thought(`Topic ${index}`);
+      await link("note", hub.id, "note", made.id);
       if (index < 25) {
         await ok("POST", "/reflections", {
           claim: `C${index}`,
           text: "T",
-          from: { kind: "subject", id: hub.id },
+          from: { kind: "note", id: hub.id },
         });
       }
       if (index % 7 === 0) app.testClock.advance(1000);
@@ -252,9 +216,8 @@ describe("1D review", () => {
         after = page.next;
       }
     };
-    expect(await all("/subjects?", "subjects")).toEqual([56, 56, 56]);
-    expect(await all(`/linked/subject/${hub.id}?`, "links")).toEqual([55, 55, 55]);
-    expect(await all(`/reflections?kind=subject&id=${hub.id}&`, "reflections")).toEqual([25, 25, 25]);
+    expect(await all(`/linked/note/${hub.id}?`, "links")).toEqual([55, 55, 55]);
+    expect(await all(`/reflections?kind=note&id=${hub.id}&`, "reflections")).toEqual([25, 25, 25]);
   });
 
   it("refuses evidence the Quote does not say, and saves a repeated request once", async () => {
@@ -273,51 +236,44 @@ describe("1D review", () => {
     expect((await ok("GET", "/reflections")).total).toBe(1);
   });
 
-  it("keeps everything else when a linked main essay is deleted for good", async () => {
-    const trust: Subject = await ok("POST", "/subjects", { name: "Trust" });
+  it("keeps everything else when a linked essay is deleted for good", async () => {
+    const idea = await thought("Idea");
     const study = await essay("Study");
-    await ok("PATCH", `/subjects/${trust.id}`, { mainEssayId: study.id });
+    await link("note", idea.id, "essay", study.id);
     await ok("POST", "/reflections", { claim: "C", text: "T", from: { kind: "essay", id: study.id } });
-    const [item] = ((await ok("GET", `/linked/subject/${trust.id}`)) as LinkedPage).links;
-    expect(item).toMatchObject({ main: true, detail: "Essay · Draft · Main essay" });
+    const [item] = ((await ok("GET", `/linked/note/${idea.id}`)) as LinkedPage).links;
+    expect(item).toMatchObject({ kind: "essay", detail: "Essay · Draft" });
     await trash(study.id);
     expect((await browse("DELETE", `/linked/essay/${study.id}/${item!.id}`)).status).toBe(404);
     await ok("POST", "/trash/delete", { items: [{ id: study.id, keepCreature: false }] });
-    expect(await ok("GET", `/subjects/${trust.id}`)).toMatchObject({ links: 0, mainEssay: null });
+    expect(await linked("note", idea.id)).toEqual([]);
+    expect((await ok("GET", `/notes/${idea.id}`)).text).toBe("Idea");
     expect((await ok("GET", "/reflections")).reflections).toMatchObject([{ claim: "C", from: null }]);
   });
 
   it("records a removal without its words, and leaves none in the library file", async () => {
-    const gone = await ok("POST", "/subjects", { name: "SUBJECT-MARKER" });
     const said = await ok("POST", "/reflections", { claim: "CLAIM-MARKER", text: "T" });
-    await ok("DELETE", `/subjects/${gone.id}`);
     await ok("DELETE", `/reflections/${said.id}`);
     const trail = app.db.select().from(auditEvent).all();
-    expect(trail.map((row) => row.action)).toEqual(
-      expect.arrayContaining(["subject.delete", "reflection.delete"]),
-    );
-    expect(trail.some((row) => [gone.id, said.id].includes(row.objectId!))).toBe(false);
+    expect(trail.map((row) => row.action)).toContain("reflection.delete");
+    expect(trail.some((row) => row.objectId === said.id)).toBe(false);
     for (const name of fs.readdirSync(app.root).filter((file) => file.startsWith("library.sqlite"))) {
       const bytes = fs.readFileSync(path.join(app.root, name));
-      expect([name, bytes.includes("SUBJECT-MARKER"), bytes.includes("CLAIM-MARKER")]).toEqual([
-        name,
-        false,
-        false,
-      ]);
+      expect([name, bytes.includes("CLAIM-MARKER")]).toEqual([name, false]);
     }
   });
 });
 
 describe("WIKI-03 and WIKI-04 dated reflections", () => {
   const begin = async () => {
-    const trust: Subject = await ok("POST", "/subjects", { name: "Trust" });
+    const trust = await thought("Trust");
     const quote = await ok("POST", "/notes", { kind: "quote", text: "She broke her word to keep him safe." });
     const save = (text: string, decision: string | null): Promise<Reflection> =>
       ok("POST", "/reflections", {
         claim: "Breaking a promise always shows disloyalty.",
         text,
         decision,
-        from: { kind: "subject", id: trust.id },
+        from: { kind: "note", id: trust.id },
         evidence: [{ noteId: quote.id, start: 4, end: 18, words: "broke her word" }],
       });
     return { trust, quote, save };
@@ -337,7 +293,7 @@ describe("WIKI-03 and WIKI-04 dated reflections", () => {
     expect(
       (await browse("PATCH", `/reflections/${second.id}`, { baseRevision: 1, claim: "x", text: "y" })).status,
     ).toBe(409);
-    const path = `/reflections?kind=subject&id=${trust.id}`;
+    const path = `/reflections?kind=note&id=${trust.id}`;
     const page: ReflectionPage = await ok("GET", path);
     expect(page.reflections.map((item) => item.text)).toEqual(["Not if it protected him.", "It does."]);
     expect(page.reflections[1]!.evidence).toMatchObject([{ text: "broke her word", changed: false }]);
@@ -346,9 +302,8 @@ describe("WIKI-03 and WIKI-04 dated reflections", () => {
     expect(((await ok("GET", path)) as ReflectionPage).reflections[1]!.evidence).toMatchObject([
       { text: "broke her word", changed: true },
     ]);
-    await ok("POST", `/notes/${quote.id}/trash`);
-    await ok("POST", "/notes/delete", { ids: [quote.id] });
-    await ok("DELETE", `/subjects/${trust.id}`);
+    for (const { id } of [quote, trust]) await ok("POST", `/notes/${id}/trash`);
+    await ok("POST", "/notes/delete", { ids: [quote.id, trust.id] });
     const all: ReflectionPage = await ok("GET", "/reflections");
     expect(all.reflections.map((item) => item.id)).toEqual([second.id, first.id]);
     expect(all.reflections[0]).toMatchObject({
@@ -363,8 +318,8 @@ describe("WIKI-03 and WIKI-04 dated reflections", () => {
     const gone = await save(marker, null);
     const study = await essay("Who waits?");
     const hidden = await essay("In the bin");
-    await link("essay", study.id, "subject", trust.id);
-    await link("essay", hidden.id, "subject", trust.id);
+    await link("essay", study.id, "note", trust.id);
+    await link("essay", hidden.id, "note", trust.id);
     await trash(hidden.id);
     const article = { title: "The Slow Tide", medium: "article", url: "https://harbor.example/story" };
     await ok("POST", "/books", article);
@@ -372,20 +327,21 @@ describe("WIKI-03 and WIKI-04 dated reflections", () => {
     expect([...before.values()].join()).toContain(marker);
     expect([...before.values()].join()).not.toContain("In the bin");
     const data = JSON.parse(before.get("relationships.json")!);
-    expect(data).toMatchObject({ format: "essaynauts-writing", version: 1 });
+    expect(data).toMatchObject({ format: "essaynauts-writing", version: 2 });
     expect(data.books).toContainEqual(expect.objectContaining(article));
     expect(data.links).toEqual([
       [
         { kind: "essay", id: study.id },
-        { kind: "subject", id: trust.id },
+        { kind: "note", id: trust.id },
       ],
     ]);
-    for (const { file } of [...data.notes, ...data.essays, ...data.subjects, ...data.reflections]) {
+    for (const { file } of [...data.notes, ...data.essays, ...data.reflections]) {
       expect(before.has(file)).toBe(true);
     }
-    const page = before.get(data.subjects[0].file)!;
+    const fileOf = (id: string) => data.notes.find((item: { id: string }) => item.id === id).file;
+    const page = before.get(fileOf(trust.id))!;
     expect(page).toContain(`](../${data.essays[0].file})`);
-    expect(before.get(data.notes[0].file)).toContain("> She broke her word to keep him safe.");
+    expect(before.get(fileOf(quote.id))).toContain("> She broke her word to keep him safe.");
 
     await ok("DELETE", `/reflections/${gone.id}`);
     const after = await unpack();

@@ -312,7 +312,7 @@ test("CHAL-02: dismissing a challenge leaves nothing behind", async ({ server, p
   await expect(text).toContainText("Loyalty has a price.");
 });
 
-test("WIKI-03: a highlight, a note and a subject can each start a challenge", async ({ server, page }) => {
+test("WIKI-03: a highlight, a quote and a thought can each start a challenge", async ({ server, page }) => {
   await openReady(server, page, "/");
   await addQuote(page, server.url, "She broke her word to keep him safe. Nobody thanked her.");
   await page.getByRole("button", { name: "Highlight words" }).click();
@@ -348,15 +348,12 @@ test("WIKI-03: a highlight, a note and a subject can each start a challenge", as
   await expect(form.locator("q")).toHaveText("She broke her word to keep him safe. Nobody thanked her.");
   await form.getByRole("button", { name: "Close" }).click();
 
-  await page.goto(`${server.url}/subjects`);
-  await page.getByLabel("New subject").fill("Trust");
-  await page.getByRole("button", { name: "Add subject" }).click();
-  await page
-    .getByRole("dialog", { name: "Trust" })
-    .getByRole("button", { name: "Challenge my thinking" })
-    .click();
+  await page.goto(`${server.url}/notes/new?kind=thought`);
+  await page.getByLabel("Your thought (required)").fill("Trust is slow.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Challenge my thinking", exact: true }).click();
   await page.getByRole("button", { name: "Write your answer" }).click();
-  await expect(form.getByLabel("The idea (required)")).toHaveValue("");
+  await expect(form.getByLabel("The idea (required)")).toHaveValue("Trust is slow.");
   await expect(region(page, "A question to think about").locator("p")).not.toBeEmpty();
 });
 

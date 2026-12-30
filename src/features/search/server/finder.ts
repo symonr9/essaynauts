@@ -477,7 +477,7 @@ export class Finder {
       ? ids(
           `SELECT 'note:' || id FROM note WHERE owner_id = @owner AND (book_id = @book OR id IN (SELECT note_id FROM note_book WHERE book_id = @book))
            UNION SELECT 'highlight:' || h.id FROM highlight h JOIN note n ON n.id = h.note_id WHERE h.owner_id = @owner AND n.book_id = @book
-           UNION SELECT 'essay:' || e.id FROM essay e WHERE e.owner_id = @owner AND (e.id IN (SELECT essay_id FROM essay_book WHERE book_id = @book) OR e.id IN (SELECT essay_id FROM essay_citation WHERE book_id = @book))
+           UNION SELECT 'essay:' || e.id FROM essay e WHERE e.owner_id = @owner AND (e.id IN (SELECT essay_id FROM essay_book WHERE book_id = @book) OR e.id IN (SELECT essay_id FROM essay_citation WHERE book_id = @book AND used))
            UNION SELECT 'reflection:' || e.reflection_id FROM reflection_evidence e JOIN note n ON n.id = e.note_id WHERE n.owner_id = @owner AND n.book_id = @book
            UNION SELECT 'book:' || id FROM book WHERE owner_id = @owner AND id = @book`,
           { book: search.book },

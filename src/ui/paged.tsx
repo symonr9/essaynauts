@@ -62,7 +62,9 @@ function Pages<T extends ListPage>({ path, what, children, onTotal }: PagesProps
   // Before the browser draws, so the count and its list appear together and nothing moves under a press.
   useLayoutEffect(() => {
     if (total !== undefined) onTotal(total);
-  }, [total, onTotal]);
+    // Beside a problem, an older count would be wrong.
+    else if (resource.error) onTotal(undefined);
+  }, [total, resource.error, onTotal]);
   const top = useRef<HTMLDivElement>(null);
   const first = async () => (trail.length ? setTrail([]) : resource.reload());
   const go = (next: (string | number)[]) => {

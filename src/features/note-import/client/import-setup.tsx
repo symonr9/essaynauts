@@ -84,6 +84,30 @@ const ALWAYS: Setting[] = [
     ],
   },
   {
+    name: "nested",
+    label: "Smaller bullets under a bullet",
+    hint: "More than this become notes of their own.",
+    options: [
+      [0, "Always their own notes"],
+      [1, "Keep 1 with it"],
+      [2, "Keep up to 2 with it"],
+      [3, "Keep up to 3 with it"],
+      [5, "Keep up to 5 with it"],
+      [20, "Keep up to 20 with it"],
+    ],
+  },
+  {
+    name: "nestedWords",
+    label: "Longest group of smaller bullets to keep together",
+    options: [
+      [30, "30 words"],
+      [60, "60 words"],
+      [100, "100 words"],
+      [200, "200 words"],
+      [1000, "1,000 words"],
+    ],
+  },
+  {
     name: "longQuotes",
     label: "Long quotes",
     options: [
@@ -97,6 +121,7 @@ const ALWAYS: Setting[] = [
     options: [
       ["tag", "Use as a tag"],
       ["chapter", "Use as part of the chapter"],
+      ["context", "Use as context"],
     ],
   },
 ];

@@ -10,7 +10,6 @@ import {
   note,
   owner,
   planet,
-  subject,
   tag,
 } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
@@ -342,7 +341,7 @@ describe("LIB-04 another reader's records", () => {
     ];
     for (const list of lists)
       expect(JSON.stringify(await ok("GET", list))).not.toMatch(/Secret|marker|their-/);
-    // Their essay and subject reach a Quote and a book of mine, as a damaged library might.
+    // Their essay and Note reach a Quote and a book of mine, as a damaged library might.
     const shared = { ownerId: "stranger", createdAt: "2026-01-01" };
     const about = await addBook({ title: "Shared" });
     const quoted = await addNote({ kind: "quote", text: "Reached", bookId: about.id });
@@ -362,10 +361,6 @@ describe("LIB-04 another reader's records", () => {
       })
       .run();
     app.db
-      .insert(subject)
-      .values({ ...shared, id: "their-subject", name: "S", key: "s" })
-      .run();
-    app.db
       .insert(essayBook)
       .values({ essayId: "their-essay", bookId: about.id, addedAt: "2026-01-01" })
       .run();
@@ -373,16 +368,10 @@ describe("LIB-04 another reader's records", () => {
       .insert(connection)
       .values([
         { ...shared, id: "one", pair: "one", essayId: "their-essay", noteId: quoted.id },
-        { ...shared, id: "two", pair: "two", subjectId: "their-subject", noteId: quoted.id },
-        { ...shared, id: "three", pair: "three", noteId: "their-note", otherNoteId: quoted.id },
+        { ...shared, id: "two", pair: "two", noteId: "their-note", otherNoteId: quoted.id },
       ])
       .run();
-    for (const scope of [
-      "essay=their-essay&from=books",
-      "essay=their-essay&from=links",
-      "subject=their-subject",
-      "note=their-note",
-    ]) {
+    for (const scope of ["essay=their-essay&from=books", "essay=their-essay&from=links", "note=their-note"]) {
       expect([scope, await ok("GET", `/quotes?${scope}`)]).toMatchObject([scope, { quotes: [], total: 0 }]);
     }
     const attempts: [string, string, unknown?][] = [
@@ -513,7 +502,7 @@ describe("HL-01 and HL-02 highlights and All quotes", () => {
       "from=links",
       "note=",
       "essay=one",
-      "essay=one&from=links&subject=two",
+      "essay=one&from=links&note=two",
       `note=${"x".repeat(65)}`,
     ]) {
       expect([wrong, (await browse("GET", `/quotes?${wrong}`)).status]).toEqual([wrong, 400]);
@@ -573,7 +562,7 @@ describe("TRASH-01 Notes", () => {
 });
 
 describe("E01 scoped exact search", () => {
-  it("keeps to an essay's books, its links or one subject", async () => {
+  it("keeps to an essay's books, its links or those of one note", async () => {
     const [near, far] = [await addBook({ title: "Near" }), await addBook({ title: "Far" })];
     const quote = (text: string, bookId: string | null) =>
       ok("POST", "/notes", { kind: "quote", text, bookId });
@@ -581,10 +570,10 @@ describe("E01 scoped exact search", () => {
     await quote("from the far book", far.id);
     const loose = await quote("from nowhere", null);
     const essay = await ok("POST", "/essays", { title: "One" });
-    const subject = await ok("POST", "/subjects", { name: "Trust" });
+    const idea = await ok("POST", "/notes", { kind: "thought", text: "Trust" });
     await ok("PUT", `/essays/${essay.id}/books`, { books: [near.id] });
     await ok("POST", `/linked/essay/${essay.id}`, { kind: "note", id: loose.id });
-    await ok("POST", `/linked/note/${loose.id}`, { kind: "subject", id: subject.id });
+    await ok("POST", `/linked/note/${loose.id}`, { kind: "note", id: idea.id });
     const texts = async (query: string) => {
       const page = await ok("GET", `/quotes?${query}`);
       expect(page.total).toBe(page.quotes.length);
@@ -593,7 +582,7 @@ describe("E01 scoped exact search", () => {
     expect(await texts("q=from")).toHaveLength(3);
     expect(await texts(`q=from&from=books&essay=${essay.id}`)).toEqual(["from the near book"]);
     expect(await texts(`from=links&essay=${essay.id}`)).toEqual(["from nowhere"]);
-    expect(await texts(`subject=${subject.id}`)).toEqual(["from nowhere"]);
-    expect(await texts(`q=near&subject=${subject.id}`)).toEqual([]);
+    expect(await texts(`note=${idea.id}`)).toEqual(["from nowhere"]);
+    expect(await texts(`q=near&note=${idea.id}`)).toEqual([]);
   });
 });

@@ -269,6 +269,10 @@
     :is(.card, .panel) & > :first-child {
       flex-grow: 1;
     }
+    /* As wide as its box can be, so the button stays beside it. */
+    & > .field:first-child {
+      max-inline-size: 28rem;
+    }
     & > .button {
       flex: none;
     }

@@ -1,0 +1,550 @@
+import "server-only";
+import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { stopped } from "@/features/answers/server/providers";
+import { type Consent, consentOf, readJson, withModel } from "@/features/answers/server/ask";
+import { present, readAnswers, turnOf } from "@/features/answers/server/settings";
+import { isDynamic } from "@/features/answers/shared/answers";
+import { findBook } from "@/features/library/server/books";
+import { storedKind } from "@/features/library/shared/media";
+import { getSettings } from "@/features/settings/server/settings";
+import { readCandidates } from "@/features/words/server/keywords";
+import type { Db } from "@/server/db/library";
+import { auditEvent, book, creature, essay, milestone, planet, specimen } from "@/server/db/schema";
+import { AppError, notFound } from "@/server/errors";
+import type { App } from "@/server/platform/app";
+import { faunaDesign, floraDesign, isPicture } from "../shared/drawn";
+import { isWorldPicture, worldDesign } from "../shared/drawn-world";
+import { type Keyword, pickKeywords } from "../shared/keywords";
+import { featureText, withWorldDesign } from "../shared/planet";
+import { withDesign, withPlantDesign } from "../shared/specimens";
+import type { DesignHold, DesignLine } from "../shared/worlds";
+import {
+  AGAIN,
+  FAUNA_SHAPE,
+  FAUNA_SYSTEM,
+  FLORA_SHAPE,
+  FLORA_SYSTEM,
+  WORLD_SHAPE,
+  WORLD_SYSTEM,
+} from "./design-prompts";
+import {
+  formingFauna,
+  formingFlora,
+  formingPlanets,
+  readContext,
+  readPlanet,
+  readSpecimen,
+  settle,
+  settleDrawn,
+  showPreset,
+  showPresetWorld,
+} from "./settle";
+
+/*
+ * One line for every design a model makes. One is made at a time, newest first, and no more than the reader's limit in
+ * any hour. The limit counts what was sent, as the activity log has it, so closing the app or opening it twice changes
+ * nothing.
+ */
+
+const HOUR = 60 * 60_000;
+/** Long enough for a busy provider or a lost connection to come back. */
+const LATER = 5 * 60_000;
+/** Another tab is making one now. */
+const SOON = 5_000;
+/** A reply that broke off or made no sense. Another try can go better. */
+const BROKEN = new Set(["answer_unusable", "answer_too_long"]);
+/** A failure in one of these is about this design. Any other failure would meet the next one too. */
+const OWN_FAULT = new Set([...BROKEN, "answer_refused"]);
+/** Nothing changes for these until the reader does something. */
+const NEEDS_READER = new Set(["claude_key", "claude_credit", "ollama_key", "ollama_model"]);
+/** Words sent for one essay or work. The strongest come first. */
+const MOST_WORDS = 40;
+const RECENT_NAMES = 12;
+/** A description longer than this says no more about a work. */
+const MOST_READ = 20_000;
+
+type Tx = App["db"] | Db;
+/** What waits for a model: an essay's creature, a work's plant or a work's planet. */
+interface Waiting {
+  kind: "fauna" | "flora" | "planet";
+  id: string;
+  /** The newest goes first. A planet the reader asks for again has another, so an old reply is told apart. */
+  since: string;
+  system: string;
+  schema: Record<string, unknown>;
+  /** What the model is told, or null when what is saved cannot be read. */
+  input: ((taken: string[]) => object) | null;
+  /** Names that a model gave before. */
+  taken: () => string[];
+  /** Read a reply. Returns null when it cannot be used, and otherwise how to keep it, which can still fail. */
+  read: (reply: unknown) => { name: string; keep: (tx: Db) => boolean } | null;
+}
+
+interface Held {
+  hold: DesignHold;
+  /** A change to the AI settings lets the line go on. */
+  turn: number;
+}
+/** Why the line stopped. It is forgotten when the app closes, and the next try finds out again. */
+const helds = new WeakMap<App, Held>();
+/** The line is making one now. */
+const making = new WeakSet<App>();
+
+const recent = (app: App, tx: Db) =>
+  tx
+    .select({ at: auditEvent.at })
+    .from(auditEvent)
+    .where(
+      and(
+        eq(auditEvent.action, "answers.design"),
+        gte(auditEvent.at, new Date(app.clock.now().getTime() - HOUR).toISOString()),
+        eq(auditEvent.outcome, "sent"),
+      ),
+    )
+    .orderBy(asc(auditEvent.at))
+    .all();
+
+const later = (app: App, by: number) => new Date(app.clock.now().getTime() + by).toISOString();
+
+export function designLine(app: App, made: string | null = null): DesignLine {
+  const settings = readAnswers(app);
+  const { hourly, paused } = settings.designs;
+  const sent = recent(app, app.db);
+  const waiting = isDynamic(present(settings)) ? totalWaiting(app) : 0;
+  const held = helds.get(app);
+  const isHeld =
+    held && held.turn === turnOf(app) && (held.hold.until === null || held.hold.until > app.timestamp());
+  const hold: DesignHold | null = paused
+    ? {
+        why: "paused",
+        message: "New designs are paused. This also happens after you restore a backup.",
+        until: null,
+      }
+    : making.has(app)
+      ? { why: "busy", message: "Another design is being made.", until: later(app, SOON) }
+      : isHeld
+        ? held.hold
+        : hourly !== null && sent.length >= hourly
+          ? {
+              why: "limit",
+              message: `You’ve reached your limit of ${hourly} an hour.`,
+              // The one that has to leave the hour before another fits.
+              until: new Date(Date.parse(sent[sent.length - hourly]!.at) + HOUR + 1000).toISOString(),
+            }
+          : null;
+  return { waiting, sent: sent.length, hourly, hold, made };
+}
+
+/** Try again after a failure, without waiting. */
+export function retryDesigns(app: App): DesignLine {
+  helds.delete(app);
+  return designLine(app);
+}
+
+const total = { total: count() };
+/** A work the reader hid is never sent, so nothing of it waits. */
+const shown = isNull(book.hiddenAt);
+/** A planet the reader has not opened yet waits for that first. */
+const openPlanets = (app: App) => and(formingPlanets(app), isNotNull(planet.revealedAt), shown);
+
+function totalWaiting(app: App): number {
+  const fauna = app.db
+    .select(total)
+    .from(creature)
+    .innerJoin(essay, eq(essay.id, creature.essayId))
+    .where(and(formingFauna(app, app.db), isNull(essay.trashedAt)))
+    .get()!;
+  const flora = app.db
+    .select(total)
+    .from(specimen)
+    .innerJoin(book, eq(book.id, specimen.bookId))
+    .where(and(formingFlora(app), shown))
+    .get()!;
+  const planets = app.db
+    .select(total)
+    .from(planet)
+    .innerJoin(book, eq(book.id, planet.bookId))
+    .where(openPlanets(app))
+    .get()!;
+  return fauna.total + flora.total + planets.total;
+}
+
+/** Only a Rare or Mythical one has a power, whatever the model said. Null when it left out one that is needed. */
+function withPower<Design extends { power: string | null }>(base: { power: string | null }, design: Design) {
+  const power = base.power === null ? null : design.power;
+  return (base.power === null) === (power === null) ? { ...design, v: 1 as const, power } : null;
+}
+const hasColors = (parts: { color: number }[], colors: string[]) =>
+  parts.every(({ color }) => color < colors.length);
+
+function findFauna(app: App, tx: Tx, id?: string): Waiting | undefined {
+  const found = tx
+    .select({ row: creature, title: essay.title, recipe: specimen.recipe, signature: specimen.signature })
+    .from(creature)
+    .innerJoin(specimen, eq(specimen.id, creature.id))
+    .innerJoin(essay, eq(essay.id, creature.essayId))
+    .where(and(formingFauna(app, tx as Db), isNull(essay.trashedAt), id ? eq(creature.id, id) : undefined))
+    .orderBy(desc(creature.unlockedAt), asc(creature.id))
+    .get();
+  if (!found) return undefined;
+  const { row, title } = found;
+  const base = readSpecimen(found);
+  const known = base?.kind === "fauna" ? base : null;
+  return {
+    kind: "fauna",
+    id: row.id,
+    since: row.unlockedAt!,
+    system: FAUNA_SYSTEM,
+    schema: FAUNA_SHAPE,
+    input:
+      known &&
+      ((taken) => ({
+        title: title.slice(0, 200),
+        // Names are left out as well as they can be, and so are words kept before names were looked for.
+        words: sendable(readContext(row.context).keywords),
+        rarity: known.tier,
+        size: known.size,
+        taken,
+      })),
+    // Only names that a model made for an essay that is still here. A preset's name can come from an essay's words.
+    taken: () =>
+      namesOf(
+        drawnSpecimens(app)
+          .innerJoin(creature, eq(creature.id, specimen.id))
+          .innerJoin(essay, eq(essay.id, creature.essayId))
+          .where(and(isDrawn(app, "fauna"), isNull(essay.trashedAt)))
+          .orderBy(desc(specimen.foundAt), desc(specimen.id))
+          .limit(RECENT_NAMES)
+          .all(),
+      ),
+    read: (reply) => {
+      const { data } = faunaDesign.safeParse(reply);
+      const drawn = known && data && withPower(known, data);
+      if (!drawn || !hasColors(drawn.parts, drawn.colors) || !isPicture(drawn)) return null;
+      return { name: drawn.name, keep: (now) => settleDrawn(app, now, row.id, withDesign(known, drawn)) };
+    },
+  };
+}
+
+function findFlora(app: App, tx: Tx, id?: string): Waiting | undefined {
+  const found = tx
+    .select({ row: specimen, work: book, earned: milestone.kind })
+    .from(specimen)
+    .innerJoin(book, eq(book.id, specimen.bookId))
+    .leftJoin(milestone, eq(milestone.id, specimen.id))
+    .where(and(formingFlora(app), shown, id ? eq(specimen.id, id) : undefined))
+    .orderBy(desc(specimen.foundAt), asc(specimen.id))
+    .get();
+  if (!found) return undefined;
+  const { row, work, earned } = found;
+  const base = readSpecimen(row);
+  const known = base?.kind === "flora" ? base : null;
+  return {
+    kind: "flora",
+    id: row.id,
+    since: row.foundAt,
+    system: FLORA_SYSTEM,
+    schema: FLORA_SHAPE,
+    input:
+      known &&
+      ((taken) => ({
+        ...aboutWork(app, work),
+        found: earned ?? "started",
+        rarity: known.tier,
+        size: known.size,
+        taken,
+      })),
+    taken: () =>
+      namesOf(
+        drawnSpecimens(app)
+          .innerJoin(book, eq(book.id, specimen.bookId))
+          .where(and(isDrawn(app, "flora"), shown))
+          .orderBy(desc(specimen.foundAt), desc(specimen.id))
+          .limit(RECENT_NAMES)
+          .all(),
+      ),
+    read: (reply) => {
+      const { data } = floraDesign.safeParse(reply);
+      const drawn = known && data && withPower(known, data);
+      if (!drawn || !hasColors(drawn.parts, drawn.colors) || !isPicture(drawn)) return null;
+      return {
+        name: drawn.name,
+        keep: (now) => settleDrawn(app, now, row.id, withPlantDesign(known, drawn)),
+      };
+    },
+  };
+}
+
+/** The name of a planet that a model designed. */
+const planetName = sql<string>`iif(json_valid(${planet.recipe}), json_extract(${planet.recipe}, '$.drawn.name'), null)`;
+
+function findPlanet(app: App, tx: Tx, id?: string): Waiting | undefined {
+  const found = tx
+    .select({ row: planet, work: book })
+    .from(planet)
+    .innerJoin(book, eq(book.id, planet.bookId))
+    .where(and(openPlanets(app), id ? eq(planet.id, id) : undefined))
+    .orderBy(desc(planet.formingSince), asc(planet.id))
+    .get();
+  if (!found) return undefined;
+  const { row, work } = found;
+  const known = readPlanet(row.recipe);
+  return {
+    kind: "planet",
+    id: row.id,
+    since: row.formingSince!,
+    system: WORLD_SYSTEM,
+    schema: WORLD_SHAPE,
+    input:
+      known &&
+      ((taken) => ({
+        ...aboutWork(app, work),
+        rarity: known.tier,
+        remarkable: featureText(known.feature),
+        taken,
+      })),
+    taken: () =>
+      app.db
+        .select({ recipe: planet.recipe })
+        .from(planet)
+        .innerJoin(book, eq(book.id, planet.bookId))
+        .where(and(eq(planet.ownerId, app.ownerId), shown, sql`${planetName} is not null`))
+        .orderBy(desc(planet.createdAt), desc(planet.id))
+        .limit(RECENT_NAMES)
+        .all()
+        .flatMap(({ recipe }) => readPlanet(recipe)?.drawn?.name ?? []),
+    read: (reply) => {
+      const { data } = worldDesign.safeParse(reply);
+      const drawn = data && { v: 1 as const, ...data };
+      if (!known || !drawn) return null;
+      const parts = [...drawn.things.flatMap((thing) => thing.parts), ...drawn.markings];
+      if (!hasColors(parts, drawn.colors) || !isWorldPicture(drawn)) return null;
+      return {
+        name: drawn.name,
+        keep: (now) => {
+          const namesake = now
+            .select({ id: planet.id })
+            .from(planet)
+            .where(
+              and(
+                eq(planet.ownerId, app.ownerId),
+                ne(planet.id, row.id),
+                sql`lower(${planetName}) = lower(${drawn.name})`,
+              ),
+            )
+            .get();
+          if (namesake) return false;
+          now
+            .update(planet)
+            .set({ recipe: JSON.stringify(withWorldDesign(known, drawn)), formingSince: null })
+            .where(eq(planet.id, row.id))
+            .run();
+          return true;
+        },
+      };
+    },
+  };
+}
+
+const FIND = { fauna: findFauna, flora: findFlora, planet: findPlanet };
+/** What to design next: the newest of all, so what the reader just did never waits behind an import. */
+const findNext = (app: App): Waiting | undefined =>
+  Object.values(FIND)
+    .flatMap((find) => find(app, app.db) ?? [])
+    .sort((one, other) => (one.since < other.since ? 1 : one.since > other.since ? -1 : 0))[0];
+
+const drawnSpecimens = (app: App) =>
+  app.db.select({ recipe: specimen.recipe, signature: specimen.signature }).from(specimen).$dynamic();
+const isDrawn = (app: App, kind: "flora" | "fauna") =>
+  and(
+    eq(specimen.ownerId, app.ownerId),
+    eq(specimen.kind, kind),
+    sql`iif(json_valid(${specimen.recipe}), json_type(${specimen.recipe}, '$.drawn'), null) is not null`,
+  );
+/** A name from the design was checked. The one beside it could hold anything in a restored library. */
+const namesOf = (rows: { recipe: string; signature: string }[]) =>
+  rows.flatMap((row) => readSpecimen(row)?.drawn?.name ?? []);
+
+const sendable = (words: Keyword[]) =>
+  words
+    .filter(({ isName }) => isName === false)
+    .slice(0, MOST_WORDS)
+    .map(({ word }) => word);
+
+/**
+ * What a model is told about a work: what it is, its title, who made it and some single words from its description,
+ * genre and research. The reader's quotes, notes, tags and rating are never read here.
+ */
+function aboutWork(
+  app: App,
+  { medium, facts, title, author, description, genre, research }: typeof book.$inferSelect,
+) {
+  const about = [description, genre, research].filter(Boolean).join("\n").slice(0, MOST_READ);
+  const words = pickKeywords(
+    readCandidates(title, about),
+    about.split(/\s+/).length,
+    getSettings(app).worlds,
+  );
+  return {
+    medium: storedKind(medium, facts),
+    title: title.slice(0, 200),
+    creator: author.slice(0, 200),
+    words: sendable(words),
+  };
+}
+
+/**
+ * Make the next design. Returns at once when nothing waits or the line is held. A design that cannot be used is asked
+ * for once more, and then the creature takes a preset.
+ */
+export async function makeDesign(app: App): Promise<DesignLine> {
+  const before = designLine(app);
+  if (before.hold || !before.waiting) return before;
+  making.add(app);
+  const consent = consentOf(app);
+  try {
+    // A creature unlocked a moment ago may have no place yet.
+    await settle(app);
+    const found = findNext(app);
+    if (!found) return { ...before, waiting: 0 };
+    const { id } = found;
+    const isMade =
+      found.input !== null &&
+      (await ask(app, consent, found).catch((error: unknown) => {
+        if (error instanceof AppError && OWN_FAULT.has(error.code)) return false;
+        throw error;
+      }));
+    if (!isMade) await app.write((tx) => usePreset(app, tx, found));
+    making.delete(app);
+    return designLine(app, id);
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    // The app is closing, or the reader changed their settings. It waits as before.
+    if (!["answer_stopped", "closing"].includes(error.code)) {
+      const until = NEEDS_READER.has(error.code) ? null : later(app, LATER);
+      helds.set(app, { hold: { why: "failed", message: error.message, until }, turn: consent.turn });
+    }
+    making.delete(app);
+    return designLine(app);
+  } finally {
+    making.delete(app);
+  }
+}
+
+/** A design that was paid for is kept even when the tab that asked is closed. Only closing the library stops it. */
+const stops = new WeakMap<App, AbortSignal>();
+function stopOf(app: App): AbortSignal {
+  const known = stops.get(app);
+  if (known) return known;
+  const stop = new AbortController();
+  app.closers.push(() => stop.abort());
+  stops.set(app, stop.signal);
+  return stop.signal;
+}
+
+function usePreset(app: App, tx: Db, { kind, id, since }: Waiting): void {
+  if (kind !== "planet") showPreset(app, tx, id);
+  // One that was asked for again meanwhile goes on waiting.
+  else
+    tx.update(planet)
+      .set({ formingSince: null })
+      .where(and(eq(planet.id, id), eq(planet.formingSince, since)))
+      .run();
+}
+
+function ask(app: App, consent: Consent, { kind, id, since }: Waiting): Promise<boolean> {
+  /** The same request as it is now, or nothing once it was deleted, hidden, moved to Trash or decided otherwise. */
+  const current = (tx: Tx) => {
+    const now = FIND[kind](app, tx, id);
+    return now?.since === since ? now : undefined;
+  };
+  /** How each request ended. It never holds what was sent or what came back. */
+  const note = (tx: Db, outcome: string) => app.audit(tx, "answers.design", null, outcome);
+  const purpose = { purpose: "design", hits: [], lane: "design" as const };
+  return withModel(app, consent, purpose, { signal: stopOf(app) }, async (send) => {
+    const tried: string[] = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const { paused, hourly } = readAnswers(app).designs;
+      // Paused since the first request. It waits, and is asked for again when the line goes on.
+      if (attempt && paused) throw stopped();
+      if (attempt && hourly !== null && recent(app, app.db).length >= hourly) break;
+      // Nothing more is sent for one that is gone.
+      const now = current(app.db);
+      if (!now?.input) return true;
+      const reply = await send({
+        system: attempt ? now.system + AGAIN : now.system,
+        input: JSON.stringify(now.input([...tried, ...now.taken()])),
+        schema: now.schema,
+        isOnce: true,
+      }).catch((error: unknown) => {
+        if (error instanceof AppError && BROKEN.has(error.code)) return null;
+        throw error;
+      });
+      const design = reply && now.read(readJson(reply.text));
+      if (!design) {
+        await app.write((tx) => note(tx, "unusable"));
+        continue;
+      }
+      const kept = await app.write((tx) => {
+        // Gone while it was made. The design is thrown away.
+        const isGone = !current(tx);
+        const outcome = isGone ? "discarded" : design.keep(tx) ? "kept" : "unusable";
+        note(tx, outcome);
+        return outcome;
+      });
+      if (kept !== "unusable") return true;
+      tried.unshift(design.name);
+    }
+    return null;
+  });
+}
+
+/** Show a plant's built-in design instead of waiting. */
+export async function chooseFloraPreset(app: App, id: string): Promise<DesignLine> {
+  await app.write((tx) => {
+    const found = tx
+      .select({ kind: specimen.kind })
+      .from(specimen)
+      .where(and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId), eq(specimen.kind, "flora")))
+      .get();
+    if (!found) throw notFound("discovery");
+    showPreset(app, tx, id);
+    app.audit(tx, "flora.preset_on", id);
+  });
+  return designLine(app);
+}
+
+/** Keep the planet a work has, or ask a model for a new one. The one it has stays until the new one is ready. */
+export async function chooseWorldPreset(app: App, bookId: string, preset: boolean): Promise<DesignLine> {
+  await app.write((tx) => {
+    const { hiddenAt } = findBook(app, tx, bookId);
+    const mine = and(eq(planet.bookId, bookId), eq(planet.ownerId, app.ownerId));
+    const world = tx.select().from(planet).where(mine).get();
+    if (!world?.recipe || !world.revealedAt) throw notFound("world");
+    if (preset) showPresetWorld(app, tx, bookId);
+    else {
+      if (hiddenAt) throw new AppError("world_hidden", 409, "Unhide this first, then try again.");
+      if (!isDynamic(present(readAnswers(app))))
+        throw new AppError("designs_off", 409, "Set up AI and choose Dynamic in Settings, then try again.");
+      if (!world.formingSince) tx.update(planet).set({ formingSince: app.timestamp() }).where(mine).run();
+    }
+    app.audit(tx, preset ? "world.preset_on" : "world.design", bookId);
+  });
+  return designLine(app);
+}
+
+/** Choose a built-in design for one essay's creature, or let a model design it. One that has its design keeps it. */
+export async function choosePreset(app: App, essayId: string, preset: boolean): Promise<DesignLine> {
+  await app.write((tx) => {
+    const { changes } = tx
+      .update(creature)
+      .set({ preset })
+      .where(and(eq(creature.essayId, essayId), eq(creature.ownerId, app.ownerId)))
+      .run();
+    if (!changes) throw notFound("essay");
+    const { id } = tx.select({ id: creature.id }).from(creature).where(eq(creature.essayId, essayId)).get()!;
+    if (preset) showPreset(app, tx, id);
+    app.audit(tx, preset ? "essay.preset_on" : "essay.preset_off", essayId);
+  });
+  return designLine(app);
+}

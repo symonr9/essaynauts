@@ -1,5 +1,30 @@
 /* Importing notes: the paste box and the review. */
 @layer features {
+  :root {
+    --import-width: 64rem;
+  }
+  /* Small controls beside text, like the ones in other lists. Only the main action has words. */
+  :is(.import-lead, .import-bar, .import-list, .import-run, .import-book, .import-source) {
+    --target: 2.25rem;
+    & .button {
+      min-block-size: 2.25rem;
+      padding-block: 0.25rem;
+      font-size: var(--text-small);
+    }
+    & .button[data-icon-only] {
+      min-inline-size: 2.25rem;
+      inline-size: 2.25rem;
+    }
+  }
+  .import-book {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--gap-3);
+    & > .row {
+      gap: 0;
+    }
+  }
   .import-paste {
     max-inline-size: 46rem;
     & textarea {
@@ -15,6 +40,28 @@
       grid-template-columns: minmax(0, 46rem) minmax(16rem, 24rem);
     }
   }
+  /* A short list of links, so it stays a strip above the rest of Home. */
+  .home-imports {
+    padding-block: var(--gap-3);
+    & ul {
+      margin: 0;
+      padding: 0;
+    }
+    & a {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0 var(--gap-3);
+      min-block-size: 2.25rem;
+      color: inherit;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+      &:hover > :first-child {
+        text-decoration: underline;
+      }
+    }
+  }
   .import-waiting-reviews {
     overflow-wrap: anywhere;
   }
@@ -22,8 +69,91 @@
     max-block-size: 30dvh;
     overflow-y: auto;
   }
+  /* Without news it takes no room, and it can still announce what comes. */
+  .import-news:not(:has(p, button, .message)) {
+    position: absolute;
+  }
+  /* What the page is about, with the ways out of it at the end of the same line. */
+  .import-lead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-2) var(--gap-4);
+    max-inline-size: var(--import-width);
+    & > p {
+      flex: 1 1 auto;
+      max-inline-size: 48rem;
+    }
+    & > p:not([role]) {
+      flex-basis: 24rem;
+    }
+    @media (width < 40rem) {
+      & > .row {
+        gap: var(--gap-1);
+      }
+    }
+  }
+  .import-review {
+    gap: var(--gap-3);
+  }
   .import-filter {
-    max-inline-size: 52rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    & .card-choice {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-1);
+      padding-block: 0;
+    }
+    & .card-choice-option {
+      flex: 0 1 auto;
+      padding: var(--gap-1) var(--gap-3);
+      @media (max-width: 40rem) {
+        padding-inline: var(--gap-2);
+      }
+    }
+  }
+  /* Rows in one frame. Each has its box, its words and what can be done with it beside each other. */
+  .import-list {
+    max-inline-size: var(--import-width);
+    margin: 0;
+    padding: 0;
+    overflow: clip;
+    & > li + li {
+      border-block-start: 1px solid var(--line);
+    }
+  }
+  .import-works > li {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    padding: var(--gap-1) var(--gap-3);
+    & > :first-child {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+    & > label {
+      flex: none;
+      gap: var(--gap-2);
+    }
+    @media (width < 40rem) {
+      flex-wrap: wrap;
+      gap: 0 var(--gap-2);
+      padding-block-start: var(--gap-2);
+      & > :first-child {
+        flex-basis: 100%;
+      }
+      & > label {
+        order: -1;
+        margin-inline-end: auto;
+      }
+      & > :first-child {
+        order: -2;
+      }
+    }
   }
   .import-waiting {
     display: flex;
@@ -37,16 +167,40 @@
     max-inline-size: 34rem;
   }
   .import-notes {
-    max-inline-size: 52rem;
     /* The bar at the end covers part of the window. */
     & :is(button, input) {
       scroll-margin-block-end: 11rem;
     }
   }
   .import-note {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--gap-1);
+    padding: var(--gap-2) var(--gap-2) var(--gap-2) 0;
     overflow-wrap: anywhere;
     &[data-in] {
-      border-inline-start: 4px solid var(--good);
+      box-shadow: inset 4px 0 var(--good);
+    }
+    /* The words get the width of a phone, and the buttons stand beside the last line. */
+    @media (width < 40rem) {
+      & .import-body {
+        display: contents;
+        & > * {
+          grid-column: 2 / -1;
+        }
+        & > :first-child {
+          padding-block-start: 0.35rem;
+        }
+        & > .import-about {
+          grid-column: 2;
+          align-self: center;
+        }
+      }
+      & .import-actions {
+        grid-column: 3;
+        align-self: end;
+      }
     }
     &[data-out] {
       background: none;
@@ -66,15 +220,145 @@
       font-weight: 600;
     }
   }
+  .import-pick {
+    display: grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.25rem;
+    cursor: pointer;
+  }
+  .import-body {
+    display: grid;
+    gap: var(--gap-1);
+    padding-block: 0.35rem;
+  }
+  .import-about {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-1) var(--gap-3);
+    & ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-1);
+      margin: 0;
+      padding: 0;
+    }
+  }
+  .import-actions {
+    display: flex;
+  }
   .import-suggested {
     border: 1px dashed var(--edge);
   }
   .import-check {
-    padding-inline-start: var(--gap-3);
+    padding-inline-start: var(--gap-2);
     border-inline-start: 3px solid var(--warn);
+    color: var(--ink);
+  }
+
+  /* Questions about many notes, one slide at a time. */
+  .ask {
+    max-inline-size: var(--import-width);
+    gap: var(--gap-3);
+    & > .import-bar {
+      border: 0;
+      padding-block: var(--gap-2);
+    }
+  }
+  .ask-slides {
+    overflow-x: clip;
+  }
+  .ask-slide {
+    padding: var(--gap-4);
+    & h2 {
+      overflow-wrap: anywhere;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      &[data-way] {
+        animation: ask-in 220ms ease-out;
+        --from: 3rem;
+      }
+      &[data-way="back"] {
+        --from: -3rem;
+      }
+    }
+  }
+  @keyframes ask-in {
+    from {
+      transform: translateX(var(--from));
+      opacity: 0;
+    }
+  }
+  .ask-work {
+    flex-wrap: nowrap;
+    & p > span {
+      display: block;
+    }
+  }
+  .ask-answers {
+    flex-wrap: wrap;
+    padding-block: 0;
+    & .card-choice-option {
+      flex: 0 1 auto;
+      padding: var(--gap-1) var(--gap-3);
+      font-size: var(--text-small);
+    }
+    @media (max-width: 40rem) {
+      display: flex;
+    }
+  }
+  .ask-items {
+    max-block-size: 22rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    & li {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto 2.75rem;
+    }
+    & li + li {
+      border-block-start: 1px solid var(--line);
+    }
+    & :is(label, p) {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--gap-3);
+      padding: var(--gap-2) var(--gap-3);
+    }
+    & label {
+      cursor: pointer;
+      &:has(:not(:checked)) {
+        color: var(--quiet);
+      }
+    }
+    & input {
+      flex: none;
+    }
+  }
+  .ask-above {
+    display: block;
+  }
+  .ask-dots {
+    display: flex;
+    gap: 8px;
+    margin-inline: var(--gap-2);
+    & i {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: var(--line);
+      &[data-done] {
+        background: var(--edge);
+      }
+      &[data-on] {
+        background: var(--accent);
+      }
+    }
   }
   .import-sources {
-    max-inline-size: 52rem;
     & :is(button, input) {
       scroll-margin-block-end: 11rem;
     }

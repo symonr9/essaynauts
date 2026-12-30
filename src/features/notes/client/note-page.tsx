@@ -419,7 +419,7 @@ const materialOf = (note: Note) => ({ texts: [note.text ?? ""] });
 
 /** Where this Note is used: what it is from or about, and the essays with it. */
 function Uses({ note }: { note: Note }) {
-  const books = [...(note.source ? [note.source] : []), ...note.books];
+  const books = [...(note.source ? [{ ...note.source, part: "" }] : []), ...note.books];
   if (!books.length && !note.essays.length) return null;
   return (
     <div className="grid">
@@ -430,6 +430,7 @@ function Uses({ note }: { note: Note }) {
             {books.map((book, index) => (
               <li key={`${book.id}-${index}`}>
                 <Link href={`/library/${book.id}`}>{bookLabel(book)}</Link>
+                {book.part && <span className="small quiet"> · {book.part}</span>}
                 {index === 0 && note.source && <span className="small quiet"> Source</span>}
               </li>
             ))}

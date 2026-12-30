@@ -412,3 +412,43 @@ test("BW-28: sliders and styles show a sample and are kept", async ({ server, pa
   await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
   await expect(luck).toHaveValue("10");
 });
+
+test("BW-34: an essay's words shape its Fauna, and its entry shows which ones", async ({ server, page }) => {
+  await openReady(server, page, "/");
+  // Real animals only, so an essay about wolves finds a wolf.
+  await changeSettings(server, page, {
+    worlds: { ...(await call<{ worlds: object }>(page, "GET", "/settings")).worlds, fantasy: 0 },
+  });
+  await page.goto(`${server.url}/essays/new`);
+  await writeIn(page, "Markdown");
+  await page
+    .getByLabel("Essay text in Markdown")
+    .fill("The wolf crosses a frozen river with a letter and mourns. ".repeat(60));
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
+  const side = page.getByRole("complementary", { name: "Writing sidebar" });
+  await side.getByRole("tab", { name: "Properties" }).click();
+  await side.getByRole("button", { name: "Unlock Fauna" }).click();
+  const link = side.locator(".essay-creature a");
+  await expect(link).toHaveText(/Wolf$/);
+  await page.goto(`${server.url}${await link.getAttribute("href")}`);
+
+  const words = page.getByRole("region", { name: "From your words" });
+  await expect(words.getByText("wolf", { exact: false }).first()).toBeVisible();
+  await expect(words.locator("dt")).toContainText(["Creature", "Carries"]);
+  await words.getByText(/^All \d+ keywords$/).click();
+  await expect(words.locator("details p")).toContainText("river");
+  const home = page.getByRole("img", { name: /^A wolf .*in a forest\.$/ });
+  await expect(home).toBeVisible();
+  expect(await painted(page, ".journal-spread")).toMatchObject({ scale: 3, imageRendering: "pixelated" });
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await painted(page, ".journal-spread")).toMatchObject({ scale: 2 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${server.url}/settings#worlds`);
+  await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();
+  await expect(page.getByRole("slider", { name: "Keywords that shape Fauna" })).toHaveAttribute(
+    "aria-valuetext",
+    "40 from a 500-word essay",
+  );
+});

@@ -98,20 +98,20 @@ test("UI-15 the list shows what changed in the window, and the window asks befor
   await expect(page.getByRole("link", { name: /Clocks wander\./ })).toHaveCount(0);
 });
 
-test("UI-15 a new note, a subject and one item after another share the window", async ({ server, page }) => {
+test("UI-15 a new note, a quote and one item after another share the window", async ({ server, page }) => {
   await openReady(server, page);
   const send = await sender(page, server);
-  const subject = await send("POST", "/subjects", { name: "Harbors" });
+  const quote = await send("POST", "/notes", { kind: "quote", text: "Harbors wait." });
   await page.goto(`${server.url}/notes`);
-  await page.getByRole("tab", { name: "All subjects" }).click();
+  await page.getByRole("tab", { name: "All quotes" }).click();
   const shown = itemWindow(page);
   // A window keeps the tab under it.
-  await page.getByRole("link", { name: "Harbors" }).click();
-  await expect(shown.getByRole("heading", { level: 1, name: "Harbors" })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/subjects/${subject.id}$`));
+  await page.getByRole("link", { name: /Harbors wait/ }).click();
+  await expect(shown.getByRole("heading", { level: 1, name: "Quote" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/notes/${quote.id}$`));
   await shown.getByRole("button", { name: "Close" }).click();
-  await expect(page.getByRole("tab", { name: "All subjects" })).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/\/notes\?tab=subjects$/);
+  await expect(page.getByRole("tab", { name: "All quotes" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/notes\?tab=quotes$/);
   // The import is no Note, so it stays a page.
   await page.getByRole("link", { name: "Import notes" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Import notes" })).toBeVisible();
@@ -131,32 +131,18 @@ test("UI-15 a new note, a subject and one item after another share the window", 
   await expect(shown).toHaveCount(0);
   await expect(page).toHaveURL(/\/notes(\?tab=all)?$/);
   await expect(page.getByRole("link", { name: /Bells carry/ })).toBeVisible();
-  // Deleting the subject closes its window, and the list is read again.
-  await page.getByRole("tab", { name: "All subjects" }).click();
-  await page.getByRole("link", { name: "Harbors" }).click();
-  const remove = async () => {
-    await shown.getByRole("button", { name: "Delete" }).click();
-    await page
-      .getByRole("dialog", { name: /^Delete/ })
-      .getByRole("button", { name: "Delete subject" })
-      .click();
-  };
-  // A delete that fails says so, and the subject stays open.
-  let refuse = true;
-  await page.route("**/api/subjects/*", (route) => {
-    if (route.request().method() !== "DELETE" || !refuse) return route.fallback();
-    refuse = false;
-    return route.fulfill({
+  // A move to Trash that fails says so, and the Note stays open and in the list.
+  await page.route("**/api/notes/*/trash", (route) =>
+    route.fulfill({
       status: 500,
       json: { error: { code: "storage_failed", message: "Still here." } },
-    });
-  });
-  await remove();
+    }),
+  );
+  await page.getByRole("link", { name: /Bells carry/ }).click();
+  await shown.getByRole("button", { name: "Move to Trash" }).click();
   await expect(shown.locator(".window-say").getByRole("alert")).toContainText("Still here.");
-  await expect(shown.getByRole("heading", { level: 1, name: "Harbors" })).toBeVisible();
-  await remove();
-  await expect(shown).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Harbors" })).toHaveCount(0);
+  await shown.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("link", { name: /Bells carry/ })).toBeVisible();
 });
 
 test("UI-15 a long note scrolls between a fixed title and fixed actions, and at high zoom all of it scrolls", async ({
@@ -289,33 +275,33 @@ test("UI-15 going to a page from a window and Back keeps the list, its tab and o
 }) => {
   await openReady(server, page);
   const send = await sender(page, server);
-  const subject = await send("POST", "/subjects", { name: "Harbors" });
+  const quote = await send("POST", "/notes", { kind: "quote", text: "Harbors wait." });
   const essay = await send("POST", "/essays", { title: "Low tide" });
   const note = await send("POST", "/notes", { kind: "thought", text: "Ropes remember knots." });
-  await send("PATCH", `/subjects/${subject.id}`, { mainEssayId: essay.id });
-  await send("POST", `/linked/subject/${subject.id}`, { kind: "note", id: note.id });
+  await send("POST", `/linked/note/${quote.id}`, { kind: "essay", id: essay.id });
+  await send("POST", `/linked/note/${quote.id}`, { kind: "note", id: note.id });
   await page.goto(`${server.url}/notes`);
-  await page.getByRole("tab", { name: "All subjects" }).click();
-  await page.getByRole("link", { name: "Harbors" }).click();
+  await page.getByRole("tab", { name: "All quotes" }).click();
+  await page.getByRole("link", { name: /Harbors wait/ }).click();
   const shown = itemWindow(page);
   await shown.getByRole("link", { name: "Low tide" }).first().click();
   await expect(page.getByLabel("Essay title")).toHaveValue("Low tide");
   await expect(shown).toHaveCount(0);
   await page.goBack();
-  await expect(shown.getByRole("heading", { level: 1, name: "Harbors" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "All subjects" })).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(new RegExp(`/subjects/${subject.id}$`));
+  await expect(shown.getByRole("heading", { level: 1, name: "Quote" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "All quotes" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(new RegExp(`/notes/${quote.id}$`));
   // One item leads to another and back, and Close goes all the way out.
   await shown.getByRole("link", { name: /Ropes remember/ }).click();
   await expect(shown.getByRole("heading", { level: 1, name: "Thought" })).toBeVisible();
   // The link is gone with its item, so focus goes to the new one.
   await expect(shown.locator(".window-body")).toBeFocused();
   await page.goBack();
-  await expect(shown.getByRole("heading", { level: 1, name: "Harbors" })).toBeVisible();
+  await expect(shown.getByRole("heading", { level: 1, name: "Quote" })).toBeVisible();
   await shown.getByRole("button", { name: "Close" }).click();
   await expect(shown).toHaveCount(0);
-  await expect(page).toHaveURL(/\/notes\?tab=subjects$/);
-  await expect(page.getByRole("link", { name: "Harbors" })).toBeVisible();
+  await expect(page).toHaveURL(/\/notes\?tab=quotes$/);
+  await expect(page.getByRole("link", { name: /Harbors wait/ })).toBeVisible();
 });
 
 test("UI-15 a change that lands after its window closed still reaches the list", async ({ server, page }) => {
@@ -378,8 +364,8 @@ test("UI-15 every action in the foot works again on a note that already has what
   await openReady(server, page);
   const send = await sender(page, server);
   const note = await send("POST", "/notes", { kind: "quote", text: "Sails fill twice.", tags: ["sea"] });
-  const subject = await send("POST", "/subjects", { name: "Wind" });
-  await send("POST", `/linked/note/${note.id}`, { kind: "subject", id: subject.id });
+  const other = await send("POST", "/notes", { kind: "thought", text: "Wind" });
+  await send("POST", `/linked/note/${note.id}`, { kind: "note", id: other.id });
   await page.goto(`${server.url}/notes`);
   await page.getByRole("link", { name: /Sails fill/ }).click();
   const shown = itemWindow(page);
@@ -459,37 +445,6 @@ test("UI-15 Close leaves a second new note that Alt+N opened", async ({ server, 
   await expect(shown.getByRole("heading", { level: 1, name: "New note" })).toBeVisible();
 });
 
-test("UI-15 a subject that is deleted after its window closed leaves the page alone", async ({
-  server,
-  page,
-}) => {
-  await openReady(server, page);
-  const send = await sender(page, server);
-  await send("POST", "/subjects", { name: "Bells" });
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/api/subjects/*", async (route) => {
-    if (route.request().method() === "DELETE") await held;
-    await route.fallback();
-  });
-  await page.goto(`${server.url}/library`);
-  await page.goto(`${server.url}/notes?tab=subjects`);
-  await page.getByRole("link", { name: "Bells" }).first().click();
-  const shown = itemWindow(page);
-  await shown.getByRole("button", { name: "Delete" }).click();
-  await page
-    .getByRole("dialog", { name: /Delete/ })
-    .getByRole("button", { name: /Delete/ })
-    .click();
-  await page.goBack();
-  await expect(shown).toHaveCount(0);
-  const deleted = page.waitForResponse((reply) => reply.request().method() === "DELETE");
-  release();
-  await deleted;
-  await expect(page.getByRole("link", { name: "Bells" })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/notes\?tab=subjects$/);
-});
-
 test("UI-15 Forward opens the window over the tab the page has now", async ({
   server,
   page,
@@ -497,9 +452,9 @@ test("UI-15 Forward opens the window over the tab the page has now", async ({
 }) => {
   await openReady(server, page);
   const send = await sender(page, server);
-  await send("POST", "/subjects", { name: "Bells" });
-  await page.goto(`${server.url}/notes?tab=subjects`);
-  await page.getByRole("link", { name: "Bells" }).first().click();
+  await send("POST", "/notes", { kind: "quote", text: "Bells carry." });
+  await page.goto(`${server.url}/notes?tab=quotes`);
+  await page.getByRole("link", { name: /Bells carry/ }).click();
   const shown = itemWindow(page);
   await expect(shown).toHaveCount(1);
   await page.goBack();
@@ -507,48 +462,14 @@ test("UI-15 Forward opens the window over the tab the page has now", async ({
   // On a slow computer Forward comes before the router has said that the tab changed.
   const session = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
   await session?.send("Emulation.setCPUThrottlingRate", { rate: 20 });
-  await page.getByRole("tab", { name: "All quotes" }).click();
+  await page.getByRole("tab", { name: "All reflections" }).click();
   await page.goForward();
   await session?.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await expect(shown).toHaveCount(1);
-  await expect(page.locator("main").getByRole("tab", { name: "All quotes" })).toHaveAttribute(
+  await expect(page.locator("main").getByRole("tab", { name: "All reflections" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
-});
-
-test("UI-15 the form for a subject is ready again after its window, and a late reply opens nothing", async ({
-  server,
-  page,
-}) => {
-  await openReady(server, page, "/notes?tab=subjects");
-  const shown = itemWindow(page);
-  const add = async (name: string) => {
-    await page.getByLabel("New subject").fill(name);
-    await page.getByRole("button", { name: "Add subject" }).click();
-  };
-  for (const name of ["Bells", "Tides"]) {
-    await add(name);
-    await expect(shown.getByRole("heading", { level: 1, name })).toBeVisible();
-    await shown.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator("main").getByRole("link", { name })).toBeVisible();
-  }
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/api/subjects", async (route) => {
-    if (route.request().method() === "POST") await held;
-    await route.fallback();
-  });
-  await add("Fog");
-  await page.locator("main").getByRole("link", { name: "Bells" }).click();
-  await expect(shown.getByRole("heading", { level: 1, name: "Bells" })).toBeVisible();
-  const made = page.waitForResponse((reply) => reply.request().method() === "POST");
-  release();
-  await made;
-  await page.waitForTimeout(300);
-  await expect(shown.getByRole("heading", { level: 1, name: "Bells" })).toBeVisible();
-  await shown.getByRole("button", { name: "Close" }).click();
-  await expect(page.locator("main").getByRole("link", { name: "Fog" })).toBeVisible();
 });
 
 test("UI-15 each form in a window keeps its words and says so once", async ({ server, page }) => {
@@ -625,8 +546,8 @@ test("UI-15 each form in a window keeps its words and says so once", async ({ se
 test("UI-15 keys and closing do not answer for a form that is asking or saving", async ({ server, page }) => {
   await openReady(server, page);
   const send = await sender(page, server);
-  await send("POST", "/subjects", { name: "Bells" });
-  await page.goto(`${server.url}/notes?tab=subjects`);
+  await send("POST", "/notes", { kind: "thought", text: "Bells" });
+  await page.goto(`${server.url}/notes`);
   const shown = itemWindow(page);
   let made = 0;
   page.on("request", (request) => {
@@ -646,23 +567,25 @@ test("UI-15 keys and closing do not answer for a form that is asking or saving",
   expect(made).toBe(0);
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/api/subjects/*", async (route) => {
+  await page.route("**/api/notes/*", async (route) => {
     if (route.request().method() === "PATCH") await held;
     await route.fallback();
   });
-  await page.getByRole("link", { name: "Bells" }).first().click();
-  await shown.getByRole("button", { name: "Rename" }).click();
-  await shown.getByRole("textbox", { name: "Name" }).fill("Tides");
-  await page.keyboard.press("Enter");
-  // The new name is on its way. The form takes no more, because it would drop what came after.
+  await page.getByRole("link", { name: /Bells/ }).click();
+  await shown.getByRole("button", { name: "Edit", exact: true }).click();
+  const thought = shown.getByLabel("Your thought (required)");
+  await thought.fill("Tides");
+  await page.keyboard.press("Control+Enter");
+  // The new words are on their way. The form takes no more, because it would drop what came after.
   await page.keyboard.type(" x");
-  await expect(shown.getByRole("textbox", { name: "Name" })).toHaveValue("Tides");
-  // Nothing says that it will be lost either.
+  await expect(thought).toHaveValue("Tides");
+  // Nothing says that they will be lost either.
   await page.keyboard.press("Escape");
   await expect(shown).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: /Close without saving/ })).toHaveCount(0);
   release();
-  await expect(shown.getByRole("heading", { level: 1, name: "Tides" })).toBeVisible();
+  await expect(thought).toHaveCount(0);
+  await expect(shown).toContainText("Tides");
   // Reflect pressed again during a save leaves a form that still takes words.
   let accept = () => {};
   const waiting = new Promise<void>((resolve) => (accept = resolve));
@@ -670,7 +593,7 @@ test("UI-15 keys and closing do not answer for a form that is asking or saving",
     if (route.request().method() === "POST") await waiting;
     await route.fallback();
   });
-  const reflect = shown.locator(".window-foot").getByRole("button", { name: /^Reflect/ });
+  const reflect = shown.locator(".window-foot").getByRole("button", { name: /reflection$/i });
   await reflect.click();
   await shown.getByLabel("The idea (required)").fill("Tides wait.");
   await shown.getByLabel("What you think (required)").fill("They do not.");
@@ -719,12 +642,12 @@ test("UI-15 an item reached again through another offers no second way out", asy
   await openReady(server, page);
   const send = await sender(page, server);
   const note = await send("POST", "/notes", { kind: "thought", text: "Clocks drift." });
-  const subject = await send("POST", "/subjects", { name: "Bells" });
-  await send("POST", `/linked/note/${note.id}`, { kind: "subject", id: subject.id });
+  const other = await send("POST", "/notes", { kind: "quote", text: "Bells carry." });
+  await send("POST", `/linked/note/${note.id}`, { kind: "note", id: other.id });
   await page.goto(`${server.url}/notes`);
   const shown = itemWindow(page);
   await page.getByRole("link", { name: /Clocks drift/ }).click();
-  await shown.getByRole("link", { name: "Bells" }).click();
+  await shown.getByRole("link", { name: /Bells carry/ }).click();
   await expect(shown.getByRole("link", { name: "Back to the note" })).toBeVisible();
   await shown.getByRole("link", { name: /Clocks drift/ }).click();
   await expect(shown.getByRole("heading", { level: 1, name: "Thought" })).toBeVisible();

@@ -33,6 +33,7 @@ const OUT: Record<Exclude<OutReason, "">, string> = {
   unrelated: "Left out: it doesn’t look like part of your notes",
   heading: "Left out: no notes under this heading",
   named: "Left out: it’s just the title",
+  copied: "Left out: copied from the Bible",
   reader: "Left out.",
 };
 
@@ -220,12 +221,13 @@ export function ReviewNotes(props: ReviewProps) {
     try {
       await onAdd({
         isLast: chosenOnes.length === coming.length,
-        works: works.map(({ title, author, medium, kind, book, isFinished }) => ({
+        works: works.map(({ title, author, medium, kind, book, isFinished, url }) => ({
           title,
           author,
           medium,
           kind: kind ?? null,
           status: isFinished ? ("finished" as const) : ("unread" as const),
+          url: url ?? null,
           bookId: book?.id ?? null,
         })),
         notes: chosenOnes.map((note) => ({
@@ -237,6 +239,7 @@ export function ReviewNotes(props: ReviewProps) {
           work: note.work,
           chapter: note.chapter,
           page: note.page,
+          written: note.written ?? null,
           tags: tagsOf(note),
         })),
       });
@@ -248,30 +251,33 @@ export function ReviewNotes(props: ReviewProps) {
   const edited = notes.find(({ id }) => id === editing);
   return (
     <div className="stack">
-      <div className="stack" inert={isSent}>
-        <p>
-          {place && `${place}. `}
-          {by
-            ? `${by} sorted your notes. `
-            : isSource
-              ? "Your notes were split without AI. "
-              : "Your notes were split at blank lines. "}
-          {added > 0 && `${count(added)} added before. `}
-          Fix anything that looks off, then choose Keep or Leave out. You can add the ones you keep now and
-          finish the rest later.
-        </p>
-        <div className="row">
-          <Button onClick={onLeave}>{isSource ? "Back to your sources" : "Finish later"}</Button>
-          {onText && (
-            <Button kind="quiet" onClick={() => setIsLeaving(true)}>
-              Back to the text
-            </Button>
-          )}
+      <div className="stack import-review" inert={isSent}>
+        <div className="import-lead">
+          <p className="quiet">
+            {place && `${place}. `}
+            {by
+              ? `${by} sorted your notes. `
+              : isSource
+                ? "Your notes were split without AI. "
+                : "Your notes were split at blank lines. "}
+            {added > 0 && `${count(added)} added before. `}
+            Fix anything that looks off, then choose Keep or Leave out.
+          </p>
+          <div className="row">
+            <Button
+              icon={isSource ? "back" : "clock"}
+              iconOnly={isSource ? "Back to your sources" : "Finish later"}
+              onClick={onLeave}
+            />
+            {onText && <Button icon="paste" iconOnly="Back to the text" onClick={() => setIsLeaving(true)} />}
+          </div>
         </div>
         {works.some((_, index) => isUsed(index)) && (
-          <section className="stack-tight" aria-labelledby="import-works">
-            <h2 id="import-works">Works</h2>
-            <ul className="stack-tight" role="list">
+          <section aria-labelledby="import-works">
+            <h2 id="import-works" className="visually-hidden">
+              Works
+            </h2>
+            <ul className="panel import-list import-works" role="list">
               {works.map((work, index) =>
                 isUsed(index) ? (
                   <WorkRow
@@ -286,12 +292,13 @@ export function ReviewNotes(props: ReviewProps) {
             </ul>
           </section>
         )}
-        <fieldset className="field import-filter">
-          <legend>Show</legend>
-          <div className="row">
+        <fieldset className="import-filter drawn-choice">
+          <legend className="visually-hidden">Show</legend>
+          <div className="card-choice">
             {SHOWN.map(({ value, label }) => (
-              <label key={value} className="row">
+              <label key={value} className="card-choice-option">
                 <input
+                  className="drawn-input"
                   type="radio"
                   name="import-show"
                   checked={show === value}
@@ -308,8 +315,8 @@ export function ReviewNotes(props: ReviewProps) {
             ))}
           </div>
         </fieldset>
-        {shown.length === 0 && <p>{SHOWN.find(({ value }) => value === show)!.empty}</p>}
-        <ol className="stack import-notes" role="list" aria-label="Your notes">
+        {shown.length === 0 && <p className="quiet">{SHOWN.find(({ value }) => value === show)!.empty}</p>}
+        <ol className="panel import-list import-notes" role="list" aria-label="Your notes">
           {shown.map(({ note, number }) => (
             <NoteCard
               key={note.id}
@@ -345,9 +352,12 @@ export function ReviewNotes(props: ReviewProps) {
         )}
         {!isSent && ids.size > 0 && (
           <>
-            <Button aria-haspopup="dialog" onClick={() => setTagging(ids)}>
-              {chosen.size ? `Tag ${chosen.size} selected` : `Tag all ${ids.size}`}
-            </Button>
+            <Button
+              icon="tag"
+              iconOnly={chosen.size ? `Tag ${chosen.size} selected` : `Tag all ${ids.size}`}
+              aria-haspopup="dialog"
+              onClick={() => setTagging(ids)}
+            />
             <ChangeMenu
               total={chosen.size}
               all={show === "all" ? undefined : `Change all ${ids.size} shown`}
@@ -356,16 +366,15 @@ export function ReviewNotes(props: ReviewProps) {
             />
             {chosen.size < shown.length && (
               <Button
-                kind="quiet"
+                icon="task"
+                iconOnly="Select all"
                 onClick={() => {
                   choose(shown.map(({ note }) => note.id));
                   rescueFocus(() =>
                     document.querySelector<HTMLElement>(".import-bar [aria-haspopup=dialog]"),
                   );
                 }}
-              >
-                Select all
-              </Button>
+              />
             )}
           </>
         )}
@@ -451,12 +460,14 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
   const [open, setOpen] = useState<"pick" | "edit" | null>(null);
   const [draft, setDraft] = useState(work);
   return (
-    <li className="row">
+    <li>
       <span>
         <strong>{bookLabel(work.book ?? work)}</strong>
         <span className="small quiet">
           {" · "}
-          {work.book ? wordsFor(work.book.medium).label : kindName(work.medium, work.kind ?? null)}
+          {work.book
+            ? kindName(work.book.medium, work.book.form ?? null)
+            : kindName(work.medium, work.kind ?? null)}
           {" · "}
           {work.book ? "In your library" : "Will be added to your library"}
           {work.book && isNamedOtherwise(work, work.book) && ` · Your notes say ${bookLabel(work)}`}
@@ -495,6 +506,7 @@ function WorkRow({ work, onChange }: { work: ImportWork; onChange: (work: Import
         open={open === "pick"}
         single
         picked={work.book ? [work.book] : []}
+        first={work.book ? "" : work.title}
         onClose={() => setOpen(null)}
         onPick={([book]) => onChange({ ...work, book: book! })}
       />
@@ -599,97 +611,99 @@ function NoteCard(props: CardProps) {
     .filter((words) => words.trim());
   return (
     <li
-      className="panel stack-tight import-note"
+      className="import-note"
       data-out={out ? "" : undefined}
       data-in={isIn ? "" : undefined}
       data-note={id}
     >
-      <div className="row row-between">
-        <label className="row">
-          <Pick isChosen={isChosen} onToggle={(isRange) => onToggle(id, isRange)} />
-          <span>
-            <span className="visually-hidden">Select note {number}: </span>
-            <strong>{isQuote ? "Quote" : "Thought"}</strong>
-            {from.length > 0 && <span className="small quiet"> · {from.join(" · ")}</span>}
-          </span>
-        </label>
-        <span className="row">
-          <Button kind="quiet" icon="edit" iconOnly={`Edit note ${number}`} onClick={() => onEdit(id)} />
-          {!out && (
-            <Button
-              icon="check"
-              iconOnly={`Keep note ${number}`}
-              data-tip="Keep"
-              aria-pressed={isIn}
-              data-decide="in"
-              onClick={() => onDecide(id, isIn ? () => ({ isIn: undefined }) : putIn, "in")}
-            />
-          )}
-          <Button
-            icon={out ? "restore" : "close"}
-            iconOnly={`${out ? "Put back" : "Leave out"} note ${number}`}
-            data-tip={out ? "Put back" : "Leave out"}
-            data-decide="out"
-            onClick={() => onDecide(id, out ? putBack : leaveOut, "out")}
-          />
+      <label className="import-pick">
+        <Pick isChosen={isChosen} onToggle={(isRange) => onToggle(id, isRange)} />
+        <span className="visually-hidden">
+          Select note {number}: {[isQuote ? "Quote" : "Thought", ...from].join(" · ")}
         </span>
-      </div>
-      {out && <p className="small">{OUT[out]}</p>}
-      {isQuote && comment && <p className="small quiet">{comment}</p>}
-      {repaired === null || isRepaired ? (
-        <p className={isQuote ? "serif import-words" : "import-words"}>{savedText(note, wordsOf(note))}</p>
-      ) : (
-        <Repairs text={savedText(note, text)} repaired={savedText(note, repaired)} isQuote={isQuote} />
-      )}
-      {tags.length + suggested.length > 0 && (
-        <ul className="row" role="list" aria-label={`Tags of note ${number}`}>
-          {tags.map((tag) => (
-            <li key={`own ${tag}`} className="badge">
-              {tag}
-            </li>
-          ))}
-          {suggested.map((tag) => (
-            <li key={tag} className="badge import-suggested">
-              {tag}
-              <button
-                type="button"
-                className="badge-remove"
-                aria-label={`Remove suggested tag ${tag} from note ${number}`}
-                onClick={() => {
-                  onChange(id, (now) => ({ suggested: now.suggested.filter((one) => one !== tag) }));
-                  focusNote(id);
+      </label>
+      <div className="import-body">
+        {repaired === null || isRepaired ? (
+          <p className={isQuote ? "serif import-words" : "import-words"}>{savedText(note, wordsOf(note))}</p>
+        ) : (
+          <Repairs text={savedText(note, text)} repaired={savedText(note, repaired)} isQuote={isQuote} />
+        )}
+        {isQuote && comment && <p className="small quiet import-words">{comment}</p>}
+        <div className="small quiet import-about">
+          <span>
+            <strong>{isQuote ? "Quote" : "Thought"}</strong>
+            {from.length > 0 && ` · ${from.join(" · ")}`}
+          </span>
+          {tags.length + suggested.length > 0 && (
+            <ul role="list" aria-label={`Tags of note ${number}`}>
+              {tags.map((tag) => (
+                <li key={`own ${tag}`} className="badge">
+                  {tag}
+                </li>
+              ))}
+              {suggested.map((tag) => (
+                <li key={tag} className="badge import-suggested">
+                  {tag}
+                  <button
+                    type="button"
+                    className="badge-remove"
+                    aria-label={`Remove suggested tag ${tag} from note ${number}`}
+                    onClick={() => {
+                      onChange(id, (now) => ({ suggested: now.suggested.filter((one) => one !== tag) }));
+                      focusNote(id);
+                    }}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {out && <span>{OUT[out]}</span>}
+          {!out && checks.length > 0 && <span className="import-check">{checks.join(" ")}</span>}
+          {!out && repaired !== null && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={isRepaired}
+                onChange={(event) => {
+                  const { checked } = event.target;
+                  onChange(id, () => ({ isRepaired: checked }));
                 }}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!out && checks.length > 0 && <p className="small import-check">{checks.join(" ")}</p>}
-      {!out && repaired !== null && (
-        <label className="row small">
-          <input
-            type="checkbox"
-            checked={isRepaired}
-            onChange={(event) => {
-              const { checked } = event.target;
-              onChange(id, () => ({ isRepaired: checked }));
-            }}
-          />
-          Use the suggested fixes<span className="visually-hidden"> in note {number}</span>
-        </label>
-      )}
-      {!out && isQuote && paragraphs.length > 1 && (
-        <div>
-          <Button
-            aria-label={`Split note ${number} into ${paragraphs.length} quotes`}
-            onClick={() => onDivide(id)}
-          >
-            Split into {paragraphs.length} quotes
-          </Button>
+              />
+              Use the suggested fixes<span className="visually-hidden"> in note {number}</span>
+            </label>
+          )}
         </div>
-      )}
+      </div>
+      <div className="import-actions">
+        {!out && isQuote && paragraphs.length > 1 && (
+          <Button
+            icon="split"
+            iconOnly={`Split note ${number} into ${paragraphs.length} quotes`}
+            data-tip={`Split into ${paragraphs.length} quotes`}
+            onClick={() => onDivide(id)}
+          />
+        )}
+        <Button icon="edit" iconOnly={`Edit note ${number}`} data-tip="Edit" onClick={() => onEdit(id)} />
+        {!out && (
+          <Button
+            icon="check"
+            iconOnly={`Keep note ${number}`}
+            data-tip="Keep"
+            aria-pressed={isIn}
+            data-decide="in"
+            onClick={() => onDecide(id, isIn ? () => ({ isIn: undefined }) : putIn, "in")}
+          />
+        )}
+        <Button
+          icon={out ? "restore" : "close"}
+          iconOnly={`${out ? "Put back" : "Leave out"} note ${number}`}
+          data-tip={out ? "Put back" : "Leave out"}
+          data-decide="out"
+          onClick={() => onDecide(id, out ? putBack : leaveOut, "out")}
+        />
+      </div>
     </li>
   );
 }
@@ -726,6 +740,8 @@ function EditNote({ note, works, onSave }: EditProps) {
   useEntered({ dirty: tag !== "" || JSON.stringify(value) !== JSON.stringify(first) });
   const set = (change: Partial<ImportNote>) => setValue((now) => ({ ...now, ...change }));
   const isQuote = value.kind === "quote";
+  const about = value.work === null ? undefined : works[value.work];
+  const place = wordsFor((about?.book ?? about)?.medium ?? "book");
   return (
     <form
       className="stack"
@@ -806,7 +822,7 @@ function EditNote({ note, works, onSave }: EditProps) {
       {(isQuote || value.chapter || value.page || value.speaker) && (
         <div className="grid">
           <Field
-            label="Chapter"
+            label={place.chapter.label}
             hint={isQuote ? undefined : "This will be added to the start of your thought."}
           >
             {(control) => (
@@ -818,7 +834,7 @@ function EditNote({ note, works, onSave }: EditProps) {
               />
             )}
           </Field>
-          <Field label="Page">
+          <Field label={place.page.label}>
             {(control) => (
               <input
                 {...control}

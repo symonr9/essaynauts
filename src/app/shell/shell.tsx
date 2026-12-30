@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
+import { DesignLineRunner } from "@/features/worlds/client/design-line";
 import { messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -240,6 +241,7 @@ function Frame({ profileLabel, item, isCovered, children }: ShellProps & { isCov
       <ItemWindow open={isCovered} under={under}>
         {item}
       </ItemWindow>
+      <DesignLineRunner />
       <TooltipLayer />
     </div>
   );

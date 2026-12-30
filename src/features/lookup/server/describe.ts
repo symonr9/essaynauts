@@ -1,4 +1,5 @@
 import "server-only";
+import { Parser } from "htmlparser2";
 import type { FoundEdition } from "../shared/lookup";
 
 /** Characters that could reorder or hide text. */
@@ -36,7 +37,14 @@ export const NO_FOUND_EDITION: FoundEdition = {
 
 const DESCRIPTION = 5000;
 
-const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const NAMED = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["nbsp", " "],
+]);
 function character(code: number): string {
   try {
     return String.fromCodePoint(code);
@@ -44,14 +52,27 @@ function character(code: number): string {
     return " ";
   }
 }
+/** Any other name HTML has, such as "rsquo". Each is looked up once. */
+const looked = new Map<string, string>();
+function named(name: string): string | undefined {
+  const known = NAMED.get(name) ?? NAMED.get(name.toLowerCase()) ?? looked.get(name);
+  if (known !== undefined || looked.size > 3000) return known;
+  let text = "";
+  const parser = new Parser({ ontext: (part) => void (text += part) }, { decodeEntities: true });
+  parser.end(`&${name};`);
+  // Only the start of it was a name, as in "&nothing;".
+  if (text.endsWith(";")) text = `&${name};`;
+  looked.set(name, text);
+  return text;
+}
 /** Replace each "&amp;" and its like once, so text that spells out a tag stays text. */
 export const decode = (text: string): string =>
-  text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]{2,6}));/gi, (whole, dec, hex, name) =>
-    dec || hex ? character(dec ? Number(dec) : parseInt(hex, 16)) : (NAMED[name.toLowerCase()] ?? whole),
+  text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z][a-z0-9]{1,24}));/gi, (whole, dec, hex, name) =>
+    dec || hex ? character(dec ? Number(dec) : parseInt(hex, 16)) : (named(name) ?? whole),
   );
 
 /** Plain paragraphs from a short piece of HTML. The page shows the result as text, never as markup. */
-export function readHtml(value: unknown): string | null {
+export function readHtml(value: unknown, isWhole = false): string | null {
   if (typeof value !== "string") return null;
   const text = value
     .slice(0, 40_000)
@@ -59,11 +80,14 @@ export function readHtml(value: unknown): string | null {
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/(p|div|li)\s*>/gi, "\n\n")
     .replace(/<\/?[a-z][^<>]*>/gi, "");
-  return readDescription(decode(text));
+  return readDescription(decode(text), isWhole);
 }
 
-/** What a work is about, in plain paragraphs. Open Library keeps Markdown, sources and lists of editions in here. */
-export function readDescription(value: unknown): string | null {
+/**
+ * What a work is about, in plain paragraphs. Open Library keeps Markdown, sources and lists of editions in here. The
+ * words of a feed are kept whole, because a rule there only divides them.
+ */
+export function readDescription(value: unknown, isWhole = false): string | null {
   const raw = typeof value === "string" ? value : (value as { value?: unknown } | null)?.value;
   if (typeof raw !== "string") return null;
   const lines = raw
@@ -90,10 +114,14 @@ export function readDescription(value: unknown): string | null {
       /^([-*_=] ?){3,}$/.test(text) ||
       /^(also )?(contained|issued|published|available) in\b.{0,20}:/i.test(text)
     ) {
-      if (kept.some(Boolean)) break;
+      if (!isWhole && kept.some(Boolean)) break;
       continue;
     }
     // Where a link in the text leads, and where the text came from.
+    if (isWhole) {
+      kept.push(text);
+      continue;
+    }
     if (/^\[[^\]]{1,20}\]:/.test(text) || /^\W{0,3}(source|from wikipedia)\b.{0,80}$/i.test(text)) continue;
     kept.push(text.replace(/\s*\((source|from)\b[^()]{0,120}\)\s*$/i, ""));
   }

@@ -35,7 +35,7 @@ import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { EMPTY_BATCH, type EmptyTrash, FAUNA_LISTED } from "@/server/trash";
 import type { Emptied, TrashCount } from "@/ui/empty-trash";
-import type { Citation } from "../shared/citations";
+import { type Citation, usedLabels } from "../shared/citations";
 import {
   countWords,
   emptyDocument,
@@ -44,6 +44,8 @@ import {
   isEssayDocument,
   ownWords,
 } from "../shared/document";
+import { readCandidates } from "@/features/words/server/keywords";
+import { pickKeywords } from "@/features/worlds/shared/keywords";
 import { readThemes } from "@/features/worlds/shared/motifs";
 import {
   type changeInput,
@@ -96,6 +98,15 @@ function findUsable(app: App, id: string): Row {
 
 const place = (row: Row): EssayView => (row.trashedAt ? "trash" : row.archivedAt ? "archive" : "active");
 
+const bookColumns = {
+  id: book.id,
+  title: book.title,
+  author: book.author,
+  medium: book.medium,
+  cover: book.coverFile,
+  coverCrop: book.coverCrop,
+};
+
 function citationsOf(app: App, essayId: string): Citation[] {
   const rows = app.db
     .select({
@@ -107,8 +118,10 @@ function citationsOf(app: App, essayId: string): Citation[] {
       source: essayCitation.source,
       start: essayCitation.start,
       end: essayCitation.end,
+      book: bookColumns,
     })
     .from(essayCitation)
+    .leftJoin(book, eq(book.id, essayCitation.bookId))
     .where(eq(essayCitation.essayId, essayId))
     .all();
   // Many citations can come from one long Quote, so each Quote is read once.
@@ -127,7 +140,8 @@ function citationsOf(app: App, essayId: string): Citation[] {
   return rows.map(({ start, end, ...citation }) => {
     const now = textOf(citation.noteId);
     const saved = now === undefined ? "gone" : now.slice(start, end) === citation.text ? "same" : "changed";
-    return { ...citation, saved };
+    const from = citation.book && { ...citation.book, coverCrop: readCrop(citation.book.coverCrop) };
+    return { ...citation, book: from, saved };
   });
 }
 
@@ -442,14 +456,20 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
 
     const now = app.timestamp();
     const changed = contentHash !== current.contentHash;
-    const labels = new Set(
-      tx
-        .select({ label: essayCitation.label })
-        .from(essayCitation)
-        .where(eq(essayCitation.essayId, id))
-        .all()
-        .map((citation) => citation.label.toLowerCase()),
-    );
+    const cited = tx
+      .select({ id: essayCitation.id, label: essayCitation.label, used: essayCitation.used })
+      .from(essayCitation)
+      .where(eq(essayCitation.essayId, id))
+      .all();
+    const labels = new Set(cited.map((citation) => citation.label.toLowerCase()));
+    if (cited.length) {
+      // Before anything below asks what the essay is about.
+      const inText = usedLabels(doc);
+      for (const { id: citationId, label, used } of cited) {
+        if (used === inText.has(label.toLowerCase())) continue;
+        tx.update(essayCitation).set({ used: !used }).where(eq(essayCitation.id, citationId)).run();
+      }
+    }
     const wordCount = countWords(doc, labels);
     const next: Row = {
       ...current,
@@ -462,31 +482,36 @@ export async function saveEssay(app: App, id: string, input: z.output<typeof sav
       modifiedAt: changed ? now : current.modifiedAt,
     };
     if (input.action === "unlock" || input.action === "complete") {
-      const minimum = effectiveMinimum(getSettings(app).completionMinimum);
+      const settings = getSettings(app);
+      const minimum = effectiveMinimum(settings.completionMinimum);
       if (wordCount < minimum) {
         throw new AppError("below_minimum", 409, `This essay needs ${minimum} words. It has ${wordCount}.`, {
           wordCount,
           minimum,
         });
       }
-      // The condition makes a repeated request find nothing left to unlock.
-      const bookIds = booksOf(app, id).map((item) => item.id);
-      const opened = tx
-        .update(creature)
-        .set({
-          unlockedAt: now,
-          context: JSON.stringify({
-            v: 1,
-            type: current.type,
-            bookIds,
-            wordCount,
-            // Names of themes only, such as "tide". None of the writing is kept here.
-            themes: readThemes([input.title, ...ownWords(doc)].join(" ")),
-          }),
-        })
-        .where(and(eq(creature.essayId, id), isNull(creature.unlockedAt)))
-        .run();
-      if (opened.changes) app.audit(tx, "creature.unlock", id);
+      // Completing an essay later finds nothing left to unlock.
+      if (!isUnlocked(app, id)) {
+        const own = ownWords(doc).join(" ");
+        const bookIds = booksOf(app, id).map((item) => item.id);
+        const opened = tx
+          .update(creature)
+          .set({
+            unlockedAt: now,
+            context: JSON.stringify({
+              v: 1,
+              type: current.type,
+              bookIds,
+              wordCount,
+              // Names of themes, such as "tide", and the essay's nouns and verbs one by one. They go when the essay does.
+              themes: readThemes([input.title, own].join(" ")),
+              keywords: pickKeywords(readCandidates(input.title, own), wordCount, settings.worlds),
+            }),
+          })
+          .where(and(eq(creature.essayId, id), isNull(creature.unlockedAt)))
+          .run();
+        if (opened.changes) app.audit(tx, "creature.unlock", id);
+      }
     }
     if (input.action === "complete" && current.state !== "complete") {
       next.state = "complete";
@@ -591,7 +616,13 @@ export async function deleteEssays(app: App, input: z.output<typeof deleteInput>
         // Keep the day it was found and nothing that points back to the writing. Its books stay only while it still
         // needs them to choose a home.
         tx.update(creature)
-          .set({ essayId: null, ...(settled && { context: null }) })
+          .set({
+            essayId: null,
+            // Its words go with the essay in any case.
+            context: settled
+              ? null
+              : sql`iif(json_valid(${creature.context}), json_remove(${creature.context}, '$.keywords'), null)`,
+          })
           .where(eq(creature.essayId, id))
           .run();
       } else {
@@ -753,17 +784,10 @@ export async function citeQuote(app: App, id: string, input: z.output<typeof cit
       label: existing?.label ?? input.label,
       ...words,
       createdAt: app.timestamp(),
+      used: true,
     };
     tx.insert(essayCitation).values(row).onConflictDoUpdate({ target: essayCitation.id, set: row }).run();
-    return {
-      id: row.id,
-      label: row.label,
-      noteId: row.noteId,
-      bookId: row.bookId,
-      text: row.text,
-      source: row.source,
-      saved: "same" as const,
-    };
+    return citationsOf(app, id).find((citation) => citation.id === row.id)!;
   });
 }
 
@@ -783,28 +807,20 @@ function linkBooks(app: App, tx: Db, essayId: string, books: string[]) {
   }
 }
 
-/** The books an essay is about: those the writer chose and those it cites, each once. */
+/** The books an essay is about: those the writer chose and those its text cites, each once. */
 export function booksOf(app: App, essayId: string): EssayBook[] {
-  const label = {
-    id: book.id,
-    title: book.title,
-    author: book.author,
-    medium: book.medium,
-    cover: book.coverFile,
-    coverCrop: book.coverCrop,
-  };
   const chosen = app.db
-    .select(label)
+    .select(bookColumns)
     .from(essayBook)
     .innerJoin(book, eq(book.id, essayBook.bookId))
     .where(eq(essayBook.essayId, essayId))
     .orderBy(essayBook.addedAt, book.title)
     .all();
   const cited = app.db
-    .selectDistinct(label)
+    .selectDistinct(bookColumns)
     .from(essayCitation)
     .innerJoin(book, eq(book.id, essayCitation.bookId))
-    .where(eq(essayCitation.essayId, essayId))
+    .where(and(eq(essayCitation.essayId, essayId), eq(essayCitation.used, true)))
     .orderBy(book.title)
     .all();
   const isCited = new Set(cited.map((item) => item.id));

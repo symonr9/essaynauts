@@ -15,7 +15,7 @@ Essaynauts keeps your library, your notes and your essays in one place, so the p
 | Guide | What it covers |
 | --- | --- |
 | [Library](Library.md) | Adding works, covers, ratings, imports and duplicates |
-| [Notes](Notes.md) | Quotes, highlights, subjects and reflections |
+| [Notes](Notes.md) | Quotes, highlights, tags, links and reflections |
 | [Import notes](Import-notes.md) | Bringing in notes from Apple Notes, Google Docs and other apps |
 | [Essays](Essays.md) | Writing, citing, outlines, prompts and downloads |
 | [Search and summaries](Search-and-summaries.md) | Finding a passage by its words or its meaning |

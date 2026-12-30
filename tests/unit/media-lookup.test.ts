@@ -326,6 +326,21 @@ describe("MED-08 movies and games from Wikidata", () => {
   });
 });
 
+describe("MED-17 suggestions for what is not in the library", () => {
+  it("has nowhere to look for an article", async () => {
+    expect((await browse("GET", "/lookup/books?medium=article&q=tide")).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+  it("says when the library has the title but no year to tell", async () => {
+    answer = wikidata({ Q100: FILM });
+    await ok("POST", "/books", { medium: "film", title: "Harbor light" });
+    expect((await search("film")).results[0]).toMatchObject({ inLibrary: null, isAlike: true });
+  });
+  it("still takes the key of a podcast that came from Wikidata", async () => {
+    await ok("POST", "/books", { title: "The Harbor Hour", medium: "talk", lookupKey: "wikidata:Q300" });
+  });
+});
+
 describe("MED-05 recognizing what is already here", () => {
   it("matches a medium, a title and a year, and never a title alone", async () => {
     answer = wikidata({ Q100: FILM, Q101: REMAKE });

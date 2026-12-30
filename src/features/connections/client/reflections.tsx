@@ -240,7 +240,7 @@ export function Reflections({
               />
             )}
             {!from && reflections.length === 0 && (
-              <p className="empty quiet">No reflections yet. Write one from any essay, subject or note.</p>
+              <p className="empty quiet">No reflections yet. Write one from any essay or note.</p>
             )}
           </>
         )}
@@ -685,13 +685,6 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
 /** Places to look, narrowest first. Looking wider is always the reader's choice. */
 const PLACES: Record<Picked["kind"], { value: string; label: string; empty: string }[]> = {
   note: [{ value: "note", label: "Quotes linked to this note", empty: "No quotes linked to this note yet." }],
-  subject: [
-    {
-      value: "subject",
-      label: "Quotes linked to this subject",
-      empty: "No quotes linked to this subject yet.",
-    },
-  ],
   essay: [
     { value: "links", label: "Quotes linked to this essay", empty: "No quotes linked to this essay yet." },
     {

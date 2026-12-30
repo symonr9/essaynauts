@@ -66,7 +66,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0060. Backup and restore](0060-backup-and-restore.md) | Proposed, in progress | How can a reader keep a copy elsewhere and bring it back without losing what they have? |
 | [0061. Essay files](0061-essay-files.md) | In progress | How does an essay reach Word, print or PDF without a new dependency? |
 | [0062. More discoveries](0062-more-discoveries.md) | In progress | What earns an artifact, a celestial event or a later category? |
-| [0063. Fewer pages](0063-fewer-pages.md) | Proposed, in use | Where do worlds, prompts and subjects belong? |
+| [0063. Fewer pages](0063-fewer-pages.md) | Proposed, in use | Where do worlds, prompts and reflections belong? |
 | [0064. World tuning](0064-world-tuning.md) | Proposed, in use | How much of a world can a reader shape? |
 | [0065. Library search](0065-library-search.md) | Proposed, in use | How can a reader find a passage when they only remember the idea? |
 | [0066. Grounded answers](0066-grounded-answers.md) | Proposed, in use | How can a model help without inventing evidence? |
@@ -82,6 +82,14 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0076. Item windows](0076-item-windows.md) | Accepted as a direction, details proposed | Which things open over the list they came from? |
 | [0077. sqlite-vec](0077-sqlite-vec.md) | Accepted as a direction, details proposed | What compares a search with the meaning of every passage? |
 | [0078. Simple settings](0078-simple-settings.md) | Accepted as a direction, details proposed | How can Settings and its words stay easy for a new reader? |
+| [0079. Theme grounds](0079-theme-grounds.md) | Proposed | What follows Day and Night? |
+| [0080. Keyword Fauna](0080-keyword-fauna.md) | Accepted as a direction, details proposed | How does a creature match its essay, and which words are kept? |
+| [0081. Dynamic designs](0081-dynamic-designs.md) | Accepted as a direction, details proposed | When does a model design planets, Flora and Fauna, what does it get and what limits it? |
+| [0082. No subjects](0082-no-subjects.md) | Accepted | Why do tags and links do the work of subjects? |
+| [0083. Imports that go on](0083-imports-that-go-on.md) | Accepted, details proposed | What happens to pasted notes when I leave the page? |
+| [0084. Questions about imported notes](0084-questions-about-imported-notes.md) | Accepted, details proposed | How does the app sort notes that could mean two things? |
+| [0085. Podcast search](0085-podcast-search.md) | Accepted, details proposed | Where do podcast details and covers come from? |
+| [0086. Episodes in Notes](0086-episodes-in-notes.md) | Accepted, details proposed | How does a Note say which episode it is about? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

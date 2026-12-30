@@ -29,6 +29,7 @@ import {
   findLooseReferences,
   freeLabel,
   type LooseReference,
+  usedLabels,
 } from "../shared/citations";
 import { countWords, type DocNode, type EssayDocument, ownWords, walk } from "../shared/document";
 import { displayTitle, type Essay, type Presence, type SaveInput } from "../shared/essays";
@@ -242,9 +243,40 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   const [notice, setNotice] = useState<string | null>(null);
   /** Why the essay could not move. */
   const [moveError, setMoveError] = useState<string | null>(null);
+  /** The works the writer chose, and those the text cites now. The saved list may be older than the text. */
+  const books = useMemo(() => {
+    if (!reviewed) return essay.books;
+    const labels = usedLabels(reviewed.doc);
+    const cited = new Map(
+      reviewed.citations.flatMap(({ label, book }) =>
+        book && labels.has(label.toLowerCase()) ? [[book.id, book] as const] : [],
+      ),
+    );
+    const chosen = essay.books.filter((book) => book.chosen);
+    const isChosen = new Set(chosen.map((book) => book.id));
+    return [
+      ...chosen.map((book) => ({ ...book, cited: cited.has(book.id) })),
+      ...[...cited.values()]
+        .filter((book) => !isChosen.has(book.id))
+        .sort((one, other) => one.title.localeCompare(other.title))
+        .map((book) => ({ ...book, chosen: false, cited: true })),
+    ];
+  }, [essay.books, reviewed]);
+  const works = JSON.stringify(books.map((book) => book.id).sort());
+  /** Art is read from the saved copy, so it is read again at the first save after the works changed. */
+  const [seenWorks, setSeenWorks] = useState(works);
+  const [hasNewWorks, setHasNewWorks] = useState(false);
+  const [savedWorks, setSavedWorks] = useState(0);
+  if (seenWorks !== works) {
+    setSeenWorks(works);
+    setHasNewWorks(true);
+  } else if (hasNewWorks && status === "saved") {
+    setHasNewWorks(false);
+    setSavedWorks(savedWorks + 1);
+  }
   const { data: worlds, busy: isArtBusy } = useEssayWorlds(
     essay.id,
-    JSON.stringify([essay.unlocked, essay.state, essay.books.map((book) => book.id)]),
+    JSON.stringify([essay.unlocked, essay.state, works, savedWorks]),
   );
   /** Markdown is shown as it will read, in the same place. */
   const [preview, setPreview] = useState(false);
@@ -463,28 +495,29 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
   );
   useEffect(() => {
     // Reading the stored text once gives the sidebar its first result.
-    setReviewed({ doc: asDoc(initial), citations: citations.current });
+    setReviewed({ doc: asDoc(restored?.document ?? initial), citations: citations.current });
     return () => clearTimeout(review.current);
-  }, [initial]);
-  useEffect(
-    () =>
-      // A window over the essay may have changed a Quote it cites. Only that is read into the open text.
-      onChanged(() => {
-        void api<Essay>("GET", `/essays/${loaded.id}`).then(
-          (next) => {
-            const saved = new Map(next.citations.map((item) => [item.id, item.saved]));
-            citations.current = citations.current.map((item) => ({
-              ...item,
-              saved: saved.get(item.id) ?? item.saved,
-            }));
-            setReviewed((now) => now && { ...now, citations: citations.current });
-          },
-          // The next visit checks again.
-          () => {},
-        );
-      }),
-    [loaded.id],
-  );
+  }, [initial, restored]);
+  /** Counts the times the works or citations were read or changed, so an answer that comes late is dropped. */
+  const reads = useRef(0);
+  /** What the server knows of the works and each citation. The text stays as it is. */
+  const refreshCitations = useCallback(() => {
+    const read = ++reads.current;
+    void api<Essay>("GET", `/essays/${loaded.id}`).then(
+      (next) => {
+        if (read !== reads.current) return;
+        // A work may have been merged into another in a window or another tab.
+        setEssay((before) => ({ ...before, books: next.books }));
+        const known = new Map(next.citations.map((item) => [item.id, item]));
+        citations.current = citations.current.map((item) => known.get(item.id) ?? item);
+        setReviewed((now) => now && { ...now, citations: citations.current });
+      },
+      // The next visit checks again.
+      () => {},
+    );
+  }, [loaded.id]);
+  // A window over the essay may have changed a Quote it cites.
+  useEffect(() => onChanged(refreshCitations), [refreshCitations]);
 
   const show = (next: EssayDocument) => {
     open.current.document = next;
@@ -692,15 +725,8 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       words: quote.text,
     });
     citations.current = [...citations.current, citation];
-    if (quote.book) {
-      const cited = { ...quote.book, chosen: false, cited: true };
-      setEssay((before) => ({
-        ...before,
-        books: before.books.some((book) => book.id === cited.id)
-          ? before.books.map((book) => (book.id === cited.id ? { ...book, cited: true } : book))
-          : [...before.books, cited],
-      }));
-    }
+    // The list of Quotes was older than a merge, and so are the works shown here.
+    if (citation.bookId !== (quote.book?.id ?? null)) refreshCitations();
     const { quote: block, entry } = citationBlocks(citation.text, citation.label, citation.source);
     for (let wait = 0; wait < 40 && !isOpen(); wait++) await new Promise((done) => setTimeout(done, 50));
     insert(block, entry);
@@ -722,6 +748,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     });
     citations.current = [...citations.current.filter((item) => item.id !== citation.id), citation];
     setReviewed({ doc: asDoc(current()), citations: citations.current });
+    refreshCitations();
   };
   const dropQuote = (quote: QuoteItem) => {
     if (readOnly) return;
@@ -1018,7 +1045,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           />
           {!focus && (
             <EssayPill
-              books={essay.books}
+              books={books}
               worlds={worlds}
               isArtBusy={isArtBusy}
               unlocked={essay.unlocked}
@@ -1234,7 +1261,7 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
       </div>
       {hasSidebar && (
         <EssaySidebar
-          essay={essay}
+          essay={{ ...essay, books }}
           wordCount={words}
           citations={checked}
           readOnly={readOnly}
@@ -1252,7 +1279,11 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onRelink={relink}
           onChange={setup}
           onTags={(tags) => setEssay((before) => ({ ...before, tags }))}
-          onBooks={(books) => setEssay((before) => ({ ...before, books }))}
+          onBooks={(next) => {
+            setEssay((before) => ({ ...before, books: next }));
+            refreshCitations();
+          }}
+          savedWorks={savedWorks}
           onAction={act}
           worlds={worlds}
           isArtBusy={isArtBusy}

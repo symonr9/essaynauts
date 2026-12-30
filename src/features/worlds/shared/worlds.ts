@@ -23,6 +23,8 @@ export const WORLD_KINDS = [
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
 
+/** What a discovery is called until its design is ready. */
+export const FORMING_NAME = { flora: "Forming Flora", fauna: "Forming Fauna" } as const;
 export interface Specimen {
   id: string;
   kind: "flora" | "fauna";
@@ -34,6 +36,8 @@ export interface Specimen {
   book: { id: string; title: string } | null;
   /** Its book is hidden, so the book is not named. */
   inHidden?: boolean;
+  /** A model is making its design. The recipe only gives its silhouette. */
+  isForming?: boolean;
   /** Null when this version cannot read the saved design. The name and observations still work. */
   recipe: SpecimenRecipe | null;
 }
@@ -49,6 +53,8 @@ export interface World {
   /** How many works the edition holds, when it is an anthology. */
   works: number;
   recipe: PlanetRecipe | null;
+  /** A model is making its design. The recipe only gives its silhouette. */
+  isForming?: boolean;
   influence: MotifKey | null;
   stage: Stage;
   moons: number;
@@ -75,6 +81,8 @@ export interface WorldResearch {
 export interface BookWorld {
   world: World | null;
   waiting: number;
+  /** A model designs new planets, so the reader can ask for one. */
+  isDynamic: boolean;
 }
 
 export interface Slot {
@@ -85,6 +93,7 @@ export interface Slot {
   /** The reader hid this volume. Its place is kept and its title is not shown. */
   hidden?: boolean;
   recipe: PlanetRecipe | null;
+  isForming?: boolean;
   influence: MotifKey | null;
   stage: Stage;
 }
@@ -134,6 +143,8 @@ export interface SpecimenPage extends Specimen {
   revision: number;
   observation: string;
   essay: { id: string; title: string } | null;
+  /** The words of its essay that it came from, strongest first. Gone when the essay is. */
+  keywords: string[];
   home: { recipe: PlanetRecipe; influence: MotifKey | null; stage: Stage } | null;
   /** What it shares with neighbors the reader has also found. */
   encounters: { text: string; partner: Specimen }[];
@@ -142,13 +153,17 @@ export interface SpecimenPage extends Specimen {
 /** The creature of one essay. It has no shape at all until the writer unlocks it. */
 export interface EssayCreature {
   found: Specimen | null;
+  /** The writer chose a built-in design for it, or no model could make one. */
+  isPreset: boolean;
+  /** A model designs new creatures, so there is a choice to make before one is unlocked. */
+  isDynamic: boolean;
 }
 /** What an essay's card shows. Books the reader hid are left out. */
 export interface EssayArt {
   books: { id: string; title: string; medium: Medium; cover: string | null; world: World | null }[];
   /** How many more books it has than the card shows. */
   more: number;
-  creature: EssayCreature | null;
+  creature: Pick<EssayCreature, "found"> | null;
 }
 export interface EssayWorlds {
   creature: EssayCreature | null;
@@ -161,7 +176,27 @@ export interface EssayWorlds {
 export interface Settled {
   left: number;
   unresolved: number;
+  /** Something now waits for a model, so the line has work. */
+  isForming?: boolean;
 }
+
+/** Why no design is being made while some wait. */
+export interface DesignHold {
+  why: "paused" | "limit" | "busy" | "failed";
+  message: string;
+  /** When to look again. Null waits for the reader. */
+  until: string | null;
+}
+export interface DesignLine {
+  waiting: number;
+  /** Requests in the last hour, and the most there may be. */
+  sent: number;
+  hourly: number | null;
+  hold: DesignHold | null;
+  /** The discovery or planet that was just finished. */
+  made: string | null;
+}
+export const presetInput = z.strictObject({ preset: z.boolean() });
 
 export const observationInput = z.strictObject({
   baseRevision: z.int().positive(),

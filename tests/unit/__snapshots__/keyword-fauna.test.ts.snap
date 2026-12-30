@@ -1,0 +1,3 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`BW-33 the drawings draws each one the same way as when it was found 1`] = `"17ce885744efef3ef31558e744594e524c98f9b374baef6f50ca9c745ccd13e4"`;

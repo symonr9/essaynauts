@@ -18,6 +18,8 @@ A reader links a Thought to a character study, makes the study the main essay on
 
 **Revised on 2026-12-21.** Subjects and reflections are tabs of the Notes page. See [0063](0063-fewer-pages.md).
 
+**Revised on 2026-12-29.** Subjects are gone, so links join Notes and essays, point 3 no longer applies and the export format is version 2. See [0082](0082-no-subjects.md).
+
 ## Threats and checks
 
 Scope covers the new records and the export. Sessions and requests are covered in [0049](0049-local-session.md). Scores use DREAD out of 50 and describe the risk before the control.

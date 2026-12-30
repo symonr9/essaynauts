@@ -1,0 +1,1 @@
+ALTER TABLE `specimen` ADD `forming` integer DEFAULT false NOT NULL;

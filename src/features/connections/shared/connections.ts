@@ -3,34 +3,10 @@ import { z } from "zod";
 const id = z.string().min(1).max(64);
 
 /** The records a reader can link to each other. Books are linked from the Note or essay itself. */
-export const LINKABLE = ["note", "essay", "subject"] as const;
+export const LINKABLE = ["note", "essay"] as const;
 export type Linkable = (typeof LINKABLE)[number];
 
-export const cleanName = (name: string) => name.normalize("NFC").replace(/\s+/g, " ").trim();
-export const nameKey = (name: string) => cleanName(name).toLowerCase();
-const name = z.string().transform(cleanName).pipe(z.string().min(1, "Add a name.").max(120));
-
-export const subjectInput = z.strictObject({ name });
-export const subjectChange = z.strictObject({ name: name.optional(), mainEssayId: id.nullable().optional() });
 export const linkInput = z.strictObject({ kind: z.enum(LINKABLE), id });
-
-export interface SubjectSummary {
-  id: string;
-  name: string;
-  /** Linked Notes and essays that are not in Trash. */
-  links: number;
-}
-
-export interface SubjectPage {
-  subjects: SubjectSummary[];
-  next: string | null;
-  total: number;
-}
-
-export interface Subject extends SubjectSummary {
-  mainEssay: { id: string; title: string } | null;
-  reflections: number;
-}
 
 /** One link, seen from the record it was asked about. */
 export interface LinkedItem {
@@ -38,11 +14,9 @@ export interface LinkedItem {
   id: string;
   kind: Linkable;
   recordId: string;
-  /** A title, a name or the first words. */
+  /** A title or the first words. */
   title: string;
   detail: string;
-  /** This link joins a subject and its main essay. */
-  main: boolean;
 }
 
 export interface LinkedPage {

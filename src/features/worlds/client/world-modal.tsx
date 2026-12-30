@@ -4,10 +4,11 @@ import { type ReactNode, useState } from "react";
 import { Dialog } from "@/ui/controls";
 import { Loaded } from "@/ui/loaded";
 import { useResource } from "@/ui/use-resource";
-import { climateLabel, describePlanet } from "../shared/planet";
+import { describePlanet, weatherOf } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
 import type { BookWorld } from "../shared/worlds";
 import { Globe } from "./art";
+import { Forming } from "./design-line";
 import { OpenWorld } from "./world-open";
 
 /**
@@ -37,27 +38,33 @@ function WorldModal({ bookId, onClose }: { bookId: string; onClose: () => void }
             return <p>Couldn’t show this world’s picture. Your library and discoveries are safe.</p>;
           }
           return (
-            <div className="journal-spread" data-compact="">
+            <div className="journal-spread" data-compact="" data-creature tabIndex={-1}>
               <div className="sky">
                 <Globe
                   recipe={found.recipe}
+                  isForming={found.isForming}
                   stage={found.stage}
                   moons={found.moons}
                   influence={found.influence}
                   size="medium"
                 />
               </div>
-              <div className="stack-tight">
-                <p className="row">
-                  <span className="badge">{TIER_LABEL[found.recipe.tier]}</span>
-                  <span className="quiet">{climateLabel(found.recipe.climate)}</span>
-                </p>
-                <p>{text.landscape}</p>
-                <p>{text.change}</p>
-                <p>{text.feature}</p>
-                {text.influence && <p>{text.influence}</p>}
-                <p className="small quiet">{text.why}</p>
-              </div>
+              {found.isForming ? (
+                <Forming kind="planet" from={bookId} hasDesign={found.recipe.drawn !== undefined} />
+              ) : (
+                <div className="stack-tight">
+                  {found.recipe.drawn && <h3>{found.recipe.drawn.name}</h3>}
+                  <p className="row">
+                    <span className="badge">{TIER_LABEL[found.recipe.tier]}</span>
+                    <span className="quiet">{weatherOf(found.recipe)}</span>
+                  </p>
+                  <p>{text.landscape}</p>
+                  <p>{text.change}</p>
+                  <p>{text.feature}</p>
+                  {text.influence && <p>{text.influence}</p>}
+                  <p className="small quiet">{text.why}</p>
+                </div>
+              )}
             </div>
           );
         }}

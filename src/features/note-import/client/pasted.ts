@@ -1,4 +1,5 @@
 import { bulletOf } from "../shared/bullets";
+import { passageOf } from "../shared/marks";
 
 /** A bold line up to this length, without the end of a sentence, stands for a heading. */
 const LONGEST_HEADING = 90;
@@ -16,6 +17,31 @@ function isBold(text: Node, block: Element): boolean {
     if (node.tagName === "B" || node.tagName === "STRONG") return true;
   }
   return false;
+}
+
+function isSlanted(text: Node, block: Element): boolean {
+  for (let node = text.parentElement; node && node !== block.parentElement; node = node.parentElement) {
+    const style = node.style.fontStyle;
+    if (style) return /^(?:italic|oblique)/.test(style);
+    if (node.tagName === "I" || node.tagName === "EM") return true;
+  }
+  return false;
+}
+/** They stand around slanted letters until a line is whole. No text holds them. */
+const [OPEN, CLOSE] = ["\uE000", "\uE001"];
+const ANY_SLANT = new RegExp(`[${OPEN}${CLOSE}]`, "g");
+/** Put stars around a passage that is slanted as a whole. A few slanted words inside a sentence stay as they are. */
+function starred(line: string): string {
+  // One passage often comes in several pieces.
+  const joined = line
+    .replace(/\s+/g, " ")
+    .replace(new RegExp(`${CLOSE}( ?)${OPEN}`, "g"), "$1")
+    .replace(new RegExp(`${OPEN}( ?)`, "g"), `$1${OPEN}`)
+    .replace(new RegExp(`( ?)${CLOSE}`, "g"), `${CLOSE}$1`);
+  const bare = joined.replace(ANY_SLANT, "").replace(/\s+/g, " ").trim();
+  if (bare.includes("*") || joined.split(OPEN).length !== 2) return bare;
+  const marked = joined.replace(ANY_SLANT, "*").replace(/\s+/g, " ").trim();
+  return passageOf(marked)?.isItalic ? marked : bare;
 }
 
 /** Whether line breaks in a text are shown, as in a block of code. */
@@ -58,7 +84,7 @@ function isHeading(block: Element): boolean {
 
 /**
  * The text of a formatted copy, with "- " for its bullets, numbers for its numbered lists, "#" for its headings and ">"
- * for its quotations. A plain copy loses these. Null when there is nothing to keep, or when any word would differ from
+ * for its quotations, and stars around a slanted passage. A plain copy loses these. Null when there is nothing to keep, or when any word would differ from
  * the plain copy.
  */
 export function markedText(html: string, plain: string): string | null {
@@ -72,20 +98,27 @@ export function markedText(html: string, plain: string): string | null {
   const boldLevel = Math.min(6, Math.max(0, ...levels) + 1);
   /** Where everything is bold, bold says nothing. */
   let isMixed = false;
+  let hasUpright = false;
   const texts = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT);
-  while (!isMixed && texts.nextNode()) {
+  while (!(isMixed && hasUpright) && texts.nextNode()) {
     const text = texts.currentNode;
     const isHeaded = text.parentElement!.closest("h1, h2, h3, h4, h5, h6, script, style");
-    isMixed = text.textContent!.trim() !== "" && !isHeaded && !isBold(text, page.body);
+    if (!text.textContent!.trim() || isHeaded) continue;
+    isMixed ||= !isBold(text, page.body);
+    hasUpright ||= !isSlanted(text, page.body);
   }
   const lines: string[] = [];
   let current = "";
+  let hasStars = false;
   /** Spaces that stand at the start of a line on purpose. */
   let lead = "";
   /** What the next line starts with, and what the lines after it in the same block start with. */
   let [first, rest] = ["", ""];
   const end = () => {
-    const words = current.replace(/\s+/g, " ").trim();
+    const words = first.startsWith("#")
+      ? current.replace(ANY_SLANT, "").replace(/\s+/g, " ").trim()
+      : starred(current);
+    hasStars ||= words.includes("*") && !current.includes("*");
     const start = first + lead;
     current = lead = "";
     if (!words) return;
@@ -105,8 +138,11 @@ export function markedText(html: string, plain: string): string | null {
   };
   function walk(node: Node): void {
     if (node.nodeType === Node.TEXT_NODE) {
-      const text = node.textContent!;
-      if (!isKept(node)) current += text;
+      const own = node.textContent!.replace(ANY_SLANT, "");
+      // Where everything is slanted, that says nothing either.
+      const isMarked = hasUpright && own.trim() !== "" && isSlanted(node, page.body);
+      const text = isMarked && !/\n/.test(own.trim()) ? OPEN + own + CLOSE : own;
+      if (!isKept(node)) current += isMarked ? OPEN + own + CLOSE : own;
       else {
         text.split(/\r?\n/).forEach((line, index) => {
           if (index && current.trim()) end();
@@ -163,7 +199,7 @@ export function markedText(html: string, plain: string): string | null {
   }
   page.body.childNodes.forEach(walk);
   end();
-  const isMarked = lines.some((line) => bulletOf(line) || /^(#{1,6}|>) /.test(line));
+  const isMarked = hasStars || lines.some((line) => bulletOf(line) || /^(#{1,6}|>) /.test(line));
   const text = lines
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")

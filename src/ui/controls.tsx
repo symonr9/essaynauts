@@ -51,7 +51,7 @@ export function Button({ kind, icon, iconOnly, busy, children, className, ...pro
 }
 
 interface FieldProps {
-  label: string;
+  label: ReactNode;
   /** Only assistive technology gets the label, because the place or a placeholder says the same. */
   hideLabel?: boolean;
   hint?: ReactNode;
@@ -387,7 +387,7 @@ export function Dialog({ title, titleId, isItem = false, open, onClose, wide, bu
             <Leave value={leave}>{children}</Leave>
           ) : (
             <div className="stack">
-              <div className="row row-between">
+              <div className="row row-between dialog-head">
                 <h2 id={id}>{title}</h2>
                 {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
                 <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />

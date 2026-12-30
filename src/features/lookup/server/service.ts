@@ -17,7 +17,7 @@ const DETAILS_KEPT = 50;
 
 /** One outside site that knows about works. Everything a site may differ in is here. */
 export interface Service {
-  id: "openlibrary" | "tvmaze" | "wikidata";
+  id: "openlibrary" | "tvmaze" | "wikidata" | "podcastindex";
   /** As the reader knows it. */
   name: string;
   /** What it looks up, inside a sentence. */
@@ -66,9 +66,13 @@ interface State {
   busy: boolean;
   next: number;
   waiting: { resolve: () => void; reject: (reason: AppError) => void } | null;
+  /** What no search may replace, such as finding a show again for its episodes. It goes before a waiting search. */
+  patient: (() => void)[];
   /** What a search said about each result, kept until the reader picks it. Nothing else may be asked about. */
   works: Map<string, unknown>;
   details: Map<string, FoundDetails>;
+  /** Lists of episodes, which can be long. */
+  lists: Map<string, unknown>;
 }
 interface Lookups {
   states: Map<Service["id"], State>;
@@ -87,7 +91,15 @@ export function stateOf(app: App, { id }: Service): State {
   const { states } = lookupsOf(app);
   let state = states.get(id);
   if (!state) {
-    state = { busy: false, next: 0, waiting: null, works: new Map(), details: new Map() };
+    state = {
+      busy: false,
+      next: 0,
+      waiting: null,
+      patient: [],
+      works: new Map(),
+      details: new Map(),
+      lists: new Map(),
+    };
     states.set(id, state);
   }
   return state;
@@ -98,9 +110,10 @@ export const turnOf = (app: App): number => lookupsOf(app).turn;
 export function forgetResults(app: App): void {
   const found = lookupsOf(app);
   found.turn++;
-  for (const { works, details } of found.states.values()) {
+  for (const { works, details, lists } of found.states.values()) {
     works.clear();
     details.clear();
+    lists.clear();
   }
 }
 
@@ -199,11 +212,12 @@ export function rest(app: App, service: Service): void {
 
 /**
  * Wait for this search's turn. One runs at a time, starts at least the site's spacing after the last, and a
- * newer search replaces one that is still waiting.
+ * newer search replaces one that is still waiting, unless that one is patient.
  */
-export async function searchTurn(app: App, service: Service): Promise<() => void> {
+export async function searchTurn(app: App, service: Service, isPatient = false): Promise<() => void> {
   const state = stateOf(app, service);
-  if (state.busy) {
+  if (state.busy && isPatient) await new Promise<void>((resolve) => state.patient.push(resolve));
+  else if (state.busy) {
     state.waiting?.reject(superseded());
     await new Promise<void>((resolve, reject) => (state.waiting = { resolve, reject }));
   }
@@ -211,6 +225,8 @@ export async function searchTurn(app: App, service: Service): Promise<() => void
   await spaced(app, service);
   return () => {
     rest(app, service);
+    const first = state.patient.shift();
+    if (first) return first();
     const next = state.waiting;
     state.waiting = null;
     if (next) next.resolve();
@@ -224,15 +240,15 @@ export function trim(kept: Map<unknown, unknown> | Set<unknown>, most: number) {
 }
 
 /** Run one search in its turn and return the parsed reply. */
-export async function searchOf(app: App, service: Service, url: URL, limit = REPLY_BYTES): Promise<unknown> {
+export async function searchOf(app: App, service: Service, url: URL, isPatient = false): Promise<unknown> {
   ready(app, service);
   const turn = turnOf(app);
-  const done = await searchTurn(app, service);
+  const done = await searchTurn(app, service, isPatient);
   let body: Buffer;
   try {
     // The reader may have turned search off while this one waited its turn.
     ready(app, service);
-    body = await get(app, service, url, limit, "application/json");
+    body = await get(app, service, url, REPLY_BYTES, "application/json");
   } finally {
     done();
   }
@@ -285,6 +301,8 @@ export async function detailsOf<Known>(
   service: Service,
   key: string,
   read: (known: Known, signal: AbortSignal) => Promise<FoundDetails>,
+  /** Another site has the details, so the next search here need not wait for them. */
+  isElsewhere = false,
 ): Promise<FoundDetails> {
   if (!getSettings(app).bookSearch) forgetResults(app);
   ready(app, service);
@@ -294,7 +312,7 @@ export async function detailsOf<Known>(
   const kept = details.get(key);
   if (kept) return kept;
   const turn = turnOf(app);
-  const done = await searchTurn(app, service);
+  const done = isElsewhere ? () => {} : await searchTurn(app, service);
   let found: FoundDetails;
   try {
     // The same details may have arrived while this one waited its turn.

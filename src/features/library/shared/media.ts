@@ -235,6 +235,10 @@ export const kindName = (kind: Medium, form: string | null): string =>
 export const formOf = (kind: Medium, facts: WorkFacts): string | null =>
   kind === "talk" && typeof facts.kind === "string" ? facts.kind : null;
 
+/** The same name from what the library stores. */
+export const storedKind = (kind: Medium, facts: string | null): string =>
+  kindName(kind, formOf(kind, readFacts(kind, facts)));
+
 /** A real day as the reader wrote it, with no time zone. */
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

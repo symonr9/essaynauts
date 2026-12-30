@@ -199,7 +199,7 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
     );
     expect({ theme, fits }).toEqual({ theme, fits: true });
-    // The paper and its words differ in each theme, and the art keeps its night sky.
+    // The paper and its words differ in each theme, and the art stands on the paper.
     const colors = await page
       .locator(".journal-leaf")
       .first()
@@ -280,14 +280,14 @@ test("DISC-01 and DISC-02: an artifact and a celestial event are announced where
     text: words,
     bookId: books[0],
   });
-  const subject = await call<{ id: string }>(page, "POST", "/subjects", { name: "Trust" });
+  const idea = await call<{ id: string }>(page, "POST", "/notes", { kind: "thought", text: "Trust" });
   const saved = await call<{ artifacts: string[] }>(page, "POST", "/reflections", {
     claim: "Patience is a choice.",
     text: "It holds.",
-    from: { kind: "subject", id: subject.id },
+    from: { kind: "note", id: idea.id },
     evidence: [{ noteId: note.id, start: 0, end: words.length, words }],
   });
-  await page.goto(`${server.url}/subjects/${subject.id}`);
+  await page.goto(`${server.url}/notes/${idea.id}`);
   await expect(page.getByText(`Artifact found: ${saved.artifacts[0]}.`)).toBeVisible();
 
   const id = await addEssay(page, "Two gates", books, true);

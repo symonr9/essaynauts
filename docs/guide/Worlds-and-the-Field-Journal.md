@@ -21,6 +21,19 @@ Choose **World** on a work's page to look around. You can add one thing that sta
 
 Don't like a planet? Choose **Change this world**. **Randomize** draws again from what the work is about, and **Surprise me** does not. Nothing changes until you keep one.
 
+## Dynamic and Preset
+
+Planets and Flora grow from their work, and Fauna from an essay's nouns and verbs. How they get drawn depends on the mode in **Settings**, under **Worlds**.
+
+- **Preset** picks from the built-in designs. It works without AI.
+- **Dynamic** makes a new design for each one, with its own name, story and details. It is the default once you [set up AI](Search-and-summaries.md).
+
+A Dynamic design takes a while to form. Until then you'll see a silhouette. You can already open the entry of a plant or creature, give it a nickname and write what you noticed. If you don't want to wait, choose **Use a preset**. For Fauna, choose that before unlocking, and nothing from the essay is sent. Nothing is sent about a work you hid.
+
+Planets you already have keep their look. To get a new one, choose **Change this world**, then **New design**. The old planet stays if you change your mind before the new one is ready.
+
+Dynamic makes up to 20 designs an hour, counting tries that fail. You can change the limit or pause it. The rest wait their turn, newest first.
+
 ## Keep a Field Journal
 
 The Field Journal holds everything you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed.

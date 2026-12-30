@@ -24,6 +24,8 @@ export interface MergePreview {
   startedOn: string | null;
   finishedOn: string | null;
   description: boolean;
+  /** Notes that name an episode for each entry. A Note linked to one work has room for one. */
+  parts: number;
   /** An entry has one world and one artifact, and two worlds share one event. These have no place afterwards. */
   world: boolean;
   artifacts: number;

@@ -13,7 +13,10 @@ import {
   type SavedSources,
   sourceNames,
 } from "@/features/note-import/shared/sources";
+import { canAnswer } from "@/features/answers/shared/answers";
+import { sortSources } from "@/features/note-import/server/sources";
 import { auditEvent, importSource, note, owner } from "@/server/db/schema";
+import { AppError } from "@/server/errors";
 import { keyOf, NOTES } from "./support/marked-notes";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
@@ -86,6 +89,23 @@ describe("SRC-01 dividing a paste into its sources", () => {
     expect(nameFrom(LAMPS)).toMatchObject({ title: "Why do lamps go out?", person: "" });
   });
 
+  it("reads Book: and Author:, and takes Quote: and Context: for no name", () => {
+    const named = "Context: from Ada\nBook: Salt - Roads\nAuthor: Bo Sample\nThe sea.";
+    expect(nameFrom(named)).toMatchObject({ title: "Salt - Roads", person: "Bo Sample", medium: "book" });
+    expect(nameFrom("# Podcast: The Harbor Hour\nOil.")).toMatchObject({
+      title: "The Harbor Hour",
+      medium: "talk",
+    });
+    const quotes = ["One", "Two", "Three"].map((word) => `Context: ${word}\nQuote: The sea\nis slow.`);
+    expect(isFromMany(quotes.join("\n\n"))).toBe(false);
+    const books = ["Salt", "Fog", "Tide"].map(
+      (word) => `Book: ${word}\nAuthor: A. Vale\n\nQuote: Oil.\n\nQuote: Wick.`,
+    );
+    expect(divide(books.join("\n\n"))).toHaveLength(3);
+    const turned = books.map((one) => one.replace(/(.*)\n(.*)/, "$2\n$1"));
+    expect(divide(turned.join("\n\n"))).toHaveLength(3);
+  });
+
   it("stays quick with a long line", () => {
     const started = performance.now();
     divide(`${" - a".repeat(100_000)}\n\n${"#".repeat(100_000)}`);
@@ -137,11 +157,12 @@ const NOTE: Sorting["notes"][number] = {
   topics: [],
   comment: [],
   speaker: null,
+  under: null,
   flags: [],
 };
 /** Every line is a Thought. */
 const keep = ({ lines = [] }: (typeof asked)[number]): Sorting => ({
-  version: 1,
+  version: 2,
   works: [],
   headings: [],
   notes: lines.map(([line, text]) => ({
@@ -170,8 +191,22 @@ const SOURCES = [
 ];
 const save = (sources: object[] = SOURCES) => ok("POST", "/note-import/sources", { sources });
 const list = async () => ((await ok("GET", "/note-import/sources")) as SavedSources).sources;
-const sort = (isPlain = false, only: string[] | null = null) =>
-  browse("POST", "/note-import/sources/sort", { isPlain, only });
+/** One round, as a run does them. */
+const sort = async (isPlain = false, only: string[] | null = null) => {
+  const left = (await list()).filter(({ state }) => state === "waiting" || state === "failed");
+  const hasModel = canAnswer(await ok("GET", "/answers"));
+  try {
+    const body = await sortSources(
+      app,
+      { isPlain: isPlain || (!hasModel && !only), only: only ?? left.map(({ id }) => id) },
+      { signal: new AbortController().signal },
+    );
+    return { status: 200, body: { ...body, error: null } };
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    return { status: error.status, body: { left: [], limit: null, error: { code: error.code } } };
+  }
+};
 const TAB = { editor: randomUUID() };
 const open = async (id: string): Promise<Proposal> =>
   ((await ok("POST", `/note-import/sources/${id}/open`, TAB)) as OpenedReview).proposal;
@@ -435,7 +470,7 @@ describe("SRC-03 sorting them a few at a time", () => {
   it("does not split the rest when the model is turned off between two rounds", async () => {
     await save();
     const [one] = await list();
-    expect((await sort(false, [one!.id])).body.error.code).toBe("answers_off");
+    expect((await sort(false, [one!.id])).body.error?.code).toBe("answers_off");
     expect((await list())[0]!.state).toBe("waiting");
   });
 
@@ -475,7 +510,8 @@ describe("SRC-03 sorting them a few at a time", () => {
       app.db.delete(importSource).run();
       return keep(sent);
     };
-    expect(await sort()).toMatchObject({ status: 200, body: { sources: [] } });
+    expect(await sort()).toMatchObject({ status: 200, body: { left: [] } });
+    expect(await list()).toEqual([]);
     expect(asked).toHaveLength(1);
   });
 
@@ -558,6 +594,17 @@ describe("SRC-03 sorting them a few at a time", () => {
     expect((await list()).map(({ state, notes }) => [state, notes])).toEqual([
       ["sorted", 3],
       ["sorted", 1],
+    ]);
+  });
+
+  it("keeps the lines of a labeled Quote together in a source", async () => {
+    const text = "The Slow Tide\nQuote: The tide keeps\nno diary.\nContext: At the funeral";
+    await save([{ ...SOURCES[0]!, text }]);
+    await sort();
+    const { notes, works } = await open((await list())[0]!.id);
+    expect(works).toHaveLength(1);
+    expect(notes.map((one) => [one.kind, one.text, one.comment, one.work])).toEqual([
+      ["quote", "The tide keeps\nno diary.", "Context: At the funeral", 0],
     ]);
   });
 

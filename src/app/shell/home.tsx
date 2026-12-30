@@ -18,6 +18,7 @@ import { BookCover } from "@/features/library/client/cover";
 import { type ReadingChange, ReadingDialog } from "@/features/library/client/reading-dialog";
 import { LIBRARY_START } from "@/features/library/shared/filters";
 import { aboutLine, iconOfKind } from "@/features/notes/client/note-card";
+import { ImportsWaiting } from "@/features/note-import/client/in-progress";
 import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { shownDay } from "@/features/library/shared/dates";
@@ -102,6 +103,7 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
         }
       />
       <BackupNotice />
+      <ImportsWaiting />
       <Loaded resource={resource} what="your library">
         {(summary) => <Summary summary={summary} reload={reload} onAddBook={() => setAdding(true)} />}
       </Loaded>
@@ -212,10 +214,10 @@ function Section({ title, more, children }: SectionProps) {
 }
 
 function Thumbnail({ world }: { world: HomeWorld }) {
-  const { recipe, stage, moons, influence } = world;
+  const { recipe, isForming, stage, moons, influence } = world;
   return (
     <span className="sky home-globe">
-      <Globe recipe={recipe} stage={stage} moons={moons} influence={influence} />
+      <Globe recipe={recipe} isForming={isForming} stage={stage} moons={moons} influence={influence} />
     </span>
   );
 }

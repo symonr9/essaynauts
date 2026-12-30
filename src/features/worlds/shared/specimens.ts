@@ -11,6 +11,7 @@ import {
   SPRITE,
   TAILS,
 } from "./fauna";
+import { drawDrawn, type Drawn, drawnColors, type DrawnPlant, drawnPlant, drawnShape } from "./drawn";
 import {
   BLOOMS,
   describeGrowth,
@@ -20,8 +21,20 @@ import {
   type Growth,
   growthOf,
 } from "./flora";
+import { type Keyword } from "./keywords";
 import { WONDERS } from "./landmarks";
 import { KIN } from "./life";
+import { chooseLook } from "./menagerie/choose";
+import {
+  CREATURE_KEYS,
+  describeLook,
+  drawLook,
+  type Look,
+  nameOf,
+  outlineFor,
+  paletteOf,
+} from "./menagerie/creatures";
+import { IDEAS, ITEM_KEYS, PATTERNS, PLACE_KEYS } from "./menagerie/words";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { drawTier, random, type Random, type Tier, TIERS } from "./random";
 import type { Raster } from "./raster";
@@ -72,7 +85,7 @@ const shared = {
   wonder: z.enum(WONDERS).nullable(),
   /** What its adaptation or wonder does, for Rare and Mythical. */
   power: words.nullable(),
-  /** What it grew from. Names no words, so nothing of a deleted essay stays here. */
+  /** What it grew from. It names themes and never the words of an essay. */
   roots: z
     .array(z.strictObject({ motif: z.enum(MOTIF_KEYS), from: z.enum(["essay", "book"]) }))
     .max(4)
@@ -88,6 +101,20 @@ export const outlineShape = z.strictObject({
   tail: z.enum(TAILS),
   crest: z.enum(CRESTS),
   lift: z.int().min(0).max(6),
+});
+
+const creatureKey = z.enum(CREATURE_KEYS as [string, ...string[]]);
+/** What a creature from keywords was made from. Holds the names of drawings, and none of the writer's words. */
+export const lookShape = z.strictObject({
+  v: z.literal(1),
+  body: creatureKey,
+  head: creatureKey.nullable(),
+  item: z.enum(ITEM_KEYS).nullable(),
+  beside: z.enum(ITEM_KEYS).nullable(),
+  place: z.enum(PLACE_KEYS).nullable(),
+  pattern: z.enum(PATTERNS).nullable(),
+  ideas: z.array(z.enum(IDEAS)).min(1).max(2),
+  color: z.int().min(0).max(100),
 });
 
 /**
@@ -106,6 +133,8 @@ export const specimenRecipe = z.discriminatedUnion("kind", [
       height: z.int().min(8).max(28),
       lean: z.int().min(-4).max(4),
     }),
+    /** Its picture and words, when a model designed it. The rest stays, as it does for a creature. */
+    drawn: drawnPlant.optional(),
     light: words,
     moisture: words,
   }),
@@ -113,6 +142,10 @@ export const specimenRecipe = z.discriminatedUnion("kind", [
     ...shared,
     kind: z.literal("fauna"),
     outline: outlineShape,
+    /** Its picture, when it came from an essay's keywords. One found before those has only an outline. */
+    look: lookShape.optional(),
+    /** Its picture and words, when a model designed it. The rest of the recipe stays, for its rarity and its neighbors. */
+    drawn: drawnShape.optional(),
     marking: z.enum(MARKINGS),
     movement: words,
     temperament: words,
@@ -238,8 +271,15 @@ export function shapeKey(raster: Raster): string {
   return [hash(false), hash(true)].sort()[0]!;
 }
 
+/** A creature from keywords is named by its parts, which say as much as its pixels and cost nothing to compare. */
+const lookKey = ({ body, head, item, pattern }: Look) =>
+  ["look", body, head ?? "", item ?? "", pattern ?? ""].join("/");
+
 /** What makes a species distinct: its shape and markings, what it does and what it offers. Never its name or color. */
 export function signatureOf(recipe: SpecimenRecipe): string {
+  if (recipe.drawn) return [recipe.kind, "drawn", shapeKey(drawDrawn(recipe.drawn))].join(":");
+  if (recipe.kind === "fauna" && recipe.look)
+    return [recipe.kind, lookKey(recipe.look), recipe.offers, quirkNumber(recipe)].join(":");
   const bare = recipe.kind === "fauna" ? drawFauna(recipe.outline) : drawFlora(recipe.growth);
   const marking = recipe.kind === "fauna" ? recipe.marking : "";
   return [recipe.kind, shapeKey(bare), marking, recipe.offers, quirkNumber(recipe)].join(":");
@@ -367,7 +407,69 @@ export function makeFauna(seed: string, attempt: number, home: Neighborhood, out
   };
 }
 
+/**
+ * A creature made from an essay's keywords. Its picture comes from them, and its habits from the same themes as any
+ * other. The second value says whether the essay names this animal.
+ */
+export function makeKeywordFauna(
+  seed: string,
+  attempt: number,
+  home: Neighborhood,
+  words: readonly Keyword[],
+): { recipe: FaunaRecipe; isNamed: boolean } {
+  const { look, isNamed } = chooseLook(seed, attempt, words, home.tuning ?? BALANCED);
+  const made = makeFauna(seed, attempt, home, outlineFor(look.body));
+  const { name } = common(seed, attempt, home, [nameOf(look)], null);
+  const recipe = {
+    ...made,
+    name,
+    look,
+    // Kept beside the look, so whatever reads a creature's colors finds its own.
+    colors: paletteOf(look, tint).slice(0, made.colors.length),
+    shape: describeLook(look),
+  };
+  return { recipe, isNamed };
+}
+
+/** Put a model's picture and words on a creature. Its rarity and what it offers its neighbors stay as they were drawn. */
+export function withDesign(base: FaunaRecipe, drawn: Drawn): FaunaRecipe {
+  const recipe: FaunaRecipe = {
+    ...base,
+    drawn,
+    name: drawn.name,
+    shape: drawn.about,
+    power: drawn.power,
+    colors: drawnColors(drawn).slice(0, base.colors.length),
+  };
+  delete recipe.look;
+  return recipe;
+}
+/** The same for a plant. */
+export const withPlantDesign = (base: FloraRecipe, drawn: DrawnPlant): FloraRecipe => ({
+  ...base,
+  drawn,
+  name: drawn.name,
+  shape: drawn.about,
+  power: drawn.power,
+  colors: drawnColors(drawn).slice(0, base.colors.length),
+});
+
 export const drawSpecimen = (recipe: SpecimenRecipe, pose: 0 | 1 = 0): Raster =>
-  recipe.kind === "fauna" ? drawFauna(recipe.outline, recipe.marking, pose) : drawFlora(recipe.growth, pose);
+  recipe.drawn
+    ? drawDrawn(recipe.drawn, pose)
+    : recipe.kind === "flora"
+      ? drawFlora(recipe.growth, pose)
+      : recipe.look
+        ? drawLook(recipe.look, pose)
+        : drawFauna(recipe.outline, recipe.marking, pose);
+/** The colors of its picture, in ink order. */
+export const specimenColors = (recipe: SpecimenRecipe): string[] =>
+  recipe.drawn
+    ? drawnColors(recipe.drawn)
+    : recipe.kind === "flora"
+      ? recipe.colors
+      : recipe.look
+        ? paletteOf(recipe.look, tint)
+        : recipe.colors;
 
 export { SPRITE };

@@ -19,7 +19,7 @@ Require an explicit irreversible confirmation for permanent deletion or emptying
 Keep Trash until explicitly emptied or an individual item is permanently deleted.
 
 ## Proposed relationship rules
-Mark missing references as unavailable without exposing trashed text. Before extending removal to books, subjects and cited Quotes, decide whether to unlink or trash each kind, how to resolve a missing parent on restore and how Goodreads refresh treats removed books. Do not silently cascade, restore by reimport or substitute another source. Confirm scope before implementing each unresolved case.
+Mark missing references as unavailable without exposing trashed text. Before extending removal to books and cited Quotes, decide whether to unlink or trash each kind, how to resolve a missing parent on restore and how Goodreads refresh treats removed books. Do not silently cascade, restore by reimport or substitute another source. Confirm scope before implementing each unresolved case.
 
 ## Consequences and verification
 

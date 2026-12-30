@@ -18,13 +18,17 @@ import { Loaded } from "@/ui/loaded";
 import { rescueFocus } from "@/ui/rescue-focus";
 import { useDraft } from "@/ui/use-draft";
 import { useResource } from "@/ui/use-resource";
+import { HISTORY, HISTORY_LABEL, PLANT_HISTORY, PLANT_HISTORY_LABEL } from "../shared/drawn";
+import { type Part, reasonsFor } from "../shared/menagerie/choose";
+import type { Look } from "../shared/menagerie/creatures";
 import { motifOf } from "../shared/motifs";
 import { naturalHistoryOf } from "../shared/natural-history";
 import { TIER_LABEL } from "../shared/random";
 import type { SpecimenRecipe } from "../shared/specimens";
 import { shownName, type SpecimenPage } from "../shared/worlds";
-import { Portrait, Scene, SpecimenLink, worldPath } from "./art";
+import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
 import { KIND_LABEL } from "./journal-page";
+import { Forming } from "./design-line";
 import { Settling } from "./settling";
 
 export function SpecimenPageView({ id }: { id: string }) {
@@ -59,10 +63,28 @@ const SIZES: Record<SpecimenRecipe["size"], string> = {
 
 /** The rest of what sets it apart, with a short label for each. */
 function traitsOf(recipe: SpecimenRecipe): Record<string, string> {
+  if (recipe.kind === "fauna" && recipe.drawn) {
+    const { size, personality, moves, eats } = recipe.drawn;
+    return { Size: size, Personality: personality, Moves: moves, Eats: eats };
+  }
+  if (recipe.kind === "flora" && recipe.drawn) {
+    const { size, light, water } = recipe.drawn;
+    return { Size: size, Light: light, Water: water };
+  }
   const size = { Size: SIZES[recipe.size] };
   return recipe.kind === "flora"
     ? { ...size, Light: recipe.light, Water: recipe.moisture }
     : { ...size, Personality: recipe.temperament, Moves: recipe.movement, Eats: recipe.diet };
+}
+
+function historyOf(recipe: SpecimenRecipe): Record<string, string> {
+  if (!recipe.drawn) return naturalHistoryOf(recipe);
+  if (recipe.kind === "flora") {
+    const { history } = recipe.drawn;
+    return Object.fromEntries(PLANT_HISTORY.map((key) => [PLANT_HISTORY_LABEL[key], history[key]]));
+  }
+  const { history } = recipe.drawn;
+  return Object.fromEntries(HISTORY.map((key) => [HISTORY_LABEL[key], history[key]]));
 }
 
 /** The themes it grew from, by where they came from. */
@@ -142,11 +164,23 @@ function Neighbors({ id }: { id: string }) {
 function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boolean }) {
   const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
+  const look = recipe?.kind === "fauna" ? recipe.look : undefined;
+  const drawn = recipe?.drawn;
+  const { isForming } = specimen;
   return (
-    <article className={compact ? "stack" : "panel stack"}>
+    <article className={compact ? "stack" : "panel stack"} data-creature tabIndex={-1}>
       <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
-          <Portrait specimen={specimen} size={compact ? "medium" : "large"} moving label={recipe?.shape} />
+          {look && !isForming ? (
+            <Habitat look={look} small={compact} />
+          ) : (
+            <Portrait
+              specimen={specimen}
+              size={compact ? "medium" : "large"}
+              moving
+              label={isForming ? "Its silhouette" : recipe?.shape}
+            />
+          )}
         </div>
         <div className="stack">
           <div className="stack-tight">
@@ -155,14 +189,19 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
             <p>
               <span className="badge">
                 {TIER_LABEL[tier]} {KIND_LABEL[kind]}
-              </span>
+              </span>{" "}
+              {recipe && !isForming && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
             </p>
           </div>
-          {recipe ? (
+          {isForming ? (
+            <Forming kind={kind} from={kind === "flora" ? specimen.id : (essay?.id ?? null)} />
+          ) : recipe ? (
             <>
-              <p>{[recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}</p>
+              <p>
+                {drawn ? drawn.about : [recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}
+              </p>
               {recipe.power && <p>{recipe.power}</p>}
-              <Traits traits={{ ...traitsOf(recipe), ...originsOf(recipe) }} />
+              <Traits traits={{ ...traitsOf(recipe), ...(!drawn && originsOf(recipe)) }} />
             </>
           ) : (
             <Message tone="warn">Couldn’t show its picture and traits. Your observations are safe.</Message>
@@ -188,13 +227,16 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           </p>
         </div>
       </div>
-      {recipe && (
+      {!isForming && (look || drawn) && specimen.keywords.length > 0 && (
+        <Origins look={look} specimen={specimen} />
+      )}
+      {recipe && !isForming && (
         <section className="stack-tight" aria-labelledby={`${specimen.id}-history`}>
           <h2 id={`${specimen.id}-history`}>Natural history</h2>
-          <Traits traits={naturalHistoryOf(recipe)} />
+          <Traits traits={historyOf(recipe)} />
         </section>
       )}
-      {recipe && (
+      {recipe && !isForming && (
         <Scene
           small={compact}
           home={home}
@@ -218,6 +260,35 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
         </section>
       )}
     </article>
+  );
+}
+
+const PART_LABEL: Record<Part, string> = {
+  creature: "Creature",
+  head: "Head",
+  item: "Carries",
+  beside: "Beside it",
+  place: "Lives",
+  pattern: "Pattern",
+};
+/** Which of the essay's words led to each part of its picture, then all of them. */
+function Origins({ look, specimen: { id, keywords } }: { look: Look | undefined; specimen: SpecimenPage }) {
+  const reasons = (look ? Object.entries(reasonsFor(look, keywords)) : []) as [Part, string[]][];
+  return (
+    <section className="stack-tight" aria-labelledby={`${id}-words`}>
+      <h2 id={`${id}-words`}>From your words</h2>
+      {reasons.length > 0 && (
+        <Traits
+          traits={Object.fromEntries(
+            reasons.map(([part, words]) => [PART_LABEL[part], words.slice(0, 6).join(", ")]),
+          )}
+        />
+      )}
+      <details>
+        <summary>All {keywords.length} keywords</summary>
+        <p className="small">{keywords.join(", ")}</p>
+      </details>
+    </section>
   );
 }
 

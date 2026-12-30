@@ -1,4 +1,4 @@
-import { beginWrite, onChanged, readAgain } from "@/ui/changes";
+import { beginWrite, onChanged, readAgain, showsArt } from "@/ui/changes";
 
 describe("UI-15 reading again after a window closed", () => {
   it("reads as each earlier change lands, and never waits for a longer one", () => {
@@ -17,4 +17,28 @@ describe("UI-15 reading again after a window closed", () => {
     expect(read).toHaveBeenCalledTimes(2);
     stop();
   });
+});
+
+it("reads again only what shows a design when one arrives", () => {
+  const shown = [
+    "/home?weeks=a",
+    "/homes",
+    "/books?q=a",
+    "/books/one",
+    "/essays?q=a",
+    "/journal/one",
+    "/worlds/one/system",
+    "/discoveries",
+  ];
+  expect(shown.filter((path) => !showsArt(path))).toEqual([]);
+  const other = [
+    "/answers",
+    "/answers/ollama",
+    "/backup",
+    "/tags",
+    "/notes?book=one",
+    "/search/status",
+    "/worlds/one/research",
+  ];
+  expect(other.filter(showsArt)).toEqual([]);
 });

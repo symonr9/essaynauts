@@ -57,14 +57,19 @@ export const storageCheck = sqliteTable("storage_check", {
 });
 
 /** Who did what, when and with which result. Never holds titles, text or paths. */
-export const auditEvent = sqliteTable("audit_event", {
-  id: text("id").primaryKey(),
-  ownerId: ownerId(),
-  at: text("at").notNull(),
-  action: text("action").notNull(),
-  objectId: text("object_id"),
-  outcome: text("outcome").notNull(),
-});
+export const auditEvent = sqliteTable(
+  "audit_event",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    at: text("at").notNull(),
+    action: text("action").notNull(),
+    objectId: text("object_id"),
+    outcome: text("outcome").notNull(),
+  },
+  // Counts what was sent to a model in the last hour.
+  (table) => [index("audit_recent").on(table.action, table.at)],
+);
 
 /** A work in the reader's library. Blank details stay null, so nothing is presented as known. */
 export const book = sqliteTable(
@@ -166,8 +171,16 @@ export const planet = sqliteTable(
     recipe: text("recipe"),
     /** What the reader said stayed with them. Chosen once and free to skip. */
     influence: text("influence"),
+    /** Since when a model has been asked for its design. Until it is ready the recipe only gives a silhouette. */
+    formingSince: text("forming_since"),
   },
-  (table) => [uniqueIndex("planet_book").on(table.bookId)],
+  (table) => [
+    uniqueIndex("planet_book").on(table.bookId),
+    // Few wait at a time, so looking for them never reads the rest.
+    index("planet_forming")
+      .on(table.ownerId, table.formingSince)
+      .where(sql`${table.formingSince} is not null`),
+  ],
 );
 
 /** The first start and the first finish of a book. Each earns one Flora and is never earned twice. */
@@ -242,6 +255,8 @@ export const noteBook = sqliteTable(
     bookId: text("book_id")
       .notNull()
       .references(() => book.id),
+    /** Which part of it the Note is about, such as an episode. A Quote keeps the place of its source on the Note. */
+    part: text("part").notNull().default(""),
   },
   (table) => [
     primaryKey({ columns: [table.noteId, table.bookId] }),
@@ -356,6 +371,8 @@ export const essayCitation = sqliteTable(
     text: text("text").notNull(),
     source: text("source").notNull(),
     createdAt: text("created_at").notNull(),
+    /** Whether the saved text still refers to it. One the writer took out is kept, because undo can bring it back. */
+    used: integer("used", { mode: "boolean" }).notNull().default(true),
   },
   (table) => [uniqueIndex("essay_citation_label").on(table.essayId, table.label)],
 );
@@ -412,6 +429,8 @@ export const creature = sqliteTable(
     unlockedAt: text("unlocked_at"),
     /** What the essay was about when the creature appeared. Holds record IDs and the names of themes, and no writing. */
     context: text("context"),
+    /** The writer chose a built-in design, or a model could not make one. Nothing of the essay is sent to a model. */
+    preset: integer("preset", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     uniqueIndex("creature_essay").on(table.essayId),
@@ -437,6 +456,8 @@ export const specimen = sqliteTable(
     offers: text("offers").notNull(),
     needs: text("needs").notNull(),
     recipe: text("recipe").notNull(),
+    /** A model is making its design. Until then it is shown as a silhouette of this built-in one, without its name. */
+    forming: integer("forming", { mode: "boolean" }).notNull().default(false),
     revision: integer("revision").notNull().default(1),
     nickname: text("nickname").notNull().default(""),
     observation: text("observation").notNull().default(""),
@@ -448,6 +469,10 @@ export const specimen = sqliteTable(
     index("specimen_found").on(table.ownerId, table.foundAt),
     index("specimen_offer").on(table.bookId, table.offers, table.id),
     index("specimen_need").on(table.bookId, table.needs, table.id),
+    // Few wait at a time, so looking for them never reads the rest.
+    index("specimen_forming")
+      .on(table.ownerId)
+      .where(sql`${table.forming} = 1`),
   ],
 );
 
@@ -596,11 +621,22 @@ export const importSource = sqliteTable(
     show: text("show").notNull(),
     medium: text("medium", { enum: ["book", "film", "show", "game", "article", "talk"] }),
     kind: text("kind"),
+    /** Where an article is, when its first lines say so. */
+    url: text("url"),
+    /** What the reader said that passages without a mark are. */
+    unmarked: text("unmarked", { enum: ["quote", "thought"] }),
     /** The pasted words. Private. */
     text: text("text").notNull(),
     lines: integer("lines").notNull(),
     state: text("state", { enum: ["waiting", "sorted", "failed", "added"] }).notNull(),
     problem: text("problem", { enum: ["unusable", "long", "many"] }),
+    /**
+     * How the reader asked to have it sorted: "plain", or the name of the model that may read it. It stays until that is
+     * over, so the next start of the app goes on with it, and never with another model.
+     */
+    sorting: text("sorting"),
+    /** The work that a paste of its own is from, when the reader chose one first. */
+    bookId: text("book_id"),
     /** What the reader will review, as JSON. */
     proposal: text("proposal"),
     /** How many Notes are still in it. Once all are added, how many that was. */
@@ -615,6 +651,22 @@ export const importSource = sqliteTable(
   },
   (table) => [index("import_source_place").on(table.ownerId, table.place)],
 );
+
+/** What is in the box of the Import notes page. It outlives the tab. */
+export const importDraft = sqliteTable("import_draft", {
+  ownerId: ownerId().primaryKey(),
+  /** Rises with every save, so an older tab cannot write over a newer one. */
+  revision: integer("revision").notNull(),
+  /** The pasted words. Private. */
+  text: text("text").notNull(),
+  /** The work that was chosen first, as JSON. */
+  book: text("book"),
+  /** The sources that the text was divided into, as JSON. */
+  sources: text("sources"),
+  /** What the reader answered for every source of the long import, as JSON. */
+  answers: text("answers"),
+  updatedAt: text("updated_at").notNull(),
+});
 
 /** What was last taken from a source for one edition. Tells a local edit from an untouched value. */
 export const importLink = sqliteTable(
@@ -641,21 +693,6 @@ export const importLink = sqliteTable(
   ],
 );
 
-/** A topic that brings linked Notes and essays together. */
-export const subject = sqliteTable(
-  "subject",
-  {
-    id: text("id").primaryKey(),
-    ownerId: ownerId(),
-    name: text("name").notNull(),
-    /** The name without differences of case or spacing. */
-    key: text("key").notNull(),
-    mainEssayId: text("main_essay_id").references(() => essay.id, { onDelete: "set null" }),
-    createdAt: text("created_at").notNull(),
-  },
-  (table) => [uniqueIndex("subject_key").on(table.ownerId, table.key)],
-);
-
 /**
  * A link the reader made between two records. It reads the same from both ends. Exactly two of the ends are filled, and
  * removing either record removes the link and nothing else.
@@ -671,8 +708,6 @@ export const connection = sqliteTable(
     otherNoteId: text("other_note_id").references(() => note.id, { onDelete: "cascade" }),
     essayId: text("essay_id").references(() => essay.id, { onDelete: "cascade" }),
     otherEssayId: text("other_essay_id").references(() => essay.id, { onDelete: "cascade" }),
-    subjectId: text("subject_id").references(() => subject.id, { onDelete: "cascade" }),
-    otherSubjectId: text("other_subject_id").references(() => subject.id, { onDelete: "cascade" }),
     createdAt: text("created_at").notNull(),
   },
   (table) => [
@@ -681,8 +716,6 @@ export const connection = sqliteTable(
     index("connection_other_note").on(table.otherNoteId),
     index("connection_essay").on(table.essayId),
     index("connection_other_essay").on(table.otherEssayId),
-    index("connection_subject").on(table.subjectId),
-    index("connection_other_subject").on(table.otherSubjectId),
   ],
 );
 
@@ -700,7 +733,6 @@ export const reflection = sqliteTable(
     decision: text("decision", { enum: ["keep", "qualify", "revise"] }),
     text: text("text").notNull(),
     /** Where the reader started from. It may be removed later, and the reflection stays. */
-    subjectId: text("subject_id").references(() => subject.id, { onDelete: "set null" }),
     noteId: text("note_id").references(() => note.id, { onDelete: "set null" }),
     essayId: text("essay_id").references(() => essay.id, { onDelete: "set null" }),
     /** True when it repeats an Anecdote. It stays true after that Note is gone. */
@@ -711,7 +743,6 @@ export const reflection = sqliteTable(
   },
   (table) => [
     index("reflection_recent").on(table.ownerId, table.createdAt),
-    index("reflection_subject").on(table.subjectId),
     index("reflection_note").on(table.noteId),
     index("reflection_essay").on(table.essayId),
   ],

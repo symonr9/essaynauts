@@ -14,6 +14,7 @@ import {
   essayBook,
   essayCitation,
   importBatch,
+  importDraft,
   importLink,
   importRow,
   importSource,
@@ -27,6 +28,7 @@ import {
 } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
+import { showPresetWorld } from "@/features/worlds/server/settle";
 import { type Book, MAX_REFLECTION } from "../shared/library";
 import { checkFacts, oneOf, readFacts, writeFacts } from "../shared/media";
 import type { mergeInput, MergePreview } from "../shared/merge";
@@ -119,7 +121,7 @@ export function previewMerge(app: App, id: string, fromId: string): MergePreview
     or(
       exists(sql`${essayBook} where ${essayBook.essayId} = ${essayId} and ${essayBook.bookId} = ${bookId}`),
       exists(
-        sql`${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${bookId}`,
+        sql`${essayCitation} where ${essayCitation.essayId} = ${essayId} and ${essayCitation.bookId} = ${bookId} and ${essayCitation.used}`,
       ),
     );
   const mine = editionsOf(db, id);
@@ -156,6 +158,15 @@ export function previewMerge(app: App, id: string, fromId: string): MergePreview
     startedOn: lost("startedOn"),
     finishedOn: lost("finishedOn"),
     description: lost("description") !== null,
+    // Everything a Note says about either entry comes together in one place.
+    parts: db.get<{ total: number }>(sql`select count(*) as total from (
+      select id from (
+        select ${note.id} as id, ${note.chapter} as part from ${note}
+          where ${note.bookId} in (${id}, ${fromId}) and ${note.trashedAt} is null
+        union
+        select ${note.id}, ${noteBook.part} from ${noteBook} join ${note} on ${note.id} = ${noteBook.noteId}
+          where ${noteBook.bookId} in (${id}, ${fromId}) and ${note.trashedAt} is null
+      ) where part <> '' group by id having count(*) > 1)`)!.total,
     world: hasWorld(db, id) && hasWorld(db, fromId),
     artifacts: left.filter(({ kind }) => kind === "artifact").length,
     events: left.filter(({ kind }) => kind === "celestial").length - between.length,
@@ -280,6 +291,13 @@ function moveDiscoveries(tx: Db, intoId: string, fromId: string): void {
   }
 }
 
+/** A Note linked to both entries keeps the part it names, such as an episode, when only one link has it. */
+function keepParts(tx: Db, intoId: string, fromId: string): void {
+  tx.run(sql`update note_book set part = other.part from note_book as other
+    where note_book.book_id = ${intoId} and note_book.part = ''
+    and other.part <> '' and other.note_id = note_book.note_id and other.book_id = ${fromId}`);
+}
+
 /** Point every link at the entry that stays, once each. */
 function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
   tx.update(note).set({ bookId: intoId }).where(eq(note.bookId, fromId)).run();
@@ -291,6 +309,7 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
     [essayBook, essayBook.bookId, essayBook.essayId],
     [savedPromptBook, savedPromptBook.bookId, savedPromptBook.promptId],
   ] as const) {
+    if (links === noteBook) keepParts(tx, intoId, fromId);
     const has = tx.select({ id: item }).from(links).where(eq(column, intoId));
     tx.delete(links)
       .where(and(eq(column, fromId), inArray(item, has)))
@@ -303,6 +322,9 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
     .run();
   tx.update(bookTag).set({ itemId: intoId }).where(eq(bookTag.itemId, fromId)).run();
   // A Quote from one that also linked to the other now has it as its source only.
+  tx.run(sql`update note set chapter = link.part from note_book as link
+    where note.book_id = ${intoId} and note.chapter = ''
+    and link.note_id = note.id and link.book_id = ${intoId} and link.part <> ''`);
   const quoted = tx.select({ id: note.id }).from(note).where(eq(note.bookId, intoId));
   tx.delete(noteBook)
     .where(and(eq(noteBook.bookId, intoId), inArray(noteBook.noteId, quoted)))
@@ -311,6 +333,14 @@ function moveLinks(app: App, tx: Db, intoId: string, fromId: string): void {
   tx.update(creature)
     .set({ context: sql`replace(${creature.context}, ${fromId}, ${intoId})` })
     .where(and(eq(creature.ownerId, app.ownerId), sql`instr(${creature.context}, ${fromId}) > 0`))
+    .run();
+  tx.update(importSource)
+    .set({ bookId: intoId })
+    .where(and(eq(importSource.ownerId, app.ownerId), eq(importSource.bookId, fromId)))
+    .run();
+  tx.update(importDraft)
+    .set({ book: sql`replace(${importDraft.book}, ${fromId}, ${intoId})` })
+    .where(eq(importDraft.ownerId, app.ownerId))
     .run();
   // A tab that has a review open still knows the old ID, so it has to open the review again.
   tx.update(importSource)
@@ -347,6 +377,8 @@ export async function mergeBooks(app: App, id: string, input: z.output<typeof me
     moveLinks(app, tx, into.id, from.id);
     const preferredEditionId = moveEditions(app, tx, into, from);
     moveDiscoveries(tx, into.id, from.id);
+    // Nothing about a hidden work is sent, so what waited takes its built-in design.
+    if (into.hiddenAt) showPresetWorld(app, tx, into.id, true);
     tx.delete(book).where(own(app, from.id)).run();
     tx.update(book)
       .set({ ...values, preferredEditionId, revision: into.revision + 1, updatedAt: app.timestamp() })

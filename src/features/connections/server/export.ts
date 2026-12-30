@@ -7,10 +7,11 @@ import { type DocNode, imageNames } from "@/features/essays/shared/document";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { asDoc, exportMarkdown, toMarkdown } from "@/features/essays/shared/markdown";
 import { shownDate, shownDay } from "@/features/library/shared/dates";
-import { wordsFor } from "@/features/library/shared/media";
+import { formOf, kindName, readFacts, wordsFor } from "@/features/library/shared/media";
 import { readNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
-import { book, connection, essay, note, specimen, subject, wonder } from "@/server/db/schema";
+import { shownSpecies } from "@/features/worlds/server/worlds";
+import { book, connection, essay, note, specimen, wonder } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { zip, type ZipEntry } from "@/server/zip";
@@ -19,7 +20,7 @@ import { listReflections } from "./reflections";
 
 /** The ZIP is built in memory, so bound it. A larger library needs a backup, which is a later feature. */
 const MAX_BYTES = 200 * 1024 * 1024;
-const FORMAT = { format: "essaynauts-writing", version: 1 };
+const FORMAT = { format: "essaynauts-writing", version: 2 };
 
 const text = (value: string): DocNode[] =>
   value
@@ -42,7 +43,7 @@ const heading = (level: number, value: string): DocNode => ({
 const quote = (value: string): DocNode => ({ type: "blockquote", content: paragraphs(value) });
 const markdown = (...content: DocNode[]) => toMarkdown({ type: "doc", content });
 
-/** "trust-1a2b3c4d.md". Readable, and unique even when two records share a title. */
+/** "the-gate-1a2b3c4d.md". Readable, and unique even when two records share a title. */
 function fileName(title: string, id: string): string {
   const slug = title
     .normalize("NFC")
@@ -72,6 +73,29 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     entries.push({ name, bytes: data });
   };
   const problems: string[] = [];
+  const works = app.db
+    .select({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      medium: book.medium,
+      facts: book.facts,
+      url: book.url,
+      series: book.series,
+      seriesPlace: book.seriesPlace,
+    })
+    .from(book)
+    .where(eq(book.ownerId, app.ownerId))
+    .orderBy(asc(book.createdAt), asc(book.id))
+    .all()
+    .map(({ facts, ...work }) => ({ ...work, kind: formOf(work.medium, readFacts(work.medium, facts)) }));
+  /** "podcast" for a talk whose kind is known, and "movie" for a movie. */
+  const nouns = new Map(
+    works.map(({ id, medium, kind }) => [
+      id,
+      kind ? kindName(medium, kind).toLowerCase() : wordsFor(medium).noun,
+    ]),
+  );
   const places = new Map<string, { path: string; title: string }>();
 
   const notes = app.db
@@ -86,12 +110,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     .where(and(eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
     .orderBy(asc(essay.createdAt), asc(essay.id))
     .all();
-  const subjects = app.db
-    .select()
-    .from(subject)
-    .where(eq(subject.ownerId, app.ownerId))
-    .orderBy(asc(subject.key))
-    .all();
   for (const item of notes) {
     const title = titleOfNote(item);
     places.set(`note:${item.id}`, { title, path: `notes/${fileName(title, item.id)}` });
@@ -99,9 +117,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   for (const item of essays) {
     const title = displayTitle(item.title);
     places.set(`essay:${item.id}`, { title, path: `essays/${fileName(title, item.id)}` });
-  }
-  for (const item of subjects) {
-    places.set(`subject:${item.id}`, { title: item.name, path: `subjects/${fileName(item.name, item.id)}` });
   }
 
   // Both ends must be exported, so a link never names something in Trash.
@@ -139,7 +154,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     const source = [
       item.source?.author,
       item.source && item.source.medium !== "book"
-        ? `${item.source.title} (${wordsFor(item.source.medium).noun})`
+        ? `${item.source.title} (${nouns.get(item.source.id)})`
         : item.source?.title,
       item.edition?.label,
       item.place,
@@ -147,8 +162,10 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     ]
       .filter(Boolean)
       .join(", ");
+    const parts = item.books.filter(({ part }) => part).map(({ title: name, part }) => `${name}, ${part}`);
     const facts = [
       source && `Source: ${source}`,
+      parts.length > 0 && `About: ${parts.join("; ")}`,
       item.url && `Address: ${item.url}`,
       item.happenedOn && `Happened: ${shownDate(item.happenedOn)}`,
       `Recorded: ${shownDay(item.createdAt)}`,
@@ -177,6 +194,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       sourceBook: item.source?.id ?? null,
       edition: item.edition?.id ?? null,
       books: item.books.map((linked) => linked.id),
+      parts: Object.fromEntries(item.books.filter(({ part }) => part).map(({ id: of, part }) => [of, part])),
       tags: item.tags.map((tag) => tag.name),
       highlights: item.highlights.map(({ id: markId, start, end, unplaced }) => ({
         id: markId,
@@ -276,18 +294,6 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   }
   // Oldest first, so the file reads as a history.
   reflectionRecords.reverse();
-  for (const item of subjects) {
-    const key = `subject:${item.id}`;
-    const main = item.mainEssayId && places.get(`essay:${item.mainEssayId}`);
-    add(
-      places.get(key)!.path,
-      markdown(
-        heading(1, item.name),
-        ...(main ? paragraphs(`Main essay: ${main.title}`) : []),
-        ...linkList(key),
-      ),
-    );
-  }
 
   const reference = (key: string) => {
     const [kind, id] = key.split(":") as [Linkable, string];
@@ -295,35 +301,16 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
   };
   const relationships = {
     ...FORMAT,
-    books: app.db
-      .select({
-        id: book.id,
-        title: book.title,
-        author: book.author,
-        medium: book.medium,
-        url: book.url,
-        series: book.series,
-        seriesPlace: book.seriesPlace,
-      })
-      .from(book)
-      .where(eq(book.ownerId, app.ownerId))
-      .orderBy(asc(book.createdAt), asc(book.id))
-      .all(),
+    books: works,
     notes: noteRecords,
     essays: essayRecords,
-    subjects: subjects.map(({ id, name, mainEssayId }) => ({
-      id,
-      name,
-      file: places.get(`subject:${id}`)!.path,
-      mainEssay: mainEssayId && places.has(`essay:${mainEssayId}`) ? mainEssayId : null,
-    })),
     links: links.map(([one, two]) => [reference(one), reference(two)]),
     reflections: reflectionRecords,
     journal: app.db
       .select({
         id: specimen.id,
         kind: specimen.kind,
-        name: specimen.name,
+        name: shownSpecies,
         nickname: specimen.nickname,
         tier: specimen.tier,
         book: specimen.bookId,

@@ -131,7 +131,28 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   await expect(quoted).not.toContainText("He knows");
   // Books live under Properties in the sidebar.
   await page.getByRole("tab", { name: "Properties" }).click();
-  await expect(page.locator("summary", { hasText: "Works in this essay" })).toContainText("1");
+  const works = page.locator("summary", { hasText: "Works in this essay" });
+  await expect(works).toContainText("1");
+  // The book leaves with its last quotation, and undo brings both back.
+  const text = page.getByRole("textbox", { name: "Essay text", exact: true });
+  await text.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(works).toContainText("0");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(works).toContainText("1");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+x");
+  await expect(works).toContainText("0");
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
+  await page.reload();
+  await expect(works).toContainText("0");
+  // The page did not know of the book when it opened. Its planet comes once the text is saved.
+  await text.click();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(quoted).toContainText("He nodded");
+  await expect(works).toContainText("1");
+  await expect(page.locator(".essay-books").getByRole("link", { name: /^The world of/ })).toBeVisible();
 });
 
 test("LIB-03 and UI-10: one tag covers a book, a note and an essay, and can be renamed or removed", async ({
@@ -502,7 +523,9 @@ test("I-01: a file that is not a Goodreads export explains itself, and Cancel ch
   await expect(page.getByRole("heading", { name: "Nothing was imported" })).toBeVisible();
   await page.getByRole("link", { name: "Open the library" }).click();
   await expect(
-    page.getByText("Books, movies, TV shows, games, articles and talks will show up here.", { exact: false }),
+    page.getByText("Books, movies, TV shows, games, podcasts, articles and talks will show up here.", {
+      exact: false,
+    }),
   ).toBeVisible();
 });
 
@@ -519,7 +542,7 @@ test("Library screens fit 320 pixels and name every button", async ({ server, pa
     "/library/import",
     "/notes",
     "/notes/new?kind=quote",
-    "/subjects",
+    "/notes?tab=reflections",
     "/example",
   ]) {
     await page.goto(server.url + path);

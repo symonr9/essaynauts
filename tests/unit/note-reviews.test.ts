@@ -94,7 +94,7 @@ describe("NF-12 a review that is saved", () => {
     for (let time = 0; time < 2; time++)
       expect((await add(id, proposal, [two!, three!], true)).status).toBe(200);
     expect(saved()).toHaveLength(3);
-    expect(await list()).toEqual({ sources: [], reviews: [] });
+    expect(await list()).toMatchObject({ sources: [], reviews: [] });
     expect(app.db.select().from(importSource).all()).toEqual([]);
   });
 
@@ -102,7 +102,8 @@ describe("NF-12 a review that is saved", () => {
     const blank = { person: "", show: "", kind: null, medium: "book" };
     const text = "Salt\n\nThe sea.\n\nThe sand.";
     await ok("POST", "/note-import/sources", { sources: [{ ...blank, title: "Salt", text }] });
-    await ok("POST", "/note-import/sources/sort", { isPlain: true });
+    await ok("POST", "/note-import/run", { isPlain: true });
+    while ((await list()).run.isRunning) await new Promise(setImmediate);
     const { id } = (await list()).sources[0]!;
     const first = (await open(id)).proposal;
     expect(first.works[0]!.book).toBeNull();

@@ -33,7 +33,8 @@ const prepare = (command) => {
   );
   if (run.status !== 0) process.exit(run.status ?? 1);
 };
-if (mode === "dev" && !existsSync("words/thesaurus.txt")) writeWords("words");
+if (mode === "dev" && !["thesaurus.txt", "keywords.txt"].every((file) => existsSync(`words/${file}`)))
+  writeWords("words");
 if (profile === "empty") prepare("reset");
 if (["demo", "large", "test"].includes(profile)) prepare("seed");
 const secret = process.env.ESSAYNAUTS_CONTROL_SECRET ?? randomBytes(32).toString("hex");

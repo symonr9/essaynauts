@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 import { keyOf, NOTES } from "../unit/support/marked-notes";
 import { test as base, expect, openReady, serve } from "./support/app";
 
@@ -15,6 +15,10 @@ class Model {
   answer: ((sent: Sent) => unknown) | null = null;
   held = false;
   private waiting: (() => void)[] = [];
+  /** A request waits for its answer. */
+  get isWaiting() {
+    return this.waiting.length > 0;
+  }
   /** Answer what was held back. */
   release() {
     this.held = false;
@@ -60,9 +64,39 @@ const test = base.extend<{ model: Model }>({
 
 const box = (page: Page) => page.getByLabel("Your notes");
 const sort = (page: Page) => page.getByRole("button", { name: "Sort my notes" }).click();
+/** Sort a paste of several sources, and agree with what the app makes of them. */
+const sortSources = async (page: Page) => {
+  await sort(page);
+  await page.getByRole("button", { name: "Use best guesses" }).click();
+  await page.getByRole("button", { name: "Check your sources" }).click();
+};
 const cards = (page: Page) => page.getByRole("list", { name: "Your notes" }).locator("> li");
 const problem = (page: Page) => page.getByRole("main").getByRole("alert");
 const PASTED = "> A lamp is a small promise.\n>\n> It asks for oil.\n\nI like this one.\n\nNot this.";
+
+test("NF-06 labels name the book, the quote and its context", async ({ server, page }) => {
+  await openReady(server, page, "/notes/import");
+  await page
+    .getByLabel("Your notes")
+    .fill(
+      "Book: The Quiet Harbor\nAuthor: Ada Example\n\n## Patience\nContext: Mara waits\nQuote: The lamp is lit for the ship that is late.",
+    );
+  await page.getByRole("button", { name: "Sort my notes" }).click();
+  await expect(page.getByText("Context: Mara waits")).toBeVisible();
+  await page
+    .getByRole("button", { name: /^Add (all|1)/ })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "See your notes" }).click();
+  await expect(page.getByText("The lamp is lit for the ship that is late.")).toBeVisible();
+  await expect(page.getByText("The Quiet Harbor").first()).toBeVisible();
+  await expect(
+    page
+      .getByText(/^patience$/i)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+});
 
 test("NF-06 paste, change, add and undo without a model", async ({ server, page }) => {
   await openReady(server, page);
@@ -76,7 +110,7 @@ test("NF-06 paste, change, add and undo without a model", async ({ server, page 
   await help.getByRole("button", { name: "Next" }).click();
   await expect(help).toContainText("Have notes from several books");
   await help.getByRole("button", { name: "Next" }).click();
-  await expect(help).toContainText("Without AI, leave a blank line");
+  await expect(help).toContainText("Leave a blank line between notes");
   await help.getByRole("button", { name: "Next" }).click();
   await expect(help).toContainText("With AI on, you can paste your notes as they are.");
   await page.keyboard.press("Escape");
@@ -174,6 +208,16 @@ test("NF-10 a formatted copy keeps its bullets and headings", async ({ server, p
     expect(await paste(html, text)).toBe("taken");
     await expect(box(page)).toHaveValue(expected);
   }
+  // Slanted words are what the reader copied from a work.
+  await box(page).fill("");
+  expect(
+    await paste(
+      "<p>Mine.</p><p><i>Salt keeps what it</i> <em>touches.</em></p>",
+      "Mine.\n\nSalt keeps what it touches.",
+    ),
+  ).toBe("taken");
+  await expect(box(page)).toHaveValue("Mine.\n\n*Salt keeps what it touches.*");
+  await box(page).fill("");
   // Where everything is bold, nothing is a heading.
   const bold = "<p><b>Remember the lamp</b></p><p><b>Salt keeps</b></p>";
   expect(await paste(bold, "Remember the lamp\n\nSalt keeps")).toBe("left");
@@ -326,7 +370,7 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
         ),
       }
     : {
-        version: 1,
+        version: 2,
         works: [],
         headings: [],
         notes: lines.map(([line]) => ({
@@ -339,6 +383,7 @@ const answerMany = ({ heads, lines = [] }: Sent) =>
           topics: [],
           comment: [],
           speaker: null,
+          under: null,
           flags: [],
         })),
         leftOut: [],
@@ -367,7 +412,7 @@ test("SRC-05 a long paste is named, sorted in parts, stopped, gone on with and a
   await chooseModel(page, server.url);
   model.answer = answerMany;
   await box(page).fill(MANY);
-  await sort(page);
+  await sortSources(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check your sources");
   await expect(sources(page)).toHaveCount(3);
   await expect(sources(page).nth(0)).toContainText("The Slow Tide · A. Vale · Book · 3 lines");
@@ -439,7 +484,7 @@ test("SRC-06 Stop keeps what is sorted, and one that failed can be split", async
     return answerMany(sent);
   };
   await box(page).fill(MANY);
-  await sort(page);
+  await sortSources(page);
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
   const status = page.getByRole("status").filter({ hasText: "sources sorted" });
   await expect(status).toHaveText("2 of 3 sources sorted");
@@ -463,7 +508,7 @@ test("SRC-07 sources are corrected by hand without a model, at the width of a ph
   await page.setViewportSize({ width: 320, height: 740 });
   await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
-  await sort(page);
+  await sortSources(page);
   await expect(sources(page)).toHaveCount(3);
   const act = async (name: string, item: string) => {
     await page.getByRole("button", { name: `Actions for ${name}` }).click();
@@ -509,10 +554,12 @@ test("SRC-07 sources are corrected by hand without a model, at the width of a ph
 test("SRC-01 notes from one work can stay whole", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
-  await sort(page);
+  await sortSources(page);
   await page.getByRole("button", { name: "They’re all from one source" }).click();
   await sort(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Review your notes");
+  await page.getByRole("button", { name: "Use best guesses" }).click();
+  await page.getByRole("button", { name: "Review your notes" }).click();
   await expect(cards(page)).toHaveCount(3);
 });
 
@@ -563,7 +610,7 @@ test("SRC-05 leaving while a source is added leaves nothing behind, and an old e
 }) => {
   await openReady(server, page, "/import/notes");
   await box(page).fill(MANY);
-  await sort(page);
+  await sortSources(page);
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
   await page.getByRole("button", { name: "Review The Slow Tide" }).click();
   let release = () => {};
@@ -595,7 +642,7 @@ test("SRC-05 leaving while a source is added leaves nothing behind, and an old e
   await page.getByRole("dialog").getByRole("button", { name: "End it" }).click();
   await expect(box(page)).toBeVisible();
   await box(page).fill(MANY);
-  await sort(page);
+  await sortSources(page);
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
   await expect(page.getByText("3 of 3 sources sorted")).toBeVisible();
   await expect(problem(page)).toHaveCount(0);
@@ -624,40 +671,147 @@ test("NF-11 finishing one new work says nothing about another", async ({ server,
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("2 notes added");
 });
 
-test("SRC-06 a run waits when the account reached a limit, goes on, and then asks the reader", async ({
-  server,
-  page,
-}) => {
+test("SRC-06 a run that waits at a limit says so, and then asks the reader", async ({ server, page }) => {
   await openReady(server, page, "/import/notes");
-  await page.clock.install();
   await box(page).fill(MANY);
-  await sort(page);
-  let rounds = 0;
-  let saved: { id: string }[] = [];
-  await page.route("**/api/note-import/sources", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
-    const answer = await route.fetch();
-    saved = ((await answer.json()) as { sources: { id: string }[] }).sources;
-    await route.fulfill({ response: answer });
-  });
-  await page.route("**/api/note-import/sources/sort", async (route) => {
-    rounds++;
-    await route.fulfill({
-      json: {
-        sources: saved,
-        reviews: [],
-        left: saved.map(({ id }) => id),
-        limit: "You’ve reached a limit with your AI provider.",
-      },
+  await sortSources(page);
+  const now = { isRunning: true, isLimited: true, isPaused: false, error: null as string | null };
+  // The server does the waiting. Here only the page is checked.
+  const show = async (route: Route) => {
+    const answer = await route.fetch({
+      method: "GET",
+      url: `${server.url}/api/note-import/sources`,
+      postData: "",
     });
-  });
+    await route.fulfill({ json: { ...((await answer.json()) as object), run: now } });
+  };
+  await page.route("**/api/note-import/run", show);
   await page.getByRole("button", { name: "Sort 3 sources" }).click();
   await expect(page.getByText("Sorting will continue in about a minute.")).toBeVisible();
-  expect(rounds).toBe(1);
-  await page.clock.fastForward(61_000);
-  await expect(problem(page)).toContainText("You’ve reached a limit with your AI provider.");
-  expect(rounds).toBe(2);
+  Object.assign(now, { isRunning: false, isLimited: false, error: "You’ve reached a limit." });
+  await page.route("**/api/note-import/sources", show);
+  await expect(problem(page)).toContainText("You’ve reached a limit.");
   await expect(page.getByRole("button", { name: "Sort 3", exact: true })).toBeVisible();
+});
+
+test("NF-15 sorting goes on when the page is left or closed", async ({ server, model, page, context }) => {
+  await openReady(server, page);
+  await chooseModel(page, server.url);
+  model.answer = answerMany;
+  model.held = true;
+  await box(page).fill("The tide is slow.\n\nBread before talk.");
+  await sort(page);
+  await expect(page.getByText("is reading 2 lines")).toBeVisible();
+  await expect.poll(() => model.isWaiting).toBe(true);
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(heading(page)).toHaveText("Library");
+  await page.goBack();
+  await expect(progress(page)).toContainText(["The tide is slow. · Sorting…"]);
+  // The box is free for the next paste.
+  await expect(box(page)).toHaveValue("");
+  await page.getByRole("button", { name: "Continue The tide is slow." }).click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.close();
+  model.release();
+  const next = await context.newPage();
+  await next.goto(`${server.url}/import/notes`);
+  await expect(progress(next)).toContainText(["The tide is slow. · 2 notes"]);
+
+  // One that fails while nobody looks waits with the reason.
+  model.held = true;
+  model.answer = () => "no";
+  await box(next).fill("Oil runs out first.");
+  await sort(next);
+  await expect.poll(() => model.isWaiting).toBe(true);
+  await next.reload();
+  await next.getByRole("button", { name: "Continue Oil runs out first." }).click();
+  model.release();
+  await expect(problem(next)).toContainText("AI couldn’t sort these notes.");
+  await next.getByRole("button", { name: "Back to the text" }).click();
+  await expect(box(next)).toHaveValue("Oil runs out first.");
+  await expect(progress(next)).toHaveCount(1);
+  // Stopping in the box leaves the text there and nothing else.
+  model.held = true;
+  await sort(next);
+  await next.getByRole("button", { name: "Stop" }).click();
+  await expect(next.getByRole("button", { name: "Sort my notes" })).toBeVisible();
+  await expect(problem(next)).toHaveCount(0);
+  await expect(box(next)).toHaveValue("Oil runs out first.");
+  await next.reload();
+  await expect(box(next)).toHaveValue("Oil runs out first.");
+  await expect(progress(next)).toHaveCount(1);
+});
+
+test("NF-15 a long import goes on when the page is left", async ({ server, model, page }) => {
+  await openReady(server, page);
+  await chooseModel(page, server.url);
+  model.answer = answerMany;
+  await box(page).fill(MANY);
+  await sortSources(page);
+  await expect(sources(page)).toHaveCount(3);
+  model.held = true;
+  await page.getByRole("button", { name: "Sort 3 sources" }).click();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  await page.goto("about:blank");
+  model.release();
+  await page.goto(`${server.url}/import/notes`);
+  await expect(progress(page)).toContainText(["3 sources · 3 to review"]);
+});
+
+test("NF-16 the box and its sources are saved, and two tabs do not write over each other", async ({
+  server,
+  page,
+  context,
+}) => {
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(MANY);
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+  await page.reload();
+  await expect(box(page)).toHaveValue(MANY);
+  await sortSources(page);
+  await page.getByRole("button", { name: "Actions for Where oil comes from" }).click();
+  await page.getByRole("menuitem", { name: "Leave out" }).click();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(heading(page)).toHaveText("Library");
+  await page.goto(`${server.url}/import/notes`);
+  await expect(heading(page)).toHaveText("Check your sources");
+  await expect(page.getByRole("button", { name: "Sort 2 sources" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to the text" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Go back" }).click();
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(`${server.url}/import/notes`);
+  await box(other).fill("From the other tab.");
+  await expect(other.getByText("Your draft is saved.")).toBeVisible();
+  await box(page).fill("From this tab.");
+  await expect(problem(page)).toContainText("You changed this import in another tab.");
+  await page.getByRole("button", { name: "Use the other one" }).click();
+  await expect(box(page)).toHaveValue("From the other tab.");
+  await box(other).fill("Newer.");
+  await expect(other.getByText("Your draft is saved.")).toBeVisible();
+  await box(page).fill("Mine.");
+  await page.getByRole("button", { name: "Keep this one" }).click();
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+  await page.reload();
+  await expect(box(page)).toHaveValue("Mine.");
+
+  // Leaving and coming back makes older words no newer.
+  await page.route("**/api/note-import/draft", (route) =>
+    route.request().method() === "PUT" ? route.abort() : route.fallback(),
+  );
+  await box(page).fill("Not saved.");
+  await expect(problem(page)).toContainText("This text isn’t saved yet.");
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(heading(page)).toHaveText("Library");
+  await other.reload();
+  await box(other).fill("Newest.");
+  await expect(other.getByText("Your draft is saved.")).toBeVisible();
+  await page.unroute("**/api/note-import/draft");
+  await page.goBack();
+  await expect(problem(page)).toContainText("You changed this import in another tab.");
+  await other.reload();
+  await expect(box(other)).toHaveValue("Newest.");
 });
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -741,6 +895,7 @@ test("NF-12 the text comes back when a review is dropped for it, and a review ca
   await sort(page);
   await page.getByRole("button", { name: "Back to the text" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Go back" }).click();
+  await expect(heading(page)).toHaveText("Import notes");
   await expect(box(page)).toHaveValue(PASTED);
   await expect(progress(page)).toHaveCount(0);
   await sort(page);
@@ -903,4 +1058,125 @@ test("NF-13 the keyboard keeps its place, and the bar says what a change did", a
   await page.getByRole("button", { name: "Change 2 selected" }).click();
   await page.getByRole("menuitem", { name: "Leave out", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "2 notes left out." })).toBeVisible();
+});
+
+const ASKED = [
+  "The Quiet Harbor, Ada Example",
+  "",
+  "*Salt keeps*",
+  "",
+  "*Low tide*",
+  "",
+  "The litera-ture of lamps is short.",
+].join("\n");
+const question = (page: Page) => page.getByRole("status").filter({ hasText: /^Question/ });
+const nextSlide = (page: Page) => page.getByRole("button", { name: /^(Next|Done)$/ }).click();
+
+test("NF-22 questions come one at a time, are kept when the reader leaves, and change the notes", async ({
+  server,
+  page,
+}) => {
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(ASKED);
+  await sort(page);
+  await expect(question(page)).toHaveText("Question 1 of 3");
+  const slide = page.getByRole("region").filter({ has: page.getByRole("radio") });
+  await expect(slide.getByRole("heading")).toHaveText("Are these 3 notes from here?");
+  await expect(slide).toContainText("The Quiet Harbor");
+  await expect(slide.getByRole("radio", { name: "Yes" })).toBeChecked();
+  await nextSlide(page);
+  await expect(question(page)).toHaveText("Question 2 of 3");
+  await expect(page.getByRole("heading", { name: "Are these 2 lines quotes" })).toBeFocused();
+  // One of them does not belong.
+  await page.getByRole("checkbox", { name: "Low tide" }).uncheck();
+  await page.getByRole("radio", { name: "Quotes" }).check();
+  await expect(page.getByText("Your progress is saved.")).toBeVisible();
+
+  // Home brings the reader back to the same question, also in a new tab.
+  await page.goto(`${server.url}/`);
+  const waiting = page.getByRole("region", { name: "Continue your import" });
+  await waiting.getByRole("link", { name: "The Quiet Harbor" }).click();
+  await expect(question(page)).toHaveText("Question 2 of 3");
+  await expect(page.getByRole("checkbox", { name: "Low tide" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Previous question" }).click();
+  await expect(question(page)).toHaveText("Question 1 of 3");
+  await page.getByRole("radio", { name: "No source" }).check();
+  await nextSlide(page);
+  await nextSlide(page);
+  await page.getByRole("radio", { name: "Join them" }).check();
+  await nextSlide(page);
+  await expect(page.getByRole("heading", { name: "All set" })).toBeFocused();
+  await page.getByRole("button", { name: "Change split words: Joined" }).click();
+  await page.getByRole("radio", { name: "Leave them" }).check();
+  await nextSlide(page);
+  await page.getByRole("button", { name: "Review your notes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  // The title that no note is from any more is still in the list, left out.
+  await expect(cards(page)).toHaveCount(4);
+  await expect(cards(page).filter({ hasText: "Salt keeps" })).toContainText("Quote");
+  await expect(cards(page).filter({ hasText: "Low tide" })).toContainText("Thought");
+  await expect(cards(page).filter({ hasText: "The Quiet Harbor" })).toHaveCount(1);
+  await expect(cards(page).filter({ hasText: "litera-ture" })).toHaveCount(1);
+  await expect(page.getByText("Your progress is saved.")).toBeVisible();
+  // The questions do not come back.
+  await page.reload();
+  await expect(cards(page)).toHaveCount(4);
+});
+
+test("NF-22 best guesses skip the rest, and another work can be chosen", async ({ server, page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(ASKED);
+  await sort(page);
+  // Going on with an answer that needs a choice asks for it first.
+  await page.getByRole("radio", { name: "Choose from your library" }).check();
+  await nextSlide(page);
+  await expect(page.getByRole("dialog", { name: "Where are these from?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question(page)).toHaveText("Question 1 of 3");
+  await page.getByRole("radio", { name: "Yes" }).check();
+  await page.getByRole("button", { name: "Use best guesses" }).click();
+  await expect(page.getByRole("heading", { name: "All set" })).toBeFocused();
+  await expect(page.getByText("Best guess")).toHaveCount(3);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  ).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Review your notes" }).click();
+  await expect(cards(page)).toHaveCount(3);
+});
+
+test("NF-20 sources are asked about before they are checked", async ({ server, page }) => {
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(
+    ["Salt - The Long Shore", "Oil - The Long Shore", "Lamps - The Long Shroe", "Tides - The Long Shore"]
+      .map((name) => `${name}\n\n- The sea.\n- The sand.`)
+      .join("\n\n"),
+  );
+  await sort(page);
+  await expect(question(page)).toHaveText(/^Question 1 of/);
+  await expect(page.getByRole("heading", { name: "Are these all from “The Long Shore”?" })).toBeVisible();
+  await page.getByRole("button", { name: "Use best guesses" }).click();
+  await expect(page.getByText("Your draft is saved.")).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Check your sources" }).click();
+  await expect(sources(page)).toHaveCount(4);
+  await expect(sources(page).nth(2)).toContainText("Lamps · The Long Shore · Podcast");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("NF-12 a review is not dropped while the box for its text cannot be read", async ({ server, page }) => {
+  await openReady(server, page, "/import/notes");
+  await box(page).fill(PASTED);
+  await sort(page);
+  const back = page.getByRole("button", { name: "Back to the text" });
+  await expect(back).toBeVisible();
+  await page.route("**/api/note-import/draft", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: "{}" }),
+  );
+  await page.reload();
+  await expect(cards(page).first()).toBeVisible();
+  await expect(back).toBeHidden();
+  await page.unroute("**/api/note-import/draft");
+  await page.reload();
+  await expect(back).toBeVisible();
 });

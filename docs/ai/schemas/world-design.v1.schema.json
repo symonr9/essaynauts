@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:essaynauts:world-design:v1",
+  "title": "WorldDesign",
+  "description": "One planet a model designed for a work.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "about": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "weather": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "feature": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+    },
+    "change": {
+      "type": "string",
+      "enum": [
+        "bridge",
+        "lights",
+        "bloom",
+        "thaw",
+        "flood"
+      ]
+    },
+    "stages": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "started": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        },
+        "finished": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+        }
+      },
+      "required": [
+        "added",
+        "started",
+        "finished"
+      ],
+      "additionalProperties": false
+    },
+    "shell": {
+      "type": "string",
+      "enum": [
+        "round",
+        "wide",
+        "lobes",
+        "broken",
+        "stepped",
+        "tilted"
+      ]
+    },
+    "terrain": {
+      "type": "string",
+      "enum": [
+        "atolls",
+        "continent",
+        "belts",
+        "terraces",
+        "split",
+        "cap"
+      ]
+    },
+    "surface": {
+      "type": "object",
+      "properties": {
+        "sea": {
+          "type": "string",
+          "pattern": "^#?[0-9a-f]{6}$"
+        },
+        "land": {
+          "type": "string",
+          "pattern": "^#?[0-9a-f]{6}$"
+        },
+        "stone": {
+          "type": "string",
+          "pattern": "^#?[0-9a-f]{6}$"
+        },
+        "glow": {
+          "type": "string",
+          "pattern": "^#?[0-9a-f]{6}$"
+        },
+        "cloud": {
+          "type": "string",
+          "pattern": "^#?[0-9a-f]{6}$"
+        },
+        "sky": {
+          "type": "string",
+          "pattern": "^#?[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "sea",
+        "land",
+        "stone",
+        "glow",
+        "cloud",
+        "sky"
+      ],
+      "additionalProperties": false
+    },
+    "colors": {
+      "minItems": 2,
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^#?[0-9a-f]{6}$"
+      }
+    },
+    "things": {
+      "minItems": 2,
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "pattern": "^[^<>{}[\\]\\\\\\p{C}\\p{Zl}\\p{Zp}]+$"
+          },
+          "parts": {
+            "minItems": 1,
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "shape": {
+                  "type": "string",
+                  "enum": [
+                    "oval",
+                    "box",
+                    "line",
+                    "curve",
+                    "poly"
+                  ]
+                },
+                "color": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "at": {
+                  "minItems": 4,
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 56
+                  }
+                },
+                "flat": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "shape",
+                "color",
+                "at",
+                "flat"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "parts"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "markings": {
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "shape": {
+            "type": "string",
+            "enum": [
+              "oval",
+              "box",
+              "line",
+              "curve",
+              "poly"
+            ]
+          },
+          "color": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "at": {
+            "minItems": 4,
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -8,
+              "maximum": 56
+            }
+          },
+          "flat": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shape",
+          "color",
+          "at",
+          "flat"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "name",
+    "about",
+    "weather",
+    "feature",
+    "change",
+    "stages",
+    "shell",
+    "terrain",
+    "surface",
+    "colors",
+    "things",
+    "markings"
+  ],
+  "additionalProperties": false
+}

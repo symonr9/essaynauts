@@ -8,6 +8,8 @@ Readers search a free source for details and search the web for a cover. No step
 | --- | --- | --- | --- |
 | Book | [Open Library](https://openlibrary.org/developers/api) | What it gives today | Asks not to serve high-traffic commercial use |
 | TV show | [TVmaze](https://www.tvmaze.com/api) | Summary, genres, network, seasons, status | CC BY-SA with a link back. 20 calls in 10 seconds for each address. |
+| Podcast | [Podcast Index](https://api.podcastindex.org/tos_accept) | Title, host, genres and the addresses of the feed and cover | Free for any lawful use, also commercial. No bulk copying. Read on 2026-12-30. |
+| Podcast | The show’s own feed | Description, hosts, cover and the list of episodes | The show’s own words and picture |
 | Movie and game | [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) | Title, year, director or developer, runtime, platforms, series | Public domain |
 | Movie and game | [Wikipedia](https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content) | The opening paragraph, as the description | CC BY-SA with a link back |
 

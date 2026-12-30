@@ -206,7 +206,7 @@ export function LibraryPage() {
             empty={
               filtered
                 ? "No results. Try a different search, or clear your filters."
-                : "Books, movies, TV shows, games, articles and talks will show up here. Add one by hand or import a file."
+                : "Books, movies, TV shows, games, podcasts, articles and talks will show up here. Add one by hand or import a file."
             }
           />
         )}

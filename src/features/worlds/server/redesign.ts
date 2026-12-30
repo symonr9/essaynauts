@@ -58,7 +58,8 @@ export async function redesignPlanet(
     }
     const kept = { ...recipe, tier: tierOfFeature(recipe.feature) };
     tx.update(planet)
-      .set({ recipe: JSON.stringify(kept) })
+      // The reader chose a look, so one that is on its way is not needed any more.
+      .set({ recipe: JSON.stringify(kept), formingSince: null })
       .where(eq(planet.id, row.id))
       .run();
     app.audit(tx, "world.redesign", bookId);

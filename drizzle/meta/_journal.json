@@ -155,6 +155,69 @@
       "when": 1798499415218,
       "tag": "0021_auto_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798563870749,
+      "tag": "0022_dynamic_designs",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1798565500163,
+      "tag": "0023_forming_fauna",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798569533391,
+      "tag": "0024_forming_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798571087311,
+      "tag": "0025_citation_in_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1798573635821,
+      "tag": "0026_drop_subjects",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1798584446969,
+      "tag": "0027_import_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1798586432196,
+      "tag": "0028_import_sources_known",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798595436336,
+      "tag": "0029_linked_parts",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798600666498,
+      "tag": "0030_forming_worlds",
+      "breakpoints": true
     }
   ]
 }

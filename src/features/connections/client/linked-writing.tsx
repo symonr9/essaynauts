@@ -9,10 +9,10 @@ import { inFront, rescueFocus } from "@/ui/rescue-focus";
 import { useWindow } from "@/ui/in-window";
 import { useProblem } from "@/ui/use-problem";
 import type { Resource } from "@/ui/use-resource";
-import { LINKABLE, type Linkable, type LinkedItem, type LinkedPage } from "../shared/connections";
+import type { Linkable, LinkedItem, LinkedPage } from "../shared/connections";
 import { type Picked, WritingPicker } from "./writing-picker";
 
-export const ADDRESS: Record<Linkable, string> = { note: "/notes", essay: "/essays", subject: "/subjects" };
+export const ADDRESS: Record<Linkable, string> = { note: "/notes", essay: "/essays" };
 
 interface LinkedWritingProps {
   kind: Linkable;
@@ -59,11 +59,9 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
   const add = (first: () => Promise<void>, picked: Picked) =>
     run(first, () => api("POST", path, picked), "Linked.");
   const remove = (links: Resource<LinkedPage>, item: LinkedItem, position: number) =>
-    void run(
-      links.reload,
-      () => api("DELETE", `${path}/${item.id}`),
-      item.main ? "Unlinked. This subject no longer has a main essay." : "Unlinked.",
-    ).then((ok) => ok && focusRow(list.current, position));
+    void run(links.reload, () => api("DELETE", `${path}/${item.id}`), "Unlinked.").then(
+      (ok) => ok && focusRow(list.current, position),
+    );
   return (
     <div className="stack-tight focus-target" ref={area} tabIndex={-1}>
       <Notice>{notice}</Notice>
@@ -107,7 +105,7 @@ export function LinkedWriting({ kind, id, readOnly, asking, onChange, onLate }: 
             <WritingPicker
               title="Link writing"
               open={picking}
-              kinds={kind === "subject" ? ["note", "essay", "subject"] : [...LINKABLE].reverse()}
+              kinds={["essay", "note"]}
               self={{ kind, id }}
               onClose={() => {
                 setPicking(false);

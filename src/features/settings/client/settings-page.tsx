@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { AiSummaries, SmartSearch, useSearchStatus } from "@/features/answers/client/answer-settings";
 import { useAnswers } from "@/features/answers/client/use-answers";
+import { refreshDesigns } from "@/features/worlds/client/design-line";
 import { BackupPanel } from "@/features/backup/client/backup-panel";
 import type { BackupStatus } from "@/features/backup/shared/backup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
@@ -26,6 +27,11 @@ export function SettingsPage() {
   const answers = useAnswers();
   const backup = useResource<BackupStatus>("/backup");
   const { say } = saving;
+  // A new key, model or limit can let creatures that wait go on. Reading the same settings again changes nothing.
+  const chosen = answers.data && JSON.stringify(answers.data);
+  useEffect(() => {
+    if (chosen) refreshDesigns().catch(() => {});
+  }, [chosen]);
   const current = useRef(category);
   // What was saved in one category says nothing about the next. A failure stays until something else is saved.
   useEffect(() => {
@@ -43,14 +49,21 @@ export function SettingsPage() {
       ? !isLoading(backup) && !isLoading(answers)
       : INSIDE[place] !== "answers" || (!isLoading(search) && !isLoading(answers));
   const arrived = useRef("");
+  const waited = useRef("");
   // A link to one setting opens what holds it and starts there.
   useEffect(() => {
     if (arrived.current === place) return;
     if (!INSIDE[place]) arrived.current = "";
+    if (INSIDE[place] && !isReady) waited.current = place;
     if (!INSIDE[place] || !isReady) return;
     arrived.current = place;
-    // The reader began elsewhere while this loaded.
-    if (document.activeElement?.closest(".settings-panel:not([hidden]) :is(input, select, textarea)")) return;
+    // The reader began elsewhere while this loaded. The link that led here does not count.
+    const begun = waited.current === place ? ", button, summary, a" : "";
+    waited.current = "";
+    const at = document.activeElement?.closest(
+      `.settings-panel:not([hidden]) :is(input, select, textarea${begun})`,
+    );
+    if (at && at.getAttribute("href") !== `#${place}`) return;
     const target = document.getElementById(place);
     const advanced = target?.closest("details");
     if (advanced) advanced.open = true;
@@ -75,7 +88,13 @@ export function SettingsPage() {
         />
       </>
     ),
-    worlds: <WorldTuner say={say} onFailed={failedIn("worlds", "Your change in Worlds wasn’t saved.")} />,
+    worlds: (
+      <WorldTuner
+        answers={answers}
+        say={say}
+        onFailed={failedIn("worlds", "Your change in Worlds wasn’t saved.")}
+      />
+    ),
     data: (
       <>
         <section className="stack-tight" aria-labelledby="import">

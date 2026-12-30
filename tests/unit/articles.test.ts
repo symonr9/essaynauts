@@ -115,7 +115,7 @@ describe("ART-02 the world of an article", () => {
     const item = await add({ url: LINK });
     expect(planets(item.id)).toBe(0);
     expect(item.discoveries).toEqual({ planetRevealed: false, started: false, finished: false });
-    expect(await ok("GET", `/worlds/${item.id}`)).toEqual({ world: null, waiting: 0 });
+    expect(await ok("GET", `/worlds/${item.id}`)).toEqual({ world: null, waiting: 0, isDynamic: false });
     const read = await change(item, { status: "finished" });
     expect(read.discoveries).toEqual({ planetRevealed: true, started: true, finished: true });
     expect(read.readCount).toBe(1);

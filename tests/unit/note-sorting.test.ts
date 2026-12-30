@@ -21,8 +21,8 @@ describe("SORT-01 the contract", () => {
   const read = (file: string) => JSON.parse(fs.readFileSync(path.resolve("docs/ai", file), "utf8"));
 
   it("is the one in the documentation, and its example can be used", () => {
-    expect(read("schemas/note-sorting.v1.schema.json")).toEqual(z.toJSONSchema(sorting));
-    const { request, reply } = read("examples/note-sorting.v1.json");
+    expect(read("schemas/note-sorting.v2.schema.json")).toEqual(z.toJSONSchema(sorting));
+    const { request, reply } = read("examples/note-sorting.v2.json");
     expect(sorting.parse(reply)).toEqual(reply);
     expect(faultsOf(request.lines, reply, request)).toEqual([]);
     for (const key of Object.keys(reply)) {
@@ -438,7 +438,7 @@ describe("SORT-04 asking a model", () => {
       "another shape",
       JSON.stringify({ ...best, notes: best.notes.map((note) => ({ ...note, text: "Made up." })) }),
     ],
-    ["another version", JSON.stringify({ ...best, version: 2 })],
+    ["another version", JSON.stringify({ ...best, version: 1 })],
   ])("gives up after %s twice", async (_name, reply) => {
     const { ask, asked } = model(reply, reply, good);
     expect(await sortWith(ask, input)).toBeNull();
@@ -449,5 +449,33 @@ describe("SORT-04 asking a model", () => {
   it("explains every rule that a reply is held to", () => {
     const { system } = sortTask(input);
     for (const rule of Object.keys(DEFAULT_RULES)) expect(system).toContain(`rules.${rule}`);
+  });
+});
+
+describe("SORT-03 labels of the reader", () => {
+  it("makes a Quote of Quote: and takes Context: out of its words, whatever the reply says", () => {
+    const lines = ["Quote: The tide keeps", "Context: At the funeral", "no diary."];
+    const { best } = keyOf(NOTES.find(({ id }) => id === "sermon")!);
+    const reply = {
+      ...best,
+      notes: [{ ...best.notes[0]!, kind: "thought" as const, start: 1, end: 3 }],
+    };
+    expect(makeNotes(lines, reply)[0]).toMatchObject({
+      kind: "quote",
+      text: "The tide keeps\nno diary.",
+      repaired: "The tide keeps\nno diary.",
+      comment: "Context: At the funeral",
+    });
+    const above = { ...reply, notes: [{ ...reply.notes[0]!, kind: "quote" as const, end: 2 }] };
+    expect(makeNotes(["Context: x", "Quote: y"], above)[0]).toMatchObject({
+      text: "y",
+      comment: "Context: x",
+    });
+    const only = { ...reply, notes: [{ ...reply.notes[0]!, kind: "quote" as const, end: 1 }] };
+    expect(makeNotes(["Context: x"], only)[0]).toMatchObject({ kind: "thought", comment: "" });
+    // A Thought keeps every line.
+    const own = ["Context: In June", "The sea was calm."];
+    const thought = { ...reply, notes: [{ ...reply.notes[0]!, end: 2 }] };
+    expect(makeNotes(own, thought)[0]).toMatchObject({ kind: "thought", text: own.join("\n"), comment: "" });
   });
 });

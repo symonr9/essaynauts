@@ -606,6 +606,25 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "DROP INDEX planet_forming; ALTER TABLE planet DROP COLUMN forming_since",
+  "ALTER TABLE note_book DROP COLUMN part",
+  "ALTER TABLE import_source DROP COLUMN url; ALTER TABLE import_source DROP COLUMN unmarked",
+  "ALTER TABLE import_source DROP COLUMN sorting; ALTER TABLE import_source DROP COLUMN book_id; DROP TABLE import_draft",
+  // A restore compares the words of each index, so these are as they shipped.
+  [
+    "CREATE TABLE subject (id text PRIMARY KEY NOT NULL, owner_id text NOT NULL REFERENCES owner(id), name text NOT NULL, key text NOT NULL, main_essay_id text REFERENCES essay(id) ON DELETE set null, created_at text NOT NULL)",
+    "ALTER TABLE connection ADD subject_id text REFERENCES subject(id) ON DELETE cascade",
+    "ALTER TABLE connection ADD other_subject_id text REFERENCES subject(id) ON DELETE cascade",
+    "ALTER TABLE reflection ADD subject_id text REFERENCES subject(id) ON DELETE set null",
+    "CREATE UNIQUE INDEX `subject_key` ON `subject` (`owner_id`,`key`)",
+    "CREATE INDEX `connection_subject` ON `connection` (`subject_id`)",
+    "CREATE INDEX `connection_other_subject` ON `connection` (`other_subject_id`)",
+    "CREATE INDEX `reflection_subject` ON `reflection` (`subject_id`)",
+  ].join(";"),
+  "ALTER TABLE essay_citation DROP COLUMN used;",
+  "DROP INDEX specimen_forming",
+  "ALTER TABLE specimen DROP COLUMN forming;",
+  "ALTER TABLE creature DROP COLUMN preset; DROP INDEX audit_recent",
   "ALTER TABLE reader_settings DROP COLUMN auto_sources;",
   "ALTER TABLE reader_settings DROP COLUMN quote_covers; ALTER TABLE reader_settings DROP COLUMN note_covers;",
   "ALTER TABLE book DROP COLUMN cover_crop;",
@@ -689,10 +708,34 @@ describe("BACKUP-01 pictures and older backups", () => {
     });
   });
 
+  it("restores a backup that has subjects without them, and keeps the reflections and other links", async () => {
+    const { browse } = await filled();
+    const [one, two] = [
+      (await browse("POST", "/notes", { kind: "thought", text: "One" })).body.id,
+      (await browse("POST", "/notes", { kind: "thought", text: "Two" })).body.id,
+    ];
+    await browse("POST", `/linked/note/${one}`, { kind: "note", id: two });
+    await browse("POST", "/reflections", { claim: "Kept", text: "T" });
+    const bytes = altered(await backupOf(browse), (db) => {
+      rewind(db, 5);
+      db.exec(`INSERT INTO subject SELECT 's', id, 'Trust', 'trust', NULL, '2026-01-01' FROM owner;
+        INSERT INTO connection (id, owner_id, pair, note_id, subject_id, created_at)
+          SELECT 'c', id, 'p', '${one}', 's', '2026-01-01' FROM owner;
+        UPDATE reflection SET subject_id = 's';`);
+    });
+    const checked = await browse("POST", "/restore", bytes);
+    expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);
+    const restored = browserFor(current());
+    const links = (await restored("GET", `/linked/note/${one}`)).body;
+    expect(links).toMatchObject({ total: 1, links: [{ recordId: two }] });
+    const { reflections } = (await restored("GET", "/reflections")).body;
+    expect(reflections).toMatchObject([{ claim: "Kept", from: null }]);
+  });
+
   it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
     const { browse } = await filled();
     await browse("PATCH", "/settings", { theme: "day" });
-    const bytes = altered(await backupOf(browse), (db) => rewind(db, 1));
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 10));
     await browse("PATCH", "/settings", { theme: "night", autoSources: false });
     const checked = await browse("POST", "/restore", bytes);
     expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);
@@ -775,7 +818,7 @@ describe("BACKUP-02 what a sound backup must never trip over", () => {
   it("does not call a backup damaged when another program holds its upgrade copy", async () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 1);
+      rewind(db, 4);
     });
     const real = fs.renameSync;
     jest.spyOn(fs, "renameSync").mockImplementation((from, to) => {

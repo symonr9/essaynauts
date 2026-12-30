@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Globe, Portrait } from "@/features/worlds/client/art";
 import { useArrivingArt } from "@/features/worlds/client/settling";
-import { climateLabel, describePlanet } from "@/features/worlds/shared/planet";
+import { describePlanet, weatherOf } from "@/features/worlds/shared/planet";
 import type { World, WorldBook, WorldView } from "@/features/worlds/shared/worlds";
 import { Notice } from "@/ui/controls";
 import { focusRow } from "@/ui/paged";
@@ -28,6 +28,7 @@ function Planet({ world, large }: { world: World | null; large?: boolean }) {
   return (
     <Globe
       recipe={world?.recipe ?? null}
+      isForming={world?.isForming}
       stage={world?.stage ?? 0}
       moons={world?.moons}
       influence={world?.influence}
@@ -75,11 +76,7 @@ export function LibraryList({ books, view, isDated, reload, onChanged, empty }: 
     () => setNotice(""),
   );
   const shown = books.length ? (
-    <ul
-      className={`library-list ${isMap ? "sky world-map" : `world-${view}`}`}
-      data-theme={isMap ? "night" : undefined}
-      aria-label="Your library"
-    >
+    <ul className={`library-list ${isMap ? "sky world-map" : `world-${view}`}`} aria-label="Your library">
       {books.map((book) => {
         const { id, medium, form, title, author, status, rating, cover, coverCrop, world, finishedOn } = book;
         const words = wordsFor(medium);
@@ -232,15 +229,16 @@ interface SurfaceProps {
 
 /** The world along the foot of a card: its planet, the look of it and who lives there. */
 function Surface({ world, isBook }: SurfaceProps) {
-  const { recipe, stage = 0, moons = 0, residents = 0, previews = [] } = world ?? {};
+  const { recipe, isForming, stage = 0, moons = 0, residents = 0, previews = [] } = world ?? {};
   const shown = previews.slice(0, MAX_RESIDENTS);
   return (
     <div className="work-world small">
       <Planet world={world} large />
       <div className="work-surface">
-        {recipe && (
+        {isForming && <p className="quiet">Its planet is forming.</p>}
+        {recipe && !isForming && (
           <p>
-            {climateLabel(recipe.climate)}. {describePlanet(recipe, stage).landscape}
+            {weatherOf(recipe)}. {describePlanet(recipe, stage).landscape}
           </p>
         )}
         <p className="quiet resident-row">

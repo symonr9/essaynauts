@@ -133,9 +133,9 @@ describe("LOCAL-01 request boundary", () => {
       start: 0,
       end: 7,
     });
-    const { body: subject } = await browse("POST", "/subjects", { name: "Trust" });
+    const { body: other } = await browse("POST", "/notes", { kind: "thought", text: "Trust" });
     const links = `/linked/note/${quote.id}`;
-    const { body: linked } = await browse("POST", links, { kind: "subject", id: subject.id });
+    const { body: linked } = await browse("POST", links, { kind: "note", id: other.id });
     for (const path of [
       `/highlights/${marked.highlights[0].id}`,
       `/tags/${quote.tags[0].id}`,
