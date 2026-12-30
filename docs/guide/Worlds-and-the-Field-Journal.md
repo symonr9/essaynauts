@@ -38,8 +38,22 @@ Dynamic makes up to 20 designs an hour, counting tries that fail. You can change
 
 ## Keep a Field Journal
 
-The Field Journal holds everything you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed.
+The Field Journal holds everything you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed. A new plant or creature is marked **New** until you open it. An artifact or event is marked **New** the first time you see it here.
 
-![The Field Journal, open like a book.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/field-journal.webp)
+![The Field Journal, open like a book, with page numbers below it.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/field-journal.webp)
+
+The journal opens on your Fauna. Use **Show** to see Flora, artifacts and celestial events, or **Everything** together, with Fauna on the left page and Flora on the right. Turn a page with the numbers below the book or the left and right arrow keys. When you come back, it is where you left it.
+
+| To do this | Choose this |
+| --- | --- |
+| Keep a find close | The heart beside its name |
+| See only your favorites | The heart above the journal |
+| Find one by rarity or date, or one you haven't written about | **Filters** |
+| Go through finds one by one | The arrows in an open entry |
+| Save a plant or creature as a picture | **Save as picture** in its entry |
+
+A saved picture holds only the art, without your nickname, what you wrote or the work's title.
+
+Drafts whose Fauna still wait are listed below the first page.
 
 In **Settings**, you can choose how natural or strange new finds are and how often rare ones appear.

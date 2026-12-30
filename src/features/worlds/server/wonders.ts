@@ -2,21 +2,13 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { contains, pageOf, readCursor } from "@/server/db/query";
+import { contains } from "@/server/db/query";
 import type { Db } from "@/server/db/library";
 import { book, essay, note, wonder } from "@/server/db/schema";
 import type { App } from "@/server/platform/app";
-import type { JournalSort } from "../shared/worlds";
-import {
-  type Drawn,
-  makeWonder,
-  type Wonder,
-  type WonderKind,
-  type WonderPage,
-  wonderRecipe,
-} from "../shared/wonders";
+import type { JournalFilter } from "../shared/worlds";
+import { type Drawn, makeWonder, type Wonder, type WonderKind, wonderRecipe } from "../shared/wonders";
 
-const PAGE_SIZE = 24;
 /** Look this many times for a name the reader does not have yet. After that a name may repeat. */
 const TRIES = 24;
 
@@ -109,7 +101,7 @@ const other = alias(book, "other_book");
 const shownTitle = (from: typeof book | typeof other) =>
   sql<string | null>`case when ${from.hiddenAt} is null then ${from.title} end`;
 
-const select = (app: App, key = sql`${wonder.foundAt}`) =>
+const select = (app: App) =>
   app.db
     .select({
       id: wonder.id,
@@ -123,7 +115,8 @@ const select = (app: App, key = sql`${wonder.foundAt}`) =>
       otherTitle: shownTitle(other),
       essayId: wonder.essayId,
       essayTitle: sql<string | null>`case when ${essay.trashedAt} is null then ${essay.title} end`,
-      key: sql<string>`${key}`,
+      favorite: wonder.favorite,
+      seenAt: wonder.seenAt,
     })
     .from(wonder)
     .innerJoin(book, eq(book.id, wonder.bookId))
@@ -140,7 +133,7 @@ function readRecipe(stored: string) {
   }
 }
 
-function present(row: Omit<Row, "key">): Wonder {
+function present(row: Row): Wonder {
   const { id, kind, name, foundAt, bookId, title, otherId, otherTitle, essayId, essayTitle } = row;
   const named = (of: string, as: string | null) =>
     as === null ? { book: null, inHidden: true } : { book: { id: of, title: as } };
@@ -152,6 +145,8 @@ function present(row: Omit<Row, "key">): Wonder {
     recipe: readRecipe(row.recipe),
     books: [named(bookId, title), ...(otherId ? [named(otherId, otherTitle)] : [])],
     essay: essayId && essayTitle !== null ? { id: essayId, title: essayTitle } : null,
+    isFavorite: row.favorite,
+    isNew: row.seenAt === null,
   };
 }
 
@@ -162,17 +157,8 @@ export const eventOf = (app: App, essayId: string): Wonder | null => {
   return row ? present(row) : null;
 };
 
-interface WonderQuery {
-  search: string;
-  bookId: string | null;
-  since: string | null;
-  until: string | null;
-  sort: JournalSort;
-  down?: boolean;
-  after: string | null;
-}
-
-export function listWonders(app: App, query: WonderQuery): WonderPage {
+/** Artifacts and events for the end of the Field Journal, a spread at a time. */
+export function wondersFor(app: App, query: JournalFilter) {
   const down = query.down ?? query.sort === "found";
   const by = {
     found: sql`${wonder.foundAt}`,
@@ -185,6 +171,7 @@ export function listWonders(app: App, query: WonderQuery): WonderPage {
     query.bookId ? or(eq(wonder.bookId, query.bookId), eq(wonder.otherBookId, query.bookId)) : undefined,
     query.since ? gte(wonder.foundAt, query.since) : undefined,
     query.until ? lt(wonder.foundAt, query.until) : undefined,
+    query.favorite ? eq(wonder.favorite, true) : undefined,
     query.search
       ? or(
           contains(wonder.name, query.search),
@@ -193,18 +180,28 @@ export function listWonders(app: App, query: WonderQuery): WonderPage {
         )
       : undefined,
   );
-  const rows = select(app, by)
-    .where(and(matching, readCursor(query.after, by, wonder.id, down)))
-    .orderBy(down ? desc(by) : asc(by), down ? desc(wonder.id) : asc(wonder.id))
-    .limit(PAGE_SIZE + 1)
-    .all();
-  const { items, next } = pageOf(rows, PAGE_SIZE);
-  const { total } = app.db
-    .select({ total: sql<number>`count(*)` })
-    .from(wonder)
-    .innerJoin(book, eq(book.id, wonder.bookId))
-    .leftJoin(other, eq(other.id, wonder.otherBookId))
-    .where(matching)
-    .get()!;
-  return { wonders: items.map(present), total, next };
+  // They have no rarity and nothing is written about them, so a choice about either leaves them out.
+  const isLeftOut = query.tier !== null || query.unwritten;
+  return {
+    count: () =>
+      isLeftOut
+        ? 0
+        : app.db
+            .select({ total: sql<number>`count(*)` })
+            .from(wonder)
+            .innerJoin(book, eq(book.id, wonder.bookId))
+            .leftJoin(other, eq(other.id, wonder.otherBookId))
+            .where(matching)
+            .get()!.total,
+    list: (limit: number, offset: number) =>
+      isLeftOut
+        ? []
+        : select(app)
+            .where(matching)
+            .orderBy(down ? desc(by) : asc(by), down ? desc(wonder.id) : asc(wonder.id))
+            .limit(limit)
+            .offset(offset)
+            .all()
+            .map(present),
+  };
 }

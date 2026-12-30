@@ -606,6 +606,7 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  "ALTER TABLE specimen DROP COLUMN favorite; ALTER TABLE specimen DROP COLUMN seen_at; ALTER TABLE wonder DROP COLUMN favorite; ALTER TABLE wonder DROP COLUMN seen_at",
   "DROP INDEX planet_forming; ALTER TABLE planet DROP COLUMN forming_since",
   "ALTER TABLE note_book DROP COLUMN part",
   "ALTER TABLE import_source DROP COLUMN url; ALTER TABLE import_source DROP COLUMN unmarked",
@@ -717,7 +718,7 @@ describe("BACKUP-01 pictures and older backups", () => {
     await browse("POST", `/linked/note/${one}`, { kind: "note", id: two });
     await browse("POST", "/reflections", { claim: "Kept", text: "T" });
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 5);
+      rewind(db, 6);
       db.exec(`INSERT INTO subject SELECT 's', id, 'Trust', 'trust', NULL, '2026-01-01' FROM owner;
         INSERT INTO connection (id, owner_id, pair, note_id, subject_id, created_at)
           SELECT 'c', id, 'p', '${one}', 's', '2026-01-01' FROM owner;
@@ -735,7 +736,7 @@ describe("BACKUP-01 pictures and older backups", () => {
   it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
     const { browse } = await filled();
     await browse("PATCH", "/settings", { theme: "day" });
-    const bytes = altered(await backupOf(browse), (db) => rewind(db, 10));
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 11));
     await browse("PATCH", "/settings", { theme: "night", autoSources: false });
     const checked = await browse("POST", "/restore", bytes);
     expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);

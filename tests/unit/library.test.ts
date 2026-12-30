@@ -173,7 +173,7 @@ describe("LIB-01 books and editions", () => {
         expect(await all(list, `sort=${sort}&dir=desc`)).toEqual(up.toReversed());
       }
     }
-    for (const list of ["books", "notes", "essays", "journal", "wonders"])
+    for (const list of ["books", "notes", "essays", "journal", "spreads"])
       for (const dir of ["sideways", "constructor"])
         expect((await browse("GET", `/${list}?dir=${dir}`)).status).toBe(400);
   });

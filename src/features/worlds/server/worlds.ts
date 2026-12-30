@@ -17,10 +17,11 @@ import {
   milestone,
   planet,
   specimen,
+  wonder,
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { eventOf } from "./wonders";
+import { eventOf, wondersFor } from "./wonders";
 import { makePlanet, moonsFor, type Stage } from "../shared/planet";
 import { encounter } from "../shared/specimen-words";
 import { type Offer } from "../shared/specimens";
@@ -28,11 +29,15 @@ import type {
   BookWorld,
   EssayArt,
   EssayWorlds,
+  favoriteInput,
   influenceInput,
   JournalEntry,
+  JournalFilter,
   JournalPage,
-  JournalSort,
+  JournalSpread,
+  Kept,
   observationInput,
+  seenInput,
   Slot,
   Specimen,
   SpecimenPage,
@@ -42,12 +47,14 @@ import type {
   WorldBookPage,
   WaitingFauna,
 } from "../shared/worlds";
-import { OBSERVATION_EXCERPT, FORMING_NAME } from "../shared/worlds";
+import { FORMING_NAME, LEAF, OBSERVATION_EXCERPT } from "../shared/worlds";
 import { hasSource } from "./designs";
 import { readContext, readMotif, readPlanet, readSpecimen } from "./settle";
 
 const PAGE_SIZE = 48;
 const PREVIEWS = 3;
+/** What an observation can hold and still say nothing. */
+const BLANK = " \t\r\n\u00a0";
 /** A system shows this many places, so one typing mistake cannot ask for thousands. */
 const PLACES = 60;
 /** More books than a list of choices can hold comfortably. The search finds the rest by title. */
@@ -337,19 +344,6 @@ export function getSystem(app: App, bookId: string): System {
   };
 }
 
-export interface JournalQuery {
-  search: string;
-  kind: Specimen["kind"] | null;
-  /** A book's ID, or "none" for creatures that belong to no book. */
-  bookId: string | null;
-  /** Found at or after the first moment, and before the second. */
-  since: string | null;
-  until: string | null;
-  sort: JournalSort;
-  down?: boolean;
-  after: string | null;
-}
-
 /** Books that have residents, so the journal can be narrowed to one. */
 export function listHomes(app: App): { homes: { id: string; title: string }[] } {
   const homes = app.db
@@ -369,7 +363,8 @@ export function listHomes(app: App): { homes: { id: string; title: string }[] } 
   return { homes };
 }
 
-export function listJournal(app: App, query: JournalQuery): JournalPage {
+/** What matches, and the order it stands in. */
+function specimensFor(app: App, query: JournalFilter) {
   const down = query.down ?? query.sort === "found";
   const by = {
     found: sql`${specimen.foundAt}`,
@@ -379,10 +374,13 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
   const atBook = query.bookId === "none" ? isNull(specimen.bookId) : eq(specimen.bookId, query.bookId ?? "");
   const matching = and(
     eq(specimen.ownerId, app.ownerId),
-    query.kind ? eq(specimen.kind, query.kind) : undefined,
+    query.kind === "fauna" || query.kind === "flora" ? eq(specimen.kind, query.kind) : undefined,
     query.bookId ? atBook : undefined,
     query.since ? gte(specimen.foundAt, query.since) : undefined,
     query.until ? lt(specimen.foundAt, query.until) : undefined,
+    query.tier ? eq(specimen.tier, query.tier) : undefined,
+    query.unwritten ? sql`trim(${specimen.observation}, ${BLANK}) = ''` : undefined,
+    query.favorite ? eq(specimen.favorite, true) : undefined,
     query.search
       ? or(
           contains(shownSpecies, query.search),
@@ -392,30 +390,134 @@ export function listJournal(app: App, query: JournalQuery): JournalPage {
         )
       : undefined,
   );
-  const rows = app.db
-    .select({
-      ...specimenColumns,
-      // One character past the excerpt tells the page that the observation goes on.
-      observation: sql<string>`substr(${specimen.observation}, 1, ${OBSERVATION_EXCERPT + 1})`,
-      key: by,
-    })
-    .from(specimen)
-    .leftJoin(book, eq(book.id, specimen.bookId))
-    .where(and(matching, readCursor(query.after, by, specimen.id, down)))
-    .orderBy(down ? desc(by) : asc(by), down ? desc(specimen.id) : asc(specimen.id))
-    .limit(PAGE_SIZE + 1)
-    .all();
-  const { items, next } = pageOf(rows, PAGE_SIZE);
+  const rows = (where?: SQL) =>
+    app.db
+      .select({
+        ...specimenColumns,
+        // One character past the excerpt tells the page that the observation goes on.
+        observation: sql<string>`substr(${specimen.observation}, 1, ${OBSERVATION_EXCERPT + 1})`,
+        favorite: specimen.favorite,
+        seenAt: specimen.seenAt,
+        key: by,
+      })
+      .from(specimen)
+      .leftJoin(book, eq(book.id, specimen.bookId))
+      .where(and(matching, where))
+      .orderBy(down ? desc(by) : asc(by), down ? desc(specimen.id) : asc(specimen.id));
+  return { down, by, matching, rows };
+}
+type EntryRow = SpecimenRow & Pick<typeof specimen.$inferSelect, "observation" | "favorite" | "seenAt">;
+const presentEntry = (row: EntryRow): JournalEntry => ({
+  ...present(row),
+  ...keptOf(row),
+  observation: row.observation,
+});
+const keptOf = ({ favorite, seenAt }: Pick<EntryRow, "favorite" | "seenAt">): Kept => ({
+  isFavorite: favorite,
+  isNew: seenAt === null,
+});
+
+export function listJournal(app: App, query: JournalFilter & { after: string | null }): JournalPage {
+  const { down, by, matching, rows } = specimensFor(app, query);
+  const { items, next } = pageOf(
+    rows(readCursor(query.after, by, specimen.id, down))
+      .limit(PAGE_SIZE + 1)
+      .all(),
+    PAGE_SIZE,
+  );
   const { total } = app.db
     .select({ total: sql<number>`count(*)` })
     .from(specimen)
     .leftJoin(book, eq(book.id, specimen.bookId))
     .where(matching)
     .get()!;
-  const unfiltered = !query.search && !query.bookId && !query.since && !query.until;
-  const waiting = !query.after && unfiltered && query.kind !== "flora" ? waitingFauna(app) : [];
-  const specimens = items.map((row): JournalEntry => ({ ...present(row), observation: row.observation }));
-  return { specimens, waiting, total, next };
+  return { specimens: items.map(presentEntry), total, next };
+}
+
+/** One spread of the Field Journal. A spread past the last one shows the last, because finds can leave a list. */
+export function getSpread(app: App, asked: JournalFilter & { page: number }): JournalSpread {
+  const wonders = wondersFor(app, asked);
+  const { matching, rows } = specimensFor(app, { ...asked, kind: null });
+  const found = app.db
+    .select({ kind: specimen.kind, total: sql<number>`count(*)` })
+    .from(specimen)
+    .leftJoin(book, eq(book.id, specimen.bookId))
+    .where(matching)
+    .groupBy(specimen.kind)
+    .all();
+  const totalOf = (kind: Specimen["kind"]) => found.find((one) => one.kind === kind)?.total ?? 0;
+  const totals = {
+    fauna: totalOf("fauna"),
+    flora: totalOf("flora"),
+    wonders: wonders.count(),
+  };
+  const shown = (kind: keyof typeof totals) => (!asked.kind || asked.kind === kind ? totals[kind] : 0);
+  // One kind alone fills both sides.
+  const each = asked.kind ? 2 * LEAF : LEAF;
+  const specimenPages = Math.ceil(Math.max(shown("fauna"), shown("flora")) / each);
+  const pages = Math.max(1, specimenPages + Math.ceil(shown("wonders") / (2 * LEAF)));
+  const page = Math.min(asked.page, pages);
+  const leaf = (kind: Specimen["kind"]) =>
+    page <= specimenPages && shown(kind)
+      ? rows(eq(specimen.kind, kind))
+          .limit(each)
+          .offset((page - 1) * each)
+          .all()
+          .map(presentEntry)
+      : [];
+  const isWhole =
+    !asked.search && !asked.bookId && !asked.since && !asked.until && !asked.tier && !asked.unwritten;
+  return {
+    page,
+    pages,
+    specimenPages,
+    fauna: leaf("fauna"),
+    flora: leaf("flora"),
+    wonders:
+      page > specimenPages && shown("wonders")
+        ? wonders.list(2 * LEAF, (page - specimenPages - 1) * 2 * LEAF)
+        : [],
+    totals,
+    waiting:
+      page === 1 && isWhole && !asked.favorite && (!asked.kind || asked.kind === "fauna")
+        ? waitingFauna(app)
+        : [],
+  };
+}
+
+/** Mark any find as a favorite, or stop. It leaves the revision alone, so words being written can still be saved. */
+export async function setFavorite(
+  app: App,
+  id: string,
+  { favorite }: z.output<typeof favoriteInput>,
+): Promise<{ favorite: boolean }> {
+  await app.write((tx) => {
+    const changed = [specimen, wonder].some(
+      (table) =>
+        tx
+          .update(table)
+          .set({ favorite })
+          .where(and(eq(table.id, id), eq(table.ownerId, app.ownerId)))
+          .run().changes > 0,
+    );
+    if (!changed) throw notFound("discovery");
+  });
+  return { favorite };
+}
+
+/** Finds the reader has now looked at. One that still forms stays new, because its picture is yet to come. */
+export async function markSeen(app: App, { ids }: z.output<typeof seenInput>): Promise<{ seen: true }> {
+  const seenAt = app.timestamp();
+  await app.write((tx) => {
+    const unseen = (table: typeof specimen | typeof wonder) =>
+      and(eq(table.ownerId, app.ownerId), inArray(table.id, ids), isNull(table.seenAt));
+    tx.update(specimen)
+      .set({ seenAt })
+      .where(and(unseen(specimen), eq(specimen.forming, false)))
+      .run();
+    tx.update(wonder).set({ seenAt }).where(unseen(wonder)).run();
+  });
+  return { seen: true };
 }
 
 /** Drafts whose creatures have not taken shape, most recently written first. */
@@ -511,6 +613,7 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     ...present({ ...row, bookTitle: home?.title ?? null }),
     revision: row.revision,
     observation: row.observation,
+    ...keptOf(row),
     essay: from ? { id: from.id, title: from.title } : null,
     canDesign: canDesign(app) && hasSource(app, app.db, row),
     keywords: from ? readContext(from.context).keywords.map(({ word }) => word) : [],

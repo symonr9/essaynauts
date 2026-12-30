@@ -126,7 +126,7 @@ test("BW-21: a reader adds one thing that stayed with them", async ({ server, pa
 });
 
 test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ server, page }) => {
-  await openReady(server, page, "/journal");
+  await openReady(server, page, "/journal?kind=both");
   await addBook(page, "The Slow Harbor", { status: "finished" });
   await page.reload();
   const entries = page.locator(".specimen-card");
@@ -166,7 +166,7 @@ test("BW-05 and BW-18: a journal entry keeps the reader's own words", async ({ s
   await openReady(server, page, path);
   expect(await painted(page, ".journal-spread")).toMatchObject({ alphas: [0, 255], scale: 8 });
   await expect(page.getByLabel("What you noticed")).toHaveValue("It leans toward the window.");
-  await page.goto(`${server.url}/journal`);
+  await page.goto(`${server.url}/journal?kind=both`);
   await page.getByLabel("Search by name, title or observation").fill("toward the window");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(entries).toHaveCount(1);
@@ -225,7 +225,7 @@ test("BW-06, BW-07 and BW-14: one empty place becomes one creature without inter
   await side.getByRole("button", { name: "Mark complete" }).click();
   await expect(side.getByText("Complete", { exact: true })).toBeVisible();
   const name = await side.locator(".essay-creature a").textContent();
-  await page.goto(`${server.url}/journal`);
+  await page.goto(`${server.url}/journal?kind=both`);
   await page.getByRole("button", { name: "Fauna only" }).click();
   await expect(page.locator(".specimen-card")).toHaveCount(1);
   await expect(page.locator(".specimen-card a")).toHaveText(name!);
@@ -252,7 +252,7 @@ test("BW-19: motion is brief, optional and never moves a target", async ({ serve
   await page.mouse.move(0, 0);
   await expect.poll(() => moving(".work .art")).toBe("none");
 
-  await page.goto(`${server.url}/journal`);
+  await page.goto(`${server.url}/journal?kind=both`);
   await page.locator(".specimen-card a").click();
   await expect(page.locator(".gesture canvas")).toHaveCount(2);
   expect(await moving(".gesture > :last-child")).toBe("gesture-move");
@@ -278,10 +278,10 @@ test("O-03: worlds and entries fit a narrow window in both themes", async ({ ser
     page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
   for (const theme of ["day", "night"]) {
     await changeSettings(server, page, { theme });
-    for (const path of ["/library", `/library/${id}?tab=world`, "/journal"]) {
+    for (const path of ["/library", `/library/${id}?tab=world`, "/journal", "/journal?kind=both"]) {
       await page.goto(server.url + path);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(page.locator("main canvas").first()).toBeVisible();
+      await expect(page.locator(path === "/journal" ? "main .empty" : "main canvas").first()).toBeVisible();
       expect({ path, theme, fits: await fits() }).toEqual({ path, theme, fits: true });
     }
   }

@@ -263,7 +263,7 @@ test("BW-37: a design reads only what shows it again", async ({ server, page, mo
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.waitForTimeout(500);
-  expect(reads.filter((path) => path === "/api/journal")).toEqual([]);
+  expect(reads.filter((path) => path === "/api/spreads")).toEqual([]);
   await page.goto(`${server.url}/settings#worlds`);
   await expect(page.getByText(/1 waiting/)).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -336,7 +336,10 @@ test("BW-40: a finished creature takes a preset, then a new design", async ({ se
   // A preset can be made again, so nothing is asked first.
   await page.getByRole("button", { name: "New design" }).click();
   await expect(page.getByText("Creating your Fauna…")).toBeVisible();
-  await expect(page.locator("[data-creature]").getByRole("button")).toHaveCount(0);
+  // Its heart stays, and nothing else can be asked of it meanwhile.
+  const buttons = page.locator("[data-creature]").getByRole("button");
+  await expect(buttons).toHaveCount(1);
+  await expect(buttons).toHaveAccessibleName("Favorite Forming Fauna");
   await expect.poll(() => model.asked.length).toBe(2);
   model.release();
   await expect(page.getByText("Dynamic", { exact: true })).toBeVisible();

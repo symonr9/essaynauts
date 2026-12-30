@@ -30,7 +30,7 @@ export function onArrived(read: () => void): () => void {
 }
 /** Which addresses hold planets, Flora or Fauna, and so change when a design arrives. */
 export const showsArt = (path: string): boolean =>
-  /^\/(homes?|books|essays|journal|worlds|discoveries)\b(?!.*\/research$)/.test(path);
+  /^\/(homes?|books|essays|journal|spreads|worlds|discoveries)\b(?!.*\/research$)/.test(path);
 export const tellArrived = (): void => {
   for (const read of [...waiters]) read();
 };

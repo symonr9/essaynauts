@@ -92,6 +92,10 @@ Automated checks compare exact pixels and prove that they catch a shifted, blurr
 
 Yes. [Reading milestones](../decisions/0044-living-worlds.md) change the scenery of the same planet. Starting and finishing each reveal a change and one Flora. Rereading keeps the landscape and both discoveries. In the [fictional frozen sea example](../phase-1/variety.md#a-landscape-that-learns-to-ring), the ice meets in the middle when you finish. An unlocked creature can open a second crossing for a neighbor. The first bridge needs no creature.
 
+### How do I find one discovery again?
+
+The Field Journal opens on your Fauna. **Show** switches to Flora, artifacts and events, or everything at once. Mark a find with a heart, or filter by rarity, date, work and what you have not written about. The address keeps the page and filters, but never the words you searched for. [Decision 0087](../decisions/0087-journal-spreads.md) explains the choices. BW-23 and BW-41 to BW-43 in `tests/unit/journal.test.ts` and `tests/browser/journal.spec.ts` check them.
+
 ### How can I tell whether a discovery is unusual?
 
 After discovery, the Field Journal and detail view show **Common**, **Rare** or **Mythical** in text. A locked essay shows only a plain shaded square. [Decision 0044](../decisions/0044-living-worlds.md#rarity-after-discovery) gives each eligible draw 78%, 20% and 2% respectively, unless you change the luck in Settings. One hundred discoveries need not include a Mythical discovery. Reopening an entry never redraws it. BW-13 in `tests/unit/worlds-art.test.ts` and BW-18 in `tests/browser/worlds.spec.ts` check this.

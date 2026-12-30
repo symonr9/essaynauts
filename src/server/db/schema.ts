@@ -461,7 +461,10 @@ export const specimen = sqliteTable(
     revision: integer("revision").notNull().default(1),
     nickname: text("nickname").notNull().default(""),
     observation: text("observation").notNull().default(""),
+    favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
     foundAt: text("found_at").notNull(),
+    /** When the reader first opened its entry. Neither this nor a favorite raises the revision. */
+    seenAt: text("seen_at"),
   },
   (table) => [
     uniqueIndex("specimen_signature").on(table.ownerId, table.signature),
@@ -496,7 +499,10 @@ export const wonder = sqliteTable(
     essayId: text("essay_id").references(() => essay.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     recipe: text("recipe").notNull(),
+    favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
     foundAt: text("found_at").notNull(),
+    /** When the Field Journal first showed it. It has no entry to open. */
+    seenAt: text("seen_at"),
   },
   (table) => [
     uniqueIndex("wonder_artifact")

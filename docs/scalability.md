@@ -38,7 +38,7 @@ For example, a 100 kB snapshot every five seconds creates 1,440 snapshots in two
 
 ## Browse and search a large collection
 
-Fetch summaries for the visible page. Load the full draft, notes, images, and detailed artwork on demand. Use a stable sort with a unique tie-breaker and a cursor scoped to the current filters. Keep keyboard focus and selection intact when rows leave the viewport. See [proposal 0013](decisions/0013-large-collections.md).
+Fetch summaries for the visible page. Load the full draft, notes, images, and detailed artwork on demand. Use a stable sort with a unique tie-breaker and a cursor scoped to the current filters. Keep keyboard focus and selection intact when rows leave the viewport. See [proposal 0013](decisions/0013-large-collections.md). The Field Journal counts its pages by offset instead, as [0087](decisions/0087-journal-spreads.md) explains.
 
 Share catalog metadata only where permitted. Keep ratings, notes, saved passages, and observations private to each reader. Start with account-scoped PostgreSQL indexes that match actual filters and sort order. Inspect query plans on skewed data and compare rows examined with rows returned. Bound the number of database connections across web and worker processes.
 

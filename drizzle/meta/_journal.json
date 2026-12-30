@@ -218,6 +218,13 @@
       "when": 1798600666498,
       "tag": "0030_forming_worlds",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798653669641,
+      "tag": "0031_journal_favorites",
+      "breakpoints": true
     }
   ]
 }

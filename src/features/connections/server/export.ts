@@ -316,6 +316,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
         book: specimen.bookId,
         foundAt: specimen.foundAt,
         observation: specimen.observation,
+        favorite: specimen.favorite,
       })
       .from(specimen)
       .where(eq(specimen.ownerId, app.ownerId))
@@ -328,6 +329,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
         name: wonder.name,
         book: wonder.bookId,
         otherBook: wonder.otherBookId,
+        favorite: wonder.favorite,
         foundAt: wonder.foundAt,
       })
       .from(wonder)

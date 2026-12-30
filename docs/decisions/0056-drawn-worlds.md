@@ -29,7 +29,7 @@ A reader adds a book about a lighthouse, reads it and writes two essays on it. T
 5. **A locked creature has no shape.** The server sends nothing about it until the writer unlocks it. If the essay is about several books, each has the same chance of being its home. That is settled at unlock and never moves.
 6. **Two residents can share something.** One offers what another needs. Both entries tell the same story. A newcomer never takes over a pair the reader knows. The story stops if one of them leaves.
 7. **An imported world stays closed until the reader opens it.** Finding a creature there does not open it. The creature's entry still names the book.
-8. **The journal shows when each discovery was made.** It can be narrowed by book, kind and day.
+8. **The journal shows when each discovery was made.** It can be narrowed by book, kind and day. Since [0087](0087-journal-spreads.md) it turns page by page and can also be narrowed by rarity, favorites and what has no observation.
 
 ### Motion
 

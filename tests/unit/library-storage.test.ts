@@ -66,6 +66,7 @@ const SHIPPED: Record<string, string> = {
   "0028_import_sources_known.sql": "5f015e06669cdf6b",
   "0029_linked_parts.sql": "867555048f73f02d",
   "0030_forming_worlds.sql": "10f21810defa8e19",
+  "0031_journal_favorites.sql": "6c8da9cde8d6d432",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */
@@ -121,6 +122,23 @@ describe("LOCAL-02 migrations", () => {
       { status: "unread", rating: null, revision: 1 },
     ]);
     expect(after.sqlite.prepare("SELECT book_id FROM planet").pluck().all()).toEqual(["b"]);
+    after.close();
+  });
+
+  it("counts what was found before new finds were marked as seen", () => {
+    const location = place(temporaryRoot());
+    const before = openAtRelease(location, 31);
+    before.sqlite
+      .prepare(
+        "INSERT INTO specimen (id, owner_id, kind, tier, name, signature, offers, needs, recipe, nickname, observation, found_at) VALUES ('s', ?, 'flora', 'rare', 'Reed', 's', 'seed', 'light', '{}', 'Pip', 'It hums.', '2026-01-01T00:00:00.000Z')",
+      )
+      .run(before.ownerId);
+    before.close();
+    const after = openLibrary(location);
+    expect(after.sqlite.prepare("SELECT * FROM specimen").get()).toMatchObject({
+      ...{ nickname: "Pip", observation: "It hums.", revision: 1 },
+      ...{ favorite: 0, seen_at: "2026-01-01T00:00:00.000Z" },
+    });
     after.close();
   });
 

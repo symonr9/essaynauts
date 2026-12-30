@@ -39,7 +39,7 @@ Reading earns Flora and writing earns Fauna. Nothing marks the two habits Essayn
 
 ## Trade-offs
 
-A name can repeat once a reader has most of the 84 names in a category. An artifact is an object and not a species, so a repeat is accepted. Entries have no nickname, observation or page of their own yet. The Home filter lists only books with plants or creatures, so an artifact from another book is found by search.
+A name can repeat once a reader has most of the 84 names in a category. An artifact is an object and not a species, so a repeat is accepted. Entries have no nickname, observation or page of their own yet. The Home filter lists only books with plants or creatures, so an artifact from another book is found by search. Since [0087](0087-journal-spreads.md) artifacts and events have spreads of their own and can be favorites.
 
 ## Verification
 

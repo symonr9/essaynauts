@@ -109,12 +109,28 @@ export const JOURNAL_SORTS = [
 ] as const;
 export type JournalSort = (typeof JOURNAL_SORTS)[number]["value"];
 export const JOURNAL_KINDS = [
-  { value: "both", label: "Everything" },
   { value: "fauna", label: "Fauna only" },
   { value: "flora", label: "Flora only" },
   { value: "wonders", label: "Artifacts and skies" },
+  { value: "both", label: "Everything" },
 ] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number]["value"];
+/** What the reader narrowed the Field Journal to, and its order. */
+export interface JournalFilter {
+  search: string;
+  kind: Exclude<JournalKind, "both"> | null;
+  /** A book's ID, or "none" for creatures that belong to no book. */
+  bookId: string | null;
+  /** Found at or after the first moment, and before the second. */
+  since: string | null;
+  until: string | null;
+  tier: Tier | null;
+  /** Only finds without an observation. */
+  unwritten: boolean;
+  favorite: boolean;
+  sort: JournalSort;
+  down?: boolean;
+}
 export const JOURNAL_VIEWS = [
   { value: "journal", label: "Journal" },
   { value: "grid", label: "Grid" },
@@ -123,7 +139,13 @@ export const JOURNAL_VIEWS = [
 export type JournalView = (typeof JOURNAL_VIEWS)[number]["value"];
 /** How much of an observation a list shows. The entry's own page has all of it. */
 export const OBSERVATION_EXCERPT = 280;
-export interface JournalEntry extends Specimen {
+/** What the reader has done with a find in the Field Journal. */
+export interface Kept {
+  isFavorite: boolean;
+  /** The reader has not opened it yet. */
+  isNew: boolean;
+}
+export interface JournalEntry extends Specimen, Kept {
   /** The start of the reader's observation, at most OBSERVATION_EXCERPT characters and one more to show it goes on. */
   observation: string;
 }
@@ -131,15 +153,33 @@ export interface JournalEntry extends Specimen {
 export interface WaitingFauna {
   essay: { id: string; title: string };
 }
+/** Who lives on one world, a page at a time. */
 export interface JournalPage {
   specimens: JournalEntry[];
-  /** Only on the first page of an unfiltered list that includes Fauna. */
-  waiting: WaitingFauna[];
   total: number;
   next: string | null;
 }
+/** How many finds fill one side of a spread. */
+export const LEAF = 6;
+/** Two facing pages of the Field Journal. Artifacts and events have spreads of their own, after the others. */
+export interface JournalSpread {
+  page: number;
+  /** At least 1, so an empty journal has a page to say so on. */
+  pages: number;
+  /** How many of them show Flora and Fauna. */
+  specimenPages: number;
+  fauna: JournalEntry[];
+  flora: JournalEntry[];
+  wonders: Wonder[];
+  /** Matches of every kind, also of those that were not asked for, so an empty page can say where they are. */
+  totals: { fauna: number; flora: number; wonders: number };
+  /** Only on the first page of an unfiltered journal that includes Fauna. */
+  waiting: WaitingFauna[];
+}
+export const favoriteInput = z.strictObject({ favorite: z.boolean() });
+export const seenInput = z.strictObject({ ids: z.array(z.string().max(100)).max(2 * LEAF) });
 
-export interface SpecimenPage extends Specimen {
+export interface SpecimenPage extends Specimen, Kept {
   revision: number;
   observation: string;
   essay: { id: string; title: string } | null;

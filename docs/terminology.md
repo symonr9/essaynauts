@@ -17,7 +17,7 @@ In the app, ordinary things take lowercase: notes, quotes, thoughts, anecdotes, 
 | Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
 | Artifact | An object found with the first saved reflection that rests on a Quote from a work. |
 | Celestial event | A sight found by completing an essay about two or more works. |
-| Field Journal | The reader’s private collection of discoveries and observations. |
+| Field Journal | The reader’s private collection of discoveries and observations. Two facing pages are a spread. |
 | Backlink | An incoming link from another record the reader can access. |
 | Intellectual history | Dated reflections the reader deliberately saves to revisit how their thinking developed. |
 | Passage | The exact words saved from a source. The quote bank collects these passages. |

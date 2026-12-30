@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { random } from "./random";
 import { ACCENT, BODY, Canvas, INK, type Raster } from "./raster";
-import type { Specimen } from "./worlds";
+import type { Kept, Specimen } from "./worlds";
 
 /** Things and moments that no world grows. Neither has a tier, because neither is drawn by chance. */
 export type WonderKind = "artifact" | "celestial";
@@ -295,7 +295,7 @@ export function drawWonder({ shape }: WonderRecipe): Raster {
   return art;
 }
 
-export interface Wonder {
+export interface Wonder extends Kept {
   id: string;
   kind: WonderKind;
   name: string;
@@ -306,9 +306,4 @@ export interface Wonder {
   recipe: WonderRecipe | null;
   /** The essay it was found in, while the reader can open it. */
   essay: { id: string; title: string } | null;
-}
-export interface WonderPage {
-  wonders: Wonder[];
-  total: number;
-  next: string | null;
 }

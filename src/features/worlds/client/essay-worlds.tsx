@@ -138,7 +138,7 @@ export function EssayEvent({ event }: { event: EssayWorlds["event"] }) {
           </span>
           <p>
             You saw the {event.name}. <span className="quiet">Celestial event, in your </span>
-            <Link href="/journal">Field Journal</Link>
+            <Link href="/journal?kind=wonders">Field Journal</Link>
           </p>
         </>
       )}

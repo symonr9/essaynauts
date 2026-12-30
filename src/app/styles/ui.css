@@ -240,6 +240,47 @@
     }
   }
 
+  .page-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--gap-1);
+    color: var(--quiet);
+  }
+  .page-number {
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    border: 0;
+    border-radius: var(--round-control);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    &:hover {
+      background: var(--selected);
+      color: var(--ink);
+    }
+    &[aria-current="page"] {
+      background: var(--selected);
+      color: var(--ink);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .filter-check {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    min-block-size: var(--target);
+  }
+
   .filter-bar {
     display: block;
     & form {
@@ -631,7 +672,8 @@
 
   /* High contrast removes fills and shadows, so a chosen switch keeps a border and colour of its own. */
   @media (forced-colors: active) {
-    .switch-button[aria-pressed="true"] {
+    .switch-button[aria-pressed="true"],
+    .page-number[aria-current="page"] {
       border: 2px solid Highlight;
       color: Highlight;
     }

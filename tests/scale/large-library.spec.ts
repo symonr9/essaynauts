@@ -180,7 +180,11 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     call("GET", `/books?worlds=1&sort=${at % 2 ? "title" : "added"}`),
   );
   await repeat("Open the crowded world", 300, () => call("GET", `/worlds/${books[0]}`));
-  await repeat("List the Field Journal", 300, () => call("GET", "/journal"));
+  const { pages } = await call<{ pages: number }>("GET", "/spreads");
+  note(`The Field Journal has ${pages} spreads.`);
+  await repeat("Open the first spread", 300, () => call("GET", "/spreads"));
+  await repeat("Open the last spread", 300, () => call("GET", `/spreads?page=${pages}`));
+  await repeat("Search the Field Journal", 300, () => call("GET", "/spreads?q=marker&sort=book"));
   await repeat("Offer a prompt", 300, () => call("POST", "/prompts/next", { selection: {} }));
 
   await measurePages(page, last.id, server.url);

@@ -165,6 +165,7 @@ describe("LOCAL-04 private snapshot with a library", () => {
       "/imports/current",
       "/discoveries",
       "/journal",
+      "/spreads",
       `/journal/${plant.id}`,
       `/worlds/${bookId}`,
       `/essays/${essayId}/worlds`,
@@ -174,7 +175,7 @@ describe("LOCAL-04 private snapshot with a library", () => {
     const before = await read(browse);
     // Two Flora and one Fauna, each with its saved design.
     expect(before[5].specimens).toHaveLength(3);
-    expect(before[6]).toMatchObject({ nickname: "Old hinge" });
+    expect(before[7]).toMatchObject({ nickname: "Old hinge" });
     app.close();
 
     const destination = path.join(temporaryRoot(), "snapshot");

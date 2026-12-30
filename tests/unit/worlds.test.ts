@@ -13,6 +13,7 @@ import {
   type BookWorld,
   type EssayWorlds,
   type JournalPage,
+  type JournalSpread,
   OBSERVATION_EXCERPT,
   readSeries,
   type Settled,
@@ -52,6 +53,7 @@ const setStatus = async (id: string, status: string): Promise<Book> => {
 const world = (id: string): Promise<BookWorld> => ok("GET", `/worlds/${id}`);
 const library = (query = ""): Promise<WorldBookPage> => ok("GET", `/books?worlds=1&${query}`);
 const journal = (query = ""): Promise<JournalPage> => ok("GET", `/journal?${query}`);
+const spread = (query = ""): Promise<JournalSpread> => ok("GET", `/spreads?${query}`);
 
 /** Start an essay and unlock its creature, as the editor does at the minimum. */
 async function unlock(books: string[], keep = true): Promise<string> {
@@ -848,7 +850,7 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
       app.testClock.advance(60_000);
     }
     const newestFirst = [...drafts].reverse();
-    const first = await journal();
+    const first = await spread();
     expect(first.waiting.map((item) => item.essay.id)).toEqual(newestFirst.slice(0, 6));
     expect(first.waiting.every((item) => Object.keys(item).join() === "essay")).toBe(true);
     // A draft's words never come back with its creature.
@@ -861,9 +863,11 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
       .set({ unlockedAt: app.timestamp() })
       .where(eq(creature.essayId, newestFirst[0]!))
       .run();
-    expect((await journal()).waiting.map((item) => item.essay.id)).toEqual(newestFirst.slice(2, 8));
-    expect((await journal("kind=flora")).waiting).toEqual([]);
-    expect((await journal("q=anything")).waiting).toEqual([]);
+    expect((await spread()).waiting.map((item) => item.essay.id)).toEqual(newestFirst.slice(2, 8));
+    expect((await spread("kind=flora")).waiting).toEqual([]);
+    for (const query of ["q=anything", "favorite=1", "tier=rare", "unwritten=1"])
+      expect((await spread(query)).waiting).toEqual([]);
+    expect((await spread("page=2")).waiting).not.toEqual([]);
   });
 
   it("leaves a hidden book out of the world tabs", async () => {

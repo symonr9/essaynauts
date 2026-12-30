@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { shownDay } from "@/features/library/shared/dates";
 import type { DiscoveryPage } from "@/features/library/shared/library";
-import { Field } from "@/ui/controls";
+import { Button, Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
 import { Icon, type IconName } from "@/ui/icon";
 import { IconLink } from "@/ui/icon-link";
 import { PageHeader } from "@/features/help/client/page-header";
-import { Paged } from "@/ui/paged";
-import { type Direction, IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
-import { leaveFor, useKept } from "@/ui/use-kept";
+import { Loaded } from "@/ui/loaded";
+import { useIsCovered } from "@/ui/page-address";
+import { PageNumbers } from "@/ui/page-numbers";
+import { InPageTop } from "@/ui/page-top";
+import { rescueFocus, SLOW_LIST } from "@/ui/rescue-focus";
+import { IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
+import { keptAt, leaveFor } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import { TIER_LABEL } from "../shared/random";
 import {
@@ -24,33 +28,28 @@ import {
   JOURNAL_VIEWS,
   type JournalEntry,
   type JournalKind,
-  type JournalPage,
   type JournalSort,
+  type JournalSpread,
   type JournalView,
   OBSERVATION_EXCERPT,
   shownName,
   type Specimen,
   type WaitingFauna,
 } from "../shared/worlds";
-import { type Wonder, WONDER_LABEL, type WonderPage } from "../shared/wonders";
+import { type Wonder, WONDER_LABEL } from "../shared/wonders";
 import { Portrait, Unshaped, WonderArt } from "./art";
 import { Settling } from "./settling";
-import { JOURNAL_ORDER } from "./specimen-page";
+import { orderOf } from "./journal-steps";
+import { JOURNAL_ORDER, markSeen } from "./specimen-page";
+import { FavoriteButton } from "./favorite";
+import { type JournalPlace, lastEntry, START, useJournalPlace } from "./journal-place";
 
-interface Filters {
-  q: string;
-  book: string;
-  /** Days as the reader's calendar shows them. Both are included. */
-  since: string;
-  until: string;
-  /** Changed by the switches, which show their choice at once. */
-  kind: JournalKind;
-  sort: JournalSort;
-  dir: Direction;
-}
-const START: Filters = { q: "", book: "", since: "", until: "", kind: "both", sort: "found", dir: "desc" };
+type Filters = Pick<JournalPlace, "q" | "book" | "since" | "until" | "tier" | "unwritten">;
+const filtersOf = ({ q, book, since, until, tier, unwritten }: JournalPlace): Filters => ({
+  ...{ q, book, since, until, tier, unwritten },
+});
 /** The fields behind Filters. The search and the switches are counted apart. */
-const HIDDEN = ["book", "since", "until"] as const;
+const HIDDEN = ["book", "since", "until", "tier", "unwritten"] as const;
 /** World tabs at the edge of the journal. The Home filter reaches the rest. */
 const TABS = 6;
 
@@ -77,33 +76,27 @@ function startOf(day: string, later = 0): string {
 type Home = { id: string; title: string };
 
 export function JournalPageView() {
-  const [view, setView] = useKept<JournalView>("journal:view", "journal");
-  const [shown, setShown] = useKept<Filters>("journal:shown", START);
-  const [filters, setFilters] = useState(shown);
-  const change = (next: Partial<Filters>) => setFilters((current) => ({ ...current, ...next }));
-  /** Apply a choice at once, keeping any typing that has not been searched yet. */
-  const show = (next: Partial<Filters>) => {
-    setShown({ ...shown, ...next });
-    change(next);
-  };
+  /** What the reader has entered and not applied. Without it the fields say what is shown. */
+  const [entered, setEntered] = useState<Partial<Filters>>({});
+  const [shown, show] = useJournalPlace(() => setEntered({}));
+  const filters = { ...filtersOf(shown), ...entered };
+  const change = (next: Partial<Filters>) => setEntered((current) => ({ ...current, ...next }));
   const active = HIDDEN.filter((key) => shown[key]).length;
-  const filtered = active > 0 || shown.q !== "";
-  /** Showing one kind can empty the page too, and then the journal is not new, only narrowed. */
-  const narrowed = filtered || shown.kind !== "both";
+  const filtered = active > 0 || shown.q !== "" || shown.favorite !== "";
   const clear = () => {
-    const kept = { ...START, kind: shown.kind, sort: shown.sort, dir: shown.dir };
-    setFilters(kept);
-    setShown(kept);
+    setEntered({});
+    show({ ...filtersOf(START), favorite: "" });
   };
   const { data, reload } = useResource<{ homes: Home[] }>("/homes");
   const homes = data?.homes ?? [];
+  const { q, book, tier, unwritten, favorite, kind, sort, dir, view } = shown;
   const asked = {
-    ...shown,
-    kind: shown.kind === "both" ? "" : shown.kind,
+    ...{ q, book, tier, unwritten, favorite, sort, dir },
+    kind: kind === "both" ? "" : kind,
     since: startOf(shown.since),
     until: startOf(shown.until, 1),
   };
-  const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value));
+  const query = new URLSearchParams(Object.entries(asked).filter(([, value]) => value)).toString();
   return (
     <>
       <PageHeader
@@ -117,7 +110,7 @@ export function JournalPageView() {
             label="Find discoveries"
             keep="journal"
             active={active}
-            onSubmit={() => setShown({ ...filters, kind: shown.kind, sort: shown.sort, dir: shown.dir })}
+            onSubmit={() => show(filters)}
             onClear={filtered ? clear : undefined}
             search={
               <SearchBox
@@ -128,19 +121,27 @@ export function JournalPageView() {
             }
             end={
               <>
-                <IconSwitch
-                  label="Show"
-                  value={shown.kind}
-                  options={KINDS}
-                  onChange={(kind) => show({ kind })}
+                <Button
+                  kind="quiet"
+                  className="favorite"
+                  icon="heart"
+                  iconOnly="Favorites only"
+                  aria-pressed={favorite !== ""}
+                  onClick={() => show({ favorite: favorite ? "" : "1" })}
                 />
+                <IconSwitch label="Show" value={kind} options={KINDS} onChange={(kind) => show({ kind })} />
                 <SortMenu
-                  value={shown.sort}
-                  dir={shown.dir}
+                  value={sort}
+                  dir={dir}
                   options={SORTS}
                   onChange={(sort, dir) => show({ sort, dir })}
                 />
-                <IconSwitch label="View" value={view} options={VIEWS} onChange={setView} />
+                <IconSwitch
+                  label="View"
+                  value={view}
+                  options={VIEWS}
+                  onChange={(next) => show({ view: next, page: shown.page })}
+                />
               </>
             }
           >
@@ -156,6 +157,22 @@ export function JournalPageView() {
                   {homes.map(({ id, title }) => (
                     <option key={id} value={id}>
                       {title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Rarity">
+              {(control) => (
+                <select
+                  {...control}
+                  value={filters.tier}
+                  onChange={(event) => change({ tier: event.target.value })}
+                >
+                  <option value="">Any</option>
+                  {Object.entries(TIER_LABEL).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
                     </option>
                   ))}
                 </select>
@@ -181,34 +198,162 @@ export function JournalPageView() {
                 />
               )}
             </Field>
+            <label className="filter-check">
+              <input
+                type="checkbox"
+                checked={filters.unwritten !== ""}
+                onChange={(event) => change({ unwritten: event.target.checked ? "1" : "" })}
+              />
+              Not written about yet
+            </label>
           </FilterBar>
         }
       />
       <Settling>
         <OnShow run={reload} />
         <div className="journal" data-view={view}>
-          <WorldTabs homes={homes} book={shown.book} onChoose={(book) => show({ book })} />
+          <WorldTabs
+            homes={homes}
+            book={book}
+            onChoose={(next) => {
+              show({ book: next });
+              change({ book: next });
+            }}
+          />
           <div className="journal-desk">
-            {shown.kind !== "wonders" && (
-              <Paged<JournalPage> main path={`/journal?${query}`} what="discoveries" one="discovery">
-                {(page) => (
-                  <Spread page={page} kind={shown.kind} view={view} filtered={narrowed} ribbon={<Ribbon />} />
-                )}
-              </Paged>
-            )}
-            {(shown.kind === "wonders" || shown.kind === "both") && (
-              <Paged<WonderPage>
-                main
-                path={`/wonders?${query}`}
-                what="artifacts and events"
-                one="artifact or event"
-              >
-                {(page) => <Wonders page={page} view={view} filtered={filtered} />}
-              </Paged>
-            )}
+            {/* A new search, filter or order is another list, so nothing of the last one stays. */}
+            <Spreads
+              key={query}
+              query={query}
+              place={shown}
+              filtered={filtered}
+              onTurn={(page) => show({ page })}
+              onShow={(kind) => {
+                show({ kind });
+                rescueFocus(
+                  () => document.querySelector<HTMLElement>(".journal-desk [role=group]"),
+                  SLOW_LIST,
+                );
+              }}
+            />
           </div>
         </div>
       </Settling>
+    </>
+  );
+}
+
+interface SpreadsProps {
+  query: string;
+  place: JournalPlace;
+  filtered: boolean;
+  onTurn: (page: number) => void;
+  onShow: (kind: JournalKind) => void;
+}
+
+/** Where the arrow keys already mean something, or where the reader is writing. */
+const KEEPS_ARROWS =
+  "input, select, textarea, [contenteditable], [role=menu], [role=slider], .switch, .sort, .journal-tabs";
+
+/** One spread at a time, turned with the buttons below it or the arrow keys. */
+function Spreads({ query, place, filtered, onTurn, onShow }: SpreadsProps) {
+  const { page } = place;
+  const resource = useResource<JournalSpread>(`/spreads?${query}&page=${page}`, { keep: true });
+  const { data, error } = resource;
+  const pages = data?.pages ?? 1;
+  const book = useRef<HTMLDivElement>(null);
+  const isTurning = useRef(false);
+  const isCovered = useIsCovered();
+  const turn = (to: number) => {
+    if (to < 1 || to > pages) return;
+    // A page that could not be read is asked for again, by the same button.
+    if (to === page && !error) return;
+    isTurning.current = true;
+    if (to === page) void resource.reload();
+    else onTurn(to);
+  };
+  const shownPage = data?.page;
+  const read = useRef(data);
+  useEffect(() => {
+    // Only a new answer counts. The spread still shown while another is read says nothing about that one.
+    if (!data || read.current === data) return;
+    read.current = data;
+    // Finds can leave a list, and then its last page is an earlier one.
+    if (data.page < page) onTurn(data.page);
+  }, [data, page, onTurn]);
+  useEffect(() => {
+    if (!isTurning.current) return;
+    isTurning.current = false;
+    // The page's number is its name, so a screen reader hears where the reader is now.
+    book.current?.focus({ preventScroll: true });
+    // Turned from the foot of a long page, the next one starts at its top.
+    const bar = document.querySelector(".page-top")?.getBoundingClientRect().bottom ?? 0;
+    if (book.current && book.current.getBoundingClientRect().top < Math.max(0, bar))
+      book.current.scrollIntoView({ block: "start" });
+  }, [shownPage]);
+  const lastPage = useRef(page);
+  const hasTurnedUnder = useRef(false);
+  useEffect(() => {
+    // Turned there and back counts too, because the first spread was drawn anew.
+    if (isCovered && lastPage.current !== page) hasTurnedUnder.current = true;
+    lastPage.current = page;
+    if (isCovered) return;
+    const hasTurned = hasTurnedUnder.current;
+    hasTurnedUnder.current = false;
+    // The link that opened the window is on another spread now.
+    if (hasTurned)
+      rescueFocus(
+        () => book.current?.querySelector<HTMLElement>(`a[href="/journal/${lastEntry()}"]`) ?? book.current,
+        SLOW_LIST,
+      );
+  }, [isCovered, page]);
+  useEffect(() => {
+    if (isCovered) return;
+    const press = (event: KeyboardEvent) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+      if (!by || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      const at = event.target as Element;
+      if (at !== document.body && !at.closest("main")) return;
+      if (at.closest(KEEPS_ARROWS) || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      turn((error ? (shownPage ?? page) : page) + by);
+    };
+    document.addEventListener("keydown", press);
+    return () => document.removeEventListener("keydown", press);
+  });
+  const total = data && countShown(data, place.kind);
+  return (
+    <>
+      <InPageTop slot="list">
+        <p role="status" className="small quiet list-count">
+          {total !== undefined && `${total} ${total === 1 ? "discovery" : "discoveries"}`}
+        </p>
+      </InPageTop>
+      <div
+        ref={book}
+        tabIndex={-1}
+        className="stack focus-target"
+        role="group"
+        aria-label={`Page ${shownPage ?? page} of ${pages}`}
+      >
+        <Loaded resource={resource} what="discoveries">
+          {(spread) => (
+            <>
+              <Spread
+                spread={spread}
+                query={query}
+                place={place}
+                filtered={filtered}
+                ribbon={spread.page === 1 && <Ribbon />}
+                onShow={onShow}
+              />
+              <PageNumbers page={spread.page} pages={spread.pages} what="discoveries" onTurn={turn} />
+              <Waiting drafts={spread.waiting} />
+            </>
+          )}
+        </Loaded>
+      </div>
     </>
   );
 }
@@ -266,62 +411,111 @@ function Ribbon() {
 }
 
 interface SpreadProps {
-  page: JournalPage;
-  kind: JournalKind;
-  view: JournalView;
+  spread: JournalSpread;
+  query: string;
+  place: JournalPlace;
   filtered: boolean;
   ribbon: ReactNode;
+  onShow: (kind: JournalKind) => void;
 }
 
-/** Fauna and Flora on facing pages. Each view shows these sections in this order. */
-function Spread({ page: { specimens, waiting, total }, kind, view, filtered, ribbon }: SpreadProps) {
-  if (!specimens.length && !waiting.length) {
-    return filtered ? (
-      <p className="empty quiet">
-        No plants or creatures found. Try a different search, or clear your filters.
-      </p>
-    ) : (
-      <div className="journal-book" data-pages="1">
-        {ribbon}
-        <div className="journal-leaf journal-invite">
-          <p className="serif">Your first discovery is still out there.</p>
-          <p>
-            Start a book, movie or game to find your first plant. Finish an essay to find your first creature.
-          </p>
-          <p>
-            <Link className="button" href="/library">
-              <Icon name="library" />
-              Open your library
-            </Link>
-          </p>
+/** How many finds of the chosen kind there are. */
+const countShown = ({ totals }: JournalSpread, kind: JournalKind) =>
+  kind === "both" ? totals.fauna + totals.flora + totals.wonders : totals[kind];
+
+const KIND_NAME = { fauna: "Fauna", flora: "Flora", wonders: "artifacts or events" };
+const NONE_YET = {
+  fauna: "No Fauna yet. Finish an essay to find your first.",
+  flora: "No Flora yet. Start something in your library to find your first.",
+  wonders:
+    "None yet. Write a reflection with a quote to find an artifact, or an essay about two works to see a celestial event.",
+};
+
+/** Fauna and Flora on facing pages, or artifacts and events across both. Each view shows them in this order. */
+function Spread({ spread, query, place, filtered, ribbon, onShow }: SpreadProps) {
+  const { kind, view } = place;
+  const { fauna, flora, wonders, totals } = spread;
+  if (!countShown(spread, kind)) {
+    const others = (["fauna", "flora", "wonders"] as const).filter((one) => totals[one] > 0);
+    // Nothing of any kind and nothing narrowed, so the journal is new.
+    if (!filtered && !others.length && kind !== "wonders") {
+      return (
+        <div className="journal-book" data-pages="1">
+          {ribbon}
+          <div className="journal-leaf journal-invite">
+            <p className="serif">Your first discovery is still out there.</p>
+            <p>
+              Start a book, movie or game to find your first plant. Finish an essay to find your first
+              creature.
+            </p>
+            <p>
+              <Link className="button" href="/library">
+                <Icon name="library" />
+                Open your library
+              </Link>
+            </p>
+          </div>
         </div>
+      );
+    }
+    const isHearts = place.favorite && !place.q && !HIDDEN.some((key) => place[key]);
+    const none = kind === "both" ? "discoveries" : KIND_NAME[kind];
+    return (
+      <div className="empty quiet">
+        {ribbon}
+        <p>
+          {isHearts && !others.length
+            ? "No favorites yet. Press a heart to add one."
+            : !filtered && kind !== "both"
+              ? NONE_YET[kind]
+              : others.length
+                ? `No ${none} found.`
+                : `No ${none} found. Try a different search, or clear your filters.`}
+        </p>
+        {others.length > 0 && (
+          <div className="row">
+            {others.slice(0, 2).map((one) => (
+              <Button
+                key={one}
+                icon={KINDS.find(({ value }) => value === one)!.icon}
+                onClick={() => onShow(one)}
+              >
+                Show {one === "wonders" ? "artifacts and events" : KIND_NAME[one]}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
-  // A section that is empty on every page says where its finds come from. On one page of many it simply stays away.
-  const whole = !filtered && total === specimens.length;
+  if (wonders.length) {
+    return (
+      <div className="journal-book" data-pages="1">
+        {ribbon}
+        <Wonders wonders={wonders} view={view} />
+      </div>
+    );
+  }
   const all: SectionProps[] = [
     {
       title: "Fauna",
-      entries: specimens.filter((one) => one.kind === "fauna"),
-      waiting,
-      empty: "No Fauna yet. Finish an essay to find your first.",
+      entries: fauna,
+      // A kind the reader has none of says where to find it. One that ran out leaves its side of the spread empty.
+      empty: totals.fauna ? "No more Fauna here." : NONE_YET.fauna,
     },
     {
       title: "Flora",
-      entries: specimens.filter((one) => one.kind === "flora"),
-      waiting: [],
-      empty: "No Flora yet. Start something in your library to find your first.",
+      entries: flora,
+      empty: totals.flora ? "No more Flora here." : NONE_YET.flora,
     },
   ];
-  const sections = all.filter(
-    (section) =>
-      kind !== (section.title === "Fauna" ? "flora" : "fauna") &&
-      (whole || section.entries.length || section.waiting.length),
-  );
+  const sections = all.filter(({ title }) => {
+    const own = title === "Fauna" ? "fauna" : "flora";
+    return kind === own || (kind === "both" && (totals[own] > 0 || !filtered));
+  });
   return (
     <div className="journal-book" data-pages={sections.length}>
-      <Order ids={sections.flatMap(({ entries }) => entries.map(({ id }) => id))} />
+      <Order query={query} spread={spread} />
       {ribbon}
       {sections.map((section) => (
         <Section key={section.title} {...section} view={view} />
@@ -331,33 +525,33 @@ function Spread({ page: { specimens, waiting, total }, kind, view, filtered, rib
 }
 
 /** Left for the window of one discovery, which steps through them in this order. */
-function Order({ ids }: { ids: string[] }) {
-  useEffect(() => leaveFor(JOURNAL_ORDER, ids));
+function Order({ query, spread }: { query: string; spread: JournalSpread }) {
+  const isCovered = useIsCovered();
+  useEffect(() => {
+    // Under a window, the steps taken in it know the order better than a spread that may still be on its way.
+    if (!isCovered || !keptAt(JOURNAL_ORDER)) leaveFor(JOURNAL_ORDER, orderOf(query, spread));
+  }, [isCovered, query, spread]);
   return null;
 }
 
 interface SectionProps {
   title: "Fauna" | "Flora";
   entries: JournalEntry[];
-  waiting: WaitingFauna[];
-  /** Says where its finds come from while the section has none. */
+  /** Said while this side of the spread has none. */
   empty: string;
 }
 
-function Section({ title, entries, waiting, empty, view }: SectionProps & { view: JournalView }) {
+function Section({ title, entries, empty, view }: SectionProps & { view: JournalView }) {
   const id = useId();
   return (
     <section className="journal-leaf" aria-labelledby={id}>
       <h2 id={id} className="journal-heading">
         {title}
       </h2>
-      {entries.length || waiting.length ? (
+      {entries.length ? (
         <ul className="journal-entries">
           {entries.map((entry) => (
             <Entry key={entry.id} entry={entry} view={view} />
-          ))}
-          {waiting.map((one) => (
-            <Awaited key={one.essay.id} waiting={one} />
           ))}
         </ul>
       ) : (
@@ -369,7 +563,7 @@ function Section({ title, entries, waiting, empty, view }: SectionProps & { view
 
 /** A pressed specimen: its portrait, its name, what the reader noticed and where it lives. */
 function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
-  const { observation, nickname, name, tier, kind, foundAt } = entry;
+  const { observation, nickname, name, tier, kind, foundAt, isNew } = entry;
   const excerpt =
     observation.length > OBSERVATION_EXCERPT
       ? `${observation.slice(0, OBSERVATION_EXCERPT).trimEnd()}…`
@@ -382,43 +576,44 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
       <div className="journal-text">
         <p className="journal-name serif">
           <Link href={`/journal/${entry.id}`}>{shownName(entry)}</Link>
+          {isNew && <New />}
         </p>
         {nickname && <p className="small quiet">{name}</p>}
         <p className={excerpt ? "journal-observation" : "journal-observation quiet"}>
           {excerpt || "No observations yet"}
         </p>
         <p className="small quiet">
-          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · found {shownDay(foundAt)}
+          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · {shownDay(foundAt)}
         </p>
       </div>
+      <FavoriteButton find={entry} name={shownName(entry)} />
     </li>
   );
 }
 
-/** Artifacts and celestial events, on a leaf of their own because none of them lives on a world. */
-function Wonders({ page, view, filtered }: { page: WonderPage; view: JournalView; filtered: boolean }) {
+const New = () => <span className="badge journal-new">New</span>;
+
+/** Artifacts and celestial events. They have no entries to open, so being shown here is being seen. */
+function Wonders({ wonders, view }: { wonders: Wonder[]; view: JournalView }) {
   const id = useId();
+  const fresh = wonders
+    .filter(({ isNew }) => isNew)
+    .map((one) => one.id)
+    .join();
+  useEffect(() => {
+    if (fresh) markSeen(fresh.split(","));
+  }, [fresh]);
   return (
-    <div className="journal-book" data-pages="1">
-      <section className="journal-leaf" aria-labelledby={id}>
-        <h2 id={id} className="journal-heading">
-          Artifacts and celestial events
-        </h2>
-        {page.wonders.length ? (
-          <ul className="journal-entries">
-            {page.wonders.map((wonder) => (
-              <WonderEntry key={wonder.id} wonder={wonder} view={view} />
-            ))}
-          </ul>
-        ) : (
-          <p className="quiet">
-            {filtered
-              ? "No artifacts or events found."
-              : "None yet. Write a reflection with a quote to find an artifact, or an essay about two works to see a celestial event."}
-          </p>
-        )}
-      </section>
-    </div>
+    <section className="journal-leaf" aria-labelledby={id}>
+      <h2 id={id} className="journal-heading">
+        Artifacts and celestial events
+      </h2>
+      <ul className="journal-entries">
+        {wonders.map((wonder) => (
+          <WonderEntry key={wonder.id} wonder={wonder} view={view} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -430,10 +625,13 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
         <WonderArt recipe={recipe} size={view === "grid" ? "medium" : "small"} />
       </span>
       <div className="journal-text">
-        <p className="journal-name serif">{name}</p>
+        <p className="journal-name serif">
+          <span>{name}</span>
+          {wonder.isNew && <New />}
+        </p>
         <p>{recipe?.about ?? "Couldn’t show its picture."}</p>
         <p className="small quiet">
-          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · found {shownDay(foundAt)}
+          {WONDER_LABEL[kind]} · {books.map(bookName).join(" and ")} · {shownDay(foundAt)}
           {essay && (
             <>
               {" · "}
@@ -442,27 +640,30 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
           )}
         </p>
       </div>
+      <FavoriteButton find={wonder} name={name} />
     </li>
   );
 }
 
-/** A place kept for the creature a draft has yet to earn. */
-function Awaited({ waiting: { essay } }: { waiting: WaitingFauna }) {
+/** The creatures that drafts have yet to earn. */
+function Waiting({ drafts }: { drafts: WaitingFauna[] }) {
+  const id = useId();
+  if (!drafts.length) return null;
   return (
-    <li className="journal-locked">
-      <span className="sky journal-frame">
-        <Unshaped />
-      </span>
-      <div className="journal-text">
-        <p className="journal-name serif">
-          <Icon name="lock" />
-          Not found yet
-        </p>
-        <p className="small">
-          Keep writing <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link> to meet it
-        </p>
-      </div>
-    </li>
+    <section className="journal-waiting" aria-labelledby={id}>
+      <h2 id={id} className="small">
+        <Icon name="lock" />
+        Fauna waiting in your drafts
+      </h2>
+      <ul>
+        {drafts.map(({ essay }) => (
+          <li key={essay.id} className="journal-locked">
+            <Unshaped size="tiny" />
+            <Link href={`/essays/${essay.id}`}>{displayTitle(essay.title)}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

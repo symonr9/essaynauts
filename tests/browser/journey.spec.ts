@@ -80,7 +80,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByLabel("Your thought (required)").fill("Who was expected to return?");
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-    await page.goto(`${server.url}/journal`);
+    await page.goto(`${server.url}/journal?kind=both`);
     await expect(page.locator(".specimen-card")).toHaveCount(1);
   });
 
@@ -171,9 +171,10 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
 
   await test.step("finds two plants and one creature after a restart, with its observation", async () => {
     await setStatus("Finished");
-    await page.goto(`${server.url}/journal`);
-    // Two plants, one creature and the artifact found by weighing a Quote.
-    await expect(page.locator(".specimen-card")).toHaveCount(4);
+    await page.goto(`${server.url}/journal?kind=both`);
+    // Two plants and one creature. The artifact found by weighing a Quote has the next spread.
+    await expect(page.getByText("4 discoveries")).toBeVisible();
+    await expect(page.locator(".specimen-card")).toHaveCount(3);
     await page.getByRole("link", { name: creature, exact: true }).click();
     await page.getByLabel("What you noticed").fill("It waits by the gate.");
     await page.getByRole("button", { name: "Save observations" }).click();
@@ -191,9 +192,10 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByRole("button", { name: /^Open Properties\. Works: / })).toHaveAccessibleName(
       named,
     );
-    await page.goto(`${server.url}/journal`);
-    // Two plants, one creature and the artifact found by weighing a Quote.
-    await expect(page.locator(".specimen-card")).toHaveCount(4);
+    await page.goto(`${server.url}/journal?kind=both`);
+    await expect(page.locator(".specimen-card")).toHaveCount(3);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.locator(".specimen-card")).toHaveCount(1);
     await page.goto(`${server.url}/library`);
     await expect(page.locator("main li .world-link")).toHaveCount(1);
   });

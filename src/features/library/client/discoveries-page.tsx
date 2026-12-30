@@ -109,7 +109,7 @@ export function DiscoveriesPage() {
               <p className="quiet">That’s everything! You’ve seen all your discoveries.</p>
               <p className="row">
                 <Link href="/library">Open your library</Link>
-                <Link href="/journal">Open the Field Journal</Link>
+                <Link href="/journal?kind=both">Open the Field Journal</Link>
               </p>
             </div>
           )

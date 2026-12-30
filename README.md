@@ -71,9 +71,9 @@ Your essays decide who moves in. The words you use most shape your **Fauna**. An
 
 Everything comes from built-in designs, including about 500 creatures. Connect AI, and new planets, plants and creatures are made for your works and essays.
 
-The **Field Journal** keeps them all. Give a creature a nickname and write down what you notice.
+The **Field Journal** keeps them all. Turn its pages, mark your favorites with a heart, and save any plant or creature as a picture. Give a creature a nickname and write down what you notice.
 
-![The Field Journal, open like a book with nicknamed Fauna on the left page and Flora on the right.](docs/images/field-journal.webp)
+![The Field Journal, open like a book of Fauna, with hearts beside favorites and page numbers below.](docs/images/field-journal.webp)
 
 | You do this | You find this |
 | --- | --- |

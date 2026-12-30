@@ -77,12 +77,76 @@
     display: grid;
     gap: var(--gap-3);
   }
-  .journal .specimen-card,
-  .journal-locked {
+  .journal .specimen-card {
+    position: relative;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
     gap: var(--gap-3);
+  }
+  .journal-new {
+    padding: 0 0.45rem;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-family: var(--font-ui);
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  /* The heart sits in the corner beside the name, so the lines under it keep the whole width. */
+  .specimen-card .favorite {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    display: grid;
+    justify-items: end;
+    & [role="alert"] {
+      z-index: 1;
+      max-inline-size: 14rem;
+      padding: var(--gap-1) var(--gap-2);
+      border: 1px solid var(--bad);
+      border-radius: var(--round-control);
+      background: var(--raised);
+    }
+  }
+  /* A full heart is a favorite, wherever it stands. */
+  .favorite[aria-pressed="true"],
+  .favorite [aria-pressed="true"] {
+    border-color: transparent;
+    background: transparent;
+    & .icon {
+      fill: currentColor;
+    }
+  }
+  /* Drafts whose creatures wait, as one line under the first spread. */
+  .journal-waiting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap-2) var(--gap-4);
+    padding: var(--gap-2) var(--gap-4);
+    border: 1px dashed var(--edge);
+    border-radius: var(--round-card);
+    & h2 {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-1);
+      margin: 0;
+      color: var(--quiet);
+      font-weight: 400;
+    }
+    & ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-1) var(--gap-4);
+      min-inline-size: 0;
+    }
+  }
+  .journal-locked {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-2);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
   .journal-text {
     display: grid;
@@ -92,8 +156,11 @@
   }
   .journal-name {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--gap-1);
+    gap: 0 var(--gap-1);
+    min-block-size: 2rem;
+    padding-inline-end: 2.75rem;
     font-size: var(--text-large);
     line-height: 1.3;
   }
@@ -105,6 +172,11 @@
     line-clamp: 3;
     font-family: var(--font-read);
     font-style: italic;
+  }
+  /* Words of the app are short, and only the reader's own are cut. */
+  .journal .journal-observation.quiet {
+    -webkit-line-clamp: none;
+    line-clamp: none;
   }
   .journal-frame {
     padding: var(--gap-1);
@@ -166,17 +238,25 @@
       letter-spacing: 0.02em;
     }
     & .journal-entries {
-      gap: var(--gap-4);
+      gap: var(--gap-2);
+    }
+    /* A spread fits a laptop's screen, so each entry keeps to a few lines. The entry's own page has the rest. */
+    & .journal-observation {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+    & .journal-text {
+      gap: 0;
+    }
+    & .specimen-card .button:not([aria-pressed="true"]) {
+      color: var(--leaf-quiet);
     }
     & .journal-frame {
       border: 1px solid var(--leaf-line);
       border-radius: 4px;
       box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
     }
-    & .journal-locked .journal-frame {
-      border-style: dashed;
-    }
-    & .journal-ribbon {
+    & .journal-book > .journal-ribbon {
       position: absolute;
       inset-block-start: -1px;
       inset-inline-end: var(--gap-5);
@@ -187,22 +267,6 @@
     & .journal-ribbon + .journal-leaf {
       padding-block-start: var(--gap-6);
     }
-    /* Previous and Next turn the page. */
-    & nav[aria-label^="Pages of"] {
-      justify-content: space-between;
-      & .button {
-        border-color: var(--leaf-line);
-        background: var(--leaf);
-        color: var(--leaf-ink);
-      }
-      & .button:first-child {
-        border-radius: var(--round-panel) var(--round-control) var(--round-control) var(--round-panel);
-      }
-      & .button:last-child {
-        margin-inline-start: auto;
-        border-radius: var(--round-control) var(--round-panel) var(--round-panel) var(--round-control);
-      }
-    }
   }
 
   /* Grid and list views keep the sections with plain cards and rows. */
@@ -211,20 +275,25 @@
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
       gap: var(--gap-4);
     }
-    & .specimen-card,
-    & .journal-locked {
+    & .specimen-card {
       padding: var(--gap-4);
       border: 1px solid var(--line);
       border-radius: var(--round-card);
       background: var(--surface);
+      & .favorite {
+        inset: var(--gap-1) var(--gap-1) auto auto;
+      }
+      & .journal-name {
+        padding-inline-end: 1.75rem;
+        font-size: 1.05rem;
+      }
     }
   }
   .journal[data-view="list"] {
     & .journal-entries {
       gap: 0;
     }
-    & .specimen-card,
-    & .journal-locked {
+    & .specimen-card {
       align-items: center;
       padding: var(--gap-2) 0;
       border-block-end: 1px solid var(--line);
