@@ -421,6 +421,18 @@ describe("BW-36 the line of designs", () => {
     expect(sent.length).toBe(3);
   });
 
+  it("has no limit once the reader turns it off", async () => {
+    await withClaude();
+    await designs({ hourly: 1 });
+    for (const title of ["One", "Two", "Three"]) await unlock(title);
+    await next();
+    expect(await next()).toMatchObject({ waiting: 2, hold: { why: "limit" } });
+    await designs({ hourly: null });
+    await next();
+    expect(await next()).toMatchObject({ waiting: 0, hourly: null, hold: null });
+    expect(sent.length).toBe(3);
+  });
+
   it("counts a retry against the limit, and takes a preset when there is no room for one", async () => {
     await withClaude();
     await designs({ hourly: 1 });

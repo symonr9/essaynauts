@@ -12,6 +12,7 @@ import {
 import { PlaceLink } from "@/features/settings/client/place";
 import { api, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Message } from "@/ui/controls";
+import { SwitchRow } from "@/ui/setting-row";
 import { Slider } from "@/ui/slider";
 import { useDesignLine } from "./design-line";
 
@@ -68,16 +69,24 @@ export function DesignMode({ answers }: { answers: Answers }) {
       />
       {designs.mode === "dynamic" && (
         <>
-          <Slider
-            label="Hourly limit"
-            min={SPARSE}
-            max={HOURLY.most}
-            step={SPARSE}
-            value={designs.hourly}
-            text={`Up to ${designs.hourly} an hour`}
-            onChange={(hourly) => setChosen((now) => ({ ...now, hourly }))}
-            onCommit={() => designs.hourly !== saved.hourly && save({ hourly: designs.hourly })}
+          <SwitchRow
+            label="Limit designs per hour"
+            hint={designs.hourly === null ? "Every creature that waits gets a design." : undefined}
+            checked={designs.hourly !== null}
+            onChange={(isLimited) => save({ hourly: isLimited ? HOURLY.usual : null })}
           />
+          {designs.hourly !== null && (
+            <Slider
+              label="Hourly limit"
+              min={SPARSE}
+              max={HOURLY.most}
+              step={SPARSE}
+              value={designs.hourly}
+              text={`Up to ${designs.hourly} an hour`}
+              onChange={(hourly) => setChosen((now) => ({ ...now, hourly }))}
+              onCommit={() => designs.hourly !== saved.hourly && save({ hourly: designs.hourly })}
+            />
+          )}
           <div className="row">
             <Button aria-pressed={designs.paused} onClick={() => save({ paused: !designs.paused })}>
               {designs.paused ? "Resume" : "Pause"}

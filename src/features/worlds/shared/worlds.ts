@@ -184,7 +184,7 @@ export interface DesignLine {
   waiting: number;
   /** Requests in the last hour, and the most there may be. */
   sent: number;
-  hourly: number;
+  hourly: number | null;
   hold: DesignHold | null;
   /** The creature that was just finished. */
   made: string | null;

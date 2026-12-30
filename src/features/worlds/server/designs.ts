@@ -149,7 +149,7 @@ export function designLine(app: App, made: string | null = null): DesignLine {
       ? { why: "busy", message: "Another design is being made.", until: later(app, SOON) }
       : isHeld
         ? held.hold
-        : sent.length >= hourly
+        : hourly !== null && sent.length >= hourly
           ? {
               why: "limit",
               message: `You’ve reached your limit of ${hourly} an hour.`,
@@ -273,7 +273,7 @@ function ask(app: App, consent: Consent, { row, base }: Next): Promise<boolean> 
       const { paused, hourly } = readAnswers(app).designs;
       // Paused since the first request. It waits, and is asked for again when the line goes on.
       if (attempt && paused) throw stopped();
-      if (attempt && recent(app, app.db).length >= hourly) break;
+      if (attempt && hourly !== null && recent(app, app.db).length >= hourly) break;
       // Deleted, moved to Trash or given a preset since. Nothing more is sent.
       const now = find(app, app.db, row.id);
       if (!now) return true;

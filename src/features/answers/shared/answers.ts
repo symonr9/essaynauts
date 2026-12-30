@@ -40,15 +40,15 @@ const ollamaModel = z.string().trim().max(200);
 
 /** Whether a model designs new Fauna. Presets are the built-in designs. */
 export const DESIGN_MODES = ["dynamic", "preset"] as const;
-export const HOURLY = { least: 1, most: 100 };
+/** Twenty is a guess until the cost of a design has been measured with real keys. */
+export const HOURLY = { least: 1, most: 100, usual: 20 };
 const designs = z.strictObject({
   mode: z.enum(DESIGN_MODES),
-  /** The most requests in any hour, counting retries and failures. */
-  hourly: z.int().min(HOURLY.least).max(HOURLY.most),
+  /** The most requests in any hour, counting retries and failures. Null when the reader wants no limit. */
+  hourly: z.int().min(HOURLY.least).max(HOURLY.most).nullable(),
   paused: z.boolean(),
 });
-/** Twenty is a guess until the cost of a design has been measured with real keys. */
-const DEFAULT_DESIGNS = { mode: "dynamic" as const, hourly: 20, paused: false };
+const DEFAULT_DESIGNS = { mode: "dynamic" as const, hourly: HOURLY.usual, paused: false };
 
 export const answersChange = z.strictObject({
   provider: z.enum(PROVIDERS).optional(),

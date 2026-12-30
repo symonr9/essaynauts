@@ -321,6 +321,13 @@ test("BW-37: Settings holds the mode, the hourly limit and a pause", async ({ se
   expect(model.asked).toEqual([]);
   await page.goto(`${server.url}/settings#worlds`);
   await expect(page.getByText(/1 waiting/)).toBeVisible();
+  const limit = page.getByRole("switch", { name: "Limit designs per hour" });
+  await limit.uncheck();
+  await expect(page.getByRole("slider", { name: "Hourly limit" })).toBeHidden();
+  await page.reload();
+  await expect(limit).not.toBeChecked();
+  await limit.check();
+  await expect(page.getByRole("slider", { name: "Hourly limit" })).toBeVisible();
   await page.getByRole("radio", { name: /Preset/ }).check();
   await expect(page.getByRole("slider", { name: "Hourly limit" })).toBeHidden();
   await page.goto(`${server.url}/journal`);
