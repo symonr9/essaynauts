@@ -83,6 +83,7 @@ These cases belong to the [movies, TV shows and games design](../other-media/REA
 | MED-14 | Import a Letterboxd ratings file and then a diary file, in either order, with a rewatch, a half star, two films of one title and no director. Import them again. | One entry for each film with the latest date, the number of viewings and its tags. The second import changes nothing. | Jest and Playwright. |
 | MED-15 | Import an IMDb file with movies, shows, episodes and odd ratings. Import it again after typing another director. | Ratings convert to half stars, episodes are skipped with a count and a rating date is not a watched date. The second import changes nothing. | Jest. |
 | MED-16 | Ask for prompts, open worlds, search and ask a question in a library of all four media. | No text calls a movie, show or game a book. Page prompts appear only for books. World research names the medium and year. | Jest and Playwright. |
+| MED-17 | Look in a picker for a work the library does not have. Choose what it is, then add a suggestion. Repeat for a podcast and with online search off. | Nothing is sent before the choice. The work is added with its details and picked at once. A podcast keeps its kind and host. | Jest and Playwright. |
 
 ## Articles
 

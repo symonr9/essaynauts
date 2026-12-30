@@ -18,6 +18,8 @@ export interface Found {
   note?: string | null;
   /** A book already in the library that this result names. */
   inLibrary: { id: string; hidden: boolean } | null;
+  /** The library has this title without the year or creator that could tell them apart. */
+  isAlike?: boolean;
 }
 
 export interface FoundPage {
@@ -112,7 +114,7 @@ const SOURCES: readonly Source[] = [
   {
     name: "Wikidata",
     by: "title",
-    media: ["film", "game"],
+    media: ["film", "game", "talk"],
     key: ITEM_KEY,
     link: (id) => `https://www.wikidata.org/wiki/${id}`,
   },
@@ -122,9 +124,12 @@ export type Searched = Exclude<Medium, Paged>;
 export const isSearched = (kind: Medium): kind is Searched => !hasPage(kind);
 export const sourceFor = (kind: Searched): Source => SOURCES.find(({ media }) => media.includes(kind))!;
 const sourceWith = (key: string) => SOURCES.find((source) => source.key.test(key));
+/** What can be suggested from a title alone. Of talks, only podcasts have a source. */
+export type Suggested = Searched | "talk";
+export const canSuggest = (kind: Medium): kind is Suggested => kind !== "article";
 /** Whether a result belongs to this medium. */
 export const isKeyFor = (key: string, kind: Medium): boolean =>
-  isSearched(kind) && sourceFor(kind).key.test(key);
+  SOURCES.some(({ media, key: own }) => media.includes(kind) && own.test(key));
 
 export const lookupKey = z
   .string()

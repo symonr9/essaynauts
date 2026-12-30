@@ -8,6 +8,7 @@ import { SearchBox } from "@/ui/search-box";
 import type { BookPage } from "../shared/library";
 import { type Medium, wordsFor } from "../shared/media";
 import { BookCover } from "./cover";
+import { Suggestions } from "./suggestions";
 
 export interface PickedBook {
   id: string;
@@ -25,6 +26,8 @@ interface BookPickerProps {
   picked: PickedBook[];
   /** Pick one book and close, for example a Quote's source. */
   single?: boolean;
+  /** A work that the library lacks, for example the title in the reader's notes. It can be looked for online. */
+  first?: string;
   /** Offer only other works of one kind, starting from a search. */
   among?: { medium: Medium; except: string; first: string };
   onClose: () => void;
@@ -51,13 +54,18 @@ function PickLabel(book: PickedBook) {
 }
 
 function Picker(props: Omit<BookPickerProps, "title" | "open">) {
-  const { single, among, onClose, onPick } = props;
+  const { single, among, first, onClose, onPick } = props;
   const [picked, setPicked] = useState(props.picked);
   const [search, setSearch] = useState(among?.first ?? "");
   const [query, setQuery] = useState(search);
   const ids = (books: PickedBook[]) => books.map(({ id }) => id).join();
   useEntered({ dirty: ids(picked) !== ids(props.picked) });
   const isPicked = (id: string) => picked.some((book) => book.id === id);
+  /** Something that was just added counts as picked. */
+  const add = (book: PickedBook) => {
+    onPick(single ? [book] : [...picked.filter(({ id }) => id !== book.id), book]);
+    onClose();
+  };
   return (
     <>
       <form
@@ -69,6 +77,7 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
       >
         <SearchBox label="Search your library" value={search} onChange={setSearch} first wide />
       </form>
+      {first && !query && <Suggestions text={first} onPick={add} />}
       <Paged<BookPage>
         path={`/books?${new URLSearchParams({ sort: "title", q: query, medium: among?.medium ?? "", except: among?.except ?? "" })}`}
         what="works"
@@ -114,13 +123,11 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
                 );
               })}
             </ul>
+          ) : query && !among ? (
+            <Suggestions key={query} text={query} isMissing onPick={add} />
           ) : (
             <p className="quiet">
-              {query
-                ? among
-                  ? "No results. Try fewer words."
-                  : "No results. Try different words."
-                : "Your library is empty. Add something first."}
+              {query ? "No results. Try fewer words." : "Your library is empty. Add something first."}
             </p>
           )
         }

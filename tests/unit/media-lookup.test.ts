@@ -326,6 +326,39 @@ describe("MED-08 movies and games from Wikidata", () => {
   });
 });
 
+describe("MED-17 suggestions for what is not in the library", () => {
+  const PODCAST = {
+    id: "Q300",
+    labels: { en: { value: "The Harbor Hour" } },
+    claims: { P31: [item("Q24634210")], P371: [item("Q10")], P580: [time(2016)] },
+  };
+  it("finds a podcast with its host, and it can be added with its key", async () => {
+    answer = wikidata({ Q300: PODCAST });
+    const { results } = await search("talk", "harbor hour");
+    expect(calls[0]!.url.searchParams.get("srsearch")).toBe(
+      "harbor hour haswbstatement:P31=Q24634210|P31=Q24633474",
+    );
+    expect(results).toMatchObject([
+      { key: "wikidata:Q300", title: "The Harbor Hour", authors: ["A. Vale"], year: 2016 },
+    ]);
+    const { facts } = await details("wikidata:Q300");
+    expect(facts).toEqual({ kind: "podcast" });
+    const book = await ok("POST", "/books", {
+      ...{ title: "The Harbor Hour", medium: "talk", facts, lookupKey: "wikidata:Q300" },
+    });
+    expect(book).toMatchObject({ medium: "talk", lookupKey: "wikidata:Q300" });
+  });
+  it("says when the library has the title but no year to tell", async () => {
+    answer = wikidata({ Q300: PODCAST });
+    await ok("POST", "/books", { title: "The harbor hour", medium: "talk" });
+    expect((await search("talk", "harbor")).results[0]).toMatchObject({ inLibrary: null, isAlike: true });
+  });
+  it("has nowhere to look for an article", async () => {
+    expect((await browse("GET", "/lookup/books?medium=article&q=tide")).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("MED-05 recognizing what is already here", () => {
   it("matches a medium, a title and a year, and never a title alone", async () => {
     answer = wikidata({ Q100: FILM, Q101: REMAKE });

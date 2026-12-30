@@ -215,6 +215,30 @@ test("MED-07: a show is found, filled in and credited", async ({ server, page, s
   expect(new Set(sources.asked)).toEqual(new Set(["/search/shows", "/shows/82"]));
 });
 
+test("MED-17: a work that is not in the library is suggested, added and picked in one go", async ({
+  server,
+  page,
+  sources,
+}) => {
+  await openReady(server, page, "/import/notes");
+  await page.getByRole("textbox", { name: /notes/i }).fill("Book: The Slow Tide\n\nThe keeper waits.");
+  await page.getByRole("button", { name: "Sort my notes" }).click();
+  await page.getByRole("button", { name: "Choose from your library: The Slow Tide" }).click();
+  const dialog = page.getByRole("dialog");
+  // Nothing is sent until the reader says what it is.
+  await expect(dialog.getByText("Look online for “The Slow Tide”:")).toBeVisible();
+  await dialog.getByLabel("Search your library").fill("slow tide");
+  await dialog.getByLabel("Search your library").press("Enter");
+  await expect(dialog.getByText("Not in your library.", { exact: false })).toBeVisible();
+  expect(sources.asked).toEqual([]);
+  await dialog.getByRole("button", { name: "TV show" }).click();
+  await dialog.getByRole("button", { name: /^Add The Slow Tide/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("In your library", { exact: false }).first()).toBeVisible();
+  const { books } = (await call(page, "GET", "/books?sort=title")) as { books: object[] };
+  expect(books).toMatchObject([{ title: "The Slow Tide", author: "A. Vale", medium: "show" }]);
+});
+
 test("MED-09: a book here already can take another of its covers", async ({ server, page }) => {
   await openReady(server, page, "/library");
   const { id } = await call(page, "POST", "/books", { title: "Harbor Light", lookupKey: "/works/OL9W" });

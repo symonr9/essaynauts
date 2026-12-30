@@ -108,6 +108,14 @@ Yes. [Other media](../other-media/README.md) get the same ratings, Notes, essays
 
 Yes. Paste up to 500,000 characters in Import notes. When most parts begin with a short name after an empty line or a heading, the app lists them as sources for you to check. It then sorts them a few at a time and saves each one. Sorting goes on when you leave the page, and the text in the box is saved too ([Decision 0083](../decisions/0083-imports-that-go-on.md)). Review and add one source at a time. The next one opens by itself. You can also add the Notes you have looked at and leave the others under **Continue your import**. When something is unclear, such as whether slanted lines are Quotes, the app asks a few questions that each cover many Notes ([Decision 0084](../decisions/0084-questions-about-imported-notes.md)). [Import notes](../note-import.md#many-sources-at-once) has the steps and [Decision 0073](../decisions/0073-many-sources.md) and [Decision 0074](../decisions/0074-saved-reviews.md) the reasons. No real model has sorted a long paste yet.
 
+### Can the app suggest a work that my library lacks?
+
+Yes. When a search in a picker finds nothing, press **Book**, **Movie**, **TV show**, **Podcast** or **Game** to look online, then choose a result to add it. A review of imported Notes offers this for each new title. Nothing is sent before you press one. Podcasts come from Wikidata, which may lack smaller shows ([Decision 0068](../decisions/0068-media-sources.md), [MED-17](../test-suites/02-library-and-imports.md)).
+
+### Can I change or turn off the hourly limit on designs?
+
+Yes. **Settings**, under worlds, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new Fauna, the only thing a model designs so far. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
+
 ### Can I hide covers on Quotes and Notes?
 
 Yes. Settings has one choice for Quotes under **General** and one for other Notes under **Advanced**. The **Show covers** button on the Notes page changes the same choices for the kinds in its list. [Decision 0075](../decisions/0075-cover-shapes.md) describes where covers show, and [LIB-38](../test-suites/02-library-and-imports.md#book-search-and-covers) holds the checks.

@@ -127,6 +127,20 @@
     margin-inline: calc((var(--tiny-wide) - 2.75rem * 2 / 3) / 2);
   }
 
+  .suggestions .button:not(.button-wide) {
+    min-block-size: 2.25rem;
+    padding: 0.25rem 0.7rem;
+    font-size: var(--text-small);
+  }
+  .suggest-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap-2);
+    & > p {
+      flex-basis: 100%;
+    }
+  }
+
   .cover-field {
     display: flex;
     flex-wrap: wrap;

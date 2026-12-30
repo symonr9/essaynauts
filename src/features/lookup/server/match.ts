@@ -42,6 +42,18 @@ export function matchLibrary(app: App, medium: Medium, results: Omit<Found, "inL
         ? first !== "" && fold(row.author).includes(first)
         : row.key === null && row.year !== null && row.year === result.year);
     const row = rows.find((candidate) => candidate.key === result.key) ?? rows.find(isSame);
-    return { ...result, inLibrary: row ? { id: row.id, hidden: row.hidden !== null } : null };
+    const isAlike =
+      !row &&
+      rows.some(
+        ({ title, author, year, key }) =>
+          key === null &&
+          fold(title) === fold(result.title) &&
+          (medium === "book" ? author === "" : year === null),
+      );
+    return {
+      ...result,
+      ...(isAlike && { isAlike }),
+      inLibrary: row ? { id: row.id, hidden: row.hidden !== null } : null,
+    };
   });
 }
