@@ -292,6 +292,23 @@ test("UI-09 moving to another category by keyboard starts at the setting", async
   await expect(summaries(page).getByRole("status").last()).toContainText("Saved");
 });
 
+test("UI-09 a link reached while Settings loads keeps the keyboard", async ({ page, server }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/backup", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await openReady(server, page, "/settings#backup");
+  const link = page.getByRole("link", { name: "Import notes", exact: true });
+  await link.focus();
+  const loaded = page.waitForResponse("**/api/backup");
+  release();
+  await loaded;
+  await expect(page.getByLabel("Backup folder")).toBeVisible();
+  await expect(link).toBeFocused();
+});
+
 test("UI-09 a contact email refused after moving on is still reported", async ({ page, server }) => {
   await openReady(server, page, "/settings");
   await page.getByText("Advanced", { exact: true }).filter({ visible: true }).click();

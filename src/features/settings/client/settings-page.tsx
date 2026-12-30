@@ -49,14 +49,21 @@ export function SettingsPage() {
       ? !isLoading(backup) && !isLoading(answers)
       : INSIDE[place] !== "answers" || (!isLoading(search) && !isLoading(answers));
   const arrived = useRef("");
+  const waited = useRef("");
   // A link to one setting opens what holds it and starts there.
   useEffect(() => {
     if (arrived.current === place) return;
     if (!INSIDE[place]) arrived.current = "";
+    if (INSIDE[place] && !isReady) waited.current = place;
     if (!INSIDE[place] || !isReady) return;
     arrived.current = place;
-    // The reader began elsewhere while this loaded.
-    if (document.activeElement?.closest(".settings-panel:not([hidden]) :is(input, select, textarea)")) return;
+    // The reader began elsewhere while this loaded. The link that led here does not count.
+    const begun = waited.current === place ? ", button, summary, a" : "";
+    waited.current = "";
+    const at = document.activeElement?.closest(
+      `.settings-panel:not([hidden]) :is(input, select, textarea${begun})`,
+    );
+    if (at && at.getAttribute("href") !== `#${place}`) return;
     const target = document.getElementById(place);
     const advanced = target?.closest("details");
     if (advanced) advanced.open = true;
