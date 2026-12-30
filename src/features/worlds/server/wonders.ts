@@ -167,7 +167,6 @@ export function wondersFor(app: App, query: JournalFilter) {
   }[query.sort];
   const matching = and(
     eq(wonder.ownerId, app.ownerId),
-    // Every one belongs to a book, so "none" finds nothing.
     query.bookId ? or(eq(wonder.bookId, query.bookId), eq(wonder.otherBookId, query.bookId)) : undefined,
     query.since ? gte(wonder.foundAt, query.since) : undefined,
     query.until ? lt(wonder.foundAt, query.until) : undefined,
@@ -180,8 +179,8 @@ export function wondersFor(app: App, query: JournalFilter) {
         )
       : undefined,
   );
-  // They have no rarity and nothing is written about them, so a choice about either leaves them out.
-  const isLeftOut = query.tier !== null || query.unwritten;
+  // They have no rarity or planet and nothing is written about them, so a choice about any of these leaves them out.
+  const isLeftOut = query.tier !== null || query.unwritten || query.planetId !== null;
   return {
     count: () =>
       isLeftOut

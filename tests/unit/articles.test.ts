@@ -8,10 +8,11 @@ import { fillArticle, NO_FACTS } from "@/features/library/shared/fill";
 import type { Book } from "@/features/library/shared/library";
 import { decodePage, readPage } from "@/features/lookup/server/article-page";
 import type { ArticleReply } from "@/features/lookup/shared/lookup";
-import { auditEvent, book, planet } from "@/server/db/schema";
+import { auditEvent, book, planetSource } from "@/server/db/schema";
 import { isPublicAddress, NotPublicError, openPublicPage, publicLookup } from "@/server/platform/public-web";
 import { networkFor } from "@/server/platform/network";
 import { png } from "./support/images";
+import type { Series } from "@/features/worlds/shared/worlds";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
 
 let app: ReturnType<typeof openTestApp>;
@@ -57,7 +58,8 @@ const found = async (url: string) => {
 const html = (text: string, type = "text/html; charset=utf-8") =>
   new Response(text, { headers: { "content-type": type } });
 const moved = (to: string) => new Response(null, { status: 302, headers: { location: to } });
-const planets = (id: string) => app.db.select().from(planet).where(eq(planet.bookId, id)).all().length;
+const planets = (id: string) =>
+  app.db.select().from(planetSource).where(eq(planetSource.bookId, id)).all().length;
 
 /** The same address with a made-up reader's name in it. */
 const withName = (address: string) => Object.assign(new URL(address), { username: "reader" }).href;
@@ -105,36 +107,24 @@ describe("ART-01 articles in the library", () => {
     const item = await add({ url: LINK });
     const film = await change(item, { medium: "film" });
     expect(film).toMatchObject({ medium: "film", url: null });
-    // Everything but an article has a world from the beginning.
+    // Everything but an article counts toward a planet from the beginning.
     expect(planets(film.id)).toBe(1);
   });
 });
 
-describe("ART-02 the world of an article", () => {
-  it("appears at the first start, once, with the Flora", async () => {
+describe("ART-02 the planet of an article", () => {
+  it.each(["reading", "finished"])("appears once, when it is marked %s", async (status) => {
     const item = await add({ url: LINK });
     expect(planets(item.id)).toBe(0);
-    expect(item.discoveries).toEqual({ planetRevealed: false, started: false, finished: false });
-    expect(await ok("GET", `/worlds/${item.id}`)).toEqual({ world: null, waiting: 0, isDynamic: false });
-    const read = await change(item, { status: "finished" });
-    expect(read.discoveries).toEqual({ planetRevealed: true, started: true, finished: true });
-    expect(read.readCount).toBe(1);
-    const again = await change(await change(read, { status: "unread" }), { status: "reading" });
-    expect(again.discoveries.planetRevealed).toBe(true);
+    expect(await ok("GET", `/books/${item.id}/related`)).toMatchObject({ planets: [], left: null });
+    const started = await change(item, { status });
     expect(planets(item.id)).toBe(1);
-  });
-
-  it("appears when reading starts, before it is finished", async () => {
-    const reading = await change(await add({}), { status: "reading" });
-    expect(reading.discoveries).toEqual({ planetRevealed: true, started: true, finished: false });
-    expect(planets(reading.id)).toBe(1);
-    expect((await change(reading, { status: "finished" })).discoveries.finished).toBe(true);
-    expect(planets(reading.id)).toBe(1);
+    await change(await change(started, { status: "unread" }), { status: "reading" });
+    expect(planets(item.id)).toBe(1);
   });
 
   it("is kept by a movie that turns out to be an article", async () => {
     const item = await change(await add({ medium: "film" }), { medium: "article" });
-    expect(item.discoveries).toMatchObject({ planetRevealed: true, started: false });
     expect(planets(item.id)).toBe(1);
   });
 
@@ -145,8 +135,8 @@ describe("ART-02 the world of an article", () => {
   it("keeps the place of an unread article in its series", async () => {
     const one = await add({ series: "Tides", seriesPlace: 1, status: "finished" });
     const two = await add({ title: "Ebb", series: "Tides", seriesPlace: 2 });
-    const system = await ok("GET", `/worlds/${one.id}/system`);
-    expect(system.series.slots.map((slot: { bookId: string }) => slot.bookId)).toEqual([one.id, two.id]);
+    const { series }: Series = await ok("GET", `/books/${one.id}/series`);
+    expect(series!.slots.map((slot) => slot.work?.id)).toEqual([one.id, two.id]);
   });
 });
 

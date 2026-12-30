@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { imageSearch } from "@/features/library/shared/cover-search";
+import { MOST_CAPACITY, MOST_PER_FIND } from "@/features/worlds/shared/growth";
 import { tuning, type Tuning } from "@/features/worlds/shared/tuning";
 
 export const THEMES = ["night", "day"] as const;
@@ -28,6 +29,9 @@ export const settingsChange = z.strictObject({
   noteCovers: z.boolean().optional(),
   autoSources: z.boolean().optional(),
   worlds: tuning.optional(),
+  worksPerPlanet: z.int().min(1).max(MOST_PER_FIND).optional(),
+  notesPerPlant: z.int().min(1).max(MOST_PER_FIND).optional(),
+  planetCapacity: z.int().min(1).max(MOST_CAPACITY).optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
 
@@ -54,6 +58,10 @@ export interface Settings {
   autoSources: boolean;
   /** How new planets, Flora and Fauna are made. */
   worlds: Tuning;
+  /** How many works bring the next planet, how many Notes grow a plant and how many finds a planet holds. */
+  worksPerPlanet: number;
+  notesPerPlant: number;
+  planetCapacity: number;
 }
 
 export const DEFAULT_MINIMUM = 500;

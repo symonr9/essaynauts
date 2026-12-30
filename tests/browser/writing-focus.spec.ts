@@ -14,6 +14,9 @@ test("O-04: a failed save stays in view without flicker and gives focus back", a
   await saved(page);
   await writeIn(page, "Visual");
   await saved(page);
+  // PLANET-11: Properties counts the words until Fauna. It changes with the words and is never read aloud.
+  await page.getByRole("tab", { name: "Properties" }).click();
+  await expect(page.getByRole("region", { name: "Fauna" })).toContainText("160 of 500 words");
   await page.evaluate(() => {
     const counts = { alerts: 0, spoken: 0 };
     Object.assign(window, { counts });

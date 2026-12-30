@@ -8,10 +8,12 @@ interface FavoriteButtonProps {
   /** As the server last told it. */
   find: { id: string; isFavorite: boolean };
   name: string;
+  /** A planet has favorites of its own. */
+  of?: "find" | "planet";
 }
 
 /** A heart that marks one find. It changes at once and goes back if the change could not be saved. */
-export function FavoriteButton({ find, name }: FavoriteButtonProps) {
+export function FavoriteButton({ find, name, of = "find" }: FavoriteButtonProps) {
   // The reader's choice counts until the find is read again. It may have changed in a window meanwhile.
   const [chosen, setChosen] = useState<{ over: typeof find; value: boolean } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -32,7 +34,9 @@ export function FavoriteButton({ find, name }: FavoriteButtonProps) {
     try {
       while (saved !== wanted.current) {
         const favorite = wanted.current;
-        await api("PUT", `/journal/${find.id}/favorite`, { favorite });
+        await (of === "planet"
+          ? api("PATCH", `/planets/${find.id}`, { favorite })
+          : api("PUT", `/journal/${find.id}/favorite`, { favorite }));
         saved = favorite;
       }
     } catch (reason) {

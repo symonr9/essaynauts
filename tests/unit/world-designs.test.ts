@@ -23,8 +23,9 @@ import {
   type Stage,
   withWorldDesign,
 } from "@/features/worlds/shared/planet";
-import type { BookWorld, DesignLine, SpecimenPage } from "@/features/worlds/shared/worlds";
-import { planet, specimen } from "@/server/db/schema";
+import type { PlanetDetails } from "@/features/worlds/shared/planets";
+import type { DesignLine, SpecimenPage } from "@/features/worlds/shared/worlds";
+import { planet, planetSource, specimen } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
 const read = (file: string) => JSON.parse(fs.readFileSync(path.resolve("docs/ai", file), "utf8"));
@@ -35,7 +36,14 @@ const worldExample = read("examples/world-design.v1.json");
 let folder: string;
 let app: TestApp;
 let browse: ReturnType<typeof browserFor>;
-let sent: { system: string; input: { title: string; words: string[]; taken: string[]; rarity: string } }[];
+interface Work {
+  title: string;
+  words: string[];
+}
+let sent: {
+  system: string;
+  input: Work & { taken: string[]; rarity: string; work?: Work; works?: Work[]; themes?: string[] };
+}[];
 /** What the stand-in replies. It never reaches a real provider. */
 let reply: () => Response | Promise<Response>;
 const json = (value: unknown, status = 200) =>
@@ -147,17 +155,22 @@ describe("BW-38 planets and Flora from a model", () => {
   beforeEach(() => {
     reply = fitting;
   });
-  const add = async (more: object = {}): Promise<string> =>
-    (
-      await ok("POST", "/books", {
-        title: "The Slow Harbor",
-        author: "A. Vale",
-        status: "reading",
-        description: "A keeper repairs nets beside a lighthouse. Then Porfiry rows to the island.",
-        ...more,
-      })
-    ).id;
-  const worldOf = async (id: string) => (await ok("GET", `/worlds/${id}`)) as BookWorld;
+  const addNotes = async (id: string, count = 5, text = "Nets and oars by the lighthouse") => {
+    for (let at = 0; at < count; at++) await ok("POST", "/notes", { kind: "thought", text, books: [id] });
+  };
+  /** A work that brings a planet. With `grown`, its Notes bring a plant too. */
+  const add = async ({ grown = false, ...more }: { grown?: boolean; title?: string } = {}) => {
+    const { id } = await ok("POST", "/books", {
+      title: "The Slow Harbor",
+      author: "A. Vale",
+      description: "A keeper repairs nets beside a lighthouse. Then Porfiry rows to the island.",
+      ...more,
+    });
+    if (grown) await addNotes(id);
+    const { planetId } = app.db.select().from(planetSource).where(eq(planetSource.bookId, id)).get()!;
+    return { work: id as string, id: planetId };
+  };
+  const planetOf = async (id: string) => ((await ok("GET", `/planets/${id}`)) as PlanetDetails).planet;
   const flora = () => app.db.select().from(specimen).where(eq(specimen.kind, "flora")).all();
   const inputs = () => sent.map(({ system, input }) => ({ isWorld: isWorld(system), ...input }));
   const makeAll = async () => {
@@ -231,10 +244,10 @@ describe("BW-38 planets and Flora from a model", () => {
   });
 
   it("keeps the built-in planet and Flora, and sends nothing, while AI is off", async () => {
-    const id = await add();
+    const { id } = await add({ grown: true });
     expect(await settle()).toEqual({ left: 0, unresolved: 0 });
-    const { world, isDynamic } = await worldOf(id);
-    expect(world).not.toHaveProperty("isForming");
+    const { planet: found, isDynamic }: PlanetDetails = await ok("GET", `/planets/${id}`);
+    expect(found).not.toHaveProperty("isForming");
     expect(isDynamic).toBe(false);
     expect(flora().map(({ forming }) => forming)).toEqual([false]);
     expect(await next()).toMatchObject({ waiting: 0 });
@@ -243,63 +256,86 @@ describe("BW-38 planets and Flora from a model", () => {
 
   it("shows a silhouette first, then the planet and the plant that came back", async () => {
     await withClaude();
-    const id = await add();
+    const { id } = await add({ grown: true });
     expect(await settle()).toMatchObject({ isForming: true });
-    expect((await worldOf(id)).world).toMatchObject({
-      isForming: true,
-      previews: [{ name: "Forming Flora", isForming: true }],
-    });
+    expect(await planetOf(id)).toMatchObject({ isForming: true, name: "Forming planet" });
     const entry = flora()[0]!.id;
     expect(await ok("GET", `/journal/${entry}`)).toMatchObject({ name: "Forming Flora", home: null });
     const { tier, feature } = planetRecipe.parse(JSON.parse(app.db.select().from(planet).get()!.recipe!));
     expect(await ok("GET", "/designs")).toMatchObject({ waiting: 2 });
     await makeAll();
-    const { world } = await worldOf(id);
-    expect(world).not.toHaveProperty("isForming");
+    const made = await planetOf(id);
+    expect(made).not.toHaveProperty("isForming");
+    expect(made.name).toMatch(/^World /);
     // The model never changes how rare it is or what makes it so.
-    expect(world!.recipe).toMatchObject({ tier, feature, drawn: { about: worldExample.about } });
+    expect(made.recipe).toMatchObject({ tier, feature, drawn: { about: worldExample.about } });
     const plant: SpecimenPage = await ok("GET", `/journal/${entry}`);
     expect(plant.name).toMatch(/^Plant /);
     expect(plant.recipe).toMatchObject({ kind: "flora", drawn: { light: plantExample.light } });
-    expect(plant.home!.recipe.drawn).toBeDefined();
     expect(sent.length).toBe(2);
   });
 
   it("sends what the work is and single words, and nothing the reader wrote about it", async () => {
     await withClaude();
-    const id = await add();
+    const { work: id } = await add();
     await ok("POST", "/notes", { kind: "quote", text: "Zeppelin quotation here", bookId: id });
+    await addNotes(id, 4, "Grandmother waited by the lighthouse through the storm and the tide");
     await ok("POST", "/tagged/books", { ids: [id], name: "secretlabel" });
     await makeAll();
     const [world, plant] = [inputs().find((one) => one.isWorld)!, inputs().find((one) => !one.isWorld)!];
-    const about = ["creator", "medium", "rarity", "taken", "title", "words"];
-    expect(Object.keys(world).sort()).toEqual([...about, "isWorld", "remarkable"].sort());
-    expect(Object.keys(plant).sort()).toEqual([...about, "found", "isWorld", "size"].sort());
-    expect(world).toMatchObject({ title: "The Slow Harbor", creator: "A. Vale" });
-    expect(world.words).toEqual(expect.arrayContaining(["lighthouse", "island"]));
-    expect(world.words.every((word) => /^[a-z]+$/.test(word))).toBe(true);
-    // A character's name stays here, and so do quotes and tags.
-    expect(JSON.stringify(sent.map(({ input }) => input))).not.toMatch(/porfiry|zeppelin|secretlabel/i);
+    expect(Object.keys(world).sort()).toEqual(["isWorld", "rarity", "remarkable", "taken", "works"]);
+    expect(world.works).toHaveLength(1);
+    expect(Object.keys(world.works![0]!).sort()).toEqual(["creator", "medium", "title", "words"]);
+    expect(world.works![0]).toMatchObject({ title: "The Slow Harbor", creator: "A. Vale" });
+    expect(world.works![0]!.words).toEqual(expect.arrayContaining(["lighthouse", "island"]));
+    expect(world.works![0]!.words.every((word) => /^[a-z]+$/.test(word))).toBe(true);
+    expect(plant.work).toEqual(world.works![0]);
+    // Themes come from the app's own list, three at most.
+    expect(plant.themes!.length).toBeGreaterThan(0);
+    expect(plant.themes!.length).toBeLessThanOrEqual(3);
+    // A character's name stays here, and so do Notes, quotes and tags.
+    expect(JSON.stringify(sent.map(({ input }) => input))).not.toMatch(
+      /porfiry|zeppelin|grandmother|waited|secretlabel/i,
+    );
+  });
+
+  it("names up to five works behind one planet, and never a hidden one", async () => {
+    await ok("PATCH", "/settings", { worksPerPlanet: 7 });
+    await add();
+    await settle();
+    await withClaude();
+    const works: string[] = [];
+    for (let at = 1; at <= 7; at++) {
+      app.testClock.advance(1000);
+      works.push((await ok("POST", "/books", { title: `Work ${at}`, author: "A. Vale" })).id);
+    }
+    await settle();
+    await ok("POST", `/books/${works[1]}/hide`);
+    await makeAll();
+    expect(inputs().filter((one) => one.isWorld)).toHaveLength(1);
+    const { works: named } = inputs()[0]!;
+    expect(named).toHaveLength(5);
+    expect(named!.map(({ title }) => title)).not.toContain("Work 2");
   });
 
   it("sends nothing of a hidden work, and shows its built-in designs", async () => {
     await withClaude();
-    const id = await add();
+    const { work, id } = await add({ grown: true });
     await settle();
-    await ok("POST", `/books/${id}/hide`);
+    await ok("POST", `/books/${work}/hide`);
     expect(app.db.select().from(planet).get()!.formingSince).toBeNull();
     expect(flora()[0]!.forming).toBe(false);
     expect(await next()).toMatchObject({ waiting: 0 });
     expect(sent).toEqual([]);
-    expect((await browse("PUT", `/worlds/${id}/preset`, { preset: false })).status).toBe(409);
-    expect((await worldOf(id)).isDynamic).toBe(false);
+    expect((await browse("PUT", `/planets/${id}/preset`, { preset: false })).status).toBe(409);
+    expect((await ok("GET", `/planets/${id}`)).isDynamic).toBe(false);
   });
 
   it("asks a second time only while the work is still shown", async () => {
     await withClaude();
-    const id = await add({ status: "unread" });
+    const { work } = await add();
     const { making, release } = await held(() => says("no"));
-    await ok("POST", `/books/${id}/hide`);
+    await ok("POST", `/books/${work}/hide`);
     release();
     await making;
     expect(sent.length).toBe(1);
@@ -307,26 +343,26 @@ describe("BW-38 planets and Flora from a model", () => {
 
   it("throws a late planet away once the reader took the preset", async () => {
     await withClaude();
-    const id = await add({ status: "unread" });
+    const { id } = await add();
     const { making, release } = await held(() => says(worldReply()));
-    await ok("PUT", `/worlds/${id}/preset`, { preset: true });
-    const { recipe } = (await worldOf(id)).world!;
+    await ok("PUT", `/planets/${id}/preset`, { preset: true });
+    const { recipe } = await planetOf(id);
     release();
     await making;
-    expect((await worldOf(id)).world).toMatchObject({ recipe });
+    expect(await planetOf(id)).toMatchObject({ recipe });
     expect(recipe!.drawn).toBeUndefined();
   });
 
   it("throws a late planet away once the reader chose another look", async () => {
     await withClaude();
-    const id = await add({ status: "unread" });
+    const { id } = await add();
     const { making, release } = await held(() => says(worldReply()));
-    const { recipe } = await ok("POST", `/worlds/${id}/draft`, { mode: "any" });
-    await ok("PUT", `/worlds/${id}`, { recipe });
+    const { recipe } = await ok("POST", `/planets/${id}/draft`, { mode: "any" });
+    await ok("PUT", `/planets/${id}`, { recipe });
     release();
     await making;
-    expect((await worldOf(id)).world!.recipe).toMatchObject({ grain: recipe.grain });
-    expect((await worldOf(id)).world!.recipe!.drawn).toBeUndefined();
+    expect((await planetOf(id)).recipe).toMatchObject({ grain: recipe.grain });
+    expect((await planetOf(id)).recipe!.drawn).toBeUndefined();
   });
 
   it.each([
@@ -334,25 +370,27 @@ describe("BW-38 planets and Flora from a model", () => {
     ["broken", () => "no"],
   ])("lets a %s reply to an earlier request change nothing about a later one", async (_, answer) => {
     await withClaude();
-    const id = await add({ status: "unread" });
+    const { id } = await add();
     const { making, release } = await held(() => says(answer()));
-    const { recipe } = await ok("POST", `/worlds/${id}/draft`, { mode: "any" });
-    await ok("PUT", `/worlds/${id}`, { recipe });
+    const { recipe } = await ok("POST", `/planets/${id}/draft`, { mode: "any" });
+    await ok("PUT", `/planets/${id}`, { recipe });
     app.testClock.advance(1000);
-    await ok("PUT", `/worlds/${id}/preset`, { preset: false });
+    await ok("PUT", `/planets/${id}/preset`, { preset: false });
     release();
     await making;
-    const { world } = await worldOf(id);
-    expect(world).toMatchObject({ isForming: true, recipe: { grain: recipe.grain, tier: recipe.tier } });
-    expect(world!.recipe!.drawn).toBeUndefined();
+    const found = await planetOf(id);
+    expect(found).toMatchObject({ isForming: true, recipe: { grain: recipe.grain, tier: recipe.tier } });
+    expect(found.recipe!.drawn).toBeUndefined();
     reply = fitting;
     await makeAll();
-    expect((await worldOf(id)).world!.recipe).toMatchObject({ grain: recipe.grain, drawn: {} });
+    expect((await planetOf(id)).recipe).toMatchObject({ grain: recipe.grain, drawn: {} });
   });
 
   it("leaves nothing waiting on a hidden work that another was merged into", async () => {
     await withClaude();
-    const [hidden, open] = [await add({ status: "unread" }), await add({ title: "Slow Harbor" })];
+    const { work: hidden } = await add();
+    const { id: open } = await ok("POST", "/books", { title: "Slow Harbor", author: "A. Vale" });
+    await addNotes(open);
     await ok("POST", `/books/${hidden}/hide`);
     await settle();
     expect(flora().map(({ forming }) => forming)).toEqual([true]);
@@ -370,10 +408,11 @@ describe("BW-38 planets and Flora from a model", () => {
 
   it("names no design of a work that was hidden before the second request", async () => {
     await withClaude();
-    const first = await add({ status: "unread" });
+    const { work: first } = await add();
     await makeAll();
     app.testClock.advance(1000);
-    await add({ title: "Another", status: "unread" });
+    await ok("PATCH", "/settings", { worksPerPlanet: 1 });
+    await add({ title: "Another" });
     const { making, release } = await held(() => says("no"));
     expect(sent.at(-1)!.input.taken).toHaveLength(1);
     await ok("POST", `/books/${first}/hide`);
@@ -387,7 +426,7 @@ describe("BW-38 planets and Flora from a model", () => {
 
   it("shows built-in Flora when the reader stops waiting, and leaves the planet in line", async () => {
     await withClaude();
-    await add();
+    await add({ grown: true });
     await settle();
     await ok("PUT", `/journal/${flora()[0]!.id}/preset`, { preset: true });
     expect(flora()[0]!.forming).toBe(false);
@@ -397,7 +436,7 @@ describe("BW-38 planets and Flora from a model", () => {
 
   it("changes finished Flora to a preset and back to a new design, and asks nothing about a hidden work", async () => {
     await withClaude();
-    const id = await add();
+    const { work } = await add({ grown: true });
     await makeAll();
     const { id: plant, name, tier } = flora()[0]!;
     const choose = (preset: boolean) => browse("PUT", `/journal/${plant}/preset`, { preset });
@@ -409,47 +448,48 @@ describe("BW-38 planets and Flora from a model", () => {
     expect(flora()[0]!.forming).toBe(true);
     await makeAll();
     expect(flora()[0]!.recipe).toContain("drawn");
-    await ok("POST", `/books/${id}/hide`);
+    await ok("POST", `/books/${work}/hide`);
     expect((await choose(false)).body.error.code).toBe("source_gone");
     expect(flora()[0]!.forming).toBe(false);
   });
 
   it("makes a new design for a planet on request, and keeps the old one when that fails", async () => {
     await withClaude();
-    const id = await add({ status: "unread" });
+    const { id } = await add();
     await makeAll();
-    const { recipe } = (await worldOf(id)).world!;
+    const { recipe } = await planetOf(id);
     reply = () => says("no");
-    await ok("PUT", `/worlds/${id}/preset`, { preset: false });
-    expect((await worldOf(id)).world).toMatchObject({ isForming: true });
+    await ok("PUT", `/planets/${id}/preset`, { preset: false });
+    expect(await planetOf(id)).toMatchObject({ isForming: true });
     await makeAll();
-    expect((await worldOf(id)).world).toMatchObject({ recipe });
+    expect(await planetOf(id)).toMatchObject({ recipe });
     reply = fitting;
-    await ok("PUT", `/worlds/${id}/preset`, { preset: false });
+    await ok("PUT", `/planets/${id}/preset`, { preset: false });
     await makeAll();
-    expect((await worldOf(id)).world!.recipe!.drawn!.name).not.toBe(recipe!.drawn!.name);
+    expect((await planetOf(id)).recipe!.drawn!.name).not.toBe(recipe!.drawn!.name);
     // It is told which name it had, so it gets another.
     expect(sent.at(-1)!.input.taken).toEqual([recipe!.drawn!.name]);
   });
 
   it("never names two planets alike", async () => {
     await withClaude();
-    const first = await add({ status: "unread" });
+    const { id: first } = await add();
     await makeAll();
-    const { name } = (await worldOf(first)).world!.recipe!.drawn!;
+    const { name } = (await planetOf(first)).recipe!.drawn!;
     app.testClock.advance(1000);
-    const second = await add({ title: "Another", status: "unread" });
+    await ok("PATCH", "/settings", { worksPerPlanet: 1 });
+    const { id: second } = await add({ title: "Another" });
     const replies = [{ ...worldExample, name: name.toUpperCase() }, worldReply()];
     reply = () => says(replies.shift());
     await makeAll();
-    expect((await worldOf(second)).world!.recipe!.drawn!.name).not.toBe(name.toUpperCase());
+    expect((await planetOf(second)).recipe!.drawn!.name).not.toBe(name.toUpperCase());
     expect(replies).toEqual([]);
   });
 
   it("shares one line and one limit with Fauna, newest first", async () => {
     await withClaude();
     await designs({ hourly: 2 });
-    await add();
+    await add({ grown: true });
     await settle();
     app.testClock.advance(1000);
     await unlock();
@@ -461,25 +501,25 @@ describe("BW-38 planets and Flora from a model", () => {
   });
 
   it("leaves planets and Flora from before as they were", async () => {
-    const id = await add();
+    const { id } = await add({ grown: true });
     await settle();
-    const before = (await worldOf(id)).world;
+    const before = await planetOf(id);
     await withClaude();
     await settle();
     expect(await next()).toMatchObject({ waiting: 0 });
-    expect((await worldOf(id)).world).toEqual(before);
+    expect(await planetOf(id)).toEqual(before);
     expect(sent).toEqual([]);
   });
 
   it("turns what waits into presets when the reader chooses them", async () => {
     await withClaude();
-    const id = await add();
+    const { id } = await add({ grown: true });
     await settle();
     await designs({ mode: "preset" });
     await settle();
-    expect((await worldOf(id)).world).not.toHaveProperty("isForming");
+    expect(await planetOf(id)).not.toHaveProperty("isForming");
     expect(flora()[0]!.forming).toBe(false);
-    expect((await browse("PUT", `/worlds/${id}/preset`, { preset: false })).status).toBe(409);
+    expect((await browse("PUT", `/planets/${id}/preset`, { preset: false })).status).toBe(409);
     expect(sent).toEqual([]);
   });
 

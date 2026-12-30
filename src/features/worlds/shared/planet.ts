@@ -573,14 +573,8 @@ const THING_SPOTS = [
   [8, 17],
 ] as const;
 
-/** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
-export function drawGlobe(
-  recipe: PlanetRecipe,
-  stage: Stage,
-  moons = 0,
-  influence: MotifKey | null = null,
-): Raster {
-  const art = new Canvas(GLOBE, GLOBE);
+/** The ground of a planet, without anything that stands on it. */
+export function shellOf(art: Canvas, recipe: Pick<PlanetRecipe, "shell">): ReturnType<Canvas["mask"]> {
   const shell = art.mask();
   if (recipe.shell === "wide") shell.ellipse(CX, CY, 26, 19);
   else if (recipe.shell === "lobes") shell.ellipse(CX - 9, CY + 2, 17, 17).ellipse(CX + 10, CY, 16, 19);
@@ -604,6 +598,18 @@ export function drawGlobe(
       ],
       0,
     );
+  return shell;
+}
+
+/** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
+export function drawGlobe(
+  recipe: PlanetRecipe,
+  stage: Stage,
+  moons = 0,
+  influence: MotifKey | null = null,
+): Raster {
+  const art = new Canvas(GLOBE, GLOBE);
+  const shell = shellOf(art, recipe);
 
   const [broad, fine] = [field(`${recipe.grain}a`, 11), field(`${recipe.grain}b`, 5)];
   const land = art.mask();
@@ -967,11 +973,6 @@ function drawChange(
   }
 }
 
-export const MOON_PAGES = 250;
-/** One moon for every 250 pages, rounded up, and six at most. A book with no page count has none. */
-export const moonsFor = (pages: number | null | undefined): number =>
-  pages ? Math.min(6, Math.ceil(pages / MOON_PAGES)) : 0;
-
 const CHANGE_TEXT: Record<Change, readonly [string, string, string]> = {
   bridge: [
     "Two spurs of rock reach toward it and stop short.",
@@ -1050,6 +1051,7 @@ export const listed = (items: string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? "");
 /** Name the words that shaped a world and where the reader can find them. */
 function source(cues: Cued[]): string {
+  if (!cues.length) return "the works that led to it";
   const places = CUE_PLACES.flatMap((from) => {
     const words = cues.filter((cue) => cue.from === from).map(({ word }) => `“${word}”`);
     return words.length ? [`${listed(words)} in ${FROM[from]}`] : [];
@@ -1072,7 +1074,7 @@ export function describePlanet(
       landscape: about,
       change: [stages.added, stages.started, stages.finished][stage]!,
       feature,
-      why: "Imagined from its title and what it is about.",
+      why: "Imagined from the works that led to it.",
       influence: stayed,
     };
   }
@@ -1091,7 +1093,7 @@ export function describePlanet(
     why: [
       recipe.by === "reader" && "Shaped by you.",
       cue
-        ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes])}.`
+        ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes].filter(({ word }) => word))}.`
         : recipe.by === "chance"
           ? "Imagined by chance, apart from its details."
           : !recipe.by && "Imagined freely, because nothing in its details named a place or an object.",

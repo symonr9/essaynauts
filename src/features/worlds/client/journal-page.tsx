@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useId, useRef, useState, useLayoutEffect } f
 import { iconFor } from "@/app/shell/destinations";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { shownDay } from "@/features/library/shared/dates";
-import type { DiscoveryPage } from "@/features/library/shared/library";
+import type { Book, DiscoveryPage } from "@/features/library/shared/library";
 import { Button, Field } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
@@ -19,7 +19,9 @@ import { InPageTop } from "@/ui/page-top";
 import { rescueFocus, SLOW_LIST } from "@/ui/rescue-focus";
 import { IconSwitch, type SortOption, SortMenu, type SwitchOption } from "@/ui/switch";
 import { keptAt, leaveFor } from "@/ui/use-kept";
+import { focusBar, type ListSelection, PickItem, Selectable, useListSelection } from "@/ui/selection";
 import { useResource } from "@/ui/use-resource";
+import type { Growing } from "../shared/planets";
 import { TIER_LABEL } from "../shared/random";
 import {
   bookName,
@@ -34,11 +36,13 @@ import {
   type JournalView,
   OBSERVATION_EXCERPT,
   shownName,
-  type Specimen,
   type WaitingFauna,
 } from "../shared/worlds";
 import { type Wonder, WONDER_LABEL } from "../shared/wonders";
-import { Portrait, Unshaped, WonderArt } from "./art";
+import { planetPath, Portrait, Unshaped, WonderArt } from "./art";
+import { PlaceButton } from "./place-button";
+import { carries, moveNow, placeFinds, useDrop } from "./placing";
+import { GrowingPlant } from "./related";
 import { Settling } from "./settling";
 import { FavoriteButton } from "./favorite";
 import {
@@ -51,13 +55,13 @@ import {
   useJournalPlace,
 } from "./journal-place";
 
-type Filters = Pick<JournalPlace, "q" | "book" | "since" | "until" | "tier" | "unwritten">;
-const filtersOf = ({ q, book, since, until, tier, unwritten }: JournalPlace): Filters => ({
-  ...{ q, book, since, until, tier, unwritten },
+type Filters = Pick<JournalPlace, "q" | "book" | "planet" | "since" | "until" | "tier" | "unwritten">;
+const filtersOf = ({ q, book, planet, since, until, tier, unwritten }: JournalPlace): Filters => ({
+  ...{ q, book, planet, since, until, tier, unwritten },
 });
 /** The fields behind Filters. The search and the switches are counted apart. */
-const HIDDEN = ["book", "since", "until", "tier", "unwritten"] as const;
-/** World tabs at the edge of the journal. The Home filter reaches the rest. */
+const HIDDEN = ["book", "planet", "since", "until", "tier", "unwritten"] as const;
+/** Planet tabs at the edge of the journal. The Planet filter reaches the rest. */
 const TABS = 6;
 
 const withIcons = <Value extends string>(
@@ -80,7 +84,9 @@ function startOf(day: string, later = 0): string {
   return at.toISOString();
 }
 
-type Home = { id: string; title: string };
+/** A planet where someone lives. */
+type Home = { id: string; name: string };
+const NOWHERE: Home = { id: "none", name: "Not placed yet" };
 
 export function JournalPageView() {
   /** What the reader has entered and not applied. Without it the fields say what is shown. */
@@ -96,7 +102,7 @@ export function JournalPageView() {
   };
   const { data, reload } = useResource<{ homes: Home[] }>("/homes");
   const homes = data?.homes ?? [];
-  const { book, favorite, kind, sort, dir, view } = shown;
+  const { planet, favorite, kind, sort, dir, view } = shown;
   const asked = {
     ...shown,
     // The list is the same in every view and on every page.
@@ -114,11 +120,11 @@ export function JournalPageView() {
         title="Field Journal"
         icon={iconFor("/journal")}
         help="journal"
-        actions={<IconLink icon="library" label="Open your library" href="/library" />}
+        actions={<IconLink icon="worlds" label="Open your planets" href="/planets" />}
         lead="Every plant, creature and curiosity you’ve found."
         tools={
           <FilterBar
-            label="Find discoveries"
+            label="Search your finds"
             keep="journal"
             active={active}
             onSubmit={() => show(filters)}
@@ -156,23 +162,23 @@ export function JournalPageView() {
               </>
             }
           >
-            <Field label="Home">
+            <Field label="Planet">
               {(control) => (
                 <select
                   {...control}
-                  value={filters.book}
-                  onChange={(event) => change({ book: event.target.value })}
+                  value={filters.planet}
+                  onChange={(event) => change({ planet: event.target.value })}
                 >
                   <option value="">Anywhere</option>
-                  <option value="none">No source</option>
-                  {homes.map(({ id, title }) => (
+                  {[NOWHERE, ...homes].map(({ id, name }) => (
                     <option key={id} value={id}>
-                      {title}
+                      {name}
                     </option>
                   ))}
                 </select>
               )}
             </Field>
+            {filters.book && <FromWork id={filters.book} onClear={() => change({ book: "" })} />}
             <Field label="Rarity">
               {(control) => (
                 <select
@@ -228,12 +234,12 @@ export function JournalPageView() {
       <Settling>
         <OnShow run={reload} />
         <div className="journal" data-view={view}>
-          <WorldTabs
+          <PlanetTabs
             homes={homes}
-            book={book}
+            planet={planet}
             onChoose={(next) => {
-              show({ book: next });
-              change({ book: next });
+              show({ planet: next });
+              change({ planet: next });
             }}
           />
           <div className="journal-desk">
@@ -348,7 +354,7 @@ function Spreads({ query, place, filtered, onCount, onTurn, onShow }: SpreadsPro
       role="group"
       aria-label={`Page ${shownPage ?? page} of ${pages}`}
     >
-      <Loaded resource={resource} what="discoveries">
+      <Loaded resource={resource} what="finds">
         {(spread) => (
           <>
             <Spread
@@ -359,7 +365,8 @@ function Spreads({ query, place, filtered, onCount, onTurn, onShow }: SpreadsPro
               ribbon={spread.page === 1 && <Ribbon />}
               onShow={onShow}
             />
-            <PageNumbers page={spread.page} pages={spread.pages} what="discoveries" onTurn={turn} />
+            <PageNumbers page={spread.page} pages={spread.pages} what="finds" onTurn={turn} />
+            <StillGrowing plants={spread.growing} />
             <Waiting drafts={spread.waiting} />
           </>
         )}
@@ -368,54 +375,89 @@ function Spreads({ query, place, filtered, onCount, onTurn, onShow }: SpreadsPro
   );
 }
 
-/** Designs may have just given more books their first resident. */
+/** Shown only for a link that led to the finds of one work. */
+function FromWork({ id, onClear }: { id: string; onClear: () => void }) {
+  const { data } = useResource<Pick<Book, "title">>(`/books/${id}`);
+  return (
+    <Field label="From">
+      {(control) => (
+        <select {...control} value={id} onChange={(event) => !event.target.value && onClear()}>
+          <option value="">Any work</option>
+          <option value={id}>{data?.title ?? "This work"}</option>
+        </select>
+      )}
+    </Field>
+  );
+}
+
+/** Finds may have moved to a planet that was empty. */
 function OnShow({ run }: { run: () => Promise<void> }) {
   useEffect(() => void run(), [run]);
   return null;
 }
 
-/** Ribbon tabs that jump to one world. The Home filter holds every world past the first few. */
-function WorldTabs({
-  homes,
-  book,
-  onChoose,
-}: {
+interface PlanetTabsProps {
   homes: Home[];
-  book: string;
-  onChoose: (book: string) => void;
-}) {
+  planet: string;
+  onChoose: (planet: string) => void;
+}
+
+/** Ribbon tabs that jump to one planet. The Planet filter holds every planet past the first few. */
+function PlanetTabs({ homes, planet, onChoose }: PlanetTabsProps) {
   if (!homes.length) return null;
   const tabs = homes.slice(0, TABS);
-  const chosen = homes.find(({ id }) => id === book);
+  const chosen = homes.find(({ id }) => id === planet);
   if (chosen && !tabs.includes(chosen)) tabs.push(chosen);
-  const tab = (id: string, title: string) => (
-    <button
-      key={id || "all"}
-      type="button"
-      className="journal-tab"
-      aria-pressed={book === id}
-      data-tip={title}
-      onClick={() => onChoose(id)}
-    >
-      <span>{title}</span>
-    </button>
+  const tab = (home: Home | null) => (
+    <PlanetTab
+      key={home?.id ?? "all"}
+      home={home}
+      isChosen={planet === (home?.id ?? "")}
+      onChoose={() => onChoose(home?.id ?? "")}
+    />
   );
   return (
-    <div className="journal-tabs" role="group" aria-label="Jump to a world">
-      {tab("", "All worlds")}
-      {tabs.map(({ id, title }) => tab(id, title))}
+    <div className="journal-tabs" role="group" aria-label="Jump to a planet">
+      {tab(null)}
+      {tabs.map(tab)}
+      {tab(NOWHERE)}
     </div>
   );
 }
 
-/** A bookmark to discoveries from an import. Their worlds stay unseen until the reader opens them. */
+interface PlanetTabProps {
+  /** Null for all of them together. */
+  home: Home | null;
+  isChosen: boolean;
+  onChoose: () => void;
+}
+
+/** A find that is dropped on a tab moves there. */
+function PlanetTab({ home, isChosen, onChoose }: PlanetTabProps) {
+  const drop = useDrop(home?.id === NOWHERE.id ? null : home);
+  const name = home?.name ?? "All planets";
+  return (
+    <button
+      type="button"
+      className="journal-tab"
+      aria-pressed={isChosen}
+      data-tip={name}
+      onClick={onChoose}
+      {...(home && drop)}
+    >
+      <span>{name}</span>
+    </button>
+  );
+}
+
+/** A bookmark to discoveries from an import. Their planets stay unseen until the reader opens them. */
 function Ribbon() {
   const { data } = useResource<DiscoveryPage>("/discoveries");
   if (!data || !(data.planets + data.flora)) return null;
   return (
     <Link className="journal-ribbon" href="/library/discoveries">
       <Icon name="new" />
-      New discoveries from your import
+      New finds from your import
     </Link>
   );
 }
@@ -438,13 +480,13 @@ function countOf(spread: JournalSpread, kind: JournalKind): string {
   const count = countShown(spread, kind);
   if (kind === "fauna" || kind === "flora") return `${count} ${KIND_LABEL[kind]}`;
   if (kind === "wonders") return `${count} ${count === 1 ? "artifact or event" : "artifacts and events"}`;
-  return `${count} ${count === 1 ? "discovery" : "discoveries"}`;
+  return `${count} ${count === 1 ? "find" : "finds"}`;
 }
 
 const KIND_NAME = { ...KIND_LABEL, wonders: "artifacts or events" };
 const NONE_YET = {
-  fauna: "No Fauna yet. Finish an essay to find your first.",
-  flora: "No Flora yet. Start something in your library to find your first.",
+  fauna: "No Fauna yet. Write enough of an essay to unlock your first.",
+  flora: "No Flora yet. Save a note to plant your first seed.",
   wonders:
     "None yet. Write a reflection with a quote to find an artifact, or an essay about two works to see a celestial event.",
 };
@@ -461,10 +503,9 @@ function Spread({ spread, query, place, filtered, ribbon, onShow }: SpreadProps)
         <div className="journal-book" data-pages="1">
           {ribbon}
           <div className="journal-leaf journal-invite">
-            <p className="serif">Your first discovery is still out there.</p>
+            <p className="serif">Your first find is still out there.</p>
             <p>
-              Start a book, movie or game to find your first plant. Finish an essay to find your first
-              creature.
+              Save a note to plant your first seed. Write enough of an essay to unlock your first creature.
             </p>
             <p>
               <Link className="button" href="/library">
@@ -477,7 +518,7 @@ function Spread({ spread, query, place, filtered, ribbon, onShow }: SpreadProps)
       );
     }
     const isHearts = place.favorite && !place.q && !HIDDEN.some((key) => place[key]);
-    const none = kind === "both" ? "discoveries" : KIND_NAME[kind];
+    const none = kind === "both" ? "finds" : KIND_NAME[kind];
     return (
       <div className="empty quiet">
         {ribbon}
@@ -532,12 +573,61 @@ function Spread({ spread, query, place, filtered, ribbon, onShow }: SpreadProps)
     return kind === own || (kind === "both" && (totals[own] > 0 || !filtered));
   });
   return (
-    <div className="journal-book" data-pages={sections.length}>
-      <Order query={query} spread={spread} kind={kind} />
-      {ribbon}
-      {sections.map((section) => (
-        <Section key={section.title} {...section} view={view} />
-      ))}
+    <Placeable finds={sections.flatMap(({ entries }) => entries)}>
+      {(selection, carried) => (
+        <div className="journal-book" data-pages={sections.length}>
+          <Order query={query} spread={spread} kind={kind} />
+          {ribbon}
+          {sections.map((section) => (
+            <Section key={section.title} {...section} view={view} selection={selection} carried={carried} />
+          ))}
+        </div>
+      )}
+    </Placeable>
+  );
+}
+
+interface PlaceableProps {
+  finds: JournalEntry[];
+  children: (selection: ListSelection, carried: JournalEntry[]) => ReactNode;
+}
+
+/** The finds of one spread, to move several at once. */
+function Placeable({ finds, children }: PlaceableProps) {
+  const around = useRef<HTMLDivElement>(null);
+  const selection = useListSelection(
+    finds.map(({ id }) => id),
+    () => {},
+  );
+  const chosen = finds.filter(({ id }) => selection.isChosen(id));
+  const after = () => {
+    selection.clear();
+    focusBar(around.current);
+  };
+  return (
+    <div ref={around}>
+      <Selectable
+        selection={selection}
+        what="finds"
+        items={[
+          {
+            label: "Place on a planet",
+            icon: "place",
+            onSelect: () => placeFinds(chosen, { onPlaced: after }),
+          },
+          {
+            label: "Take off their planets",
+            icon: "unplace",
+            onSelect: () => {
+              const placed = chosen.filter(({ planet }) => planet);
+              if (placed.length) moveNow(placed, null);
+              after();
+            },
+          },
+        ]}
+      >
+        {children(selection, chosen)}
+      </Selectable>
     </div>
   );
 }
@@ -562,7 +652,14 @@ interface SectionProps {
   empty: string;
 }
 
-function Section({ title, entries, empty, view }: SectionProps & { view: JournalView }) {
+interface SectionViewProps extends SectionProps {
+  view: JournalView;
+  selection: ListSelection;
+  /** The selected finds, which the pointer moves together. */
+  carried: JournalEntry[];
+}
+
+function Section({ title, entries, empty, view, selection, carried }: SectionViewProps) {
   const id = useId();
   return (
     <section className="journal-leaf" aria-labelledby={id}>
@@ -572,7 +669,13 @@ function Section({ title, entries, empty, view }: SectionProps & { view: Journal
       {entries.length ? (
         <ul className="journal-entries">
           {entries.map((entry) => (
-            <Entry key={entry.id} entry={entry} view={view} />
+            <Entry
+              key={entry.id}
+              entry={entry}
+              view={view}
+              selection={selection}
+              carried={selection.isChosen(entry.id) ? carried : [entry]}
+            />
           ))}
         </ul>
       ) : (
@@ -583,20 +686,27 @@ function Section({ title, entries, empty, view }: SectionProps & { view: Journal
 }
 
 /** A pressed specimen: its portrait, its name, what the reader noticed and where it lives. */
-function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
-  const { observation, nickname, name, tier, kind, foundAt, isNew } = entry;
+function Entry({
+  entry,
+  view,
+  selection,
+  carried,
+}: Omit<SectionViewProps, keyof SectionProps> & { entry: JournalEntry }) {
+  const { observation, nickname, name, tier, kind, foundAt, isNew, planet } = entry;
   const excerpt =
     observation.length > OBSERVATION_EXCERPT
       ? `${observation.slice(0, OBSERVATION_EXCERPT).trimEnd()}…`
       : observation;
   return (
-    <li className="specimen-card journal-entry">
+    <li className="specimen-card journal-entry" {...carries(carried)}>
       <span className="sky journal-frame">
         <Portrait specimen={entry} size={view === "grid" ? "medium" : "small"} />
       </span>
       <div className="journal-text">
         <p className="journal-name serif">
-          <Link href={`/journal/${entry.id}`}>{shownName(entry)}</Link>
+          <Link href={`/journal/${entry.id}`} draggable={false}>
+            {shownName(entry)}
+          </Link>
           {isNew && <New />}
         </p>
         {nickname && <p className="small quiet">{name}</p>}
@@ -604,10 +714,19 @@ function Entry({ entry, view }: { entry: JournalEntry; view: JournalView }) {
           {excerpt || "No observations yet"}
         </p>
         <p className="small quiet">
-          {TIER_LABEL[tier]} {KIND_LABEL[kind]} · {bookName(entry)} · {shownDay(foundAt)}
+          {TIER_LABEL[tier]} {KIND_LABEL[kind]} ·{" "}
+          {planet ? <Link href={planetPath(planet.id)}>{planet.name}</Link> : "Not placed yet"} ·{" "}
+          {shownDay(foundAt)}
         </p>
       </div>
-      <FavoriteButton find={entry} name={shownName(entry)} />
+      {selection.isSelecting ? (
+        <PickItem id={entry.id} name={shownName(entry)} selection={selection} />
+      ) : (
+        <span className="entry-actions">
+          <FavoriteButton find={entry} name={shownName(entry)} />
+          <PlaceButton find={entry} />
+        </span>
+      )}
     </li>
   );
 }
@@ -666,6 +785,27 @@ function WonderEntry({ wonder, view }: { wonder: Wonder; view: JournalView }) {
   );
 }
 
+/** Plants on their way, from the Notes that feed them. */
+function StillGrowing({ plants }: { plants: Growing[] }) {
+  const id = useId();
+  if (!plants.length) return null;
+  return (
+    <section className="journal-waiting" aria-labelledby={id}>
+      <h2 id={id} className="small">
+        <Icon name="flora" />
+        Still growing
+      </h2>
+      <ul className="growing-list">
+        {plants.map((growing) => (
+          <li key={growing.id}>
+            <GrowingPlant growing={growing} isNamed />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The creatures that drafts have yet to earn. */
 function Waiting({ drafts }: { drafts: WaitingFauna[] }) {
   const id = useId();
@@ -685,35 +825,5 @@ function Waiting({ drafts }: { drafts: WaitingFauna[] }) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Who lives on one world, as small entries like the Field Journal's, to take in at a glance. */
-export function SpecimenList({ specimens }: { specimens: Specimen[] }) {
-  return (
-    <ul className="resident-entries">
-      {specimens.map((specimen) => (
-        <ResidentEntry key={specimen.id} specimen={specimen} />
-      ))}
-    </ul>
-  );
-}
-
-function ResidentEntry({ specimen }: { specimen: Specimen }) {
-  return (
-    <li className="card resident-entry">
-      <span className="sky journal-frame">
-        <Portrait specimen={specimen} size="small" />
-      </span>
-      <div className="journal-text">
-        <p className="journal-name serif">
-          <Link href={`/journal/${specimen.id}`}>{shownName(specimen)}</Link>
-        </p>
-        {specimen.nickname && <p className="small quiet">{specimen.name}</p>}
-        <p className="small quiet">
-          {TIER_LABEL[specimen.tier]} {KIND_LABEL[specimen.kind]}
-        </p>
-      </div>
-    </li>
   );
 }

@@ -196,7 +196,7 @@ describe("IMP-01 previewing", () => {
     });
     expect(batch).toMatchObject({ selected: 2, generation: 2 });
     const done = await apply(batch);
-    expect(done).toMatchObject({ state: "applied", applied: 2, gained: 4 });
+    expect(done).toMatchObject({ state: "applied", applied: 2, gained: 1 });
     expect(books().map((item) => item.title)).toEqual(["Later", "Read one"]);
     expect((await browse("POST", `/imports/${batch.id}/apply`, { generation: 2 })).status).toBe(409);
     expect(
@@ -226,7 +226,10 @@ describe("I-02 matches", () => {
     const [item] = books();
     const full: Book = await ok("GET", `/books/${item!.id}`);
     expect(full.editions).toMatchObject([{ goodreadsId: "81001", isbn: "9780000000002" }]);
-    const quote = await ok("POST", "/notes", { kind: "quote", text: "Gate", bookId: item!.id, page: "17" });
+    const { id: quoteId } = await ok("POST", "/notes", {
+      ...{ kind: "quote", text: "Gate", bookId: item!.id, page: "17" },
+    });
+    const quote = await ok("GET", `/notes/${quoteId}`);
     await ok("POST", `/books/${item!.id}/editions`, { binding: "Hardcover" });
     const again = await preview(csv({ id: 81001, title: "The Orchard Gate (2nd)", isbn: "9780000000002" }));
     expect(again.kinds).toEqual({ update: 1 });
@@ -463,14 +466,13 @@ describe("I-02 matches", () => {
     expect(await apply(settled)).toMatchObject({ state: "applied", applied: 2 });
   });
 
-  it("joins two editions named in one file into one book with one world", async () => {
+  it("joins two editions named in one file into one book with one planet", async () => {
     let batch = await preview(csv({ id: 1, count: 1 }, { id: 2, count: 2 }, { id: 2, count: 2 }));
     expect(batch.kinds).toEqual({ new: 1, choose: 1, repeat: 1 });
     batch = await choose(batch, { rows: [{ line: 3, target: { line: 2 } }] });
-    expect(await apply(batch)).toMatchObject({ applied: 2, gained: 3 });
+    expect(await apply(batch)).toMatchObject({ applied: 2, gained: 1 });
     expect(books()).toHaveLength(1);
     expect(app.db.select().from(planet).all()).toHaveLength(1);
-    expect(milestones()).toHaveLength(2);
   });
 });
 
@@ -488,7 +490,7 @@ describe("I-03 and R-03 interruption and stale approvals", () => {
     browse = browserFor(app);
     const { current } = await ok("GET", "/imports/current");
     expect(current).toMatchObject({ state: "applying", applied: 1, pending: 2 });
-    expect(await apply(current)).toMatchObject({ state: "applied", applied: 3, gained: 9 });
+    expect(await apply(current)).toMatchObject({ state: "applied", applied: 3, gained: 1 });
     expect(books()).toHaveLength(3);
     expect(app.db.select().from(importLink).all()).toHaveLength(3);
     const audit = app.db
@@ -807,7 +809,7 @@ describe("1C review: answers, dates and hostile files", () => {
     );
     batch = await choose(batch, { rows: [{ line: 3, target: { line: 2 } }] });
     expect(batch.selected).toBe(2);
-    expect(await apply(batch)).toMatchObject({ state: "applied", applied: 2, gained: 3 });
+    expect(await apply(batch)).toMatchObject({ state: "applied", applied: 2, gained: 1 });
     expect(only()).toMatchObject({ status: "finished", rating: 4, finishedOn: "2025-03-01", readCount: 2 });
     const again = await preview(
       csv({ id: 1, shelf: "to-read" }, { id: 3, rating: 2, isbn: "9780000000019" }),
@@ -870,41 +872,45 @@ describe("1C review: answers, dates and hostile files", () => {
   });
 });
 
-describe("BW-04 discoveries from an import", () => {
+describe("PLANET-04 discoveries from an import", () => {
   const file = csv(
-    { id: 1, title: "A", shelf: "to-read" },
-    { id: 2, title: "B", shelf: "currently-reading" },
-    { id: 3, title: "C", shelf: "read" },
+    ...Array.from({ length: 40 }, (_, at) => ({ id: at + 1, title: `Book ${at}`, shelf: "read" })),
   );
-  it("owns zero, one or two Flora at once, whatever the order of reveals", async () => {
-    expect(await importAll(file)).toMatchObject({ gained: 6 });
-    const earned = () =>
-      milestones()
-        .map(({ revealedAt, ...item }) => (void revealedAt, item))
-        .sort((a, b) => a.id.localeCompare(b.id));
-    const owned = earned();
-    const worlds = app.db.select({ id: planet.id, seed: planet.seed }).from(planet).all();
-    expect([owned.length, worlds.length]).toEqual([3, 3]);
+  const found = () => app.db.select({ id: planet.id, seed: planet.seed }).from(planet).all();
+
+  it("brings five planets at most, ready to look at, and none for reading or for the same file again", async () => {
+    expect(await importAll(file)).toMatchObject({ applied: 40, gained: 5 });
+    const planets = found();
+    expect(planets).toHaveLength(5);
+    expect(milestones()).toEqual([]);
+    expect(await ok("GET", "/discoveries")).toEqual({ planets: 0, flora: 0, discoveries: [] });
+    expect(await ok("GET", "/news")).toEqual({ planets: 5, finds: 0 });
+    await importAll(file);
+    expect(found()).toEqual(planets);
+    // What the import did not use is spent, so the next work starts the count again.
+    expect((await ok("POST", "/books", { title: "Next" })).earned).toMatchObject({ planets: [], left: 4 });
+  });
+
+  it("still reveals what an older import left waiting, one at a time or all at once", async () => {
+    const { id: bookId } = await ok("POST", "/books", { title: "A" });
+    app.db.update(planet).set({ revealedAt: null }).run();
+    for (const kind of ["started", "finished"] as const)
+      app.db
+        .insert(milestone)
+        .values({
+          ...{ id: kind, ownerId: app.ownerId, bookId, kind, seed: kind, source: "import" },
+          createdAt: app.timestamp(),
+        })
+        .run();
     let waiting = await ok("GET", "/discoveries");
-    expect(waiting).toMatchObject({ planets: 3, flora: 3 });
-    waiting = await ok("POST", `/discoveries/${waiting.discoveries.at(-1).id}/reveal`);
-    expect(waiting).toMatchObject({ planets: 3, flora: 2 });
+    expect(waiting).toMatchObject({ planets: 1, flora: 2 });
+    waiting = await ok("POST", "/discoveries/started/reveal");
+    expect(waiting).toMatchObject({ planets: 1, flora: 1 });
     app.close();
     app = openTestApp(app.root, app.testClock);
     browse = browserFor(app);
     expect(await ok("GET", "/discoveries")).toEqual(waiting);
     expect(await ok("POST", "/discoveries/reveal")).toEqual({ planets: 0, flora: 0, discoveries: [] });
-    await importAll(file);
-    expect(earned()).toEqual(owned);
-    expect(app.db.select({ id: planet.id, seed: planet.seed }).from(planet).all()).toEqual(worlds);
-  });
-
-  it("adds only the missing milestone when a later file says a book was finished", async () => {
-    await importAll(csv({ id: 1, shelf: "currently-reading" }));
-    const [first] = milestones();
-    expect(await importAll(csv({ id: 1, shelf: "read" }))).toMatchObject({ gained: 1 });
-    expect(milestones()).toContainEqual(first);
-    expect(milestones()).toHaveLength(2);
   });
 });
 

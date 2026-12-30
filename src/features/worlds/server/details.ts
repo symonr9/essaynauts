@@ -55,3 +55,22 @@ export function detailsOf(app: App, tx: Db, bookId: string): BookDetails {
     tags: tagsOf(app, "books", bookId).map((tag) => tag.name),
   };
 }
+
+/** The same for several works at once. Each has an equal share, so one long description never speaks for them all. */
+export function detailsOfAll(app: App, tx: Db, bookIds: string[]): BookDetails {
+  const all = bookIds.map((id) => detailsOf(app, tx, id));
+  if (all.length === 1) return all[0]!;
+  const share = Math.floor(5000 / Math.max(1, all.length));
+  const joined = (name: "genre" | "description" | "research" | "series" | "contents") =>
+    all.flatMap((one) => one[name]?.slice(0, share) ?? []).join("\n") || null;
+  return {
+    title: all.map(({ title }) => title).join("\n"),
+    genre: joined("genre"),
+    description: joined("description"),
+    research: joined("research"),
+    series: joined("series"),
+    contents: joined("contents"),
+    quotes: all.flatMap(({ quotes = [] }) => quotes.slice(0, Math.ceil(QUOTES / all.length))),
+    tags: [...new Set(all.flatMap(({ tags }) => tags))],
+  };
+}

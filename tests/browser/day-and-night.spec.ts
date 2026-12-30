@@ -59,14 +59,13 @@ for (const theme of ["day", "night"] as const) {
     await page.mouse.move(0, 0);
     await follows(page.getByRole("button", { name: "Leave focus" }));
 
-    await page.goto(`${server.url}/library`);
+    await page.goto(`${server.url}/planets`);
     await page.getByRole("button", { name: "Map", exact: true }).click();
-    await follows(page.getByRole("list", { name: "Your library" }));
+    await follows(page.locator(".world-map"));
 
-    await page.goto(`${server.url}/library/${book.id}?tab=world`);
-    await follows(page.locator(".scene").first());
+    await page.goto(`${server.url}/library/${book.id}`);
     // The chosen tab opens onto the page, and the others stand back from it.
-    const chosen = page.getByRole("tab", { name: "World" });
+    const chosen = page.getByRole("tab", { name: "Quotes and notes" });
     const other = page.getByRole("tab", { name: "Your reading" });
     for (const tab of [chosen, other]) await follows(tab);
     const fill = (on: Locator) => lightness(on, "backgroundColor");

@@ -4,6 +4,7 @@ import { readerSettings } from "@/server/db/schema";
 import { route } from "@/server/http/api";
 import type { App } from "@/server/platform/app";
 import { DEFAULT_MINIMUM, type Settings, settingsChange, type SettingsChange } from "../shared/settings";
+import { NOTES_PER_PLANT, PLANET_CAPACITY, WORKS_PER_PLANET } from "@/features/worlds/shared/growth";
 import { readTuning } from "@/features/worlds/shared/tuning";
 import { forgetArticles } from "@/features/lookup/server/article";
 import { forgetLookups } from "@/features/lookup/server/open-library";
@@ -23,6 +24,9 @@ const defaults = (app: App): Row => ({
   lookupContact: null,
   imageSearch: "google",
   worldTuning: null,
+  worksPerPlanet: WORKS_PER_PLANET,
+  notesPerPlant: NOTES_PER_PLANT,
+  planetCapacity: PLANET_CAPACITY,
   quoteCovers: true,
   noteCovers: true,
   autoSources: true,
@@ -54,6 +58,9 @@ const present = (row: Row): Settings => ({
   noteCovers: row.noteCovers,
   autoSources: row.autoSources,
   worlds: tuningIn(row.worldTuning),
+  worksPerPlanet: row.worksPerPlanet,
+  notesPerPlant: row.notesPerPlant,
+  planetCapacity: row.planetCapacity,
 });
 
 export const getSettings = (app: App): Settings => present(read(app));

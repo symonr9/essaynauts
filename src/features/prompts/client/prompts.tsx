@@ -7,11 +7,7 @@ import type { Essay } from "@/features/essays/shared/essays";
 import { bookLabel, BookPicker, type PickedBook } from "@/features/library/client/book-picker";
 import { BookCover } from "@/features/library/client/cover";
 import { wordsFor } from "@/features/library/shared/media";
-import { statusLabel } from "@/features/library/shared/library";
-import { Globe } from "@/features/worlds/client/art";
-import { LateGlobe } from "@/features/worlds/client/essay-worlds";
-import { weatherOf } from "@/features/worlds/shared/planet";
-import type { WorldBook } from "@/features/worlds/shared/worlds";
+import { type BookSummary, statusLabel } from "@/features/library/shared/library";
 import { api, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Field, Message, Notice } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -286,25 +282,13 @@ export function NewPrompt() {
   );
 }
 
-/** The book a prompt is about, with its world and how the reading went. */
-function BookCard({ book }: { book: WorldBook }) {
-  const { id, medium, title, author, cover, coverCrop, status, rating, world } = book;
+/** The book a prompt is about, with how the reading went. */
+function BookCard({ book }: { book: BookSummary }) {
+  const { id, medium, title, author, cover, coverCrop, status, rating } = book;
   return (
     <article className="card prompt-book" aria-label={title}>
-      <span className="sky book-art">
+      <span className="book-art">
         <BookCover id={id} cover={cover} crop={coverCrop} size="tiny" medium={medium} />
-        {world?.recipe ? (
-          <Globe
-            recipe={world.recipe}
-            isForming={world.isForming}
-            stage={world.stage}
-            moons={world.moons}
-            influence={world.influence}
-            size="small"
-          />
-        ) : (
-          <LateGlobe bookId={id} size="small" />
-        )}
       </span>
       <div className="stack-tight">
         <h2 className="serif prompt-book-title">{title}</h2>
@@ -313,7 +297,6 @@ function BookCard({ book }: { book: WorldBook }) {
           <span className="badge">{statusLabel(status, medium)}</span>
           <Stars rating={rating} />
         </p>
-        {world?.recipe && !world.isForming && <p className="small quiet">{weatherOf(world.recipe)}</p>}
         <p>
           <Link className="button" href={`/library/${id}`} aria-label={`View ${title}`}>
             <Icon name="library" />

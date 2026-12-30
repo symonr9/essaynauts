@@ -10,8 +10,9 @@ import { shownDate, shownDay } from "@/features/library/shared/dates";
 import { formOf, kindName, readFacts, wordsFor } from "@/features/library/shared/media";
 import { readNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
+import { isOpen, planetName } from "@/features/worlds/server/planets";
 import { shownSpecies } from "@/features/worlds/server/worlds";
-import { book, connection, essay, note, specimen, wonder } from "@/server/db/schema";
+import { book, connection, essay, note, planet, planetSource, specimen, wonder } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { zip, type ZipEntry } from "@/server/zip";
@@ -299,6 +300,17 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
     const [kind, id] = key.split(":") as [Linkable, string];
     return { kind, id };
   };
+  /** The works behind each planet, first added first. */
+  const sources = Map.groupBy(
+    app.db
+      .select({ planet: planetSource.planetId, book: planetSource.bookId })
+      .from(planetSource)
+      .innerJoin(planet, eq(planet.id, planetSource.planetId))
+      .where(isOpen(app))
+      .orderBy(asc(planetSource.addedAt), asc(planetSource.bookId))
+      .all(),
+    (row) => row.planet,
+  );
   const relationships = {
     ...FORMAT,
     books: works,
@@ -314,6 +326,7 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
         nickname: specimen.nickname,
         tier: specimen.tier,
         book: specimen.bookId,
+        planet: specimen.planetId,
         foundAt: specimen.foundAt,
         observation: specimen.observation,
         favorite: specimen.favorite,
@@ -322,6 +335,19 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       .where(eq(specimen.ownerId, app.ownerId))
       .orderBy(asc(specimen.foundAt), asc(specimen.id))
       .all(),
+    planets: app.db
+      .select({
+        id: planet.id,
+        name: planetName,
+        nickname: planet.nickname,
+        favorite: planet.favorite,
+        foundAt: planet.createdAt,
+      })
+      .from(planet)
+      .where(isOpen(app))
+      .orderBy(asc(planet.createdAt), asc(planet.id))
+      .all()
+      .map((one) => ({ ...one, books: (sources.get(one.id) ?? []).map((row) => row.book) })),
     wonders: app.db
       .select({
         id: wonder.id,

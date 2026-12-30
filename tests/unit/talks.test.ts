@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { Book, BookPage } from "@/features/library/shared/library";
 import { factsFrom, kindName } from "@/features/library/shared/media";
 import { readPage } from "@/features/lookup/server/article-page";
-import { book, planet } from "@/server/db/schema";
+import { book, planetSource } from "@/server/db/schema";
 import { png } from "./support/images";
 import { browserFor, openTestApp, removeTemporaryRoots } from "./support/library";
 
@@ -34,8 +34,10 @@ describe("TALK-01 talks in the library", () => {
       const facts = { kind, site: "Harbor Radio", published: "2025-03-04", runtime: 42 };
       const item = await add({ url: `${LINK}?utm_source=mail`, facts });
       expect(item).toMatchObject({ medium: "talk", url: LINK, facts });
-      // Like a book, it has its world from the beginning.
-      expect(app.db.select().from(planet).where(eq(planet.bookId, item.id)).all()).toHaveLength(1);
+      // Like a book, it counts toward a planet from the beginning.
+      expect(app.db.select().from(planetSource).where(eq(planetSource.bookId, item.id)).all()).toHaveLength(
+        1,
+      );
     },
   );
 

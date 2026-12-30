@@ -9,12 +9,14 @@ In the app, ordinary things take lowercase: notes, quotes, thoughts, anecdotes, 
 | Term | Meaning |
 | --- | --- |
 | Work | Anything in the reader’s library. Its medium is a book, movie, TV show, game, article or talk. Code and storage call every work a `book`. See [Decision 0067](decisions/0067-other-media.md). |
-| Article | A work of the article medium, kept with the address of its page. A Link Note is only a reference and has no rating or world. See [Decision 0069](decisions/0069-articles.md). |
+| Article | A work of the article medium, kept with the address of its page. A Link Note is only a reference and has no rating and never counts toward a planet. See [Decision 0069](decisions/0069-articles.md). |
 | Talk | A work that is heard: a podcast, sermon, lecture, interview or video. A podcast is one work, and an episode is a place in it. See [Decision 0072](decisions/0072-talks.md). |
 | Book | A work of the book medium. A book can have several editions. |
 | Edition | A particular publication of a book. Page numbers and ISBNs belong to the edition. Other media say Version, such as a director’s cut. |
-| Flora | Plants discovered when a reader starts and finishes a work. Each represents a unique species in that collection. |
+| Planet | A place found by adding works to the library, shaped by the works that led to it. Flora and Fauna live there. Code, storage and older records also say world. See [Decision 0088](decisions/0088-planets.md). |
+| Flora | Plants that grow from the Notes on a work. The first Note plants a seed and the last one completes the plant. Each represents a unique species in that collection. |
 | Fauna | Creatures previewed as silhouettes and unlocked once per eligible essay, even while drafting. Each represents a unique species in that collection, with a permanent species name and an optional nickname. |
+| Find | A plant, creature, artifact or celestial event the reader has. A plant or creature without a planet is not placed yet. |
 | Artifact | An object found with the first saved reflection that rests on a Quote from a work. |
 | Celestial event | A sight found by completing an essay about two or more works. |
 | Field Journal | The reader’s private collection of discoveries and observations. Two facing pages are a spread. |

@@ -9,19 +9,28 @@ import { BALANCED } from "@/features/worlds/shared/tuning";
 import { drawTier, random } from "@/features/worlds/shared/random";
 import { MOTIF_KEYS } from "@/features/worlds/shared/motifs";
 import { makeFauna, signatureOf, type SpecimenRecipe } from "@/features/worlds/shared/specimens";
+import type { PlanetCard, PlanetDetails, PlanetPage, Related } from "@/features/worlds/shared/planets";
 import {
-  type BookWorld,
   type EssayWorlds,
   type JournalPage,
   type JournalSpread,
   OBSERVATION_EXCERPT,
   readSeries,
+  type Series,
   type Settled,
   type SpecimenPage,
-  type System,
-  type WorldBookPage,
 } from "@/features/worlds/shared/worlds";
-import { book, creature, essay, milestone, owner, planet, specimen } from "@/server/db/schema";
+import {
+  book,
+  creature,
+  essay,
+  milestone,
+  owner,
+  planet,
+  planetSource,
+  plant,
+  specimen,
+} from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
 let app: TestApp;
@@ -50,8 +59,22 @@ const setStatus = async (id: string, status: string): Promise<Book> => {
   const { revision } = await ok("GET", `/books/${id}`);
   return ok("PATCH", `/books/${id}`, { baseRevision: revision, status });
 };
-const world = (id: string): Promise<BookWorld> => ok("GET", `/worlds/${id}`);
-const library = (query = ""): Promise<WorldBookPage> => ok("GET", `/books?worlds=1&${query}`);
+const planets = (query = ""): Promise<PlanetPage> => ok("GET", `/planets?${query}`);
+const planetOf = async (id: string) => ((await ok("GET", `/planets/${id}`)) as PlanetDetails).planet;
+/** The one planet a work led to. */
+const planetFrom = (bookId: string): string =>
+  app.db.select().from(planetSource).where(eq(planetSource.bookId, bookId)).get()!.planetId;
+/** Save enough Notes about a work for one full-grown plant. */
+async function grow(bookId: string): Promise<string> {
+  let last = "";
+  for (let at = 0; at < 5; at++) {
+    const { earned } = await ok("POST", "/notes", { kind: "thought", text: "One thing", books: [bookId] });
+    last = earned.plant.id;
+  }
+  return last;
+}
+const place = (planetId: string, ids: string[]) =>
+  ok("POST", "/planets/place", { moves: ids.map((id) => ({ id, to: planetId })) });
 const journal = (query = ""): Promise<JournalPage> => ok("GET", `/journal?${query}`);
 const spread = (query = ""): Promise<JournalSpread> => ok("GET", `/spreads?${query}`);
 
@@ -93,70 +116,70 @@ function resident(values: Partial<typeof specimen.$inferInsert> & { id: string }
 const creatureOf = (essayId: string) =>
   app.db.select().from(creature).where(eq(creature.essayId, essayId)).get()!;
 
-describe("BW-04 and BW-15 a world grows with reading", () => {
-  it("keeps one design, two plants and every earned step", async () => {
+describe("BW-04 and BW-15 what a planet and a plant keep", () => {
+  it("keeps a planet's design whatever happens to its work", async () => {
     const made = await addBook("The Winter Crossing");
     await settleAll();
-    const first = (await world(made.id)).world!;
+    const id = planetFrom(made.id);
+    const first = await planetOf(id);
     expect(first).toMatchObject({ stage: 0, residents: 0, recipe: { motif: "winter" } });
-    await setStatus(made.id, "reading");
-    await settleAll();
-    expect((await world(made.id)).world).toMatchObject({ stage: 1, residents: 1, recipe: first.recipe });
-    await setStatus(made.id, "finished");
-    await settleAll();
-    const grown = (await world(made.id)).world!;
-    expect(grown).toMatchObject({ stage: 2, residents: 2, recipe: first.recipe });
-    const before = await journal();
     for (const status of ["reading", "finished", "unread"]) await setStatus(made.id, status);
     const { revision } = await ok("GET", `/books/${made.id}`);
     await ok("PATCH", `/books/${made.id}`, { baseRevision: revision, title: "An Orchard", genre: "Desert" });
     await Promise.all([settleAll(), settleAll(), settleAll()]);
-    expect((await world(made.id)).world).toMatchObject({ stage: 2, residents: 2, recipe: first.recipe });
-    expect((await journal()).specimens.map((item) => item.recipe)).toEqual(
-      before.specimens.map((item) => item.recipe),
-    );
-    const plants = before.specimens.map((item) => item.recipe?.kind === "flora" && item.recipe.growth.plan);
-    expect(new Set(plants).size).toBe(2);
+    expect(await planetOf(id)).toEqual(first);
+    expect((await journal()).total).toBe(0);
   });
 
-  it("waits for the reader to reveal what an import found", async () => {
-    const made = await addBook("The Harbor", { status: "finished" });
-    app.db.update(planet).set({ revealedAt: null, recipe: null }).run();
-    app.db.update(milestone).set({ revealedAt: null }).run();
+  it("grows a different plant each time from the same work", async () => {
+    const made = await addBook("The Winter Crossing");
+    const ids = [await grow(made.id), await grow(made.id)];
     await settleAll();
-    expect(await world(made.id)).toEqual({ world: null, waiting: 3, isDynamic: false });
+    const before = await journal();
+    expect(before.specimens.map((item) => item.id).sort()).toEqual([...ids].sort());
+    const plans = before.specimens.map((item) => item.recipe?.kind === "flora" && item.recipe.growth.plan);
+    expect(new Set(plans).size).toBe(2);
+    await settleAll();
+    expect(await journal()).toEqual(before);
+  });
+
+  it("waits for the reader to reveal what an older import found, and lets it live where it belongs", async () => {
+    const made = await addBook("The Harbor", { status: "finished" });
+    const id = planetFrom(made.id);
+    app.db.update(planet).set({ revealedAt: null }).run();
+    for (const kind of ["started", "finished"] as const)
+      app.db
+        .insert(milestone)
+        .values({
+          ...{ id: kind, ownerId: app.ownerId, bookId: made.id, kind, seed: kind, source: "import" },
+          createdAt: app.timestamp(),
+        })
+        .run();
+    await settleAll();
+    expect((await planets()).total).toBe(0);
+    expect((await browse("GET", `/planets/${id}`)).status).toBe(404);
     expect((await journal()).total).toBe(0);
-    expect((await library()).books).toMatchObject([{ id: made.id, world: null }]);
     await ok("POST", "/discoveries/reveal");
     await settleAll();
-    expect((await world(made.id)).world).toMatchObject({ stage: 2, residents: 2 });
-  });
-
-  it("reveals only what the reader opened, even when a creature moves in", async () => {
-    const made = await addBook("The Harbor");
-    app.db.update(planet).set({ revealedAt: null }).run();
-    const id = await unlock([made.id]);
-    await settleAll();
-    expect(await world(made.id)).toEqual({ world: null, waiting: 1, isDynamic: false });
-    expect((await journal()).specimens[0]).toMatchObject({ id: creatureOf(id).id, book: { id: made.id } });
+    expect(await planetOf(id)).toMatchObject({ residents: 2 });
+    expect((await journal()).specimens.map((item) => item.planet?.id)).toEqual([id, id]);
   });
 
   it("uses what the reader says about a book when they add it", async () => {
     const made = await addBook("Untitled", { description: "A lighthouse keeper learns to wait." });
     await settleAll();
-    expect((await world(made.id)).world!.recipe).toMatchObject({
+    expect((await planetOf(planetFrom(made.id))).recipe).toMatchObject({
       motif: "beacon",
       cue: { from: "description" },
     });
   });
 
   it("finishes designs over several batches without repeating anything", async () => {
-    for (let at = 0; at < 20; at++) await addBook(`Book ${at}`, { status: "finished" });
-    const first: Settled = await ok("POST", "/worlds/settle");
-    expect(first).toEqual({ left: 20, unresolved: 0 });
+    for (let at = 0; at < 60; at++) await unlock([]);
+    expect(await ok("POST", "/worlds/settle")).toEqual({ left: 20, unresolved: 0 });
     await settleAll();
     const ids = (await journal()).specimens.map((item) => item.id);
-    expect(new Set(ids).size).toBe(40);
+    expect(new Set(ids).size).toBe(48);
     await settleAll();
     expect((await journal()).specimens.map((item) => item.id)).toEqual(ids);
   });
@@ -176,7 +199,9 @@ describe("BW-07 and BW-08 creatures", () => {
     expect(Math.min(at(one.id), at(two.id))).toBeGreaterThan(8);
     expect(new Set(found.specimens.map((item) => item.name)).size).toBe(41);
     expect(new Set(found.specimens.map((item) => signatureOf(item.recipe!))).size).toBe(41);
-    expect((await journal("book=none")).specimens.map((item) => item.id)).toEqual([creatureOf(alone).id]);
+    expect(found.specimens.filter((item) => !item.book).map((item) => item.id)).toEqual([
+      creatureOf(alone).id,
+    ]);
 
     const id = creatureOf(essays[0]!).id;
     const before: SpecimenPage = await ok("GET", `/journal/${id}`);
@@ -185,30 +210,11 @@ describe("BW-07 and BW-08 creatures", () => {
     expect(await ok("GET", `/journal/${id}`)).toEqual(before);
   });
 
-  it("lives in a work that has a world when an unread article is among them", async () => {
-    const one = await addBook("One");
-    const article = await addBook("Two", { medium: "article" });
-    for (let at = 0; at < 10; at++) await unlock([one.id, article.id]);
-    const essay = await unlock([article.id]);
-    const alone = app.db.select().from(creature).where(eq(creature.essayId, essay)).get()!.id;
+  it("starts without a planet, wherever its book is", async () => {
+    const made = await addBook("One");
+    await unlock([made.id]);
     await settleAll();
-    const homes = app.db.select().from(specimen).where(eq(specimen.kind, "fauna")).all();
-    expect(homes).toHaveLength(11);
-    for (const { id, bookId } of homes) expect(bookId).toBe(id === alone ? article.id : one.id);
-  });
-
-  it("leaves the world of a book that is not its home undesigned", async () => {
-    const books = [(await addBook("One")).id, (await addBook("Two")).id];
-    app.db.update(planet).set({ recipe: null, revealedAt: null }).run();
-    await unlock(books);
-    await settleAll();
-    const home = app.db.select().from(specimen).get()!.bookId;
-    const other = app.db
-      .select()
-      .from(planet)
-      .all()
-      .find(({ bookId }) => bookId !== home)!;
-    expect(other.recipe).toBeNull();
+    expect((await journal("planet=none")).specimens).toMatchObject([{ book: { id: made.id }, planet: null }]);
   });
 
   it("remembers the books of the moment it was unlocked, not the ones chosen later", async () => {
@@ -376,11 +382,16 @@ describe("BW-07 and BW-08 creatures", () => {
 
 describe("BW-16 encounters", () => {
   it("tells the same story from both entries, in any order of arrival, and drops a missing partner", async () => {
-    const made = await addBook("The Sea", { status: "finished" });
+    const made = await addBook("The Sea");
     const essays: string[] = [];
+    await ok("PATCH", "/settings", { planetCapacity: 24 });
     // Gifts are drawn at random. With this many residents, some always meet.
     for (let at = 0; at < 20; at++) essays.push(await unlock([made.id]));
     await settleAll();
+    await place(
+      planetFrom(made.id),
+      essays.map((id) => creatureOf(id).id),
+    );
     const ids = (await journal()).specimens.map((item) => item.id);
     const pages = new Map<string, SpecimenPage>();
     for (const id of ids) pages.set(id, await ok("GET", `/journal/${id}`));
@@ -407,17 +418,18 @@ describe("BW-16 encounters", () => {
   });
 
   it("keeps a pair the reader knows when a newcomer offers the same thing", async () => {
-    const { id: bookId } = await addBook("The Sea");
-    resident({ id: "m-giver", bookId, offers: "light", needs: "heat" });
-    resident({ id: "n-guest", bookId, offers: "seed", needs: "light" });
+    const planetId = planetFrom((await addBook("The Sea")).id);
+    const lives = () => ({ planetId, placedAt: app.timestamp() });
+    resident({ id: "m-giver", ...lives(), offers: "light", needs: "heat" });
+    resident({ id: "n-guest", ...lives(), offers: "seed", needs: "light" });
     const before: SpecimenPage = await ok("GET", "/journal/n-guest");
     expect(before.encounters.map((item) => item.partner.id)).toEqual(["m-giver"]);
     app.testClock.advance(1000);
-    resident({ id: "a-newcomer", bookId, offers: "light", needs: "shelter" });
+    resident({ id: "a-newcomer", ...lives(), offers: "light", needs: "shelter" });
     expect((await ok("GET", "/journal/n-guest")).encounters).toEqual(before.encounters);
   });
 
-  it("shows a few scenes in one crowded world, not every pair", async () => {
+  it("shows a few scenes on one crowded planet, not every pair", async () => {
     const made = await addBook("The Sea");
     await settleAll();
     const now = app.timestamp();
@@ -425,6 +437,8 @@ describe("BW-16 encounters", () => {
       ownerId: app.ownerId,
       kind: "fauna" as const,
       bookId: made.id,
+      planetId: planetFrom(made.id),
+      placedAt: now,
       tier: "common" as const,
       recipe: "{}",
       foundAt: now,
@@ -456,7 +470,7 @@ describe("BW-16 encounters", () => {
 
 describe("BW-32 words written since a discovery", () => {
   it("shows an older entry with new words and leaves what is saved alone", async () => {
-    await addBook("The Sea", { status: "reading" });
+    await grow((await addBook("The Sea")).id);
     await settleAll();
     const [found] = (await journal()).specimens;
     const row = () => app.db.select().from(specimen).where(eq(specimen.id, found!.id)).get()!;
@@ -478,7 +492,7 @@ describe("BW-32 words written since a discovery", () => {
   });
 });
 
-describe("BW-01, BW-02 and BW-03 the map", () => {
+describe("BW-01 and BW-02 a series", () => {
   it("reads a series from a title", () => {
     expect(readSeries("The Second Tide (Tides, #2)")).toEqual({ series: "Tides", seriesPlace: 2 });
     expect(readSeries("Tide (Tides #2.5)")).toEqual({ series: "Tides", seriesPlace: 2.5 });
@@ -491,54 +505,27 @@ describe("BW-01, BW-02 and BW-03 the map", () => {
 
   it("keeps a place for a missing volume until it arrives", async () => {
     const [first, third] = [await addBook("Ebb (Tides, #1)"), await addBook("Flow (Tides, #3)")];
-    await settleAll();
-    const before: System = await ok("GET", `/worlds/${third.id}/system`);
-    expect(before.series!.slots.map((slot) => [slot.place, slot.bookId])).toEqual([
+    const slots = async () => ((await ok("GET", `/books/${third.id}/series`)) as Series).series!.slots;
+    expect((await slots()).map((slot) => [slot.place, slot.work?.id])).toEqual([
       [1, first.id],
-      [2, null],
+      [2, undefined],
       [3, third.id],
     ]);
     const second = await addBook("Slack Water (tides, #2)");
-    await settleAll();
-    const after: System = await ok("GET", `/worlds/${third.id}/system`);
-    expect(after.series!.slots.map((slot) => slot.bookId)).toEqual([first.id, second.id, third.id]);
-    expect(after.series!.slots[0]!.recipe).toEqual(before.series!.slots[0]!.recipe);
+    expect((await slots()).map((slot) => slot.work?.id)).toEqual([first.id, second.id, third.id]);
     await ok("POST", `/books/${second.id}/hide`);
-    const hidden: System = await ok("GET", `/worlds/${third.id}/system`);
-    expect(hidden.series!.slots[1]).toMatchObject({ place: 2, title: null, bookId: null, hidden: true });
+    expect((await slots())[1]).toEqual({ place: 2, work: null, isHidden: true });
+    expect(await ok("GET", `/books/${(await addBook("Alone")).id}/series`)).toEqual({ series: null });
   });
 
-  it("follows the chosen edition for an anthology and for moons", async () => {
-    const made = await addBook("Four Letters", {
-      edition: { contents: "The Sea\n\nThe Bell\n", pages: 251 },
-    });
-    await settleAll();
-    const { contents }: System = await ok("GET", `/worlds/${made.id}/system`);
-    expect(contents!.slots.map((slot) => slot.title)).toEqual(["The Sea", "The Bell"]);
-    const before = (await world(made.id)).world!;
-    expect(before).toMatchObject({ moons: 2, works: 2 });
-    app.testClock.advance(1000);
-    const changed: Book = await ok("POST", `/books/${made.id}/editions`, {
-      contents: "The Bell\nThe Sea",
-      pages: 1501,
-    });
-    await ok("PATCH", `/books/${made.id}`, {
-      baseRevision: changed.revision,
-      preferredEditionId: changed.editions.at(-1)!.id,
-    });
-    const next: System = await ok("GET", `/worlds/${made.id}/system`);
-    expect(next.contents!.slots.map((slot) => slot.title)).toEqual(["The Bell", "The Sea"]);
-    expect((await world(made.id)).world).toMatchObject({ moons: 6, recipe: before.recipe });
-  });
-
-  it("filters and sorts the same books in every view", async () => {
+  it("filters and sorts the library by series", async () => {
     await addBook("Beta (Set, #1)");
     app.testClock.advance(1000);
     const alone = await addBook("Alpha");
     app.testClock.advance(1000);
     await addBook("Gamma", { status: "finished" });
-    await settleAll();
-    const titles = async (query: string) => (await library(query)).books.map((item) => item.title);
+    const titles = async (query: string) =>
+      (await ok("GET", `/books?${query}`)).books.map((item: Book) => item.title);
     expect(await titles("sort=added")).toEqual(["Gamma", "Alpha", "Beta (Set, #1)"]);
     expect(await titles("sort=title")).toEqual(["Alpha", "Beta (Set, #1)", "Gamma"]);
     expect(await titles("sort=title&dir=desc")).toEqual(["Gamma", "Beta (Set, #1)", "Alpha"]);
@@ -546,7 +533,6 @@ describe("BW-01, BW-02 and BW-03 the map", () => {
     expect(await titles("kind=system")).toEqual(["Beta (Set, #1)"]);
     expect(await titles("kind=planet&sort=title")).toEqual(["Alpha", "Gamma"]);
     expect(await titles("status=finished")).toEqual(["Gamma"]);
-    expect((await library("status=finished")).books[0]!.world!.previews).toHaveLength(2);
     expect(await titles("q=set")).toEqual(["Beta (Set, #1)"]);
     await ok("POST", `/books/${alone.id}/hide`);
     expect(await titles("sort=title")).toEqual(["Beta (Set, #1)", "Gamma"]);
@@ -556,29 +542,18 @@ describe("BW-01, BW-02 and BW-03 the map", () => {
 describe("BW-25 what an essay's card shows", () => {
   const cards = async (query = ""): Promise<EssayPage> => ok("GET", `/essays?art=1&${query}`);
 
-  it("shows its books, their worlds and its own creature", async () => {
-    const one = await addBook("One", { status: "finished" });
-    const two = await addBook("Two");
-    const three = await addBook("Three");
-    const id = await unlock([one.id, two.id, three.id]);
+  it("shows its own creature and where that lives, and never its works", async () => {
+    const one = await addBook("One");
+    const id = await unlock([one.id]);
     const { id: plain } = await ok("POST", "/essays", {});
     await settleAll();
-    const { essays } = await cards();
-    const found = essays.find((item) => item.id === id)!.art!;
-    expect(found).toMatchObject({
-      books: [
-        { title: "One", cover: null, world: { bookId: one.id, recipe: expect.any(Object) } },
-        // Books added together stand by title, as they do on the essay.
-        { title: "Three", world: { bookId: three.id } },
-      ],
-      more: 1,
-      creature: { found: { recipe: expect.any(Object) } },
-    });
-    expect(essays.find((item) => item.id === plain)!.art).toMatchObject({ books: [], more: 0 });
+    const art = async (essayId: string) => (await cards()).essays.find((item) => item.id === essayId)!.art!;
+    expect(await art(id)).toMatchObject({ creature: { found: { recipe: {} } }, planet: null });
+    expect(await art(plain)).toEqual({ creature: { found: null }, planet: null });
     expect((await ok("GET", "/essays")).essays[0].art).toBeUndefined();
-    await ok("POST", `/books/${one.id}/hide`);
-    const after = (await cards()).essays.find((item) => item.id === id)!.art!;
-    expect(after).toMatchObject({ books: [{ title: "Three" }, { title: "Two" }], more: 0 });
+    const home = planetFrom(one.id);
+    await place(home, [creatureOf(id).id]);
+    expect(await art(id)).toMatchObject({ planet: { id: home, residents: 1 } });
     await ok("POST", `/essays/${id}/move/trash`);
     expect((await cards("view=trash")).essays[0]!.art).toBeUndefined();
   });
@@ -593,7 +568,7 @@ describe("BW-25 what an essay's card shows", () => {
 
 describe("BW-05 and BW-21 the reader's own words and choices", () => {
   it("saves a nickname and observation beside the species name, and refuses an older copy", async () => {
-    await addBook("The Sea", { status: "reading" });
+    await grow((await addBook("The Sea")).id);
     await settleAll();
     const [entry] = (await journal()).specimens;
     const path = `/journal/${entry!.id}`;
@@ -628,10 +603,6 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     expect(await ids("sort=name&dir=desc")).toEqual(["2", "1", "3"]);
     expect(await ids(`book=${sea.id}`)).toEqual(["1"]);
     expect(await ids("since=2026-01-06T00:00:00.000Z&until=2026-01-07T00:00:00.000Z")).toEqual(["2"]);
-    expect((await ok("GET", "/homes")).homes.map((home: { title: string }) => home.title)).toEqual([
-      "A Forest",
-      "The Sea",
-    ]);
     for (let at = 0; at < 46; at++) resident({ id: `more-${at}` });
     const first = await journal("sort=name");
     const rest = await journal(`sort=name&after=${encodeURIComponent(first.next!)}`);
@@ -639,51 +610,31 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     expect([all.length, new Set(all).size, rest.next]).toEqual([49, 49, null]);
   });
 
-  it("lets later discoveries take after what the reader chose", async () => {
+  it("adds one choice to a planet and leaves what lives there alone", async () => {
     const made = await addBook("The Sea");
+    const id = planetFrom(made.id);
+    const plantId = await grow(made.id);
     await settleAll();
-    await ok("PUT", `/worlds/${made.id}/influence`, { motif: "letter" });
-    for (let at = 0; at < 12; at++) {
-      const id = await unlock([made.id]);
-      app.db
-        .update(creature)
-        .set({ seed: `later ${at}` })
-        .where(eq(creature.essayId, id))
-        .run();
-    }
-    await settleAll();
-    const recipes = (await journal()).specimens.map((item) => item.recipe!);
-    expect(new Set(recipes.map((recipe) => recipe.theme))).toEqual(new Set(["tide", "letter"]));
-    expect(new Set(recipes.map((recipe) => recipe.motif))).toEqual(new Set(["tide"]));
-  });
-
-  it("adds one choice to a world and leaves every earlier discovery alone", async () => {
-    const made = await addBook("The Sea", { status: "reading" });
-    await settleAll();
-    const before = (await world(made.id)).world!;
-    const choose = (motif: string) => browse("PUT", `/worlds/${made.id}/influence`, { motif });
+    await place(id, [plantId]);
+    const [before, entry] = [await planetOf(id), await ok("GET", `/journal/${plantId}`)];
+    const choose = (motif: string) => browse("PUT", `/planets/${id}/influence`, { motif });
     expect((await choose(before.recipe!.motif)).status).toBe(409);
     expect((await choose("nonsense")).status).toBe(400);
     expect((await choose("letter")).status).toBe(200);
     expect((await choose("letter")).status).toBe(200);
     expect((await choose("bell")).status).toBe(409);
-    const after = (await world(made.id)).world!;
-    expect(after).toEqual({ ...before, influence: "letter" });
+    expect(await planetOf(id)).toEqual({ ...before, influence: "letter" });
+    expect((await ok("GET", `/journal/${plantId}`)).recipe).toEqual(entry.recipe);
   });
 
   it("finds something distinct when the first choices are taken, and reports when nothing is left", async () => {
-    const made = await addBook("The Sea", { status: "reading" });
+    await grow((await addBook("The Sea")).id);
     await settleAll();
     const [entry] = (await journal()).specimens;
-    const seeds = app.db.select().from(milestone).all();
+    const { seed } = app.db.select().from(plant).get()!;
     // The same event again under another ID asks for the same species.
-    const twin = await addBook("The Sea", { status: "reading" });
-    app.db.update(milestone).set({ seed: seeds[0]!.seed }).where(eq(milestone.bookId, twin.id)).run();
-    app.db
-      .update(planet)
-      .set({ recipe: app.db.select().from(planet).where(eq(planet.bookId, made.id)).get()!.recipe })
-      .where(eq(planet.bookId, twin.id))
-      .run();
+    const twin = await grow((await addBook("The Sea")).id);
+    app.db.update(plant).set({ seed }).where(eq(plant.id, twin)).run();
     await settleAll();
     const both = (await journal()).specimens;
     expect(both).toHaveLength(2);
@@ -692,26 +643,35 @@ describe("BW-05 and BW-21 the reader's own words and choices", () => {
     expect(both.find((item) => item.id === entry!.id)!.recipe).toEqual(entry!.recipe);
   });
 
-  it("refuses another reader's worlds, entries and essays", async () => {
-    const made = await addBook("The Sea", { status: "reading" });
+  it("refuses another reader's planets, plants, entries and essays", async () => {
+    const made = await addBook("The Sea");
+    const home = planetFrom(made.id);
+    await grow(made.id);
+    const { earned } = await ok("POST", "/notes", { kind: "thought", text: "Seed", books: [made.id] });
     const id = await unlock([made.id]);
     await settleAll();
     const entry = (await journal()).specimens[0]!;
     app.db.insert(owner).values({ id: "other", createdAt: app.timestamp() }).run();
-    for (const table of [book, essay, planet, milestone, creature, specimen]) {
+    for (const table of [book, essay, planet, plant, creature, specimen]) {
       app.db.update(table).set({ ownerId: "other" }).run();
     }
     for (const [method, url, body] of [
-      ["GET", `/worlds/${made.id}`],
-      ["GET", `/worlds/${made.id}/system`],
-      ["PUT", `/worlds/${made.id}/influence`, { motif: "bell" }],
+      ["GET", `/planets/${home}`],
+      ["PATCH", `/planets/${home}`, { nickname: "x" }],
+      ["PUT", `/planets/${home}/influence`, { motif: "bell" }],
+      ["POST", `/planets/${home}/draft`, { mode: "book" }],
+      ["GET", `/plants/${earned.plant.id}`],
+      ["GET", `/books/${made.id}/related`],
+      ["GET", `/books/${made.id}/series`],
       ["GET", `/journal/${entry.id}`],
       ["PUT", `/journal/${entry.id}`, { baseRevision: 1, nickname: "x", observation: "x" }],
       ["GET", `/essays/${id}/worlds`],
     ] as const) {
       expect({ url, status: (await browse(method, url, body)).status }).toEqual({ url, status: 404 });
     }
-    expect((await library()).total).toBe(0);
+    expect((await planets()).total).toBe(0);
+    expect((await spread()).growing).toEqual([]);
+    expect(await ok("GET", "/news")).toEqual({ planets: 0, finds: 0 });
     expect((await journal()).total).toBe(0);
     app.db.update(planet).set({ recipe: null, revealedAt: null }).run();
     expect(await settleAll()).toEqual({ left: 0, unresolved: 0 });
@@ -757,86 +717,87 @@ describe("BW-13 rarity after choosing for variety", () => {
 
 describe("BW-28 and BW-29 the reader's own hand", () => {
   const settle1 = async (title: string, values: object = {}) => {
-    const made = await addBook(title, values);
+    const { id } = await addBook(title, values);
     await settleAll();
-    return made;
+    return planetFrom(id);
   };
 
   it("offers other looks without saving them, and keeps the one the reader picks", async () => {
-    const made = await settle1("The Sea", { description: "A lighthouse in the snow, a clock and a desert." });
-    await setStatus(made.id, "reading");
-    await settleAll();
-    const before = (await world(made.id)).world!;
+    const id = await settle1("The Sea", { description: "A lighthouse in the snow, a clock and a desert." });
+    resident({ id: "wren", planetId: id, placedAt: app.timestamp() });
+    const before = await planetOf(id);
     const drafts = [];
     for (let at = 0; at < 12; at++) {
-      drafts.push((await ok("POST", `/worlds/${made.id}/draft`, { mode: "book" })).recipe);
+      drafts.push((await ok("POST", `/planets/${id}/draft`, { mode: "book" })).recipe);
     }
-    expect((await world(made.id)).world!.recipe).toEqual(before.recipe);
+    expect((await planetOf(id)).recipe).toEqual(before.recipe);
     expect(new Set(drafts.map((recipe) => recipe.motif)).size).toBeGreaterThan(1);
     expect(drafts.every((recipe) => recipe.cue && !recipe.by)).toBe(true);
-    const kept: BookWorld = await ok("PUT", `/worlds/${made.id}`, { recipe: drafts[0] });
-    expect(kept.world!.recipe).toEqual(drafts[0]);
-    // What lives there keeps its own story.
-    expect(kept.world!.previews).toEqual(before.previews);
-    const back: BookWorld = await ok("PUT", `/worlds/${made.id}`, { recipe: before.recipe });
-    expect(back.world!.recipe).toEqual(before.recipe);
+    await ok("PUT", `/planets/${id}`, { recipe: drafts[0] });
+    // Its name and who lives there stay.
+    expect(await planetOf(id)).toEqual({ ...before, recipe: drafts[0] });
+    await ok("PUT", `/planets/${id}`, { recipe: before.recipe });
+    expect(await planetOf(id)).toEqual(before);
   });
 
   it("makes a look from anywhere, and never repeats what stayed with the reader", async () => {
-    const made = await settle1("The Winter Crossing");
-    await ok("PUT", `/worlds/${made.id}/influence`, { motif: "tide" });
+    const id = await settle1("The Winter Crossing");
+    await ok("PUT", `/planets/${id}/influence`, { motif: "tide" });
     for (let at = 0; at < 40; at++) {
-      const { recipe } = await ok("POST", `/worlds/${made.id}/draft`, { mode: "any" });
+      const { recipe } = await ok("POST", `/planets/${id}/draft`, { mode: "any" });
       expect(recipe).toMatchObject({ by: "chance", cue: null });
       expect(recipe.motif).not.toBe("tide");
     }
-    const { recipe } = (await world(made.id)).world!;
-    const refused = await browse("PUT", `/worlds/${made.id}`, { recipe: { ...recipe, motif: "tide" } });
+    const { recipe } = await planetOf(id);
+    const refused = await browse("PUT", `/planets/${id}`, { recipe: { ...recipe, motif: "tide" } });
     expect([refused.status, refused.body.error.code]).toEqual([409, "already_there"]);
   });
 
   it("works out the rarity itself and refuses a design it does not know", async () => {
-    const made = await settle1("The Sea");
-    const { recipe } = (await world(made.id)).world!;
-    const kept: BookWorld = await ok("PUT", `/worlds/${made.id}`, {
-      recipe: { ...recipe, tier: "mythical", feature: "ring" },
-    });
-    expect(kept.world!.recipe!.tier).toBe("rare");
-    const odd = await browse("PUT", `/worlds/${made.id}`, { recipe: { ...recipe, shell: "cube" } });
+    const id = await settle1("The Sea");
+    const { recipe } = await planetOf(id);
+    await ok("PUT", `/planets/${id}`, { recipe: { ...recipe, tier: "mythical", feature: "ring" } });
+    expect((await planetOf(id)).recipe!.tier).toBe("rare");
+    const odd = await browse("PUT", `/planets/${id}`, { recipe: { ...recipe, shell: "cube" } });
     expect(odd.status).toBe(400);
-    expect((await browse("POST", `/worlds/${randomUUID()}/draft`, { mode: "book" })).status).toBe(404);
+    expect((await browse("POST", `/planets/${randomUUID()}/draft`, { mode: "book" })).status).toBe(404);
   });
 
   it("applies saved tuning to what comes next and leaves the rest alone", async () => {
     const first = await settle1("The Sea");
-    const before = (await world(first.id)).world!.recipe;
+    const before = (await planetOf(first)).recipe;
     const worlds = { ...BALANCED, fantasy: 0, color: 0, detail: 0, planetLuck: 0, faunaLuck: 0 };
-    expect((await ok("PATCH", "/settings", { worlds })).worlds).toEqual(worlds);
+    expect((await ok("PATCH", "/settings", { worlds, worksPerPlanet: 1 })).worlds).toEqual(worlds);
     expect((await browse("PATCH", "/settings", { worlds: { ...worlds, planetLuck: 11 } })).status).toBe(400);
     for (let at = 0; at < 12; at++) {
       const made = await addBook(`The Snow ${at}`, { description: "A tower, a clock, a desert and a bell." });
       await unlock([made.id]);
     }
     await settleAll();
-    const { books } = await library();
-    for (const { title, world: own } of books) {
-      if (title === "The Sea") continue;
-      expect(own!.recipe).toMatchObject({ tier: "common", color: 0 });
-      expect(["round", "wide"]).toContain(own!.recipe!.shell);
-      expect(own!.recipe!.echoes).toBeUndefined();
+    const later = (await planets()).planets.filter((one: PlanetCard) => one.id !== first);
+    expect(later).toHaveLength(12);
+    for (const { recipe } of later) {
+      expect(recipe).toMatchObject({ tier: "common", color: 0 });
+      expect(["round", "wide"]).toContain(recipe!.shell);
+      expect(recipe!.echoes).toBeUndefined();
     }
     const recipes = (await journal("kind=fauna")).specimens.map((item) => item.recipe as SpecimenRecipe);
     expect(recipes.map((recipe) => recipe.tier)).toEqual(Array(12).fill("common"));
-    expect((await world(first.id)).world!.recipe).toEqual(before);
+    expect((await planetOf(first)).recipe).toEqual(before);
   });
 
-  it("grows a world from saved Quotes and the works inside an edition, and never from Notes", async () => {
+  it("grows a planet from saved Quotes and the works inside an edition, and never from Notes", async () => {
     const made = await addBook("Untitled");
-    const add = (kind: string, text: string) => ok("POST", "/notes", { kind, text, bookId: made.id });
+    const add = (kind: string, text: string) =>
+      ok("POST", "/notes", {
+        kind,
+        text,
+        ...(kind === "quote" ? { bookId: made.id } : { books: [made.id] }),
+      });
     await add("quote", "The desert wind buried the caravan.");
     await add("thought", "I remember the lighthouse at home.");
     await settleAll();
-    const { recipe } = (await world(made.id)).world!;
+    const { recipe } = await planetOf(planetFrom(made.id));
     expect(recipe).toMatchObject({ motif: "desert", cue: { from: "quotes" } });
     expect(JSON.stringify(recipe)).not.toContain("beacon");
   });
@@ -873,20 +834,34 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
     expect(await spread("page=2")).toMatchObject({ page: 2, waiting: [] });
   });
 
-  it("leaves a hidden book out of the world tabs", async () => {
-    const [kept, hidden] = [await addBook("Kept Shore"), await addBook("Hidden Harbor")];
-    resident({ id: "f-kept", bookId: kept.id });
-    resident({ id: "f-hidden", bookId: hidden.id });
-    await ok("POST", `/books/${hidden.id}/hide`);
+  it("names the planets with residents on the tabs, and never one that is called after a hidden book", async () => {
+    const [one, two] = [await addBook("Kept Shore"), await addBook("Hidden Harbor")];
+    const named = (id: string, name: string | null, bookId: string) => {
+      const day = app.timestamp();
+      const values = { id, ownerId: app.ownerId, seed: id, name, recipe: "{}", growsFrom: day };
+      app.db
+        .insert(planet)
+        .values({ ...values, createdAt: day, revealedAt: day })
+        .run();
+      app.db.insert(planetSource).values({ planetId: id, bookId, addedAt: day }).run();
+      resident({ id: `on-${id}`, planetId: id, placedAt: day });
+    };
+    named("a", "Pell", one.id);
+    // From before planets had names, so it goes by the title of its work.
+    named("b", null, two.id);
+    await ok("POST", `/books/${two.id}/hide`);
     const { homes } = await ok("GET", "/homes");
-    expect(homes).toEqual([{ id: kept.id, title: "Kept Shore" }]);
+    expect(homes).toHaveLength(2);
+    expect(homes).toContainEqual({ id: "a", name: "Pell" });
+    expect(JSON.stringify([homes, await planets(), await journal()])).not.toContain("Hidden Harbor");
   });
 
   it("BW-24: never names a hidden book beside its discoveries", async () => {
     const [kept, hidden] = [await addBook("Kept Shore"), await addBook("Zephyr Harbor")];
+    const lives = { planetId: planetFrom(kept.id), placedAt: app.timestamp() };
     resident({ id: "f-kept", bookId: kept.id, offers: "light", needs: "seed" });
-    resident({ id: "f-hidden", bookId: hidden.id });
-    resident({ id: "f-partner", bookId: hidden.id, offers: "light", needs: "seed" });
+    resident({ id: "f-hidden", bookId: hidden.id, ...lives });
+    resident({ id: "f-partner", bookId: hidden.id, ...lives, offers: "light", needs: "seed" });
     await ok("POST", `/books/${hidden.id}/hide`);
     const page = await journal();
     expect(page.specimens.find((item) => item.id === "f-hidden")).toMatchObject({
@@ -905,6 +880,18 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
     expect(JSON.stringify([page, entry])).not.toMatch(/Zephyr/);
     await ok("POST", `/books/${hidden.id}/unhide`);
     expect(await ok("GET", "/journal/f-hidden")).toMatchObject({ book: { title: "Zephyr Harbor" } });
+  });
+
+  it("shows what a work has led to", async () => {
+    const made = await addBook("Kept Shore");
+    const id = await grow(made.id);
+    await settleAll();
+    const related: Related = await ok("GET", `/books/${made.id}/related`);
+    expect(related).toMatchObject({
+      planets: [{ id: planetFrom(made.id) }],
+      flora: [{ id }],
+      ...{ total: 1, growing: null, wonders: [], left: null },
+    });
   });
 
   it("cuts long observations to a short excerpt", async () => {

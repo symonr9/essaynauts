@@ -1,24 +1,28 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { messageOf } from "@/ui/api";
 import { Button, Confirm, Message } from "@/ui/controls";
+import type { MenuItem } from "@/ui/menu";
 import { OnPage } from "@/ui/on-page";
 import { rescueFocus, SLOW_LIST } from "@/ui/rescue-focus";
 import type { Specimen } from "../shared/worlds";
 import { chooseDesign, shuffleDesign } from "./design-line";
 
-/** Give a plant or creature another look, once it has one. */
-export function ChangeDesign({ specimen, canDesign }: { specimen: Specimen; canDesign: boolean }) {
-  const { id, isForming } = specimen;
-  const isDrawn = specimen.recipe?.drawn !== undefined;
+/** Other looks for a plant or creature, as items for a menu or for buttons, and the question before one is lost. */
+export function useChangeDesign(
+  specimen: Specimen | null,
+  canDesign: boolean,
+  within: RefObject<HTMLElement | null>,
+) {
+  const isDrawn = specimen?.recipe?.drawn !== undefined;
   const [asking, setAsking] = useState<"new" | "preset" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const row = useRef<HTMLDivElement>(null);
-  if (isForming || !specimen.recipe) return null;
   const change = (what: "new" | "preset") => {
-    const around = row.current?.closest<HTMLElement>("[data-creature]") ?? null;
+    if (!specimen) return;
+    const { id } = specimen;
+    const around = within.current?.closest<HTMLElement>("[data-creature]") ?? null;
     setBusy(true);
     setError(null);
     // A preset gives way to another one.
@@ -27,30 +31,25 @@ export function ChangeDesign({ specimen, canDesign }: { specimen: Specimen; canD
       .catch((reason: unknown) => setError(messageOf(reason)))
       .finally(() => setBusy(false));
   };
-  const press = (what: "new" | "preset") => {
+  const press = (what: "new" | "preset") => () => {
+    if (busy) return;
     // Another preset is one press away. A design from a model cannot.
     if (isDrawn) setAsking(what);
     else change(what);
   };
-  return (
+  const items: MenuItem[] =
+    !specimen?.recipe || specimen.isForming
+      ? []
+      : [
+          ...(canDesign ? [{ label: "New design", icon: "design", onSelect: press("new") } as const] : []),
+          {
+            label: isDrawn ? "Use a preset" : "Shuffle",
+            icon: isDrawn ? "preset" : "random",
+            onSelect: press("preset"),
+          },
+        ];
+  const question = (
     <>
-      <div className="row" ref={row}>
-        {canDesign && (
-          <Button
-            icon="design"
-            iconOnly="New design"
-            data-tip="New Dynamic design"
-            busy={busy}
-            onClick={() => press("new")}
-          />
-        )}
-        <Button
-          icon={isDrawn ? "preset" : "random"}
-          iconOnly={isDrawn ? "Use a preset" : "Shuffle"}
-          busy={busy}
-          onClick={() => press("preset")}
-        />
-      </div>
       {error && <Message tone="bad">{error}</Message>}
       <OnPage>
         <Confirm
@@ -68,6 +67,31 @@ export function ChangeDesign({ specimen, canDesign }: { specimen: Specimen; canD
           </p>
         </Confirm>
       </OnPage>
+    </>
+  );
+  return { items, busy, question };
+}
+
+/** Give a plant or creature another look, once it has one. */
+export function ChangeDesign({ specimen, canDesign }: { specimen: Specimen; canDesign: boolean }) {
+  const row = useRef<HTMLDivElement>(null);
+  const { items, busy, question } = useChangeDesign(specimen, canDesign, row);
+  if (!items.length) return null;
+  return (
+    <>
+      <div className="row" ref={row}>
+        {items.map(({ label, icon, onSelect }) => (
+          <Button
+            key={label}
+            icon={icon}
+            iconOnly={label}
+            data-tip={label === "New design" ? "New Dynamic design" : undefined}
+            busy={busy}
+            onClick={onSelect}
+          />
+        ))}
+      </div>
+      {question}
     </>
   );
 }

@@ -19,12 +19,13 @@ import { present, readAnswersSurely } from "@/features/answers/server/settings";
 import { isDynamic } from "@/features/answers/shared/answers";
 import { getSettings } from "@/features/settings/server/settings";
 import type { Db } from "@/server/db/library";
-import { book, creature, milestone, planet, specimen } from "@/server/db/schema";
+import { book, creature, milestone, planet, planetSource, plant, specimen } from "@/server/db/schema";
 import type { App } from "@/server/platform/app";
 import { shapeFrom } from "../shared/fauna";
 import { type Keyword, keyword, MOST_KEYWORDS } from "../shared/keywords";
-import { MOTIF_KEYS, type MotifKey } from "../shared/motifs";
+import { MOTIF_KEYS, type MotifKey, readCues, readThemes } from "../shared/motifs";
 import { makePlanet, type PlanetRecipe, planetRecipe } from "../shared/planet";
+import { planetNameOf } from "../shared/planet-names";
 import { random } from "../shared/random";
 import type { Tuning } from "../shared/tuning";
 import {
@@ -40,7 +41,8 @@ import {
 } from "../shared/specimens";
 import { reworded } from "../shared/specimen-words";
 import type { Settled } from "../shared/worlds";
-import { detailsOf } from "./details";
+import { detailsOf, detailsOfAll } from "./details";
+import { notesOf } from "./earning";
 
 /** Designs tried for variety, then designs tried only to be distinct. The work stays bounded either way. */
 const VARIED = 8;
@@ -50,8 +52,11 @@ const NAMED = 24;
 const RECENT = 32;
 /** A new creature has another kind of body than this many found before it, when it can. */
 const RECENT_BODIES = 5;
-/** Traits a discovery can take from the essay and from its books. */
+/** Traits a discovery can take from the essay or Notes, and from its works. */
 const FROM_ESSAY = 2;
+const FROM_NOTES = 3;
+/** Enough Notes to tell what they dwell on. */
+const MOST_NOTES = 40;
 const ROOTS = 4;
 /** Small enough that a save never waits long behind one batch. */
 const BATCH = 40;
@@ -74,39 +79,66 @@ export const readSpecimen = (row: { recipe: string; signature: string }): Specim
 export const readMotif = (stored: string | null): MotifKey | null =>
   MOTIF_KEYS.find((key) => key === stored) ?? null;
 
-/** Find a world's design, or choose and save it now. */
-function planetOf(app: App, tx: Db, bookId: string) {
-  const row = tx
-    .select({
-      id: planet.id,
-      seed: planet.seed,
-      recipe: planet.recipe,
-      influence: planet.influence,
-      revealedAt: planet.revealedAt,
-      hiddenAt: book.hiddenAt,
-    })
+/** The works a planet comes from, first added first. One the reader hid is left out when it is about to be sent. */
+export const sourcesOf = (tx: Db, planetId: string, { isShown = false } = {}) =>
+  tx
+    .select({ work: book })
+    .from(planetSource)
+    .innerJoin(book, eq(book.id, planetSource.bookId))
+    .where(and(eq(planetSource.planetId, planetId), isShown ? isNull(book.hiddenAt) : undefined))
+    .orderBy(asc(planetSource.addedAt), asc(book.createdAt), asc(book.id))
+    .all()
+    .map(({ work }) => work);
+
+/** A name that no other planet of the reader has. */
+export function isPlanetNamed(app: App, tx: Db, name: string, except: string): boolean {
+  return !!tx
+    .select({ id: planet.id })
     .from(planet)
-    .innerJoin(book, eq(book.id, planet.bookId))
-    .where(and(eq(planet.bookId, bookId), eq(planet.ownerId, app.ownerId)))
+    .where(
+      and(
+        eq(planet.ownerId, app.ownerId),
+        ne(planet.id, except),
+        sql`lower(${name}) in (lower(${planet.name}), lower(iif(json_valid(${planet.recipe}), json_extract(${planet.recipe}, '$.drawn.name'), null)))`,
+      ),
+    )
+    .limit(1)
     .get();
-  if (!row) return null;
-  const influence = readMotif(row.influence);
-  if (row.recipe) {
-    const recipe = readPlanet(row.recipe);
-    return recipe && { recipe, influence };
+}
+
+/** Choose and save the design of a planet that has none. */
+function designPlanet(app: App, tx: Db, row: typeof planet.$inferSelect): void {
+  const works = sourcesOf(tx, row.id);
+  const recipe = makePlanet(
+    row.seed,
+    detailsOfAll(
+      app,
+      tx,
+      works.map(({ id }) => id),
+    ),
+    getSettings(app).worlds,
+    { avoid: readMotif(row.influence) },
+  );
+  let name = row.name;
+  if (name === "") {
+    name = planetNameOf(row.seed, recipe.motif);
+    for (let attempt = 1; attempt < NAMED && isPlanetNamed(app, tx, name, row.id); attempt++)
+      name = planetNameOf(row.seed, recipe.motif, attempt);
+    const first = name;
+    for (let number = 2; isPlanetNamed(app, tx, name, row.id); number++) name = `${first} No. ${number}`;
   }
-  const recipe = makePlanet(row.seed, detailsOf(app, tx, bookId), getSettings(app).worlds, {
-    avoid: influence,
-  });
   tx.update(planet)
     .set({
       recipe: JSON.stringify(recipe),
+      name,
       // Nothing about a work the reader hid is sent to a model. Its place in the line is when the reader met it.
-      formingSince: row.hiddenAt === null && mayWait(app) ? (row.revealedAt ?? app.timestamp()) : null,
+      formingSince:
+        works.some(({ hiddenAt }) => hiddenAt === null) && mayWait(app)
+          ? (row.revealedAt ?? app.timestamp())
+          : null,
     })
     .where(eq(planet.id, row.id))
     .run();
-  return { recipe, influence };
 }
 
 export interface Found {
@@ -115,7 +147,7 @@ export interface Found {
   seed: string;
   bookId: string | null;
   foundAt: string;
-  /** What the essay dwelt on, for a creature. */
+  /** What the essay or the Notes dwelt on. */
   themes?: MotifKey[];
   /** Its essay's keywords. A creature unlocked before they were kept has none. */
   keywords?: Keyword[];
@@ -123,6 +155,8 @@ export interface Found {
   alsoAbout?: string[];
   /** Its essay is still here and did not choose a preset, or its work is not hidden. */
   canForm?: boolean;
+  /** The planet its work had when it was earned. Only Flora from before plants grew from Notes has one. */
+  planetId?: string | null;
 }
 
 const bodyOf = ({ look, outline }: FaunaRecipe): string => look?.body ?? outline.plan;
@@ -132,8 +166,8 @@ interface Recent {
   bodies: string[];
 }
 
-/** What this discovery grows from: the essay first, then the book it lives with, then the essay's other books. */
-function rootsOf(app: App, tx: Db, found: Found, recipe: PlanetRecipe | undefined): Roots {
+/** What this discovery grows from: the essay or the Notes first, then its work, then the essay's other works. */
+function rootsOf(app: App, tx: Db, found: Found): Roots {
   const seen = new Set<MotifKey>();
   const roots: Roots = [];
   const add = (motif: MotifKey, from: Roots[number]["from"]) => {
@@ -141,28 +175,22 @@ function rootsOf(app: App, tx: Db, found: Found, recipe: PlanetRecipe | undefine
     seen.add(motif);
     roots.push({ motif, from });
   };
-  for (const theme of found.themes?.slice(0, FROM_ESSAY) ?? []) add(theme, "essay");
-  if (recipe) add(recipe.motif, "book");
-  const others = found.alsoAbout?.length
-    ? tx
-        .select({ recipe: planet.recipe })
-        .from(planet)
-        .where(and(eq(planet.ownerId, app.ownerId), inArray(planet.bookId, found.alsoAbout.slice(0, ROOTS))))
-        .orderBy(asc(planet.bookId))
-        .all()
-    : [];
-  for (const other of others) {
-    const world = readPlanet(other.recipe);
-    if (world) add(world.motif, "book");
+  const isFlora = found.kind === "flora";
+  for (const theme of found.themes?.slice(0, isFlora ? FROM_NOTES : FROM_ESSAY) ?? [])
+    add(theme, isFlora ? "notes" : "essay");
+  const cuesOf = (bookId: string) => readCues(detailsOf(app, tx, bookId)).map(({ motif }) => motif);
+  const own = found.bookId ? cuesOf(found.bookId) : [];
+  if (own[0]) add(own[0], "book");
+  for (const other of found.alsoAbout?.slice(0, ROOTS) ?? []) {
+    const [motif] = cuesOf(other);
+    if (motif) add(motif, "book");
   }
-  for (const { motif } of [...(recipe?.far ? [recipe.far] : []), ...(recipe?.echoes ?? [])])
-    add(motif, "book");
+  for (const motif of own.slice(1)) add(motif, "book");
   return roots;
 }
 
 /** Where a discovery lives and what it grows from. */
 function homeOf(app: App, tx: Db, found: Found): Required<Omit<Neighborhood, "tier">> {
-  const world = found.bookId ? planetOf(app, tx, found.bookId) : null;
   const neighbors =
     found.kind === "flora" && found.bookId
       ? tx
@@ -175,11 +203,13 @@ function homeOf(app: App, tx: Db, found: Found): Required<Omit<Neighborhood, "ti
           .map(readSpecimen)
       : [];
   const tuning = getSettings(app).worlds;
-  const roots = rootsOf(app, tx, found, world?.recipe);
+  const roots = rootsOf(app, tx, found);
+  // What its work names first is where it was found. Its essay or Notes say what it is like.
+  const place = roots.find(({ from }) => from === "book") ?? roots[0];
   return {
-    motif: world?.recipe.motif ?? roots[0]?.motif ?? random(found.seed, "motif").pick(MOTIF_KEYS),
-    influence: world?.influence ?? null,
-    settled: world !== null,
+    motif: place?.motif ?? random(found.bookId ?? found.seed, "motif").pick(MOTIF_KEYS),
+    influence: null,
+    settled: found.bookId !== null,
     plants: neighbors.flatMap((recipe) => (recipe?.kind === "flora" ? [recipe.growth.plan] : [])),
     roots,
     tuning,
@@ -193,6 +223,7 @@ function keep(app: App, tx: Db, found: Found, recipe: SpecimenRecipe, signature:
       ownerId: app.ownerId,
       kind: found.kind,
       bookId: found.bookId,
+      ...(found.planetId && { planetId: found.planetId, placedAt: found.foundAt }),
       tier: recipe.tier,
       name: recipe.name,
       signature,
@@ -248,17 +279,28 @@ export const formingPlanets = (app: App) =>
 export const formingFlora = (app: App) =>
   and(eq(specimen.ownerId, app.ownerId), isForming, eq(specimen.kind, "flora"));
 
-/** Show the planet a work had before a model was asked, and the built-in Flora on it when `withFlora` is set. */
-export function showPresetWorld(app: App, tx: Db, bookId: string, withFlora = false): void {
+/** Show the built-in design of a planet, or the one it had before a model was asked. */
+export function showPresetPlanet(app: App, tx: Db, id: string): void {
   tx.update(planet)
     .set({ formingSince: null })
-    .where(and(formingPlanets(app), eq(planet.bookId, bookId)))
+    .where(and(formingPlanets(app), eq(planet.id, id)))
     .run();
-  if (withFlora)
-    tx.update(specimen)
-      .set({ forming: false })
-      .where(and(formingFlora(app), eq(specimen.bookId, bookId)))
-      .run();
+}
+
+/** A work was hidden, so nothing about it may reach a model. What waits because of it alone takes its built-in design. */
+export function showPresetsOf(app: App, tx: Db, bookId: string): void {
+  tx.update(specimen)
+    .set({ forming: false })
+    .where(and(formingFlora(app), eq(specimen.bookId, bookId)))
+    .run();
+  const planets = tx
+    .select({ id: planet.id })
+    .from(planet)
+    .innerJoin(planetSource, eq(planetSource.planetId, planet.id))
+    .where(and(formingPlanets(app), eq(planetSource.bookId, bookId)))
+    .all();
+  for (const { id } of planets)
+    if (!sourcesOf(tx, id, { isShown: true }).length) showPresetPlanet(app, tx, id);
 }
 
 /** Show every built-in design behind a silhouette. */
@@ -332,8 +374,20 @@ function chooseBuiltIn(
 }
 
 /** Give one earned discovery its design and save it. Returns false when nothing distinct was found. */
-function settleOne(app: App, tx: Db, found: Found, recent: Recent, waits = false): boolean {
-  const chosen = chooseBuiltIn(app, tx, found, recent);
+function settleOne(
+  app: App,
+  tx: Db,
+  found: Found,
+  recent: Recent,
+  waits = false,
+  /** What a plant looked like while it grew. It keeps that, unless another find has taken the look or name since. */
+  known: Choice | null = null,
+): boolean {
+  const isFree =
+    known &&
+    !isUsed(app, tx, eq(specimen.signature, known.signature)) &&
+    !isUsed(app, tx, eq(specimen.name, known.recipe.name));
+  const chosen = isFree ? known : chooseBuiltIn(app, tx, found, recent);
   if (!chosen) return false;
   const { recipe, signature } = chosen;
   keep(app, tx, found, recipe, signature, waits && found.canForm === true);
@@ -419,13 +473,8 @@ export function faunaFrom(app: App, tx: Db, row: typeof creature.$inferSelect): 
   const { id, seed, unlockedAt } = row;
   const context = readContext(row.context);
   const books = booksIn(app, tx, context);
-  // Each book has the same chance of being its home. An article without a world yet is one only when nothing else is.
-  // Only look. Designing a planet here would fix its shape before anyone has seen it.
-  const worlds = books.filter((id) =>
-    tx.select({ id: planet.bookId }).from(planet).where(eq(planet.bookId, id)).get(),
-  );
-  const homes = worlds.length ? worlds : books;
-  const bookId = homes.length ? random(seed, "origin").pick(homes) : null;
+  // Each work has the same chance of being where it was found.
+  const bookId = books.length ? random(seed, "origin").pick(books) : null;
   const alsoAbout = books.filter((other) => other !== bookId);
   return {
     id,
@@ -464,15 +513,18 @@ export function settleBuiltIn(
 ): boolean {
   const { id, kind, bookId, foundAt, tier } = row;
   const origin = kind === "fauna" ? tx.select().from(creature).where(eq(creature.id, id)).get() : undefined;
-  const grown =
+  const grown = kind === "flora" ? tx.select().from(plant).where(eq(plant.id, id)).get() : undefined;
+  const earlier =
     kind === "flora"
       ? tx.select({ seed: milestone.seed }).from(milestone).where(eq(milestone.id, id)).get()
       : undefined;
   const found: Found = {
-    ...(origin?.unlockedAt ? faunaFrom(app, tx, origin) : { seed: grown?.seed ?? id }),
+    ...(origin?.unlockedAt
+      ? faunaFrom(app, tx, origin)
+      : { seed: grown?.seed ?? earlier?.seed ?? id, themes: grown && themesOf(tx, id) }),
     id,
     kind,
-    // It stays where it lives now.
+    // It stays with the work it has now.
     bookId,
     // The same seed would only go back and forth between a few looks.
     ...(isShuffled && { seed: freshSeed() }),
@@ -496,6 +548,36 @@ const stuckIn = new WeakMap<App, Set<string>>();
 
 const blankPlanets = (app: App) =>
   and(eq(planet.ownerId, app.ownerId), isNull(planet.recipe), isNotNull(planet.revealedAt));
+/** What the Notes behind a plant dwell on, as names from the app's own list. */
+export const themesOf = (tx: Db, plantId: string): MotifKey[] =>
+  readThemes(
+    notesOf(tx, plantId, MOST_NOTES)
+      .map(({ text, commentary }) => `${text.slice(0, 5000)} ${commentary.slice(0, 5000)}`)
+      .join(" "),
+    FROM_NOTES,
+  );
+const grownPlants = (app: App, tx: Db) =>
+  and(
+    eq(plant.ownerId, app.ownerId),
+    isNotNull(plant.grownAt),
+    notExists(tx.select({ id: specimen.id }).from(specimen).where(eq(specimen.id, plant.id))),
+  );
+/** Plants that grow and have no look yet. */
+const blankPlants = (app: App) =>
+  and(eq(plant.ownerId, app.ownerId), isNull(plant.grownAt), isNull(plant.recipe));
+const plantFrom = (app: App, tx: Db, row: typeof plant.$inferSelect, hiddenAt: string | null): Found => {
+  const themes = themesOf(tx, row.id);
+  return {
+    id: row.id,
+    kind: "flora",
+    seed: row.seed,
+    bookId: row.bookId,
+    foundAt: row.grownAt ?? row.plantedAt,
+    themes,
+    // Without a work or a theme there is nothing to tell a model.
+    canForm: hiddenAt === null && (row.bookId !== null || themes.length > 0),
+  };
+};
 const unsettledFlora = (app: App, tx: Db) =>
   and(
     eq(milestone.ownerId, app.ownerId),
@@ -511,10 +593,20 @@ function isOwed(app: App, waits: boolean): boolean {
     (!waits &&
       (db.select({ id: specimen.id }).from(specimen).where(isMine).limit(1).get() ||
         db.select({ id: planet.id }).from(planet).where(formingPlanets(app)).limit(1).get())) ||
-    db.select({ id: planet.bookId }).from(planet).where(blankPlanets(app)).limit(1).get() ||
+    db.select({ id: planet.id }).from(planet).where(blankPlanets(app)).limit(1).get() ||
+    db.select({ id: plant.id }).from(plant).where(blankPlants(app)).limit(1).get() ||
+    db.select({ id: plant.id }).from(plant).where(grownPlants(app, db)).limit(1).get() ||
     db.select({ id: milestone.id }).from(milestone).where(unsettledFlora(app, db)).limit(1).get() ||
     db.select({ id: creature.id }).from(creature).where(unsettledFauna(app, db)).limit(1).get()
   );
+}
+
+/** What a plant looked like while it grew. */
+function lookOf(tx: Db, { id, kind }: Found): Choice | null {
+  if (kind !== "flora") return null;
+  const row = tx.select({ recipe: plant.recipe }).from(plant).where(eq(plant.id, id)).get();
+  const recipe = read(specimenRecipe, row?.recipe ?? null);
+  return recipe?.kind === "flora" ? { recipe, signature: signatureOf(recipe) } : null;
 }
 
 /** Whether a model may design. While the settings cannot be read, what waits goes on waiting. */
@@ -540,60 +632,113 @@ export async function settle(app: App, limit = BATCH): Promise<Settled> {
     if (!waits) showAllPresets(app, tx);
     const owedFauna = unsettledFauna(app, tx);
     const blank = blankPlanets(app);
-    const grown = unsettledFlora(app, tx);
+    const earlier = unsettledFlora(app, tx);
+    const grown = grownPlants(app, tx);
     const among = (ids: string[]) => sql`(select value from json_each(${JSON.stringify(ids)}))`;
     const owed = (ids: string[], isStuck: boolean, room: number): Found[] => {
       if (room <= 0) return [];
       const pick = isStuck ? inArray : notInArray;
+      const plants = tx
+        .select({ row: plant, hiddenAt: book.hiddenAt })
+        .from(plant)
+        .leftJoin(book, eq(book.id, plant.bookId))
+        .where(and(grown, pick(plant.id, among(ids))))
+        .orderBy(asc(plant.grownAt), asc(plant.id))
+        .limit(room)
+        .all();
       const flora = tx
-        .select({ row: milestone, hiddenAt: book.hiddenAt })
+        .select({
+          row: milestone,
+          hiddenAt: book.hiddenAt,
+          planetId: sql<
+            string | null
+          >`(select min(${planetSource.planetId}) from ${planetSource} join ${planet} on ${planet.id} = ${planetSource.planetId} where ${planetSource.bookId} = ${milestone.bookId} and ${planet.revealedAt} is not null)`,
+        })
         .from(milestone)
         .innerJoin(book, eq(book.id, milestone.bookId))
-        .where(and(grown, pick(milestone.id, among(ids))))
+        .where(and(earlier, pick(milestone.id, among(ids))))
         .orderBy(asc(milestone.createdAt), desc(milestone.kind), asc(milestone.id))
-        .limit(room)
+        .limit(room - plants.length)
         .all();
       const fauna = tx
         .select()
         .from(creature)
         .where(and(owedFauna, pick(creature.id, among(ids))))
         .orderBy(asc(creature.unlockedAt), asc(creature.id))
-        .limit(room - flora.length)
+        .limit(room - plants.length - flora.length)
         .all();
       return [
-        ...flora.map(({ row: { id, seed, bookId, createdAt }, hiddenAt }): Found => {
+        ...plants.map(({ row, hiddenAt }) => plantFrom(app, tx, row, hiddenAt)),
+        ...flora.map(({ row: { id, seed, bookId, createdAt }, hiddenAt, planetId }): Found => {
           // As with a planet, nothing about a hidden work is sent.
-          return { id, kind: "flora", seed, bookId, foundAt: createdAt, canForm: hiddenAt === null };
+          return {
+            id,
+            kind: "flora",
+            seed,
+            bookId,
+            foundAt: createdAt,
+            canForm: hiddenAt === null,
+            planetId,
+          };
         }),
         ...fauna.map((row) => faunaFrom(app, tx, row)),
       ];
     };
-    const planets = tx.select({ bookId: planet.bookId }).from(planet).where(blank).limit(limit).all();
-    for (const { bookId } of planets) planetOf(app, tx, bookId);
-    const fresh = owed([...stuck], false, limit - planets.length);
+    const planets = tx
+      .select()
+      .from(planet)
+      .where(blank)
+      .orderBy(asc(planet.createdAt), asc(planet.id))
+      .limit(limit)
+      .all();
+    for (const row of planets) designPlanet(app, tx, row);
+    const seedlings = tx
+      .select()
+      .from(plant)
+      .where(blankPlants(app))
+      .limit(limit - planets.length)
+      .all();
+    const fresh = owed([...stuck], false, limit - planets.length - seedlings.length);
     // Try a few of the stuck ones again only when nothing else waits, the longest untried first.
     const found =
-      fresh.length || planets.length ? fresh : owed([...stuck].slice(0, FAILURES), true, FAILURES);
-    const recent = found.length ? recentOf(app, tx) : { quirks: [], bodies: [] };
+      fresh.length || planets.length || seedlings.length
+        ? fresh
+        : owed([...stuck].slice(0, FAILURES), true, FAILURES);
+    const recent = found.length || seedlings.length ? recentOf(app, tx) : { quirks: [], bodies: [] };
+    for (const row of seedlings) {
+      const chosen = chooseBuiltIn(app, tx, plantFrom(app, tx, row, null), recent);
+      // With no free look now, it tries again full grown. An empty one is only drawn as a seed or sprout.
+      tx.update(plant)
+        .set({ recipe: JSON.stringify(chosen?.recipe ?? null) })
+        .where(eq(plant.id, row.id))
+        .run();
+    }
     let failures = 0;
     for (const item of found) {
       stuck.delete(item.id);
-      if (settleOne(app, tx, item, recent, waits)) continue;
+      if (settleOne(app, tx, item, recent, waits, lookOf(tx, item))) continue;
       stuck.add(item.id);
       if (++failures === FAILURES) break;
     }
     const count = { total: sql<number>`count(*)` };
     const total =
       tx.select(count).from(planet).where(blank).get()!.total +
-      tx.select(count).from(milestone).where(grown).get()!.total +
+      tx.select(count).from(plant).where(blankPlants(app)).get()!.total +
+      tx.select(count).from(plant).where(grown).get()!.total +
+      tx.select(count).from(milestone).where(earlier).get()!.total +
       tx.select(count).from(creature).where(owedFauna).get()!.total;
     const ids = among([...stuck]);
     // Report the stuck ones apart, so nobody waits for them.
     const unresolved =
       tx
         .select(count)
+        .from(plant)
+        .where(and(grown, inArray(plant.id, ids)))
+        .get()!.total +
+      tx
+        .select(count)
         .from(milestone)
-        .where(and(grown, inArray(milestone.id, ids)))
+        .where(and(earlier, inArray(milestone.id, ids)))
         .get()!.total +
       tx
         .select(count)

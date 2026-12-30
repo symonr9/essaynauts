@@ -87,7 +87,7 @@ const shared = {
   power: words.nullable(),
   /** What it grew from. It names themes and never the words of an essay. */
   roots: z
-    .array(z.strictObject({ motif: z.enum(MOTIF_KEYS), from: z.enum(["essay", "book"]) }))
+    .array(z.strictObject({ motif: z.enum(MOTIF_KEYS), from: z.enum(["essay", "notes", "book"]) }))
     .max(4)
     .optional(),
 };
@@ -456,7 +456,29 @@ export const withPlantDesign = (base: FloraRecipe, drawn: DrawnPlant): FloraReci
   colors: drawnColors(drawn).slice(0, base.colors.length),
 });
 
-export const drawSpecimen = (recipe: SpecimenRecipe, pose: 0 | 1 = 0): Raster =>
+/** Only what its picture needs, so a list never sends the words of every find. */
+export type Picture =
+  | (Pick<FloraRecipe, "kind" | "growth" | "colors"> & { drawn?: Pick<DrawnPlant, "colors" | "parts"> })
+  | (Pick<FaunaRecipe, "kind" | "outline" | "marking" | "look" | "colors"> & {
+      drawn?: Pick<Drawn, "colors" | "parts" | "eyes">;
+    });
+export function pictureOf(recipe: SpecimenRecipe): Picture {
+  if (recipe.kind === "flora") {
+    const { kind, growth, colors, drawn } = recipe;
+    return { kind, growth, colors, ...(drawn && { drawn: { colors: drawn.colors, parts: drawn.parts } }) };
+  }
+  const { kind, outline, marking, look, colors, drawn } = recipe;
+  return {
+    kind,
+    outline,
+    marking,
+    colors,
+    ...(look && { look }),
+    ...(drawn && { drawn: { colors: drawn.colors, parts: drawn.parts, eyes: drawn.eyes } }),
+  };
+}
+
+export const drawSpecimen = (recipe: Picture, pose: 0 | 1 = 0): Raster =>
   recipe.drawn
     ? drawDrawn(recipe.drawn, pose)
     : recipe.kind === "flora"
@@ -465,7 +487,7 @@ export const drawSpecimen = (recipe: SpecimenRecipe, pose: 0 | 1 = 0): Raster =>
         ? drawLook(recipe.look, pose)
         : drawFauna(recipe.outline, recipe.marking, pose);
 /** The colors of its picture, in ink order. */
-export const specimenColors = (recipe: SpecimenRecipe): string[] =>
+export const specimenColors = (recipe: Picture): string[] =>
   recipe.drawn
     ? drawnColors(recipe.drawn)
     : recipe.kind === "flora"

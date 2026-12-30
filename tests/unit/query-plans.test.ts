@@ -29,7 +29,7 @@ async function plansOf(work: () => unknown): Promise<string[]> {
 }
 
 // One reader owns every row, so looking records up by owner reads all of them.
-const readsAll = /^(SCAN|SEARCH) (note|book|[nehrb]) .*\(owner_id=\?/;
+const readsAll = /^(SCAN|SEARCH) (note|book|specimen|planet|[nehrb]) .*\(owner_id=\?/;
 
 describe("SCALE-02 find a few records without reading all of them", () => {
   it.each<[string, () => unknown]>([
@@ -52,6 +52,28 @@ describe("SCALE-02 find a few records without reading all of them", () => {
     const plans = await plansOf(() => browse("GET", `/notes?book=${books[0]}`));
     expect(plans.filter((step) => readsAll.test(step))).toEqual([]);
     expect((await browse("GET", `/notes?book=${books[0]}`)).body).toMatchObject({ total: 51 });
+  });
+
+  it("the finds of one work or planet, those that move, and those that are new", async () => {
+    const { id } = (await browse("POST", "/books", { title: "Gate" })).body;
+    await browse("PATCH", "/settings", { notesPerPlant: 1 });
+    for (let at = 0; at < 3; at++)
+      await browse("POST", "/notes", { kind: "thought", text: `${at}`, books: [id] });
+    await browse("POST", "/worlds/settle");
+    const [planet] = (await browse("GET", "/planets")).body.planets;
+    const finds = (await browse("GET", "/journal")).body.specimens as { id: string }[];
+    expect(finds).toHaveLength(3);
+    const moves = finds.map((find) => ({ id: find.id, to: planet.id }));
+    const unseen = /planet_unseen|specimen_unseen/;
+    for (const [method, url, body] of [
+      ["GET", `/journal?planet=${planet.id}`],
+      ["GET", `/journal?book=${id}`],
+      ["POST", "/planets/place", { moves }],
+      ["GET", "/news"],
+    ] as const) {
+      const plans = await plansOf(async () => expect((await browse(method, url, body)).status).toBe(200));
+      expect([url, plans.filter((step) => readsAll.test(step) && !unseen.test(step))]).toEqual([url, []]);
+    }
   });
 
   it("counts a list that goes on, and one that does not", async () => {

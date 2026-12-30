@@ -36,7 +36,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0030. Project wiki](0030-project-wiki.md) | Accepted | How do agents maintain reviewed public evidence across tools? |
 | [0031. Main branch protection](0031-main-protection.md) | Accepted | Who can push directly and when does CI gate a change? |
 | [0032. Notes and Essays](0032-notes-and-essays.md) | Accepted | How do readers connect writing without maintaining a separate wiki? |
-| [0033. Flora and Fauna](0033-flora-and-fauna.md) | Amended by 0042 | How do readers discover Flora and Fauna, and [what should the sprites look like](0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna)? |
+| [0033. Flora and Fauna](0033-flora-and-fauna.md) | Amended by 0042 and 0088 | How do readers discover Flora and Fauna, and [what should the sprites look like](0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna)? |
 | [0034. Local desktop product](0034-local-desktop.md) | Accepted scope | What must work without a network or account? |
 | [0035. Essay completion](0035-essay-completion.md) | Accepted eligibility and transitions | When can a writer mark an essay complete? |
 | [0036. Agent crew](0036-agent-crew.md) | Accepted | How do assistants share review roles while keeping preferences local? |
@@ -45,9 +45,9 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0039. Development profiles](0039-development-profiles.md) | Accepted for Phase 1 | How can development use a private copy without changing the installed library? |
 | [0040. Archive and Trash](0040-trash.md) | Accepted for Phase 1 | How can readers restore deleted writing without losing related work? |
 | [0041. Prototype and reusable components](0041-prototype-and-components.md) | Accepted visual direction | How should writing and varied Book Worlds look and feel? |
-| [0042. Personal worlds and early Fauna](0042-personal-worlds.md) | Accepted for Phase 1 | How do books and optional reader cues shape worlds, unique species and early unlocks? |
+| [0042. Personal worlds and early Fauna](0042-personal-worlds.md) | Amended by 0088 | How do books and optional reader cues shape worlds, unique species and early unlocks? |
 | [0043. Writing invitations](0043-writing-invitations.md) | Accepted for Phase 1 | How can prompts stay fresh offline? |
-| [0044. Living worlds](0044-living-worlds.md) | Accepted for Phase 1 | How do reading, imports, odds and interactions change a world while Fauna stay the same? |
+| [0044. Living worlds](0044-living-worlds.md) | Amended by 0088 | How do reading, imports, odds and interactions change a world while Fauna stay the same? |
 | [0045. Tiptap and Markdown](0045-tiptap.md) | Accepted for Phase 1 | How do switching modes and pasting preserve text and evidence? |
 | [0046. Essay outlines](0046-essay-templates.md) | In progress | How can writers reuse an outline without copying private evidence? |
 | [0047. Shared skills and hooks](0047-agent-hooks.md) | Accepted | How does a fresh checkout get the same guidance and checks in each assistant? |
@@ -65,8 +65,8 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0059. Open Library search](0059-open-library-search.md) | Proposed, in progress | How can a reader find a book and its cover without making the core workflow depend on a service? |
 | [0060. Backup and restore](0060-backup-and-restore.md) | Proposed, in progress | How can a reader keep a copy elsewhere and bring it back without losing what they have? |
 | [0061. Essay files](0061-essay-files.md) | In progress | How does an essay reach Word, print or PDF without a new dependency? |
-| [0062. More discoveries](0062-more-discoveries.md) | In progress | What earns an artifact, a celestial event or a later category? |
-| [0063. Fewer pages](0063-fewer-pages.md) | Proposed, in use | Where do worlds, prompts and reflections belong? |
+| [0062. More discoveries](0062-more-discoveries.md) | In progress, amended by 0088 | What earns an artifact, a celestial event or a later category? |
+| [0063. Fewer pages](0063-fewer-pages.md) | In use, amended by 0088 | Where do worlds, prompts and reflections belong? |
 | [0064. World tuning](0064-world-tuning.md) | Proposed, in use | How much of a world can a reader shape? |
 | [0065. Library search](0065-library-search.md) | Proposed, in use | How can a reader find a passage when they only remember the idea? |
 | [0066. Grounded answers](0066-grounded-answers.md) | Proposed, in use | How can a model help without inventing evidence? |
@@ -91,6 +91,7 @@ This catalog tracks product, architecture, and engineering decisions. Each recor
 | [0085. Podcast search](0085-podcast-search.md) | Accepted, details proposed | Where do podcast details and covers come from? |
 | [0086. Episodes in Notes](0086-episodes-in-notes.md) | Accepted, details proposed | How does a Note say which episode it is about? |
 | [0087. Journal spreads](0087-journal-spreads.md) | Accepted | How does the Field Journal turn pages and keep its place? |
+| [0088. Planets](0088-planets.md) | Accepted | What brings a planet, a plant or a creature, and where does each one live? |
 
 Accepted means the choice is settled for its stated scope. The first six records cover planned application behavior. Records 0007 and 0008 describe repository practices you can [verify locally](../development.md#run-the-repository-checks). Records 0009–0011 apply to application development.
 

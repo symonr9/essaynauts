@@ -2,13 +2,15 @@
 
 **Status** Accepted as a direction on 2026-12-29, details proposed. The maintainer asked for a model to be the default when one is set up, for it to get only the title and selected keywords, for the art to stay in the pixel style, for every word on the page to be new, and for a shared limit. Built for Fauna first. On the same day the maintainer asked for planets and Flora with the same strategies, and both are built. Builds on [0066](0066-grounded-answers.md) and [0080](0080-keyword-fauna.md).
 
+**Amended on 2026-12-30.** [0088](0088-planets.md) lets a planet come from several works and a plant from Notes. A planet's request lists up to five of its works, with at most 16 words for each when there are several. A plant's request adds up to three theme names from the app's own list and no longer says whether the work was started or finished. The words of a Note are never sent. A plant waits for its design only once it is full grown.
+
 ## Context
 
 The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their names and habits come from fixed lists. A model can design a creature that could belong to no other essay. It also costs money, takes time and sends something elsewhere.
 
 ## Decision
 
-1. **Two modes, named for what they do.** Dynamic makes a new design. Preset picks from the built-in set. Dynamic is the default once an AI provider is set up. Without one, everything is a preset. Settings, under Worlds, says what Dynamic sends and to which model.
+1. **Two modes, named for what they do.** Dynamic makes a new design. Preset picks from the built-in set. Dynamic is the default once an AI provider is set up. Without one, everything is a preset. Settings, under Planets, says what Dynamic sends and to which model.
 2. **The model gets a title and single words.** It is sent the essay's title, up to 40 keywords, the rarity, the size and up to 12 names it gave earlier creatures. It never gets a sentence. Words that look like names of people or places are left out.
 3. **The model describes and the app draws.** The reply is JSON in a [fixed shape](../ai/contracts.md): a name, the text of the entry, up to 8 colors and up to 48 simple shapes. The app paints them on the same 48 pixel grid with the same outline and three tones as every preset. It never accepts an image.
 4. **The rules still decide the rest.** Rarity, size and what a creature offers its neighbors come from its seed, as before. A model cannot make a creature rare.
@@ -24,11 +26,11 @@ The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their n
 
 The rules above hold for all three. These are the differences.
 
-1. **They grow from a work.** The model gets the work's kind, title and creator and up to 40 single words from its description, genre and research. It never gets a quote, a note, a tag or a rating. For Flora it also gets whether starting or finishing the work earned it, and for a planet the app's own line for what makes it remarkable.
+1. **They grow from a work.** The model gets the work's kind, title and creator and up to 40 single words from its description, genre and research. It never gets a quote, a note, a tag or a rating. For Flora it also gets the themes of its Notes, as names from the app's own list, and for a planet the app's own line for what makes it remarkable.
 2. **A planet is drawn on the same globe.** The model picks one of the six outlines, one of the six kinds of land, colors, two to four small things on 16 pixel squares and flat markings. The app adds the outline, the dark side, the moons and what makes the planet Rare or Mythical. Land and sea that look alike are refused.
-3. **Reading still changes a planet.** The model picks which of the five changes suits the work and writes a sentence for each step. The app draws the steps.
+3. **A planet still changes in three steps.** Time and residents bring them. The model picks which of the five changes suits the work and writes a sentence for each step. The app draws the steps.
 4. **One line and one limit for all three.** The newest goes first, so an import of many works never holds up what the reader just found.
-5. **What was there stays.** Planets and Flora found before a model was set up keep their look. **New design**, under **Change this world**, asks for one. The old planet stays if that fails. The app does not ask first, because **Undo the last change** brings the last look back until the app is loaded again. A planet the reader changes by hand drops the design that was on its way.
+5. **What was there stays.** Planets and Flora found before a model was set up keep their look. **New design**, under **Change this planet**, asks for one. The old planet stays if that fails. The app does not ask first, because **Undo the last change** brings the last look back until the app is loaded again. A planet the reader changes by hand drops the design that was on its way.
 6. **A hidden work is never sent.** Hiding one, or merging into a hidden one, gives what waits its built-in look, also when it is shown again later.
 
 A planet waits only after the reader opened it.

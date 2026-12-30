@@ -16,36 +16,42 @@ import {
   withLandmark,
 } from "../shared/planet";
 import { TIER_LABEL } from "../shared/random";
-import type { BookWorld, DraftInput, World } from "../shared/worlds";
+import type { Planet, PlanetDetails } from "../shared/planets";
+import type { DraftInput } from "../shared/worlds";
 import { Globe } from "./art";
-import { chooseWorldPreset } from "./design-line";
-import { Research } from "./research";
+import { choosePlanetPreset } from "./design-line";
 import { vividness } from "./tuner";
 
 interface RedesignProps {
-  world: World;
+  planet: Planet;
   /** A model can design a new one. */
   isDynamic: boolean;
   open: boolean;
   onClose: () => void;
   /** A new design was asked for. The look it has now stays until that is ready. */
   onAsked: () => void;
-  onSaved: (next: BookWorld) => void;
+  onSaved: (next: PlanetDetails) => void;
 }
 
-/** Try other looks for a world, then keep one. */
-export function Redesign({ open, onClose, world, isDynamic, onAsked, onSaved }: RedesignProps) {
+/** Try other looks for a planet, then keep one. */
+export function Redesign({ open, onClose, planet, isDynamic, onAsked, onSaved }: RedesignProps) {
   return (
-    <Dialog title={`Change the world of ${world.title}`} open={open} onClose={onClose} wide>
-      <Workbench world={world} isDynamic={isDynamic} onClose={onClose} onAsked={onAsked} onSaved={onSaved} />
+    <Dialog title={`Change ${planet.name}`} open={open} onClose={onClose} wide>
+      <Workbench
+        planet={planet}
+        isDynamic={isDynamic}
+        onClose={onClose}
+        onAsked={onAsked}
+        onSaved={onSaved}
+      />
     </Dialog>
   );
 }
 
-function Workbench({ world, isDynamic, onClose, onAsked, onSaved }: Omit<RedesignProps, "open">) {
-  const { bookId, stage, moons, influence } = world;
+function Workbench({ planet, isDynamic, onClose, onAsked, onSaved }: Omit<RedesignProps, "open">) {
+  const { id, stage, moons, influence, settlers } = planet;
   // The page under this may be read again meanwhile, which changes nothing here.
-  const [start] = useState(world.recipe);
+  const [start] = useState(planet.recipe);
   const [recipe, setRecipe] = useState(start);
   const [busy, setBusy] = useState<"book" | "any" | "new" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,21 +69,21 @@ function Workbench({ world, isDynamic, onClose, onAsked, onSaved }: Omit<Redesig
   };
   const draft = (mode: DraftInput["mode"]) =>
     run(mode, async () => {
-      setRecipe((await api<{ recipe: PlanetRecipe }>("POST", `/worlds/${bookId}/draft`, { mode })).recipe);
+      setRecipe((await api<{ recipe: PlanetRecipe }>("POST", `/planets/${id}/draft`, { mode })).recipe);
     });
   const shape = (change: Partial<PlanetRecipe>) =>
     setRecipe((now) => now && { ...now, ...change, by: "reader" as const });
   const save = () =>
     run("save", async () => {
-      onSaved(await api<BookWorld>("PUT", `/worlds/${bookId}`, { recipe }));
+      onSaved(await api<PlanetDetails>("PUT", `/planets/${id}`, { recipe }));
       onClose();
     });
   const design = () =>
     run("new", async () => {
-      await chooseWorldPreset(bookId, false);
+      await choosePlanetPreset(id, false);
       // Before anything else can fail, since the design now comes either way.
       onAsked();
-      onSaved(await api<BookWorld>("GET", `/worlds/${bookId}`));
+      onSaved(await api<PlanetDetails>("GET", `/planets/${id}`));
       onClose();
     });
   const text = recipe && describePlanet(recipe, stage, influence);
@@ -85,7 +91,14 @@ function Workbench({ world, isDynamic, onClose, onAsked, onSaved }: Omit<Redesig
     <div className="workbench">
       <div className="stack-tight">
         <div className="sky">
-          <Globe recipe={recipe} stage={stage} moons={moons} influence={influence} size="large" />
+          <Globe
+            recipe={recipe}
+            stage={stage}
+            moons={moons}
+            influence={influence}
+            settlers={settlers}
+            size="large"
+          />
         </div>
         <div className="row" role="group" aria-label="Try another look">
           <Button
@@ -112,7 +125,6 @@ function Workbench({ world, isDynamic, onClose, onAsked, onSaved }: Omit<Redesig
               onClick={() => void design()}
             />
           )}
-          <Research bookId={bookId} onFound={() => void draft("book")} />
         </div>
         <div role="status" className="small">
           {recipe && text && (

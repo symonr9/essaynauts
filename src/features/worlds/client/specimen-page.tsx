@@ -26,7 +26,8 @@ import { naturalHistoryOf } from "../shared/natural-history";
 import { TIER_LABEL } from "../shared/random";
 import { drawSpecimen, specimenColors, type SpecimenRecipe } from "../shared/specimens";
 import { type JournalOrder, KIND_LABEL, shownName, type SpecimenPage } from "../shared/worlds";
-import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
+import { Habitat, Portrait, Scene, SpecimenLink, planetPath } from "./art";
+import { PlaceButton } from "./place-button";
 import { ChangeDesign } from "./change-design";
 import { FavoriteButton } from "./favorite";
 import { JOURNAL_STEPS, type JournalSteps, markSeen, showedEntry, turnJournal } from "./journal-place";
@@ -48,7 +49,7 @@ export function SpecimenPageView({ id }: { id: string }) {
 function Entry({ id }: { id: string }) {
   const resource = useResource<SpecimenPage>(`/journal/${id}`);
   return (
-    <Loaded resource={resource} what="this discovery">
+    <Loaded resource={resource} what="this find">
       {(specimen) => (
         <SpecimenDetails specimen={specimen} onSaved={resource.set} onReload={resource.reload} />
       )}
@@ -202,20 +203,20 @@ function Neighbors({ id }: { id: string }) {
     />
   );
   return (
-    <div ref={buttons} className="item-steps" role="group" aria-label="Other discoveries">
+    <div ref={buttons} className="item-steps" role="group" aria-label="Other finds">
       {problem && (
         <span role="alert" className="small field-error">
           {problem}
         </span>
       )}
-      {step("Previous discovery", "back", -1)}
-      {step("Next discovery", "next", 1)}
+      {step("Previous find", "back", -1)}
+      {step("Next find", "next", 1)}
     </div>
   );
 }
 
 function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boolean }) {
-  const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
+  const { recipe, book, essay, home, planet, encounters, tier, kind, name } = specimen;
   const [first] = encounters;
   const look = recipe?.kind === "fauna" ? recipe.look : undefined;
   const drawn = recipe?.drawn;
@@ -245,6 +246,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               </span>
               {recipe && !isForming && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
               <FavoriteButton find={specimen} name={shownName(specimen)} />
+              <PlaceButton find={specimen} />
               {recipe && !isForming && <SaveButton recipe={recipe} name={name} />}
             </div>
           </div>
@@ -267,17 +269,23 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
             <Message tone="warn">Couldn’t show its picture and traits. Your observations are safe.</Message>
           )}
           <p className="small">
-            {book ? (
+            {planet ? (
               <>
-                Lives in <Link href={worldPath(book.id)}>{book.title}</Link>
+                Lives on <Link href={planetPath(planet.id)}>{planet.name}</Link>
               </>
-            ) : specimen.inHidden ? (
-              "Its world is hidden from your library"
             ) : (
-              "Doesn’t belong to a world"
+              "Not placed yet"
             )}
             {" · Found on "}
             {shownDay(specimen.foundAt)}
+            {book ? (
+              <>
+                {" from "}
+                <Link href={`/library/${book.id}`}>{book.title}</Link>
+              </>
+            ) : (
+              specimen.inHidden && " from a hidden work"
+            )}
             {essay && (
               <>
                 {" while writing "}
@@ -300,7 +308,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
       {recipe && !isForming && (
         <Scene
           small={compact}
-          home={home}
+          home={home?.recipe && !home.isForming ? { ...home, recipe: home.recipe } : null}
           residents={first ? [specimen, first.partner] : [specimen]}
           label={[`${name} where it lives.`, recipe.power, first && `${first.partner.name} is nearby.`]
             .filter(Boolean)

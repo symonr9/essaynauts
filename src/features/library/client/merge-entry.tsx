@@ -128,14 +128,6 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
               We’ll keep this entry’s details and fill any gaps from the other one. Both of your reflections
               are kept.
             </p>
-            {found.world && (
-              <p>
-                This entry keeps its own world.{" "}
-                {found.residents > 0
-                  ? `The other world will be removed, and its ${found.residents === 1 ? "resident will move" : `${found.residents} residents will move`} here.`
-                  : "The other world will be removed."}
-              </p>
-            )}
             {lost && <p>These will be removed, because this entry already has them: {lost}.</p>}
             {found.parts > 0 && (
               <p>
@@ -143,7 +135,7 @@ function Question({ book, from, onClose, onMerged, onReload }: QuestionProps) {
                 each entry. Only one episode stays on {found.parts === 1 ? "it" : "each"}.
               </p>
             )}
-            {found.between && <p>The celestial event between these two worlds will be removed.</p>}
+            {found.between && <p>The celestial event between these two works will be removed.</p>}
             {unused && <p>These will be removed, because they may not match this entry: {unused}.</p>}
             {book.hidden && <p>This entry is hidden, so everything you merge into it will be hidden too.</p>}
             <p>You can’t undo this.</p>

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, openReady, type TestServer, test } from "./support/app";
+import { addBook, oldImport } from "./support/finds";
 
 const sender = async (page: Page, server: TestServer) => {
   const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
@@ -181,8 +182,7 @@ test("UI-15 a long note scrolls between a fixed title and fixed actions, and at 
 test("UI-16 the Field Journal can be read entry by entry in the window", async ({ server, page }) => {
   await openReady(server, page);
   const send = await sender(page, server);
-  for (const title of ["Harbor Clock", "Salt Road", "Winter Maps"])
-    await send("POST", "/books", { title, author: "A. Vale", status: "reading" });
+  for (const title of ["Harbor Clock", "Salt Road", "Winter Maps"]) await addBook(page, title, { flora: 1 });
   await expect.poll(async () => (await send("POST", "/worlds/settle", {})).left, { timeout: 30_000 }).toBe(0);
   await page.goto(`${server.url}/journal?kind=both`);
   const names = page.locator("main .specimen-card .journal-name a");
@@ -192,9 +192,7 @@ test("UI-16 the Field Journal can be read entry by entry in the window", async (
   const shown = itemWindow(page);
   const title = shown.getByRole("heading", { level: 1 });
   await expect(title).toHaveText(first!);
-  const [previous, next] = ["Previous discovery", "Next discovery"].map((name) =>
-    shown.getByRole("button", { name }),
-  );
+  const [previous, next] = ["Previous find", "Next find"].map((name) => shown.getByRole("button", { name }));
   await expect(previous!).toHaveAttribute("aria-disabled", "true");
   // The button keeps focus, so a keyboard can press it again.
   await next!.press("Enter");
@@ -658,25 +656,15 @@ test("UI-15 an item reached again through another offers no second way out", asy
 });
 
 test("UI-16 what Reveal all found is in the Field Journal under it", async ({ server, page }) => {
-  await openReady(server, page, "/library/import");
-  const send = await sender(page, server);
-  await send("POST", "/books", { title: "Salt Road", author: "A. Vale", status: "reading" });
-  await page.getByLabel("Exported file (CSV)").setInputFiles({
-    name: "goodreads.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from(
-      "Book Id,Title,Author,My Rating,Date Read,Exclusive Shelf,Read Count\n" +
-        "101,The Harbor Clock,R. Moss,4,2025/02/03,read,1",
-    ),
-  });
-  await page.getByLabel("When you exported it").fill("2026-05-01");
-  await page.getByRole("button", { name: "Preview import" }).click();
-  await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();
+  await openReady(server, page);
+  await addBook(page, "Salt Road", { flora: 1 });
+  const { id } = await addBook(page, "The Harbor Clock");
+  await oldImport(server, id);
+  await openReady(server, page);
   // The journal opens on Fauna, and still links to what an import found.
   await page.goto(`${server.url}/journal`);
   await expect(page.getByText("No Fauna yet", { exact: false })).toBeVisible();
-  await page.getByRole("link", { name: "New discoveries from your import" }).click();
+  await page.getByRole("link", { name: "New finds from your import" }).click();
   const shown = itemWindow(page);
   // The reader closes the window before the answer comes.
   let release = () => {};
@@ -698,20 +686,12 @@ test("UI-16 what Reveal all found is in the Field Journal under it", async ({ se
 
 for (const from of ["", "?kind=both"])
   test(`BW-23 a link to a part of the Field Journal works over /journal${from}`, async ({ server, page }) => {
-    await openReady(server, page, "/library/import");
-    await page.getByLabel("Exported file (CSV)").setInputFiles({
-      name: "goodreads.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "Book Id,Title,Author,Exclusive Shelf,Read Count\n101,The Harbor Clock,R. Moss,read,1",
-      ),
-    });
-    await page.getByLabel("When you exported it").fill("2026-05-01");
-    await page.getByRole("button", { name: "Preview import" }).click();
-    await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeVisible();
+    await openReady(server, page);
+    const { id } = await addBook(page, "The Harbor Clock");
+    await oldImport(server, id);
+    await openReady(server, page);
     await page.goto(`${server.url}/journal${from}`);
-    await page.getByRole("link", { name: "New discoveries from your import" }).click();
+    await page.getByRole("link", { name: "New finds from your import" }).click();
     await itemWindow(page).getByRole("button", { name: "Reveal all" }).click();
     await itemWindow(page).getByRole("link", { name: "Open the Field Journal" }).click();
     await expect(itemWindow(page)).toHaveCount(0);

@@ -606,7 +606,21 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
-  "ALTER TABLE specimen DROP COLUMN favorite; ALTER TABLE specimen DROP COLUMN seen_at; ALTER TABLE wonder DROP COLUMN favorite; ALTER TABLE wonder DROP COLUMN seen_at",
+  // A restore compares the words of each index, so these are as they shipped.
+  [
+    "CREATE TABLE old_planet (id text PRIMARY KEY NOT NULL, owner_id text NOT NULL REFERENCES owner(id), book_id text NOT NULL REFERENCES book(id), seed text NOT NULL, created_at text NOT NULL, revealed_at text, recipe text, influence text, forming_since text)",
+    "INSERT INTO old_planet SELECT p.id, p.owner_id, (SELECT book_id FROM planet_source WHERE planet_id = p.id), seed, created_at, revealed_at, recipe, influence, forming_since FROM planet p",
+    "DROP INDEX specimen_home; DROP INDEX specimen_book; DROP INDEX specimen_offer; DROP INDEX specimen_need",
+    "ALTER TABLE specimen DROP COLUMN planet_id; ALTER TABLE specimen DROP COLUMN placed_at",
+    "DROP TABLE planet_source; DROP TABLE earning; DROP TABLE plant; DROP TABLE planet",
+    "ALTER TABLE old_planet RENAME TO planet",
+    "CREATE UNIQUE INDEX `planet_book` ON `planet` (`book_id`)",
+    'CREATE INDEX `planet_forming` ON `planet` (`owner_id`,`forming_since`) WHERE "planet"."forming_since" is not null',
+    "CREATE INDEX `specimen_offer` ON `specimen` (`book_id`,`offers`,`id`)",
+    "CREATE INDEX `specimen_need` ON `specimen` (`book_id`,`needs`,`id`)",
+    "ALTER TABLE reader_settings DROP COLUMN works_per_planet; ALTER TABLE reader_settings DROP COLUMN notes_per_plant; ALTER TABLE reader_settings DROP COLUMN planet_capacity",
+  ].join(";"),
+  "ALTER TABLE specimen DROP COLUMN favorite; DROP INDEX specimen_unseen; ALTER TABLE specimen DROP COLUMN seen_at; ALTER TABLE wonder DROP COLUMN favorite; ALTER TABLE wonder DROP COLUMN seen_at",
   "DROP INDEX planet_forming; ALTER TABLE planet DROP COLUMN forming_since",
   "ALTER TABLE note_book DROP COLUMN part",
   "ALTER TABLE import_source DROP COLUMN url; ALTER TABLE import_source DROP COLUMN unmarked",
@@ -718,7 +732,7 @@ describe("BACKUP-01 pictures and older backups", () => {
     await browse("POST", `/linked/note/${one}`, { kind: "note", id: two });
     await browse("POST", "/reflections", { claim: "Kept", text: "T" });
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 6);
+      rewind(db, 7);
       db.exec(`INSERT INTO subject SELECT 's', id, 'Trust', 'trust', NULL, '2026-01-01' FROM owner;
         INSERT INTO connection (id, owner_id, pair, note_id, subject_id, created_at)
           SELECT 'c', id, 'p', '${one}', 's', '2026-01-01' FROM owner;

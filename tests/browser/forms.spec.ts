@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
+import { dismissPlanets, expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const PIXEL = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -14,6 +14,9 @@ const openAdd = async (page: Page) => {
 };
 const asks = (page: Page) => page.getByRole("dialog", { name: "Close without saving?" });
 const date = (on: Page | Locator, name: string) => on.getByRole("group", { name, exact: true });
+
+// These are about works. The window for a new planet has tests of its own.
+test.beforeEach(({ page }) => dismissPlanets(page));
 
 test("LIB-28: a reading date can be a year, a month or a day", async ({ server, page }) => {
   await openReady(server, page, "/library");

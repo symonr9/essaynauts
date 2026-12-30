@@ -92,6 +92,8 @@ const PLACES: [RegExp, string][] = [
   [/^\/import\/notes$/, "your import"],
   [/^\/essays$/, "Essays"],
   [/^\/essays\/[^/]+$/, "the essay"],
+  [/^\/planets$/, "Planets"],
+  [/^\/planets\/[^/]+$/, "the planet"],
   [/^\/journal$/, "Field Journal"],
   [/^\/journal\/[^/]+$/, "the discovery"],
   [/^\/search$/, "Search"],

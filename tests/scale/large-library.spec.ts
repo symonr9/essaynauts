@@ -63,6 +63,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     return (await reply.json()) as T;
   };
 
+  await call("PATCH", "/settings", { worksPerPlanet: Number(process.env.SCALE_WORKS_PER_PLANET ?? 1) });
   const status = ["unread", "reading", "finished"];
   const books: string[] = [];
   const started = performance.now();
@@ -176,10 +177,10 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     call("POST", "/search", { text: `${PLACES[at % PLACES.length]} marker${at * 11}x2` }),
   );
   await repeat("List books", 300, () => call("GET", "/books"));
-  await repeat("List books with their worlds", 300, (at) =>
-    call("GET", `/books?worlds=1&sort=${at % 2 ? "title" : "added"}`),
+  await repeat("List books in another order", 300, (at) =>
+    call("GET", `/books?sort=${at % 2 ? "title" : "added"}`),
   );
-  await repeat("Open the crowded world", 300, () => call("GET", `/worlds/${books[0]}`));
+  await measurePlanets(call, repeat);
   const { pages } = await call<{ pages: number }>("GET", "/spreads");
   note(`The Field Journal has ${pages} spreads.`);
   await repeat("Open the first spread", 300, () => call("GET", "/spreads"));
@@ -238,6 +239,39 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
   if (process.env.SCALE_REPORT) fs.writeFileSync(process.env.SCALE_REPORT, report.join("\n") + "\n");
 });
 
+type Call = <T>(method: string, path: string, body?: object) => Promise<T>;
+type Repeat = (
+  name: string,
+  target: number | undefined,
+  run: (at: number) => Promise<unknown>,
+) => Promise<void>;
+
+/** Finding planets, choosing one and moving finds, with everyone who fits living somewhere. */
+async function measurePlanets(call: Call, repeat: Repeat) {
+  interface Suggested {
+    moves: { find: { id: string }; planetId: string }[];
+  }
+  const { total, planets } = await call<{ total: number; planets: { id: string }[] }>("GET", "/planets");
+  const finds = (await call<{ specimens: { id: string }[] }>("GET", "/journal")).specimens;
+  note(`${total} planets.`);
+  await repeat("Suggest a planet for 100 finds", 300, () => call("GET", "/planets/suggest"));
+  await repeat("Place up to 100 finds", 250, async () => {
+    const { moves } = await call<Suggested>("GET", "/planets/suggest");
+    if (moves.length) {
+      await call("POST", "/planets/place", {
+        moves: moves.map(({ find, planetId }) => ({ id: find.id, to: planetId })),
+      });
+    }
+  });
+  await repeat("List planets", 300, () => call("GET", "/planets"));
+  await repeat("Find planets by name or work", 300, (at) => call("GET", `/planets?q=ledger+${at * 7}`));
+  await repeat("Show the best planets for one find", 300, (at) =>
+    call("GET", `/planets?sort=match&room=1&for=${finds[at % finds.length]!.id}`),
+  );
+  await repeat("Open a planet", 300, (at) => call("GET", `/planets/${planets[at % planets.length]!.id}`));
+  await repeat("Count what is new", 100, () => call("GET", "/news"));
+}
+
 async function measurePages(page: Page, essayId: string, url: string) {
   const visit = async (name: string, path: string, ready: string, target: number) => {
     const times: number[] = [];
@@ -252,7 +286,8 @@ async function measurePages(page: Page, essayId: string, url: string) {
     }
     summarize(name, times, target);
   };
-  await visit("Show the library with its worlds", "/library", "main li .world-link", 1000);
+  await visit("Show the library", "/library", "main li .card-link", 1000);
+  await visit("Show the planets", "/planets", ".planet-card canvas", 1000);
   await visit("Show the Field Journal", "/journal", "main li", 1000);
   const opening: number[] = [];
   for (let at = 0; at < 20; at++) {

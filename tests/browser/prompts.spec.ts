@@ -32,7 +32,6 @@ test("PRM-01 and PRM-02: a prompt is there at once, beside its book, and starts 
   const card = prompt(page).getByRole("article", { name: "The Orchard Gate" });
   await expect(prompt(page).locator(".quote-text")).not.toBeEmpty();
   await expect(card).toContainText("A. Vale");
-  await expect(card.locator("canvas")).toBeVisible();
   await expect(card.getByRole("link", { name: "View The Orchard Gate" })).toBeVisible();
   // Nothing asks what it should be about until the reader wants to say.
   const custom = page.getByRole("form", { name: "What the prompt is about" });

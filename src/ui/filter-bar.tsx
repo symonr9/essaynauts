@@ -7,7 +7,7 @@ import { InPageTop, ListSlot } from "./page-top";
 import { useKept } from "./use-kept";
 
 interface FilterBarProps {
-  /** Names the form for assistive technology, such as "Find worlds". */
+  /** Names the form for assistive technology, such as "Find works". */
   label: string;
   /** Remembers whether the panel is open while this tab stays open. */
   keep: string;

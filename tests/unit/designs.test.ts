@@ -340,7 +340,7 @@ describe("BW-36 the line of designs", () => {
     expect(found!.name).toBe("Forming Fauna");
     expect(told[0].specimens).toMatchObject([{ name: "Forming Fauna", isForming: true }]);
     expect(told[1].total).toBe(0);
-    expect(told[2].journal.newest).toMatchObject({ name: "Forming Fauna", isForming: true });
+    expect(told[2].journal.newest).toMatchObject([{ name: "Forming Fauna", isForming: true }]);
   });
 
   it("shows the built-in design at once when the writer stops waiting", async () => {
@@ -577,7 +577,7 @@ describe("BW-36 the line of designs", () => {
     const finish = release;
     reply = () => says({ known: false, settings: [], objects: [], themes: [] });
     const { id } = await ok("POST", "/books", { title: "A Book", author: "A. Vale" });
-    expect((await browse("POST", `/worlds/${id}/research`, {})).body.error.code).toBe("book_unknown");
+    expect((await browse("POST", `/books/${id}/research`, {})).body.error.code).toBe("book_unknown");
     finish();
     expect(await first).toMatchObject({ waiting: 1, made: expect.any(String) });
   });

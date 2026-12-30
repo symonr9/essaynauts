@@ -67,8 +67,8 @@ describe("UI-04 Home summary", () => {
     expect(summary).toMatchObject({
       counts: { books: 0, notes: 0, essays: 0, fauna: 0 },
       latest: null,
-      worlds: [],
-      journal: { fauna: 0, waiting: 0, newest: null },
+      planets: [],
+      journal: { fauna: 0, waiting: 0, newest: [] },
     });
     expect(summary.weeks).toHaveLength(8);
     expect(summary.weeks.every((week) => week.notes === 0 && week.essays === 0)).toBe(true);
@@ -101,28 +101,28 @@ describe("UI-04 Home summary", () => {
       id: untitled.id,
       title: "",
       wordCount: 0,
-      world: { bookId: kept.id, title: "The Orchard Gate" },
+      creature: null,
+      planet: null,
     });
     expect(JSON.stringify(summary)).not.toMatch(/One|Three|content/);
     // Each active essay waits for its creature. The trashed one does not.
     expect(summary.journal.waiting).toBe(1);
   });
 
-  it("lists the four most recently changed worlds and the newest discovery", async () => {
-    const books: Book[] = [];
-    for (const title of ["First", "Second", "Third", "Fourth", "Fifth"]) {
-      books.push(await addBook(title));
+  it("lists the planets and finds that are newest", async () => {
+    await ok("PATCH", "/settings", { worksPerPlanet: 1 });
+    const made: string[] = [];
+    for (let at = 0; at < 6; at++) {
+      const { earned } = await ok("POST", "/books", { title: `Book ${at}`, author: "A. Vale" });
+      made.unshift(...earned.planets);
       app.testClock.advance(60_000);
     }
-    const { revision } = await ok("GET", `/books/${books[0]!.id}`);
-    await ok("PATCH", `/books/${books[0]!.id}`, { baseRevision: revision, status: "reading" });
-    expect((await home()).worlds.map((world) => world.title)).toEqual(["First", "Fifth", "Fourth", "Third"]);
-
-    fauna("Lantern moth", "2026-01-05T10:00:00.000Z", books[1]!.id);
+    fauna("Lantern moth", "2026-01-05T10:00:00.000Z");
     fauna("Reed heron", "2026-01-05T11:00:00.000Z");
-    const { counts, journal } = await home();
+    const { counts, planets, journal } = await home();
+    expect(planets.map(({ id }) => id)).toEqual(made.slice(0, 4));
     expect(counts.fauna).toBe(2);
-    expect(journal).toMatchObject({ fauna: 2, newest: { name: "Reed heron", book: null } });
+    expect(journal).toMatchObject({ fauna: 2, newest: [{ name: "Reed heron" }, { name: "Lantern moth" }] });
   });
 
   it("groups Notes and essays by week from the start the page asks for", async () => {
@@ -248,9 +248,9 @@ describe("UI-04 Home summary", () => {
     const summary = await home("since=2025-12-29T00:00:00.000Z");
     expect(summary.counts).toEqual({ books: 30, notes: 0, essays: 0, fauna: 0 });
     expect(summary.latest).toBeNull();
-    expect(summary.worlds).toHaveLength(4);
+    expect(summary.planets).toHaveLength(4);
     expect(summary.weeks.reduce((total, week) => total + week.notes, 0)).toBe(0);
-    expect(summary.journal).toMatchObject({ fauna: 0, waiting: 0, newest: null });
+    expect(summary.journal).toMatchObject({ fauna: 0, waiting: 0, newest: [] });
     expect(JSON.stringify(summary)).not.toMatch(/Secret|marker|their-|Their draft/);
   });
 
@@ -259,7 +259,7 @@ describe("UI-04 Home summary", () => {
     fauna("Harbor seal", "2026-01-05T10:00:00.000Z", hidden.id);
     await ok("POST", `/books/${hidden.id}/hide`);
     const summary = await home();
-    expect(summary.journal.newest).toMatchObject({ name: "Harbor seal", book: null });
+    expect(summary.journal.newest).toMatchObject([{ name: "Harbor seal", book: null }]);
     expect(JSON.stringify(summary)).not.toContain("Hidden Harbor");
   });
 

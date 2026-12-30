@@ -4,6 +4,8 @@
 
 **Revised on 2026-12-22.** A creature no longer has an outline before it is unlocked. See [0064](0064-world-tuning.md).
 
+**Amended on 2026-12-30.** Residents and time change a planet now, and reading does not. Notes grow Flora, and an import brings at most five planets. See [0088](0088-planets.md). The rarity rules still apply.
+
 ## Context
 
 A reader should recognize a book at a glance and notice something new on returning to it. The stable world in [0042](0042-personal-worlds.md) can change visibly without replacing its identity. The two reading milestones in [0033](0033-flora-and-fauna.md) already work for books with no page counts.

@@ -6,7 +6,7 @@ import { LinkedWriting } from "@/features/connections/client/linked-writing";
 import { Reflections, type Start } from "@/features/connections/client/reflections";
 import type { Challenge as Question, Material } from "@/features/connections/shared/challenges";
 import { TagEditor } from "@/features/library/client/tags";
-import { EssayCreature, EssayEvent, Residents } from "@/features/worlds/client/essay-worlds";
+import { EssayEvent, EssayFauna } from "@/features/worlds/client/essay-worlds";
 import type { EssayWorlds } from "@/features/worlds/shared/worlds";
 import { messageOf } from "@/ui/api";
 import { Button, Field, Message, Notice, Tabs } from "@/ui/controls";
@@ -19,9 +19,8 @@ import { useProblem } from "@/ui/use-problem";
 import { useResource } from "@/ui/use-resource";
 import type { CitationState, LooseReference } from "../shared/citations";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
-import { type Essay, type EssayBook, ESSAY_TYPES } from "../shared/essays";
+import { type Essay, ESSAY_TYPES } from "../shared/essays";
 import { ForParagraph, useQuotes, useWritingSources } from "./as-you-write";
-import { EssayBooks } from "./essay-books";
 import { LibraryFind } from "./library-find";
 import { SourceCard } from "./source-card";
 import { type EssayText, WordTools } from "./word-tools";
@@ -50,9 +49,8 @@ interface SidebarProps {
   onRelink: (reference: LooseReference) => Promise<void>;
   onChange: (change: { type?: string | null; mini?: boolean }) => Promise<void>;
   onTags: (tags: Essay["tags"]) => void;
-  onBooks: (books: EssayBook[]) => void;
   onAction: (action: "unlock" | "complete" | "draft") => Promise<void>;
-  /** Art for the books and the creature this essay keeps hidden until it is unlocked. */
+  /** The creature of this essay, which is hidden until it is unlocked, and its planet. */
   worlds: EssayWorlds | null;
   isArtBusy: boolean;
   /** Shows a failure that arrives after the sidebar was hidden. */
@@ -347,7 +345,7 @@ function emptyText(query: string, scope: string): string {
       : "No quotes found. Try different words.";
   if (!scope || scope === "quotes") return "Quotes you save will show up here.";
   if (scope === "books") {
-    return "No quotes from the works in this essay yet. Add a work, or try All quotes.";
+    return "No quotes from the works in this essay yet. Choose its works in the header, or try All quotes.";
   }
   return "No quotes linked to this essay yet. You can link one under Properties.";
 }
@@ -417,19 +415,13 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
           </p>
         )}
       </section>
-      <section className="card stack-tight" aria-label="Flora and Fauna">
-        {worlds ? (
-          <EssayCreature creature={worlds.creature} unlocked={essay.unlocked} busy={isArtBusy} announce />
-        ) : (
-          isArtBusy && (
-            // Keep the creature's place, so its arrival never moves something the writer is about to press.
-            <div className="essay-creature" aria-hidden="true">
-              <span className="sky">
-                <span className="art-sprite-medium" />
-              </span>
-            </div>
-          )
-        )}
+      <EssayFauna
+        worlds={worlds}
+        unlocked={essay.unlocked}
+        busy={isArtBusy}
+        words={wordCount}
+        minimum={essay.minimum}
+      >
         {/* It happens once and stays, so it is named in words. */}
         {!essay.unlocked && (
           <div>
@@ -443,18 +435,13 @@ function Details(props: SidebarProps & { attempt: Attempt }) {
             </Button>
           </div>
         )}
-        <EssayEvent event={worlds?.event ?? null} />
-        {worlds && <Residents worlds={worlds.worlds} except={worlds.creature?.found?.id} />}
-      </section>
-      <EssayBooks
-        essayId={essay.id}
-        books={essay.books}
-        startedFrom={essay.startedFrom}
-        readOnly={readOnly}
-        onChange={props.onBooks}
-        worlds={worlds}
-        onLate={props.onLate}
-      />
+      </EssayFauna>
+      <EssayEvent event={worlds?.event ?? null} />
+      {essay.startedFrom.map((note) => (
+        <p key={note.id} className="small">
+          Started from <Link href={`/notes/${note.id}`}>{note.text.slice(0, 80) || "a note"}</Link>
+        </p>
+      ))}
       <details className="card essay-links">
         <summary>
           <strong>Linked writing</strong>

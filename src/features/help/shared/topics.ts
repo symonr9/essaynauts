@@ -55,18 +55,18 @@ export const HELP_TOPICS = {
           "Need a cover? Choose Search the web, copy a picture you like, then come back and choose Paste cover. You can also upload your own.",
         ],
         example:
-          "Add a book about a lighthouse and describe what it’s about. Its world might have a harbor. Mark it as Reading and the first plant appears.",
+          "Add a book about a lighthouse and describe what it’s about. The next planet you find might have a harbor.",
       },
       {
         body: [
-          "Open anything in your library to see its notes, essays and world. To change its status, rating or dates, use the menu on its card.",
+          "Open anything in your library to see its notes and essays. To change its status, rating or dates, use the menu on its card.",
           "To tag several at once, choose Select works. Added something twice? Open the one you want to keep and choose Merge with another entry.",
         ],
       },
       {
         body: [
-          "Everything you add has a world of its own, based on what it’s about. You’ll find new plants when you start and finish, and creatures when you write about it.",
-          "Choose World to look around. Want a different look? Choose Change this world and try a few. Nothing changes until you keep one.",
+          "The first thing you add leads you to a planet, and so does every fifth after that. An article counts once you’ve started it.",
+          "Notes about something grow into plants. Open it and choose Related planets and Flora to see what it has led to.",
         ],
       },
       {
@@ -229,8 +229,33 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "This is where you’ll find everything about your essay: its type, tags, word target, works, linked writing, Flora and Fauna.",
-          "Once your essay is long enough, you can unlock its Fauna or mark it complete. You can keep editing either way.",
+          "This is where you’ll find everything about your essay: its Fauna, type, tags, word target and linked writing. To choose the works it’s about, use Works in this essay at the top.",
+          "Once your essay is long enough, you can unlock its Fauna and choose a planet for it, or mark the essay complete. You can keep editing either way.",
+        ],
+      },
+    ],
+  },
+  planets: {
+    title: "Planets",
+    pages: [
+      {
+        body: [
+          "Planets come from what you add to your library. Fill them with the plants and creatures you discover.",
+          "Open a planet to see who lives there and what inspired it. Give it a new name with the pencil, or press the heart to keep it as a favorite.",
+        ],
+        example:
+          "Place a pine and a fox on a bare planet. The pine takes root, the fox builds a den and the ground starts to change.",
+      },
+      {
+        body: [
+          "New finds wait under Not placed yet. Choose one to pick its planet, or drag it onto one. Choose Place them to get a suggestion for everyone at once.",
+          "Changed your mind? Choose Undo right after, or move them again anytime. A planet holds 12 at first. If it’s full, you can swap someone out.",
+        ],
+      },
+      {
+        body: [
+          "A planet changes as it fills up. Plants color the ground around them and creatures build homes. It also grows more scenery over time, even when nobody lives there.",
+          "Want a different look? Choose Change this planet and try a few. Nothing changes until you keep one.",
         ],
       },
     ],
@@ -246,6 +271,12 @@ export const HELP_TOPICS = {
       },
       {
         body: [
+          "Your first note about something plants a seed. It’s full grown after 5 notes, and the next note starts another. Notes about nothing in particular grow plants too.",
+          "Plants on their way are under Still growing. Fauna come from your essays. Open one, choose Properties and unlock it once the essay is long enough.",
+        ],
+      },
+      {
+        body: [
           "There’s more to find. Write a reflection that uses a quote to discover an artifact. Complete an essay about two or more works to see a celestial event.",
           "Artifacts and events are yours to keep, even if you delete the writing they came from.",
         ],
@@ -257,13 +288,13 @@ export const HELP_TOPICS = {
     pages: [
       {
         body: [
-          "Settings are grouped into General, Writing, Search and AI, Worlds, and Your data. You’ll find less common options under Advanced.",
+          "Settings are grouped into General, Writing, Search and AI, Planets, and Your data. You’ll find less common options under Advanced.",
           "Changes save right away. If something has a Save button, choose it when you’re done typing.",
         ],
       },
       {
         body: [
-          "Under Worlds, choose a style for new worlds, plants and creatures. Everything you’ve already found stays the same.",
+          "Under Planets, choose how often you find planets and plants, and how many can live on each planet. You can also pick a style for new ones. Everything you’ve already found stays the same.",
         ],
       },
       {

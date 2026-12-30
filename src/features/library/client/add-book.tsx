@@ -583,7 +583,7 @@ function AddBookForm({ onClose, search, link, onAdded }: AddBookFormProps) {
           <div className="stack">
             <Field
               label="What it’s about"
-              hint={`Its world is based on this, so mention places and objects. You’ll see it when you ${medium === "article" ? "start or finish" : "add"} it.`}
+              hint="Planets and plants take after this, so mention places and objects."
             >
               {(control) => (
                 <textarea

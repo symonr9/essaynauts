@@ -226,13 +226,9 @@
     inset-block-start: 0;
     z-index: 1;
   }
-  .essay-sidebar :is(.essay-books, .essay-links)[open] > summary {
+  .essay-sidebar .essay-links[open] > summary {
     margin-block-end: var(--gap-2);
   }
-  .essay-books .sky {
-    padding: 0;
-  }
-
   .narrow-only {
     display: none;
   }

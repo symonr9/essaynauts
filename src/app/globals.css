@@ -1150,7 +1150,7 @@
   }
   .art,
   .art-missing,
-  .art-gap {
+  .art-later {
     image-rendering: pixelated;
     max-inline-size: none;
   }
@@ -1171,14 +1171,14 @@
     inline-size: 240px;
     block-size: 136px;
   }
-  .art-missing,
-  .art-gap {
+  .art-missing {
     display: inline-block;
     border: 2px dashed var(--edge);
     border-radius: 50%;
   }
   /* A picture takes the same room as the empty place it fills, so nothing below it moves. */
-  .art-missing {
+  .art-missing,
+  .art-later {
     display: block;
   }
   /* A picture can arrive during a press. Browsers drop the click when the pressed element is gone, so the link takes it. */
@@ -1225,11 +1225,6 @@
     inline-size: 256px;
     block-size: 256px;
   }
-  .art-gap {
-    inline-size: 56px;
-    block-size: 56px;
-    margin: 12px;
-  }
   .scene {
     container-type: inline-size;
     border-radius: var(--round-card);
@@ -1273,6 +1268,7 @@
     overflow-wrap: anywhere;
   }
   .world-map {
+    display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
     gap: var(--gap-5) var(--gap-4);
     align-items: start;
@@ -1301,13 +1297,7 @@
       padding-block-start: var(--gap-4);
     }
   }
-  /* A ring marks a world that belongs to a system. */
-  .orbit {
-    padding: var(--gap-2);
-    border: 1px dashed var(--sky-dust);
-    border-radius: 50%;
-  }
-  /* A cover beside the planet it grew into. */
+  /* The cover of a work. */
   .book-art {
     display: flex;
     flex-wrap: wrap;
@@ -1315,61 +1305,11 @@
     justify-content: center;
     gap: var(--gap-2);
   }
-  /* On the map the planet leads, and the cover is a small label on it. */
-  .world-map .book-art {
-    display: grid;
-    & > * {
-      grid-area: 1 / 1;
-    }
-    & > .cover {
-      z-index: 1;
-      place-self: end;
-    }
-  }
-  .world-view,
   .journal-spread {
     display: grid;
     gap: var(--gap-5);
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
-  }
-  .world-steps {
-    display: grid;
-    gap: var(--gap-1);
-    & li {
-      padding-inline-start: var(--gap-3);
-      border-inline-start: 3px solid var(--line);
-    }
-    & [data-done] {
-      border-inline-start-color: var(--accent);
-    }
-  }
-  .system {
-    background: var(--sky);
-    grid-template-columns: auto minmax(0, 1fr);
-    justify-items: start;
-    gap: var(--gap-5);
-    padding: var(--gap-4) var(--gap-5);
-    & ol {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--gap-4);
-    }
-    & li {
-      inline-size: 7.5rem;
-      padding: var(--gap-2);
-      border-radius: var(--round-card);
-      &[aria-current] {
-        outline: 2px solid var(--accent);
-      }
-    }
-  }
-  .star {
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
-    border-radius: 50%;
-    background: var(--sun);
-    box-shadow: 0 0 24px 6px var(--sun-glow);
   }
   .specimen-card {
     grid-template-columns: auto minmax(0, 1fr);
@@ -1436,18 +1376,15 @@
       }
       /* Only the world under the pointer or focus moves, and only its picture. */
       & .world-link:is(:hover, :focus-visible) .art,
-      & .work:is(:hover, :has(.card-link:focus-visible)) .art:not(.resident-row *) {
+      & .planet-card:is(:hover, :has(.card-link:focus-visible)) > .art {
         animation: drift 2.4s ease-in-out 2;
       }
     }
   }
   /* Pale drawings keep a dark sheet behind them when the system replaces every other color. */
   @media (forced-colors: active) {
-    .art,
-    .star {
-      forced-color-adjust: none;
-    }
     .art {
+      forced-color-adjust: none;
       background: #11101a;
     }
   }
@@ -1467,7 +1404,6 @@
     }
   }
   @media (max-width: 56rem) {
-    .world-view,
     .journal-spread {
       grid-template-columns: minmax(0, 1fr);
     }

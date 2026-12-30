@@ -78,6 +78,19 @@
     }
   }
 
+  /* How many new things wait. */
+  .rail-news {
+    margin-inline-start: auto;
+    min-inline-size: 1.35rem;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35rem;
+    text-align: center;
+  }
   .rail-foot {
     display: grid;
     gap: var(--gap-2);
@@ -135,6 +148,17 @@
         overflow: hidden;
         clip-path: inset(50%);
         white-space: nowrap;
+      }
+      & .rail-link {
+        position: relative;
+      }
+      & .rail-news {
+        position: absolute;
+        inset: 0.1rem 0.1rem auto auto;
+        min-inline-size: 1.1rem;
+        padding: 0 0.25rem;
+        font-size: 0.65rem;
+        line-height: 1.1rem;
       }
       & .rail-tools {
         flex-direction: column;
@@ -225,6 +249,7 @@
         border-radius: 0;
         font-size: 0.75rem;
         line-height: 1.2;
+        position: relative;
         &[aria-current="page"] {
           background: none;
           color: var(--accent);
@@ -233,6 +258,15 @@
         &:focus-visible {
           outline-offset: -2px;
         }
+      }
+      & .rail-news {
+        position: absolute;
+        inset-block-start: 0.2rem;
+        inset-inline-start: calc(50% + 0.4rem);
+        min-inline-size: 1.05rem;
+        padding: 0 0.25rem;
+        font-size: 0.65rem;
+        line-height: 1.05rem;
       }
       & .icon {
         inline-size: 1.35rem;
@@ -245,6 +279,15 @@
         overflow: hidden;
         clip-path: inset(50%);
       }
+    }
+  }
+  /* All of the places fit in the smallest window. */
+  @media (max-width: 22rem) {
+    .rail > nav .rail-link {
+      flex-basis: 0;
+      min-inline-size: 2.6rem;
+      padding-inline: 0;
+      font-size: 0.6875rem;
     }
   }
   /* A low window, such as one at a high zoom, keeps the places above the page, where they cover nothing. */

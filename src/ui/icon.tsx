@@ -1,4 +1,7 @@
 import {
+  MapPin,
+  MapPinPlus,
+  MapPinOff,
   Archive,
   ArchiveRestore,
   Clapperboard,
@@ -183,6 +186,9 @@ const ICONS = {
   cards: LayoutList,
   rows: Rows3,
   map: MapIcon,
+  pin: MapPin,
+  place: MapPinPlus,
+  unplace: MapPinOff,
   clock: Clock,
   "a-z": ArrowDownAZ,
   book: BookOpen,

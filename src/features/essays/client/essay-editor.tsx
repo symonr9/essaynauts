@@ -19,6 +19,8 @@ import { guardLeaving } from "@/ui/leave-guard";
 import { Loaded } from "@/ui/loaded";
 import { ActionMenu, type MenuItem } from "@/ui/menu";
 import { focusSoon, rescueFocus } from "@/ui/rescue-focus";
+import { showToast } from "@/ui/toast";
+import { isTyping } from "@/ui/typing";
 import { leaveFor } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
 import {
@@ -41,9 +43,13 @@ import { continueLine, type InlineMark, setBlock, type TextEdit, toggleMark } fr
 import type { Start } from "@/features/connections/client/reflections";
 import { type Challenge, challenge } from "@/features/connections/shared/challenges";
 import { asClaim, MAX_CLAIM } from "@/features/connections/shared/connections";
-import { useEssayWorlds } from "@/features/worlds/client/essay-worlds";
+import { EssayPill, useEssayWorlds } from "@/features/worlds/client/essay-worlds";
+import { Portrait } from "@/features/worlds/client/art";
+import { placeFinds } from "@/features/worlds/client/placing";
+import { TIER_LABEL } from "@/features/worlds/shared/random";
+import { shownName } from "@/features/worlds/shared/worlds";
 import { HelpButton } from "@/features/help/client/help-button";
-import { EssayPill } from "./essay-books";
+import { EssayBooks } from "./essay-books";
 import { essayMaterial, EssaySidebar, type SidebarTab } from "./essay-sidebar";
 import { MOVES, moveEssay, moveItem, type MoveName, MoveQuestion } from "./moves";
 import {
@@ -278,6 +284,26 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     essay.id,
     JSON.stringify([essay.unlocked, essay.state, works, savedWorks]),
   );
+  const [isPicking, setPicking] = useState(false);
+  /** Only the press that unlocked it asks where it should live. Any later visit leaves that to the writer. */
+  const justUnlocked = useRef(false);
+  const newcomer = !isArtBusy ? worlds?.creature?.found : null;
+  const hasPlanets = (worlds?.suggested.length ?? 0) > 0;
+  useEffect(() => {
+    if (!newcomer || !justUnlocked.current) return;
+    justUnlocked.current = false;
+    if (!hasPlanets || newcomer.planet) return;
+    const place = () => placeFinds([newcomer], { isNew: true });
+    // The writer may have gone on writing while it was made, and a window would take the words.
+    if (!isTyping()) return place();
+    showToast({
+      picture: <Portrait specimen={newcomer} />,
+      title: `You discovered ${shownName(newcomer)}`,
+      text: `${TIER_LABEL[newcomer.tier]} Fauna, unlocked from this essay`,
+      action: { label: "Place", icon: "place", onSelect: place },
+      isLasting: true,
+    });
+  }, [newcomer, hasPlanets]);
   /** Markdown is shown as it will read, in the same place. */
   const [preview, setPreview] = useState(false);
   /** The headings to choose from while saving an outline. */
@@ -892,7 +918,10 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
     // The request goes through the queue, so a lost reply is repeated and recognized like any other save.
     action.current = wanted;
     saver.changed();
-    if (await saver.flush()) return;
+    if (await saver.flush()) {
+      if (wanted === "unlock") justUnlocked.current = true;
+      return;
+    }
     const reason = refusal.current;
     if (!isUncertain(reason)) await saver.flush();
     throw reason;
@@ -1045,7 +1074,6 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           />
           {!focus && (
             <EssayPill
-              books={books}
               worlds={worlds}
               isArtBusy={isArtBusy}
               unlocked={essay.unlocked}
@@ -1061,6 +1089,15 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
             {recovered && !problem ? "Your text is saved." : ""}
           </span>
           <div className="row essay-actions">
+            {!focus && (
+              <Button
+                kind="quiet"
+                icon="library"
+                iconOnly="Works in this essay"
+                aria-disabled={readOnly}
+                onClick={() => !readOnly && setPicking(true)}
+              />
+            )}
             {!focus && (
               <Button
                 kind="quiet"
@@ -1279,10 +1316,6 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onRelink={relink}
           onChange={setup}
           onTags={(tags) => setEssay((before) => ({ ...before, tags }))}
-          onBooks={(next) => {
-            setEssay((before) => ({ ...before, books: next }));
-            refreshCitations();
-          }}
           savedWorks={savedWorks}
           onAction={act}
           worlds={worlds}
@@ -1290,6 +1323,17 @@ function Workspace({ essay: loaded, initial, waiting, onReload }: WorkspaceProps
           onLate={setNotice}
         />
       )}
+      <EssayBooks
+        essayId={essay.id}
+        books={books}
+        open={isPicking}
+        onClose={() => setPicking(false)}
+        onChange={(next) => {
+          setEssay((before) => ({ ...before, books: next }));
+          refreshCitations();
+        }}
+        onProblem={setNotice}
+      />
       <MoveQuestion
         essay={moving && { title }}
         name={moving ?? "trash"}

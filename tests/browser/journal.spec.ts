@@ -1,50 +1,20 @@
 import fs from "node:fs";
 import type { Locator, Page } from "@playwright/test";
-import type { Book } from "../../src/features/library/shared/library";
 import { toRgba } from "../../src/features/worlds/shared/raster";
 import {
   drawSpecimen,
   specimenColors,
   type SpecimenRecipe,
 } from "../../src/features/worlds/shared/specimens";
+import type { PlanetPage } from "../../src/features/worlds/shared/planets";
 import type { JournalPage, JournalSpread, Settled } from "../../src/features/worlds/shared/worlds";
 import { changeSettings, expect, openReady, sortBy, test } from "./support/app";
-
-/** Call the local API as the open tab would. */
-async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
-  const key = await page.evaluate(() => localStorage.getItem("essaynauts-key") ?? "");
-  const { origin } = new URL(page.url());
-  const reply = await page.request.fetch(`${origin}/api${path}`, {
-    method,
-    data,
-    headers: { origin, "x-essaynauts-key": key },
-  });
-  expect(reply.status(), `${method} ${path}`).toBe(200);
-  return (await reply.json()) as T;
-}
-const addBook = (page: Page, title: string, more: object = {}) =>
-  call<Book>(page, "POST", "/books", { title, author: "A. Vale", ...more });
+import { addBook, call, unlockFauna } from "./support/finds";
 
 /** An essay. With `unlock` it is long enough and its creature is met. */
 async function addEssay(page: Page, title: string, books: string[], unlock = false) {
   const { id } = await call<{ id: string }>(page, "POST", "/essays", { title, books });
-  if (unlock) {
-    await call(page, "PUT", `/essays/${id}`, {
-      operationId: `bw23-operation-${id}`,
-      baseRevision: 1,
-      tab: "bw23-tab-one",
-      title,
-      document: {
-        v: 1,
-        mode: "visual",
-        content: {
-          type: "doc",
-          content: [{ type: "paragraph", content: [{ type: "text", text: "tide ".repeat(500).trim() }] }],
-        },
-      },
-      action: "unlock",
-    });
-  }
+  if (unlock) await unlockFauna(page, id, title);
   return id;
 }
 
@@ -74,7 +44,7 @@ async function importOne(page: Page, base: string) {
   await page.getByLabel("When you exported it").fill("2026-05-01");
   await page.getByRole("button", { name: "Preview import" }).click();
   await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
-  await expect(page.getByRole("link", { name: "See what you found" })).toBeVisible();
+  await expect(page.getByText("You found", { exact: false })).toHaveCount(0);
 }
 
 test("BW-23 and LIB-07: every view of the Field Journal shows the same records in the same order", async ({
@@ -83,13 +53,18 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
 }) => {
   test.setTimeout(180_000);
   await openReady(server, page, "/journal?kind=both");
-  const harbor = await addBook(page, "The Slow Harbor", { status: "finished" });
-  const orchard = await addBook(page, "A Winter Orchard", { status: "reading" });
+  // The first work brings the planet that one of the plants moves to.
+  const harbor = await addBook(page, "The Slow Harbor", { flora: 2 });
+  const orchard = await addBook(page, "A Winter Orchard", { flora: 1 });
   await addEssay(page, "Harbor Lights", [harbor.id], true);
   await addEssay(page, "Loose thoughts", [], true);
   const draft = await addEssay(page, "The Tide Clock", [orchard.id]);
   await importOne(page, server.url);
   await settle(page);
+  const { specimens } = await call<JournalPage>(page, "GET", `/journal?book=${orchard.id}`);
+  const home = harbor.earned.planets[0]!;
+  await call(page, "POST", "/planets/place", { moves: [{ id: specimens[0]!.id, to: home }] });
+  const { planets } = await call<PlanetPage>(page, "GET", "/planets");
   await page.goto(`${server.url}/journal?kind=both`);
 
   const fauna = page.getByRole("region", { name: "Fauna", exact: true });
@@ -103,13 +78,8 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
     "href",
     `/essays/${draft}`,
   );
-  await expect(fauna.locator(".specimen-card", { hasText: "No source" })).toHaveCount(1);
+  await expect(fauna.locator(".specimen-card", { hasText: "Not placed yet" })).toHaveCount(2);
   await expect(fauna).toContainText("No observations yet");
-  await expect(page.getByRole("link", { name: "New discoveries from your import" })).toHaveAttribute(
-    "href",
-    "/library/discoveries",
-  );
-
   // Sort and view stand beside the search, and every combination keeps one order.
   const sorts = {
     Name: "name",
@@ -137,28 +107,28 @@ test("BW-23 and LIB-07: every view of the Field Journal shows the same records i
   await expect(page.locator("main .journal-locked")).toHaveCount(1);
   await page.getByRole("button", { name: "Everything" }).click();
 
-  // A world tab sets the Home filter, and Clear filters resets it with the search.
-  const worlds = page.getByRole("group", { name: "Jump to a world" });
-  await worlds.getByRole("button", { name: "A Winter Orchard" }).click();
-  await pressed(worlds.getByRole("button", { name: "A Winter Orchard" }));
+  // A planet tab sets the Planet filter, and Clear filters resets it with the search.
+  const tabs = page.getByRole("group", { name: "Jump to a planet" });
+  await tabs.getByRole("button", { name: planets[0]!.name }).click();
+  await pressed(tabs.getByRole("button", { name: planets[0]!.name }));
   await expect(names(page)).toHaveCount(1);
   await expect(page.locator("main .journal-locked")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await expect(page.getByLabel("Home")).toHaveValue(orchard.id);
+  await expect(page.getByLabel("Planet", { exact: true })).toHaveValue(home);
   await page.getByLabel("Search by name, title or observation").fill("nothing like this");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No discoveries found.")).toBeVisible();
+  await expect(page.getByText("No finds found.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByLabel("Search by name, title or observation")).toHaveValue("");
-  await expect(page.getByLabel("Home")).toHaveValue("");
-  await pressed(worlds.getByRole("button", { name: "All worlds" }));
+  await expect(page.getByLabel("Planet", { exact: true })).toHaveValue("");
+  await pressed(tabs.getByRole("button", { name: "All planets" }));
   await expect(names(page)).toHaveCount(5);
 
   // The Filters panel takes the same fields the old form did.
   await page.getByLabel("Found until").fill("2000-01-01");
   await page.getByRole("button", { name: "Apply filters" }).click();
-  await expect(page.getByText("No discoveries found.")).toBeVisible();
+  await expect(page.getByText("No finds found.")).toBeVisible();
   await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(names(page)).toHaveCount(5);
@@ -168,7 +138,7 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
   test.setTimeout(180_000);
   await openReady(server, page, "/journal?kind=both");
   for (let at = 0; at < 25; at++) {
-    await addBook(page, `A Very Long Title For A Book Of Harbors, Volume ${at + 1}`, { status: "finished" });
+    await addBook(page, `A Very Long Title For A Book Of Harbors, Volume ${at + 1}`, { flora: 2 });
   }
   await settle(page);
   const { specimens, total } = await call<JournalPage>(page, "GET", "/journal");
@@ -189,7 +159,7 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
 
   // Every way of turning leads to the same pages, and every page holds different finds.
   const book = page.getByRole("group", { name: /^Page \d of 5$/ });
-  const numbers = page.getByRole("navigation", { name: "Pages of discoveries" });
+  const numbers = page.getByRole("navigation", { name: "Pages of finds" });
   const onPage = async (at: number) => {
     await expect(book).toHaveAccessibleName(`Page ${at} of 5`);
     await expect(numbers.locator("[aria-current=page]")).toHaveText(String(at));
@@ -247,7 +217,7 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
   await onPage(5);
   await page.getByRole("link", { name: "Essays", exact: true }).click();
   await expect(page).toHaveURL(/\/essays/);
-  await page.getByRole("link", { name: "Field Journal", exact: true }).click();
+  await page.getByRole("link", { name: /^Field Journal/ }).click();
   await onPage(5);
   await sortBy(page, "Name");
   await onPage(1);
@@ -268,7 +238,7 @@ test("BW-23: the journal turns its pages and keeps long words inside them", asyn
   await expect(count).toHaveText("50 Flora");
   await count.evaluate((one) => one.setAttribute("data-same", ""));
   await page.getByRole("button", { name: "Everything" }).click();
-  await expect(page.locator(".list-count[data-same]")).toHaveText("50 discoveries");
+  await expect(page.locator(".list-count[data-same]")).toHaveText("50 finds");
   await page.getByRole("button", { name: "Flora only" }).click();
   await expect(page.locator(".list-count[data-same]")).toHaveText("50 Flora");
 
@@ -314,14 +284,12 @@ test("BW-23: an empty journal invites the first discovery, and one with only Flo
   page,
 }) => {
   await openReady(server, page, "/journal");
-  await expect(
-    page.getByText("Start a book, movie or game to find your first plant.", { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByText("Save a note to plant your first seed.", { exact: false })).toBeVisible();
   await expect(page.locator("main .specimen-card")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Fauna", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "New discoveries from your import" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "New finds from your import" })).toHaveCount(0);
 
-  await addBook(page, "The Slow Harbor", { status: "finished" });
+  await addBook(page, "The Slow Harbor", { flora: 2 });
   await settle(page);
   await page.goto(`${server.url}/journal?kind=both`);
   await expect(page.getByRole("region", { name: "Flora" }).locator(".specimen-card")).toHaveCount(2);
@@ -330,7 +298,7 @@ test("BW-23: an empty journal invites the first discovery, and one with only Flo
   // The journal opens on Fauna alone, and points to what else is there.
   await page.goto(`${server.url}/journal`);
   await pressed(page.getByRole("button", { name: "Fauna only" }));
-  await expect(page.getByText("No Fauna yet. Finish an essay to find your first.")).toBeVisible();
+  await expect(page.getByText("No Fauna yet. Write enough of an essay to unlock your first.")).toBeVisible();
   await page.getByRole("button", { name: "Show Flora" }).click();
   await pressed(page.getByRole("button", { name: "Flora only" }));
   await expect(names(page)).toHaveCount(2);
@@ -352,7 +320,7 @@ test("BW-23: names stay when art cannot be drawn, and nothing moves with reduced
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openReady(server, page, "/journal?kind=both");
-  await addBook(page, "The Slow Harbor", { status: "finished" });
+  await addBook(page, "The Slow Harbor", { flora: 2 });
   await settle(page);
   await page.reload();
   await expect(names(page)).toHaveCount(2);
@@ -429,7 +397,7 @@ test("BW-41: favorites, new marks and filters narrow the journal and stay out of
   page,
 }) => {
   await openReady(server, page, "/journal?kind=both");
-  await addBook(page, "The Slow Harbor", { status: "finished" });
+  await addBook(page, "The Slow Harbor", { flora: 2 });
   await addEssay(page, "Harbor Lights", [], true);
   await settle(page);
   await page.goto(`${server.url}/journal?kind=both`);
@@ -520,7 +488,7 @@ test("BW-41: favorites, new marks and filters narrow the journal and stay out of
 
 test("BW-42: stepping through entries crosses spreads, and the journal follows", async ({ server, page }) => {
   await openReady(server, page, "/journal?kind=both");
-  for (let at = 0; at < 4; at++) await addBook(page, `Tide ${at}`, { status: "finished" });
+  for (let at = 0; at < 4; at++) await addBook(page, `Tide ${at}`, { flora: 2 });
   await settle(page);
   await page.goto(`${server.url}/journal?kind=both`);
   await expect(names(page)).toHaveCount(6);
@@ -529,9 +497,7 @@ test("BW-42: stepping through entries crosses spreads, and the journal follows",
   const entry = page.getByRole("dialog");
   const title = entry.getByRole("heading", { level: 1 });
   const before = await title.textContent();
-  const [previous, next] = ["Previous discovery", "Next discovery"].map((name) =>
-    entry.getByRole("button", { name }),
-  );
+  const [previous, next] = ["Previous find", "Next find"].map((name) => entry.getByRole("button", { name }));
   await next!.press("Enter");
   await expect(title).not.toHaveText(before!);
   await expect(next!).toBeFocused();
@@ -573,7 +539,7 @@ test("BW-43: a find is saved as a sharp picture that says nothing about its read
   page,
 }) => {
   await openReady(server, page, "/journal");
-  await addBook(page, "The Slow Harbor", { status: "reading" });
+  await addBook(page, "The Slow Harbor", { flora: 1 });
   await settle(page);
   const { id, name } = (await call<JournalPage>(page, "GET", "/journal")).specimens[0]!;
   await call(page, "PUT", `/journal/${id}`, {
@@ -641,7 +607,7 @@ test("BW-42: writing about finds while stepping through those without words skip
   page,
 }) => {
   await openReady(server, page, "/journal");
-  for (let at = 0; at < 4; at++) await addBook(page, `Tide ${at}`, { status: "finished" });
+  for (let at = 0; at < 4; at++) await addBook(page, `Tide ${at}`, { flora: 2 });
   await settle(page);
   // Slow enough for the entry to open before the journal under it has turned.
   await page.route("**/api/spreads?*page=2", async (route) => {
@@ -656,16 +622,16 @@ test("BW-42: writing about finds while stepping through those without words skip
   await names(page).first().click();
   const entry = page.getByRole("dialog");
   const title = entry.getByRole("heading", { level: 1 });
-  const next = entry.getByRole("button", { name: "Next discovery" });
+  const next = entry.getByRole("button", { name: "Next find" });
   const met: string[] = [];
   const first = (await title.textContent())!;
   await next.click();
-  await expect(entry.getByRole("alert")).toBeVisible();
+  await expect(entry.locator(".item-steps").getByRole("alert")).toBeVisible();
   await expect(title).toHaveText(first);
   isDown = false;
   await next.click();
   await expect(title).not.toHaveText(first);
-  await entry.getByRole("button", { name: "Previous discovery" }).click();
+  await entry.getByRole("button", { name: "Previous find" }).click();
   await expect(title).toHaveText(first);
   for (let at = 0; at < 8; at++) {
     if (at) {
@@ -689,7 +655,7 @@ test("BW-42: a step finds what moved to an earlier spread after more than a page
   page,
 }) => {
   await openReady(server, page, "/journal");
-  for (let at = 0; at < 7; at++) await addBook(page, `Tide ${at}`, { status: "finished" });
+  for (let at = 0; at < 7; at++) await addBook(page, `Tide ${at}`, { flora: 2 });
   await settle(page);
   const all: { id: string; name: string }[] = [];
   for (const at of [1, 2, 3])
@@ -698,7 +664,7 @@ test("BW-42: a step finds what moved to an earlier spread after more than a page
   await page.goto(`${server.url}/journal?kind=both&unwritten=1`);
   await names(page).last().click();
   const entry = page.getByRole("dialog");
-  const next = entry.getByRole("button", { name: "Next discovery" });
+  const next = entry.getByRole("button", { name: "Next find" });
   const step = async (to: number) => {
     await next.click();
     await expect(page).toHaveURL(new RegExp(`${all[to]!.id}$`));
@@ -710,7 +676,7 @@ test("BW-42: a step finds what moved to an earlier spread after more than a page
   for (let to = 7; to < 14; to++) await step(to);
   await expect(next).toHaveAttribute("aria-disabled", "true");
   // Back over the ones that left the list, and on again to the end.
-  const previous = entry.getByRole("button", { name: "Previous discovery" });
+  const previous = entry.getByRole("button", { name: "Previous find" });
   for (let to = 12; to >= 0; to--) {
     await previous.click();
     await expect(page).toHaveURL(new RegExp(`${all[to]!.id}$`));
@@ -747,7 +713,7 @@ test("BW-42: closing after steps finds the last entry on the same spread, and a 
   page,
 }) => {
   await openReady(server, page, "/journal");
-  for (let at = 0; at < 4; at++) await addBook(page, `Tide ${at}`, { status: "finished" });
+  for (let at = 0; at < 4; at++) await addBook(page, `Tide ${at}`, { flora: 2 });
   await settle(page);
   await page.goto(`${server.url}/journal?kind=flora&view=grid`);
   await expect(names(page)).toHaveCount(8);
@@ -755,7 +721,7 @@ test("BW-42: closing after steps finds the last entry on the same spread, and a 
   const entry = page.getByRole("dialog");
   const title = entry.getByRole("heading", { level: 1 });
   for (const at of [1, 2]) {
-    await entry.getByRole("button", { name: "Next discovery" }).click();
+    await entry.getByRole("button", { name: "Next find" }).click();
     await expect(title).toHaveText((await names(page).nth(at).textContent())!);
   }
   await page.keyboard.press("Escape");

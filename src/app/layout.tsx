@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/lora";
 import "@fontsource-variable/lora/wght-italic.css";
+import { NOTES_PER_PLANT, PLANET_CAPACITY, WORKS_PER_PLANET } from "@/features/worlds/shared/growth";
 import { BALANCED } from "@/features/worlds/shared/tuning";
 import "./globals.css";
 import "./styles/ui.css";
@@ -13,6 +14,7 @@ import "./styles/shell.css";
 import "./styles/essay.css";
 import "./styles/home.css";
 import "./styles/journal.css";
+import "./styles/planets.css";
 import "./styles/note-import.css";
 import { SettingsProvider } from "@/features/settings/client/settings-context";
 import { getSettings } from "@/features/settings/server/settings";
@@ -62,6 +64,9 @@ export default async function RootLayout({ children, window: item }: LayoutProps
           noteCovers: true,
           autoSources: true,
           worlds: BALANCED,
+          worksPerPlanet: WORKS_PER_PLANET,
+          notesPerPlant: NOTES_PER_PLANT,
+          planetCapacity: PLANET_CAPACITY,
         } as const);
   return (
     <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>

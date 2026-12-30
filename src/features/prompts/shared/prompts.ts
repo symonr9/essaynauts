@@ -1,7 +1,7 @@
 import type { Medium } from "@/features/library/shared/media";
 import { z } from "zod";
 import { calendarDate } from "@/features/library/shared/library";
-import type { WorldBook } from "@/features/worlds/shared/worlds";
+import type { BookSummary } from "@/features/library/shared/library";
 
 const id = z.string().min(1).max(64);
 const key = z.string().min(1).max(64);
@@ -76,7 +76,7 @@ export interface Offer {
 
 /** An offer with what the page shows about its books. */
 export interface OfferPage extends Offer {
-  cards: WorldBook[];
+  cards: BookSummary[];
 }
 
 export interface SavedPrompt extends Prompt {

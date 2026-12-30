@@ -116,9 +116,9 @@ async function change(work: () => Promise<DesignLine>) {
 /** Give a plant or creature a preset, or ask for a new design. */
 export const chooseDesign = (id: string, preset: boolean) =>
   change(() => api<DesignLine>("PUT", `/journal/${id}/preset`, { preset }));
-/** Show the planet a work has now, or ask for a new design. */
-export const chooseWorldPreset = (bookId: string, preset: boolean) =>
-  change(() => api<DesignLine>("PUT", `/worlds/${bookId}/preset`, { preset }));
+/** Give a planet a preset, or ask for a new design. */
+export const choosePlanetPreset = (id: string, preset: boolean) =>
+  change(() => api<DesignLine>("PUT", `/planets/${id}/preset`, { preset }));
 /** Give a plant or creature with a preset another one. */
 export const shuffleDesign = (id: string) => change(() => api<DesignLine>("POST", `/journal/${id}/shuffle`));
 /** Read every picture of a planet again, after it got another look in a window over them. */
@@ -147,7 +147,7 @@ const KINDS = { fauna: "Fauna", flora: "Flora", planet: "planet" };
 
 interface FormingProps {
   kind: keyof typeof KINDS;
-  /** The entry of a plant or creature, or the work of a planet. */
+  /** A plant, a creature or a planet. */
   id: string;
   /** Its essay is in Trash, so nothing is made. */
   isAway?: boolean;
@@ -160,7 +160,7 @@ interface FormingProps {
 /** What stands beside a silhouette until its design is ready. Its entry works meanwhile. */
 export function Forming({ kind, id, isAway = false, hasLink, hasDesign }: FormingProps) {
   const name = KINDS[kind];
-  const stop = () => (kind === "planet" ? chooseWorldPreset(id, true) : chooseDesign(id, true));
+  const stop = () => (kind === "planet" ? choosePlanetPreset(id, true) : chooseDesign(id, true));
   // It was just found, or the page opened on one that waits.
   useEffect(() => {
     if (!isAway) nudgeDesigns();

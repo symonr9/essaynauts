@@ -8,7 +8,7 @@ export const CATEGORIES = [
   { id: "general", title: "General", icon: "settings" },
   { id: "writing", title: "Writing", icon: "essay" },
   { id: "answers", title: "Search and AI", icon: "search" },
-  { id: "worlds", title: "Worlds", icon: "worlds" },
+  { id: "worlds", title: "Planets", icon: "worlds" },
   { id: "data", title: "Your data", icon: "archive" },
 ] as const satisfies { id: string; title: string; icon: IconName }[];
 export type Category = (typeof CATEGORIES)[number]["id"];

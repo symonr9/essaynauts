@@ -955,7 +955,9 @@
     .panel {
       padding: var(--gap-4);
     }
-    .book-actions-row,
+    .book-actions-row {
+      gap: 0;
+    }
     .book-actions {
       flex-wrap: nowrap;
       gap: 0;
@@ -966,9 +968,20 @@
     .book-actions > .button[data-icon-only] {
       inline-size: 2.25rem;
     }
-    /* The cover and the world it grew into share the first line. */
+    /* The plant alone says enough here, and its button names it. */
+    .related-button {
+      padding-inline: var(--gap-1);
+      border-color: transparent;
+      & > span:not(.art-later) {
+        display: none;
+      }
+    }
     .book-header .row-between {
       column-gap: var(--gap-2);
+      /* The title stays beside the cover. */
+      & > .grow {
+        flex-basis: 9rem;
+      }
       & > .cover {
         block-size: 4.5rem;
         &[data-shape="wide"] {
@@ -976,23 +989,6 @@
           inline-size: 7rem;
         }
       }
-    }
-  }
-
-  /* A world's residents as small entries, as in the Field Journal. */
-  .resident-entries {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-    gap: var(--gap-2);
-  }
-  .resident-entry {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: var(--gap-3);
-    padding: var(--gap-2);
-    & .journal-name {
-      font-size: var(--text-body);
     }
   }
 }

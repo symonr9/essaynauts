@@ -222,10 +222,9 @@ test("LIB-07 and UI-13 a Library card keeps its menu in its corner and opens fro
   expect(outer.x + outer.width - menu.x - menu.width).toBeLessThan(12);
   for (const view of ["Compact grid", "Relaxed cards", "List"]) {
     await page.getByRole("button", { name: view }).click();
-    await expect(card.locator("canvas").first()).toBeVisible();
     // What a press would reach at the middle of every picture and line of words, the menu aside.
     const missed = await card.evaluate((root) =>
-      [...root.querySelectorAll(".cover, canvas, h2, p, .work-status > *")]
+      [...root.querySelectorAll(".cover, h2, p, .work-status > *")]
         .map((part) => ({ part, box: part.getBoundingClientRect() }))
         .filter(({ box }) => box.width > 1)
         .filter(({ box }) => {
@@ -236,7 +235,7 @@ test("LIB-07 and UI-13 a Library card keeps its menu in its corner and opens fro
     );
     expect(missed, view).toEqual([]);
   }
-  await card.locator("canvas").first().click({ force: true });
+  await card.locator(".cover").first().click({ force: true });
   await expect(page).toHaveURL(new RegExp(`/library/${id}$`));
 });
 
@@ -324,31 +323,4 @@ test("LIB-36 a slow reply about tags keeps a later change, and focus waits while
   await expect(page.getByRole("listitem").filter({ hasText: "fog" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
-});
-
-test("UI-13 a world without residents leaves no gap beside one that has some", async ({ page, server }) => {
-  await openReady(server, page);
-  await call(page, "POST", "/books", { title: "Low Tide", author: "A. Vale" });
-  await call(page, "POST", "/books", { title: "Harbor Lights", author: "A. Vale", status: "finished" });
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${server.url}/library`);
-  await page.getByRole("button", { name: "Relaxed cards" }).click();
-  await expect(page.locator(".resident-pictures canvas").first()).toBeVisible();
-  const cards = await page.locator(".work").evaluateAll((all) =>
-    all.map((card) => {
-      const [box, row] = [
-        card.getBoundingClientRect(),
-        card.querySelector(".resident-row")!.getBoundingClientRect(),
-      ];
-      const words = card.querySelector(".work-surface p")!.getBoundingClientRect();
-      return { top: box.top, below: box.bottom - row.bottom, between: row.top - words.bottom };
-    }),
-  );
-  expect(cards).toHaveLength(2);
-  expect(cards[0]!.top).toBe(cards[1]!.top);
-  for (const { below, between } of cards) {
-    expect(below).toBeLessThanOrEqual(16);
-    // At most one more line of words beside it.
-    expect(between).toBeLessThanOrEqual(28);
-  }
 });

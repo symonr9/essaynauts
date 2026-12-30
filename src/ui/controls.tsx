@@ -244,9 +244,12 @@ export function Notice({ children }: { children: ReactNode }) {
 }
 
 const Leave = createContext<() => void>(() => {});
+const Finish = createContext<() => void>(() => {});
 
 /** Close the dialog around this. It asks first when the reader entered something. */
 export const useLeave = () => useContext(Leave);
+/** Close the dialog around this once its work is done. It asks nothing, and focus goes back to what opened it. */
+export const useFinish = () => useContext(Finish);
 
 interface DialogProps {
   title: string;
@@ -392,7 +395,9 @@ export function Dialog({ title, titleId, isItem = false, open, onClose, wide, bu
                 {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
                 <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />
               </div>
-              <Leave value={leave}>{children}</Leave>
+              <Leave value={leave}>
+                <Finish value={close}>{children}</Finish>
+              </Leave>
             </div>
           )}
         </Surrounding>

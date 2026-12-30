@@ -26,10 +26,8 @@ export interface MergePreview {
   description: boolean;
   /** Notes that name an episode for each entry. A Note linked to one work has room for one. */
   parts: number;
-  /** An entry has one world and one artifact, and two worlds share one event. These have no place afterwards. */
-  world: boolean;
   artifacts: number;
   events: number;
-  /** The two worlds share an event, and one world cannot share one with itself. */
+  /** The two works share an event, and one work cannot share one with itself. */
   between: boolean;
 }

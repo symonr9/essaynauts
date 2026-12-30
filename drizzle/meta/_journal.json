@@ -225,6 +225,13 @@
       "when": 1798653669641,
       "tag": "0031_journal_favorites",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798662612302,
+      "tag": "0032_planets",
+      "breakpoints": true
     }
   ]
 }

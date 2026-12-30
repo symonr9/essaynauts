@@ -1,7 +1,16 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, leaveCrop, openMore, openReady, serve, setDate, test as base } from "./support/app";
+import {
+  dismissPlanets,
+  expect,
+  leaveCrop,
+  openMore,
+  openReady,
+  serve,
+  setDate,
+  test as base,
+} from "./support/app";
 import { png } from "./support/images";
 
 const SHOW = {
@@ -125,6 +134,9 @@ const expectNoSpill = async (page: Page) =>
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBeLessThanOrEqual(0);
 
+// These are about works. The window for a new planet has tests of its own.
+test.beforeEach(({ page }) => dismissPlanets(page));
+
 test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied cover, and found again", async ({
   server,
   page,
@@ -168,15 +180,9 @@ test("MED-01, MED-06, MED-10 and MED-11: a movie is added by hand with a copied 
   await expect(page.getByText("Watched Jan 2, 2026")).toBeVisible();
   await page.getByRole("tab", { name: "Movie details" }).click();
   await expect(page.getByLabel("Minutes", { exact: true })).toHaveValue("109");
-  await page.getByRole("tab", { name: "World" }).click();
-  await expect(page.getByRole("list", { name: "How it changed" })).toContainText("Finished");
-  // Moons count the pages of a book.
-  await expect(page.getByText(/moon/i)).toHaveCount(0);
 
   await page.goto(`${server.url}/library`);
   await page.getByRole("button", { name: "Relaxed cards" }).click();
-  await expect(page.getByText(/resident/).first()).toBeVisible();
-  await expect(page.getByText(/moon/i)).toHaveCount(0);
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByLabel("Show", { exact: true }).selectOption("game");
   await page.getByRole("button", { name: "Apply filters" }).click();

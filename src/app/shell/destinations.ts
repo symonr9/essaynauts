@@ -17,6 +17,7 @@ export const DESTINATIONS = [
   { href: "/library", label: "Library", icon: "library" },
   { href: "/notes", label: "Notes", icon: "quote", also: ["/import"] },
   { href: "/essays", label: "Essays", icon: "essay" },
+  { href: "/planets", label: "Planets", icon: "worlds" },
   { href: "/journal", label: "Field Journal", icon: "journal", long: "Field " },
 ] as const satisfies readonly Destination[];
 

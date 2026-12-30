@@ -14,10 +14,11 @@ import {
   redesignInput,
   seenInput,
 } from "../shared/worlds";
+import { MOST_MOVES, placeInput, PLANET_SORTS, planetChange, planetsSeen } from "../shared/planets";
 import { TIERS } from "../shared/random";
 import {
   chooseDesign,
-  chooseWorldPreset,
+  choosePlanetPreset,
   designLine,
   makeDesign,
   retryDesigns,
@@ -25,15 +26,24 @@ import {
 } from "./designs";
 import { draftPlanet, redesignPlanet } from "./redesign";
 import { getResearch, research, setResearch } from "./research";
+import { placeFinds, suggestPlaces } from "./placing";
+import {
+  changePlanet,
+  chooseInfluence,
+  getGrowing,
+  getNews,
+  getPlanet,
+  listPlanets,
+  seePlanets,
+} from "./planets";
 import { settle } from "./settle";
 import {
-  chooseInfluence,
   getEssayWorlds,
   getOrder,
   getSpecimen,
   getSpread,
-  getSystem,
-  getWorld,
+  getRelated,
+  getSeries,
   listHomes,
   listJournal,
   markSeen,
@@ -53,6 +63,8 @@ function journalFilter(query: URLSearchParams): JournalFilter {
     search: words(query),
     kind: kind === "both" ? null : kind,
     bookId: query.get("book"),
+    planetId: query.get("planet"),
+    notOn: query.get("not-on"),
     since: moment(query.get("since")),
     until: moment(query.get("until")),
     tier: TIERS.find((tier) => tier === query.get("tier")) ?? null,
@@ -68,27 +80,47 @@ export const worldRoutes = [
   route("GET /designs", {}, ({ app }) => designLine(app)),
   route("POST /designs/next", {}, ({ app }) => makeDesign(app)),
   route("POST /designs/retry", {}, ({ app }) => retryDesigns(app)),
-  route("PUT /worlds/:id/preset", { input: presetInput }, ({ app, params, input }) =>
-    chooseWorldPreset(app, params.id!, input.preset),
+  route("PUT /planets/:id/preset", { input: presetInput }, ({ app, params, input }) =>
+    choosePlanetPreset(app, params.id!, input.preset),
   ),
   route("PUT /journal/:id/preset", { input: presetInput }, ({ app, params, input }) =>
     chooseDesign(app, params.id!, input.preset),
   ),
   route("POST /journal/:id/shuffle", {}, ({ app, params }) => shuffleDesign(app, params.id!)),
-  route("GET /worlds/:id", {}, ({ app, params }) => getWorld(app, params.id!)),
-  route("POST /worlds/:id/draft", { input: draftInput }, ({ app, params, input }) =>
+  route("GET /planets", {}, ({ app, query }) =>
+    listPlanets(app, {
+      search: words(query),
+      favorite: query.get("favorite") === "1",
+      room: Math.max(0, Math.min(MOST_MOVES, Math.trunc(Number(query.get("room"))) || 0)),
+      sort: oneOf(PLANET_SORTS, query.get("sort")) ?? "found",
+      down: readDown(query),
+      finds: (query.get("for") ?? "").split(",").filter(Boolean).slice(0, MOST_MOVES),
+      after: query.get("after"),
+    }),
+  ),
+  route("POST /planets/place", { input: placeInput }, ({ app, input }) => placeFinds(app, input)),
+  route("GET /planets/suggest", {}, ({ app }) => suggestPlaces(app)),
+  route("POST /planets/seen", { input: planetsSeen }, ({ app, input }) => seePlanets(app, input)),
+  route("GET /planets/:id", {}, ({ app, params }) => getPlanet(app, params.id!)),
+  route("PATCH /planets/:id", { input: planetChange }, ({ app, params, input }) =>
+    changePlanet(app, params.id!, input),
+  ),
+  route("GET /plants/:id", {}, ({ app, params }) => getGrowing(app, params.id!)),
+  route("GET /news", {}, ({ app }) => getNews(app)),
+  route("GET /books/:id/related", {}, ({ app, params }) => getRelated(app, params.id!)),
+  route("GET /books/:id/series", {}, ({ app, params }) => getSeries(app, params.id!)),
+  route("POST /planets/:id/draft", { input: draftInput }, ({ app, params, input }) =>
     draftPlanet(app, params.id!, input),
   ),
-  route("PUT /worlds/:id", { input: redesignInput }, ({ app, params, input }) =>
+  route("PUT /planets/:id", { input: redesignInput }, ({ app, params, input }) =>
     redesignPlanet(app, params.id!, input),
   ),
-  route("GET /worlds/:id/research", {}, ({ app, params }) => getResearch(app, params.id!)),
-  route("POST /worlds/:id/research", {}, ({ app, params, request }) => research(app, params.id!, request)),
-  route("DELETE /worlds/:id/research", {}, ({ app, params }) => setResearch(app, params.id!, null)),
-  route("PUT /worlds/:id/influence", { input: influenceInput }, ({ app, params, input }) =>
+  route("GET /books/:id/research", {}, ({ app, params }) => getResearch(app, params.id!)),
+  route("POST /books/:id/research", {}, ({ app, params, request }) => research(app, params.id!, request)),
+  route("DELETE /books/:id/research", {}, ({ app, params }) => setResearch(app, params.id!, null)),
+  route("PUT /planets/:id/influence", { input: influenceInput }, ({ app, params, input }) =>
     chooseInfluence(app, params.id!, input),
   ),
-  route("GET /worlds/:id/system", {}, ({ app, params }) => getSystem(app, params.id!)),
   route("GET /journal", {}, ({ app, query }) =>
     listJournal(app, { ...journalFilter(query), after: query.get("after") }),
   ),

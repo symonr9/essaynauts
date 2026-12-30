@@ -1,25 +1,24 @@
 import { z } from "zod";
-import type { Medium } from "@/features/library/shared/media";
-import type { BookSummary, Status } from "@/features/library/shared/library";
+import type { BookSummary } from "@/features/library/shared/library";
 import type { IconName } from "@/ui/icon";
-import { MOTIF_KEYS, type MotifKey } from "./motifs";
-import { planetRecipe, type PlanetRecipe, type Stage } from "./planet";
+import { MOTIF_KEYS } from "./motifs";
+import { planetRecipe } from "./planet";
+import type { Growing, Planet } from "./planets";
 import type { Tier } from "./random";
 import type { SpecimenRecipe } from "./specimens";
 import { tuning } from "./tuning";
 import type { Wonder } from "./wonders";
 
 export const WORLD_VIEWS = [
-  { value: "map", label: "Map", icon: "map" },
   { value: "grid", label: "Compact grid", icon: "grid" },
   { value: "cards", label: "Relaxed cards", icon: "cards" },
   { value: "list", label: "List", icon: "rows" },
 ] as const satisfies readonly { value: string; label: string; icon: IconName }[];
 export type WorldView = (typeof WORLD_VIEWS)[number]["value"];
 export const WORLD_KINDS = [
-  { value: "all", label: "Any type" },
-  { value: "planet", label: "Single planets" },
-  { value: "system", label: "Systems" },
+  { value: "all", label: "Any" },
+  { value: "planet", label: "Not in one" },
+  { value: "system", label: "In a series" },
 ] as const;
 export type WorldKind = (typeof WORLD_KINDS)[number]["value"];
 
@@ -36,40 +35,12 @@ export interface Specimen {
   book: { id: string; title: string } | null;
   /** Its book is hidden, so the book is not named. */
   inHidden?: boolean;
+  /** Where it lives now. Null until the reader places it. */
+  planet: { id: string; name: string } | null;
   /** A model is making its design. The recipe only gives its silhouette. */
   isForming?: boolean;
   /** Null when this version cannot read the saved design. The name and observations still work. */
   recipe: SpecimenRecipe | null;
-}
-
-export interface World {
-  bookId: string;
-  medium: Medium;
-  title: string;
-  author: string;
-  status: Status;
-  series: string | null;
-  seriesPlace: number | null;
-  /** How many works the edition holds, when it is an anthology. */
-  works: number;
-  recipe: PlanetRecipe | null;
-  /** A model is making its design. The recipe only gives its silhouette. */
-  isForming?: boolean;
-  influence: MotifKey | null;
-  stage: Stage;
-  moons: number;
-  residents: number;
-  previews: Specimen[];
-}
-
-/** A book beside its world. A world the reader has not revealed yet is null. */
-export interface WorldBook extends BookSummary {
-  world: World | null;
-}
-export interface WorldBookPage {
-  books: WorldBook[];
-  total: number;
-  next: string | null;
 }
 
 /** What a model named for a book, as one line of words. */
@@ -77,29 +48,15 @@ export interface WorldResearch {
   research: string | null;
 }
 
-/** One book's world. It stays null until the reader has revealed it. */
-export interface BookWorld {
-  world: World | null;
-  waiting: number;
-  /** A model designs new planets, so the reader can ask for one. */
-  isDynamic: boolean;
-}
-
-export interface Slot {
+/** One place in a series. */
+export interface SeriesSlot {
   place: number | null;
-  title: string | null;
-  /** Null where a volume is missing, or the work sits inside an anthology. */
-  bookId: string | null;
-  /** The reader hid this volume. Its place is kept and its title is not shown. */
-  hidden?: boolean;
-  recipe: PlanetRecipe | null;
-  isForming?: boolean;
-  influence: MotifKey | null;
-  stage: Stage;
+  /** Null where a volume is missing, or where the reader hid it. */
+  work: BookSummary | null;
+  isHidden?: boolean;
 }
-export interface System {
-  series: { name: string; slots: Slot[] } | null;
-  contents: { title: string; slots: Slot[] } | null;
+export interface Series {
+  series: { name: string; slots: SeriesSlot[] } | null;
 }
 
 export const JOURNAL_SORTS = [
@@ -119,8 +76,12 @@ export type JournalKind = (typeof JOURNAL_KINDS)[number]["value"];
 export interface JournalFilter {
   search: string;
   kind: Exclude<JournalKind, "both"> | null;
-  /** A book's ID, or "none" for creatures that belong to no book. */
+  /** The work it came from. */
   bookId: string | null;
+  /** A planet's ID, or "none" for finds that are not placed yet. */
+  planetId: string | null;
+  /** Leave out who lives on this planet already. */
+  notOn?: string | null;
   /** Found at or after the first moment, and before the second. */
   since: string | null;
   until: string | null;
@@ -173,6 +134,8 @@ export interface JournalSpread {
   totals: { fauna: number; flora: number; wonders: number };
   /** Only on the first page of an unfiltered journal that includes Fauna. */
   waiting: WaitingFauna[];
+  /** Only on the first page of an unfiltered journal that includes Flora. */
+  growing: Growing[];
 }
 /** The IDs of the Flora and Fauna on each spread, in the order they are read. */
 export interface JournalOrder {
@@ -190,29 +153,31 @@ export interface SpecimenPage extends Specimen, Kept {
   canDesign: boolean;
   /** The words of its essay that it came from, strongest first. Gone when the essay is. */
   keywords: string[];
-  home: { recipe: PlanetRecipe; influence: MotifKey | null; stage: Stage } | null;
+  home: Planet | null;
   /** What it shares with neighbors the reader has also found. */
   encounters: { text: string; partner: Specimen }[];
 }
 
 /** The creature of one essay. It has no shape at all until the writer unlocks it. */
 export interface EssayCreature {
-  found: Specimen | null;
+  found: (Specimen & Pick<Kept, "isFavorite">) | null;
   /** A model can make a new design for it. */
   canDesign: boolean;
 }
-/** What an essay's card shows. Books the reader hid are left out. */
+/** What an essay's card shows: its creature and where that lives. */
 export interface EssayArt {
-  books: { id: string; title: string; medium: Medium; cover: string | null; world: World | null }[];
-  /** How many more books it has than the card shows. */
-  more: number;
-  creature: Pick<EssayCreature, "found"> | null;
+  creature: { found: Specimen | null } | null;
+  planet: Planet | null;
 }
 export interface EssayWorlds {
   creature: EssayCreature | null;
   /** The celestial event found by completing it. */
   event: Wonder | null;
-  worlds: World[];
+  /** Where its creature lives. */
+  planet: Planet | null;
+  /** Planets with room that suit the creature, while it has none. */
+  suggested: Planet[];
+  capacity: number;
 }
 
 /** Discoveries that still need a design, and any that could not get one. */

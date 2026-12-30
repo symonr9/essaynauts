@@ -188,6 +188,23 @@ describe("1D review", () => {
     expect(plainText(quoted)).toBe(verse.trim());
   });
 
+  it("PLANET-08: exports each planet with its works, and where a find lives", async () => {
+    const { id: work, earned } = await ok("POST", "/books", { title: "The Harbor", author: "A. Vale" });
+    let plant = "";
+    for (let at = 0; at < 5; at++)
+      plant = (await ok("POST", "/notes", { kind: "thought", text: "Tide", books: [work] })).earned.plant.id;
+    await ok("POST", "/worlds/settle");
+    const [planetId] = earned.planets;
+    await ok("POST", "/planets/place", { moves: [{ id: plant, to: planetId }] });
+    await ok("PATCH", `/planets/${planetId}`, { nickname: "Pell", favorite: true });
+    const files = await unpack();
+    const { planets, journal } = JSON.parse(files.get("relationships.json")!);
+    expect(planets).toMatchObject([
+      { id: planetId, name: "Pell", nickname: "Pell", favorite: true, books: [work] },
+    ]);
+    expect(journal).toMatchObject([{ id: plant, planet: planetId, book: work }]);
+  });
+
   it("stops an export that is too large, with a clear message", async () => {
     await thought("Some words.");
     expect(() => exportWriting(app, 10)).toThrow("too large");

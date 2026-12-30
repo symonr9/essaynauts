@@ -154,10 +154,15 @@ describe("LOCAL-04 private snapshot with a library", () => {
       document: { v: 1, mode: "source", content: text },
       action: "unlock",
     });
+    for (let at = 0; at < 6; at++)
+      await browse("POST", "/notes", { kind: "thought", text: `Gate ${at}`, books: [bookId] });
     expect((await browse("POST", "/worlds/settle")).body.left).toBe(0);
+    const planetId = fixtureId("planet");
     const [plant] = (await browse("GET", "/journal")).body.specimens;
     const told = { baseRevision: 1, nickname: "Old hinge", observation: "It leans toward the gate." };
     expect((await browse("PUT", `/journal/${plant.id}`, told)).status).toBe(200);
+    const moves = [{ id: plant.id, to: planetId }];
+    expect((await browse("POST", "/planets/place", { moves })).status).toBe(200);
     const paths = [
       `/books/${bookId}`,
       `/notes/${noteId}`,
@@ -167,14 +172,18 @@ describe("LOCAL-04 private snapshot with a library", () => {
       "/journal",
       "/spreads",
       `/journal/${plant.id}`,
-      `/worlds/${bookId}`,
+      `/planets/${planetId}`,
+      "/planets",
+      `/books/${bookId}/related`,
       `/essays/${essayId}/worlds`,
     ];
     const read = async (from: typeof browse) =>
       Promise.all(paths.map(async (url) => (await from("GET", url)).body));
     const before = await read(browse);
-    // Two Flora and one Fauna, each with its saved design.
-    expect(before[5].specimens).toHaveLength(3);
+    // A plant from its Notes and a creature from its essay, each with its saved design, and a seed on its way.
+    expect(before[5].specimens).toHaveLength(2);
+    expect(before[6].growing).toHaveLength(1);
+    expect(before[8].planet).toMatchObject({ residents: 1 });
     expect(before[7]).toMatchObject({ nickname: "Old hinge" });
     app.close();
 

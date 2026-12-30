@@ -2,6 +2,8 @@
 
 **Status** In progress on `feat/phase-2`. The maintainer approved building artifacts and celestial events and writing rules for the other categories on 2026-12-21. The rules for those others are proposals. The stored record is this record's choice and needs approval before readers rely on it.
 
+**Amended on 2026-12-30.** Rule 1 holds for artifacts and events. Planets and Flora are now earned by counting works and Notes. See [0088](0088-planets.md).
+
 ## Context
 
 Reading earns Flora and writing earns Fauna. Nothing marks the two habits Essaynauts cares about most: returning to an idea with evidence, and putting two books side by side. The [roadmap](../roadmap.md#phase-2-discoveries) listed seven categories and asked what earns each one, how repeats work and how a collectible differs from scenery.

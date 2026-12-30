@@ -19,7 +19,10 @@ import {
 /** What the Field Journal shows: its search and filters, their order, the view and the page. */
 export interface JournalPlace {
   q: string;
+  /** The work it came from. */
   book: string;
+  /** The planet it lives on, or "none" for finds without one. */
+  planet: string;
   /** Days as the reader's calendar shows them. Both are included. */
   since: string;
   until: string;
@@ -36,6 +39,7 @@ export interface JournalPlace {
 export const START: JournalPlace = {
   q: "",
   book: "",
+  planet: "",
   since: "",
   until: "",
   tier: "",
@@ -52,6 +56,10 @@ const KEY = "journal";
 /** Links that lead to a new find. FRESH tells them from Back, which keeps the words that were searched. */
 const FRESH = "fresh";
 export const freshJournal = (kind: JournalKind) => `/journal?kind=${kind}&${FRESH}=1`;
+/** The finds that came from one work. */
+export const bookJournal = (bookId: string, kind: JournalKind) => `${freshJournal(kind)}&book=${bookId}`;
+/** The finds that have no planet yet. */
+export const unplacedJournal = () => `${freshJournal("both")}&planet=none`;
 
 /** The place as an address. Searched words may be private, so they stay out, and so does a page among their results. */
 export function addressOf(place: JournalPlace): string {
@@ -73,6 +81,7 @@ export function placeAt(search: URLSearchParams): JournalPlace {
   return {
     q: "",
     book: search.get("book") ?? "",
+    planet: search.get("planet") ?? "",
     since: day("since"),
     until: day("until"),
     tier: one("tier", TIERS as readonly string[], ""),

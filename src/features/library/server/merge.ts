@@ -7,6 +7,7 @@ import type { Db } from "@/server/db/library";
 import {
   auditEvent,
   book,
+  earning,
   bookTag,
   creature,
   edition,
@@ -21,14 +22,15 @@ import {
   milestone,
   note,
   noteBook,
-  planet,
+  planetSource,
+  plant,
   savedPromptBook,
   specimen,
   wonder,
 } from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
-import { showPresetWorld } from "@/features/worlds/server/settle";
+import { showPresetsOf } from "@/features/worlds/server/settle";
 import { type Book, MAX_REFLECTION } from "../shared/library";
 import { checkFacts, oneOf, readFacts, writeFacts } from "../shared/media";
 import type { mergeInput, MergePreview } from "../shared/merge";
@@ -86,9 +88,6 @@ function wondersOf(db: Db, intoId: string, fromId: string) {
     between: left.filter(({ other }) => other === intoId),
   };
 }
-
-const hasWorld = (db: Db, id: string) =>
-  db.select({ id: planet.id }).from(planet).where(eq(planet.bookId, id)).get() !== undefined;
 
 /** Milestones this entry has too, whose Flora was never drawn. A drawn one is a resident by now, and moves. */
 const ungrown = (db: Db, intoId: string, fromId: string) =>
@@ -167,7 +166,6 @@ export function previewMerge(app: App, id: string, fromId: string): MergePreview
         select ${note.id}, ${noteBook.part} from ${noteBook} join ${note} on ${note.id} = ${noteBook.noteId}
           where ${noteBook.bookId} in (${id}, ${fromId}) and ${note.trashedAt} is null
       ) where part <> '' group by id having count(*) > 1)`)!.total,
-    world: hasWorld(db, id) && hasWorld(db, fromId),
     artifacts: left.filter(({ kind }) => kind === "artifact").length,
     events: left.filter(({ kind }) => kind === "celestial").length - between.length,
     between: between.length > 0,
@@ -273,11 +271,27 @@ function moveEditions(app: App, tx: Db, into: Row, from: Row): string | null {
   return preferred;
 }
 
-/** Discoveries keep their shape. Only their home changes. */
+/** Discoveries keep their shape and their planet. Only the work they came from changes. */
 function moveDiscoveries(tx: Db, intoId: string, fromId: string): void {
-  if (hasWorld(tx, intoId)) tx.delete(planet).where(eq(planet.bookId, fromId)).run();
-  else tx.update(planet).set({ bookId: intoId }).where(eq(planet.bookId, fromId)).run();
+  const has = tx
+    .select({ id: planetSource.planetId })
+    .from(planetSource)
+    .where(eq(planetSource.bookId, intoId));
+  tx.delete(planetSource)
+    .where(and(eq(planetSource.bookId, fromId), inArray(planetSource.planetId, has)))
+    .run();
+  tx.update(planetSource).set({ bookId: intoId }).where(eq(planetSource.bookId, fromId)).run();
+  tx.update(plant).set({ bookId: intoId }).where(eq(plant.bookId, fromId)).run();
   tx.update(specimen).set({ bookId: intoId }).where(eq(specimen.bookId, fromId)).run();
+  // Both entries are one work, so it counts once, and not again if either already led to a planet.
+  const countOf = (id: string) => and(eq(earning.kind, "work"), eq(earning.itemId, id));
+  const theirs = tx.select().from(earning).where(countOf(fromId)).get();
+  if (theirs) {
+    if (tx.select().from(earning).where(countOf(intoId)).get()) {
+      if (!theirs.waits) tx.update(earning).set({ waits: false }).where(countOf(intoId)).run();
+      tx.delete(earning).where(countOf(fromId)).run();
+    } else tx.update(earning).set({ itemId: intoId }).where(countOf(fromId)).run();
+  }
   const earned = tx.select({ kind: milestone.kind }).from(milestone).where(eq(milestone.bookId, intoId));
   tx.delete(milestone)
     .where(and(eq(milestone.bookId, fromId), inArray(milestone.kind, earned)))
@@ -378,7 +392,7 @@ export async function mergeBooks(app: App, id: string, input: z.output<typeof me
     const preferredEditionId = moveEditions(app, tx, into, from);
     moveDiscoveries(tx, into.id, from.id);
     // Nothing about a hidden work is sent, so what waited takes its built-in design.
-    if (into.hiddenAt) showPresetWorld(app, tx, into.id, true);
+    if (into.hiddenAt) showPresetsOf(app, tx, into.id);
     tx.delete(book).where(own(app, from.id)).run();
     tx.update(book)
       .set({ ...values, preferredEditionId, revision: into.revision + 1, updatedAt: app.timestamp() })

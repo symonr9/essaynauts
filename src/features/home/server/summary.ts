@@ -1,62 +1,17 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import { listBooks } from "@/features/library/server/books";
-import { readMotif, readPlanet, readSpecimen } from "@/features/worlds/server/settle";
-import { FORMING_NAME } from "@/features/worlds/shared/worlds";
-import { moonsFor } from "@/features/worlds/shared/planet";
-import {
-  book,
-  creature,
-  edition,
-  essay,
-  essayBook,
-  milestone,
-  note,
-  planet,
-  specimen,
-} from "@/server/db/schema";
+import { planetsBy } from "@/features/worlds/server/planets";
+import { artOf, listed } from "@/features/worlds/server/worlds";
+import { book, creature, essay, note, specimen } from "@/server/db/schema";
 import type { App } from "@/server/platform/app";
 import { route } from "@/server/http/api";
-import { ACTIVITY_WEEKS, type HomeSummary, type HomeWeek, type HomeWorld, WEEK_MS } from "../shared/summary";
+import { ACTIVITY_WEEKS, type HomeSummary, type HomeWeek, WEEK_MS } from "../shared/summary";
 
-/** Home shows this many worlds, however large the library is. */
-const RECENT_WORLDS = 4;
+/** Home shows this many of the newest planets, and as many finds, however large the library is. */
+const NEWEST = 4;
 /** And this many works in progress. The library lists the rest. */
 const READING_NOW = 4;
-
-const reached = (kind: "started" | "finished") =>
-  sql<number>`exists (select 1 from ${milestone} where ${milestone.bookId} = ${book.id} and ${milestone.kind} = ${kind} and ${milestone.revealedAt} is not null)`;
-
-/** Revealed worlds of books still in the library. A world without a design yet still has its title. */
-function worldsOf(app: App, where: ReturnType<typeof and>, limit: number): HomeWorld[] {
-  return app.db
-    .select({
-      bookId: book.id,
-      title: book.title,
-      recipe: planet.recipe,
-      formingSince: planet.formingSince,
-      influence: planet.influence,
-      started: reached("started"),
-      finished: reached("finished"),
-      pages: edition.pages,
-    })
-    .from(book)
-    .innerJoin(planet, eq(planet.bookId, book.id))
-    .leftJoin(edition, eq(edition.id, book.preferredEditionId))
-    .where(and(eq(book.ownerId, app.ownerId), isNull(book.hiddenAt), isNotNull(planet.revealedAt), where))
-    .orderBy(desc(book.updatedAt), desc(book.id))
-    .limit(limit)
-    .all()
-    .map((row) => ({
-      bookId: row.bookId,
-      title: row.title,
-      recipe: readPlanet(row.recipe),
-      ...(row.formingSince && { isForming: true }),
-      influence: readMotif(row.influence),
-      stage: row.finished ? 2 : row.started ? 1 : 0,
-      moons: moonsFor(row.pages),
-    }));
-}
 
 function readingNow(app: App): HomeSummary["reading"] {
   const { total, books } = listBooks(app, {
@@ -214,69 +169,28 @@ export function getHomeSummary(app: App, since: string | null, bounds: Date[] | 
     .orderBy(desc(essay.modifiedAt), desc(essay.id))
     .limit(1)
     .get();
-  const firstBook = recent
-    ? app.db
-        .select({ bookId: essayBook.bookId })
-        .from(essayBook)
-        .innerJoin(book, eq(book.id, essayBook.bookId))
-        .where(eq(essayBook.essayId, recent.id))
-        // The same order as on the essay itself, also when books were added together.
-        .orderBy(asc(essayBook.addedAt), asc(book.title), asc(essayBook.bookId))
-        .limit(1)
-        .get()
-    : undefined;
-
+  const art = recent && artOf(app, [recent.id]).get(recent.id);
   const newest = app.db
-    .select({
-      id: specimen.id,
-      kind: specimen.kind,
-      name: specimen.name,
-      nickname: specimen.nickname,
-      tier: specimen.tier,
-      foundAt: specimen.foundAt,
-      bookId: specimen.bookId,
-      bookTitle: book.title,
-      recipe: specimen.recipe,
-      signature: specimen.signature,
-      forming: specimen.forming,
-    })
+    .select({ id: specimen.id })
     .from(specimen)
-    // A book the reader hid keeps its name off Home, as it does everywhere else.
-    .leftJoin(book, and(eq(book.id, specimen.bookId), isNull(book.hiddenAt)))
     .where(owned(specimen))
     .orderBy(desc(specimen.foundAt), desc(specimen.id))
-    .limit(1)
-    .get();
+    .limit(NEWEST)
+    .all()
+    .map(({ id }) => id);
+  const finds = new Map(listed(app, newest).map((find) => [find.id, find]));
 
   return {
     counts: tally,
     latest: recent
-      ? {
-          ...recent,
-          world: firstBook ? (worldsOf(app, inArray(book.id, [firstBook.bookId]), 1)[0] ?? null) : null,
-        }
+      ? { ...recent, creature: art?.creature?.found ?? null, planet: art?.planet ?? null }
       : null,
     reading: readingNow(app),
-    worlds: worldsOf(app, undefined, RECENT_WORLDS),
+    planets: planetsBy(app, undefined, NEWEST),
     journal: {
       fauna: tally.fauna,
       waiting,
-      newest: newest
-        ? {
-            id: newest.id,
-            kind: newest.kind,
-            name: newest.forming ? FORMING_NAME[newest.kind] : newest.name,
-            ...(newest.forming && { isForming: true }),
-            nickname: newest.nickname,
-            tier: newest.tier,
-            foundAt: newest.foundAt,
-            book:
-              newest.bookId && newest.bookTitle !== null
-                ? { id: newest.bookId, title: newest.bookTitle }
-                : null,
-            recipe: readSpecimen(newest),
-          }
-        : null,
+      newest: newest.flatMap((id) => finds.get(id) ?? []),
     },
     weeks: weeksBetween(app, bounds ?? stepsFrom(readMoment(since) ?? defaultStart(app.clock.now()))),
   };

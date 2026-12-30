@@ -36,6 +36,10 @@ export const readerSettings = sqliteTable("reader_settings", {
   lookupContact: text("lookup_contact"),
   /** How new planets, Flora and Fauna are made, as JSON. See src/features/worlds/shared/tuning.ts. */
   worldTuning: text("world_tuning"),
+  /** How many works bring the next planet, how many Notes grow a plant and how many finds a planet holds. */
+  worksPerPlanet: integer("works_per_planet").notNull().default(5),
+  notesPerPlant: integer("notes_per_plant").notNull().default(5),
+  planetCapacity: integer("planet_capacity").notNull().default(12),
   /** Where the reader looks for cover pictures: a name from src/features/library/shared/cover-search.ts or an address. */
   imageSearch: text("image_search").notNull().default("google"),
   /** Whether a Quote, and any other Note, shows the cover of its work. */
@@ -155,18 +159,32 @@ export const edition = sqliteTable(
   (table) => [index("edition_book").on(table.bookId), index("edition_isbn").on(table.ownerId, table.isbn)],
 );
 
-/** One personal world per work. An article gets its own at its first start or finish. The seed fixes its identity before any art exists. */
+/**
+ * One planet. It comes from the works in planetSource and belongs to none of them. The seed fixes its identity before
+ * any art exists.
+ */
 export const planet = sqliteTable(
   "planet",
   {
     id: text("id").primaryKey(),
     ownerId: ownerId(),
-    bookId: text("book_id")
-      .notNull()
-      .references(() => book.id),
     seed: text("seed").notNull(),
+    /** Null for a planet from before planets had names. It shows the title of its work. */
+    name: text("name"),
+    /** What the reader calls it. */
+    nickname: text("nickname").notNull().default(""),
+    favorite: integer("favorite", { mode: "boolean" }).notNull().default(false),
+    /** The most scenery it has reached: 0 is bare, 1 is the first and 2 is all of it. Time can only add to this. */
+    stage: integer("stage").notNull().default(0),
+    /** When its scenery started to grow by itself. */
+    growsFrom: text("grows_from").notNull(),
+    moons: integer("moons").notNull().default(0),
+    /** The import that brought it, because one import brings only a few. */
+    importId: text("import_id"),
     createdAt: text("created_at").notNull(),
     revealedAt: text("revealed_at"),
+    /** When the reader first opened it. */
+    seenAt: text("seen_at"),
     /** The finished design, saved the first time it is needed. Later rules never redraw it. */
     recipe: text("recipe"),
     /** What the reader said stayed with them. Chosen once and free to skip. */
@@ -175,7 +193,13 @@ export const planet = sqliteTable(
     formingSince: text("forming_since"),
   },
   (table) => [
-    uniqueIndex("planet_book").on(table.bookId),
+    index("planet_found").on(table.ownerId, table.createdAt),
+    index("planet_unseen")
+      .on(table.ownerId)
+      .where(sql`${table.seenAt} is null`),
+    index("planet_import")
+      .on(table.importId)
+      .where(sql`${table.importId} is not null`),
     // Few wait at a time, so looking for them never reads the rest.
     index("planet_forming")
       .on(table.ownerId, table.formingSince)
@@ -183,7 +207,73 @@ export const planet = sqliteTable(
   ],
 );
 
-/** The first start and the first finish of a book. Each earns one Flora and is never earned twice. */
+/** The works that led to a planet. A work leads to one at most, except when two entries were merged. */
+export const planetSource = sqliteTable(
+  "planet_source",
+  {
+    planetId: text("planet_id")
+      .notNull()
+      .references(() => planet.id, { onDelete: "cascade" }),
+    bookId: text("book_id")
+      .notNull()
+      .references(() => book.id),
+    addedAt: text("added_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.planetId, table.bookId] }),
+    index("planet_source_book").on(table.bookId),
+  ],
+);
+
+/** A work or Note that has counted toward a find. It counts once, whatever happens to it later. */
+export const earning = sqliteTable(
+  "earning",
+  {
+    kind: text("kind", { enum: ["work", "note"] }).notNull(),
+    itemId: text("item_id").notNull(),
+    ownerId: ownerId(),
+    /** The planet it led to or the plant it feeds. Null when it brought nothing. */
+    findId: text("find_id"),
+    /** A work that still counts toward the next planet. */
+    waits: integer("waits", { mode: "boolean" }).notNull().default(false),
+    countedAt: text("counted_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.kind, table.itemId] }),
+    index("earning_find").on(table.findId),
+    index("earning_waits")
+      .on(table.ownerId)
+      .where(sql`${table.waits} = 1`),
+  ],
+);
+
+/** A plant that grows as the reader adds Notes about a work, or Notes about none. Full grown, it becomes a specimen with its ID. */
+export const plant = sqliteTable(
+  "plant",
+  {
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    bookId: text("book_id").references(() => book.id),
+    seed: text("seed").notNull(),
+    /** How many Notes it needs, fixed when it was planted, so what the reader was told stays true. */
+    goal: integer("goal").notNull(),
+    notes: integer("notes").notNull(),
+    /** What it will look like. It is chosen again once, when its shape first shows. */
+    recipe: text("recipe"),
+    /** The import that finished it, because one import finishes one for each work. */
+    importId: text("import_id"),
+    plantedAt: text("planted_at").notNull(),
+    grownAt: text("grown_at"),
+  },
+  (table) => [
+    index("plant_work").on(table.ownerId, table.bookId, table.grownAt),
+    index("plant_growing")
+      .on(table.ownerId, table.plantedAt)
+      .where(sql`${table.grownAt} is null`),
+  ],
+);
+
+/** The first start and finish of a book, which earned Flora before plants grew from Notes. No row is added any more. */
 export const milestone = sqliteTable(
   "milestone",
   {
@@ -439,8 +529,8 @@ export const creature = sqliteTable(
 );
 
 /**
- * One discovered plant or creature. It shares its ID with the milestone or the creature that earned it, so an event can
- * never produce two. No seed is kept here, because pages receive these records.
+ * One discovered plant or creature. It shares its ID with the plant, milestone or creature that earned it, so an event
+ * can never produce two. No seed is kept here, because pages receive these records.
  */
 export const specimen = sqliteTable(
   "specimen",
@@ -448,8 +538,11 @@ export const specimen = sqliteTable(
     id: text("id").primaryKey(),
     ownerId: ownerId(),
     kind: text("kind", { enum: ["flora", "fauna"] }).notNull(),
-    /** The world it lives on. A creature from an essay with no books has none. */
+    /** The work it came from. A creature from an essay with no works has none. */
     bookId: text("book_id").references(() => book.id),
+    /** The planet it lives on. Null until the reader places it. */
+    planetId: text("planet_id").references(() => planet.id),
+    placedAt: text("placed_at"),
     tier: text("tier", { enum: ["common", "rare", "mythical"] }).notNull(),
     name: text("name").notNull(),
     signature: text("signature").notNull(),
@@ -470,8 +563,13 @@ export const specimen = sqliteTable(
     uniqueIndex("specimen_signature").on(table.ownerId, table.signature),
     uniqueIndex("specimen_name").on(table.ownerId, table.name),
     index("specimen_found").on(table.ownerId, table.foundAt),
-    index("specimen_offer").on(table.bookId, table.offers, table.id),
-    index("specimen_need").on(table.bookId, table.needs, table.id),
+    index("specimen_unseen")
+      .on(table.ownerId)
+      .where(sql`${table.seenAt} is null`),
+    index("specimen_offer").on(table.planetId, table.offers, table.id),
+    index("specimen_need").on(table.planetId, table.needs, table.id),
+    index("specimen_home").on(table.planetId, table.placedAt),
+    index("specimen_book").on(table.bookId),
     // Few wait at a time, so looking for them never reads the rest.
     index("specimen_forming")
       .on(table.ownerId)

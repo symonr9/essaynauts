@@ -53,9 +53,8 @@ test("SIDE-06: a change that fails late is still reported", async ({ server, pag
     });
   });
   const change = async () => {
-    await side.getByRole("tab", { name: "Properties" }).click();
     const sent = page.waitForRequest("**/api/essays/*/books");
-    await side.getByRole("button", { name: /^(Add|Change) works$/ }).click();
+    await page.getByRole("button", { name: "Works in this essay" }).click();
     const picker = page.getByRole("dialog", { name: "What is this essay about?" });
     await picker.getByRole("checkbox", { name: "The Slow Harbor, A. Vale" }).check();
     await picker.getByRole("button", { name: "Done" }).click();
@@ -64,13 +63,14 @@ test("SIDE-06: a change that fails late is still reported", async ({ server, pag
   await change();
   await side.getByRole("tab", { name: "Dictionary" }).click();
   answer();
-  await expect(side.getByRole("alert")).toHaveText("The books were not saved.");
+  const problem = page.locator(".essay-main").getByText("The books were not saved.");
+  await expect(problem).toBeVisible();
 
   await change();
   await page.getByRole("button", { name: "Hide sidebar" }).click();
   await expect(side).toHaveCount(0);
   answer();
-  await expect(page.locator(".essay-main").getByText("The books were not saved.")).toBeVisible();
+  await expect(problem).toBeVisible();
 });
 
 test("LIB-32: an essay in another tab can choose its works again after a merge", async ({ server, page }) => {
@@ -97,25 +97,29 @@ test("LIB-32: an essay in another tab can choose its works again after a merge",
     document: { v: 1, mode: "source", content: "> Tides keep no diary.[^tides]\n\n[^tides]: The Tide." },
   });
   await page.goto(`${server.url}/essays/${essay.id}`);
-  const side = sidebar(page);
-  await side.getByRole("tab", { name: "Properties" }).click();
-  await expect(side.getByRole("link", { name: /^The Slow Harbor/ })).toBeVisible();
-  await expect(side.getByRole("link", { name: /^The Tide/ })).toBeVisible();
+  const works = page.getByRole("button", { name: "Works in this essay" });
+  const picker = page.getByRole("dialog", { name: "What is this essay about?" });
+  const chosen = picker.getByRole("checkbox", { checked: true });
+  await works.click();
+  await expect(chosen).toHaveCount(1);
+  await expect(chosen).toHaveAccessibleName(/^The Slow Harbor/);
+  await page.keyboard.press("Escape");
   await call(page, "POST", `/books/${kept.id}/merge`, { from: copy.id, baseRevision: 1, fromRevision: 1 });
   await call(page, "POST", `/books/${tide.id}/merge`, { from: other.id, baseRevision: 1, fromRevision: 1 });
   const add = async () => {
-    await side.getByRole("button", { name: "Change works" }).click();
-    const picker = page.getByRole("dialog", { name: "What is this essay about?" });
+    await works.click();
     await picker.getByRole("checkbox", { name: "Salt Roads, A. Vale" }).check();
     await picker.getByRole("button", { name: "Done" }).click();
   };
   await add();
-  await expect(side.getByRole("alert")).toContainText("Choose them again.");
-  await expect(side.getByRole("link", { name: /^Slow Harbor/ })).toBeVisible();
-  await expect(side.getByRole("link", { name: /^Tide/ })).toBeVisible();
+  await expect(page.getByText("Choose them again.", { exact: false })).toBeVisible();
+  const saved = page.waitForResponse((reply) => /\/essays\/[^/]+\/books$/.test(reply.url()) && reply.ok());
   await add();
-  await expect(side.getByRole("link", { name: /^Salt Roads/ })).toBeVisible();
-  await expect(side.getByRole("alert")).toHaveCount(0);
+  await saved;
+  await works.click();
+  await expect(chosen).toHaveCount(2);
+  for (const name of [/^Slow Harbor/, /^Salt Roads/])
+    await expect(picker.getByRole("checkbox", { name, checked: true })).toHaveCount(1);
 });
 
 test("LIB-32: closing a window shows a merge of a work that is both chosen and cited", async ({
@@ -142,8 +146,9 @@ test("LIB-32: closing a window shows a merge of a work that is both chosen and c
   await page.goto(`${server.url}/essays/${essay.id}`);
   const side = sidebar(page);
   await side.getByRole("tab", { name: "Properties" }).click();
-  const works = side.locator(".essay-books .badge");
-  await expect(works).toHaveText([/^The Slow Harbor.*cited$/]);
+  const works = page.getByRole("button", { name: "Works in this essay" });
+  const picker = page.getByRole("dialog", { name: "What is this essay about?" });
+  const chosen = picker.getByRole("checkbox", { checked: true });
   await call(page, "POST", `/books/${kept.id}/merge`, { from: copy.id, baseRevision: 1, fromRevision: 1 });
   // Something is saved in a window over the essay, and then it closes.
   await side.getByRole("link", { name: /^Tides keep/ }).click();
@@ -152,7 +157,16 @@ test("LIB-32: closing a window shows a merge of a work that is both chosen and c
   await shown.getByRole("button", { name: "Restore" }).click();
   await expect(shown.getByRole("button", { name: "Move to Trash" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(works).toHaveText([/^Slow Harbor.*cited$/]);
+  await expect(shown).toBeHidden();
+  // The essay is read again after the window closes, and the picker shows what it says when it opens.
+  await expect(async () => {
+    await works.click();
+    try {
+      await expect(chosen).toHaveAccessibleName(/^Slow Harbor/, { timeout: 500 });
+    } finally {
+      await page.keyboard.press("Escape");
+    }
+  }).toPass();
 });
 
 test("CHAL-01: words selected a moment before the press still become the claim", async ({ server, page }) => {

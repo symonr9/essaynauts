@@ -151,13 +151,13 @@ const KEYED: Record<KeyedProvider, { label: string; where: string; link: string;
     label: "Claude API key",
     where: "https://platform.claude.com/settings/keys",
     link: "Get a key from the Claude Console",
-    sent: "When you ask for a summary, your question and up to ten matching passages go to Anthropic. Question from my notes sends the text you’re asking about and up to six passages. Importing sends the notes, your instructions, your tag names, and the titles and sources they mention. Research this world sends a title, creator and year. Anthropic bills your account.",
+    sent: "When you ask for a summary, your question and up to ten matching passages go to Anthropic. Question from my notes sends the text you’re asking about and up to six passages. Importing sends the notes, your instructions, your tag names, and the titles and sources they mention. Research this work sends a title, creator and year. Anthropic bills your account.",
   },
   "ollama-cloud": {
     label: "Ollama API key",
     where: "https://ollama.com/settings/keys",
     link: "Get a key from Ollama",
-    sent: "When you ask for a summary, your question and up to ten matching passages go to Ollama. Question from my notes sends the text you’re asking about and up to six passages. Importing sends the notes, your instructions, your tag names, and the titles and sources they mention. Research this world sends a title, creator and year. This counts toward your Ollama usage.",
+    sent: "When you ask for a summary, your question and up to ten matching passages go to Ollama. Question from my notes sends the text you’re asking about and up to six passages. Importing sends the notes, your instructions, your tag names, and the titles and sources they mention. Research this work sends a title, creator and year. This counts toward your Ollama usage.",
   },
 };
 const PROVIDER_CHOICES: { value: ProviderName; label: string }[] = [
@@ -200,7 +200,7 @@ export function AiSummaries({ resource, onFailed }: { resource: Answers; onFaile
         <StateHeading id="ai-summaries" title="AI summaries" state={canAnswer(settings) ? "On" : "Off"} />
         <p>
           Get a short answer from your notes, with links to the originals. AI can also sort notes you import
-          and add detail to your worlds.
+          and add detail to your planets.
         </p>
       </div>
       <SettingRow label="AI provider">

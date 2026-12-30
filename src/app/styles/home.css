@@ -72,6 +72,12 @@
   .home-latest-title {
     font-size: 1.2rem;
   }
+  .home-latest-art {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: var(--gap-1);
+  }
   .home-globe {
     padding: var(--gap-1);
     flex: none;
@@ -148,16 +154,6 @@
     inline-size: 100%;
     accent-color: var(--accent);
   }
-  .home-newest {
-    display: flex;
-    align-items: center;
-    gap: var(--gap-3);
-    margin: 0;
-    & .sky {
-      padding: var(--gap-1);
-    }
-  }
-
   .home-legend {
     display: flex;
     flex-wrap: wrap;

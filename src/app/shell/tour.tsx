@@ -34,10 +34,10 @@ const PAGES: { icon: IconName; title: string; body: string[] }[] = [
   },
   {
     icon: "worlds",
-    title: "Explore new worlds",
+    title: "Explore new planets",
     body: [
-      "Everything you add becomes a world of its own. It changes when you start something, and again when you finish.",
-      "Your essays bring creatures to life too. Find them all in your Field Journal.",
+      "Add to your library and you’ll find planets along the way. Your notes grow into plants, and your essays bring creatures to life.",
+      "Choose who lives where, and watch each planet change as it fills up.",
     ],
   },
 ];

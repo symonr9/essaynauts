@@ -2,6 +2,8 @@
 
 **Status** Accepted for v1. Replaces the initial fixed pair rule in BW-04 and retains [proposal 0017](0017-world-generation.md) for stable generation. [0042](0042-personal-worlds.md) revises world identity and unlock timing. The generation algorithm remains open.
 
+**Amended on 2026-12-30.** [0088](0088-planets.md) ends the planet for each work and the plants for starting and finishing it. Notes grow Flora, and the reader chooses where a find lives. Finds from before keep their home.
+
 ## Context
 
 A fixed pair per planet leaves later writing unrepresented. A count alone cannot establish completion. [Decision 0035](0035-essay-completion.md) adds a configurable eligibility minimum. Readers should be able to keep writing about the same book and discover something each time.

@@ -8,6 +8,7 @@ import { WindowContext } from "./in-window";
 import { UNDER, usePageAddress, WindowAddress } from "./page-address";
 import { PageSlot, PageSlots, WINDOW_TITLE } from "./page-top";
 import { rescueFocus, SLOW_LIST } from "./rescue-focus";
+import { Toasts } from "./toast";
 import { passOver, placeName } from "./trail";
 
 /** The path that takes the place of the one shown now, so the way back stays as long as it was. */
@@ -146,6 +147,7 @@ function Frame({ path, children }: { path: string; children: ReactNode }) {
       </div>
       <PageSlot name="say" className="window-say" />
       <PageSlot name="foot" className="window-foot" />
+      <Toasts />
     </>
   );
 }

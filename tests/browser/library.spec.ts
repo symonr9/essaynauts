@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
+import { dismissPlanets, expect, leaveCrop, openMore, openReady, setDate, test } from "./support/app";
 
 const saved = (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
@@ -31,6 +31,9 @@ async function preview(page: Page, file: ReturnType<typeof csv>, exported = "202
   await expect(page.getByRole("heading", { name: "Review before importing" })).toBeFocused();
 }
 
+// These are about works. The window for a new planet has tests of its own.
+test.beforeEach(({ page }) => dismissPlanets(page));
+
 test("LIB-01: a book added by hand keeps its rating, dates and editions, and can be found", async ({
   server,
   page,
@@ -47,9 +50,7 @@ test("LIB-01: a book added by hand keeps its rating, dates and editions, and can
   await setDate(page, "Finished on", "2026-02-18");
   await page.getByLabel("Your reflection").fill("The rope stays with me.");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText(/new Flora grew/)).toBeVisible();
-  // The new discoveries join the top of the page and push the tabs down, so a click must wait for them.
-  await expect(page.getByRole("group", { name: "This world" }).getByRole("link").nth(1)).toBeVisible();
+  await saved(page);
 
   await page.getByRole("tab", { name: "Book details" }).click();
   await page.getByRole("button", { name: "Add an edition" }).click();
@@ -129,30 +130,38 @@ test("LIB-02 and HL-01: exact words, thoughts and highlights stay apart, and one
   const quoted = page.getByRole("textbox", { name: "Essay text", exact: true }).locator("blockquote");
   await expect(quoted).toContainText("He nodded");
   await expect(quoted).not.toContainText("He knows");
-  // Books live under Properties in the sidebar.
-  await page.getByRole("tab", { name: "Properties" }).click();
-  const works = page.locator("summary", { hasText: "Works in this essay" });
-  await expect(works).toContainText("1");
+  // The sources of the works in this essay show which works it has.
+  const lookInWorks = async () => {
+    await page.getByRole("button", { name: /^Look in: / }).click();
+    await page.getByRole("menuitemradio", { name: "Works in this essay" }).click();
+  };
+  await lookInWorks();
+  const sources = page.getByRole("region", { name: "Find a source" });
+  const none = sources.getByText("No quotes from the works in this essay yet.", { exact: false });
+  await expect(row).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   // The book leaves with its last quotation, and undo brings both back.
   const text = page.getByRole("textbox", { name: "Essay text", exact: true });
   await text.click();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("Backspace");
-  await expect(works).toContainText("0");
+  await expect(none).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(works).toContainText("1");
+  await expect(row).toBeVisible();
+  await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.press("ControlOrMeta+x");
-  await expect(works).toContainText("0");
+  await expect(none).toBeVisible();
   await expect(page.getByText(/^Saved\.?$/)).toBeVisible();
   await page.reload();
-  await expect(works).toContainText("0");
-  // The page did not know of the book when it opened. Its planet comes once the text is saved.
+  await page.getByRole("tab", { name: "Sources" }).click();
+  await lookInWorks();
+  await expect(none).toBeVisible();
+  // The page did not know of the book when it opened.
   await text.click();
   await page.keyboard.press("ControlOrMeta+v");
   await expect(quoted).toContainText("He nodded");
-  await expect(works).toContainText("1");
-  await expect(page.locator(".essay-books").getByRole("link", { name: /^The world of/ })).toBeVisible();
+  await expect(row).toBeVisible();
 });
 
 test("LIB-03 and UI-10: one tag covers a book, a note and an essay, and can be renamed or removed", async ({
@@ -309,13 +318,10 @@ test("IMP-01 and I-04: preview, shelves, apply, reveal and a later refresh with 
   await page.getByLabel("Import The Second Tide, R. Moss").uncheck();
   await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Your books are in the library" })).toBeFocused();
-  await page.getByRole("link", { name: "See what you found" }).click();
-  await expect(page.getByText("1 world and 2 Flora from your library.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: /^Reveal: A new world/ }).click();
-  await expect(page.getByText("2 Flora from your library.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Reveal all" }).click();
-  await expect(page.getByText("That’s everything! You’ve seen all your discoveries.")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1, name: "Discoveries" })).toBeFocused();
+  await expect(page.getByText("You found 1 planet.")).toBeVisible();
+  await page.getByRole("link", { name: "See it" }).click();
+  await expect(page.locator(".planet-card")).toHaveCount(1);
+  await expect(page.locator(".planet-card")).toContainText("The Harbor Clock");
 
   await page.goto(`${server.url}/library`);
   await page.getByRole("link", { name: "The Harbor Clock" }).click();

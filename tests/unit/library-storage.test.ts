@@ -67,6 +67,7 @@ const SHIPPED: Record<string, string> = {
   "0029_linked_parts.sql": "867555048f73f02d",
   "0030_forming_worlds.sql": "10f21810defa8e19",
   "0031_journal_favorites.sql": "6c8da9cde8d6d432",
+  "0032_planets.sql": "45a5c0190c453f3c",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */
@@ -121,7 +122,7 @@ describe("LOCAL-02 migrations", () => {
     expect(after.sqlite.prepare("SELECT status, rating, revision FROM book").all()).toEqual([
       { status: "unread", rating: null, revision: 1 },
     ]);
-    expect(after.sqlite.prepare("SELECT book_id FROM planet").pluck().all()).toEqual(["b"]);
+    expect(after.sqlite.prepare("SELECT book_id FROM planet_source").pluck().all()).toEqual(["b"]);
     after.close();
   });
 
@@ -153,6 +154,93 @@ describe("LOCAL-02 migrations", () => {
       ...{ nickname: "Pip", observation: "It hums.", revision: 1 },
       ...{ favorite: 0, seen_at: "2026-01-01T00:00:00.000Z" },
     });
+    after.close();
+  });
+
+  it("PLANET-01: keeps every planet and find with its home, and counts what is there already", () => {
+    const location = place(temporaryRoot());
+    const before = openAtRelease(location, 32);
+    const at = "2026-01-01T00:00:00.000Z";
+    const add = (table: string, row: Record<string, unknown>) => {
+      const names = Object.keys(row);
+      before.sqlite
+        .prepare(`INSERT INTO "${table}" (${names}) VALUES (${names.map(() => "?")})`)
+        .run(...Object.values(row));
+    };
+    const own = { owner_id: before.ownerId, created_at: at };
+    const work = { ...own, author: "A. Vale", updated_at: at };
+    for (const id of ["added", "started", "finished"]) {
+      add("book", { ...work, id, title: id });
+      add("planet", { ...own, id: `of-${id}`, book_id: id, seed: id, revealed_at: at, recipe: "{}" });
+    }
+    add("book", { ...work, id: "article", title: "Unread", medium: "article" });
+    add("edition", { ...own, id: "e", book_id: "finished", pages: 501 });
+    before.sqlite.prepare("UPDATE book SET preferred_edition_id = 'e' WHERE id = 'finished'").run();
+    for (const [id, book_id, kind] of [
+      ["m1", "started", "started"],
+      ["m2", "finished", "started"],
+      ["m3", "finished", "finished"],
+    ])
+      add("milestone", { ...own, id, book_id, kind, seed: id, source: "reader", revealed_at: at });
+    // Not opened yet, so what it shows stays as it was.
+    add("milestone", { ...own, id: "m4", book_id: "added", kind: "started", seed: "m4", source: "reader" });
+    add("book", { ...work, id: "early", title: "Early" });
+    add("planet", { ...own, id: "of-early", book_id: "early", seed: "e" });
+    add("planet", { ...own, id: "unopened", book_id: "article", seed: "u" });
+    const find = {
+      ...{ owner_id: before.ownerId, tier: "rare", offers: "seed", needs: "light", recipe: "{}" },
+      ...{ nickname: "Pip", observation: "It hums.", favorite: 1, found_at: at },
+    };
+    add("specimen", { ...find, id: "s1", kind: "flora", name: "Reed", signature: "1", book_id: "started" });
+    add("specimen", { ...find, id: "s2", kind: "fauna", name: "Owl", signature: "2" });
+    // Its Flora was opened before its planet.
+    add("specimen", { ...find, id: "s3", kind: "flora", name: "Moss", signature: "3", book_id: "early" });
+    add("note", { ...own, id: "n", kind: "thought", revision: 1, text: "One", updated_at: at });
+    before.close();
+
+    const after = openLibrary(location);
+    const read = (sql: string) => after.sqlite.prepare(sql).all();
+    expect(read("SELECT id, stage, moons, name, seen_at FROM planet ORDER BY id")).toEqual([
+      { id: "of-added", stage: 0, moons: 0, name: null, seen_at: at },
+      { id: "of-early", stage: 0, moons: 0, name: null, seen_at: null },
+      { id: "of-finished", stage: 2, moons: 3, name: null, seen_at: at },
+      { id: "of-started", stage: 1, moons: 0, name: null, seen_at: at },
+      { id: "unopened", stage: 0, moons: 0, name: null, seen_at: null },
+    ]);
+    // One where a find already lives can be opened. The other waits as before.
+    expect(read("SELECT id FROM planet WHERE revealed_at IS NULL")).toEqual([{ id: "unopened" }]);
+    // They grow from the update on, not from the day they were found.
+    expect(read("SELECT id FROM planet WHERE grows_from < '2026-06-01'")).toEqual([]);
+    expect(read("SELECT planet_id, book_id FROM planet_source ORDER BY book_id")).toEqual([
+      { planet_id: "of-added", book_id: "added" },
+      { planet_id: "unopened", book_id: "article" },
+      { planet_id: "of-early", book_id: "early" },
+      { planet_id: "of-finished", book_id: "finished" },
+      { planet_id: "of-started", book_id: "started" },
+    ]);
+    expect(read("SELECT id, planet_id, placed_at, nickname, observation, favorite FROM specimen")).toEqual([
+      {
+        id: "s1",
+        planet_id: "of-started",
+        placed_at: at,
+        nickname: "Pip",
+        observation: "It hums.",
+        favorite: 1,
+      },
+      { id: "s2", planet_id: null, placed_at: null, nickname: "Pip", observation: "It hums.", favorite: 1 },
+      {
+        id: "s3",
+        planet_id: "of-early",
+        placed_at: at,
+        nickname: "Pip",
+        observation: "It hums.",
+        favorite: 1,
+      },
+    ]);
+    expect(read("SELECT kind, count(*) total, sum(waits) waiting FROM earning GROUP BY kind")).toEqual([
+      { kind: "note", total: 1, waiting: 0 },
+      { kind: "work", total: 5, waiting: 0 },
+    ]);
     after.close();
   });
 

@@ -108,7 +108,10 @@ describe("LOCAL-01 request boundary", () => {
     const twice = async (path: string, body: object) => {
       const first = await browse("POST", path, { ...body, id });
       expect(first.status).toBe(200);
-      expect((await browse("POST", path, { ...body, id })).body).toEqual(first.body);
+      // What it brought is told once.
+      const record = { ...first.body };
+      delete record.earned;
+      expect((await browse("POST", path, { ...body, id })).body).toMatchObject(record);
       return first.body;
     };
     await twice("/books", { title: "Harbor" });
@@ -229,6 +232,9 @@ describe("LOCAL-03 sessions", () => {
       autoSources: true,
       lookupContact: null,
       worlds: BALANCED,
+      worksPerPlanet: 5,
+      notesPerPlant: 5,
+      planetCapacity: 12,
     });
     await browse("PATCH", "/settings", { theme: "day" });
     expect(getSettings(other).theme).toBe("night");

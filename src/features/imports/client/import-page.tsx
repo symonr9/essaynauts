@@ -590,13 +590,13 @@ function Result({ batch, onAgain }: { batch: ImportSummary; onAgain: () => void 
       </p>
       {batch.gained > 0 && (
         <p>
-          {batch.gained} {batch.gained === 1 ? "discovery is" : "discoveries are"} waiting for you.
+          You found {batch.gained} {batch.gained === 1 ? "planet" : "planets"}.
         </p>
       )}
       <div className="row">
         {batch.gained > 0 && (
-          <Link className="button" data-kind="primary" href="/library/discoveries">
-            See what you found
+          <Link className="button" data-kind="primary" href="/planets">
+            See {batch.gained === 1 ? "it" : "them"}
           </Link>
         )}
         {batch.gained > 0 ? (
