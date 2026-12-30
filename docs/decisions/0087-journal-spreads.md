@@ -49,7 +49,7 @@ Two new requests read a spread or the order of the finds, and two change a find.
 
 - [BW-23 and BW-41 to BW-43](../test-suites/05-book-worlds.md) hold the checks. They run in `tests/unit/journal.test.ts`, `tests/unit/journal-place.test.ts` and `tests/browser/journal.spec.ts`.
 - Migration 0031 adds two columns to Flora, Fauna, artifacts and events. `tests/unit/library-storage.test.ts` upgrades a library from the release before it, and `tests/unit/backup.test.ts` restores older backups.
-- The library that `npm run test:scale` fills had 903 spreads in **Everything**. On 2026-12-30, in a Linux cloud container with four cores, it timed 40 server replies for each. The first spread took 44 ms at the 95th percentile and the last 20 ms, without drawing the page. The target is 300 ms.
+- The library that `npm run test:scale` fills had 901 spreads in **Everything**. On 2026-12-30, in a Linux cloud container with four cores, it timed 40 server replies for each. The first spread took 39 ms at the 95th percentile, the last 17 ms, the last by name 70 ms and the order an entry steps through 12 ms, without drawing the page. The target is 300 ms.
 - Independent reviews looked at page logic, steps, security, stored data, usability, tests and structure. They found steps that skipped finds, a link that opened on an old search, icons that were hard to tell apart and a count that screen readers might miss. Each was fixed and has a check, apart from the icons, which people still have to judge.
 - No reader has tried the pages with a screen reader yet.
 
