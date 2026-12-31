@@ -27,7 +27,11 @@ it("reads again only what shows a design when one arrives", () => {
     "/books/one",
     "/essays?q=a",
     "/journal/one",
-    "/worlds/one/system",
+    "/spreads?kind=fauna&page=1",
+    "/planets?sort=name",
+    "/planets/one",
+    "/plants/one",
+    "/books/one/related",
     "/discoveries",
   ];
   expect(shown.filter((path) => !showsArt(path))).toEqual([]);
@@ -38,7 +42,7 @@ it("reads again only what shows a design when one arrives", () => {
     "/tags",
     "/notes?book=one",
     "/search/status",
-    "/worlds/one/research",
+    "/books/one/research",
   ];
   expect(other.filter(showsArt)).toEqual([]);
 });

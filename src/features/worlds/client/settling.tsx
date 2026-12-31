@@ -2,7 +2,9 @@
 
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { api, messageOf } from "@/ui/api";
+import { tellWritten } from "@/ui/changes";
 import { Button, Message } from "@/ui/controls";
+import { afterPress } from "@/ui/press";
 import { rescueFocus } from "@/ui/rescue-focus";
 import type { Settled } from "../shared/worlds";
 
@@ -23,6 +25,8 @@ export function settleAll(onStep?: (state: Settled) => void): Promise<Settled> {
       // Without progress, another request would change nothing.
       if (!state.left || state.left >= before) {
         if (isForming) heard();
+        // A design can be a new find.
+        tellWritten();
         return state;
       }
       before = state.left;
@@ -63,7 +67,7 @@ export function useArrivingArt(missing: string, reload: () => Promise<void>): vo
 
 /** Long enough for one ordinary batch. After this the page shows what it already has. */
 const PATIENCE_MS = 1500;
-const GAP = "Some discoveries aren’t ready yet. They’re still yours, so try again in a moment.";
+const GAP = "Some finds aren’t ready yet. They’re still yours, so try again in a moment.";
 
 /**
  * Show worlds and discoveries while new ones get their designs. A few finish before anything appears. With many, the
@@ -94,6 +98,8 @@ export function Settling({ children }: { children: ReactNode }) {
     })
       .then(({ left, unresolved }) => isHere && setError(left || unresolved ? GAP : null))
       .catch((reason) => isHere && setError(messageOf(reason)))
+      // What arrives in the middle of a press waits, so nothing moves away from under it.
+      .finally(afterPress)
       .finally(() => {
         clearTimeout(patience);
         if (!isHere) return;
@@ -109,7 +115,7 @@ export function Settling({ children }: { children: ReactNode }) {
   if (!open) {
     return (
       <p className="quiet" role="status">
-        Looking at what grew here…
+        Looking at what’s here…
       </p>
     );
   }
@@ -133,13 +139,13 @@ export function Settling({ children }: { children: ReactNode }) {
       ) : (
         busy && (
           <p className="quiet" role="status">
-            More discoveries are on their way. Feel free to look around.
+            More finds are on their way. Feel free to look around.
           </p>
         )
       )}
       {isWaiting && !busy && !error && (
         <Message>
-          <p>Your new discoveries are ready.</p>
+          <p>Your new finds are ready.</p>
           <div>
             <Button
               onClick={() => {

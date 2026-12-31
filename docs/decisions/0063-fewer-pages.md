@@ -2,6 +2,8 @@
 
 **Status** Proposed, in use on `feat/visual-updates`. The maintainer asked for this grouping on 2026-12-21. Revises the page list in [0041](0041-prototype-and-components.md) and the screens in [0055](0055-prompts-and-challenges.md), [0056](0056-drawn-worlds.md) and [0058](0058-focused-layout.md).
 
+**Amended on 2026-12-30.** Planets have a page of their own again, the **World** tab is gone, and the library shows covers without planets or a map. The rail has seven entries. See [0088](0088-planets.md).
+
 ## Context
 
 A reader opened a book in the library to rate it, then opened the same book under Worlds to see its planet. Prompts were kept apart from the essays they start, and subjects apart from the Notes they gather. The rail had eight entries, and two of them listed the same books.

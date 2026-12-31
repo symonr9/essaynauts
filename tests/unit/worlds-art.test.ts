@@ -26,7 +26,6 @@ import {
   FEATURES,
   hasStructure,
   makePlanet,
-  moonsFor,
   planetColors,
   planetRecipe,
   type PlanetRecipe,
@@ -404,8 +403,7 @@ describe("BW-11, BW-12 and BW-15 planets", () => {
     expect(suited(0)).toBeLessThan(suited(100) * 0.6);
   });
 
-  it("BW-02: counts one moon for every 250 pages and six at most", () => {
-    expect([null, 1, 250, 251, 1500, 1501].map(moonsFor)).toEqual([0, 1, 1, 2, 6, 6]);
+  it("BW-02: draws as many moons as a planet has", () => {
     const recipe = makePlanet("moons", details("Sea"));
     const count = (moons: number) => drawGlobe(recipe, 0, moons).data.filter((ink) => ink === 14).length;
     const steps = spread(0, 6).map(count);

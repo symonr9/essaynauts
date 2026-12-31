@@ -1,22 +1,10 @@
 import type { BookSummary } from "@/features/library/shared/library";
-import type { MotifKey } from "@/features/worlds/shared/motifs";
-import type { PlanetRecipe, Stage } from "@/features/worlds/shared/planet";
+import type { Planet } from "@/features/worlds/shared/planets";
 import type { Specimen } from "@/features/worlds/shared/worlds";
 
 /** Weeks of activity Home shows. The last one is the current week. */
 export const ACTIVITY_WEEKS = 8;
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** Enough to draw a small Globe. The title is shown whether or not the picture can be drawn. */
-export interface HomeWorld {
-  bookId: string;
-  title: string;
-  recipe: PlanetRecipe | null;
-  isForming?: boolean;
-  influence: MotifKey | null;
-  stage: Stage;
-  moons: number;
-}
 
 /** The essay to continue. Holds its title and length, never its text. */
 export interface HomeEssay {
@@ -24,7 +12,9 @@ export interface HomeEssay {
   title: string;
   wordCount: number;
   modifiedAt: string;
-  world: HomeWorld | null;
+  /** Its creature, once that is found, and where it lives. */
+  creature: Specimen | null;
+  planet: Planet | null;
 }
 
 /** Something the reader is in the middle of. */
@@ -46,12 +36,14 @@ export interface HomeSummary {
   latest: HomeEssay | null;
   /** The works in progress that changed last, and how many there are in all. */
   reading: { total: number; books: HomeReading[] };
-  worlds: HomeWorld[];
+  /** The planets found last. */
+  planets: Planet[];
   journal: {
     fauna: number;
     /** Fauna reserved by active essays and not yet found. */
     waiting: number;
-    newest: Specimen | null;
+    /** The Flora and Fauna found last. */
+    newest: Specimen[];
   };
   weeks: HomeWeek[];
 }

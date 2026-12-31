@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:essaynauts:friend-line:v1",
+  "title": "Friend line v1",
+  "description": "One line for a planet's log when two finds become friends. The line holds {a} and {b} where their names go, each at least once and four at most, with no other braces, links or markup.",
+  "type": "object",
+  "properties": {
+    "line": {
+      "type": "string",
+      "maxLength": 180
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "line"
+  ]
+}

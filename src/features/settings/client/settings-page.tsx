@@ -11,6 +11,7 @@ import type { BackupStatus } from "@/features/backup/shared/backup";
 import { ExportWriting } from "@/features/connections/client/export-writing";
 import { PageHeader } from "@/features/help/client/page-header";
 import { ImportSetup, isImportChanged } from "@/features/note-import/client/import-setup";
+import { FindSettings } from "@/features/worlds/client/find-settings";
 import { WorldTuner } from "@/features/worlds/client/tuner";
 import { Message, Notice } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -89,11 +90,15 @@ export function SettingsPage() {
       </>
     ),
     worlds: (
-      <WorldTuner
-        answers={answers}
-        say={say}
-        onFailed={failedIn("worlds", "Your change in Worlds wasn’t saved.")}
-      />
+      <>
+        <FindSettings saving={saving} />
+        <hr />
+        <WorldTuner
+          answers={answers}
+          say={say}
+          onFailed={failedIn("worlds", "Your change in Planets wasn’t saved.")}
+        />
+      </>
     ),
     data: (
       <>

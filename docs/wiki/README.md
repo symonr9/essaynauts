@@ -46,23 +46,35 @@ A model turns every passage into 384 numbers, so that passages about the same id
 
 ### What happens when I import books I already finished?
 
-Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. A newly imported finished work earns its planet and both Flora immediately. Reveal them together or individually. A book you already have gets its missing read date, and a date you gave as a year or month becomes the exact day when the two agree. If a title or author is only nearly the same, you choose whether it is the same book. Importing the same file again changes nothing that is settled and adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [BW-04](../test-suites/05-book-worlds.md) and `tests/unit/imports.test.ts` check them.
+Review the [Goodreads CSV](../decisions/0005-library-imports.md) first. Choose which rating and reading status to keep when they disagree. If you change a book while the preview is open, approving the preview leaves your change alone and asks again. Essaynauts never updates Goodreads. The import brings at most five planets, and its result says how many. Finished books bring no plants, because those grow from Notes. A book you already have gets its missing read date, and a date you gave as a year or month becomes the exact day when the two agree. If a title or author is only nearly the same, you choose whether it is the same book. Importing the same file again changes nothing that is settled and adds no duplicates. [Decision 0052](../decisions/0052-library-records.md) explains the rules. [PLANET-04](../test-suites/05-book-worlds.md#planets-and-homes) and `tests/unit/imports.test.ts` check them.
 
 ### What if the same book is in my library twice?
 
-Open the entry you want to keep and choose **Merge with another entry** from its menu. You see how many Notes, essays, tags and editions will move, and what goes, before anything changes. Your Notes and the words your essays cite stay exactly as they were. One world stays, and the residents of the other move in. A merge cannot be undone. [Decision 0052](../decisions/0052-library-records.md) lists the rules, and LIB-32 in `tests/unit/library-changes.test.ts` checks them.
+Open the entry you want to keep and choose **Merge with another entry** from its menu. You see how many Notes, essays, tags and editions will move, and what goes, before anything changes. Your Notes and the words your essays cite stay exactly as they were. The planets and plants of both stay where they are, and link to the entry you keep. A merge cannot be undone. [Decision 0052](../decisions/0052-library-records.md) lists the rules, and LIB-32 in `tests/unit/library-changes.test.ts` checks them.
+
+### What brings a planet, a plant or a creature?
+
+Your first work brings a planet, and so does every fifth after that. The first Note on a work plants a seed and the fifth completes it. An essay with enough words unlocks one creature. Each work and Note counts once, and deleting one never takes a find back. Settings can change the numbers. [Decision 0088](../decisions/0088-planets.md) gives the reasons, and PLANET-02 and PLANET-03 in `tests/unit/planets.test.ts` check them.
+
+### Can I choose who lives on a planet?
+
+Yes. A find starts without a planet. Place it when you unlock it or whenever you like, move several at once, or let **Place them** suggest a planet for each. Every move can be undone. A planet holds 12 unless you change that, and a lower number moves nobody out. PLANET-06 in `tests/unit/planets.test.ts` and `tests/browser/planets.spec.ts` checks this.
 
 ### Do two readers get the same planet?
 
-No. The book chooses the theme and each reader gets a different world from it. Two people who add “The Orchard Below High Water” both get orchard worlds with different shapes, colors and terrain. A Common world has groves along its edge. Only some Rare and Mythical worlds have a landmark, such as a great fruit tree. Each world stays the same when they return. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads, and [Decision 0070](../decisions/0070-source-led-worlds.md) explains which worlds have a landmark.
+No. The works that led to a planet choose its theme and each reader gets a different one. Two people whose first book is “The Orchard Below High Water” both get orchard planets with different shapes, colors and terrain. A Common planet has groves along its edge. Only some Rare and Mythical planets have a landmark, such as a great fruit tree. Each keeps its look when they return, while its scenery fills in. [Decision 0056](../decisions/0056-drawn-worlds.md) explains what the app reads, and [Decision 0070](../decisions/0070-source-led-worlds.md) explains which planets have a landmark.
 
 ### Can I influence a world or discover the same species twice?
 
-You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#worlds), or skip it. It appears in the distance and later discoveries may take after it. Each plant and creature is its own species in your collection. Different species can share features. A walking house or a school of fish that moves as one animal can both be Fauna.
+You can [add one thing that stayed with you](../decisions/0056-drawn-worlds.md#worlds), or skip it. It appears in the distance, and **Place them** may suggest that planet for finds that match it. Each plant and creature is its own species in your collection. Different species can share features. A walking house or a school of fish that moves as one animal can both be Fauna.
 
 ### Can I change a planet I do not like?
 
-Yes. Open the book's **World** tab and choose **Change this world**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
+Yes. Open the planet and choose **Change this planet**. Randomize it, let chance surprise you or pick each part. Nothing changes until you keep a look, and Flora and Fauna stay as they are. Settings also has controls for how natural or strange new finds are, how closely they follow their work and essay, and how often rare ones appear. [Decision 0064](../decisions/0064-world-tuning.md) explains the choices, and BW-28 and BW-29 in `tests/unit/worlds.test.ts` check them.
+
+### Can I change a plant or creature I do not like?
+
+Yes, once it has formed. Its entry offers **New design** when AI is on, and **Use a preset** when it has a Dynamic design. With a preset, **Shuffle** picks another one without AI. A creature can be changed on its essay's page too. Its rarity, nickname and observations stay. The app does not keep the Dynamic design it replaces, so it asks first. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 and BW-38 in `tests/unit` and BW-40 in `tests/browser/designs.spec.ts` check them.
 
 ### Why did my essay get this creature?
 
@@ -70,11 +82,15 @@ Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words
 
 ### What does Dynamic send to my AI?
 
-For Fauna, the essay's title and up to 40 single words from it. For a planet or Flora, the work's kind, title and creator and up to 40 single words from its description, genre and research. For Flora, also whether you started or finished it. Each request also holds the names of up to 12 earlier designs, so none repeats. It never sends a sentence, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Use a preset** on an essay to send nothing from it, or **Preset** in Settings, under Worlds, to send nothing at all. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
+For Fauna, the essay's title and up to 40 single words from it. For a planet, the kind, title and creator of up to five works that led to it, and up to 40 single words from the description, genre and research of one work, or up to 16 for each when there are several. For Flora, the same for its one work, if it has one, and up to three theme names from the app's own list that match your Notes. The matching happens on your computer. Each of these also holds the names of up to 12 earlier designs, so none repeats. When a Dynamic creature evolves, its current design, its rarity and size, the kind of planet and what happened are sent. For a new friendship between two Dynamic finds, it sends what the two are like, the kind of planet and up to six earlier friendship lines. It never sends a nickname, a sentence you wrote, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Preset** in Settings, under Planets, to send nothing at all. There is no such choice for one essay. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 and LIFE-06 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
 
 ### Will my creature evolve?
 
-[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact as the planet changes. [Evolution is a later idea](../roadmap.md#later-possibilities).
+Yes, up to three forms. It needs 7 days on its planet and a first friendship. Then weather or time with a friend can set it off. The next form takes at least 14 more days, and moving starts the 7 days again. It gets a new species name and keeps its nickname, observations, rarity and home. Every form stays in its entry, and **Hold evolution** keeps one for good. [Decision 0089](../decisions/0089-life-on-planets.md) gives the rules, and LIFE-03 in `tests/unit/planet-life.test.ts` checks them.
+
+### What happens on a planet while I'm away?
+
+At most the last 7 days are filled in when you come back. Nothing runs in the background. The planet's seed and the date decide each moment, so opening it twice tells the same story. An empty planet has weather and changes to its land. **Pace** in Settings makes it livelier or turns it off. LIFE-01 in `tests/unit/planet-life.test.ts` checks this.
 
 ### Can I find anything besides plants and creatures?
 
@@ -86,7 +102,11 @@ Automated checks compare exact pixels and prove that they catch a shifted, blurr
 
 ### Can my planet change without losing my discoveries?
 
-Yes. [Reading milestones](../decisions/0044-living-worlds.md) change the scenery of the same planet. Starting and finishing each reveal a change and one Flora. Rereading keeps the landscape and both discoveries. In the [fictional frozen sea example](../phase-1/variety.md#a-landscape-that-learns-to-ring), the ice meets in the middle when you finish. An unlocked creature can open a second crossing for a neighbor. The first bridge needs no creature.
+Yes. Its scenery fills in as finds move in or as time passes, and never goes back. The newest plants stand on it and the newest creatures build homes there. Moving one away takes its plant or home along and leaves the scenery. [Decision 0088](../decisions/0088-planets.md) gives the steps, and PLANET-05 in `tests/unit/planets.test.ts` checks them.
+
+### How do I find one discovery again?
+
+The Field Journal opens on your Fauna. **Show** switches to Flora, artifacts and events, or everything at once. Mark a find with a heart, or filter by rarity, date, work and what you have not written about. The address keeps the page and filters, but never the words you searched for. [Decision 0087](../decisions/0087-journal-spreads.md) explains the choices. BW-23 and BW-41 to BW-43 in `tests/unit/journal.test.ts` and `tests/browser/journal.spec.ts` check them.
 
 ### How can I tell whether a discovery is unusual?
 
@@ -94,11 +114,11 @@ After discovery, the Field Journal and detail view show **Common**, **Rare** or 
 
 ### Will the map move while I write?
 
-No. Only the world under your pointer or keyboard focus drifts, and a creature in the Field Journal makes its gesture three times. The writing page stays still apart from one short reveal when you unlock Fauna. Reduced motion stops all of it and keeps the same text. BW-19 in `tests/browser/worlds.spec.ts` checks this.
+No. Only the planet under your pointer or keyboard focus drifts, and a creature in the Field Journal makes its gesture three times. The writing page stays still apart from one short reveal when you unlock Fauna. Reduced motion stops all of it and keeps the same text. BW-19 in `tests/browser/worlds.spec.ts` checks this.
 
 ### Can two Mythical creatures interact?
 
-Yes, if one offers something the other needs, such as shelter or light. The tier makes no difference. Both entries tell the same story, and each still makes sense alone. [Decision 0056](../decisions/0056-drawn-worlds.md#discoveries) describes the rule.
+Yes, if they live on the same planet. Any two finds can meet there, and five good meetings make them friends. Pairs that need each other or share a theme meet more often. The tier makes no difference. [Decision 0089](../decisions/0089-life-on-planets.md) describes the rule.
 
 ### Can I add movies, TV shows and games?
 
@@ -118,7 +138,7 @@ Search for a show under **Talk** when you add to the library. The search uses Po
 
 ### Can I change or turn off the hourly limit on designs?
 
-Yes. **Settings**, under worlds, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new planets, Flora and Fauna together. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
+Yes. **Settings**, under **Planets**, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new planets, Flora, Fauna, evolutions and friendship lines together. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
 
 ### Can I hide covers on Quotes and Notes?
 
@@ -138,7 +158,7 @@ Yes. Choose **Talk** in Add to library, then its kind. Search for a podcast, pas
 
 ### Can I add an article from its link?
 
-Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article gets its planet when you start or finish it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.
+Yes. Choose **Article** in Add to library, paste the link and choose **Get details**. The title, writer, date, description and picture come from the page. The article's text is not saved. If a site does not share its details, the link stays and you can type them. **Open article** opens it in a new window. An article counts toward your next planet once you start it. [Decision 0069](../decisions/0069-articles.md) gives the reasons, and [ART-01 to ART-08](../test-suites/02-library-and-imports.md#articles) hold the checks.
 
 ### How do I save a Note quickly?
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { type MouseEvent, useEffect, useState, useSyncExternalStore } from "react";
+import { type MouseEvent, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { api, messageOf } from "@/ui/api";
 import { tellArrived } from "@/ui/changes";
@@ -113,12 +113,19 @@ async function change(work: () => Promise<DesignLine>) {
   tellArrived();
   nudgeDesigns();
 }
-export const choosePreset = (essayId: string, preset: boolean) =>
-  change(() => api<DesignLine>("PUT", `/essays/${essayId}/preset`, { preset }));
-/** Show the planet a work has now, or ask for a new design. */
-export const chooseWorldPreset = (bookId: string, preset: boolean) =>
-  change(() => api<DesignLine>("PUT", `/worlds/${bookId}/preset`, { preset }));
-const chooseFloraPreset = (id: string) => change(() => api<DesignLine>("POST", `/journal/${id}/preset`));
+/** Give a plant or creature a preset, or ask for a new design. */
+export const chooseDesign = (id: string, preset: boolean) =>
+  change(() => api<DesignLine>("PUT", `/journal/${id}/preset`, { preset }));
+/** Give a planet a preset, or ask for a new design. */
+export const choosePlanetPreset = (id: string, preset: boolean) =>
+  change(() => api<DesignLine>("PUT", `/planets/${id}/preset`, { preset }));
+/** Give a plant or creature with a preset another one. */
+export const shuffleDesign = (id: string) => change(() => api<DesignLine>("POST", `/journal/${id}/shuffle`));
+/** Read every picture of a planet again, after it got another look in a window over them. */
+export const worldChanged = () => {
+  publish({ version: state.version + 1 });
+  tellArrived();
+};
 /** Look at the line, when the app opens or the AI settings change, and go on when something waits. */
 export async function refreshDesigns() {
   const line = await api<DesignLine>("GET", "/designs");
@@ -135,34 +142,41 @@ export const retryDesigns = () => change(() => api<DesignLine>("POST", "/designs
 const shownTime = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
-/** How each kind is named, and how to stop waiting for it. */
-const KINDS = {
-  fauna: { name: "Fauna", stop: (essayId: string) => choosePreset(essayId, true) },
-  flora: { name: "Flora", stop: chooseFloraPreset },
-  planet: { name: "planet", stop: (bookId: string) => chooseWorldPreset(bookId, true) },
-};
+/** How each kind is named. */
+const KINDS = { fauna: "Fauna", flora: "Flora", planet: "planet" };
 
 interface FormingProps {
   kind: keyof typeof KINDS;
-  /** The essay of a creature, the entry of a plant or the work of a planet. Null while the essay is in Trash. */
-  from: string | null;
-  /** Leave out on its own entry. */
-  entry?: string;
-  /** It has a design already, which stays when the reader stops waiting. */
+  /** A plant, a creature or a planet. */
+  id: string;
+  /** Its essay is in Trash, so nothing is made. */
+  isAway?: boolean;
+  /** Leads to its entry. Leave out on the entry itself. */
+  hasLink?: boolean;
+  /** A model designed the look it has already, which stays when the reader stops waiting. */
   hasDesign?: boolean;
 }
 
 /** What stands beside a silhouette until its design is ready. Its entry works meanwhile. */
-export function Forming({ kind, from, entry, hasDesign }: FormingProps) {
-  const { name, stop } = KINDS[kind];
+export function Forming({ kind, id, isAway = false, hasLink, hasDesign }: FormingProps) {
+  const name = KINDS[kind];
+  const stop = () => (kind === "planet" ? choosePlanetPreset(id, true) : chooseDesign(id, true));
   // It was just found, or the page opened on one that waits.
   useEffect(() => {
-    if (from) nudgeDesigns();
-  }, [from]);
+    if (!isAway) nudgeDesigns();
+  }, [id, isAway]);
   const { line } = useDesignLine();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hold = line?.hold?.why === "busy" ? null : line?.hold;
+  // Without its essay this one is out of the line, whatever holds the others.
+  const hold = isAway || line?.hold?.why === "busy" ? null : line?.hold;
+  // The buttons can also leave by themselves, when the wait is over.
+  const buttons = useCallback((row: HTMLElement | null) => {
+    const around = row?.closest<HTMLElement>("[data-creature]");
+    return () => {
+      if (row?.contains(document.activeElement)) rescueFocus(() => around);
+    };
+  }, []);
   const act = (work: () => Promise<void>) => (event: MouseEvent<HTMLElement>) => {
     // What was pressed can leave with the silhouette, and what stands around it stays.
     const around = event.currentTarget.closest<HTMLElement>("[data-creature]");
@@ -183,7 +197,7 @@ export function Forming({ kind, from, entry, hasDesign }: FormingProps) {
               ? `Your ${name} will start forming around ${shownTime(hold.until)}.`
               : `Your ${name} will keep its place.`}
           </>
-        ) : !from ? (
+        ) : isAway ? (
           "Its design waits until its essay leaves Trash."
         ) : (
           <span className="forming-now">
@@ -194,62 +208,28 @@ export function Forming({ kind, from, entry, hasDesign }: FormingProps) {
           </span>
         )}
       </p>
-      {entry && (
+      {hasLink && (
         <p>
-          <Link href={`/journal/${entry}`}>Open its entry</Link>
+          <Link href={`/journal/${id}`}>Open its entry</Link>
         </p>
       )}
-      <div className="row">
-        {hold?.why === "failed" && (
-          <Button busy={busy} onClick={act(retryDesigns)}>
-            Try again
-          </Button>
-        )}
-        {hold?.why === "paused" && (
-          <Button busy={busy} onClick={act(resumeDesigns)}>
-            Resume
-          </Button>
-        )}
-        {from && (
-          <Button busy={busy} onClick={act(() => stop(from))}>
-            {hasDesign ? "Keep the old design" : "Use a preset"}
-          </Button>
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="small">
-          {error}
-        </p>
+      {/* While it is being made there is nothing to press. These are for one that is not. */}
+      {(hold || isAway) && (
+        <div className="row" ref={buttons}>
+          {hold?.why === "failed" && (
+            <Button icon="retry" iconOnly="Try again" busy={busy} onClick={act(retryDesigns)} />
+          )}
+          {hold?.why === "paused" && (
+            <Button icon="resume" iconOnly="Resume" busy={busy} onClick={act(resumeDesigns)} />
+          )}
+          <Button
+            icon={hasDesign ? "restore" : "preset"}
+            iconOnly={hasDesign ? "Keep the old design" : "Use a preset"}
+            busy={busy}
+            onClick={act(stop)}
+          />
+        </div>
       )}
-    </div>
-  );
-}
-
-/** Before a creature is unlocked, the writer can keep its essay out of what is sent. */
-export function PresetChoice({ essayId, isPreset }: { essayId: string; isPreset: boolean }) {
-  const [chosen, setChosen] = useState(isPreset);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div>
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={chosen}
-          onChange={({ target }) => {
-            const next = target.checked;
-            setChosen(next);
-            setError(null);
-            choosePreset(essayId, next).catch((reason: unknown) => {
-              setChosen(!next);
-              setError(messageOf(reason));
-            });
-          }}
-        />
-        <span>
-          Use a preset
-          <span className="choice-hint small quiet">Picks a built-in creature and skips your AI</span>
-        </span>
-      </label>
       {error && (
         <p role="alert" className="small">
           {error}

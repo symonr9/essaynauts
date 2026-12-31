@@ -2,6 +2,8 @@
 
 **Status** In progress on `feat/phase-2`. The maintainer approved building artifacts and celestial events and writing rules for the other categories on 2026-12-21. The rules for those others are proposals. The stored record is this record's choice and needs approval before readers rely on it.
 
+**Amended on 2026-12-30.** Rule 1 holds for artifacts and events. Planets and Flora are now earned by counting works and Notes. See [0088](0088-planets.md). [0089](0089-life-on-planets.md) lets time and events change a creature that was already found. It earns no new find.
+
 ## Context
 
 Reading earns Flora and writing earns Fauna. Nothing marks the two habits Essaynauts cares about most: returning to an idea with evidence, and putting two books side by side. The [roadmap](../roadmap.md#phase-2-discoveries) listed seven categories and asked what earns each one, how repeats work and how a collectible differs from scenery.
@@ -39,7 +41,7 @@ Reading earns Flora and writing earns Fauna. Nothing marks the two habits Essayn
 
 ## Trade-offs
 
-A name can repeat once a reader has most of the 84 names in a category. An artifact is an object and not a species, so a repeat is accepted. Entries have no nickname, observation or page of their own yet. The Home filter lists only books with plants or creatures, so an artifact from another book is found by search.
+A name can repeat once a reader has most of the 84 names in a category. An artifact is an object and not a species, so a repeat is accepted. Entries have no nickname, observation or page of their own yet. The Home filter lists only books with plants or creatures, so an artifact from another book is found by search. Since [0087](0087-journal-spreads.md) artifacts and events have spreads of their own and can be favorites.
 
 ## Verification
 

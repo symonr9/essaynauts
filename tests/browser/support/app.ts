@@ -231,3 +231,9 @@ export async function leaveCrop(page: Page) {
   await popup.getByRole("button", { name: "Skip cropping" }).click();
   await expect(popup).toBeHidden();
 }
+
+/** The first work brings a planet, and its window waits to be closed. Close it wherever it is in the way. */
+export const dismissPlanets = (page: Page) =>
+  page.addLocatorHandler(page.getByRole("dialog", { name: "You discovered a planet" }), (found) =>
+    found.getByRole("button", { name: "Done" }).click(),
+  );

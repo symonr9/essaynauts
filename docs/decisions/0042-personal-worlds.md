@@ -4,6 +4,8 @@
 
 **Revised on 2026-12-22.** A creature no longer has an outline before it is unlocked. See [0064](0064-world-tuning.md).
 
+**Amended on 2026-12-30.** A planet now comes from several works, and reading milestones earn nothing. See [0088](0088-planets.md).
+
 ## Book first, reader second
 
 Every planet must reflect its book in major features such as geography, climate, architecture or ecology. A reader should be able to point to the connection. Two readers of the same work get different personal interpretations. Keep one stable world per reader and work across editions, reimports and redraws. Keep edition-dependent moon counts separate.

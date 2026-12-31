@@ -6,9 +6,8 @@ import { useRef, useState } from "react";
 import { creditFor, isKeyFor, SHARE_ALIKE } from "@/features/lookup/shared/lookup";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { NoteList } from "@/features/notes/client/note-list";
-import { BookWorldView } from "@/features/worlds/client/book-world";
-import { BookWorldArt } from "@/features/worlds/client/essay-worlds";
-import { WorldModals } from "@/features/worlds/client/world-modal";
+import { RelatedButton } from "@/features/worlds/client/related";
+import { Research } from "@/features/worlds/client/research";
 import { isWebAddress, type NotePage } from "@/features/notes/shared/notes";
 import { BackLink } from "@/ui/back-link";
 import { ListSlot, PageTop } from "@/ui/page-top";
@@ -40,17 +39,17 @@ import { BookCover, CoverField, takeCoverMissed } from "./cover";
 import { EditionFields, editionText, type EditionValues, editionValues, NO_EDITION } from "./edition-fields";
 import { FactFields } from "./fact-fields";
 import { shownDate } from "../shared/dates";
+import type { Series } from "@/features/worlds/shared/worlds";
 import { MergeEntry } from "./merge-entry";
 import { ReadingFields, readingText, readingValues } from "./reading-fields";
 import { TagEditor } from "./tags";
 
-type View = "notes" | "world" | "reading" | "details";
+type View = "notes" | "reading" | "details";
 const VIEWS: Record<Medium, { value: View; label: string }[]> = Object.fromEntries(
   MEDIUM_OPTIONS.map(({ value, label }) => [
     value,
     [
       { value: "notes", label: "Quotes and notes" },
-      { value: "world", label: "World" },
       { value: "reading", label: wordsFor(value).own },
       { value: "details", label: `${label} details` },
     ],
@@ -75,8 +74,6 @@ interface DetailProps {
 function Detail({ book, onChange, onReload }: DetailProps) {
   const words = wordsFor(book.medium);
   const [view, setView] = useTab<View>(`book:${book.id}`, VIEWS[book.medium]);
-  /** Goes up when the reader adds something to this world. */
-  const [grown, setGrown] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isMerging, setMerging] = useState(false);
@@ -90,7 +87,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       onChange(await api<Book>("POST", `/books/${book.id}/${hidden ? "hide" : "unhide"}`));
       setNotice(
         hidden
-          ? `This ${words.noun} is hidden. You’ll still have its notes, essays and discoveries. Importing it again won’t bring it back.`
+          ? `This ${words.noun} is hidden. You’ll still have its notes, essays, planets and Flora. Importing it again won’t bring it back.`
           : `This ${words.noun} is back in your library.`,
       );
     } catch (reason) {
@@ -98,7 +95,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
     }
   };
   return (
-    <WorldModals>
+    <>
       <PageTop back={<BackLink home="/library" />} />
       <header className="panel stack book-header">
         <div className="row row-between">
@@ -108,11 +105,6 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             crop={book.coverCrop}
             size="small"
             medium={book.medium}
-          />
-          <BookWorldArt
-            bookId={book.id}
-            version={JSON.stringify([book.revision, book.discoveries, preferred?.pages, grown, merges])}
-            expected={book.discoveries.planetRevealed}
           />
           <div className="grow stack-tight">
             <h1>{book.title}</h1>
@@ -150,6 +142,11 @@ function Detail({ book, onChange, onReload }: DetailProps) {
                 />
               )}
             </nav>
+            <RelatedButton
+              bookId={book.id}
+              title={book.title}
+              version={JSON.stringify([book.status, book.hidden, merges])}
+            />
             <ActionMenu
               className="card-menu"
               label={`Actions for ${book.title}`}
@@ -188,14 +185,6 @@ function Detail({ book, onChange, onReload }: DetailProps) {
       {error && <Message tone="bad">{error}</Message>}
       <Tabs label={`About this ${words.noun}`} value={view} onChange={setView} options={VIEWS[book.medium]}>
         {view === "notes" && <BookNotes key={merges} book={book} />}
-        {view === "world" && (
-          <>
-            {book.medium === "article" && !book.discoveries.planetRevealed && (
-              <Message>Start or finish this article to discover its world.</Message>
-            )}
-            <BookWorldView key={merges} bookId={book.id} onChange={() => setGrown((times) => times + 1)} />
-          </>
-        )}
         {view === "reading" && (
           <Reading key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
         )}
@@ -216,6 +205,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
             />
             <About key={`${book.id}:${merges}`} book={book} onSaved={onChange} onReload={onReload} />
             {book.lookupKey && <Credits book={book} work={book.lookupKey} />}
+            <Research key={`research:${merges}`} bookId={book.id} />
             <Editions book={book} onChange={onChange} onNotice={setNotice} onReload={onReload} />
             <TagEditor
               key={`${book.id}:${merges}`}
@@ -227,7 +217,7 @@ function Detail({ book, onChange, onReload }: DetailProps) {
           </>
         )}
       </Tabs>
-    </WorldModals>
+    </>
   );
 }
 
@@ -246,6 +236,43 @@ function Credits({ book, work }: { book: Book; work: string }) {
         </>
       )}
     </p>
+  );
+}
+
+/** The other parts of its series, as covers in their order. */
+function InSeries({ bookId }: { bookId: string }) {
+  const { data } = useResource<Series>(`/books/${bookId}/series`);
+  if (!data?.series) return null;
+  const { name, slots } = data.series;
+  return (
+    <section className="stack-tight" aria-labelledby="series-title">
+      <h2 id="series-title">{name}</h2>
+      <ul className="series-covers">
+        {slots.map(({ place, work, isHidden }, index) => (
+          <li key={work?.id ?? index} className="small">
+            {work ? (
+              <Link
+                href={`/library/${work.id}`}
+                aria-current={work.id === bookId ? "page" : undefined}
+                data-tip={work.title}
+              >
+                <BookCover
+                  id={work.id}
+                  cover={work.cover}
+                  crop={work.coverCrop}
+                  medium={work.medium}
+                  size="small"
+                />
+                <span className="visually-hidden">{work.title}</span>
+              </Link>
+            ) : (
+              <span className="series-gap quiet">{isHidden ? "Hidden" : "Not in your library"}</span>
+            )}
+            {place !== null && <span className="quiet">{place}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -269,6 +296,7 @@ function BookNotes({ book }: { book: Book }) {
           />
         )}
       </Paged>
+      <InSeries bookId={book.id} />
       <section className="stack-tight" aria-label={`Essays about this ${wordsFor(book.medium).noun}`}>
         <h2>Essays</h2>
         {book.essays.length > 0 ? (
@@ -298,14 +326,13 @@ function useSave({ book, onSaved, onReload }: FormProps) {
   const [error, setError] = useState<{ text: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
-  const save = async (values: object, describe: (next: Book) => string = () => "") => {
+  const save = async (values: object) => {
     setBusy(true);
     setError(null);
     setDone("");
     try {
-      const next = await api<Book>("PATCH", `/books/${book.id}`, { baseRevision: book.revision, ...values });
-      onSaved(next);
-      setDone(`Saved. ${describe(next)}`.trim());
+      onSaved(await api<Book>("PATCH", `/books/${book.id}`, { baseRevision: book.revision, ...values }));
+      setDone("Saved.");
       return true;
     } catch (reason) {
       const stale = reason instanceof ApiError && reason.code === "stale_revision";
@@ -380,14 +407,7 @@ function Reading(props: FormProps) {
     // The count is sent only when the reader changed it, so a first finish still adds one.
     const readCount = Number(value.readCount);
     const values = { ...readingValues(value), ...(readCount !== book.readCount && { readCount }) };
-    const found = ({ discoveries }: Book) => Number(discoveries.started) + Number(discoveries.finished);
-    const saved = await save(values, (next) => {
-      const gained = found(next) - found(book);
-      const isNewWorld = next.discoveries.planetRevealed && !book.discoveries.planetRevealed;
-      if (isNewWorld) return `This ${wordsFor(next.medium).noun} has a world now.`;
-      return gained ? `${gained === 1 ? "A new Flora" : "Two new Flora"} grew in this world.` : "";
-    });
-    if (saved) draft.clear(value);
+    if (await save(values)) draft.clear(value);
   };
   return (
     <form
@@ -562,14 +582,7 @@ function About(props: FormProps) {
           onChange={(change) => set((now) => ({ facts: { ...now.facts, ...change } }))}
         />
       </div>
-      <Field
-        label="What it’s about"
-        hint={
-          book.discoveries.planetRevealed
-            ? "Setting, ideas or images. This won’t change its world."
-            : "Setting, ideas or images."
-        }
-      >
+      <Field label="What it’s about" hint="Setting, ideas or images.">
         {(control) => (
           <textarea
             {...control}

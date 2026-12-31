@@ -107,6 +107,8 @@ The digits after A identify the parent P1A task. The suffix identifies the subta
 
 ## 1G. Book Worlds and Field Journal
 
+[Decision 0088](../decisions/0088-planets.md) changed C01, C06a, C07, G03c, G03d and G04 after they were built. Works lead to planets, Notes grow Flora, and reading changes neither. [PLANET-01 to PLANET-12](../test-suites/05-book-worlds.md#planets-and-homes) hold the current checks.
+
 Requires 1B and 1C. The artwork work can proceed independently of 1D through 1F. Use the [variety study](variety.md) to compare designs.
 
 | ID | Deliverable | Acceptance |
@@ -130,7 +132,7 @@ Requires 1B and 1C. The artwork work can proceed independently of 1D through 1F.
 | G06a | Resolve compatible discovered pairs locally in either arrival order. Evaluate [bounded rules and Mythical exceptions](variety.md#how-many-interactions-should-we-build) with a crowded fixture. | BW-16 covers a lone specimen, a Flora and Fauna pair, two Fauna, missing partners and profile isolation. |
 | G06b | Show the interaction in a scene and prepare a description for both participants. | BW-16 prevents duplicate relationships on retries. Verify the journal views in G07. |
 | G06c | Render a book-specific Mythical power, relative scale or detached anatomy in context. | BW-17 checks the portrait, world scene, reduced-motion still and text with and without a partner. |
-| G07 | Add the journal spread, filtering, nicknames and private observations. | BW-05 and BW-16 verify both sides of each relationship, private observations and independent discoveries. |
+| G07 | Add the journal spread, filtering, nicknames and private observations. Turn it [page by page](../decisions/0087-journal-spreads.md). | BW-05 and BW-16 verify both sides of each relationship, private observations and independent discoveries. BW-23 and BW-41 to BW-43 verify the pages, favorites, steps and saved pictures. |
 | G07a | Reuse a text tier label on discovered Field Journal rows and details. Keep the locked preview unranked. | BW-18 checks all three labels visually and with a screen reader, before and after unlock and restart. |
 | G07b | Give selected planets a gentle idle movement. Keep labels and targets fixed. | BW-19 checks keyboard and pointer selection, scrolling and hidden views. |
 | G07c | Give selected specimens a fitting gesture. Reuse the resting pose for previews. | BW-09 and BW-19 check crisp pixels, tier secrecy and both themes. |

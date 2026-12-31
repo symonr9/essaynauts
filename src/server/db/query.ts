@@ -24,6 +24,12 @@ export function readDown(query: URLSearchParams): boolean | undefined {
   return dir === "desc";
 }
 
+/** The numbered page a list was asked for. Anything else is the first. */
+export function readPage(query: URLSearchParams): number {
+  const page = Number(query.get("page"));
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
 /** Continue a list after the last item shown. Works with any single sort value plus an ID. */
 export function readCursor(
   cursor: string | null,

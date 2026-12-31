@@ -6,7 +6,7 @@ const test = base.extend({
   server: async ({}, provide) => serve(provide, { search: standInParts }),
 });
 
-const CATEGORIES = ["General", "Writing", "Search and AI", "Worlds", "Your data"];
+const CATEGORIES = ["General", "Writing", "Search and AI", "Planets", "Your data"];
 const nav = (page: Page) => page.getByRole("navigation", { name: "Settings" });
 const open = (page: Page, name: string) => nav(page).getByRole("link", { name }).click();
 const smart = (page: Page) => page.getByRole("region", { name: "Smart search" });
@@ -49,15 +49,15 @@ test("UI-09 shows one category at a time, keeps words typed in another, and foll
   await open(page, "Search and AI");
   await page.getByLabel("AI provider").selectOption("claude");
   await page.getByLabel("Claude API key").fill("half a key");
-  await open(page, "Worlds");
+  await open(page, "Planets");
   await page.locator('.rail a[href="/library"]').click();
   await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Worlds", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Planets", level: 2 })).toBeVisible();
   await page.goBack();
   await page.getByLabel("AI provider").selectOption("claude");
   await page.getByLabel("Claude API key").fill("half a key");
-  await open(page, "Worlds");
+  await open(page, "Planets");
   await expect(page.getByLabel("Claude API key")).toBeHidden();
   await page.goBack();
   await expect(page.getByLabel("Claude API key")).toHaveValue("half a key");
@@ -273,7 +273,7 @@ test("BACKUP-01 the question before a restore still shows from another category"
     .getByLabel("Backup file")
     .setInputFiles({ name: "a.essaynauts", mimeType: "application/octet-stream", buffer: Buffer.from("a") });
   await page.getByRole("button", { name: "Continue" }).click();
-  await open(page, "Worlds");
+  await open(page, "Planets");
   release();
   const question = page.getByRole("dialog", { name: "Replace your library?" });
   await expect(question).toBeVisible();
@@ -356,7 +356,7 @@ test("UI-09 a change that fails after moving on is still reported", async ({ pag
   await page.getByRole("radio", { name: "Dreamlike" }).click();
   await open(page, "Writing");
   release();
-  await expect(page.getByText("Your change in Worlds wasn’t saved.")).toBeVisible();
+  await expect(page.getByText("Your change in Planets wasn’t saved.")).toBeVisible();
 });
 
 test("SEARCH-05 asks for a key when none was pasted", async ({ page, server }) => {

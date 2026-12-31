@@ -4,13 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
 import type { ImportSummary } from "@/features/imports/shared/imports";
-import {
-  WORLD_KINDS,
-  WORLD_VIEWS,
-  type WorldBookPage,
-  type WorldKind,
-  type WorldView,
-} from "@/features/worlds/shared/worlds";
+import { WORLD_KINDS, WORLD_VIEWS, type WorldKind, type WorldView } from "@/features/worlds/shared/worlds";
 import { Button, Dialog, Field, Message } from "@/ui/controls";
 import { FilterBar } from "@/ui/filter-bar";
 import { SearchBox } from "@/ui/search-box";
@@ -20,7 +14,7 @@ import { type Direction, IconSwitch, type SortOption, SortMenu } from "@/ui/swit
 import { IconLink } from "@/ui/icon-link";
 import { useKept } from "@/ui/use-kept";
 import { useResource } from "@/ui/use-resource";
-import { type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
+import { type BookPage, type DiscoveryPage, type Sort, type Status, STATUSES } from "../shared/library";
 import { ANY_STATUS, type Medium, MEDIUM_OPTIONS, TALK_KINDS, wordsFor } from "../shared/media";
 import { LIBRARY_START as START } from "../shared/filters";
 import { AddBook } from "./add-book";
@@ -62,7 +56,6 @@ export function LibraryPage() {
     tag: shown.tag,
     year: shown.year,
     kind: shown.kind,
-    worlds: "1",
     sort: shown.sort,
     dir: shown.dir,
     hidden: shown.hidden ? "1" : "",
@@ -78,7 +71,7 @@ export function LibraryPage() {
         title="Library"
         icon={iconFor("/library")}
         help="library"
-        lead="Every book, movie and game here is its own world."
+        lead="Everything you’ve read, watched, played and heard. New planets come from what you add."
         actions={
           <>
             <Button icon="tag" iconOnly="Edit tags" onClick={() => setTagging(true)} />
@@ -162,7 +155,7 @@ export function LibraryPage() {
                 </select>
               )}
             </Field>
-            <Field label="Kind of world">
+            <Field label="Series">
               {(control) => (
                 <select
                   {...control}
@@ -195,7 +188,7 @@ export function LibraryPage() {
         }
       />
       <Waiting />
-      <Paged<WorldBookPage> main path={`/books?${query}`} what="works">
+      <Paged<BookPage> main path={`/books?${query}`} what="works">
         {({ books }, { reload }) => (
           <LibraryList
             books={books}

@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { displayTitle } from "@/features/essays/shared/essays";
 import { BackLink } from "@/ui/back-link";
 import { useWindow } from "@/ui/in-window";
 import { useReplace } from "@/ui/item-window";
 import type { IconName } from "@/ui/icon";
 import { InWindowPart, PageTop, WINDOW_TITLE } from "@/ui/page-top";
-import { keptAt } from "@/ui/use-kept";
+import { keptAt, leaveFor } from "@/ui/use-kept";
 import { PageHeader } from "@/features/help/client/page-header";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { shownDay } from "@/features/library/shared/dates";
@@ -24,10 +24,15 @@ import type { Look } from "../shared/menagerie/creatures";
 import { motifOf } from "../shared/motifs";
 import { naturalHistoryOf } from "../shared/natural-history";
 import { TIER_LABEL } from "../shared/random";
-import type { SpecimenRecipe } from "../shared/specimens";
-import { shownName, type SpecimenPage } from "../shared/worlds";
-import { Habitat, Portrait, Scene, SpecimenLink, worldPath } from "./art";
-import { KIND_LABEL } from "./journal-page";
+import { drawSpecimen, specimenColors, type SpecimenRecipe } from "../shared/specimens";
+import { type JournalOrder, KIND_LABEL, shownName, type SpecimenPage } from "../shared/worlds";
+import { Habitat, Portrait, Scene, SpecimenLink, planetPath } from "./art";
+import { PlaceButton } from "./place-button";
+import { Forms, HoldButton } from "./forms";
+import { ChangeDesign } from "./change-design";
+import { FavoriteButton } from "./favorite";
+import { JOURNAL_STEPS, type JournalSteps, markSeen, showedEntry, turnJournal } from "./journal-place";
+import { savePicture } from "./save-picture";
 import { Forming } from "./design-line";
 import { Settling } from "./settling";
 
@@ -45,7 +50,7 @@ export function SpecimenPageView({ id }: { id: string }) {
 function Entry({ id }: { id: string }) {
   const resource = useResource<SpecimenPage>(`/journal/${id}`);
   return (
-    <Loaded resource={resource} what="this discovery">
+    <Loaded resource={resource} what="this find">
       {(specimen) => (
         <SpecimenDetails specimen={specimen} onSaved={resource.set} onReload={resource.reload} />
       )}
@@ -104,6 +109,11 @@ function originsOf({ roots = [] }: SpecimenRecipe): Record<string, string> {
 /** Everything about one discovery, with the reader's own observations below. */
 function SpecimenDetails(props: ObservationProps) {
   const isInWindow = useWindow() !== null;
+  const { id, isNew, isForming } = props.specimen;
+  useEffect(() => {
+    if (isNew && !isForming) markSeen([id]);
+  }, [id, isNew, isForming]);
+  useEffect(() => showedEntry(id), [id]);
   return (
     <>
       {isInWindow && <PageHeader title={shownName(props.specimen)} joined />}
@@ -114,57 +124,104 @@ function SpecimenDetails(props: ObservationProps) {
   );
 }
 
-/** The discoveries as the Field Journal shows them now, for stepping from one to the next. */
-export const JOURNAL_ORDER = "journal:order";
-
 /** The step that led to the entry shown now. Its button keeps focus, so the reader can press it again. */
 let lastStep: { label: string; to: string } | null = null;
+const keepStep = (step: typeof lastStep) => void (lastStep = step);
+
+/** The finds before and after one, each with its spread. */
+function placesAround({ pages }: JournalOrder, id: string) {
+  const all = pages.flatMap((ids, at) => ids.map((one) => ({ id: one, page: at + 1 })));
+  const at = all.findIndex((one) => one.id === id);
+  return at < 0 ? null : { [-1]: all[at - 1], 1: all[at + 1] };
+}
 
 /** The discoveries before and after this one, while its window is over the Field Journal. */
 function Neighbors({ id }: { id: string }) {
-  const around = useWindow();
+  const shown = useWindow();
   const replace = useReplace();
-  const steps = useRef<HTMLDivElement>(null);
+  const buttons = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    return () => void (isHere.current = false);
+  }, []);
   useEffect(() => {
     const step = lastStep;
     lastStep = null;
     // The window moved focus to its middle while the entry loaded. A reader who went elsewhere since stays there.
     if (step?.to === id && document.activeElement?.matches("body, .window-body"))
-      steps.current
+      buttons.current
         ?.querySelector<HTMLElement>(`[aria-label="${step.label}"]`)
         ?.focus({ preventScroll: true });
   }, [id]);
-  if (around?.under !== "/journal") return null;
-  const order = keptAt<string[]>(JOURNAL_ORDER) ?? [];
-  const at = order.indexOf(id);
-  if (at < 0 || order.length < 2) return null;
-  const step = (label: string, icon: IconName, to: string | undefined) => (
+  const isOver = shown?.under === "/journal";
+  const [steps, setSteps] = useState(() => keptAt<JournalSteps>(JOURNAL_STEPS));
+  const read = useCallback(async (from: JournalSteps) => {
+    const order = await api<JournalOrder>("GET", `/spreads/order?${from.query}`);
+    const next = { ...from, order };
+    // The window may have closed meanwhile, and the journal then left another question.
+    if (!isHere.current) return null;
+    leaveFor(JOURNAL_STEPS, next);
+    setSteps(next);
+    return order;
+  }, []);
+  useEffect(() => {
+    // Read before the reader can change the find, which may take it off a filtered list. A step tries again.
+    if (isOver && steps && !steps.order) read(steps).catch(() => {});
+  }, [isOver, steps, read]);
+  if (!isOver || !steps || steps.total < 2) return null;
+  const around = steps.order && placesAround(steps.order, id);
+  if (steps.order && !around) return null;
+  const go = async (label: string, by: -1 | 1) => {
+    setProblem(null);
+    setBusy(true);
+    try {
+      const order = steps.order ?? (await read(steps));
+      const to = order && placesAround(order, id)?.[by];
+      if (!to) return;
+      turnJournal(to.page, id);
+      keepStep({ label, to: to.id });
+      replace(`/journal/${to.id}`);
+    } catch (reason) {
+      setProblem(messageOf(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const hasStep = (by: -1 | 1) => !around || around[by] !== undefined;
+  const step = (label: string, icon: IconName, by: -1 | 1) => (
     <Button
       kind="quiet"
       icon={icon}
       iconOnly={label}
-      aria-disabled={!to}
+      busy={busy}
+      aria-disabled={!hasStep(by)}
       // Read with the button, so a screen reader hears which entry a step led to.
       aria-describedby={WINDOW_TITLE}
-      onClick={() => {
-        if (!to) return;
-        lastStep = { label, to };
-        replace(`/journal/${to}`);
-      }}
+      onClick={() => void go(label, by)}
     />
   );
   return (
-    <div ref={steps} className="item-steps" role="group" aria-label="Other discoveries">
-      {step("Previous discovery", "back", order[at - 1])}
-      {step("Next discovery", "next", order[at + 1])}
+    <div ref={buttons} className="item-steps" role="group" aria-label="Other finds">
+      {problem && (
+        <span role="alert" className="small field-error">
+          {problem}
+        </span>
+      )}
+      {step("Previous find", "back", -1)}
+      {step("Next find", "next", 1)}
     </div>
   );
 }
 
 function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boolean }) {
-  const { recipe, book, essay, home, encounters, tier, kind, name } = specimen;
-  const [first] = encounters;
+  const { recipe, book, essay, home, planet, friends, tier, kind, name } = specimen;
+  // Only someone who still lives there can stand beside it.
+  const near = planet && friends.find(({ friend }) => friend.planet?.id === planet.id)?.friend;
   const look = recipe?.kind === "fauna" ? recipe.look : undefined;
+  const grown = recipe?.kind === "fauna" ? recipe.grown : undefined;
   const drawn = recipe?.drawn;
   const { isForming } = specimen;
   return (
@@ -172,7 +229,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
       <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
           {look && !isForming ? (
-            <Habitat look={look} small={compact} />
+            <Habitat look={look} grown={grown} small={compact} />
           ) : (
             <Portrait
               specimen={specimen}
@@ -186,38 +243,55 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           <div className="stack-tight">
             {!compact && <h1>{shownName(specimen)}</h1>}
             {specimen.nickname && <p className="quiet">{name}</p>}
-            <p>
+            <div className="row">
               <span className="badge">
                 {TIER_LABEL[tier]} {KIND_LABEL[kind]}
-              </span>{" "}
+              </span>
               {recipe && !isForming && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
-            </p>
+              <FavoriteButton find={specimen} name={shownName(specimen)} />
+              <PlaceButton find={specimen} />
+              <HoldButton specimen={specimen} />
+              {recipe && !isForming && <SaveButton recipe={recipe} name={name} />}
+            </div>
           </div>
           {isForming ? (
-            <Forming kind={kind} from={kind === "flora" ? specimen.id : (essay?.id ?? null)} />
+            <Forming
+              kind={kind}
+              id={specimen.id}
+              isAway={kind === "fauna" && !essay}
+              hasDesign={drawn !== undefined}
+            />
           ) : recipe ? (
             <>
               <p>
                 {drawn ? drawn.about : [recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}
               </p>
+              {grown && <p>{grown.text}</p>}
               {recipe.power && <p>{recipe.power}</p>}
+              {specimen.isEvolving && <p>Something is changing. Its next form is on its way.</p>}
               <Traits traits={{ ...traitsOf(recipe), ...(!drawn && originsOf(recipe)) }} />
             </>
           ) : (
             <Message tone="warn">Couldn’t show its picture and traits. Your observations are safe.</Message>
           )}
           <p className="small">
-            {book ? (
+            {planet ? (
               <>
-                Lives in <Link href={worldPath(book.id)}>{book.title}</Link>
+                Lives on <Link href={planetPath(planet.id)}>{planet.name}</Link>
               </>
-            ) : specimen.inHidden ? (
-              "Its world is hidden from your library"
             ) : (
-              "Doesn’t belong to a world"
+              "Not placed yet"
             )}
             {" · Found on "}
             {shownDay(specimen.foundAt)}
+            {book ? (
+              <>
+                {" from "}
+                <Link href={`/library/${book.id}`}>{book.title}</Link>
+              </>
+            ) : (
+              specimen.inHidden && " from a hidden work"
+            )}
             {essay && (
               <>
                 {" while writing "}
@@ -225,8 +299,10 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               </>
             )}
           </p>
+          <ChangeDesign specimen={specimen} canDesign={specimen.canDesign} />
         </div>
       </div>
+      <Forms specimen={specimen} />
       {!isForming && (look || drawn) && specimen.keywords.length > 0 && (
         <Origins look={look} specimen={specimen} />
       )}
@@ -239,27 +315,50 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
       {recipe && !isForming && (
         <Scene
           small={compact}
-          home={home}
-          residents={first ? [specimen, first.partner] : [specimen]}
-          label={[`${name} where it lives.`, recipe.power, first && `${first.partner.name} is nearby.`]
+          home={home?.recipe && !home.isForming ? { ...home, recipe: home.recipe } : null}
+          residents={near ? [specimen, near] : [specimen]}
+          label={[`${name} where it lives.`, recipe.power, near && `${near.name} is nearby.`]
             .filter(Boolean)
             .join(" ")}
         />
       )}
-      {encounters.length > 0 && (
-        <section className="stack-tight" aria-labelledby={`${specimen.id}-encounters`}>
-          <h2 id={`${specimen.id}-encounters`}>Seen together</h2>
-          <ul className="stack-tight">
-            {encounters.map(({ text, partner }) => (
-              <li key={`${partner.id}:${text}`} className="row">
-                <SpecimenLink specimen={partner} />
-                <span className="grow">{text}</span>
+      {friends.length > 0 && (
+        <section className="stack-tight" aria-labelledby={`${specimen.id}-friends`}>
+          <h2 id={`${specimen.id}-friends`}>Friends</h2>
+          <ul className="friends">
+            {friends.map(({ friend, since }) => (
+              <li key={friend.id}>
+                <SpecimenLink specimen={friend}>
+                  <span className="small quiet"> Since {shownDay(since)}</span>
+                </SpecimenLink>
               </li>
             ))}
           </ul>
         </section>
       )}
     </article>
+  );
+}
+
+function SaveButton({ recipe, name }: { recipe: SpecimenRecipe; name: string }) {
+  const [hasFailed, setFailed] = useState(false);
+  return (
+    <>
+      <Button
+        kind="quiet"
+        icon="download"
+        iconOnly="Save as picture"
+        onClick={() => {
+          setFailed(false);
+          savePicture(drawSpecimen(recipe), specimenColors(recipe), name).catch(() => setFailed(true));
+        }}
+      />
+      {hasFailed && (
+        <span role="alert" className="small field-error">
+          Couldn’t save the picture. Try again.
+        </span>
+      )}
+    </>
   );
 }
 

@@ -199,6 +199,8 @@ export interface BookSummary {
   /** Names the stored cover. It changes whenever the picture does. */
   cover: string | null;
   coverCrop: CoverCrop | null;
+  series: string | null;
+  seriesPlace: number | null;
 }
 
 export interface BookPage {
@@ -215,8 +217,6 @@ export interface Book extends BookSummary {
   startedOn: string | null;
   readCount: number;
   genre: string | null;
-  series: string | null;
-  seriesPlace: number | null;
   firstYear: number | null;
   description: string | null;
   reflection: string | null;
@@ -227,8 +227,6 @@ export interface Book extends BookSummary {
   hidden: boolean;
   editions: (Edition & { goodreadsId: string | null })[];
   tags: Tag[];
-  /** Discoveries already earned. They stay when the status changes. */
-  discoveries: { planetRevealed: boolean; started: boolean; finished: boolean };
   essays: { id: string; title: string }[];
 }
 
@@ -236,8 +234,9 @@ export interface Book extends BookSummary {
 export interface Discovery {
   id: string;
   kind: "planet" | "started" | "finished";
-  bookId: string;
-  title: string;
+  /** The work behind it. Null when the reader hid or removed it. */
+  bookId: string | null;
+  title: string | null;
 }
 
 export interface DiscoveryPage {

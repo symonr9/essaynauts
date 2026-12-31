@@ -377,18 +377,17 @@ describe("MED-13 one library, several sources", () => {
     expect(only).toMatchObject({ rating: 4.5, finishedOn: "2026-01-01", readCount: 2, status: "finished" });
   });
 
-  it("stores what a new work is, earns its discoveries and names nothing in the audit", async () => {
+  it("stores what a new work is, counts it toward a planet and names nothing in the audit", async () => {
     const done = await run(
       imdb("tt2,10,2026-01-01,The Slow Tide,u,TV Mini Series,8,50,2004,Drama,9,2004-01-01,"),
     );
-    expect(done).toMatchObject({ applied: 1, gained: 3 });
+    expect(done).toMatchObject({ applied: 1, gained: 1 });
     const { id } = works()[0]!;
     expect(await ok("GET", `/books/${id}`)).toMatchObject({
       medium: "show",
       facts: { runtime: 50 },
       firstYear: 2004,
       mediumFixed: true,
-      discoveries: { finished: true },
     });
     expect(JSON.stringify(app.db.select().from(auditEvent).all())).not.toContain("Slow Tide");
   });

@@ -244,9 +244,12 @@ export function Notice({ children }: { children: ReactNode }) {
 }
 
 const Leave = createContext<() => void>(() => {});
+const Finish = createContext<() => void>(() => {});
 
 /** Close the dialog around this. It asks first when the reader entered something. */
 export const useLeave = () => useContext(Leave);
+/** Close the dialog around this once its work is done. It asks nothing, and focus goes back to what opened it. */
+export const useFinish = () => useContext(Finish);
 
 interface DialogProps {
   title: string;
@@ -392,7 +395,9 @@ export function Dialog({ title, titleId, isItem = false, open, onClose, wide, bu
                 {/* Closing the dialog itself lets the browser return focus before the page removes it. */}
                 <Button kind="quiet" icon="close" iconOnly="Close" onClick={leave} />
               </div>
-              <Leave value={leave}>{children}</Leave>
+              <Leave value={leave}>
+                <Finish value={close}>{children}</Finish>
+              </Leave>
             </div>
           )}
         </Surrounding>
@@ -469,6 +474,8 @@ interface DiscardButtonProps {
   label: string;
   /** Its name while nothing is entered. Without one, the button is there only when something is. */
   idle?: string;
+  /** Show only this icon, beside other actions. */
+  icon?: IconName;
   busy?: boolean;
   onDiscard: () => void;
   /** What stays, or that it cannot be undone. */
@@ -476,13 +483,18 @@ interface DiscardButtonProps {
 }
 
 /** Let go of what was typed in a form on a page. */
-export function DiscardButton({ dirty, label, idle, busy, onDiscard, children }: DiscardButtonProps) {
+export function DiscardButton({ dirty, label, idle, icon, busy, onDiscard, children }: DiscardButtonProps) {
   const [asking, setAsking] = useState(false);
   return (
     <>
       {(dirty || idle) && (
-        <Button busy={busy} onClick={() => (dirty ? setAsking(true) : onDiscard())}>
-          {dirty ? label : idle}
+        <Button
+          icon={icon}
+          iconOnly={icon && (dirty ? label : idle)}
+          busy={busy}
+          onClick={() => (dirty ? setAsking(true) : onDiscard())}
+        >
+          {!icon && (dirty ? label : idle)}
         </Button>
       )}
       <Confirm

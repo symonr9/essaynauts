@@ -2,21 +2,23 @@
 
 **Status** Accepted as a direction on 2026-12-29, details proposed. The maintainer asked for a model to be the default when one is set up, for it to get only the title and selected keywords, for the art to stay in the pixel style, for every word on the page to be new, and for a shared limit. Built for Fauna first. On the same day the maintainer asked for planets and Flora with the same strategies, and both are built. Builds on [0066](0066-grounded-answers.md) and [0080](0080-keyword-fauna.md).
 
+**Amended on 2026-12-30.** [0089](0089-life-on-planets.md) adds two requests to the same line: the next form of a creature, and the line for a new friendship. [0088](0088-planets.md) lets a planet come from several works and a plant from Notes. A planet's request lists up to five of its works, with at most 16 words for each when there are several. A plant's request adds up to three theme names from the app's own list and no longer says whether the work was started or finished. The words of a Note are never sent. A plant waits for its design only once it is full grown.
+
 ## Context
 
 The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their names and habits come from fixed lists. A model can design a creature that could belong to no other essay. It also costs money, takes time and sends something elsewhere.
 
 ## Decision
 
-1. **Two modes, named for what they do.** Dynamic makes a new design. Preset picks from the built-in set. Dynamic is the default once an AI provider is set up. Without one, everything is a preset. Settings, under Worlds, says what Dynamic sends and to which model.
+1. **Two modes, named for what they do.** Dynamic makes a new design. Preset picks from the built-in set. Dynamic is the default once an AI provider is set up. Without one, everything is a preset. Settings, under Planets, says what Dynamic sends and to which model.
 2. **The model gets a title and single words.** It is sent the essay's title, up to 40 keywords, the rarity, the size and up to 12 names it gave earlier creatures. It never gets a sentence. Words that look like names of people or places are left out.
 3. **The model describes and the app draws.** The reply is JSON in a [fixed shape](../ai/contracts.md): a name, the text of the entry, up to 8 colors and up to 48 simple shapes. The app paints them on the same 48 pixel grid with the same outline and three tones as every preset. It never accepts an image.
 4. **The rules still decide the rest.** Rarity, size and what a creature offers its neighbors come from its seed, as before. A model cannot make a creature rare.
 5. **One line, one at a time.** The newest creature goes first. A design that cannot be used, or a reply that breaks off, is asked for once more, and then the creature takes a preset. It is not asked for again while the line is paused. When the model declines, the creature takes a preset at once. A name or picture that is already in the collection counts as one that cannot be used.
 6. **A limit for each hour.** It is 20 unless the reader changes it, from 5 to 100, or turns it off in Settings. Retries and failures count. The count comes from the activity log, so restarting the app or opening another tab changes nothing. Past the limit, creatures wait.
-7. **A problem with the account holds the whole line.** Nothing switches to a preset unless the reader says so. The page says why, and offers **Try again** and **Use a preset**.
-8. **Nothing waits for a design.** At unlock the creature gets an entry with a built-in creature behind a silhouette. The reader can open it, give it a nickname and write about it. The design takes its place when it is ready, and what the reader wrote stays. **Use a preset** shows the built-in one at once. The silhouette is only a stand-in, so the design can have another shape. A design has its own lane, so it never blocks a question to AI. The maintainer asked for this on 2026-12-29, after an earlier version left the place empty.
-9. **An essay can opt out.** **Use a preset**, before unlocking, keeps its title and keywords from being sent.
+7. **A problem with the account holds the whole line.** Nothing switches to a preset unless the reader says so. The page says why, and offers **Try again** and **Use a preset**. A paused line and one at its hourly limit offer **Use a preset** too. For something that has a Dynamic design already, that button is **Keep the old design**.
+8. **Nothing waits for a design.** At unlock the creature gets an entry with a built-in creature behind a silhouette. The reader can open it, give it a nickname and write about it. The design takes its place when it is ready, and what the reader wrote stays. Nothing on the page offers to interrupt a design that is on its way. The silhouette is only a stand-in, so the design can have another shape. A design has its own lane, so it never blocks a question to AI. The maintainer asked for this on 2026-12-29, after an earlier version left the place empty.
+9. **A finished design can change.** The entry of a plant or creature offers **New design** and **Use a preset**, and so does the essay's page for its creature. When it has a preset, **Shuffle** picks another one from a new seed, with or without AI. The rarity, what it offers its neighbors, the nickname and the observations stay. The app does not keep a Dynamic design it replaces, so it asks first. Leaving a Dynamic design makes a preset from the same seed with today's settings. If a new design fails, the old one stays.
 10. **A restore pauses the line,** so an old library cannot spend anything by itself. The pause is saved before anything is replaced. It is paused with AI off or in Preset mode too, because the reader may turn a model on before the waiting creatures have taken presets. A restore stops when the AI settings cannot be read, so it never writes over a key.
 11. **A creature that is kept keeps its name and story.** When an essay is deleted for good, its keywords go. A Dynamic creature the reader chose to keep stays whole, and the dialog says it may mention the essay. Its name is no longer sent to a model.
 
@@ -24,11 +26,11 @@ The [presets](0080-keyword-fauna.md) match an essay by its keywords, but their n
 
 The rules above hold for all three. These are the differences.
 
-1. **They grow from a work.** The model gets the work's kind, title and creator and up to 40 single words from its description, genre and research. It never gets a quote, a note, a tag or a rating. For Flora it also gets whether starting or finishing the work earned it, and for a planet the app's own line for what makes it remarkable.
+1. **They grow from a work.** The model gets the work's kind, title and creator and up to 40 single words from its description, genre and research. It never gets a quote, a note, a tag or a rating. For Flora it also gets the themes of its Notes, as names from the app's own list, and for a planet the app's own line for what makes it remarkable.
 2. **A planet is drawn on the same globe.** The model picks one of the six outlines, one of the six kinds of land, colors, two to four small things on 16 pixel squares and flat markings. The app adds the outline, the dark side, the moons and what makes the planet Rare or Mythical. Land and sea that look alike are refused.
-3. **Reading still changes a planet.** The model picks which of the five changes suits the work and writes a sentence for each step. The app draws the steps.
+3. **A planet still changes in three steps.** Time and residents bring them. The model picks which of the five changes suits the work and writes a sentence for each step. The app draws the steps.
 4. **One line and one limit for all three.** The newest goes first, so an import of many works never holds up what the reader just found.
-5. **What was there stays.** Planets and Flora found before a model was set up keep their look. **New design**, under **Change this world**, asks for one. The old planet stays if that fails or the reader stops waiting. A planet the reader changes by hand drops the design that was on its way.
+5. **What was there stays.** Planets and Flora found before a model was set up keep their look. **New design**, under **Change this planet**, asks for one. The old planet stays if that fails. The app does not ask first, because **Undo the last change** brings the last look back until the app is loaded again. A planet the reader changes by hand drops the design that was on its way.
 6. **A hidden work is never sent.** Hiding one, or merging into a hidden one, gives what waits its built-in look, also when it is shown again later.
 
 A planet waits only after the reader opened it.
@@ -43,7 +45,9 @@ A planet waits only after the reader opened it.
 
 ## Trade-offs
 
-A reader who turned AI on for summaries now also sends titles and keywords when they unlock Fauna. This follows the maintainer's request that AI be preferred. Settings says so, and Preset turns it off. Adding a work now sends its title and creator too. There is no choice for one work before it is sent, other than hiding it.
+A reader who turned AI on for summaries now also sends titles and keywords when they unlock Fauna. This follows the maintainer's request that AI be preferred. Settings says so, and Preset turns it off. Adding a work now sends its title and creator too. There is no choice for one work before it is sent, other than hiding it. There is none for one essay either.
+
+An earlier version had a **Use a preset** checkbox beside **Unlock Fauna**, which kept one essay from being sent, and a button to stop a design that was forming. The maintainer asked on 2026-12-30 to remove both because they cluttered the page and interrupted the wait. That also takes away the choice for one essay. A reader now chooses **Preset** in Settings first. An essay that was opted out before keeps that choice until the reader asks for a new design.
 
 An import of a hundred works takes many hours at the usual limit. Their silhouettes stay until then.
 
@@ -56,7 +60,7 @@ New flows: an essay's title and keywords, or a work's title, creator and keyword
 | Threat | Score | Control | Check |
 | --- | --- | --- | --- |
 | Disclosure. More of an essay is sent than the reader expects. | 31 | A title and single words only, from a function with a fixed set of fields | BW-36 in `designs.test.ts` |
-| Disclosure. A private essay is sent because AI is on. | 30 | **Use a preset** for one essay, and Preset for all. Both are checked before each request and again before a design is kept. | BW-36 and BW-37 |
+| Disclosure. A private essay is sent because AI is on. | 30 | Preset in Settings, for all essays. It is checked before each request and again before a design is kept. The choice for one essay was removed on 2026-12-30, so this risk is higher than before. | BW-36 |
 | Disclosure. A quote, note or tag goes out with a work. | 29 | A function with a fixed set of columns that never reads them | BW-38 in `world-designs.test.ts` |
 | Disclosure. The title of a work the reader hid is sent. | 28 | Hidden works are left out when the line looks for work, before a second request and before a design is kept | BW-38 in `world-designs.test.ts` |
 | Denial of service. An import of many works spends money. | 34 | The same line and hourly limit for all three kinds | BW-38 in `world-designs.test.ts` |
@@ -80,7 +84,8 @@ New flows: an essay's title and keywords, or a work's title, creator and keyword
 - A title is sent whole, with any name in it.
 - The model is asked to be gentle about grief, illness and violence. Nothing checks that it was.
 - An essay in a language without spaces, or one other than English, gives few or no keywords. The design then rests on its title.
-- **Seen together** still uses fixed lines, because it is about two creatures.
+- A new design for an older plant or creature waits behind newer discoveries, because their order is when they were found.
+- A design that was already sent can still arrive after the reader took a preset on a paused line and then asked for a new design. It is kept as that new design.
 - Designs continue only while a page of the app is open. One that was already sent is kept if the page closes.
 - The name of the built-in creature is hidden, but its recipe reaches the page to draw the silhouette.
 

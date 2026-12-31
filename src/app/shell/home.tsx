@@ -10,7 +10,6 @@ import {
   type HomeReading,
   type HomeSummary,
   type HomeWeek,
-  type HomeWorld,
 } from "@/features/home/shared/summary";
 import { useSettings } from "@/features/settings/client/settings-context";
 import { AddBook } from "@/features/library/client/add-book";
@@ -22,9 +21,13 @@ import { ImportsWaiting } from "@/features/note-import/client/in-progress";
 import { kindLabel, type NotePage } from "@/features/notes/shared/notes";
 import { kindName, wordsFor } from "@/features/library/shared/media";
 import { shownDay } from "@/features/library/shared/dates";
-import { Globe, Portrait, worldPath } from "@/features/worlds/client/art";
+import { PlanetArt, planetPath, Portrait } from "@/features/worlds/client/art";
 import { useArrivingArt } from "@/features/worlds/client/settling";
-import { shownName } from "@/features/worlds/shared/worlds";
+import { LogLine } from "@/features/worlds/client/planet-log";
+import { planetNews } from "@/features/worlds/client/living";
+import type { PlanetNews } from "@/features/worlds/shared/planet-life";
+import type { Planet } from "@/features/worlds/shared/planets";
+import { shownName, type Specimen } from "@/features/worlds/shared/worlds";
 import { Button, Notice } from "@/ui/controls";
 import { Icon, type IconName } from "@/ui/icon";
 import { IconLink } from "@/ui/icon-link";
@@ -68,9 +71,8 @@ function Overview({ headingRef }: { headingRef: Ref<HTMLHeadingElement> }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   useArrivingArt(
-    [...(data?.worlds ?? []), data?.latest?.world]
-      .filter((world) => world && !world.recipe)
-      .map((world) => world!.bookId)
+    [...(data?.planets ?? []), ...(data?.journal.newest ?? []), data?.latest?.creature]
+      .flatMap((one) => (one && !one.recipe ? [one.id] : []))
       .join(),
     reload,
   );
@@ -127,7 +129,7 @@ interface SummaryProps {
 }
 
 function Summary({ summary, reload, onAddBook }: SummaryProps) {
-  const { counts, latest, worlds, journal, weeks } = summary;
+  const { counts, latest, planets, journal, weeks } = summary;
   const isEmpty = !counts.books && !counts.notes && !counts.essays;
   return (
     <>
@@ -174,7 +176,7 @@ function Summary({ summary, reload, onAddBook }: SummaryProps) {
             <RecentNotes />
           </div>
           <div className="home-cards">
-            <RecentWorlds worlds={worlds} />
+            <RecentPlanets planets={planets} />
             <Journal journal={journal} />
           </div>
           <Activity weeks={weeks} />
@@ -213,25 +215,23 @@ function Section({ title, more, children }: SectionProps) {
   );
 }
 
-function Thumbnail({ world }: { world: HomeWorld }) {
-  const { recipe, isForming, stage, moons, influence } = world;
-  return (
-    <span className="sky home-globe">
-      <Globe recipe={recipe} isForming={isForming} stage={stage} moons={moons} influence={influence} />
-    </span>
-  );
-}
-
 function Latest({ essay }: { essay: NonNullable<HomeSummary["latest"]> }) {
+  const { creature, planet } = essay;
   return (
     <Section title="Continue writing">
       <Link className="home-latest" href={`/essays/${essay.id}`}>
-        {essay.world && <Thumbnail world={essay.world} />}
+        {(creature || planet) && (
+          <span className="sky home-latest-art">
+            {creature && <Portrait specimen={creature} />}
+            {planet && <PlanetArt planet={planet} />}
+          </span>
+        )}
         <span className="stack-tight">
           <span className="serif home-latest-title">{displayTitle(essay.title)}</span>
           <span className="small quiet">
             {plural(essay.wordCount, "word")}
-            {essay.world && ` · ${essay.world.title}`}
+            {creature && ` · ${shownName(creature)}`}
+            {creature && planet && ` on ${planet.name}`}
           </span>
         </span>
       </Link>
@@ -351,24 +351,51 @@ function RecentNotes() {
   );
 }
 
-function RecentWorlds({ worlds }: { worlds: HomeWorld[] }) {
+function RecentPlanets({ planets }: { planets: Planet[] }) {
   return (
-    <Section title="Recent worlds" more={{ href: "/library", label: "Open the library" }}>
-      {worlds.length ? (
+    <Section title="Newest planets" more={{ href: "/planets", label: "Open your planets" }}>
+      {planets.length ? (
         <ul className="home-worlds">
-          {worlds.map((world) => (
-            <li key={world.bookId}>
-              <Link className="world-link" href={worldPath(world.bookId)}>
-                <Thumbnail world={world} />
-                <span className="small">{world.title}</span>
+          {planets.map((planet) => (
+            <li key={planet.id}>
+              <Link className="world-link" href={planetPath(planet.id)}>
+                <span className="sky home-globe">
+                  <PlanetArt planet={planet} />
+                </span>
+                <span className="small">{planet.name}</span>
               </Link>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="quiet">Add something to your library to discover its world.</p>
+        <p className="quiet">Add something to your library to find your first planet.</p>
       )}
+      {planets.length > 0 && <PlanetNewsLine />}
     </Section>
+  );
+}
+
+/** The latest big moment on any planet, or nothing. */
+function PlanetNewsLine() {
+  const [news, setNews] = useState<PlanetNews | null>(null);
+  useEffect(() => {
+    let isHere = true;
+    planetNews()
+      .then((reply) => isHere && setNews(reply.news))
+      .catch(() => {});
+    return () => void (isHere = false);
+  }, []);
+  return (
+    news && (
+      <p className="home-news">
+        <span>
+          <LogLine parts={news.parts} />
+        </span>
+        <span className="small quiet">
+          <Link href={planetPath(news.planet.id)}>{news.planet.name}</Link> · {shownDay(news.at)}
+        </span>
+      </p>
+    )
   );
 }
 
@@ -387,22 +414,29 @@ function Journal({ journal: { fauna, waiting, newest } }: { journal: HomeSummary
           aria-label={`${fauna} of ${fauna + waiting} Fauna found`}
         />
       )}
-      {newest ? (
-        <p className="home-newest">
-          <span className="sky">
-            <Portrait specimen={newest} />
-          </span>
-          <span className="small">
-            Newest: <strong>{shownName(newest)}</strong>
-            {newest.book && ` from ${newest.book.title}`}
-          </span>
-        </p>
+      {newest.length ? (
+        <ul className="home-worlds" aria-label="Newest finds">
+          {newest.map((find) => (
+            <Newest key={find.id} find={find} />
+          ))}
+        </ul>
       ) : (
-        <p className="small quiet">Write a long enough essay to unlock your first creature.</p>
+        <p className="small quiet">Save a note to plant your first seed.</p>
       )}
     </Section>
   );
 }
+
+const Newest = ({ find }: { find: Specimen }) => (
+  <li>
+    <Link className="world-link" href={`/journal/${find.id}`}>
+      <span className="sky home-globe">
+        <Portrait specimen={find} />
+      </span>
+      <span className="small">{shownName(find)}</span>
+    </Link>
+  </li>
+);
 
 const weekOf = (week: HomeWeek) => shownDay(week.start);
 

@@ -1,23 +1,33 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { stopEvolving } from "./forms";
+import { and, asc, count, desc, eq, exists, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { stopped } from "@/features/answers/server/providers";
 import { type Consent, consentOf, readJson, withModel } from "@/features/answers/server/ask";
 import { present, readAnswers, turnOf } from "@/features/answers/server/settings";
 import { isDynamic } from "@/features/answers/shared/answers";
-import { findBook } from "@/features/library/server/books";
 import { storedKind } from "@/features/library/shared/media";
 import { getSettings } from "@/features/settings/server/settings";
 import { readCandidates } from "@/features/words/server/keywords";
 import type { Db } from "@/server/db/library";
-import { auditEvent, book, creature, essay, milestone, planet, specimen } from "@/server/db/schema";
+import { auditEvent, book, creature, essay, planet, planetSource, specimen } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { faunaDesign, floraDesign, isPicture } from "../shared/drawn";
 import { isWorldPicture, worldDesign } from "../shared/drawn-world";
 import { type Keyword, pickKeywords } from "../shared/keywords";
+import { motifOf } from "../shared/motifs";
 import { featureText, withWorldDesign } from "../shared/planet";
 import { withDesign, withPlantDesign } from "../shared/specimens";
 import type { DesignHold, DesignLine } from "../shared/worlds";
+import {
+  changesWaiting,
+  endEvolution,
+  endFriends,
+  findEvolution,
+  findFriends,
+  hasSource,
+  settleChanges,
+} from "./changing";
 import {
   AGAIN,
   FAUNA_SHAPE,
@@ -34,10 +44,14 @@ import {
   readContext,
   readPlanet,
   readSpecimen,
+  isPlanetNamed,
   settle,
+  settleBuiltIn,
   settleDrawn,
   showPreset,
-  showPresetWorld,
+  showPresetPlanet,
+  sourcesOf,
+  themesOf,
 } from "./settle";
 
 /*
@@ -59,17 +73,22 @@ const OWN_FAULT = new Set([...BROKEN, "answer_refused"]);
 const NEEDS_READER = new Set(["claude_key", "claude_credit", "ollama_key", "ollama_model"]);
 /** Words sent for one essay or work. The strongest come first. */
 const MOST_WORDS = 40;
+/** A planet names this many of its works, with fewer words for each when there are several. */
+const MOST_WORKS = 5;
+const WORDS_EACH = 16;
 const RECENT_NAMES = 12;
 /** A description longer than this says no more about a work. */
 const MOST_READ = 20_000;
 
 type Tx = App["db"] | Db;
-/** What waits for a model: an essay's creature, a work's plant or a work's planet. */
-interface Waiting {
-  kind: "fauna" | "flora" | "planet";
+/** What waits for a model: an essay's creature, a plant from Notes or a planet. */
+export interface Waiting {
+  kind: "fauna" | "flora" | "planet" | "evolution" | "friends";
   id: string;
   /** The newest goes first. A planet the reader asks for again has another, so an old reply is told apart. */
   since: string;
+  /** What a planet is made from now. A reply about works that the reader has hidden meanwhile is thrown away. */
+  from?: string;
   system: string;
   schema: Record<string, unknown>;
   /** What the model is told, or null when what is saved cannot be read. */
@@ -145,7 +164,20 @@ const total = { total: count() };
 /** A work the reader hid is never sent, so nothing of it waits. */
 const shown = isNull(book.hiddenAt);
 /** A planet the reader has not opened yet waits for that first. */
-const openPlanets = (app: App) => and(formingPlanets(app), isNotNull(planet.revealedAt), shown);
+const openPlanets = (app: App) =>
+  and(
+    formingPlanets(app),
+    isNotNull(planet.revealedAt),
+    exists(
+      app.db
+        .select({ id: book.id })
+        .from(planetSource)
+        .innerJoin(book, eq(book.id, planetSource.bookId))
+        .where(and(eq(planetSource.planetId, planet.id), shown)),
+    ),
+  );
+/** Flora from a work that is not hidden, or from Notes about no work. */
+const openFlora = (app: App) => and(formingFlora(app), or(isNull(specimen.bookId), shown));
 
 function totalWaiting(app: App): number {
   const fauna = app.db
@@ -157,24 +189,22 @@ function totalWaiting(app: App): number {
   const flora = app.db
     .select(total)
     .from(specimen)
-    .innerJoin(book, eq(book.id, specimen.bookId))
-    .where(and(formingFlora(app), shown))
+    .leftJoin(book, eq(book.id, specimen.bookId))
+    .where(openFlora(app))
     .get()!;
-  const planets = app.db
-    .select(total)
-    .from(planet)
-    .innerJoin(book, eq(book.id, planet.bookId))
-    .where(openPlanets(app))
-    .get()!;
-  return fauna.total + flora.total + planets.total;
+  const planets = app.db.select(total).from(planet).where(openPlanets(app)).get()!;
+  return fauna.total + flora.total + planets.total + changesWaiting(app);
 }
 
 /** Only a Rare or Mythical one has a power, whatever the model said. Null when it left out one that is needed. */
-function withPower<Design extends { power: string | null }>(base: { power: string | null }, design: Design) {
+export function withPower<Design extends { power: string | null }>(
+  base: { power: string | null },
+  design: Design,
+) {
   const power = base.power === null ? null : design.power;
   return (base.power === null) === (power === null) ? { ...design, v: 1 as const, power } : null;
 }
-const hasColors = (parts: { color: number }[], colors: string[]) =>
+export const hasColors = (parts: { color: number }[], colors: string[]) =>
   parts.every(({ color }) => color < colors.length);
 
 function findFauna(app: App, tx: Tx, id?: string): Waiting | undefined {
@@ -228,15 +258,14 @@ function findFauna(app: App, tx: Tx, id?: string): Waiting | undefined {
 
 function findFlora(app: App, tx: Tx, id?: string): Waiting | undefined {
   const found = tx
-    .select({ row: specimen, work: book, earned: milestone.kind })
+    .select({ row: specimen, work: book })
     .from(specimen)
-    .innerJoin(book, eq(book.id, specimen.bookId))
-    .leftJoin(milestone, eq(milestone.id, specimen.id))
-    .where(and(formingFlora(app), shown, id ? eq(specimen.id, id) : undefined))
+    .leftJoin(book, eq(book.id, specimen.bookId))
+    .where(and(openFlora(app), id ? eq(specimen.id, id) : undefined))
     .orderBy(desc(specimen.foundAt), asc(specimen.id))
     .get();
   if (!found) return undefined;
-  const { row, work, earned } = found;
+  const { row, work } = found;
   const base = readSpecimen(row);
   const known = base?.kind === "flora" ? base : null;
   return {
@@ -248,8 +277,9 @@ function findFlora(app: App, tx: Tx, id?: string): Waiting | undefined {
     input:
       known &&
       ((taken) => ({
-        ...aboutWork(app, work),
-        found: earned ?? "started",
+        work: work && aboutWork(app, work),
+        // Names from the app's own list. What the Notes say is never sent.
+        themes: themesOf(tx as Db, row.id).map((theme) => motifOf(theme).label),
         rarity: known.tier,
         size: known.size,
         taken,
@@ -257,8 +287,8 @@ function findFlora(app: App, tx: Tx, id?: string): Waiting | undefined {
     taken: () =>
       namesOf(
         drawnSpecimens(app)
-          .innerJoin(book, eq(book.id, specimen.bookId))
-          .where(and(isDrawn(app, "flora"), shown))
+          .leftJoin(book, eq(book.id, specimen.bookId))
+          .where(and(isDrawn(app, "flora"), or(isNull(specimen.bookId), shown)))
           .orderBy(desc(specimen.foundAt), desc(specimen.id))
           .limit(RECENT_NAMES)
           .all(),
@@ -279,26 +309,27 @@ function findFlora(app: App, tx: Tx, id?: string): Waiting | undefined {
 const planetName = sql<string>`iif(json_valid(${planet.recipe}), json_extract(${planet.recipe}, '$.drawn.name'), null)`;
 
 function findPlanet(app: App, tx: Tx, id?: string): Waiting | undefined {
-  const found = tx
-    .select({ row: planet, work: book })
+  const row = tx
+    .select()
     .from(planet)
-    .innerJoin(book, eq(book.id, planet.bookId))
     .where(and(openPlanets(app), id ? eq(planet.id, id) : undefined))
     .orderBy(desc(planet.formingSince), asc(planet.id))
     .get();
-  if (!found) return undefined;
-  const { row, work } = found;
+  if (!row) return undefined;
+  // The newest of its works, because those are fresh in the reader's mind.
+  const works = sourcesOf(tx as Db, row.id, { isShown: true }).slice(-MOST_WORKS);
   const known = readPlanet(row.recipe);
   return {
     kind: "planet",
     id: row.id,
     since: row.formingSince!,
+    from: works.map((work) => work.id).join(),
     system: WORLD_SYSTEM,
     schema: WORLD_SHAPE,
     input:
       known &&
       ((taken) => ({
-        ...aboutWork(app, work),
+        works: works.map((work) => aboutWork(app, work, works.length > 1 ? WORDS_EACH : MOST_WORDS)),
         rarity: known.tier,
         remarkable: featureText(known.feature),
         taken,
@@ -307,8 +338,14 @@ function findPlanet(app: App, tx: Tx, id?: string): Waiting | undefined {
       app.db
         .select({ recipe: planet.recipe })
         .from(planet)
-        .innerJoin(book, eq(book.id, planet.bookId))
-        .where(and(eq(planet.ownerId, app.ownerId), shown, sql`${planetName} is not null`))
+        .where(
+          and(
+            eq(planet.ownerId, app.ownerId),
+            // A name can say something about a work, so one from a hidden work stays here.
+            sql`not exists (select 1 from ${planetSource} join ${book} on ${book.id} = ${planetSource.bookId} where ${planetSource.planetId} = ${planet.id} and ${book.hiddenAt} is not null)`,
+            sql`${planetName} is not null`,
+          ),
+        )
         .orderBy(desc(planet.createdAt), desc(planet.id))
         .limit(RECENT_NAMES)
         .all()
@@ -322,21 +359,15 @@ function findPlanet(app: App, tx: Tx, id?: string): Waiting | undefined {
       return {
         name: drawn.name,
         keep: (now) => {
-          const namesake = now
-            .select({ id: planet.id })
-            .from(planet)
-            .where(
-              and(
-                eq(planet.ownerId, app.ownerId),
-                ne(planet.id, row.id),
-                sql`lower(${planetName}) = lower(${drawn.name})`,
-              ),
-            )
-            .get();
-          if (namesake) return false;
+          if (isPlanetNamed(app, now, drawn.name, row.id)) return false;
           now
             .update(planet)
-            .set({ recipe: JSON.stringify(withWorldDesign(known, drawn)), formingSince: null })
+            .set({
+              recipe: JSON.stringify(withWorldDesign(known, drawn)),
+              formingSince: null,
+              // One from before planets had names goes on showing the title of its work.
+              ...(row.name !== null && { name: drawn.name }),
+            })
             .where(eq(planet.id, row.id))
             .run();
           return true;
@@ -346,12 +377,20 @@ function findPlanet(app: App, tx: Tx, id?: string): Waiting | undefined {
   };
 }
 
-const FIND = { fauna: findFauna, flora: findFlora, planet: findPlanet };
-/** What to design next: the newest of all, so what the reader just did never waits behind an import. */
+const FIND = {
+  fauna: findFauna,
+  flora: findFlora,
+  planet: findPlanet,
+  evolution: findEvolution,
+  friends: findFriends,
+};
+/** What to design next: the newest find, so what the reader just did never waits behind an import. Life on planets is last. */
 const findNext = (app: App): Waiting | undefined =>
-  Object.values(FIND)
+  [findFauna, findFlora, findPlanet]
     .flatMap((find) => find(app, app.db) ?? [])
-    .sort((one, other) => (one.since < other.since ? 1 : one.since > other.since ? -1 : 0))[0];
+    .sort((one, other) => (one.since < other.since ? 1 : one.since > other.since ? -1 : 0))[0] ??
+  findEvolution(app, app.db) ??
+  findFriends(app, app.db);
 
 const drawnSpecimens = (app: App) =>
   app.db.select({ recipe: specimen.recipe, signature: specimen.signature }).from(specimen).$dynamic();
@@ -365,10 +404,10 @@ const isDrawn = (app: App, kind: "flora" | "fauna") =>
 const namesOf = (rows: { recipe: string; signature: string }[]) =>
   rows.flatMap((row) => readSpecimen(row)?.drawn?.name ?? []);
 
-const sendable = (words: Keyword[]) =>
+const sendable = (words: Keyword[], most = MOST_WORDS) =>
   words
     .filter(({ isName }) => isName === false)
-    .slice(0, MOST_WORDS)
+    .slice(0, most)
     .map(({ word }) => word);
 
 /**
@@ -378,6 +417,7 @@ const sendable = (words: Keyword[]) =>
 function aboutWork(
   app: App,
   { medium, facts, title, author, description, genre, research }: typeof book.$inferSelect,
+  most = MOST_WORDS,
 ) {
   const about = [description, genre, research].filter(Boolean).join("\n").slice(0, MOST_READ);
   const words = pickKeywords(
@@ -389,13 +429,13 @@ function aboutWork(
     medium: storedKind(medium, facts),
     title: title.slice(0, 200),
     creator: author.slice(0, 200),
-    words: sendable(words),
+    words: sendable(words, most),
   };
 }
 
 /**
  * Make the next design. Returns at once when nothing waits or the line is held. A design that cannot be used is asked
- * for once more, and then the creature takes a preset.
+ * for once more. Then a new one takes a preset, and one that had a design keeps it.
  */
 export async function makeDesign(app: App): Promise<DesignLine> {
   const before = designLine(app);
@@ -405,6 +445,7 @@ export async function makeDesign(app: App): Promise<DesignLine> {
   try {
     // A creature unlocked a moment ago may have no place yet.
     await settle(app);
+    await settleChanges(app);
     const found = findNext(app);
     if (!found) return { ...before, waiting: 0 };
     const { id } = found;
@@ -443,7 +484,9 @@ function stopOf(app: App): AbortSignal {
 }
 
 function usePreset(app: App, tx: Db, { kind, id, since }: Waiting): void {
-  if (kind !== "planet") showPreset(app, tx, id);
+  if (kind === "evolution") endEvolution(app, tx, id);
+  else if (kind === "friends") endFriends(tx, id);
+  else if (kind !== "planet") showPreset(app, tx, id);
   // One that was asked for again meanwhile goes on waiting.
   else
     tx.update(planet)
@@ -452,11 +495,11 @@ function usePreset(app: App, tx: Db, { kind, id, since }: Waiting): void {
       .run();
 }
 
-function ask(app: App, consent: Consent, { kind, id, since }: Waiting): Promise<boolean> {
+function ask(app: App, consent: Consent, { kind, id, since, from }: Waiting): Promise<boolean> {
   /** The same request as it is now, or nothing once it was deleted, hidden, moved to Trash or decided otherwise. */
   const current = (tx: Tx) => {
     const now = FIND[kind](app, tx, id);
-    return now?.since === since ? now : undefined;
+    return now?.since === since && now.from === from ? now : undefined;
   };
   /** How each request ended. It never holds what was sent or what came back. */
   const note = (tx: Db, outcome: string) => app.audit(tx, "answers.design", null, outcome);
@@ -487,7 +530,8 @@ function ask(app: App, consent: Consent, { kind, id, since }: Waiting): Promise<
       }
       const kept = await app.write((tx) => {
         // Gone while it was made. The design is thrown away.
-        const isGone = !current(tx);
+        // So is one that may no longer be told about where it came from.
+        const isGone = !current(tx)?.input;
         const outcome = isGone ? "discarded" : design.keep(tx) ? "kept" : "unusable";
         note(tx, outcome);
         return outcome;
@@ -499,52 +543,75 @@ function ask(app: App, consent: Consent, { kind, id, since }: Waiting): Promise<
   });
 }
 
-/** Show a plant's built-in design instead of waiting. */
-export async function chooseFloraPreset(app: App, id: string): Promise<DesignLine> {
+/**
+ * Choose how a plant or creature looks. A preset ends the wait for a design, or takes the place of one that is here.
+ * Otherwise a model is asked for a new design, and what is here stays until that is ready.
+ */
+export async function chooseDesign(app: App, id: string, preset: boolean): Promise<DesignLine> {
   await app.write((tx) => {
-    const found = tx
-      .select({ kind: specimen.kind })
-      .from(specimen)
-      .where(and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId), eq(specimen.kind, "flora")))
-      .get();
-    if (!found) throw notFound("discovery");
-    showPreset(app, tx, id);
-    app.audit(tx, "flora.preset_on", id);
-  });
-  return designLine(app);
-}
-
-/** Keep the planet a work has, or ask a model for a new one. The one it has stays until the new one is ready. */
-export async function chooseWorldPreset(app: App, bookId: string, preset: boolean): Promise<DesignLine> {
-  await app.write((tx) => {
-    const { hiddenAt } = findBook(app, tx, bookId);
-    const mine = and(eq(planet.bookId, bookId), eq(planet.ownerId, app.ownerId));
-    const world = tx.select().from(planet).where(mine).get();
-    if (!world?.recipe || !world.revealedAt) throw notFound("world");
-    if (preset) showPresetWorld(app, tx, bookId);
-    else {
-      if (hiddenAt) throw new AppError("world_hidden", 409, "Unhide this first, then try again.");
-      if (!isDynamic(present(readAnswers(app))))
-        throw new AppError("designs_off", 409, "Set up AI and choose Dynamic in Settings, then try again.");
-      if (!world.formingSince) tx.update(planet).set({ formingSince: app.timestamp() }).where(mine).run();
+    const mine = and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId));
+    const row = tx.select().from(specimen).where(mine).get();
+    if (!row) throw notFound("find");
+    if (row.form > 1) throw notFirst();
+    // Another look now would leave its next form without the picture it was to grow from.
+    stopEvolving(tx, row);
+    if (preset) {
+      if (row.forming) showPreset(app, tx, id);
+      else if (readSpecimen(row)?.drawn && !settleBuiltIn(app, tx, row)) throw noPreset();
+    } else {
+      if (!isDynamic(present(readAnswers(app)))) throw designsOff();
+      if (!hasSource(app, tx, row)) {
+        const [what, how] = row.kind === "fauna" ? ["essay", "Restore"] : ["work", "Unhide"];
+        throw new AppError("source_gone", 409, `${how} its ${what} first, then try again.`);
+      }
+      tx.update(specimen).set({ forming: true }).where(mine).run();
     }
-    app.audit(tx, preset ? "world.preset_on" : "world.design", bookId);
+    if (row.kind === "fauna") tx.update(creature).set({ preset }).where(eq(creature.id, id)).run();
+    app.audit(tx, `${row.kind}.${preset ? "preset_on" : "design"}`, id);
   });
   return designLine(app);
 }
 
-/** Choose a built-in design for one essay's creature, or let a model design it. One that has its design keeps it. */
-export async function choosePreset(app: App, essayId: string, preset: boolean): Promise<DesignLine> {
+/** Pick another preset for a plant or creature that has one. A model's design is never dropped here. */
+export async function shuffleDesign(app: App, id: string): Promise<DesignLine> {
   await app.write((tx) => {
-    const { changes } = tx
-      .update(creature)
-      .set({ preset })
-      .where(and(eq(creature.essayId, essayId), eq(creature.ownerId, app.ownerId)))
-      .run();
-    if (!changes) throw notFound("essay");
-    const { id } = tx.select({ id: creature.id }).from(creature).where(eq(creature.essayId, essayId)).get()!;
-    if (preset) showPreset(app, tx, id);
-    app.audit(tx, preset ? "essay.preset_on" : "essay.preset_off", essayId);
+    const mine = and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId));
+    const row = tx.select().from(specimen).where(mine).get();
+    if (!row) throw notFound("find");
+    if (row.form > 1) throw notFirst();
+    stopEvolving(tx, row);
+    if (row.forming || readSpecimen(row)?.drawn)
+      throw new AppError("not_preset", 409, "This was changed in another tab. Reload to see it.");
+    if (!settleBuiltIn(app, tx, row, { isShuffled: true })) throw noPreset();
+    app.audit(tx, `${row.kind}.shuffle`, id);
+  });
+  return designLine(app);
+}
+
+const notFirst = () => new AppError("not_first_form", 409, "Choose its first form, then change its design.");
+const noPreset = () =>
+  new AppError(
+    "no_preset",
+    409,
+    "Couldn’t find a preset you don’t already have, so nothing changed. Try again.",
+  );
+const designsOff = () =>
+  new AppError("designs_off", 409, "Set up AI and choose Dynamic in Settings, then try again.");
+
+/** Keep the look a planet has, or ask a model for a new one. The one it has stays until the new one is ready. */
+export async function choosePlanetPreset(app: App, id: string, preset: boolean): Promise<DesignLine> {
+  await app.write((tx) => {
+    const mine = and(eq(planet.id, id), eq(planet.ownerId, app.ownerId));
+    const row = tx.select().from(planet).where(mine).get();
+    if (!row?.recipe || !row.revealedAt) throw notFound("planet");
+    if (preset) showPresetPlanet(app, tx, id);
+    else {
+      if (!sourcesOf(tx, id, { isShown: true }).length)
+        throw new AppError("planet_hidden", 409, "Unhide one of its works first, then try again.");
+      if (!isDynamic(present(readAnswers(app)))) throw designsOff();
+      if (!row.formingSince) tx.update(planet).set({ formingSince: app.timestamp() }).where(mine).run();
+    }
+    app.audit(tx, preset ? "planet.preset_on" : "planet.design", id);
   });
   return designLine(app);
 }

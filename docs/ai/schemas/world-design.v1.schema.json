@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:essaynauts:world-design:v1",
   "title": "WorldDesign",
-  "description": "One planet a model designed for a work.",
+  "description": "One planet a model designed for one to five works.",
   "type": "object",
   "properties": {
     "name": {

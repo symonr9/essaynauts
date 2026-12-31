@@ -552,20 +552,14 @@ async function bookWithCover(server: TestServer, page: Page) {
   return { book, essay: (await made.json()) as { id: string } };
 }
 
-test("Shows a book's cover on its world, in an essay and in the book picker", async ({ server, page }) => {
+test("Shows a book's cover on its page and in the picker for works", async ({ server, page }) => {
   const { book, essay } = await bookWithCover(server, page);
-  await page.goto(`${server.url}/library/${book.id}?tab=world`);
+  await page.goto(`${server.url}/library/${book.id}`);
   await expect(page.getByRole("heading", { level: 1, name: "The Harbor Clock" })).toBeVisible();
   await drawn(page.locator("header img"), 1);
 
   await page.goto(`${server.url}/essays/${essay.id}`);
-  const side = page.getByRole("complementary", { name: "Writing sidebar" });
-  await side.getByRole("tab", { name: "Properties" }).click();
-  const books = side.locator("details.essay-books");
-  // A cover loads once it is near the part of the sidebar in view.
-  await books.scrollIntoViewIfNeeded();
-  await drawn(books.locator("img"), 1);
-  await books.getByRole("button", { name: "Change works" }).click();
+  await page.getByRole("button", { name: "Works in this essay" }).click();
   const picker = page.getByRole("dialog", { name: "What is this essay about?" });
   await drawn(picker.getByRole("listitem").filter({ hasText: "The Harbor Clock" }).locator("img"), 1);
 });

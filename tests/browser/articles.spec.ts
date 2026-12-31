@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Page } from "@playwright/test";
-import { expect, leaveCrop, openMore, openReady, serve, test as base } from "./support/app";
+import { dismissPlanets, expect, leaveCrop, openMore, openReady, serve, test as base } from "./support/app";
 import { png } from "./support/images";
 
 const page = (body: string) => `<!doctype html><html><head>${body}</head><body></body></html>`;
@@ -62,6 +62,11 @@ async function openAdd(on: Page, kind = "Article") {
   await dialog.getByRole("radio", { name: kind, exact: true }).check();
   return dialog;
 }
+
+// These are about works. The window for a new planet has tests of its own.
+test.beforeEach(async ({ page }, { title }) => {
+  if (!title.startsWith("ART-02: an article counts")) await dismissPlanets(page);
+});
 
 test("ART-04 and ART-07: a link fills in an article, which opens again in a new window", async ({
   server,
@@ -199,23 +204,26 @@ test("ART-04: a chosen cover stays, a bad picture is named, and search can be of
   );
 });
 
-test("ART-02: an article gets its world when it is read", async ({ server, page }) => {
+test("ART-02: an article counts toward a planet when it is read", async ({ server, page }) => {
   await openReady(server, page, "/library");
   const dialog = await openAdd(page);
   await dialog.getByLabel("Title (required)").fill("Ebb");
   await dialog.getByRole("button", { name: "Add article", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ebb" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Open article/ })).toHaveCount(0);
-  await page.getByRole("tab", { name: "World" }).click();
-  await expect(page.getByText("Start or finish this article to discover its world.")).toBeVisible();
+  await page.getByRole("button", { name: /^Related planets and Flora/ }).click();
+  const related = page.getByRole("dialog", { name: "Related planets and Flora" });
+  await expect(related.getByRole("heading", { name: "Planets", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Your reading" }).click();
   await page
     .getByRole("group", { name: "Status", exact: true })
     .getByRole("radio", { name: "Read", exact: true })
     .check();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Saved. This article has a world now.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "The world of Ebb" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "You discovered a planet" })).toContainText(
+    "Inspired by Ebb",
+  );
 });
 
 test("ART-04: a site that shares nothing leaves the link and the typed words", async ({

@@ -54,6 +54,8 @@ Load lists and records with `useResource`. It holds a reply that arrives during 
 
 Send changes to one record in the order they were made. Settings wait for the save before them, and W-02 in `foundation.spec.ts` checks it.
 
+Show at most two buttons with words in one row. Give the main action its words and the others only an icon, with `iconOnly` as the name and tooltip. The maintainer asked for this on 2026-12-30. Filters that show one choice at a time are not actions and keep their words. Also keep the words where a wrong press can lose writing, as in the messages about unsaved text, and at the end of the welcome tour.
+
 Use the same terms for the same state across the interface and documentation. Reserve **Saved** for a confirmed local write and **Synced** for confirmed synchronization. Follow the [writing guide](../tone.md) for public copy.
 
 ## Tests

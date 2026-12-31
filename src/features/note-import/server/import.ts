@@ -9,6 +9,8 @@ import { cleanAddress } from "@/features/library/shared/address";
 import { editionInput, MAX_TAG } from "@/features/library/shared/library";
 import { checkFacts, formOf, hasPage, readFacts, writeFacts } from "@/features/library/shared/media";
 import { insertNote } from "@/features/notes/server/notes";
+import { NOTHING, tallyOf } from "@/features/worlds/server/earning";
+import type { Earned } from "@/features/worlds/shared/planets";
 import { noteInput } from "@/features/notes/shared/notes";
 import { lookUp } from "@/features/words/server/thesaurus";
 import {
@@ -563,13 +565,16 @@ export const knownNotes = (app: App, db: Pick<App["db"], "select">, ids: string[
 export async function addNotes(
   app: App,
   { works, notes, sourceId, editor, isLast }: z.output<typeof addInput>,
-): Promise<{ added: number }> {
+): Promise<{ added: number; earned: Earned }> {
   if (notes.some(({ work }) => work !== null && work >= works.length)) {
     throw new AppError("invalid_input", 400, "One of these sources is missing. Choose it again.");
   }
   const latest = latestDay(app.timestamp());
-  const added = await app.write((tx) => {
+  // One import brings a few planets and one plant for each work, however many requests it takes.
+  const importId = sourceId ?? randomUUID();
+  const { added, earned } = await app.write((tx) => {
     let total = 0;
+    const tally = tallyOf();
     // Another review can have added the same work since this one was opened.
     const books = works.some(({ bookId }) => bookId === null) ? booksOf(app, tx) : [];
     const ids = works.map((work) => work.bookId ?? sameWork(books, work));
@@ -613,7 +618,9 @@ export async function addNotes(
         // The reader may have given two of them the same name.
         ids[work] ??= sameWork(books, works[work]!);
         if (!ids[work]) {
-          ids[work] = insertBook(app, tx, values, editionInput.parse({}), "import").bookId;
+          const made = insertBook(app, tx, values, editionInput.parse({}), importId);
+          ids[work] = made.bookId;
+          tally.work(made.counted.planetId);
           books.push({ id: ids[work], title, author, medium, hiddenAt: null });
         }
       }
@@ -630,7 +637,16 @@ export async function addNotes(
         attribution: isQuote ? speaker : "",
         tags,
       });
-      if (insertNote(app, tx, { ...input, id }, written && written <= latest ? written : null)) total++;
+      const made = insertNote(
+        app,
+        tx,
+        { ...input, id },
+        written && written <= latest ? written : null,
+        importId,
+      );
+      if (!made) continue;
+      total++;
+      tally.note(made.fed);
     }
     // Only what is still to be reviewed holds the pasted words.
     if (review && !isBehind) {
@@ -658,10 +674,10 @@ export async function addNotes(
           .run();
     }
     app.audit(tx, "note_import.add", null, `Notes ${total}`);
-    return total;
+    return { added: total, earned: total ? tally.sum(app, tx) : NOTHING };
   });
   if (sourceId !== null) app.library.forget();
-  return { added };
+  return { added, earned };
 }
 
 /** Two tabs would take back each other's changes, so the one that opened a review last has it. */

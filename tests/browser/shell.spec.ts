@@ -82,7 +82,7 @@ test("UI-02: a collapsed rail keeps its names, shows tooltips and survives a res
   expect(await saved(page)).toMatchObject({ railCollapsed: true });
 
   const main = page.getByRole("navigation", { name: "Main" });
-  for (const name of ["Home", "Library", "Notes", "Essays", "Field Journal"]) {
+  for (const name of ["Home", "Library", "Notes", "Essays", "Planets", "Field Journal"]) {
     const link = main.getByRole("link", { name, exact: true });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("data-tip", name);
@@ -97,8 +97,8 @@ test("UI-02: a collapsed rail keeps its names, shows tooltips and survives a res
 
   await main.getByRole("link", { name: "Essays" }).focus();
   await page.keyboard.press("Tab");
-  await expect(main.getByRole("link", { name: "Field Journal" })).toBeFocused();
-  await expect(tooltip(page)).toHaveText("Field Journal");
+  await expect(main.getByRole("link", { name: "Planets" })).toBeFocused();
+  await expect(tooltip(page)).toHaveText("Planets");
   await page.keyboard.press("Escape");
   await expect(tooltip(page)).toBeHidden();
 

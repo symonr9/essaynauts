@@ -8,7 +8,7 @@ A library view needs titles and reading status before it needs every note or cov
 
 ## Decision
 
-Use cursor pagination with a deterministic sort and unique tie-breaker. Bind the cursor to the query and reauthorize each page. Fetch summary fields first. Load media on demand and render a bounded window of rows when profiling justifies it. Preserve keyboard focus, position, and a way to request the next page.
+Use cursor pagination with a deterministic sort and unique tie-breaker. Bind the cursor to the query and reauthorize each page. Fetch summary fields first. Load media on demand and render a bounded window of rows when profiling justifies it. Preserve keyboard focus, position, and a way to request the next page. The Field Journal is an exception. See [0087](0087-journal-spreads.md).
 
 ## Consequences
 

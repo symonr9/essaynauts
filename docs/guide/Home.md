@@ -1,8 +1,8 @@
 # Essaynauts
 
-Essaynauts keeps your library, your notes and your essays in one place, so the passages you saved are there when you write. Each work becomes a small world that grows as you read and write about it.
+Essaynauts keeps your library, your notes and your essays in one place, so the passages you saved are there when you write. As you add works, you discover planets, and your notes and essays fill them with plants and creatures.
 
-![The Library page, with a cover, a rating and a planet for each work.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/library.webp)
+![The Library page, with a cover and a rating for each work.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/library.webp)
 
 ## Start here
 
@@ -19,7 +19,8 @@ Essaynauts keeps your library, your notes and your essays in one place, so the p
 | [Import notes](Import-notes.md) | Bringing in notes from Apple Notes, Google Docs and other apps |
 | [Essays](Essays.md) | Writing, citing, outlines, prompts and downloads |
 | [Search and summaries](Search-and-summaries.md) | Finding a passage by its words or its meaning |
-| [Worlds and the Field Journal](Worlds-and-the-Field-Journal.md) | Planets, Flora, Fauna, artifacts and celestial events |
+| [Planets](Planets.md) | Finding planets, Flora and Fauna, and choosing where they live |
+| [Field Journal](Field-Journal.md) | Everything you found, favorites and your observations |
 | [Backups and export](Backups-and-export.md) | Keeping, moving and restoring your library |
 | [Questions and problems](Questions-and-problems.md) | Common questions and what to do when something goes wrong |
 

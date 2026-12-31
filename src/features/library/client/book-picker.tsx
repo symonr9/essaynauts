@@ -60,8 +60,10 @@ function Picker(props: Omit<BookPickerProps, "title" | "open">) {
   const [picked, setPicked] = useState(props.picked);
   const [search, setSearch] = useState(among?.first ?? "");
   const [query, setQuery] = useState(search);
+  /** What was picked at first. The page can learn of a merge meanwhile, and that is no change by the reader. */
+  const [start] = useState(props.picked);
   const ids = (books: PickedBook[]) => books.map(({ id }) => id).join();
-  useEntered({ dirty: ids(picked) !== ids(props.picked) });
+  useEntered({ dirty: ids(picked) !== ids(start) });
   const isPicked = (id: string) => picked.some((book) => book.id === id);
   /** Something that was just added counts as picked. */
   const add = (book: PickedBook) => {

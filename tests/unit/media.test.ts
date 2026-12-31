@@ -40,10 +40,8 @@ describe("MED-01 adding other media", () => {
       facts: { platforms: "PC, Switch", hours: 12 },
     });
     expect(await add({})).toMatchObject({ medium: "book", facts: {} });
-    // Every medium earns the same world and Flora.
-    expect(await change(film, { status: "finished" })).toMatchObject({
-      discoveries: { planetRevealed: true, started: true, finished: true },
-    });
+    // Every medium counts toward a planet the same way.
+    expect((await ok("GET", "/planets")).until.left).toBe(2);
   });
 
   it("refuses details that do not belong to the medium", async () => {
@@ -152,7 +150,7 @@ describe("MED-04 finishing again", () => {
       item = await change(item, { status: "finished" });
       item = await change(item, { status: "reading" });
       item = await change(item, { status: "finished" });
-      expect(item).toMatchObject({ readCount: count, discoveries: { finished: true } });
+      expect(item).toMatchObject({ readCount: count });
       expect(await change(item, { readCount: 5 })).toMatchObject({ readCount: 5 });
     }
   });

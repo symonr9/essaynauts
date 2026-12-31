@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { sourceLine } from "@/features/notes/client/note-card";
 import type { QuoteItem, QuotePage } from "@/features/notes/shared/notes";
+import { freshJournal } from "@/features/worlds/client/journal-place";
 import { api, ApiError, messageOf } from "@/ui/api";
 import { Button, ChoiceGroup, Confirm, Dialog, DiscardButton, Field, Message, Notice } from "@/ui/controls";
 import { useEntered } from "@/ui/entered";
@@ -355,7 +356,8 @@ function ReflectionCard({ item, showOrigin, onChanged, onRemoved, onReload }: Ca
       )}
       {item.artifacts.length > 0 && (
         <p className="small quiet">
-          Artifact found: {item.artifacts.join(", ")}. <Link href="/journal">Open the Field Journal</Link>
+          Artifact found: {item.artifacts.join(", ")}.{" "}
+          <Link href={freshJournal("wonders")}>Open the Field Journal</Link>
         </p>
       )}
       {item.correctedAt && <p className="small quiet">Edited {shownDay(item.correctedAt)}</p>}
@@ -650,10 +652,11 @@ function NewReflection({ from, start, onClose, onSaving, onFailed, onSaved }: Ne
             Save reflection
           </Button>
           {/* Closing keeps what was typed, in case it was a mistake. */}
-          <Button onClick={onClose}>Close</Button>
+          <Button icon="close" iconOnly="Close" onClick={onClose} />
           <DiscardButton
             dirty={draft.dirty}
             label="Discard reflection"
+            icon="trash"
             busy={busy}
             onDiscard={() => {
               draft.clear();

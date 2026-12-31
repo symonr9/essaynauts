@@ -1,4 +1,4 @@
-import { ACCENT, BODY, type Canvas, INK, type Point, type Tone } from "../raster";
+import { ACCENT, BODY, type Canvas, INK, type Point, type Raster, type Tone } from "../raster";
 
 /** Every creature here is drawn on a square this wide, standing on the ground near its bottom edge. */
 export const SIDE = 48;
@@ -86,3 +86,12 @@ export const colorsOf = (pair: string): string[] =>
 
 /** The body colors, then the accent colors, for a drawing made by hand. */
 export const slug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
+
+/** Everything above its feet, one pixel higher. A top row that is in use stays, so nothing is cut off. */
+export function raised({ width, height, data }: Raster): Raster {
+  const feet = height - 9;
+  if (data.subarray(0, width).some((ink) => ink > 0)) return { width, height, data };
+  const moved = data.slice();
+  moved.copyWithin(0, width, feet * width);
+  return { width, height, data: moved };
+}

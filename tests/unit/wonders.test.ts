@@ -1,4 +1,5 @@
-import { drawWonder, makeWonder, type Wonder, type WonderPage } from "@/features/worlds/shared/wonders";
+import { drawWonder, makeWonder, type Wonder } from "@/features/worlds/shared/wonders";
+import type { JournalSpread } from "@/features/worlds/shared/worlds";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
 let app: TestApp;
@@ -18,7 +19,7 @@ const ok = async (method: string, url: string, body?: unknown) => {
 const addBook = async (title: string): Promise<string> =>
   (await ok("POST", "/books", { title, author: "A. Vale" })).id;
 const wonders = async (query = ""): Promise<Wonder[]> =>
-  ((await ok("GET", `/wonders?${query}`)) as WonderPage).wonders;
+  ((await ok("GET", `/spreads?kind=wonders&${query}`)) as JournalSpread).wonders;
 const WORDS = "Leave the gate open.";
 const addNote = async (kind: string, bookId: string | null): Promise<string> =>
   (await ok("POST", "/notes", { kind, text: WORDS, bookId })).id;
@@ -162,10 +163,9 @@ describe("DISC-02 a celestial event comes from an essay about two books", () => 
       "name",
       "book",
     ]) {
-      const first: WonderPage = await ok("GET", `/wonders?sort=${sort}`);
-      const second = await wonders(`sort=${sort}&after=${encodeURIComponent(first.next!)}`);
-      expect(first.total).toBe(30);
-      expect(new Set([...first.wonders, ...second].map(({ id }) => id)).size).toBe(30);
+      const pages = await Promise.all([1, 2, 3].map((page) => wonders(`sort=${sort}&page=${page}`)));
+      expect(pages.map(({ length }) => length)).toEqual([12, 12, 6]);
+      expect(new Set(pages.flat().map(({ id }) => id)).size).toBe(30);
     }
   });
 });

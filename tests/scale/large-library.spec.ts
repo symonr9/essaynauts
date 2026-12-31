@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
 import { expect, openReady, test } from "../browser/support/app";
 
 const BOOKS = Number(process.env.SCALE_BOOKS ?? 500);
@@ -63,6 +65,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     return (await reply.json()) as T;
   };
 
+  await call("PATCH", "/settings", { worksPerPlanet: Number(process.env.SCALE_WORKS_PER_PLANET ?? 1) });
   const status = ["unread", "reading", "finished"];
   const books: string[] = [];
   const started = performance.now();
@@ -176,11 +179,18 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     call("POST", "/search", { text: `${PLACES[at % PLACES.length]} marker${at * 11}x2` }),
   );
   await repeat("List books", 300, () => call("GET", "/books"));
-  await repeat("List books with their worlds", 300, (at) =>
-    call("GET", `/books?worlds=1&sort=${at % 2 ? "title" : "added"}`),
+  await repeat("List books in another order", 300, (at) =>
+    call("GET", `/books?sort=${at % 2 ? "title" : "added"}`),
   );
-  await repeat("Open the crowded world", 300, () => call("GET", `/worlds/${books[0]}`));
-  await repeat("List the Field Journal", 300, () => call("GET", "/journal"));
+  await measurePlanets(call, repeat);
+  await measureLogs(call, repeat, path.join(server.root, "library.sqlite"));
+  const { pages } = await call<{ pages: number }>("GET", "/spreads");
+  note(`The Field Journal has ${pages} spreads.`);
+  await repeat("Open the first spread", 300, () => call("GET", "/spreads"));
+  await repeat("Open the last spread", 300, () => call("GET", `/spreads?page=${pages}`));
+  await repeat("Read the order an entry steps through", 300, () => call("GET", "/spreads/order"));
+  await repeat("Open the last spread by name", 300, () => call("GET", `/spreads?sort=name&page=${pages}`));
+  await repeat("Search the Field Journal", 300, () => call("GET", "/spreads?q=marker&sort=book"));
   await repeat("Offer a prompt", 300, () => call("POST", "/prompts/next", { selection: {} }));
 
   await measurePages(page, last.id, server.url);
@@ -232,6 +242,78 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
   if (process.env.SCALE_REPORT) fs.writeFileSync(process.env.SCALE_REPORT, report.join("\n") + "\n");
 });
 
+type Call = <T>(method: string, path: string, body?: object) => Promise<T>;
+type Repeat = (
+  name: string,
+  target: number | undefined,
+  run: (at: number) => Promise<unknown>,
+) => Promise<void>;
+
+/** Finding planets, choosing one and moving finds, with everyone who fits living somewhere. */
+async function measurePlanets(call: Call, repeat: Repeat) {
+  interface Suggested {
+    moves: { find: { id: string }; planetId: string }[];
+  }
+  const { total, planets } = await call<{ total: number; planets: { id: string }[] }>("GET", "/planets");
+  const finds = (await call<{ specimens: { id: string }[] }>("GET", "/journal")).specimens;
+  note(`${total} planets.`);
+  await repeat("Suggest a planet for 100 finds", 300, () => call("GET", "/planets/suggest"));
+  await repeat("Place up to 100 finds", 250, async () => {
+    const { moves } = await call<Suggested>("GET", "/planets/suggest");
+    if (moves.length) {
+      await call("POST", "/planets/place", {
+        moves: moves.map(({ find, planetId }) => ({ id: find.id, to: planetId })),
+      });
+    }
+  });
+  await repeat("List planets", 300, () => call("GET", "/planets"));
+  await repeat("Find planets by name or work", 300, (at) => call("GET", `/planets?q=ledger+${at * 7}`));
+  await repeat("Show the best planets for one find", 300, (at) =>
+    call("GET", `/planets?sort=match&room=1&for=${finds[at % finds.length]!.id}`),
+  );
+  await repeat("Open a planet", 300, (at) => call("GET", `/planets/${planets[at % planets.length]!.id}`));
+  await repeat("Count what is new", 100, () => call("GET", "/news"));
+}
+
+/** Filling in a week on 100 planets, as after a holiday, until every log is long. Then reading them. */
+async function measureLogs(call: Call, repeat: Repeat, file: string) {
+  await call("PATCH", "/settings", { planetLife: "lively" });
+  const database = new Database(file);
+  database.pragma("busy_timeout = 5000");
+  const ids = database.prepare("select id from planet order by id").pluck().all() as string[];
+  const pages = Array.from({ length: Math.ceil(ids.length / 100) }, (_, at) =>
+    ids.slice(at * 100, at * 100 + 100),
+  );
+  for (const some of pages) await call("POST", "/planets/live", { ids: some });
+  const weekAgo = () => {
+    const back = (table: string, column: string) =>
+      database
+        .prepare(`update ${table} set ${column} = strftime('%Y-%m-%dT%H:%M:%fZ', ${column}, '-7 days')`)
+        .run();
+    back("planet", "lived_to");
+    back("specimen", "placed_at");
+    back("bond", "last_at");
+    back("planet_event", "at");
+    // A day would hold the same entries again, so the old ones step aside.
+    database.prepare("update planet_event set id = id || 'w'").run();
+    database.prepare("update planet set seed = seed || 'w'").run();
+  };
+  const times: number[] = [];
+  for (let week = 0; week < 5; week++) {
+    weekAgo();
+    for (const some of pages) times.push(await timed(() => call("POST", "/planets/live", { ids: some })));
+  }
+  summarize("Fill in a week on 100 planets", times, 1000);
+  const { total } = database.prepare("select count(*) total from planet_event").get() as { total: number };
+  database.close();
+  note(`${total} log entries.`);
+  await repeat("Look at 100 planets again", 300, (at) =>
+    call("POST", "/planets/live", { ids: pages[at % pages.length] }),
+  );
+  await repeat("Read a planet’s log", 300, (at) => call("GET", `/planets/${ids[at % ids.length]}/log`));
+  await repeat("Find the latest big moment", 300, () => call("POST", "/planets/news"));
+}
+
 async function measurePages(page: Page, essayId: string, url: string) {
   const visit = async (name: string, path: string, ready: string, target: number) => {
     const times: number[] = [];
@@ -246,7 +328,8 @@ async function measurePages(page: Page, essayId: string, url: string) {
     }
     summarize(name, times, target);
   };
-  await visit("Show the library with its worlds", "/library", "main li .world-link", 1000);
+  await visit("Show the library", "/library", "main li .card-link", 1000);
+  await visit("Show the planets", "/planets", ".planet-card canvas", 1000);
   await visit("Show the Field Journal", "/journal", "main li", 1000);
   const opening: number[] = [];
   for (let at = 0; at < 20; at++) {

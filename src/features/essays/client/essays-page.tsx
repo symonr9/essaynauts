@@ -365,7 +365,7 @@ function EssayList({ view }: { view: EssayView }) {
                       </span>
                     </p>
                     {essay.preview && <p className="essay-preview small">{essay.preview}</p>}
-                    {essay.art && <EssayArtwork art={essay.art} />}
+                    {essay.art && <EssayArtwork art={essay.art} unlocked={essay.unlocked} />}
                     <ActionMenu
                       className="card-menu essay-actions"
                       label={`Actions for ${name}`}

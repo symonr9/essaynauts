@@ -1,7 +1,7 @@
-import { redirect } from "next/navigation";
+import { WorkPlanet } from "@/features/worlds/client/work-planet";
 
-/** A world is part of its book. Older links still lead there. */
+/** A world was named by its work. Older links lead to the planet that the work inspired. */
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  redirect(`/library/${encodeURIComponent(id)}?tab=world`);
+  return <WorkPlanet bookId={id} />;
 }

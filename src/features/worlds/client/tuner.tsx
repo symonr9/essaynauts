@@ -120,7 +120,7 @@ export function WorldTuner({ answers, say, onFailed }: TunerProps) {
   const [own, setOwn] = useState(preset === "custom" ? tuning : null);
   return (
     <div className="stack">
-      <p>Choose how new worlds, plants and creatures look. The ones you already have won’t change.</p>
+      <p>Choose how new planets, plants and creatures look. The ones you already have won’t change.</p>
       <DesignMode answers={answers} />
       <ChoiceGroup
         legend="Style"
@@ -140,7 +140,7 @@ export function WorldTuner({ answers, say, onFailed }: TunerProps) {
             hint: "Soft colors and animals you might recognize.",
           },
           { value: "balanced", label: "Balanced", hint: "Mostly natural, with the odd surprise." },
-          { value: "dream", label: "Dreamlike", hint: "Bright skies, broken worlds and walking houses." },
+          { value: "dream", label: "Dreamlike", hint: "Bright skies, broken planets and walking houses." },
           ...(preset === "custom" || own
             ? [{ value: "custom", label: "Your own", hint: "Your choices from Advanced." }]
             : []),
@@ -173,7 +173,7 @@ export function WorldTuner({ answers, say, onFailed }: TunerProps) {
             onCommit={() => save()}
           />
           <Slider
-            label="Match to the book or essay"
+            label="Match to the work or essay"
             min={0}
             max={100}
             step={5}
@@ -183,7 +183,7 @@ export function WorldTuner({ answers, say, onFailed }: TunerProps) {
             onCommit={() => save()}
           />
           <Slider
-            label="Places and objects in each world"
+            label="Places and objects on each planet"
             min={0}
             max={4}
             text={`Up to ${tuning.detail + 2}`}
@@ -192,7 +192,7 @@ export function WorldTuner({ answers, say, onFailed }: TunerProps) {
             onCommit={() => save()}
           />
           <Slider
-            label="Chance of rare worlds"
+            label="Chance of rare planets"
             min={0}
             max={10}
             step={0.5}
@@ -293,7 +293,7 @@ function Preview({ tuning, sample }: { tuning: Tuning; sample: number }) {
     <div
       className="sky row tuner-preview"
       role="img"
-      aria-label="An example world with one Flora and three Fauna"
+      aria-label="An example planet with one Flora and three Fauna"
     >
       <Pixels {...art.globe} className="art-globe-medium" />
       {art.lives.map((life, at) => (

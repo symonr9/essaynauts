@@ -217,7 +217,7 @@ test("ED-09: focus keeps the title, save status and toolbar, and a short window 
   await expect(toolbar(page)).not.toBeInViewport();
 });
 
-test("ED-09: the header shows the essay's books and Fauna and opens Properties", async ({ server, page }) => {
+test("ED-09: the header shows the essay's Fauna and opens Properties", async ({ server, page }) => {
   await openReady(server, page, "/");
   const book = await call<{ id: string }>(page, "POST", "/books", {
     title: "The Slow Harbor",
@@ -225,10 +225,8 @@ test("ED-09: the header shows the essay's books and Fauna and opens Properties",
   });
   await page.goto(`${server.url}/essays/new?book=${book.id}`);
   await page.waitForURL(/essays\/(?!new)/);
-  const pill = page.getByRole("button", { name: /^Open Properties\. Works: The Slow Harbor/ });
+  const pill = page.getByRole("button", { name: /^Open Properties\. Fauna: not found yet$/ });
   await expect(pill).toBeVisible();
-  await expect(pill).toHaveAttribute("data-tip", /The Slow Harbor/);
-  await expect(pill).toHaveAccessibleName(/Fauna/);
   await toggle(page).click();
   await expect(sidebar(page)).toHaveCount(0);
   await pill.click();
@@ -236,16 +234,13 @@ test("ED-09: the header shows the essay's books and Fauna and opens Properties",
     "aria-selected",
     "true",
   );
-  await expect(sidebar(page).getByRole("link", { name: "The Slow Harbor, A. Vale" })).toBeVisible();
-
-  // An essay without books has no pill.
-  await page.goto(`${server.url}/essays/new`);
-  await page.waitForURL(/essays\/(?!new)/);
-  await expect(page.getByLabel("Essay title")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Open Properties/ })).toHaveCount(0);
+  // Its works stay out of the way until the writer asks for them.
+  await expect(sidebar(page)).not.toContainText("The Slow Harbor");
+  await page.getByRole("button", { name: "Works in this essay" }).click();
+  await expect(page.getByRole("dialog").getByRole("checkbox", { name: /^The Slow Harbor/ })).toBeChecked();
 });
 
-test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds books and linked writing", async ({
+test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds linked writing", async ({
   server,
   page,
 }) => {
@@ -285,29 +280,27 @@ test("SIDE-05: the sidebar stays beside the text, scrolls on its own and holds b
     }),
   ).toEqual(["sticky", "auto"]);
   await expect(page.locator(".essay-main").getByText("Linked writing")).toHaveCount(0);
-  await expect(page.locator(".essay-main").getByText("Works in this essay")).toHaveCount(0);
 
-  // Books and links change from Properties, and stay changed.
-  await expect(side.getByRole("link", { name: "The Slow Harbor, A. Vale" })).toBeVisible();
-  await side.getByRole("button", { name: /^(Add|Change) works$/ }).click();
+  // Works change from the header and links from Properties, and both stay changed.
+  const works = page.getByRole("button", { name: "Works in this essay" });
+  await works.click();
   const picker = page.getByRole("dialog", { name: "What is this essay about?" });
   await picker.getByRole("checkbox", { name: "The Slow Harbor, A. Vale" }).check();
   await picker.getByRole("checkbox", { name: "The Orchard Gate, A. Vale" }).check();
   await picker.getByRole("button", { name: "Done" }).click();
-  await expect(side.getByRole("link", { name: "The Orchard Gate, A. Vale" })).toBeVisible();
   await openLinkedWriting(side);
   await side.getByRole("button", { name: "Link writing" }).click();
   const links = page.getByRole("dialog", { name: "Link writing" });
   await links.getByLabel("Look in").selectOption({ label: "Notes" });
   await links.getByRole("button", { name: "Nobody checked the rope." }).click();
   await expect(side.getByText("Linked.")).toBeVisible();
-  const pill = page.getByRole("button", { name: /^Open Properties\. Works: / });
-  await expect(pill).toHaveAccessibleName(/The Orchard Gate/);
-  await expect(pill).toHaveAccessibleName(/The Slow Harbor/);
 
   await page.reload();
+  await works.click();
+  for (const name of ["The Slow Harbor, A. Vale", "The Orchard Gate, A. Vale"])
+    await expect(picker.getByRole("checkbox", { name })).toBeChecked();
+  await picker.getByRole("button", { name: "Done" }).click();
   await side.getByRole("tab", { name: "Properties" }).click();
-  await expect(side.getByRole("link", { name: "The Orchard Gate, A. Vale" })).toBeVisible();
   await openLinkedWriting(side);
   await expect(side.getByRole("link", { name: "Nobody checked the rope." })).toBeVisible();
 });

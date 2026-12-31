@@ -760,7 +760,7 @@ describe("ASK-01 answers that rest on saved passages", () => {
   });
 });
 
-describe("BW-30 research for a world", () => {
+describe("BW-30 research about a work", () => {
   const known = { known: true, settings: ["lighthouse"], objects: ["rope"], themes: ["exile"] };
   const add = async (more: object = {}) =>
     (await ok("POST", "/books", { title: "The Orchard Gate", author: "A. Vale", ...more })).id as string;
@@ -769,14 +769,14 @@ describe("BW-30 research for a world", () => {
     await withOllama();
     const id = await add({ description: "A private remark." });
     reply = () => ollamaSays(known);
-    expect(await ok("POST", `/worlds/${id}/research`)).toEqual({ research: "lighthouse, rope, exile" });
+    expect(await ok("POST", `/books/${id}/research`)).toEqual({ research: "lighthouse, rope, exile" });
     const messages = sent[0]!.body.messages as { content: string }[];
     expect(JSON.parse(messages[1]!.content)).toEqual({
       medium: "Book",
       title: "The Orchard Gate",
       creator: "A. Vale",
     });
-    expect(await ok("DELETE", `/worlds/${id}/research`)).toEqual({ research: null });
+    expect(await ok("DELETE", `/books/${id}/research`)).toEqual({ research: null });
   });
 
   it("names a film with its year, and keeps nothing when that changed meanwhile", async () => {
@@ -793,8 +793,8 @@ describe("BW-30 research for a world", () => {
       return answer;
     };
     reply = () => ollamaSays(known);
-    expect((await browse("POST", `/worlds/${id}/research`)).body.error.code).toBe("answer_stale");
-    expect(await ok("GET", `/worlds/${id}/research`)).toEqual({ research: null });
+    expect((await browse("POST", `/books/${id}/research`)).body.error.code).toBe("answer_stale");
+    expect(await ok("GET", `/books/${id}/research`)).toEqual({ research: null });
     const messages = sent[0]!.body.messages as { content: string }[];
     expect(JSON.parse(messages[1]!.content)).toEqual({
       medium: "Movie",
@@ -808,13 +808,13 @@ describe("BW-30 research for a world", () => {
     await withOllama();
     const id = await add();
     reply = () => ollamaSays({ known: false, settings: [], objects: [], themes: [] });
-    expect((await browse("POST", `/worlds/${id}/research`)).body.error.code).toBe("book_unknown");
+    expect((await browse("POST", `/books/${id}/research`)).body.error.code).toBe("book_unknown");
     reply = () => ollamaSays(known);
-    await ok("POST", `/worlds/${id}/research`);
+    await ok("POST", `/books/${id}/research`);
     await ok("PATCH", `/books/${id}`, { baseRevision: 1, status: "reading" });
-    expect((await ok("GET", `/worlds/${id}/research`)).research).toContain("lighthouse");
+    expect((await ok("GET", `/books/${id}/research`)).research).toContain("lighthouse");
     await ok("PATCH", `/books/${id}`, { baseRevision: 2, title: "Another Gate" });
-    expect(await ok("GET", `/worlds/${id}/research`)).toEqual({ research: null });
+    expect(await ok("GET", `/books/${id}/research`)).toEqual({ research: null });
   });
 });
 

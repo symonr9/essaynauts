@@ -4,7 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSelectedLayoutSegments } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/features/settings/client/settings-context";
+import { Announcer } from "@/features/worlds/client/announcer";
 import { DesignLineRunner } from "@/features/worlds/client/design-line";
+import { useNews } from "@/features/worlds/client/news";
+import { PlaceWindows } from "@/features/worlds/client/place-picker";
 import { messageOf } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -13,13 +16,23 @@ import { isGuarded, mayLeave } from "@/ui/leave-guard";
 import { useOverNotes, useWaitingItem } from "@/ui/over-notes";
 import { PageAddress, usePagePath } from "@/ui/page-address";
 import { PageSlots } from "@/ui/page-top";
+import { Toasts } from "@/ui/toast";
 import { TooltipLayer } from "@/ui/tooltip";
 import { visit } from "@/ui/trail";
 import { type Destination, DESTINATIONS, SETTINGS } from "./destinations";
 
 type Report = (error: string | null) => void;
 
-function RailLink({ href, label, long = "", icon, also, collapsed }: Destination & { collapsed: boolean }) {
+interface RailLinkProps extends Destination {
+  collapsed: boolean;
+  /** How many new things wait there. */
+  news?: number;
+}
+
+/** More than this says enough. */
+const MOST_NEWS = 99;
+
+function RailLink({ href, label, long = "", icon, also, collapsed, news = 0 }: RailLinkProps) {
   const pathname = usePagePath();
   const current =
     href === "/" ? pathname === "/" : [href, ...(also ?? [])].some((start) => pathname.startsWith(start));
@@ -35,6 +48,12 @@ function RailLink({ href, label, long = "", icon, also, collapsed }: Destination
         {long && <span className="rail-long">{long}</span>}
         {label.slice(long.length)}
       </span>
+      {news > 0 && (
+        <span className="rail-news">
+          {news > MOST_NEWS ? `${MOST_NEWS}+` : news}
+          <span className="visually-hidden"> new</span>
+        </span>
+      )}
     </Link>
   );
 }
@@ -188,6 +207,8 @@ function Frame({ profileLabel, item, isCovered, children }: ShellProps & { isCov
   useWaitingItem();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, toggle] = useRailCollapsed(setError);
+  const news = useNews();
+  const newAt: Record<string, number> = { "/planets": news.planets, "/journal": news.finds };
   const profile = profileLabel && `${profileLabel} profile`;
   return (
     <div className="shell" data-rail={collapsed ? "collapsed" : undefined}>
@@ -201,7 +222,12 @@ function Frame({ profileLabel, item, isCovered, children }: ShellProps & { isCov
         </Link>
         <nav aria-label="Main">
           {DESTINATIONS.map((destination) => (
-            <RailLink key={destination.href} {...destination} collapsed={collapsed} />
+            <RailLink
+              key={destination.href}
+              {...destination}
+              collapsed={collapsed}
+              news={newAt[destination.href]}
+            />
           ))}
         </nav>
         <div className="rail-foot">
@@ -241,6 +267,9 @@ function Frame({ profileLabel, item, isCovered, children }: ShellProps & { isCov
       <ItemWindow open={isCovered} under={under}>
         {item}
       </ItemWindow>
+      <Toasts isActive={!isCovered} />
+      <PlaceWindows />
+      <Announcer />
       <DesignLineRunner />
       <TooltipLayer />
     </div>

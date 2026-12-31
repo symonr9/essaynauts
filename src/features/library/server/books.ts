@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db } from "@/server/db/library";
@@ -14,6 +14,7 @@ import {
   note,
   noteBook,
   planet,
+  planetSource,
 } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
@@ -32,7 +33,9 @@ import type {
 } from "../shared/library";
 import { readCrop } from "../shared/cover-crop";
 import { checkFacts, formOf, hasPage, type Medium, readFacts, writeFacts } from "../shared/media";
-import { showPresetWorld } from "@/features/worlds/server/settle";
+import { countWork, earnedBy, NOTHING } from "@/features/worlds/server/earning";
+import type { Earned } from "@/features/worlds/shared/planets";
+import { showPresetsOf } from "@/features/worlds/server/settle";
 import { readSeries, type WorldKind } from "@/features/worlds/shared/worlds";
 import { attachTag, hasTag, tagsOf } from "./tags";
 
@@ -51,72 +54,15 @@ export function findBook(app: App, db: Db, id: string): Row {
 /** The service behind a search result, for the audit record. */
 const sourceOf = (key: string) => (key.startsWith("/") ? "open_library" : key.split(":")[0]!);
 
-const newSeed = () => randomBytes(16).toString("hex");
-
-/** Record a first start or finish that this status proves. Returns how many were new. */
-export function recordMilestones(
-  app: App,
-  tx: Db,
-  bookId: string,
-  status: Status,
-  source: "reader" | "import",
-): number {
-  const earned =
-    status === "unread"
-      ? []
-      : status === "finished"
-        ? (["started", "finished"] as const)
-        : (["started"] as const);
-  const now = app.timestamp();
-  let added = 0;
-  for (const kind of earned) {
-    added += tx
-      .insert(milestone)
-      .values({
-        id: randomUUID(),
-        ownerId: app.ownerId,
-        bookId,
-        kind,
-        seed: newSeed(),
-        source,
-        createdAt: now,
-        // The reader is looking at this book, so nothing waits to be revealed.
-        revealedAt: source === "reader" ? now : null,
-      })
-      .onConflictDoNothing()
-      .run().changes;
-  }
-  return added;
-}
-
-/** Give a work its one world, unless it has one. Returns how many were new. */
-function addWorld(app: App, tx: Db, bookId: string, source: "reader" | "import"): number {
-  const now = app.timestamp();
-  return tx
-    .insert(planet)
-    .values({
-      id: randomUUID(),
-      ownerId: app.ownerId,
-      bookId,
-      seed: newSeed(),
-      createdAt: now,
-      revealedAt: source === "reader" ? now : null,
-    })
-    .onConflictDoNothing()
-    .run().changes;
-}
-
-/** Links pile up unread, so an article earns its world by being started. Anything else has one from the beginning. */
-const hasWorld = (medium: Medium, status: Status) => medium !== "article" || status !== "unread";
-
-/** Add a book with its first edition, and its one world unless that waits. */
+/** Add a work with its first edition, and count it toward the next planet. */
 export function insertBook(
   app: App,
   tx: Db,
   values: Partial<Row> & { title: string; author: string },
   details: z.output<typeof editionInput>,
-  source: "reader" | "import",
-): { bookId: string; editionId: string; gained: number } {
+  /** The import it came from, because one import brings only a few planets. */
+  importId: string | null = null,
+): { bookId: string; editionId: string; counted: ReturnType<typeof countWork> } {
   const now = app.timestamp();
   const { id: bookId = randomUUID() } = values;
   const editionId = randomUUID();
@@ -136,23 +82,26 @@ export function insertBook(
   tx.insert(edition)
     .values({ ...details, id: editionId, ownerId: app.ownerId, bookId, createdAt: now })
     .run();
-  const worlds = hasWorld(values.medium ?? "book", status) ? addWorld(app, tx, bookId, source) : 0;
-  return { bookId, editionId, gained: worlds + recordMilestones(app, tx, bookId, status, source) };
+  return { bookId, editionId, counted: countWork(app, tx, bookId, importId) };
 }
 
-export async function createBook(app: App, input: z.output<typeof bookInput>): Promise<Book> {
+/** A saved work, and what saving it brought. */
+type Saved = Book & { earned: Earned };
+
+export async function createBook(app: App, input: z.output<typeof bookInput>): Promise<Saved> {
   const { edition: details, tags, series, seriesPlace, facts, ...values } = input;
   // Without a series, the title may still name one.
   const place = series ? { series, seriesPlace } : {};
   const id = values.id ?? randomUUID();
-  await app.write((tx) => {
-    if (tx.select({ id: book.id }).from(book).where(own(app, id)).get()) return;
+  const earned = await app.write((tx) => {
+    if (tx.select({ id: book.id }).from(book).where(own(app, id)).get()) return NOTHING;
     const stored = writeFacts(checkFacts(values.medium, facts) ?? {});
-    insertBook(app, tx, { ...values, ...place, facts: stored, id }, details, "reader");
+    const { counted } = insertBook(app, tx, { ...values, ...place, facts: stored, id }, details);
     for (const name of tags) attachTag(app, tx, "books", id, name);
     if (values.lookupKey) app.audit(tx, `book.added_from_${sourceOf(values.lookupKey)}`, id);
+    return earnedBy(app, tx, counted);
   });
-  return getBook(app, id);
+  return { ...getBook(app, id), earned };
 }
 
 /** A place in it, another version, an import or a search result only makes sense for what the work is now. */
@@ -192,8 +141,6 @@ export function getBook(app: App, id: string): Book {
     .where(eq(edition.bookId, id))
     .orderBy(asc(edition.createdAt), asc(edition.id))
     .all();
-  const earned = app.db.select().from(milestone).where(eq(milestone.bookId, id)).all();
-  const world = app.db.select().from(planet).where(eq(planet.bookId, id)).get();
   const essays = app.db
     .select({ id: essay.id, title: essay.title })
     .from(essay)
@@ -241,11 +188,6 @@ export function getBook(app: App, id: string): Book {
       goodreadsId: source?.startsWith("id:") ? source.slice(3) : null,
     })),
     tags: tagsOf(app, "books", id),
-    discoveries: {
-      planetRevealed: Boolean(world?.revealedAt),
-      started: earned.some((item) => item.kind === "started"),
-      finished: earned.some((item) => item.kind === "finished"),
-    },
     essays,
   };
 }
@@ -294,6 +236,8 @@ const summaryColumns = {
   finishedOn: book.finishedOn,
   cover: book.coverFile,
   coverCrop: book.coverCrop,
+  series: book.series,
+  seriesPlace: book.seriesPlace,
 };
 
 /** A list names the kind of a talk and leaves its other details out. */
@@ -372,8 +316,8 @@ export const finishedYears = (app: App): { years: string[] } => ({
 export const stale = () =>
   new AppError("stale_revision", 409, "This was changed in another tab. Reload to see the latest version.");
 
-export async function changeBook(app: App, id: string, input: z.output<typeof bookChange>): Promise<Book> {
-  await app.write((tx) => {
+export async function changeBook(app: App, id: string, input: z.output<typeof bookChange>): Promise<Saved> {
+  const earned = await app.write((tx) => {
     const current = findBook(app, tx, id);
     const { baseRevision, facts, ...changes } = input;
     if (current.revision !== baseRevision) throw stale();
@@ -437,15 +381,15 @@ export async function changeBook(app: App, id: string, input: z.output<typeof bo
       })
       .where(own(app, id))
       .run();
-    if (hasWorld(kind, changes.status ?? current.status)) addWorld(app, tx, id, "reader");
-    if (changes.status) recordMilestones(app, tx, id, changes.status, "reader");
+    // An article counts from its first start. Anything else has counted since it was added.
+    return earnedBy(app, tx, countWork(app, tx, id));
   });
-  return getBook(app, id);
+  return { ...getBook(app, id), earned };
 }
 
 /** Hide a book or bring it back. Its Notes, essays and discoveries stay as they are. */
-export async function setHidden(app: App, id: string, hidden: boolean): Promise<Book> {
-  await app.write((tx) => {
+export async function setHidden(app: App, id: string, hidden: boolean): Promise<Saved> {
+  const earned = await app.write((tx) => {
     const current = findBook(app, tx, id);
     tx.update(book)
       .set({
@@ -455,10 +399,11 @@ export async function setHidden(app: App, id: string, hidden: boolean): Promise<
       .where(own(app, id))
       .run();
     // Its title may not reach a model any more, so what waits takes its built-in design.
-    if (hidden) showPresetWorld(app, tx, id, true);
+    if (hidden) showPresetsOf(app, tx, id);
     app.audit(tx, hidden ? "book.hide" : "book.unhide", id);
+    return hidden ? NOTHING : earnedBy(app, tx, countWork(app, tx, id));
   });
-  return getBook(app, id);
+  return { ...getBook(app, id), earned };
 }
 
 export async function addEdition(
@@ -503,17 +448,25 @@ export function listDiscoveries(app: App): DiscoveryPage {
     flora: app.db.select(count).from(milestone).where(flora).get()!.total,
     discoveries: [
       ...app.db
-        .select({ id: planet.id, kind: sql<"planet">`'planet'`, bookId: book.id, title: book.title })
+        // One of its works stands for all of them. SQLite takes the other columns from the row with the lowest title.
+        .select({
+          id: planet.id,
+          kind: sql<"planet">`'planet'`,
+          bookId: book.id,
+          title: sql<string | null>`min(${book.title})`,
+        })
         .from(planet)
-        .innerJoin(book, eq(book.id, planet.bookId))
+        .leftJoin(planetSource, eq(planetSource.planetId, planet.id))
+        .leftJoin(book, and(eq(book.id, planetSource.bookId), isNull(book.hiddenAt)))
         .where(planets)
+        .groupBy(planet.id)
         .orderBy(asc(planet.createdAt), asc(planet.id))
         .limit(PAGE_SIZE)
         .all(),
       ...app.db
         .select({ id: milestone.id, kind: milestone.kind, bookId: book.id, title: book.title })
         .from(milestone)
-        .innerJoin(book, eq(book.id, milestone.bookId))
+        .leftJoin(book, and(eq(book.id, milestone.bookId), isNull(book.hiddenAt)))
         .where(flora)
         .orderBy(asc(milestone.createdAt), asc(milestone.bookId), desc(milestone.kind))
         .limit(PAGE_SIZE)

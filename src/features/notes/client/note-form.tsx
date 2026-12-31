@@ -378,14 +378,20 @@ export function NoteForm({
               Save
             </Button>
             {onAnother && (
-              <Button type="submit" form={formId} value="another" busy={busy}>
-                Save and add another
-              </Button>
+              <Button
+                type="submit"
+                form={formId}
+                value="another"
+                icon="plus"
+                iconOnly="Save and add another"
+                busy={busy}
+              />
             )}
             <DiscardButton
               dirty={draft.dirty}
               label={onCancel ? "Cancel" : "Clear"}
               idle={onCancel && "Cancel"}
+              icon={!onCancel ? "trash" : onAnother ? "close" : undefined}
               busy={busy}
               onDiscard={() => {
                 draft.clear();

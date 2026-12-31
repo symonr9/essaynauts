@@ -38,7 +38,7 @@ For example, a 100 kB snapshot every five seconds creates 1,440 snapshots in two
 
 ## Browse and search a large collection
 
-Fetch summaries for the visible page. Load the full draft, notes, images, and detailed artwork on demand. Use a stable sort with a unique tie-breaker and a cursor scoped to the current filters. Keep keyboard focus and selection intact when rows leave the viewport. See [proposal 0013](decisions/0013-large-collections.md).
+Fetch summaries for the visible page. Load the full draft, notes, images, and detailed artwork on demand. Use a stable sort with a unique tie-breaker and a cursor scoped to the current filters. Keep keyboard focus and selection intact when rows leave the viewport. See [proposal 0013](decisions/0013-large-collections.md). The Field Journal counts its pages by offset instead, as [0087](decisions/0087-journal-spreads.md) explains.
 
 Share catalog metadata only where permitted. Keep ratings, notes, saved passages, and observations private to each reader. Start with account-scoped PostgreSQL indexes that match actual filters and sort order. Inspect query plans on skewed data and compare rows examined with rows returned. Bound the number of database connections across web and worker processes.
 
@@ -46,7 +46,7 @@ For the writing sidebar, start with keyword search. Compare it with semantic ret
 
 A sample embedding with 1,536 four-byte values uses 6,144 bytes. At 100,000 passages, one vector per passage takes about 614 MB before index overhead, older versions, and backups. Measure the extra space needed while two index versions coexist.
 
-For Book Worlds, draw visible systems first. Add labels, moons and visible Flora and Fauna as the reader zooms in. [Fauna has no per-book limit](decisions/0033-flora-and-fauna.md). Page journal records and bound header previews independently of collection size. Keep grid and card views available. See [proposal 0017](decisions/0017-world-generation.md).
+For Book Worlds, load planets a page at a time and draw only those in view. A planet shows its newest three plants and three homes, however many live there. [Moves are capped at 124 a request](decisions/0088-planets.md#threat-model). [Fauna has no limit in all](decisions/0033-flora-and-fauna.md). Page journal records and bound header previews independently of collection size. A planet’s log is filled in when it is opened, for 7 days and 100 planets at most, and keeps 200 everyday entries. Eight planets share one transaction, and other requests go in between. It weighs at most 40 residents for each meeting. A list that is read again after a move draws only the planets that changed. The pages already read are requested again, so a move after scrolling through 1,000 planets costs 21 small requests. Keep the grid available beside the map. See [proposal 0017](decisions/0017-world-generation.md).
 
 ## Scale the hosted service
 

@@ -1,3 +1,4 @@
+import type { MarkMade } from "./marks";
 import { z } from "zod";
 import {
   drawMarkings,
@@ -573,14 +574,8 @@ const THING_SPOTS = [
   [8, 17],
 ] as const;
 
-/** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
-export function drawGlobe(
-  recipe: PlanetRecipe,
-  stage: Stage,
-  moons = 0,
-  influence: MotifKey | null = null,
-): Raster {
-  const art = new Canvas(GLOBE, GLOBE);
+/** The ground of a planet, without anything that stands on it. */
+export function shellOf(art: Canvas, recipe: Pick<PlanetRecipe, "shell">): ReturnType<Canvas["mask"]> {
   const shell = art.mask();
   if (recipe.shell === "wide") shell.ellipse(CX, CY, 26, 19);
   else if (recipe.shell === "lobes") shell.ellipse(CX - 9, CY + 2, 17, 17).ellipse(CX + 10, CY, 16, 19);
@@ -604,6 +599,19 @@ export function drawGlobe(
       ],
       0,
     );
+  return shell;
+}
+
+/** The planet as seen from the map. The landmark always breaks the rim, so it shows at any size. */
+export function drawGlobe(
+  recipe: PlanetRecipe,
+  stage: Stage,
+  moons = 0,
+  influence: MotifKey | null = null,
+  marks: readonly MarkMade[] = [],
+): Raster {
+  const art = new Canvas(GLOBE, GLOBE);
+  const shell = shellOf(art, recipe);
 
   const [broad, fine] = [field(`${recipe.grain}a`, 11), field(`${recipe.grain}b`, 5)];
   const land = art.mask();
@@ -698,6 +706,7 @@ export function drawGlobe(
     placeLandmark(art, { motif: recipe.far.motif, mirrored: true }, side, edge + 2, 0.5);
   }
   if (built && !drawn) placeLandmark(art, recipe, spot, ground);
+  drawMarks(art, marks, shell);
   for (let moon = 0; moon < Math.min(6, moons); moon++) {
     const angle = 2.5 + moon * 0.62 + (moon > 2 ? 1 : 0);
     art.part(art.mask().ellipse(CX + Math.cos(angle) * 34, CY - 4 + Math.sin(angle) * 33, 2, 2), [
@@ -707,6 +716,65 @@ export function drawGlobe(
     ]);
   }
   return art;
+}
+
+/** Places on the face for what events leave behind, below the landmark and mostly clear of the homes. */
+const MARK_SPOTS = [
+  [-11, -4],
+  [12, -3],
+  [0, 5],
+] as const;
+/** What events left on this planet. The newest stays where it was first drawn, because the order never changes. */
+function drawMarks(art: Canvas, marks: readonly MarkMade[], shell: ReturnType<Canvas["mask"]>) {
+  for (const [index, { kind, at }] of marks.entries()) {
+    const [dx, dy] = MARK_SPOTS[index % MARK_SPOTS.length]!;
+    const [x, y] = [CX + dx + (at % 4) - 1, CY + dy + (Math.floor(at / 10) % 3) - 1];
+    if (kind === "ring") {
+      for (let step = 0; step <= 72; step++) {
+        const along = (step / 72) * 2 - 1;
+        const low = CY - 1 + along * 6 + Math.sqrt(1 - along * along) * 9;
+        art.put(CX + along * 37, low, step % 7 === at % 7 ? LAND.glow : LAND.moon);
+        art.put(CX + along * 37, low + 1, LAND.moonShade);
+      }
+    } else if (kind === "crater") {
+      art.part(art.mask().ellipse(x, y, 5, 3), GROUND);
+      art.flat(art.mask().ellipse(x, y + 0.4, 3.4, 1.6), LAND.outline);
+    } else if (kind === "lake") {
+      art.flat(
+        art
+          .mask()
+          .ellipse(x, y, 6, 2.8)
+          .ellipse(x + 3, y + 1.4, 3.4, 2),
+        LAND.landShade,
+      );
+      art.flat(
+        art
+          .mask()
+          .ellipse(x, y, 5, 2)
+          .ellipse(x + 3, y + 1.2, 2.4, 1.2),
+        LAND.seaLight,
+      );
+    } else if (kind === "canyon") {
+      const crack = art.mask();
+      crack
+        .line(x - 6, y - 3, x - 2, y, 1.4)
+        .line(x - 2, y, x + 1, y - 1, 1.4)
+        .line(x + 1, y - 1, x + 6, y + 3, 1.4);
+      for (let spot = 0; spot < crack.on.length; spot++) if (!shell.on[spot]) crack.on[spot] = 0;
+      art.flat(crack, LAND.outline);
+    } else {
+      art.part(
+        art.mask().polygon([
+          [x - 6, y + 4],
+          [x - 1.5, y - 4],
+          [x + 1.5, y - 4],
+          [x + 6, y + 4],
+        ]),
+        GROUND,
+      );
+      art.part(art.mask().line(x, y - 4, x + (at % 2 ? 1 : -1), y + 1, 1.4), GLOW, null);
+    }
+  }
 }
 
 function drawFeature(art: Canvas, { feature, lean }: PlanetRecipe, shell: ReturnType<Canvas["mask"]>) {
@@ -967,11 +1035,6 @@ function drawChange(
   }
 }
 
-export const MOON_PAGES = 250;
-/** One moon for every 250 pages, rounded up, and six at most. A book with no page count has none. */
-export const moonsFor = (pages: number | null | undefined): number =>
-  pages ? Math.min(6, Math.ceil(pages / MOON_PAGES)) : 0;
-
 const CHANGE_TEXT: Record<Change, readonly [string, string, string]> = {
   bridge: [
     "Two spurs of rock reach toward it and stop short.",
@@ -1050,6 +1113,7 @@ export const listed = (items: string[]) =>
   items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? "");
 /** Name the words that shaped a world and where the reader can find them. */
 function source(cues: Cued[]): string {
+  if (!cues.length) return "the works that led to it";
   const places = CUE_PLACES.flatMap((from) => {
     const words = cues.filter((cue) => cue.from === from).map(({ word }) => `“${word}”`);
     return words.length ? [`${listed(words)} in ${FROM[from]}`] : [];
@@ -1072,7 +1136,7 @@ export function describePlanet(
       landscape: about,
       change: [stages.added, stages.started, stages.finished][stage]!,
       feature,
-      why: "Imagined from its title and what it is about.",
+      why: "Imagined from the works that led to it.",
       influence: stayed,
     };
   }
@@ -1091,7 +1155,7 @@ export function describePlanet(
     why: [
       recipe.by === "reader" && "Shaped by you.",
       cue
-        ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes])}.`
+        ? `Imagined from ${source([cue, ...(far ? [far] : []), ...echoes].filter(({ word }) => word))}.`
         : recipe.by === "chance"
           ? "Imagined by chance, apart from its details."
           : !recipe.by && "Imagined freely, because nothing in its details named a place or an object.",

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import { expect, test } from "./support/app";
+import { call } from "./support/finds";
 import { essayOption, openLinkedWriting, writeIn } from "./support/essay";
 
 /** The steps and expected words come from docs/phase-1/examples.md, written before the application. */
@@ -8,6 +9,12 @@ const region = (page: Page, name: string) => page.getByRole("region", { name, ex
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 const QUOTE = "I left the gate open.";
 const CSV = "Book Id,Title,Author,Exclusive Shelf\n81001,The Orchard Gate,A. Vale,to-read";
+
+/** A note on the only book, saved as the open tab would. */
+async function addNote(page: Page, text: string) {
+  const { books } = await call<{ books: { id: string }[] }>(page, "GET", "/books");
+  await call(page, "POST", "/notes", { kind: "thought", text, books: [books[0]!.id] });
+}
 
 async function preview(page: Page, base: string) {
   await page.goto(`${base}/library/import`);
@@ -47,10 +54,9 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     ).toBeVisible();
     await preview(page, server.url);
     await page.getByRole("button", { name: "Import 1 book", exact: true }).click();
-    await page.getByRole("link", { name: "See what you found" }).click();
-    await expect(page.getByText("1 world from your library.", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: "Reveal all" }).click();
-    await expect(page.getByText("That’s everything! You’ve seen all your discoveries.")).toBeVisible();
+    await expect(page.getByText("You found 1 planet.")).toBeVisible();
+    await page.getByRole("link", { name: "See it" }).click();
+    await expect(page.locator(".planet-card")).toContainText("The Orchard Gate");
   });
 
   const openBook = async () => {
@@ -66,7 +72,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
       .getByRole("radio", { name: label, exact: true })
       .check();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Saved. A new Flora grew", { exact: false })).toBeVisible();
+    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   };
   await test.step("starts reading and keeps a quote and a note", async () => {
     await setStatus("Reading");
@@ -80,8 +86,10 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.getByLabel("Your thought (required)").fill("Who was expected to return?");
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-    await page.goto(`${server.url}/journal`);
-    await expect(page.locator(".specimen-card")).toHaveCount(1);
+    // Two notes on one work feed the same plant, which is not a find until it is grown.
+    await page.goto(`${server.url}/journal?kind=both`);
+    await expect(page.getByText("3 more notes until it’s grown")).toBeVisible();
+    await expect(page.locator(".specimen-card")).toHaveCount(0);
   });
 
   await test.step("imports the same file again and keeps every change", async () => {
@@ -94,7 +102,7 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await expect(page.getByText("Who was expected to return?")).toBeVisible();
     await expect(page.getByText(QUOTE)).toBeVisible();
     await page.goto(`${server.url}/library`);
-    await expect(page.locator("main li .world-link")).toHaveCount(1);
+    await expect(page.locator("main li.work")).toHaveCount(1);
   });
 
   await test.step("starts an empty essay from a prompt about the book and cites the passage", async () => {
@@ -158,10 +166,13 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await saved(page);
     await side.getByRole("tab", { name: "Properties" }).click();
     await expect(side.getByRole("button", { name: "Unlock Fauna" })).toBeDisabled();
-    await expect(side.locator(".essay-creature")).toContainText("No Fauna yet.");
+    await expect(side.locator(".essay-creature")).toContainText("Not found yet");
     await source.fill("gate ".repeat(500));
     await side.getByRole("button", { name: "Unlock Fauna" }).click();
-    await expect(side.getByText(/^You found the/)).toContainText("living in The Orchard Gate");
+    const picker = page.getByRole("dialog", { name: "You found new Fauna" });
+    await picker.getByRole("radio").first().check();
+    await picker.getByRole("button", { name: /^Place on / }).click();
+    await expect(side.getByText(/^Lives on /)).toBeVisible();
     creature = (await side.locator(".essay-creature a").textContent())!;
     await saved(page);
     await side.getByRole("button", { name: "Mark complete" }).click();
@@ -169,11 +180,13 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     return new URL(page.url()).pathname;
   });
 
-  await test.step("finds two plants and one creature after a restart, with its observation", async () => {
+  await test.step("finds one plant and one creature after a restart, with its observation", async () => {
     await setStatus("Finished");
-    await page.goto(`${server.url}/journal`);
-    // Two plants, one creature and the artifact found by weighing a Quote.
-    await expect(page.locator(".specimen-card")).toHaveCount(4);
+    for (let at = 0; at < 3; at++) await addNote(page, `Another thought, ${at}.`);
+    await page.goto(`${server.url}/journal?kind=both`);
+    // One plant and one creature. The artifact found by weighing a Quote has the next spread.
+    await expect(page.getByText("3 finds")).toBeVisible();
+    await expect(page.locator(".specimen-card")).toHaveCount(2);
     await page.getByRole("link", { name: creature, exact: true }).click();
     await page.getByLabel("What you noticed").fill("It waits by the gate.");
     await page.getByRole("button", { name: "Save observations" }).click();
@@ -188,14 +201,13 @@ test("DESK-01, CHAL-01, ED-07 and BW-05: one reader goes from a book to a questi
     await page.goto(server.url + essay);
     // The header names the essay's creature.
     const named = new RegExp(`Fauna: ${creature.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
-    await expect(page.getByRole("button", { name: /^Open Properties\. Works: / })).toHaveAccessibleName(
-      named,
-    );
-    await page.goto(`${server.url}/journal`);
-    // Two plants, one creature and the artifact found by weighing a Quote.
-    await expect(page.locator(".specimen-card")).toHaveCount(4);
+    await expect(page.getByRole("button", { name: /^Open Properties\. / })).toHaveAccessibleName(named);
+    await page.goto(`${server.url}/journal?kind=both`);
+    await expect(page.locator(".specimen-card")).toHaveCount(2);
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.locator(".specimen-card")).toHaveCount(1);
     await page.goto(`${server.url}/library`);
-    await expect(page.locator("main li .world-link")).toHaveCount(1);
+    await expect(page.locator("main li.work")).toHaveCount(1);
   });
   expect(external).toEqual([]);
 });

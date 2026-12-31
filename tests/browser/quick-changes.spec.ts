@@ -215,7 +215,7 @@ test("LIB-33 one quote after another keeps the book and the chapter", async ({ p
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/);
   const quote = page.getByRole("dialog", { name: "Quote" });
   await expect(quote.getByText(/The Orchard Gate.*Four/)).toBeVisible();
-  await quote.getByRole("button", { name: "Close" }).click();
+  await quote.getByRole("button", { name: "Close", exact: true }).click();
   await expect(quote).toHaveCount(0);
   // A Thought written later takes nothing from that Quote, however the reader gets to it.
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -229,7 +229,10 @@ test("LIB-33 one quote after another keeps the book and the chapter", async ({ p
   await page.getByLabel("Chapter").fill("Nine");
   await page.getByRole("button", { name: "Save and add another" }).click();
   await expect(words).toHaveValue("");
-  await page.getByRole("dialog", { name: "New note" }).getByRole("button", { name: "Close" }).click();
+  await page
+    .getByRole("dialog", { name: "New note" })
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
   await open();
   const thought = page.getByLabel("Your thought (required)");
   await thought.fill("Only a thought");

@@ -604,8 +604,14 @@ describe("NF-03 adding the Notes", () => {
     made.notes[0]!.kind = "thought";
     made.notes[0]!.comment = "And my own words.";
     const total = made.notes.length;
-    expect((await add(made)).body).toEqual({ added: total });
-    expect((await add(made)).body).toEqual({ added: 0 });
+    expect((await add(made)).body).toMatchObject({
+      added: total,
+      earned: { many: { works: 1, notes: total } },
+    });
+    expect((await add(made)).body).toMatchObject({
+      added: 0,
+      earned: { planets: [], many: null },
+    });
     expect(await notes()).toHaveLength(total);
     const [work, ...others] = await books();
     expect(others).toEqual([]);

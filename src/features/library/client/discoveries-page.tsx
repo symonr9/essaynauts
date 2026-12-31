@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { iconFor } from "@/app/shell/destinations";
-import { BookWorldLink, FoundSpecimen } from "@/features/worlds/client/essay-worlds";
+import { FoundSpecimen } from "@/features/worlds/client/essay-worlds";
+import { planetPath } from "@/features/worlds/client/art";
 import { nudgeDesigns } from "@/features/worlds/client/design-line";
+import { freshJournal } from "@/features/worlds/client/journal-place";
 import { settleAll } from "@/features/worlds/client/settling";
 import { api, messageOf } from "@/ui/api";
 import { readAgain } from "@/ui/changes";
@@ -18,12 +20,17 @@ import { useResource } from "@/ui/use-resource";
 import type { Discovery, DiscoveryPage } from "../shared/library";
 
 const FOUND: Record<Discovery["kind"], string> = {
-  planet: "A new world",
-  started: "A Flora from starting",
-  finished: "A Flora from finishing",
+  planet: "A new planet",
+  started: "A plant from starting",
+  finished: "A plant from finishing",
 };
+/** Such as "A new planet from Kindred". A hidden work is not named. */
+const nameOf = ({ kind, title }: Discovery) =>
+  title === null
+    ? `${FOUND[kind]} from a hidden work`
+    : `${FOUND[kind]}${kind === "planet" ? " from" : ""} ${title}`;
 const things = (planets: number, flora: number) =>
-  [planets && `${planets} ${planets === 1 ? "world" : "worlds"}`, flora && `${flora} Flora`]
+  [planets && `${planets} ${planets === 1 ? "planet" : "planets"}`, flora && `${flora} Flora`]
     .filter(Boolean)
     .join(" and ");
 
@@ -51,8 +58,8 @@ export function DiscoveriesPage() {
       nudgeDesigns();
       setNotice(
         one
-          ? `${FOUND[one.kind]} ${one.title}.`
-          : `You revealed ${things(before.planets, before.flora)}. Find them in your library and the Field Journal.`,
+          ? `${nameOf(one)}.`
+          : `You revealed ${things(before.planets, before.flora)}. Find them on Planets and in the Field Journal.`,
       );
       if (next.planets + next.flora) focusRow(list.current, position);
       else rescueFocus(() => heading.current);
@@ -88,11 +95,9 @@ export function DiscoveriesPage() {
               <ul ref={list} tabIndex={-1} className="stack-tight focus-target">
                 {discoveries.map((item, position) => (
                   <li key={item.id} className="card row row-between">
-                    <span className="grow">
-                      {FOUND[item.kind]} <span className="serif">{item.title}</span>
-                    </span>
+                    <span className="grow">{nameOf(item)}</span>
                     <Button
-                      aria-label={`Reveal: ${FOUND[item.kind]} ${item.title}`}
+                      aria-label={`Reveal: ${nameOf(item)}`}
                       onClick={() => void reveal(item, position)}
                     >
                       Reveal
@@ -109,7 +114,7 @@ export function DiscoveriesPage() {
               <p className="quiet">That’s everything! You’ve seen all your discoveries.</p>
               <p className="row">
                 <Link href="/library">Open your library</Link>
-                <Link href="/journal">Open the Field Journal</Link>
+                <Link href={freshJournal("both")}>Open the Field Journal</Link>
               </p>
             </div>
           )
@@ -122,13 +127,13 @@ export function DiscoveriesPage() {
             {revealed.map((item) => (
               <li key={item.id} className="row">
                 {item.kind === "planet" ? (
-                  <BookWorldLink bookId={item.bookId} />
+                  <Link href={planetPath(item.id)}>{nameOf(item)}</Link>
                 ) : (
-                  <FoundSpecimen id={item.id} />
+                  <>
+                    <FoundSpecimen id={item.id} />
+                    <span>{nameOf(item)}</span>
+                  </>
                 )}
-                <span>
-                  {FOUND[item.kind]} <Link href={`/library/${item.bookId}`}>{item.title}</Link>
-                </span>
               </li>
             ))}
           </ul>

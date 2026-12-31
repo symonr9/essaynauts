@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Answers } from "@/features/answers/client/use-answers";
 import {
   type AnswersChange,
@@ -33,6 +33,8 @@ export function DesignMode({ answers }: { answers: Answers }) {
   const settings = answers.data;
   /** What the reader chose, shown until it is saved. */
   const [chosen, setChosen] = useState<Partial<AnswerSettings["designs"]>>({});
+  /** What was sent last, which is what the library will hold once every save has ended. */
+  const sent = useRef<Partial<AnswerSettings["designs"]>>({});
   if (!settings) return null;
   if (!canAnswer(settings)) {
     return (
@@ -47,12 +49,22 @@ export function DesignMode({ answers }: { answers: Answers }) {
   const save = (change: NonNullable<AnswersChange["designs"]>) => {
     setError(null);
     setChosen((now) => ({ ...now, ...change }));
+    const mine = { ...sent.current, ...change };
+    sent.current = mine;
     answers
       .save(() => api("PATCH", "/answers", { designs: change }))
       .catch((reason: unknown) => {
         setError(messageOf(reason));
+        if (sent.current === mine) sent.current = {};
       })
-      .finally(() => setChosen({}));
+      // A later choice may still wait for its turn, so only what this save sent makes way for what is saved.
+      .finally(() =>
+        setChosen((now) =>
+          Object.fromEntries(
+            Object.entries(now).filter(([key, value]) => change[key as keyof typeof change] !== value),
+          ),
+        ),
+      );
   };
   const waiting = line?.waiting ?? 0;
   return (
@@ -66,7 +78,7 @@ export function DesignMode({ answers }: { answers: Answers }) {
           mode.value === "dynamic"
             ? {
                 ...mode,
-                hint: `${mode.hint} Sends the title and keywords of a work or essay, a work’s creator and whether you started or finished it, and names of earlier designs to ${modelLabel(settings)}.`,
+                hint: `${mode.hint} Sends the title and keywords of a work or essay, a work’s type and creator, up to three themes that match your notes, and names of earlier designs to ${modelLabel(settings)}. When Fauna evolve or finds become friends, it also sends their designs, the kind of planet and earlier friendship lines.`,
               }
             : mode,
         )}
@@ -88,7 +100,9 @@ export function DesignMode({ answers }: { answers: Answers }) {
               value={designs.hourly}
               text={`Up to ${designs.hourly} an hour`}
               onChange={(hourly) => setChosen((now) => ({ ...now, hourly }))}
-              onCommit={() => designs.hourly !== saved.hourly && save({ hourly: designs.hourly })}
+              onCommit={() =>
+                designs.hourly !== { ...saved, ...sent.current }.hourly && save({ hourly: designs.hourly })
+              }
             />
           )}
           <div className="row">

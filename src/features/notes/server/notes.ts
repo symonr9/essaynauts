@@ -6,6 +6,8 @@ import { findBook } from "@/features/library/server/books";
 import { readCrop } from "@/features/library/shared/cover-crop";
 import { attachTag, hasTag, tagsOf, tagsOfAll } from "@/features/library/server/tags";
 import { describeEdition } from "@/features/library/shared/library";
+import { countNote, NOTHING } from "@/features/worlds/server/earning";
+import type { Earned } from "@/features/worlds/shared/planets";
 import type { Db } from "@/server/db/library";
 import { checked, contains, pageOf, readCursor } from "@/server/db/query";
 import {
@@ -102,16 +104,18 @@ function linkBooks(
   }
 }
 
-/** Add a Note inside a transaction the caller holds. A repeated ID changes nothing. Returns whether it was new. */
+/** Add a Note inside a transaction the caller holds. A repeated ID changes nothing and returns null. */
 export function insertNote(
   app: App,
   tx: Db,
   input: z.output<typeof noteInput> & { id: string },
   /** The day an imported one was written. */
   written: string | null = null,
-): boolean {
+  /** The import that brought it, because one import finishes one plant for each work. */
+  importId: string | null = null,
+): { fed: ReturnType<typeof countNote> } | null {
   const { books, parts, tags, id, ...values } = input;
-  if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return false;
+  if (tx.select({ id: note.id }).from(note).where(own(app, id)).get()) return null;
   // Noon is the same day in nearly every time zone.
   const now = written === null ? app.timestamp() : `${written}T12:00:00.000Z`;
   // Remember the edition at hand, so changing the preferred one later leaves this source alone.
@@ -130,13 +134,16 @@ export function insertNote(
   tx.insert(note).values(row).run();
   linkBooks(app, tx, id, books, parts);
   for (const name of tags) attachTag(app, tx, "notes", id, name);
-  return true;
+  return { fed: countNote(app, tx, id, values.bookId ?? books?.[0] ?? null, importId) };
 }
 
-export async function createNote(app: App, input: z.output<typeof noteInput>): Promise<Note> {
+export async function createNote(
+  app: App,
+  input: z.output<typeof noteInput>,
+): Promise<Note & { earned: Earned }> {
   const { id = randomUUID() } = input;
-  await app.write((tx) => insertNote(app, tx, { ...input, id }));
-  return getNote(app, id);
+  const added = await app.write((tx) => insertNote(app, tx, { ...input, id }));
+  return { ...getNote(app, id), earned: { ...NOTHING, plant: added?.fed ?? null } };
 }
 
 export async function changeNote(app: App, id: string, input: z.output<typeof noteChange>): Promise<Note> {

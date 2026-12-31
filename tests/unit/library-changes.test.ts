@@ -20,6 +20,8 @@ import {
   noteTag,
   owner,
   planet,
+  planetSource,
+  plant,
   savedPrompt,
   savedPromptBook,
   specimen,
@@ -352,7 +354,6 @@ describe("LIB-32 merging two entries", () => {
       // Both are the reader's own words, so neither is dropped.
       reflection: "Mine.\n\nTheirs.",
       preferredEditionId: from.preferredEditionId,
-      discoveries: { planetRevealed: true, started: true, finished: true },
     });
     // An edition that says nothing and that nothing uses would only repeat the other one.
     expect(merged.editions).toHaveLength(1);
@@ -377,7 +378,6 @@ describe("LIB-32 merging two entries", () => {
       startedOn: "2025-06",
       finishedOn: null,
       readCount: 1,
-      discoveries: { finished: true },
     });
   });
 
@@ -468,16 +468,29 @@ describe("LIB-32 merging two entries", () => {
     });
   });
 
-  it("keeps one world, moves its residents and says which finds go", async () => {
+  it("keeps every planet and find, follows the entry that stays and says which finds go", async () => {
     const [into, from, third] = [
-      await addBook({ status: "finished" }),
-      await addBook({ status: "finished" }),
+      await addBook({ title: "First" }),
+      await addBook({ title: "Second" }),
       await addBook({ title: "Third" }),
     ];
-    await ok("POST", "/worlds/settle");
-    const flora = app.db.select().from(specimen).where(eq(specimen.bookId, from.id)).all();
-    expect(flora).toHaveLength(2);
     const found = { ownerId: app.ownerId, name: "x", recipe: "{}", foundAt: "2026-01-01" };
+    const { id: home } = app.db.select().from(planet).get()!;
+    // A planet of the other entry too, from before planets had names.
+    const old = { id: "old", ownerId: app.ownerId, seed: "s", name: null, recipe: "{}" };
+    app.db
+      .insert(planet)
+      .values({ ...old, growsFrom: "2026-01-01", createdAt: "2026-01-01", revealedAt: "2026-01-01" })
+      .run();
+    app.db.insert(planetSource).values({ planetId: "old", bookId: from.id, addedAt: "2026-01-01" }).run();
+    app.db
+      .insert(specimen)
+      .values({
+        ...{ ...found, id: "pine", kind: "flora", bookId: from.id, planetId: home },
+        ...{ tier: "common", signature: "pine", offers: "seed", needs: "light" },
+      })
+      .run();
+    for (const { id } of [into, from]) await addNote({ kind: "thought", text: "A tide", books: [id] });
     const [low, high] = [from.id, third.id].sort() as [string, string];
     const [a, b] = [into.id, from.id].sort() as [string, string];
     app.db
@@ -489,31 +502,35 @@ describe("LIB-32 merging two entries", () => {
         { ...found, id: "between", kind: "celestial", bookId: a, otherBookId: b },
       ])
       .run();
-    expect(await preview(into, from)).toMatchObject({
-      residents: 2,
-      artifacts: 1,
-      events: 0,
-      between: true,
-      world: true,
-    });
+    expect(await preview(into, from)).toMatchObject({ residents: 1, artifacts: 1, events: 0, between: true });
     await merge(into, from);
-    expect(app.db.select().from(planet).where(eq(planet.bookId, into.id)).all()).toHaveLength(1);
-    expect(app.db.select().from(milestone).where(eq(milestone.bookId, into.id)).all()).toHaveLength(2);
-    expect(app.db.select().from(specimen).where(eq(specimen.bookId, into.id)).all()).toHaveLength(4);
+    expect(app.db.select().from(planet).all()).toHaveLength(2);
+    // It goes by the title of its work, so hiding that work still takes the name.
+    expect(app.db.select().from(planet).where(eq(planet.id, "old")).get()!.name).toBeNull();
+    const sources = app.db.select().from(planetSource).where(eq(planetSource.planetId, "old")).all();
+    expect(sources.map(({ bookId }) => bookId)).toEqual([into.id]);
+    expect(app.db.select().from(specimen).get()).toMatchObject({ bookId: into.id, planetId: home });
+    expect(app.db.select().from(plant).all()).toMatchObject([{ bookId: into.id }, { bookId: into.id }]);
     const left = app.db.select().from(wonder).all();
     expect(left.map(({ id }) => id).sort()).toEqual(["kept", "moved"]);
     const pair = left.find(({ id }) => id === "moved")!;
     expect([pair.bookId, pair.otherBookId]).toEqual([into.id, third.id].sort());
   });
 
-  it("says when Flora nobody has seen yet goes", async () => {
-    const [into, from] = [await addBook({ status: "finished" }), await addBook({ status: "finished" })];
-    expect(await preview(into, from)).toMatchObject({ residents: 0, flora: 2 });
-    await ok("POST", "/worlds/settle");
-    expect(await preview(into, from)).toMatchObject({ residents: 2, flora: 0 });
+  it("says when Flora from an older version that nobody has seen yet goes", async () => {
+    const [into, from] = [await addBook(), await addBook()];
+    for (const { id } of [into, from])
+      app.db
+        .insert(milestone)
+        .values({
+          ...{ id: `start-${id}`, ownerId: app.ownerId, bookId: id, kind: "started" },
+          ...{ seed: "s", source: "import", createdAt: "2026-01-01" },
+        })
+        .run();
+    expect(await preview(into, from)).toMatchObject({ residents: 0, flora: 1 });
   });
 
-  it("drops an event that would name the same two worlds twice", async () => {
+  it("drops an event that would name the same two works twice", async () => {
     const [into, from, third] = [await addBook(), await addBook(), await addBook()];
     const found = { ownerId: app.ownerId, name: "x", recipe: "{}", foundAt: "2026-01-01" };
     const pair = (one: Book) => {
@@ -532,15 +549,15 @@ describe("LIB-32 merging two entries", () => {
     expect(app.db.select().from(wonder).all()).toMatchObject([{ id: "first" }]);
   });
 
-  it("gives an article without a world the world of the other", async () => {
+  it("gives an unread article the planet of the other", async () => {
     const [into, from] = [
       await addBook({ medium: "article" }),
       await addBook({ medium: "article", status: "finished", url: "https://example.com/gate" }),
     ];
-    const world = app.db.select().from(planet).where(eq(planet.bookId, from.id)).get()!;
-    expect(await preview(into, from)).toMatchObject({ world: false });
+    const before = app.db.select().from(planetSource).get()!;
+    expect(before.bookId).toBe(from.id);
     expect(await merge(into, from)).toMatchObject({ status: "finished", url: "https://example.com/gate" });
-    expect(app.db.select().from(planet).get()).toMatchObject({ id: world.id, bookId: into.id });
+    expect(app.db.select().from(planetSource).all()).toEqual([{ ...before, bookId: into.id }]);
   });
 
   it("follows the entry in records that keep its ID as text", async () => {

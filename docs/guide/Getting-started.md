@@ -5,8 +5,8 @@ A short tour opens the first time you start Essaynauts. You can take it again fr
 ## Your first half hour
 
 1. **Add something you read.** Open **Library**, choose **Add to library** and search for it. Pick a result to fill in its details.
-2. **Mark where you are.** Set it to reading or finished. Its world takes shape and the first plant appears.
-3. **Save a Quote.** Press Alt+N, choose **Quote** and type the exact words. Add the page, then write what you think of them.
+2. **Meet your first planet.** A window shows it when you add your first work. Give it a name if you like.
+3. **Save a Quote.** Press Alt+N, choose **Quote** and type the exact words. Add the page, then write what you think of them. Your first note on a work plants a seed.
 4. **Highlight the best part.** Open the Quote and highlight the sentence that matters most. You can cite it by itself.
 5. **Start an essay.** Open **Essays** and choose a blank page, an outline or a prompt. In the sidebar, **Sources** finds your Quote and inserts it with its reference.
 6. **Turn on daily backups.** Open **Settings**, then **Your data**, and choose a folder.

@@ -116,22 +116,14 @@ describe("LIB-01 books and editions", () => {
     expect((await ok("GET", `/notes/${quote.id}`)).edition).toEqual({ id: first, label: "Paperback" });
   });
 
-  it("gives each book one world and each milestone one Flora", async () => {
+  it("counts a book once and gives nothing for starting or finishing it", async () => {
     let item = await addBook();
-    const world = app.db.select().from(planet).all();
-    expect(world).toHaveLength(1);
-    expect(item.discoveries).toEqual({ planetRevealed: true, started: false, finished: false });
-    item = await change(item, { status: "reading" });
-    item = await change(item, { status: "finished" });
-    const earned = app.db.select().from(milestone).all();
-    expect(earned.map((entry) => entry.kind).sort()).toEqual(["finished", "started"]);
+    expect(app.db.select().from(planet).all()).toHaveLength(1);
     // Rereading and correcting the status never add, replace or remove a discovery.
-    item = await change(item, { status: "reading" });
-    item = await change(item, { status: "finished" });
-    item = await change(item, { status: "unread" });
-    expect(item.readCount).toBe(2);
-    expect(app.db.select().from(milestone).all()).toEqual(earned);
-    expect(app.db.select().from(planet).all()).toEqual(world);
+    for (const status of ["reading", "finished", "reading", "finished"])
+      item = await change(item, { status });
+    expect(app.db.select().from(planet).all()).toHaveLength(1);
+    expect(app.db.select().from(milestone).all()).toEqual([]);
   });
 
   it("refuses a stale change and an impossible date", async () => {
@@ -173,7 +165,7 @@ describe("LIB-01 books and editions", () => {
         expect(await all(list, `sort=${sort}&dir=desc`)).toEqual(up.toReversed());
       }
     }
-    for (const list of ["books", "notes", "essays", "journal", "wonders"])
+    for (const list of ["books", "notes", "essays", "journal", "spreads"])
       for (const dir of ["sideways", "constructor"])
         expect((await browse("GET", `/${list}?dir=${dir}`)).status).toBe(400);
   });

@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
 import type { EssayPage } from "../../src/features/essays/shared/essays";
 import { expect, openReady, sortBy, sortMenu, sortOrder, type TestServer, test } from "./support/app";
+import { unlockFauna } from "./support/finds";
 
 // TRASH-03, TRASH-04, LIB-07 and UI-03 on the Essays and Worlds lists.
 
@@ -212,23 +213,36 @@ test("W-01 and LIB-07: essays keep search in view and the same order in grid and
   await expect(page.getByText("Essays you archive will show up here.")).toBeVisible();
 });
 
-test("BW-25: an essay's card shows its book, that world and its creature, with the menu in its corner", async ({
+test("BW-25: an essay's card shows its Fauna and that planet, with the menu in its corner", async ({
   server,
   page,
 }) => {
   await openReady(server, page, "/");
   const book = await call<Book>(page, "POST", "/books", { title: "The Slow Harbor", status: "finished" });
-  await call(page, "POST", "/essays", { title: "Tides", books: [book.id] });
+  const { id } = await call<{ id: string }>(page, "POST", "/essays", { title: "Tides", books: [book.id] });
   await page.goto(`${server.url}/essays`);
   const card = page.locator(".essay-card");
-  await expect(card.getByText("About The Slow Harbor")).toBeVisible();
-  // The planet and two plants. A creature not found yet leaves no empty square.
-  await expect(card.locator("canvas")).toHaveCount(3);
-  await expect(card.locator(".art-unshaped")).toHaveCount(0);
+  await expect(card.getByText("Fauna not found yet")).toBeVisible();
+  await expect(card).not.toContainText("The Slow Harbor");
   const [edge, menu] = [(await card.boundingBox())!, (await menuButton(page, "Tides").boundingBox())!];
   expect(menu.width).toBeLessThanOrEqual(32);
   expect(edge.x + edge.width - (menu.x + menu.width)).toBeLessThanOrEqual(8);
   expect(menu.y - edge.y).toBeLessThanOrEqual(8);
+
+  await unlockFauna(page, id, "Tides");
+  await page.reload();
+  await expect(card.getByText(/isn’t placed yet$/)).toBeVisible();
+  await card.getByRole("button", { name: /^Place / }).click();
+  const picker = page.getByRole("dialog", { name: /^Place / });
+  await picker.getByRole("radio").first().check();
+  await picker.getByRole("button", { name: /^Place on / }).click();
+  await expect(card.getByText(/ lives on /)).toBeVisible();
+  await expect(card.locator("canvas")).toHaveCount(2);
+  await card
+    .getByText(/ lives on /)
+    .getByRole("link")
+    .click();
+  await expect(page.getByRole("region", { name: "Lives here" }).getByRole("listitem")).toHaveCount(1);
 });
 
 test("BW-25: art that arrives late never brings back an earlier order", async ({ server, page }) => {
@@ -249,6 +263,6 @@ test("BW-25: art that arrives late never brings back an earlier order", async ({
   await sortBy(page, "Title");
   await expect(titles).toHaveText(["Alpha", "Beta"]);
   release();
-  await expect(page.locator(".essay-card canvas").first()).toBeVisible();
+  await expect(page.locator(".essay-card .art-unshaped").first()).toBeVisible();
   await expect(titles).toHaveText(["Alpha", "Beta"]);
 });

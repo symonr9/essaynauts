@@ -1,4 +1,4 @@
-import { beginWrite } from "./changes";
+import { beginWrite, tellEarned } from "./changes";
 
 export class ApiError extends Error {
   constructor(
@@ -132,7 +132,9 @@ async function read(response: Response, as: "json" | "blob", signal?: AbortSigna
 
 /** Call the local server. Every failure becomes an ApiError whose message is safe to show. */
 export async function api<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  return (await read(await request(method, path, body, signal), "json", signal)) as T;
+  const reply = await read(await request(method, path, body, signal), "json", signal);
+  if (method !== "GET") tellEarned(reply);
+  return reply as T;
 }
 
 /** Like `api`, for a reply that says how far it is. The reply comes last, after everything `onStep` hears. */
@@ -167,7 +169,10 @@ export async function apiInSteps<T, Step>(
       if (said.error) {
         throw new ApiError(said.error.code, said.error.status, said.error.message, said.error.details);
       }
-      if ("reply" in said) return said.reply as T;
+      if ("reply" in said) {
+        tellEarned(said.reply);
+        return said.reply as T;
+      }
       if (said.step) onStep(said.step);
     }
   } catch (error) {

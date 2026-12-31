@@ -2,10 +2,11 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { insertBook, recordMilestones } from "@/features/library/server/books";
+import { insertBook } from "@/features/library/server/books";
 import { attachTag } from "@/features/library/server/tags";
-import { type Status, tagKey } from "@/features/library/shared/library";
+import { tagKey } from "@/features/library/shared/library";
 import { checkFacts, writeFacts } from "@/features/library/shared/media";
+import { countWork } from "@/features/worlds/server/earning";
 import type { Db } from "@/server/db/library";
 import { book, bookTag, edition, importBatch, importLink, importRow, tag } from "@/server/db/schema";
 import { AppError, notFound } from "@/server/errors";
@@ -582,7 +583,7 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       tx,
       values,
       { isbn, binding, publisher, year, pages, language: null, contents: null },
-      "import",
+      batch.id,
     );
     // Later rows of this group must find the book too.
     index.addBook(tx.select().from(book).where(eq(book.id, added.bookId)).get()!);
@@ -598,7 +599,7 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
     );
     const { firstYear } = values;
     saveLink(app, tx, batch, incoming, added, { ...applied, tags, firstYear }, {});
-    return { result: "applied", bookId: added.bookId, gained: added.gained };
+    return { result: "applied", bookId: added.bookId, gained: added.counted.planetId ? 1 : 0 };
   }
 
   const current = tx
@@ -696,9 +697,8 @@ function applyRow(app: App, tx: Db, batch: Batch, row: ImportRow, stored: Row, i
       }
     }
   }
-  const status =
-    (updates.status as Status | undefined) ?? (current.status === incoming.status ? current.status : null);
-  const gained = status ? recordMilestones(app, tx, bookId, status, "import") : 0;
+  // An article that the file says was read counts from now on.
+  const gained = countWork(app, tx, bookId, batch.id).planetId ? 1 : 0;
   return { result: "applied", bookId, gained };
 }
 

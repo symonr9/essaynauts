@@ -1,15 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import type { LinkedPage, Reflection, ReflectionPage } from "@/features/connections/shared/connections";
 import { exportWriting } from "@/features/connections/server/export";
 import { plainText } from "@/features/essays/shared/document";
 import { fromSource } from "@/features/essays/shared/markdown";
 import {
   auditEvent,
+  bond,
   connection,
   owner,
   note as noteTable,
   reflection as reflectionTable,
+  specimen,
+  specimenForm,
 } from "@/server/db/schema";
 import { browserFor, openTestApp, removeTemporaryRoots, type TestApp } from "./support/library";
 
@@ -186,6 +190,51 @@ describe("1D review", () => {
     const { doc } = fromSource(page!);
     const quoted = doc.content!.find((node) => node.type === "blockquote")!;
     expect(plainText(quoted)).toBe(verse.trim());
+  });
+
+  it("PLANET-08: exports each planet with its works, where a find lives, its forms and its friends", async () => {
+    const { id: work, earned } = await ok("POST", "/books", { title: "The Harbor", author: "A. Vale" });
+    let plant = "";
+    for (let at = 0; at < 5; at++)
+      plant = (await ok("POST", "/notes", { kind: "thought", text: "Tide", books: [work] })).earned.plant.id;
+    await ok("POST", "/worlds/settle");
+    const [planetId] = earned.planets;
+    await ok("POST", "/planets/place", { moves: [{ id: plant, to: planetId }] });
+    await ok("PATCH", `/planets/${planetId}`, { nickname: "Pell", favorite: true });
+    let other = "";
+    for (let more = 0; more < 5; more++)
+      other = (await ok("POST", "/notes", { kind: "thought", text: "Tide", books: [work] })).earned.plant.id;
+    await ok("POST", "/worlds/settle");
+    const at = new Date().toISOString();
+    const [oneId, otherId] = [plant, other].sort() as [string, string];
+    await app.write((tx) => {
+      tx.insert(bond)
+        .values({ ownerId: app.ownerId, oneId, otherId, meetings: 5, lastAt: at, friendsAt: at })
+        .run();
+      const recipe = tx.select().from(specimen).where(eq(specimen.id, plant)).get()!.recipe!;
+      tx.insert(specimenForm)
+        .values({
+          specimenId: plant,
+          number: 1,
+          ownerId: app.ownerId,
+          recipe,
+          signature: "s",
+          name: "Reed",
+          at,
+        })
+        .run();
+    });
+    const files = await unpack();
+    const { planets, journal, friends } = JSON.parse(files.get("relationships.json")!);
+    expect(planets).toMatchObject([
+      { id: planetId, name: "Pell", nickname: "Pell", favorite: true, books: [work] },
+    ]);
+    expect(journal.find(({ id }: { id: string }) => id === plant)).toMatchObject({
+      planet: planetId,
+      book: work,
+      forms: [{ number: 1, name: "Reed", at }],
+    });
+    expect(friends).toEqual([{ one: oneId, other: otherId, since: at }]);
   });
 
   it("stops an export that is too large, with a clear message", async () => {

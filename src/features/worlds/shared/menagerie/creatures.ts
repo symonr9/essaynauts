@@ -3,8 +3,9 @@ import type { FaunaPlan, Outline } from "../fauna";
 import { ANIMALS } from "./animals";
 import { BEASTS } from "./beasts";
 import type { Creature } from "./creature";
+import { type Change, drawGrown, grownColors } from "./forms";
 import { HANDMADE } from "./handmade";
-import { type Anchor, HEAD_INKS, ITEM, LEAF, PATTERN, SIDE, slug } from "./ink";
+import { type Anchor, HEAD_INKS, ITEM, LEAF, PATTERN, raised, SIDE, slug } from "./ink";
 import { ITEMS } from "./items";
 import { type Draw, HEAD_KITS, KITS } from "./kits";
 import { LIVING } from "./living";
@@ -241,15 +242,6 @@ export function drawLook(look: Look, pose: 0 | 1 = 0): Raster {
   const { raster } = drawCreature(look);
   return pose ? raised(raster) : raster;
 }
-/** Everything above its feet, one pixel higher. A top row that is in use stays, so nothing is cut off. */
-function raised({ width, height, data }: Raster): Raster {
-  const feet = height - 9;
-  if (data.subarray(0, width).some((ink) => ink > 0)) return { width, height, data };
-  const moved = data.slice();
-  moved.copyWithin(0, width, feet * width);
-  return { width, height, data: moved };
-}
-
 const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
 const blend = (one: string, other: string) =>
   "#" +
@@ -309,6 +301,7 @@ export function drawHabitat(
   look: Look,
   tint: (hex: string, color: number) => string,
   pose: 0 | 1 = 0,
+  grown?: Change,
 ): { raster: Raster; palette: string[] } {
   const { width, height } = HABITAT;
   const key = look.place ?? "meadow";
@@ -345,7 +338,9 @@ export function drawHabitat(
   };
   if (look.beside) onGround(look.beside, 78);
   const { raster, isDown } = drawCreature(look);
-  stand(pose ? raised(raster) : raster, paletteOf(look, tint), 36, FLOOR - 41);
+  const own = paletteOf(look, tint);
+  if (grown) stand(drawGrown(raster, own.length, grown, pose), grownColors(own, grown), 28, FLOOR - 57);
+  else stand(pose ? raised(raster) : raster, own, 36, FLOOR - 41);
   if (isDown && look.item) onGround(look.item, -3);
   return { raster: art, palette };
 }

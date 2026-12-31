@@ -11,7 +11,10 @@ export function beginWrite(): (isDone: boolean) => void {
   begun.add(write);
   return (isDone) => {
     begun.delete(write);
-    if (isDone) writes++;
+    if (isDone) {
+      writes++;
+      tellWritten();
+    }
     // Each is read as it lands, because another may be a long answer from a model.
     if (awaited.delete(write) && isDone) tell();
   };
@@ -30,10 +33,31 @@ export function onArrived(read: () => void): () => void {
 }
 /** Which addresses hold planets, Flora or Fauna, and so change when a design arrives. */
 export const showsArt = (path: string): boolean =>
-  /^\/(homes?|books|essays|journal|worlds|discoveries)\b(?!.*\/research$)/.test(path);
+  /^\/(homes?|books|essays|journal|spreads|planets|plants|discoveries)\b(?!.*\/research$)/.test(path);
 export const tellArrived = (): void => {
   for (const read of [...waiters]) read();
 };
+
+/** Something may have been saved or found, so the numbers beside the navigation are counted again. */
+const counters = new Set<() => void>();
+export function onWritten(count: () => void): () => void {
+  counters.add(count);
+  return () => void counters.delete(count);
+}
+export const tellWritten = (): void => {
+  for (const count of [...counters]) count();
+};
+
+/** A saved work or Note can bring something. Its reply says so, whichever page sent it. */
+const earners = new Set<(earned: unknown) => void>();
+export function onEarned(hear: (earned: unknown) => void): () => void {
+  earners.add(hear);
+  return () => void earners.delete(hear);
+}
+export function tellEarned(reply: unknown): void {
+  if (typeof reply !== "object" || reply === null || !("earned" in reply)) return;
+  for (const hear of [...earners]) hear(reply.earned);
+}
 
 function tell(): void {
   for (const read of [...readers]) read();

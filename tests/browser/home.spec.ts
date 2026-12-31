@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Book } from "../../src/features/library/shared/library";
-import { expect, openReady, test } from "./support/app";
+import type { PlanetPage } from "../../src/features/worlds/shared/planets";
+import { dismissPlanets, expect, openReady, test } from "./support/app";
 
 /** Call the local API as the open tab would. */
 async function call<T>(page: Page, method: string, path: string, data?: object): Promise<T> {
@@ -15,6 +16,9 @@ async function call<T>(page: Page, method: string, path: string, data?: object):
   return (await reply.json()) as T;
 }
 const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
+
+// These are about works. The window for a new planet has tests of its own.
+test.beforeEach(({ page }) => dismissPlanets(page));
 
 test("UI-04: an empty library invites a first book and essay instead of showing zeros", async ({
   server,
@@ -73,8 +77,13 @@ test("UI-04: Home matches the seeded library and keeps names when pictures canno
     /1\s*essay/,
     /No Fauna yet/,
   ]);
-  await expect(section(page, "Recent worlds").getByRole("link", { name: "The Orchard Gate" })).toBeVisible();
-  await expect(section(page, "Recent worlds").getByRole("link", { name: "Open the library" })).toBeVisible();
+  const { planets } = await call<PlanetPage>(page, "GET", "/planets");
+  await expect(
+    section(page, "Newest planets").getByRole("link", { name: planets[0]!.name, exact: true }),
+  ).toBeVisible();
+  await expect(
+    section(page, "Newest planets").getByRole("link", { name: "Open your planets" }),
+  ).toBeVisible();
   const journal = section(page, "Field Journal");
   await expect(journal).toContainText("1 waiting in your drafts");
   await expect(journal.getByRole("link", { name: "Open the Field Journal" })).toBeVisible();
@@ -113,7 +122,7 @@ test("UI-05: New leads to each form, and the first row is the essay beside four 
     [
       section(page, "Continue writing"),
       page.getByRole("list", { name: "Your library" }),
-      section(page, "Recent worlds"),
+      section(page, "Newest planets"),
     ].map(async (part) => (await part.boundingBox())!),
   );
   expect(essay!.width).toBeCloseTo(counts!.width, 0);

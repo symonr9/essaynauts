@@ -2,6 +2,8 @@
 
 **Design proposal for 1B, 1C and 1G.** [Personal worlds](../decisions/0042-personal-worlds.md), [discovery rules](../decisions/0044-living-worlds.md) and the [sprite guide](../decisions/0033-flora-and-fauna.md#pixel-art-for-flora-and-fauna) set the requirements. Optional reader influence, distinct species, unconventional forms and stable unlocked Fauna are required. The vocabulary, algorithms, tuning parameters and fictional examples below are experiments. No model, online catalog or account is required.
 
+**Changed on 2026-12-30.** [Decision 0088](../decisions/0088-planets.md) replaced one planet for each work and the plants for starting and finishing it. Works now lead to planets, Notes grow Flora, and residents and time change the scenery. Read the parts about reading steps below as history.
+
 ## Follow a relationship through the whole world
 
 In the fictional *The Last Post at Low Tide*, islanders deliver letters on foot across a road that appears at low tide. The final letter has no address. Keep islands, tides and a temporary route recognizable. Vary how the route works. The last letter offers a possible surprise. Only use that detail if the reader supplied it.

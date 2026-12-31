@@ -10,7 +10,7 @@ Opening one Quote replaced the whole list. Coming back meant finding the place a
 
 1. **Four things open in a window.** They are a Note of any kind, New Note, an entry of the Field Journal, and Discoveries. A book, an essay and the import stay pages, because readers work in them for longer and they have tabs or an editor of their own. Subjects were a fifth until [they were removed](0082-no-subjects.md).
 2. **The address still names the item.** Back closes the window and Forward opens it again. A reload, a bookmark or a new tab shows the same item as a full page.
-3. **The page underneath stays as it was.** It keeps its scroll position, tab, filters and unsaved words. After a change in the window, its list is read again when the window closes.
+3. **The page underneath stays as it was.** It keeps its scroll position, tab, filters and unsaved words. After a change in the window, its list is read again when the window closes. Since [0087](0087-journal-spreads.md) the Field Journal turns with the steps in its window.
 4. **The title and the actions stay in view.** Only the middle scrolls. Simple actions are icons and the others keep a word. Below 48rem all of them are icons in one row, each with its full name for a screen reader.
 5. **A phone gives the window the whole screen.**
 6. **There is one window.** A link to another item shows it in the same window with a way back to the first. Closing leads to the page underneath from any depth.
