@@ -1,3 +1,4 @@
+import type { MarkMade } from "./marks";
 import { z } from "zod";
 import {
   drawMarkings,
@@ -607,6 +608,7 @@ export function drawGlobe(
   stage: Stage,
   moons = 0,
   influence: MotifKey | null = null,
+  marks: readonly MarkMade[] = [],
 ): Raster {
   const art = new Canvas(GLOBE, GLOBE);
   const shell = shellOf(art, recipe);
@@ -704,6 +706,7 @@ export function drawGlobe(
     placeLandmark(art, { motif: recipe.far.motif, mirrored: true }, side, edge + 2, 0.5);
   }
   if (built && !drawn) placeLandmark(art, recipe, spot, ground);
+  drawMarks(art, marks, shell);
   for (let moon = 0; moon < Math.min(6, moons); moon++) {
     const angle = 2.5 + moon * 0.62 + (moon > 2 ? 1 : 0);
     art.part(art.mask().ellipse(CX + Math.cos(angle) * 34, CY - 4 + Math.sin(angle) * 33, 2, 2), [
@@ -713,6 +716,65 @@ export function drawGlobe(
     ]);
   }
   return art;
+}
+
+/** Places on the face for what events leave behind, below the landmark and mostly clear of the homes. */
+const MARK_SPOTS = [
+  [-11, -4],
+  [12, -3],
+  [0, 5],
+] as const;
+/** What events left on this planet. The newest stays where it was first drawn, because the order never changes. */
+function drawMarks(art: Canvas, marks: readonly MarkMade[], shell: ReturnType<Canvas["mask"]>) {
+  for (const [index, { kind, at }] of marks.entries()) {
+    const [dx, dy] = MARK_SPOTS[index % MARK_SPOTS.length]!;
+    const [x, y] = [CX + dx + (at % 4) - 1, CY + dy + (Math.floor(at / 10) % 3) - 1];
+    if (kind === "ring") {
+      for (let step = 0; step <= 72; step++) {
+        const along = (step / 72) * 2 - 1;
+        const low = CY - 1 + along * 6 + Math.sqrt(1 - along * along) * 9;
+        art.put(CX + along * 37, low, step % 7 === at % 7 ? LAND.glow : LAND.moon);
+        art.put(CX + along * 37, low + 1, LAND.moonShade);
+      }
+    } else if (kind === "crater") {
+      art.part(art.mask().ellipse(x, y, 5, 3), GROUND);
+      art.flat(art.mask().ellipse(x, y + 0.4, 3.4, 1.6), LAND.outline);
+    } else if (kind === "lake") {
+      art.flat(
+        art
+          .mask()
+          .ellipse(x, y, 6, 2.8)
+          .ellipse(x + 3, y + 1.4, 3.4, 2),
+        LAND.landShade,
+      );
+      art.flat(
+        art
+          .mask()
+          .ellipse(x, y, 5, 2)
+          .ellipse(x + 3, y + 1.2, 2.4, 1.2),
+        LAND.seaLight,
+      );
+    } else if (kind === "canyon") {
+      const crack = art.mask();
+      crack
+        .line(x - 6, y - 3, x - 2, y, 1.4)
+        .line(x - 2, y, x + 1, y - 1, 1.4)
+        .line(x + 1, y - 1, x + 6, y + 3, 1.4);
+      for (let spot = 0; spot < crack.on.length; spot++) if (!shell.on[spot]) crack.on[spot] = 0;
+      art.flat(crack, LAND.outline);
+    } else {
+      art.part(
+        art.mask().polygon([
+          [x - 6, y + 4],
+          [x - 1.5, y - 4],
+          [x + 1.5, y - 4],
+          [x + 6, y + 4],
+        ]),
+        GROUND,
+      );
+      art.part(art.mask().line(x, y - 4, x + (at % 2 ? 1 : -1), y + 1, 1.4), GLOW, null);
+    }
+  }
 }
 
 function drawFeature(art: Canvas, { feature, lean }: PlanetRecipe, shell: ReturnType<Canvas["mask"]>) {

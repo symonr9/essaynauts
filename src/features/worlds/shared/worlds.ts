@@ -3,6 +3,8 @@ import type { BookSummary } from "@/features/library/shared/library";
 import type { IconName } from "@/ui/icon";
 import { MOTIF_KEYS } from "./motifs";
 import { planetRecipe } from "./planet";
+import { MOST_FORMS } from "./menagerie/forms";
+import type { LogEntry } from "./planet-life";
 import type { Growing, Planet } from "./planets";
 import type { Tier } from "./random";
 import type { SpecimenRecipe } from "./specimens";
@@ -39,6 +41,8 @@ export interface Specimen {
   planet: { id: string; name: string } | null;
   /** A model is making its design. The recipe only gives its silhouette. */
   isForming?: boolean;
+  /** It shows a later form, and only its first one can get another design. */
+  isEvolved?: boolean;
   /** Null when this version cannot read the saved design. The name and observations still work. */
   recipe: SpecimenRecipe | null;
 }
@@ -154,9 +158,27 @@ export interface SpecimenPage extends Specimen, Kept {
   /** The words of its essay that it came from, strongest first. Gone when the essay is. */
   keywords: string[];
   home: Planet | null;
-  /** What it shares with neighbors the reader has also found. */
-  encounters: { text: string; partner: Specimen }[];
+  /** Who it is friends with, the oldest friendship first. */
+  friends: { since: string; friend: Specimen }[];
+  /** Every form of a creature that has evolved, first to last. */
+  forms: FormEntry[];
+  /** Which of them it shows. */
+  form: number;
+  /** It stays as it is until the reader lets it change again. */
+  isHeld: boolean;
+  /** Its next form is on its way. */
+  isEvolving: boolean;
 }
+export interface FormEntry {
+  number: number;
+  name: string;
+  at: string;
+  recipe: SpecimenRecipe | null;
+  /** What set it off. Empty for the form it was found in. */
+  why: string;
+}
+export const formInput = z.strictObject({ form: z.int().min(1).max(MOST_FORMS) });
+export const holdInput = z.strictObject({ held: z.boolean() });
 
 /** The creature of one essay. It has no shape at all until the writer unlocks it. */
 export interface EssayCreature {
@@ -175,6 +197,8 @@ export interface EssayWorlds {
   event: Wonder | null;
   /** Where its creature lives. */
   planet: Planet | null;
+  /** The latest thing its creature did. */
+  lately: LogEntry | null;
   /** Planets with room that suit the creature, while it has none. */
   suggested: Planet[];
   capacity: number;
@@ -221,6 +245,9 @@ export const bookName = ({ book, inHidden }: Pick<Specimen, "book" | "inHidden">
   book?.title ?? (inHidden ? "A hidden work" : "No source");
 
 export const shownName = ({ name, nickname }: Pick<Specimen, "name" | "nickname">) => nickname || name;
+/** What a find is called in the middle of a sentence. */
+export const nameOf = (find: { name: string; nickname: string; forming: boolean; kind: "flora" | "fauna" }) =>
+  find.nickname || `the ${find.forming ? FORMING_NAME[find.kind] : find.name}`;
 
 /** "The Second Tide (Tides, #2)" names its series. The title itself stays as it was written. */
 export function readSeries(title: string): { series: string; seriesPlace: number } | null {

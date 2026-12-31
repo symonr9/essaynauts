@@ -23,6 +23,9 @@ import { kindName, wordsFor } from "@/features/library/shared/media";
 import { shownDay } from "@/features/library/shared/dates";
 import { PlanetArt, planetPath, Portrait } from "@/features/worlds/client/art";
 import { useArrivingArt } from "@/features/worlds/client/settling";
+import { LogLine } from "@/features/worlds/client/planet-log";
+import { planetNews } from "@/features/worlds/client/living";
+import type { PlanetNews } from "@/features/worlds/shared/planet-life";
 import type { Planet } from "@/features/worlds/shared/planets";
 import { shownName, type Specimen } from "@/features/worlds/shared/worlds";
 import { Button, Notice } from "@/ui/controls";
@@ -367,7 +370,32 @@ function RecentPlanets({ planets }: { planets: Planet[] }) {
       ) : (
         <p className="quiet">Add something to your library to find your first planet.</p>
       )}
+      {planets.length > 0 && <PlanetNewsLine />}
     </Section>
+  );
+}
+
+/** The latest big moment on any planet, or nothing. */
+function PlanetNewsLine() {
+  const [news, setNews] = useState<PlanetNews | null>(null);
+  useEffect(() => {
+    let isHere = true;
+    planetNews()
+      .then((reply) => isHere && setNews(reply.news))
+      .catch(() => {});
+    return () => void (isHere = false);
+  }, []);
+  return (
+    news && (
+      <p className="home-news">
+        <span>
+          <LogLine parts={news.parts} />
+        </span>
+        <span className="small quiet">
+          <Link href={planetPath(news.planet.id)}>{news.planet.name}</Link> · {shownDay(news.at)}
+        </span>
+      </p>
+    )
   );
 }
 

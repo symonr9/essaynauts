@@ -1,6 +1,6 @@
 import "server-only";
-import { eq } from "drizzle-orm";
-import { readerSettings } from "@/server/db/schema";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { planet, readerSettings } from "@/server/db/schema";
 import { route } from "@/server/http/api";
 import type { App } from "@/server/platform/app";
 import { DEFAULT_MINIMUM, type Settings, settingsChange, type SettingsChange } from "../shared/settings";
@@ -27,6 +27,9 @@ const defaults = (app: App): Row => ({
   worksPerPlanet: WORKS_PER_PLANET,
   notesPerPlant: NOTES_PER_PLANT,
   planetCapacity: PLANET_CAPACITY,
+  planetLife: "normal",
+  lifeSince: null,
+  evolves: true,
   quoteCovers: true,
   noteCovers: true,
   autoSources: true,
@@ -61,9 +64,14 @@ const present = (row: Row): Settings => ({
   worksPerPlanet: row.worksPerPlanet,
   notesPerPlant: row.notesPerPlant,
   planetCapacity: row.planetCapacity,
+  planetLife: row.planetLife,
+  evolves: row.evolves,
 });
 
 export const getSettings = (app: App): Settings => present(read(app));
+
+/** When planets last came back to life after Pace was off. */
+export const lifeSince = (app: App): string | null => read(app).lifeSince;
 
 export async function changeSettings(app: App, change: SettingsChange): Promise<Settings> {
   const { welcomed, worlds, ...values } = change;
@@ -77,6 +85,14 @@ export async function changeSettings(app: App, change: SettingsChange): Promise<
       revision: current.revision + 1,
       updatedAt: app.timestamp(),
     };
+    // Nothing happened while planets stood still, so they go on from now.
+    if (current.planetLife === "off" && next.planetLife !== "off") {
+      next.lifeSince = app.timestamp();
+      tx.update(planet)
+        .set({ livedTo: app.timestamp() })
+        .where(and(eq(planet.ownerId, app.ownerId), isNotNull(planet.livedTo)))
+        .run();
+    }
     // What changed is recorded, never the address itself.
     if (values.bookSearch !== undefined && values.bookSearch !== current.bookSearch) {
       app.audit(tx, values.bookSearch ? "settings.book_search_on" : "settings.book_search_off", null);

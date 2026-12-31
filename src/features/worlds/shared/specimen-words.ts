@@ -5,7 +5,7 @@ import type { Wonder } from "./landmarks";
 import { KIN } from "./life";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { random } from "./random";
-import type { Adaptation, FaunaRecipe, FloraRecipe, Offer, SpecimenRecipe } from "./specimens";
+import type { Adaptation, FaunaRecipe, FloraRecipe, SpecimenRecipe } from "./specimens";
 
 /*
  * What the Field Journal says about plants and creatures, written like a friendly nature guide. Every line has to be
@@ -300,42 +300,6 @@ export const ALONE = [
 /** How lines about living on no world began before they were rewritten. */
 const WAS_ALONE = /^(Found in the dark between|Belongs to no world|Keeps its own small weather)/;
 
-const GIFT: Record<Offer, readonly [flora: string, fauna: string]> = {
-  shelter: [
-    "{taker} does well under {giver}, where it’s dry and out of the wind.",
-    "{giver} blocks the wind, so {taker} stays close to it.",
-  ],
-  light: [
-    "{giver} gives off a little light in the evening, and {taker} makes the most of it.",
-    "{giver} leaves a faint glow behind it, and {taker} is always near the brightest part.",
-  ],
-  seed: [
-    "{giver} scatters little bits of itself every day, and {taker} helps them spread.",
-    "{giver} buries seeds near {taker} and usually forgets about them.",
-  ],
-  water: [
-    "Dew collects on {giver} overnight, and {taker} gets the first of it.",
-    "{giver} shakes itself dry beside {taker}, which gets a free shower.",
-  ],
-  sound: [
-    "{giver} hums softly in the wind, and {taker} stays close enough to hear.",
-    "{giver} rustles past every evening, and {taker} always seems to notice.",
-  ],
-  perch: [
-    "{taker} leans on {giver} and gets the best view around.",
-    "{giver} stands still for hours so {taker} can lean on it.",
-  ],
-};
-/** One shared consequence, told the same way from both entries. */
-export const encounter = (
-  giver: { name: string; kind: SpecimenRecipe["kind"]; offers: Offer },
-  taker: { name: string },
-): string =>
-  GIFT[giver.offers][giver.kind === "flora" ? 0 : 1]
-    .replaceAll("{giver}", `the ${giver.name}`)
-    .replaceAll("{taker}", `the ${taker.name}`)
-    .replace(/^the /, "The ");
-
 export function fill(text: string, motif: MotifKey): string {
   const { at, place, landmark, thing } = motifOf(motif);
   return text
@@ -377,7 +341,9 @@ export function reworded(recipe: SpecimenRecipe, signature = ""): SpecimenRecipe
       : random(`${recipe.name}/${recipe.colors.join("")}`, `words/${field}`).pick(lines);
   const placed = (lines: readonly string[], from: MotifKey) => lines.map((line) => fill(line, from));
   const quirkOf = (lines: readonly string[], all: readonly string[]) => {
-    const its = all[Number(signature.split(":").at(-1) || -1)];
+    // What it evolved into stands after the quirk.
+    const after = recipe.kind === "fauna" && recipe.grown ? 1 + recipe.grown.paths.length : 0;
+    const its = all[Number(signature.split(":").at(-1 - after) || -1)];
     const isCurrent = placed(lines, theme).includes(recipe.quirk);
     return !isCurrent && its && lines.includes(its)
       ? fill(its, theme)

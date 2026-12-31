@@ -258,6 +258,12 @@ export const HELP_TOPICS = {
           "Want a different look? Choose Change this planet and try a few. Nothing changes until you keep one.",
         ],
       },
+      {
+        body: [
+          "Every planet has a log of what happens there. Neighbors who get along become friends. Press the star to see only the big moments.",
+          "A creature that’s settled in and made a friend can evolve, up to twice. Its entry keeps every form, and Hold evolution keeps it the way it is. Under Planets in Settings, Pace sets how much happens.",
+        ],
+      },
     ],
   },
   journal: {

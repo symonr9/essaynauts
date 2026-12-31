@@ -1155,7 +1155,7 @@
     max-inline-size: none;
   }
   /* Newer creatures are 48 pixels wide. Padding keeps their place the same size and each pixel a whole square. */
-  .art-sprite-tiny[width="48"] {
+  .art-sprite-tiny:is([width="48"], [width="64"]) {
     image-rendering: auto;
   }
   .art-sprite-small[width="48"],

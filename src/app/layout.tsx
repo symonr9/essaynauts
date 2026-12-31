@@ -67,6 +67,8 @@ export default async function RootLayout({ children, window: item }: LayoutProps
           worksPerPlanet: WORKS_PER_PLANET,
           notesPerPlant: NOTES_PER_PLANT,
           planetCapacity: PLANET_CAPACITY,
+          planetLife: "normal",
+          evolves: true,
         } as const);
   return (
     <html lang="en" data-theme={settings.theme} data-motion={settings.motion}>

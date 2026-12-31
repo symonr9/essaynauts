@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { imageSearch } from "@/features/library/shared/cover-search";
-import { MOST_CAPACITY, MOST_PER_FIND } from "@/features/worlds/shared/growth";
+import { MOST_CAPACITY, MOST_PER_FIND, PACES, type Pace } from "@/features/worlds/shared/growth";
 import { tuning, type Tuning } from "@/features/worlds/shared/tuning";
 
 export const THEMES = ["night", "day"] as const;
@@ -32,6 +32,8 @@ export const settingsChange = z.strictObject({
   worksPerPlanet: z.int().min(1).max(MOST_PER_FIND).optional(),
   notesPerPlant: z.int().min(1).max(MOST_PER_FIND).optional(),
   planetCapacity: z.int().min(1).max(MOST_CAPACITY).optional(),
+  planetLife: z.enum(PACES).optional(),
+  evolves: z.boolean().optional(),
 });
 export type SettingsChange = z.infer<typeof settingsChange>;
 
@@ -62,6 +64,9 @@ export interface Settings {
   worksPerPlanet: number;
   notesPerPlant: number;
   planetCapacity: number;
+  /** How often things happen on planets, and whether Fauna may evolve. */
+  planetLife: Pace;
+  evolves: boolean;
 }
 
 export const DEFAULT_MINIMUM = 500;

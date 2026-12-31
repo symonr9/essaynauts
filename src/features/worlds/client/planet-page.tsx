@@ -26,6 +26,7 @@ import { Forming } from "./design-line";
 import { FavoriteButton } from "./favorite";
 import { Influence } from "./influence";
 import { moveNow, placeFinds } from "./placing";
+import { PlanetLog } from "./planet-log";
 import { PlanetName } from "./planet-name";
 import { Settling } from "./settling";
 
@@ -97,6 +98,7 @@ function Details({ details, onChange }: DetailsProps) {
           </div>
           <Residents planet={planet} />
         </section>
+        <PlanetLog id={id} />
       </div>
       <Sources details={details} />
       {recipe && !isForming && !influence && (

@@ -383,7 +383,7 @@ test("BW-37: Settings holds the mode, the hourly limit and a pause", async ({ se
   await useModel(server, page);
   await page.reload();
   await expect(page.getByRole("radio", { name: /Dynamic/ })).toBeChecked();
-  await expect(page.getByText(/Sends .* to small:latest \(Ollama\)\.$/)).toBeVisible();
+  await expect(page.getByText(/Sends .* to small:latest \(Ollama\)\. .*evolve/)).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
   const side = await write(server, page, "Paused");

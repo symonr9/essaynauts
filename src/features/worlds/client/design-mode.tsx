@@ -78,7 +78,7 @@ export function DesignMode({ answers }: { answers: Answers }) {
           mode.value === "dynamic"
             ? {
                 ...mode,
-                hint: `${mode.hint} Sends the title and keywords of a work or essay, a work’s type and creator, up to three themes that match your notes, and names of earlier designs to ${modelLabel(settings)}.`,
+                hint: `${mode.hint} Sends the title and keywords of a work or essay, a work’s type and creator, up to three themes that match your notes, and names of earlier designs to ${modelLabel(settings)}. When Fauna evolve or finds become friends, it also sends their designs, the kind of planet and earlier friendship lines.`,
               }
             : mode,
         )}

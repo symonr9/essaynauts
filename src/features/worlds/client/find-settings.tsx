@@ -4,8 +4,8 @@ import { useState } from "react";
 import type { Saving } from "@/features/settings/client/saving";
 import { useSettings } from "@/features/settings/client/settings-context";
 import type { Settings } from "@/features/settings/shared/settings";
-import { SettingRow } from "@/ui/setting-row";
-import { MOST_CAPACITY, MOST_PER_FIND } from "../shared/growth";
+import { SettingRow, SwitchRow } from "@/ui/setting-row";
+import { MOST_CAPACITY, MOST_PER_FIND, type Pace, PACES } from "../shared/growth";
 
 type Name = "worksPerPlanet" | "notesPerPlant" | "planetCapacity";
 const FIELDS: { name: Name; label: string; hint: string; most: number }[] = [
@@ -29,7 +29,9 @@ const FIELDS: { name: Name; label: string; hint: string; most: number }[] = [
   },
 ];
 
-/** How often planets and Flora are found, and how many finds a planet holds. */
+const PACE_LABEL: Record<Pace, string> = { off: "Off", quiet: "Quiet", normal: "Normal", lively: "Lively" };
+
+/** How often planets and Flora are found, how lively planets are, and how many finds a planet holds. */
 export function FindSettings({ saving }: { saving: Saving }) {
   const { settings } = useSettings();
   return (
@@ -37,6 +39,35 @@ export function FindSettings({ saving }: { saving: Saving }) {
       {FIELDS.map((field) => (
         <NumberSetting key={field.name} {...field} saving={saving} value={settings[field.name]} />
       ))}
+      <SettingRow
+        label="Pace"
+        id="pace"
+        hint={
+          settings.planetLife === "off"
+            ? "Nothing happens on your planets, and no Fauna evolves."
+            : "How often something happens on your planets."
+        }
+      >
+        {(control) => (
+          <select
+            {...control}
+            value={settings.planetLife}
+            onChange={(event) => saving.save({ planetLife: event.target.value as Pace }).catch(() => {})}
+          >
+            {PACES.map((pace) => (
+              <option key={pace} value={pace}>
+                {PACE_LABEL[pace]}
+              </option>
+            ))}
+          </select>
+        )}
+      </SettingRow>
+      <SwitchRow
+        label="Let Fauna evolve"
+        hint="After a week on a planet and a first friend, Fauna can change. Any of them can go back to an earlier form."
+        checked={settings.evolves}
+        onChange={(evolves) => saving.save({ evolves }).catch(() => {})}
+      />
     </section>
   );
 }

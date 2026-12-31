@@ -38,7 +38,7 @@ export function useChangeDesign(
     else change(what);
   };
   const items: MenuItem[] =
-    !specimen?.recipe || specimen.isForming
+    !specimen?.recipe || specimen.isForming || specimen.isEvolved
       ? []
       : [
           ...(canDesign ? [{ label: "New design", icon: "design", onSelect: press("new") } as const] : []),

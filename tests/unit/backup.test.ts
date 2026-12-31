@@ -606,6 +606,12 @@ it("BACKUP-05 runs one backup or restore at a time and deletes no picture meanwh
 
 /** How to undo each migration, newest first. Add a line here with every new one. */
 const UNDO = [
+  [
+    "DROP TABLE planet_event; DROP TABLE bond; DROP TABLE specimen_form; DROP INDEX specimen_evolving",
+    "ALTER TABLE specimen DROP COLUMN form; ALTER TABLE specimen DROP COLUMN held; ALTER TABLE specimen DROP COLUMN evolved_at; ALTER TABLE specimen DROP COLUMN evolving",
+    "ALTER TABLE planet DROP COLUMN lived_to; ALTER TABLE planet DROP COLUMN marks",
+    "ALTER TABLE reader_settings DROP COLUMN planet_life; ALTER TABLE reader_settings DROP COLUMN life_since; ALTER TABLE reader_settings DROP COLUMN evolves",
+  ].join(";"),
   // A restore compares the words of each index, so these are as they shipped.
   [
     "CREATE TABLE old_planet (id text PRIMARY KEY NOT NULL, owner_id text NOT NULL REFERENCES owner(id), book_id text NOT NULL REFERENCES book(id), seed text NOT NULL, created_at text NOT NULL, revealed_at text, recipe text, influence text, forming_since text)",
@@ -732,7 +738,7 @@ describe("BACKUP-01 pictures and older backups", () => {
     await browse("POST", `/linked/note/${one}`, { kind: "note", id: two });
     await browse("POST", "/reflections", { claim: "Kept", text: "T" });
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 7);
+      rewind(db, 8);
       db.exec(`INSERT INTO subject SELECT 's', id, 'Trust', 'trust', NULL, '2026-01-01' FROM owner;
         INSERT INTO connection (id, owner_id, pair, note_id, subject_id, created_at)
           SELECT 'c', id, 'p', '${one}', 's', '2026-01-01' FROM owner;
@@ -750,7 +756,7 @@ describe("BACKUP-01 pictures and older backups", () => {
   it("SIDE-08 restores settings from a backup made before sources while writing", async () => {
     const { browse } = await filled();
     await browse("PATCH", "/settings", { theme: "day" });
-    const bytes = altered(await backupOf(browse), (db) => rewind(db, 11));
+    const bytes = altered(await backupOf(browse), (db) => rewind(db, 12));
     await browse("PATCH", "/settings", { theme: "night", autoSources: false });
     const checked = await browse("POST", "/restore", bytes);
     expect((await browse("POST", `/restore/${checked.body.id}/apply`)).status).toBe(200);
@@ -833,7 +839,7 @@ describe("BACKUP-02 what a sound backup must never trip over", () => {
   it("does not call a backup damaged when another program holds its upgrade copy", async () => {
     const { browse } = await filled();
     const bytes = altered(await backupOf(browse), (db) => {
-      rewind(db, 4);
+      rewind(db, 5);
     });
     const real = fs.renameSync;
     jest.spyOn(fs, "renameSync").mockImplementation((from, to) => {

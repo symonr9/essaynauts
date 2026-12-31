@@ -5,6 +5,8 @@ import { readDown, readPage } from "@/server/db/query";
 import {
   draftInput,
   favoriteInput,
+  formInput,
+  holdInput,
   influenceInput,
   type JournalFilter,
   JOURNAL_KINDS,
@@ -15,6 +17,7 @@ import {
   seenInput,
 } from "../shared/worlds";
 import { MOST_MOVES, placeInput, PLANET_SORTS, planetChange, planetsSeen } from "../shared/planets";
+import { liveInput } from "../shared/planet-life";
 import { TIERS } from "../shared/random";
 import {
   chooseDesign,
@@ -25,6 +28,9 @@ import {
   shuffleDesign,
 } from "./designs";
 import { draftPlanet, redesignPlanet } from "./redesign";
+import { settleChanges } from "./changing";
+import { chooseForm, holdForm } from "./forms";
+import { readLog, visitPlanets, visitQuietest } from "./living";
 import { getResearch, research, setResearch } from "./research";
 import { placeFinds, suggestPlaces } from "./placing";
 import {
@@ -76,7 +82,21 @@ function journalFilter(query: URLSearchParams): JournalFilter {
 }
 
 export const worldRoutes = [
-  route("POST /worlds/settle", {}, ({ app }) => settle(app)),
+  route("POST /worlds/settle", {}, async ({ app }) => {
+    await settleChanges(app);
+    return settle(app);
+  }),
+  route("POST /planets/live", { input: liveInput }, ({ app, input }) => visitPlanets(app, input)),
+  route("POST /planets/news", {}, ({ app }) => visitQuietest(app)),
+  route("GET /planets/:id/log", {}, ({ app, params, query }) =>
+    readLog(app, params.id!, { big: query.get("big") === "1", after: query.get("after") }),
+  ),
+  route("PUT /journal/:id/form", { input: formInput }, ({ app, params, input }) =>
+    chooseForm(app, params.id!, input.form),
+  ),
+  route("PUT /journal/:id/hold", { input: holdInput }, ({ app, params, input }) =>
+    holdForm(app, params.id!, input.held),
+  ),
   route("GET /designs", {}, ({ app }) => designLine(app)),
   route("POST /designs/next", {}, ({ app }) => makeDesign(app)),
   route("POST /designs/retry", {}, ({ app }) => retryDesigns(app)),

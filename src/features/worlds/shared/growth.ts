@@ -5,6 +5,9 @@ export const NOTES_PER_PLANT = 5;
 export const PLANET_CAPACITY = 12;
 export const MOST_PER_FIND = 20;
 export const MOST_CAPACITY = 24;
+/** How often things happen on planets. */
+export const PACES = ["off", "quiet", "normal", "lively"] as const;
+export type Pace = (typeof PACES)[number];
 /** An import brings this many planets at most, however many works are in it. */
 export const PLANETS_PER_IMPORT = 5;
 

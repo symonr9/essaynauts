@@ -21,8 +21,11 @@ import {
   type PlanetSort,
   type PlanetView,
 } from "../shared/planets";
+import type { Lived } from "../shared/planet-life";
 import { type JournalEntry, type JournalPage, shownName, type Specimen } from "../shared/worlds";
 import { Later, PlanetArt, planetPath, Portrait } from "./art";
+import { live } from "./living";
+import { LogLine } from "./planet-log";
 import { FavoriteButton } from "./favorite";
 import { PLANET_ORDERS } from "./place-picker";
 import { askPlace, carries, type Find, placeFinds, useDrop } from "./placing";
@@ -44,6 +47,8 @@ export function PlanetsPage() {
   const [view, setView] = useKept<PlanetView>("planets:view", "grid");
   const [typed, setTyped] = useState(place.q);
   const [page, setPage] = useState<PlanetPage | null>(null);
+  // Kept here, because new finds that are shown draw everything below again.
+  const [away, setAway] = useState<Lived["away"]>(null);
   const change = (next: Partial<Place>) => setPlace({ ...place, ...next });
   const isFiltered = place.q !== "" || place.favorite;
   const query = new URLSearchParams({
@@ -103,9 +108,88 @@ export function PlanetsPage() {
       <Settling>
         <Homeless />
         {page && <Until until={page.until} />}
+        <Away planets={page?.planets} away={away} onAway={setAway} />
         <PlanetList key={query} query={query} view={view} isFiltered={isFiltered} onRead={setPage} />
       </Settling>
     </>
+  );
+}
+
+const LAST_LOOK = "essaynauts:planets";
+/** When the reader last looked, from this device. Where nothing can be kept there, nobody was away. */
+function lastLook(): string | null {
+  try {
+    const before = localStorage.getItem(LAST_LOOK);
+    return before && !Number.isNaN(Date.parse(before)) ? new Date(before).toISOString() : null;
+  } catch {
+    return null;
+  }
+}
+function keepLook(): void {
+  try {
+    localStorage.setItem(LAST_LOOK, new Date().toISOString());
+  } catch {
+    // Nobody was away, then.
+  }
+}
+/** Planets filled in by one request. */
+const TOGETHER = 100;
+
+interface AwayProps {
+  planets: PlanetCard[] | undefined;
+  away: Lived["away"];
+  onAway: (away: Lived["away"]) => void;
+}
+/** Fills in the planets as they are shown, and says what happened since the last look. */
+function Away({ planets, away, onAway }: AwayProps) {
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    return () => void (isHere.current = false);
+  }, []);
+  const seen = useRef(new Set<string>());
+  const since = useRef<string | null | undefined>(undefined);
+  const fresh = planets?.map(({ id }) => id).join();
+  useEffect(() => {
+    const ids = fresh?.split(",").filter((id) => id && !seen.current.has(id)) ?? [];
+    if (!ids.length) return;
+    for (const id of ids) seen.current.add(id);
+    since.current ??= lastLook();
+    const fill = async () => {
+      for (let from = 0; from < ids.length; from += TOGETHER) {
+        const lived = await live(ids.slice(from, from + TOGETHER), since.current);
+        // After a problem, or when the reader has left, the next visit tells it all.
+        if (!lived || !isHere.current) continue;
+        keepLook();
+        // More planets can have more to tell since the same moment.
+        if (lived.away?.total) onAway(lived.away);
+      }
+    };
+    void fill();
+  }, [fresh, onAway]);
+  return (
+    <div role="status" className={away ? "planets-away" : undefined}>
+      {away && (
+        <>
+          <p>
+            While you were away, {away.total} {away.total === 1 ? "thing" : "things"} happened on your
+            planets.
+          </p>
+          {away.big.length > 0 && (
+            <ul>
+              {away.big.map(({ id, parts, planet }) => (
+                <li key={id}>
+                  <LogLine parts={parts} />{" "}
+                  <Link className="small" href={planetPath(planet.id)}>
+                    {planet.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -137,9 +221,13 @@ interface PlanetListProps {
 
 function PlanetList({ query, view, isFiltered, onRead }: PlanetListProps) {
   const list = useMore<PlanetPage>(`/planets?${query}`, { keep: true });
-  const last = list.pages?.at(-1);
-  useEffect(() => void (last && onRead(last)), [last, onRead]);
-  const planets = list.pages?.flatMap((page) => page.planets) ?? [];
+  const { pages } = list;
+  const planets = pages?.flatMap((page) => page.planets) ?? [];
+  useEffect(() => {
+    const last = pages?.at(-1);
+    // Every planet that is shown, because Back opens several pages at once.
+    if (last) onRead({ ...last, planets: pages!.flatMap((page) => page.planets) });
+  }, [pages, onRead]);
   const told = useRef(new Set<string>());
   const fresh = planets
     .filter(({ isNew }) => isNew)
@@ -179,7 +267,7 @@ function PlanetList({ query, view, isFiltered, onRead }: PlanetListProps) {
             view === "map" ? (
               <OnMap key={planet.id} planet={planet} />
             ) : (
-              <Card key={planet.id} planet={planet} capacity={last!.capacity} />
+              <Card key={planet.id} planet={planet} capacity={pages!.at(-1)!.capacity} />
             ),
           )}
         </ul>

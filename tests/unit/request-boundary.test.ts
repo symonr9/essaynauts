@@ -235,6 +235,8 @@ describe("LOCAL-03 sessions", () => {
       worksPerPlanet: 5,
       notesPerPlant: 5,
       planetCapacity: 12,
+      planetLife: "normal",
+      evolves: true,
     });
     await browse("PATCH", "/settings", { theme: "day" });
     expect(getSettings(other).theme).toBe("night");

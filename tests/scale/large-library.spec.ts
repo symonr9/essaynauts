@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
 import { expect, openReady, test } from "../browser/support/app";
 
 const BOOKS = Number(process.env.SCALE_BOOKS ?? 500);
@@ -181,6 +183,7 @@ test("SCALE-03: 500 books and 10,000 essays stay responsive", async ({ server, p
     call("GET", `/books?sort=${at % 2 ? "title" : "added"}`),
   );
   await measurePlanets(call, repeat);
+  await measureLogs(call, repeat, path.join(server.root, "library.sqlite"));
   const { pages } = await call<{ pages: number }>("GET", "/spreads");
   note(`The Field Journal has ${pages} spreads.`);
   await repeat("Open the first spread", 300, () => call("GET", "/spreads"));
@@ -270,6 +273,45 @@ async function measurePlanets(call: Call, repeat: Repeat) {
   );
   await repeat("Open a planet", 300, (at) => call("GET", `/planets/${planets[at % planets.length]!.id}`));
   await repeat("Count what is new", 100, () => call("GET", "/news"));
+}
+
+/** Filling in a week on 100 planets, as after a holiday, until every log is long. Then reading them. */
+async function measureLogs(call: Call, repeat: Repeat, file: string) {
+  await call("PATCH", "/settings", { planetLife: "lively" });
+  const database = new Database(file);
+  database.pragma("busy_timeout = 5000");
+  const ids = database.prepare("select id from planet order by id").pluck().all() as string[];
+  const pages = Array.from({ length: Math.ceil(ids.length / 100) }, (_, at) =>
+    ids.slice(at * 100, at * 100 + 100),
+  );
+  for (const some of pages) await call("POST", "/planets/live", { ids: some });
+  const weekAgo = () => {
+    const back = (table: string, column: string) =>
+      database
+        .prepare(`update ${table} set ${column} = strftime('%Y-%m-%dT%H:%M:%fZ', ${column}, '-7 days')`)
+        .run();
+    back("planet", "lived_to");
+    back("specimen", "placed_at");
+    back("bond", "last_at");
+    back("planet_event", "at");
+    // A day would hold the same entries again, so the old ones step aside.
+    database.prepare("update planet_event set id = id || 'w'").run();
+    database.prepare("update planet set seed = seed || 'w'").run();
+  };
+  const times: number[] = [];
+  for (let week = 0; week < 5; week++) {
+    weekAgo();
+    for (const some of pages) times.push(await timed(() => call("POST", "/planets/live", { ids: some })));
+  }
+  summarize("Fill in a week on 100 planets", times, 1000);
+  const { total } = database.prepare("select count(*) total from planet_event").get() as { total: number };
+  database.close();
+  note(`${total} log entries.`);
+  await repeat("Look at 100 planets again", 300, (at) =>
+    call("POST", "/planets/live", { ids: pages[at % pages.length] }),
+  );
+  await repeat("Read a planet’s log", 300, (at) => call("GET", `/planets/${ids[at % ids.length]}/log`));
+  await repeat("Find the latest big moment", 300, () => call("POST", "/planets/news"));
 }
 
 async function measurePages(page: Page, essayId: string, url: string) {

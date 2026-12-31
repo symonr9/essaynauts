@@ -40,6 +40,13 @@ export const readerSettings = sqliteTable("reader_settings", {
   worksPerPlanet: integer("works_per_planet").notNull().default(5),
   notesPerPlant: integer("notes_per_plant").notNull().default(5),
   planetCapacity: integer("planet_capacity").notNull().default(12),
+  /** How often things happen on planets, and whether Fauna may evolve. */
+  planetLife: text("planet_life", { enum: ["off", "quiet", "normal", "lively"] })
+    .notNull()
+    .default("normal"),
+  /** When Pace was last turned on again. Nothing is filled in for the time before. */
+  lifeSince: text("life_since"),
+  evolves: integer("evolves", { mode: "boolean" }).notNull().default(true),
   /** Where the reader looks for cover pictures: a name from src/features/library/shared/cover-search.ts or an address. */
   imageSearch: text("image_search").notNull().default("google"),
   /** Whether a Quote, and any other Note, shows the cover of its work. */
@@ -191,6 +198,10 @@ export const planet = sqliteTable(
     influence: text("influence"),
     /** Since when a model has been asked for its design. Until it is ready the recipe only gives a silhouette. */
     formingSince: text("forming_since"),
+    /** How far its log is written. Null until it is first opened with a log. */
+    livedTo: text("lived_to"),
+    /** What events left on its face for good, as JSON. */
+    marks: text("marks").notNull().default("[]"),
   },
   (table) => [
     index("planet_found").on(table.ownerId, table.createdAt),
@@ -558,6 +569,13 @@ export const specimen = sqliteTable(
     foundAt: text("found_at").notNull(),
     /** When the reader first opened its entry. Neither this nor a favorite raises the revision. */
     seenAt: text("seen_at"),
+    /** Which of its forms it shows now, from 1. The others are in specimen_form. */
+    form: integer("form").notNull().default(1),
+    /** The reader asked it to stay as it is. */
+    held: integer("held", { mode: "boolean" }).notNull().default(false),
+    evolvedAt: text("evolved_at"),
+    /** What it takes after and why, as JSON, while a model draws its next form. */
+    evolving: text("evolving"),
   },
   (table) => [
     uniqueIndex("specimen_signature").on(table.ownerId, table.signature),
@@ -574,6 +592,89 @@ export const specimen = sqliteTable(
     index("specimen_forming")
       .on(table.ownerId)
       .where(sql`${table.forming} = 1`),
+    index("specimen_evolving")
+      .on(table.ownerId)
+      .where(sql`${table.evolving} is not null`),
+  ],
+);
+
+/** Every form of a creature that has evolved, the one it was found in included. Its other fields stay on the specimen. */
+export const specimenForm = sqliteTable(
+  "specimen_form",
+  {
+    specimenId: text("specimen_id")
+      .notNull()
+      .references(() => specimen.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    ownerId: ownerId(),
+    name: text("name").notNull(),
+    signature: text("signature").notNull(),
+    recipe: text("recipe").notNull(),
+    /** What set it off, in a few words. Empty for the first. */
+    reason: text("reason").notNull().default(""),
+    at: text("at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.specimenId, table.number] }),
+    uniqueIndex("form_signature").on(table.ownerId, table.signature),
+    uniqueIndex("form_name").on(table.ownerId, table.name),
+  ],
+);
+
+/** How well two finds know each other. The two are kept in order, so a pair has one row. */
+export const bond = sqliteTable(
+  "bond",
+  {
+    oneId: text("one_id")
+      .notNull()
+      .references(() => specimen.id, { onDelete: "cascade" }),
+    otherId: text("other_id")
+      .notNull()
+      .references(() => specimen.id, { onDelete: "cascade" }),
+    ownerId: ownerId(),
+    /** Good meetings only. */
+    meetings: integer("meetings").notNull(),
+    lastAt: text("last_at").notNull(),
+    friendsAt: text("friends_at"),
+  },
+  (table) => [primaryKey({ columns: [table.oneId, table.otherId] }), index("bond_other").on(table.otherId)],
+);
+
+/** One entry in a planet's log. */
+export const planetEvent = sqliteTable(
+  "planet_event",
+  {
+    /** The planet, the day and the place in that day, so the same moment is never written twice. */
+    id: text("id").primaryKey(),
+    ownerId: ownerId(),
+    planetId: text("planet_id")
+      .notNull()
+      .references(() => planet.id, { onDelete: "cascade" }),
+    at: text("at").notNull(),
+    kind: text("kind").notNull(),
+    /** An arrival, a friendship or an evolution. These are kept for good. */
+    big: integer("big", { mode: "boolean" }).notNull().default(false),
+    /** What happened, with {a}, {b} and {work} where names go. Names are filled in when it is read. */
+    line: text("line").notNull(),
+    oneId: text("one_id").references(() => specimen.id, { onDelete: "cascade" }),
+    otherId: text("other_id").references(() => specimen.id, { onDelete: "cascade" }),
+    bookId: text("book_id").references(() => book.id),
+    /** The form it evolved into. */
+    form: integer("form"),
+    /** A model may write a line of its own for it. */
+    waits: integer("waits", { mode: "boolean" }).notNull().default(false),
+  },
+  (table) => [
+    index("event_recent").on(table.planetId, table.at, table.id),
+    index("event_big")
+      .on(table.ownerId, table.at)
+      .where(sql`${table.big} = 1`),
+    index("event_one").on(table.oneId, table.at),
+    index("event_other").on(table.otherId, table.at),
+    index("event_book").on(table.bookId),
+    index("event_waits")
+      .on(table.ownerId)
+      .where(sql`${table.waits} = 1`),
   ],
 );
 

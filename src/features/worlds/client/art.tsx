@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { describeHabitat, drawHabitat, type Look } from "../shared/menagerie/creatures";
+import type { MarkMade } from "../shared/marks";
 import type { MotifKey } from "../shared/motifs";
 import type { PlanetRecipe, Stage } from "../shared/planet";
 import type { Growing, Planet } from "../shared/planets";
 import { type Raster, silhouette, toRgba } from "../shared/raster";
 import { drawScene, nowhere } from "../shared/scene";
 import { drawPlanet, type Settlers } from "../shared/settlers";
-import { drawSpecimen, type Picture, specimenColors } from "../shared/specimens";
+import { drawSpecimen, type Grown, type Picture, specimenColors } from "../shared/specimens";
 import { tint } from "../shared/tuning";
 import { drawWonder, type WonderRecipe } from "../shared/wonders";
 import { shownName, type Specimen } from "../shared/worlds";
@@ -57,6 +58,8 @@ interface GlobeProps {
   influence?: MotifKey | null;
   /** Who shows on the planet itself. */
   settlers?: Settlers;
+  /** What events left on it. */
+  marks?: MarkMade[];
   size?: Size;
   label?: string;
 }
@@ -71,14 +74,15 @@ export function Globe({
   moons = 0,
   influence = null,
   settlers,
+  marks,
   size = "small",
   label,
 }: GlobeProps) {
   const painting = useMemo(() => {
     if (!recipe) return null;
-    const drawn = drawPlanet(recipe, stage, moons, influence, isForming ? undefined : settlers);
+    const drawn = drawPlanet(recipe, stage, moons, influence, isForming ? undefined : settlers, marks);
     return isForming ? { raster: silhouette(drawn.raster), palette: SHADE } : drawn;
-  }, [recipe, isForming, stage, moons, influence, settlers]);
+  }, [recipe, isForming, stage, moons, influence, settlers, marks]);
   const className = `art-globe-${size}`;
   return painting ? (
     <Pixels {...painting} className={className} label={label} />
@@ -134,8 +138,11 @@ export function Sapling({ growing, size = "small" }: { growing: Growing; size?: 
 }
 
 /** A creature made from an essay's keywords, where it lives. */
-export function Habitat({ look, small }: { look: Look; small?: boolean }) {
-  const [still, moved] = useMemo(() => [drawHabitat(look, tint), drawHabitat(look, tint, 1)], [look]);
+export function Habitat({ look, grown, small }: { look: Look; grown?: Grown; small?: boolean }) {
+  const [still, moved] = useMemo(
+    () => [drawHabitat(look, tint, 0, grown), drawHabitat(look, tint, 1, grown)],
+    [look, grown],
+  );
   const className = small ? "art-habitat art-habitat-small" : "art-habitat";
   return (
     <span className="gesture">
@@ -182,13 +189,20 @@ export function Scene({ home, residents, label, small }: SceneProps) {
 }
 
 /** A small picture and name that lead to the Field Journal. */
-export function SpecimenLink({ specimen }: { specimen: Specimen }) {
+export function SpecimenLink({ specimen, children }: { specimen: Specimen; children?: ReactNode }) {
   return (
     <Link className="art-link" href={`/journal/${specimen.id}`}>
       <span className="sky">
         <Portrait specimen={specimen} />
       </span>
-      {shownName(specimen)}
+      {children ? (
+        <span>
+          {shownName(specimen)}
+          {children}
+        </span>
+      ) : (
+        shownName(specimen)
+      )}
     </Link>
   );
 }
@@ -205,8 +219,8 @@ export function PlanetArt({
   size?: GlobeProps["size"];
   label?: string;
 }) {
-  const { recipe, isForming, stage, moons, influence, settlers } = planet;
-  return <Globe {...{ recipe, isForming, stage, moons, influence, settlers }} {...look} />;
+  const { recipe, isForming, stage, moons, influence, settlers, marks } = planet;
+  return <Globe {...{ recipe, isForming, stage, moons, influence, settlers, marks }} {...look} />;
 }
 
 /** One observer for every picture, so a long list costs no more than a short one. */

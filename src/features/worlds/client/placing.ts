@@ -7,6 +7,7 @@ import { showToast, showToastSoon } from "@/ui/toast";
 import type { Move, Placed } from "../shared/planets";
 import { shownName, type Specimen } from "../shared/worlds";
 import { worldChanged } from "./design-line";
+import { live } from "./living";
 
 /** What placing needs to know about a find. */
 export type Find = Pick<
@@ -50,6 +51,9 @@ export const nameFinds = (finds: Find[]): string =>
 const send = async (moves: Move[]) => {
   const placed = await api<Placed>("POST", "/planets/place", { moves });
   worldChanged();
+  // Whoever moved in is in the log at once.
+  const homes = new Set(moves.flatMap(({ to }) => to ?? []));
+  if (homes.size) void live([...homes]);
   return placed;
 };
 

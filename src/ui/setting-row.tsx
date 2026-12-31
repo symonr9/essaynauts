@@ -3,6 +3,8 @@
 import { type ReactNode, useId } from "react";
 
 interface RowProps {
+  /** Lets a link lead to this setting. */
+  id?: string;
   label: string;
   hint?: ReactNode;
   error?: string | null;
@@ -10,8 +12,9 @@ interface RowProps {
 }
 
 /** One setting: what it does on one side and its control on the other. They stack where there is no room. */
-export function SettingRow({ label, hint, error, children }: RowProps) {
-  const id = useId();
+export function SettingRow({ label, hint, error, children, id: given }: RowProps) {
+  const own = useId();
+  const id = given ?? own;
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
     <div className="setting">

@@ -5,6 +5,7 @@ import { api, messageOf } from "./api";
 import { onArrived, onChanged, showsArt } from "./changes";
 import { Button, Message } from "./controls";
 import { afterPress } from "./press";
+import { rescueFocus, SLOW_LIST } from "./rescue-focus";
 
 interface Page {
   next: string | null;
@@ -112,20 +113,33 @@ export function useMore<T extends Page>(path: string, { keep = false } = {}): Mo
 }
 
 /** The end of such a list. It reads on when the reader comes near, and has a button for when that does not happen. */
-export function MoreHere<T extends Page>({ list, what }: { list: More<T>; what: string }): ReactNode {
+export function MoreHere<T extends Page>({
+  list,
+  what,
+  onlyOnPress,
+}: {
+  list: More<T>;
+  what: string;
+  /**
+   * A list with links in every line must not grow under someone who tabs through it. This is what takes focus when
+   * the button leaves at the end.
+   */
+  onlyOnPress?: () => HTMLElement | null;
+}): ReactNode {
   const end = useRef<HTMLDivElement>(null);
   const { more, busy, error, hasMore } = list;
+  const isManual = onlyOnPress !== undefined;
   useEffect(() => {
     const element = end.current;
     // After a problem the reader decides.
-    if (!element || busy || error || !hasMore) return;
+    if (!element || busy || error || !hasMore || isManual) return;
     const observer = new IntersectionObserver(([entry]) => entry?.isIntersecting && more(), {
       root: element.closest(".pick-scroll"),
       rootMargin: "600px",
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [busy, error, hasMore, more]);
+  }, [busy, error, hasMore, more, isManual]);
   if (error) {
     return (
       <Message tone="bad">
@@ -146,7 +160,13 @@ export function MoreHere<T extends Page>({ list, what }: { list: More<T>; what: 
   return (
     hasMore && (
       <div ref={end} className="row">
-        <Button busy={busy} onClick={more}>
+        <Button
+          busy={busy}
+          onClick={() => {
+            more();
+            if (onlyOnPress) rescueFocus(onlyOnPress, SLOW_LIST);
+          }}
+        >
           Show more {what}
         </Button>
       </div>

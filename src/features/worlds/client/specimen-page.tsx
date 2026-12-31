@@ -28,6 +28,7 @@ import { drawSpecimen, specimenColors, type SpecimenRecipe } from "../shared/spe
 import { type JournalOrder, KIND_LABEL, shownName, type SpecimenPage } from "../shared/worlds";
 import { Habitat, Portrait, Scene, SpecimenLink, planetPath } from "./art";
 import { PlaceButton } from "./place-button";
+import { Forms, HoldButton } from "./forms";
 import { ChangeDesign } from "./change-design";
 import { FavoriteButton } from "./favorite";
 import { JOURNAL_STEPS, type JournalSteps, markSeen, showedEntry, turnJournal } from "./journal-place";
@@ -216,9 +217,11 @@ function Neighbors({ id }: { id: string }) {
 }
 
 function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boolean }) {
-  const { recipe, book, essay, home, planet, encounters, tier, kind, name } = specimen;
-  const [first] = encounters;
+  const { recipe, book, essay, home, planet, friends, tier, kind, name } = specimen;
+  // Only someone who still lives there can stand beside it.
+  const near = planet && friends.find(({ friend }) => friend.planet?.id === planet.id)?.friend;
   const look = recipe?.kind === "fauna" ? recipe.look : undefined;
+  const grown = recipe?.kind === "fauna" ? recipe.grown : undefined;
   const drawn = recipe?.drawn;
   const { isForming } = specimen;
   return (
@@ -226,7 +229,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
       <div className="journal-spread" data-compact={compact || undefined}>
         <div className="sky">
           {look && !isForming ? (
-            <Habitat look={look} small={compact} />
+            <Habitat look={look} grown={grown} small={compact} />
           ) : (
             <Portrait
               specimen={specimen}
@@ -247,6 +250,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               {recipe && !isForming && <span className="badge">{drawn ? "Dynamic" : "Preset"}</span>}
               <FavoriteButton find={specimen} name={shownName(specimen)} />
               <PlaceButton find={specimen} />
+              <HoldButton specimen={specimen} />
               {recipe && !isForming && <SaveButton recipe={recipe} name={name} />}
             </div>
           </div>
@@ -262,7 +266,9 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
               <p>
                 {drawn ? drawn.about : [recipe.shape, recipe.habitat, recipe.habit, recipe.quirk].join(" ")}
               </p>
+              {grown && <p>{grown.text}</p>}
               {recipe.power && <p>{recipe.power}</p>}
+              {specimen.isEvolving && <p>Something is changing. Its next form is on its way.</p>}
               <Traits traits={{ ...traitsOf(recipe), ...(!drawn && originsOf(recipe)) }} />
             </>
           ) : (
@@ -296,6 +302,7 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
           <ChangeDesign specimen={specimen} canDesign={specimen.canDesign} />
         </div>
       </div>
+      <Forms specimen={specimen} />
       {!isForming && (look || drawn) && specimen.keywords.length > 0 && (
         <Origins look={look} specimen={specimen} />
       )}
@@ -309,20 +316,21 @@ function Spread({ specimen, compact }: { specimen: SpecimenPage; compact?: boole
         <Scene
           small={compact}
           home={home?.recipe && !home.isForming ? { ...home, recipe: home.recipe } : null}
-          residents={first ? [specimen, first.partner] : [specimen]}
-          label={[`${name} where it lives.`, recipe.power, first && `${first.partner.name} is nearby.`]
+          residents={near ? [specimen, near] : [specimen]}
+          label={[`${name} where it lives.`, recipe.power, near && `${near.name} is nearby.`]
             .filter(Boolean)
             .join(" ")}
         />
       )}
-      {encounters.length > 0 && (
-        <section className="stack-tight" aria-labelledby={`${specimen.id}-encounters`}>
-          <h2 id={`${specimen.id}-encounters`}>Seen together</h2>
-          <ul className="stack-tight">
-            {encounters.map(({ text, partner }) => (
-              <li key={`${partner.id}:${text}`} className="row">
-                <SpecimenLink specimen={partner} />
-                <span className="grow">{text}</span>
+      {friends.length > 0 && (
+        <section className="stack-tight" aria-labelledby={`${specimen.id}-friends`}>
+          <h2 id={`${specimen.id}-friends`}>Friends</h2>
+          <ul className="friends">
+            {friends.map(({ friend, since }) => (
+              <li key={friend.id}>
+                <SpecimenLink specimen={friend}>
+                  <span className="small quiet"> Since {shownDay(since)}</span>
+                </SpecimenLink>
               </li>
             ))}
           </ul>

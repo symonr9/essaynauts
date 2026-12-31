@@ -11,8 +11,6 @@ import { AppError, notFound } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { eventOf, wondersFor } from "./wonders";
 import type { Related } from "../shared/planets";
-import { encounter } from "../shared/specimen-words";
-import { type Offer } from "../shared/specimens";
 import type {
   EssayArt,
   EssayWorlds,
@@ -32,8 +30,10 @@ import type {
   WaitingFauna,
 } from "../shared/worlds";
 import { FORMING_NAME, LEAF, OBSERVATION_EXCERPT } from "../shared/worlds";
-import { hasSource } from "./designs";
+import { hasSource } from "./changing";
 import { untilPlanet } from "./earning";
+import { formsOf, friendsOf } from "./forms";
+import { latelyOf } from "./living";
 import { growingPlants, isOpen, isWaiting, listPlanets, planetName, planetsBy, residentsOf } from "./planets";
 import { readContext, readSpecimen } from "./settle";
 
@@ -66,6 +66,7 @@ const specimenColumns = {
   recipe: specimen.recipe,
   signature: specimen.signature,
   forming: specimen.forming,
+  form: specimen.form,
 };
 type SpecimenRow = Pick<
   typeof specimen.$inferSelect,
@@ -80,6 +81,7 @@ type SpecimenRow = Pick<
   | "recipe"
   | "signature"
   | "forming"
+  | "form"
 > & { bookTitle: string | null; planetName: string | null };
 
 const present = (row: SpecimenRow): Specimen => ({
@@ -90,6 +92,7 @@ const present = (row: SpecimenRow): Specimen => ({
   tier: row.tier,
   foundAt: row.foundAt,
   ...(row.forming && { isForming: true }),
+  ...(row.form > 1 && { isEvolved: true }),
   book: row.bookId && row.bookTitle !== null ? { id: row.bookId, title: row.bookTitle } : null,
   ...(row.bookId && row.bookTitle === null && { inHidden: true }),
   planet: row.planetId ? { id: row.planetId, name: row.planetName ?? "" } : null,
@@ -407,48 +410,6 @@ function waitingFauna(app: App): WaitingFauna[] {
     .map(({ id, title }) => ({ essay: { id, title } }));
 }
 
-/** How many neighbors one giver can have scenes with. */
-const GUESTS = 3;
-
-/**
- * Who shares something with this resident. The giver is the first found that offers what another needs, so both entries
- * name the same pair and a newcomer never replaces a pair the reader already knows. Only indexed lookups on one planet are used.
- */
-function encountersOf(app: App, own: typeof specimen.$inferSelect): SpecimenPage["encounters"] {
-  if (!own.planetId || own.forming) return [];
-  // One that still forms keeps its place in a pair, so its design never replaces a pair the reader knows. Its scene waits.
-  const here = and(eq(specimen.ownerId, app.ownerId), eq(specimen.planetId, own.planetId));
-  const pick = (where: SQL, limit: number) =>
-    app.db
-      .select({ ...specimenColumns, offers: specimen.offers })
-      .from(specimen)
-      .leftJoin(book, eq(book.id, specimen.bookId))
-      .where(and(here, where))
-      .orderBy(asc(specimen.placedAt), asc(specimen.id))
-      .limit(limit)
-      .all();
-  const giverOf = (need: string) => pick(eq(specimen.offers, need), 1)[0];
-  const guestsOf = (offer: string) => pick(eq(specimen.needs, offer), GUESTS);
-  const found: SpecimenPage["encounters"] = [];
-  const giver = giverOf(own.needs);
-  if (giver && !giver.forming && guestsOf(own.needs).some((guest) => guest.id === own.id)) {
-    found.push({
-      text: encounter({ ...giver, offers: giver.offers as Offer }, own),
-      partner: present(giver),
-    });
-  }
-  if (giverOf(own.offers)?.id === own.id) {
-    for (const guest of guestsOf(own.offers)) {
-      if (guest.forming) continue;
-      found.push({
-        text: encounter({ ...own, offers: own.offers as Offer }, guest),
-        partner: present(guest),
-      });
-    }
-  }
-  return found;
-}
-
 function findSpecimen(app: App, id: string) {
   const row = app.db
     .select()
@@ -466,6 +427,13 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
   const row = findSpecimen(app, id);
   const [home] = row.planetId ? planetsBy(app, eq(planet.id, row.planetId), 1) : [];
   const [shown] = listed(app, [id]);
+  const friends = friendsOf(app, id);
+  const known = new Map(
+    listed(
+      app,
+      friends.map((one) => one.id),
+    ).map((one) => [one.id, one]),
+  );
   const from = app.db
     .select({ id: essay.id, title: essay.title, context: creature.context })
     .from(creature)
@@ -478,10 +446,17 @@ export function getSpecimen(app: App, id: string): SpecimenPage {
     observation: row.observation,
     ...keptOf(row),
     essay: from ? { id: from.id, title: from.title } : null,
-    canDesign: canDesign(app) && hasSource(app, app.db, row),
+    canDesign: row.form === 1 && canDesign(app) && hasSource(app, app.db, row),
     keywords: from ? readContext(from.context).keywords.map(({ word }) => word) : [],
     home: home ?? null,
-    encounters: encountersOf(app, row),
+    friends: friends.flatMap(({ id: other, since }) => {
+      const friend = known.get(other);
+      return friend ? { since, friend } : [];
+    }),
+    forms: formsOf(app, id),
+    form: row.form,
+    isHeld: row.held,
+    isEvolving: row.evolving !== null,
   };
 }
 
@@ -559,6 +534,7 @@ export function getEssayWorlds(app: App, essayId: string): EssayWorlds {
     creature: reserved && { found: found && { ...found, isFavorite }, canDesign: canDesign(app) },
     event: eventOf(app, essayId),
     planet: home,
+    lately: found && latelyOf(app, found.id),
     suggested:
       found && !home
         ? listPlanets(

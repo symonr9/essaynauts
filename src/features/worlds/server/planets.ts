@@ -23,6 +23,7 @@ import {
   type planetsSeen,
   type Preview,
 } from "../shared/planets";
+import { readMarks } from "../shared/planet-life";
 import { homeOf, NOBODY, type Settlers, SHOWN } from "../shared/settlers";
 import type { PlanetRecipe } from "../shared/planet";
 import { pictureOf } from "../shared/specimens";
@@ -61,6 +62,7 @@ const columns = {
   stage: planet.stage,
   growsFrom: planet.growsFrom,
   moons: planet.moons,
+  marks: planet.marks,
   residents: residentsOf,
   hidesSome: sql<number>`exists ${sources(sql`1`, sql`and ${book.hiddenAt} is not null`)}`,
 };
@@ -76,6 +78,7 @@ interface PlanetRow {
   stage: number;
   growsFrom: string;
   moons: number;
+  marks: string;
   residents: number;
   /** One of its works is hidden. */
   hidesSome: number;
@@ -180,6 +183,7 @@ const presentPlanet = (app: App, row: PlanetRow, settlers: Settlers = NOBODY): P
     influence: readMotif(row.influence),
     stage: most(row.stage, stageByTime(row.growsFrom, app.clock.now())),
     moons: row.moons,
+    marks: readMarks(row.marks),
     residents: row.residents,
     settlers,
   };

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import { readImage } from "@/features/essays/server/images";
 import { getEssay } from "@/features/essays/server/essays";
 import { checkCitations } from "@/features/essays/shared/citations";
@@ -12,7 +12,18 @@ import { readNote } from "@/features/notes/server/notes";
 import { kindLabel, type Note } from "@/features/notes/shared/notes";
 import { isOpen, planetName } from "@/features/worlds/server/planets";
 import { shownSpecies } from "@/features/worlds/server/worlds";
-import { book, connection, essay, note, planet, planetSource, specimen, wonder } from "@/server/db/schema";
+import {
+  bond,
+  book,
+  connection,
+  essay,
+  note,
+  planet,
+  planetSource,
+  specimen,
+  specimenForm,
+  wonder,
+} from "@/server/db/schema";
 import { AppError } from "@/server/errors";
 import type { App } from "@/server/platform/app";
 import { zip, type ZipEntry } from "@/server/zip";
@@ -311,6 +322,20 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       .all(),
     (row) => row.planet,
   );
+  const forms = Map.groupBy(
+    app.db
+      .select({
+        find: specimenForm.specimenId,
+        number: specimenForm.number,
+        name: specimenForm.name,
+        at: specimenForm.at,
+      })
+      .from(specimenForm)
+      .where(eq(specimenForm.ownerId, app.ownerId))
+      .orderBy(asc(specimenForm.specimenId), asc(specimenForm.number))
+      .all(),
+    ({ find }) => find,
+  );
   const relationships = {
     ...FORMAT,
     books: works,
@@ -334,6 +359,16 @@ export function exportWriting(app: App, maxBytes = MAX_BYTES): Response {
       .from(specimen)
       .where(eq(specimen.ownerId, app.ownerId))
       .orderBy(asc(specimen.foundAt), asc(specimen.id))
+      .all()
+      .map((one) => ({
+        ...one,
+        forms: (forms.get(one.id) ?? []).map(({ number, name, at }) => ({ number, name, at })),
+      })),
+    friends: app.db
+      .select({ one: bond.oneId, other: bond.otherId, since: bond.friendsAt })
+      .from(bond)
+      .where(and(eq(bond.ownerId, app.ownerId), isNotNull(bond.friendsAt)))
+      .orderBy(asc(bond.friendsAt), asc(bond.oneId), asc(bond.otherId))
       .all(),
     planets: app.db
       .select({

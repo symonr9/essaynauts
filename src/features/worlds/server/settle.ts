@@ -19,7 +19,16 @@ import { present, readAnswersSurely } from "@/features/answers/server/settings";
 import { isDynamic } from "@/features/answers/shared/answers";
 import { getSettings } from "@/features/settings/server/settings";
 import type { Db } from "@/server/db/library";
-import { book, creature, milestone, planet, planetSource, plant, specimen } from "@/server/db/schema";
+import {
+  book,
+  creature,
+  milestone,
+  planet,
+  planetSource,
+  plant,
+  specimen,
+  specimenForm,
+} from "@/server/db/schema";
 import type { App } from "@/server/platform/app";
 import { shapeFrom } from "../shared/fauna";
 import { type Keyword, keyword, MOST_KEYWORDS } from "../shared/keywords";
@@ -236,6 +245,26 @@ function keep(app: App, tx: Db, found: Found, recipe: SpecimenRecipe, signature:
     .run();
 }
 
+/** Whether a form of an evolved creature has this look or this name. `except` is one whose found form may keep its own. */
+const isForm = (app: App, tx: Db, same: SQL, except = "") =>
+  tx
+    .select({ id: specimenForm.specimenId })
+    .from(specimenForm)
+    .where(
+      and(
+        eq(specimenForm.ownerId, app.ownerId),
+        same,
+        sql`not (${specimenForm.specimenId} = ${except} and ${specimenForm.number} = 1)`,
+      ),
+    )
+    .limit(1)
+    .get() !== undefined;
+const hasLook = (app: App, tx: Db, signature: string, except?: string) =>
+  isUsed(app, tx, eq(specimen.signature, signature)) ||
+  isForm(app, tx, eq(specimenForm.signature, signature), except);
+const hasName = (app: App, tx: Db, name: string) =>
+  isUsed(app, tx, eq(specimen.name, name)) || isForm(app, tx, eq(specimenForm.name, name));
+
 /** Whether another discovery has this look or this name already. */
 const isUsed = (app: App, tx: Db, same: SQL) =>
   tx
@@ -250,15 +279,85 @@ const isUsed = (app: App, tx: Db, same: SQL) =>
  */
 export function settleDrawn(app: App, tx: Db, id: string, recipe: SpecimenRecipe): boolean {
   const signature = signatureOf(recipe);
-  const isTaken = (same: SQL) => isUsed(app, tx, and(ne(specimen.id, id), same)!);
   // Its own last picture counts too, so asking for a new one never brings back the same.
-  if (isUsed(app, tx, eq(specimen.signature, signature))) return false;
-  if (isTaken(sql`lower(${specimen.name}) = lower(${recipe.name})`)) return false;
+  if (hasLook(app, tx, signature)) return false;
+  if (isNameTaken(app, tx, id, recipe.name)) return false;
   tx.update(specimen)
     .set({ name: recipe.name, signature, recipe: JSON.stringify(recipe), forming: false })
     .where(eq(specimen.id, id))
     .run();
+  // Only the form it was found in gets a new design, and its later forms stay.
+  tx.update(specimenForm)
+    .set({ name: recipe.name, signature, recipe: JSON.stringify(recipe) })
+    .where(and(eq(specimenForm.specimenId, id), eq(specimenForm.number, 1)))
+    .run();
   return true;
+}
+
+/** Whether another find, or another form of this one, is called this. */
+const isNameTaken = (app: App, tx: Db, id: string, name: string) =>
+  isUsed(app, tx, and(ne(specimen.id, id), sql`lower(${specimen.name}) = lower(${name})`)!) ||
+  isForm(app, tx, sql`lower(${specimenForm.name}) = lower(${name})`, id);
+
+const lastForm = (tx: Db, id: string) =>
+  tx
+    .select()
+    .from(specimenForm)
+    .where(eq(specimenForm.specimenId, id))
+    .orderBy(desc(specimenForm.number))
+    .limit(1)
+    .get();
+
+/** The recipe a creature was found with. */
+export function firstForm(tx: Db, row: typeof specimen.$inferSelect): SpecimenRecipe | null {
+  const first = tx
+    .select()
+    .from(specimenForm)
+    .where(and(eq(specimenForm.specimenId, row.id), eq(specimenForm.number, 1)))
+    .get();
+  return readSpecimen(first ?? row);
+}
+
+/**
+ * Give a creature its next form. Every form stays in its entry. Its nickname, observations, rarity and home are not
+ * touched. Returns the number of the form, or null when the look or name is taken.
+ */
+export function settleForm(
+  app: App,
+  tx: Db,
+  row: typeof specimen.$inferSelect,
+  recipe: SpecimenRecipe,
+  reason: string,
+  at: string,
+): number | null {
+  const signature = signatureOf(recipe);
+  if (hasLook(app, tx, signature) || isNameTaken(app, tx, row.id, recipe.name)) return null;
+  // Its own names are taken too, or two of its forms would share one.
+  const own = tx
+    .select({ name: specimenForm.name })
+    .from(specimenForm)
+    .where(eq(specimenForm.specimenId, row.id))
+    .all();
+  if ([row, ...own].some(({ name: used }) => used.toLowerCase() === recipe.name.toLowerCase())) return null;
+  const last = lastForm(tx, row.id);
+  const known = { specimenId: row.id, ownerId: app.ownerId };
+  if (!last) {
+    const { name, signature: found, recipe: first, foundAt } = row;
+    tx.insert(specimenForm)
+      .values({ ...known, number: 1, name, signature: found, recipe: first, at: foundAt })
+      .run();
+  }
+  const number = (last?.number ?? 1) + 1;
+  const { name } = recipe;
+  const next = { name, signature, recipe: JSON.stringify(recipe) };
+  tx.insert(specimenForm)
+    .values({ ...known, ...next, number, reason, at })
+    .run();
+  tx.update(specimen)
+    .set({ ...next, form: number, evolvedAt: at, evolving: null, seenAt: null })
+    .where(eq(specimen.id, row.id))
+    .run();
+  return number;
 }
 
 /** Written out, because SQLite uses the small index only for a value that it can see. */
@@ -340,7 +439,6 @@ function chooseBuiltIn(
     return { recipe: makeFauna(seed, attempt, home, outline) };
   };
   // The look and name it has now count too, so another look is never the same one.
-  const isTaken = (same: SQL) => isUsed(app, tx, same);
   let chosen: Choice | null = null;
   /** A distinct species whose name is used. */
   let namesake: Choice | null = null;
@@ -352,11 +450,11 @@ function chooseBuiltIn(
       !recent.quirks.includes(recipe.quirk) &&
       (recipe.kind === "flora" || isNamed || !recent.bodies.includes(bodyOf(recipe)));
     if (chosen && !isFresh) continue;
-    const isNamesake = isTaken(eq(specimen.name, recipe.name));
+    const isNamesake = hasName(app, tx, recipe.name);
     // Comparing shapes means drawing them, so skip it when the result could not be used.
     if (isNamesake && (chosen || namesake)) continue;
     const signature = signatureOf(recipe);
-    if (isTaken(eq(specimen.signature, signature))) continue;
+    if (hasLook(app, tx, signature)) continue;
     if (isNamesake) {
       namesake = { recipe, signature };
       continue;
@@ -367,7 +465,7 @@ function chooseBuiltIn(
   if (!chosen && namesake) {
     const { name } = namesake.recipe;
     let number = 2;
-    while (isTaken(eq(specimen.name, `${name} No. ${number}`))) number++;
+    while (hasName(app, tx, `${name} No. ${number}`)) number++;
     chosen = { ...namesake, recipe: { ...namesake.recipe, name: `${name} No. ${number}` } };
   }
   return chosen;
@@ -383,10 +481,7 @@ function settleOne(
   /** What a plant looked like while it grew. It keeps that, unless another find has taken the look or name since. */
   known: Choice | null = null,
 ): boolean {
-  const isFree =
-    known &&
-    !isUsed(app, tx, eq(specimen.signature, known.signature)) &&
-    !isUsed(app, tx, eq(specimen.name, known.recipe.name));
+  const isFree = known && !hasLook(app, tx, known.signature) && !hasName(app, tx, known.recipe.name);
   const chosen = isFree ? known : chooseBuiltIn(app, tx, found, recent);
   if (!chosen) return false;
   const { recipe, signature } = chosen;

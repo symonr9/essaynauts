@@ -140,6 +140,12 @@
     }
   }
 
+  .home-news {
+    display: grid;
+    padding-block-start: var(--gap-3);
+    border-block-start: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
   .home-worlds {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));

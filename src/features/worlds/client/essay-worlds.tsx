@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { shownDay } from "@/features/library/shared/dates";
 import { api } from "@/ui/api";
 import { Button } from "@/ui/controls";
 import { Icon } from "@/ui/icon";
@@ -13,6 +14,7 @@ import { type EssayWorlds, shownName, type Specimen } from "../shared/worlds";
 import { PlanetArt, planetPath, Portrait, SpecimenLink, Unshaped, WonderArt } from "./art";
 import { useChangeDesign } from "./change-design";
 import { FavoriteButton } from "./favorite";
+import { LogLine } from "./planet-log";
 import { PlaceButton } from "./place-button";
 import { moveNow, placeFinds } from "./placing";
 import { Forming, useDesignLine } from "./design-line";
@@ -156,6 +158,11 @@ export function EssayFauna({ worlds, unlocked, busy, words, minimum, children }:
       )}
       {children}
       {found && worlds && <FaunaHome find={found} worlds={worlds} />}
+      {worlds?.lately && (
+        <p className="small quiet">
+          {shownDay(worlds.lately.at)}: <LogLine parts={worlds.lately.parts} />
+        </p>
+      )}
       {design.question}
     </section>
   );

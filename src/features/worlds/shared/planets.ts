@@ -3,6 +3,7 @@ import type { Medium } from "@/features/library/shared/media";
 import type { IconName } from "@/ui/icon";
 import { MOST_CAPACITY, type Youth } from "./growth";
 import type { MotifKey } from "./motifs";
+import type { MarkMade } from "./marks";
 import type { PlanetRecipe, Stage } from "./planet";
 import type { Settlers } from "./settlers";
 import type { Picture } from "./specimens";
@@ -39,6 +40,8 @@ export interface Planet {
   influence: MotifKey | null;
   stage: Stage;
   moons: number;
+  /** What events left on its face. */
+  marks: MarkMade[];
   residents: number;
   /** Who shows on the planet itself. */
   settlers: Settlers;

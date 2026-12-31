@@ -34,6 +34,7 @@ import {
   outlineFor,
   paletteOf,
 } from "./menagerie/creatures";
+import { drawGrown, FORM_PATHS, grownColors } from "./menagerie/forms";
 import { IDEAS, ITEM_KEYS, PATTERNS, PLACE_KEYS } from "./menagerie/words";
 import { MOTIF_KEYS, type MotifKey, motifOf } from "./motifs";
 import { drawTier, random, type Random, type Tier, TIERS } from "./random";
@@ -117,6 +118,15 @@ export const lookShape = z.strictObject({
   color: z.int().min(0).max(100),
 });
 
+export const grownShape = z.strictObject({
+  /** The last two things it took after, the latest one last. */
+  paths: z.array(z.enum(FORM_PATHS)).min(1).max(2),
+  stage: z.union([z.literal(2), z.literal(3)]),
+  /** What changed, in one line. */
+  text: words,
+});
+export type Grown = z.infer<typeof grownShape>;
+
 /**
  * One plant or creature, complete and saved once. Its words are stored with it. When a line is rewritten later,
  * `reworded` shows a new one in its place and leaves what is saved alone.
@@ -146,6 +156,8 @@ export const specimenRecipe = z.discriminatedUnion("kind", [
     look: lookShape.optional(),
     /** Its picture and words, when a model designed it. The rest of the recipe stays, for its rarity and its neighbors. */
     drawn: drawnShape.optional(),
+    /** How it evolved from its picture. A form that a model drew has a picture of its own instead. */
+    grown: grownShape.optional(),
     marking: z.enum(MARKINGS),
     movement: words,
     temperament: words,
@@ -277,6 +289,10 @@ const lookKey = ({ body, head, item, pattern }: Look) =>
 
 /** What makes a species distinct: its shape and markings, what it does and what it offers. Never its name or color. */
 export function signatureOf(recipe: SpecimenRecipe): string {
+  if (recipe.kind === "fauna" && recipe.grown) {
+    const { grown, ...before } = recipe;
+    return [signatureOf(before), grown.stage, ...grown.paths].join(":");
+  }
   if (recipe.drawn) return [recipe.kind, "drawn", shapeKey(drawDrawn(recipe.drawn))].join(":");
   if (recipe.kind === "fauna" && recipe.look)
     return [recipe.kind, lookKey(recipe.look), recipe.offers, quirkNumber(recipe)].join(":");
@@ -444,6 +460,7 @@ export function withDesign(base: FaunaRecipe, drawn: Drawn): FaunaRecipe {
     colors: drawnColors(drawn).slice(0, base.colors.length),
   };
   delete recipe.look;
+  delete recipe.grown;
   return recipe;
 }
 /** The same for a plant. */
@@ -460,6 +477,7 @@ export const withPlantDesign = (base: FloraRecipe, drawn: DrawnPlant): FloraReci
 export type Picture =
   | (Pick<FloraRecipe, "kind" | "growth" | "colors"> & { drawn?: Pick<DrawnPlant, "colors" | "parts"> })
   | (Pick<FaunaRecipe, "kind" | "outline" | "marking" | "look" | "colors"> & {
+      grown?: Pick<Grown, "paths" | "stage">;
       drawn?: Pick<Drawn, "colors" | "parts" | "eyes">;
     });
 export function pictureOf(recipe: SpecimenRecipe): Picture {
@@ -467,7 +485,7 @@ export function pictureOf(recipe: SpecimenRecipe): Picture {
     const { kind, growth, colors, drawn } = recipe;
     return { kind, growth, colors, ...(drawn && { drawn: { colors: drawn.colors, parts: drawn.parts } }) };
   }
-  const { kind, outline, marking, look, colors, drawn } = recipe;
+  const { kind, outline, marking, look, colors, drawn, grown } = recipe;
   return {
     kind,
     outline,
@@ -475,10 +493,12 @@ export function pictureOf(recipe: SpecimenRecipe): Picture {
     colors,
     ...(look && { look }),
     ...(drawn && { drawn: { colors: drawn.colors, parts: drawn.parts, eyes: drawn.eyes } }),
+    ...(grown && { grown: { paths: grown.paths, stage: grown.stage } }),
   };
 }
 
-export const drawSpecimen = (recipe: Picture, pose: 0 | 1 = 0): Raster =>
+/** The picture it was found with, before it evolved. */
+const drawFound = (recipe: Picture, pose: 0 | 1): Raster =>
   recipe.drawn
     ? drawDrawn(recipe.drawn, pose)
     : recipe.kind === "flora"
@@ -486,8 +506,7 @@ export const drawSpecimen = (recipe: Picture, pose: 0 | 1 = 0): Raster =>
       : recipe.look
         ? drawLook(recipe.look, pose)
         : drawFauna(recipe.outline, recipe.marking, pose);
-/** The colors of its picture, in ink order. */
-export const specimenColors = (recipe: Picture): string[] =>
+const foundColors = (recipe: Picture): string[] =>
   recipe.drawn
     ? drawnColors(recipe.drawn)
     : recipe.kind === "flora"
@@ -495,5 +514,18 @@ export const specimenColors = (recipe: Picture): string[] =>
       : recipe.look
         ? paletteOf(recipe.look, tint)
         : recipe.colors;
+const grownOf = (recipe: Picture) => (recipe.kind === "fauna" ? recipe.grown : undefined);
+
+export function drawSpecimen(recipe: Picture, pose: 0 | 1 = 0): Raster {
+  const grown = grownOf(recipe);
+  return grown
+    ? drawGrown(drawFound(recipe, 0), foundColors(recipe).length, grown, pose)
+    : drawFound(recipe, pose);
+}
+/** The colors of its picture, in ink order. */
+export function specimenColors(recipe: Picture): string[] {
+  const grown = grownOf(recipe);
+  return grown ? grownColors(foundColors(recipe), grown) : foundColors(recipe);
+}
 
 export { SPRITE };

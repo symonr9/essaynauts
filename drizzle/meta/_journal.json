@@ -232,6 +232,13 @@
       "when": 1798662612302,
       "tag": "0032_planets",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798682061228,
+      "tag": "0033_life_on_planets",
+      "breakpoints": true
     }
   ]
 }

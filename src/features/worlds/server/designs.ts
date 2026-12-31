@@ -1,4 +1,5 @@
 import "server-only";
+import { stopEvolving } from "./forms";
 import { and, asc, count, desc, eq, exists, gte, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { stopped } from "@/features/answers/server/providers";
 import { type Consent, consentOf, readJson, withModel } from "@/features/answers/server/ask";
@@ -18,6 +19,15 @@ import { motifOf } from "../shared/motifs";
 import { featureText, withWorldDesign } from "../shared/planet";
 import { withDesign, withPlantDesign } from "../shared/specimens";
 import type { DesignHold, DesignLine } from "../shared/worlds";
+import {
+  changesWaiting,
+  endEvolution,
+  endFriends,
+  findEvolution,
+  findFriends,
+  hasSource,
+  settleChanges,
+} from "./changing";
 import {
   AGAIN,
   FAUNA_SHAPE,
@@ -72,8 +82,8 @@ const MOST_READ = 20_000;
 
 type Tx = App["db"] | Db;
 /** What waits for a model: an essay's creature, a plant from Notes or a planet. */
-interface Waiting {
-  kind: "fauna" | "flora" | "planet";
+export interface Waiting {
+  kind: "fauna" | "flora" | "planet" | "evolution" | "friends";
   id: string;
   /** The newest goes first. A planet the reader asks for again has another, so an old reply is told apart. */
   since: string;
@@ -183,15 +193,18 @@ function totalWaiting(app: App): number {
     .where(openFlora(app))
     .get()!;
   const planets = app.db.select(total).from(planet).where(openPlanets(app)).get()!;
-  return fauna.total + flora.total + planets.total;
+  return fauna.total + flora.total + planets.total + changesWaiting(app);
 }
 
 /** Only a Rare or Mythical one has a power, whatever the model said. Null when it left out one that is needed. */
-function withPower<Design extends { power: string | null }>(base: { power: string | null }, design: Design) {
+export function withPower<Design extends { power: string | null }>(
+  base: { power: string | null },
+  design: Design,
+) {
   const power = base.power === null ? null : design.power;
   return (base.power === null) === (power === null) ? { ...design, v: 1 as const, power } : null;
 }
-const hasColors = (parts: { color: number }[], colors: string[]) =>
+export const hasColors = (parts: { color: number }[], colors: string[]) =>
   parts.every(({ color }) => color < colors.length);
 
 function findFauna(app: App, tx: Tx, id?: string): Waiting | undefined {
@@ -364,12 +377,20 @@ function findPlanet(app: App, tx: Tx, id?: string): Waiting | undefined {
   };
 }
 
-const FIND = { fauna: findFauna, flora: findFlora, planet: findPlanet };
-/** What to design next: the newest of all, so what the reader just did never waits behind an import. */
+const FIND = {
+  fauna: findFauna,
+  flora: findFlora,
+  planet: findPlanet,
+  evolution: findEvolution,
+  friends: findFriends,
+};
+/** What to design next: the newest find, so what the reader just did never waits behind an import. Life on planets is last. */
 const findNext = (app: App): Waiting | undefined =>
-  Object.values(FIND)
+  [findFauna, findFlora, findPlanet]
     .flatMap((find) => find(app, app.db) ?? [])
-    .sort((one, other) => (one.since < other.since ? 1 : one.since > other.since ? -1 : 0))[0];
+    .sort((one, other) => (one.since < other.since ? 1 : one.since > other.since ? -1 : 0))[0] ??
+  findEvolution(app, app.db) ??
+  findFriends(app, app.db);
 
 const drawnSpecimens = (app: App) =>
   app.db.select({ recipe: specimen.recipe, signature: specimen.signature }).from(specimen).$dynamic();
@@ -424,6 +445,7 @@ export async function makeDesign(app: App): Promise<DesignLine> {
   try {
     // A creature unlocked a moment ago may have no place yet.
     await settle(app);
+    await settleChanges(app);
     const found = findNext(app);
     if (!found) return { ...before, waiting: 0 };
     const { id } = found;
@@ -462,7 +484,9 @@ function stopOf(app: App): AbortSignal {
 }
 
 function usePreset(app: App, tx: Db, { kind, id, since }: Waiting): void {
-  if (kind !== "planet") showPreset(app, tx, id);
+  if (kind === "evolution") endEvolution(app, tx, id);
+  else if (kind === "friends") endFriends(tx, id);
+  else if (kind !== "planet") showPreset(app, tx, id);
   // One that was asked for again meanwhile goes on waiting.
   else
     tx.update(planet)
@@ -506,7 +530,8 @@ function ask(app: App, consent: Consent, { kind, id, since, from }: Waiting): Pr
       }
       const kept = await app.write((tx) => {
         // Gone while it was made. The design is thrown away.
-        const isGone = !current(tx);
+        // So is one that may no longer be told about where it came from.
+        const isGone = !current(tx)?.input;
         const outcome = isGone ? "discarded" : design.keep(tx) ? "kept" : "unusable";
         note(tx, outcome);
         return outcome;
@@ -527,6 +552,9 @@ export async function chooseDesign(app: App, id: string, preset: boolean): Promi
     const mine = and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId));
     const row = tx.select().from(specimen).where(mine).get();
     if (!row) throw notFound("find");
+    if (row.form > 1) throw notFirst();
+    // Another look now would leave its next form without the picture it was to grow from.
+    stopEvolving(tx, row);
     if (preset) {
       if (row.forming) showPreset(app, tx, id);
       else if (readSpecimen(row)?.drawn && !settleBuiltIn(app, tx, row)) throw noPreset();
@@ -550,6 +578,8 @@ export async function shuffleDesign(app: App, id: string): Promise<DesignLine> {
     const mine = and(eq(specimen.id, id), eq(specimen.ownerId, app.ownerId));
     const row = tx.select().from(specimen).where(mine).get();
     if (!row) throw notFound("find");
+    if (row.form > 1) throw notFirst();
+    stopEvolving(tx, row);
     if (row.forming || readSpecimen(row)?.drawn)
       throw new AppError("not_preset", 409, "This was changed in another tab. Reload to see it.");
     if (!settleBuiltIn(app, tx, row, { isShuffled: true })) throw noPreset();
@@ -558,27 +588,7 @@ export async function shuffleDesign(app: App, id: string): Promise<DesignLine> {
   return designLine(app);
 }
 
-/** Whether what a design would grow from is still here: an essay that is not in Trash, or a work that is not hidden. */
-export function hasSource(
-  app: App,
-  tx: Tx,
-  { id, kind, bookId }: Pick<typeof specimen.$inferSelect, "id" | "kind" | "bookId">,
-): boolean {
-  if (kind === "fauna")
-    return !!tx
-      .select({ id: essay.id })
-      .from(creature)
-      .innerJoin(essay, eq(essay.id, creature.essayId))
-      .where(and(eq(creature.id, id), eq(essay.ownerId, app.ownerId), isNull(essay.trashedAt)))
-      .get();
-  // Flora from Notes about no work can still tell what they dwell on.
-  if (bookId === null) return themesOf(tx as Db, id).length > 0;
-  return !!tx
-    .select({ id: book.id })
-    .from(book)
-    .where(and(eq(book.id, bookId), eq(book.ownerId, app.ownerId), shown))
-    .get();
-}
+const notFirst = () => new AppError("not_first_form", 409, "Choose its first form, then change its design.");
 const noPreset = () =>
   new AppError(
     "no_preset",

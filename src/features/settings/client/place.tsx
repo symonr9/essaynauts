@@ -19,6 +19,7 @@ export const INSIDE: Record<string, Category> = {
   "cover-search": "general",
   completion: "writing",
   "smart-search": "answers",
+  pace: "worlds",
   "ai-summaries": "answers",
   backup: "data",
   "note-import": "data",

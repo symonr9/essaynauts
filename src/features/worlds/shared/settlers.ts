@@ -1,4 +1,5 @@
 import type { FaunaPlan } from "./fauna";
+import type { MarkMade } from "./marks";
 import type { MotifKey } from "./motifs";
 import { drawGlobe, GLOBE, type PlanetRecipe, planetColors, shellOf, type Stage } from "./planet";
 import { random } from "./random";
@@ -149,8 +150,9 @@ export function drawPlanet(
   moons = 0,
   influence: MotifKey | null = null,
   settlers: Settlers = NOBODY,
+  marks: readonly MarkMade[] = [],
 ): { raster: Raster; palette: string[] } {
-  const globe = drawGlobe(recipe, stage, moons, influence);
+  const globe = drawGlobe(recipe, stage, moons, influence, marks);
   const palette = planetColors(recipe);
   if (!settlers.plants.length && !settlers.homes.length) return { raster: globe, palette };
   const art = new Canvas(GLOBE, GLOBE);

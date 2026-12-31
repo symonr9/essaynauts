@@ -242,6 +242,16 @@
     align-items: start;
     @media (min-width: 64rem) {
       grid-template-columns: minmax(20rem, 24rem) minmax(0, 1fr);
+      /* The planet keeps its place while the log stands under the residents. */
+      & > .planet-about {
+        grid-row: 1 / span 2;
+      }
+    }
+    @media (min-width: 84rem) {
+      grid-template-columns: 23.25rem minmax(0, 1fr) minmax(18rem, 22rem);
+      & > .planet-about {
+        grid-row: auto;
+      }
     }
   }
   .planet-picture {
@@ -267,6 +277,102 @@
       inset: 0 0 auto auto;
       margin: 0;
     }
+  }
+  .planet-log-days {
+    display: grid;
+    align-content: start;
+    gap: var(--gap-4);
+    max-block-size: 36rem;
+    overflow-y: auto;
+    overscroll-behavior: auto;
+    border-radius: var(--round-control);
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+  .log-entries {
+    display: grid;
+    gap: var(--gap-3);
+    & > li {
+      display: grid;
+      overflow-wrap: anywhere;
+      padding-inline-start: var(--gap-3);
+      border-inline-start: 2px solid var(--line);
+      &[data-big] {
+        border-color: var(--accent);
+      }
+      & .icon {
+        inline-size: 0.875rem;
+        block-size: 0.875rem;
+        vertical-align: -0.125em;
+        color: var(--accent);
+      }
+    }
+  }
+  .friends {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: var(--gap-2) var(--gap-4);
+    /* A line of its own, without the underline of the name. */
+    & .small {
+      display: inline-block;
+      inline-size: 100%;
+    }
+  }
+  .forms {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+    gap: var(--gap-3);
+    text-align: center;
+    /* The cards in a row are as tall as the tallest, and their captions start together. */
+    & > li {
+      display: grid;
+      grid-template-rows: subgrid;
+      grid-row: span 2;
+      gap: var(--gap-1);
+    }
+  }
+  .form-day {
+    display: block;
+  }
+  .form-choice {
+    display: grid;
+    justify-items: center;
+    gap: var(--gap-1);
+    inline-size: 100%;
+    padding: var(--gap-3);
+    border: 1px solid var(--line);
+    border-radius: var(--round-card);
+    background: var(--surface);
+    color: inherit;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    &:hover {
+      background: var(--raised);
+    }
+    &[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--selected);
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    @media (forced-colors: active) {
+      &[aria-pressed="true"] {
+        border: 2px solid Highlight;
+      }
+    }
+  }
+  .planets-away {
+    display: grid;
+    gap: var(--gap-1);
+    padding: var(--gap-3) var(--gap-4);
+    border-radius: var(--round-card);
+    background: var(--selected);
+    overflow-wrap: anywhere;
   }
   .planet-sources {
     display: flex;

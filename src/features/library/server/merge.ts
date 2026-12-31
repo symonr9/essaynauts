@@ -22,6 +22,7 @@ import {
   milestone,
   note,
   noteBook,
+  planetEvent,
   planetSource,
   plant,
   savedPromptBook,
@@ -283,6 +284,7 @@ function moveDiscoveries(tx: Db, intoId: string, fromId: string): void {
   tx.update(planetSource).set({ bookId: intoId }).where(eq(planetSource.bookId, fromId)).run();
   tx.update(plant).set({ bookId: intoId }).where(eq(plant.bookId, fromId)).run();
   tx.update(specimen).set({ bookId: intoId }).where(eq(specimen.bookId, fromId)).run();
+  tx.update(planetEvent).set({ bookId: intoId }).where(eq(planetEvent.bookId, fromId)).run();
   // Both entries are one work, so it counts once, and not again if either already led to a planet.
   const countOf = (id: string) => and(eq(earning.kind, "work"), eq(earning.itemId, id));
   const theirs = tx.select().from(earning).where(countOf(fromId)).get();

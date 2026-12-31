@@ -2,11 +2,10 @@ import { FAUNA_PLANS, outlineOf } from "@/features/worlds/shared/fauna";
 import { FLORA_PLANS, hasFlowers, hasLeaves, hasSeeds } from "@/features/worlds/shared/flora";
 import { MOTIF_KEYS } from "@/features/worlds/shared/motifs";
 import { naturalHistoryOf } from "@/features/worlds/shared/natural-history";
-import { encounter, FAUNA_QUIRKS, FLORA_QUIRKS, reworded } from "@/features/worlds/shared/specimen-words";
+import { FAUNA_QUIRKS, FLORA_QUIRKS, reworded } from "@/features/worlds/shared/specimen-words";
 import {
   makeFauna,
   makeFlora,
-  OFFERS,
   signatureOf,
   type SpecimenRecipe,
   specimenRecipe,
@@ -148,15 +147,11 @@ describe("BW-32 words for Flora and Fauna", () => {
     const old = "It files its fallen hairs by length.";
     for (const recipe of all.slice(0, 1000))
       expect(reworded({ ...recipe, quirk: old }, signatureOf(recipe)).quirk).toBe(recipe.quirk);
-  });
-
-  it("tells one meeting as a full sentence for every gift", () => {
-    for (const offers of OFFERS)
-      for (const kind of ["flora", "fauna"] as const) {
-        const text = encounter({ name: "Tide Fan", kind, offers }, { name: "Salt Wren" });
-        expect(text).toMatch(/^[A-Z][^{}]*\.$/);
-        expect(text).toContain("he Tide Fan");
-        expect(text).toContain("he Salt Wren");
-      }
+    // A creature that has evolved keeps the quirk it had.
+    for (const recipe of all.slice(0, 200)) {
+      if (recipe.kind !== "fauna") continue;
+      const grown = { ...recipe, grown: { stage: 2 as const, paths: ["bloom" as const], text: "" } };
+      expect(reworded({ ...grown, quirk: old }, signatureOf(grown)).quirk).toBe(recipe.quirk);
+    }
   });
 });

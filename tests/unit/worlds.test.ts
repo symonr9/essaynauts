@@ -380,94 +380,6 @@ describe("BW-07 and BW-08 creatures", () => {
   });
 });
 
-describe("BW-16 encounters", () => {
-  it("tells the same story from both entries, in any order of arrival, and drops a missing partner", async () => {
-    const made = await addBook("The Sea");
-    const essays: string[] = [];
-    await ok("PATCH", "/settings", { planetCapacity: 24 });
-    // Gifts are drawn at random. With this many residents, some always meet.
-    for (let at = 0; at < 20; at++) essays.push(await unlock([made.id]));
-    await settleAll();
-    await place(
-      planetFrom(made.id),
-      essays.map((id) => creatureOf(id).id),
-    );
-    const ids = (await journal()).specimens.map((item) => item.id);
-    const pages = new Map<string, SpecimenPage>();
-    for (const id of ids) pages.set(id, await ok("GET", `/journal/${id}`));
-    let pairs = 0;
-    for (const [id, page] of pages) {
-      for (const { text, partner } of page.encounters) {
-        pairs++;
-        const back = pages.get(partner.id)!.encounters.filter((item) => item.partner.id === id);
-        expect(back.map((item) => item.text)).toContain(text);
-        expect(text).toContain(page.name);
-        expect(text).toContain(partner.name);
-      }
-    }
-    expect(pairs).toBeGreaterThan(5);
-    const met = essays.find((essayId) => pages.get(creatureOf(essayId).id)!.encounters.length)!;
-    const gone = creatureOf(met).id;
-    await ok("POST", `/essays/${met}/move/trash`);
-    await ok("POST", "/trash/delete", { items: [{ id: met, keepCreature: false }] });
-    for (const id of ids.filter((other) => other !== gone)) {
-      const page: SpecimenPage = await ok("GET", `/journal/${id}`);
-      expect(page.encounters.some((item) => item.partner.id === gone)).toBe(false);
-      expect(page.recipe).toEqual(pages.get(id)!.recipe);
-    }
-  });
-
-  it("keeps a pair the reader knows when a newcomer offers the same thing", async () => {
-    const planetId = planetFrom((await addBook("The Sea")).id);
-    const lives = () => ({ planetId, placedAt: app.timestamp() });
-    resident({ id: "m-giver", ...lives(), offers: "light", needs: "heat" });
-    resident({ id: "n-guest", ...lives(), offers: "seed", needs: "light" });
-    const before: SpecimenPage = await ok("GET", "/journal/n-guest");
-    expect(before.encounters.map((item) => item.partner.id)).toEqual(["m-giver"]);
-    app.testClock.advance(1000);
-    resident({ id: "a-newcomer", ...lives(), offers: "light", needs: "shelter" });
-    expect((await ok("GET", "/journal/n-guest")).encounters).toEqual(before.encounters);
-  });
-
-  it("shows a few scenes on one crowded planet, not every pair", async () => {
-    const made = await addBook("The Sea");
-    await settleAll();
-    const now = app.timestamp();
-    const base = {
-      ownerId: app.ownerId,
-      kind: "fauna" as const,
-      bookId: made.id,
-      planetId: planetFrom(made.id),
-      placedAt: now,
-      tier: "common" as const,
-      recipe: "{}",
-      foundAt: now,
-    };
-    app.db.transaction((tx) => {
-      for (let at = 0; at < 1000; at++) {
-        tx.insert(specimen)
-          .values({
-            ...base,
-            id: randomUUID(),
-            name: `N${at}`,
-            signature: `S${at}`,
-            offers: "seed",
-            needs: "light",
-          })
-          .run();
-      }
-      tx.insert(specimen)
-        .values({ ...base, id: "0", name: "Giver", signature: "G", offers: "light", needs: "seed" })
-        .run();
-    });
-    const page: SpecimenPage = await ok("GET", "/journal/0");
-    expect(page.encounters.length).toBeGreaterThan(0);
-    expect(page.encounters.length).toBeLessThanOrEqual(4);
-    // An unreadable design leaves the entry usable.
-    expect(page).toMatchObject({ name: "Giver", recipe: null });
-  });
-});
-
 describe("BW-32 words written since a discovery", () => {
   it("shows an older entry with new words and leaves what is saved alone", async () => {
     await grow((await addBook("The Sea")).id);
@@ -876,7 +788,6 @@ describe("BW-23 the Field Journal's waiting Fauna", () => {
     expect((await journal("sort=book")).specimens.at(-1)!.id).toBe("f-kept");
     const entry: SpecimenPage = await ok("GET", "/journal/f-hidden");
     expect(entry).toMatchObject({ book: null, inHidden: true });
-    expect(entry.encounters).toHaveLength(2);
     expect(JSON.stringify([page, entry])).not.toMatch(/Zephyr/);
     await ok("POST", `/books/${hidden.id}/unhide`);
     expect(await ok("GET", "/journal/f-hidden")).toMatchObject({ book: { title: "Zephyr Harbor" } });

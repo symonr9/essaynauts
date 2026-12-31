@@ -68,6 +68,7 @@ const SHIPPED: Record<string, string> = {
   "0030_forming_worlds.sql": "10f21810defa8e19",
   "0031_journal_favorites.sql": "6c8da9cde8d6d432",
   "0032_planets.sql": "45a5c0190c453f3c",
+  "0033_life_on_planets.sql": "a9cdbeb8985e0e92",
 };
 
 /** Open a library as an earlier release left it, with only the first upgrades applied. */
@@ -154,6 +155,54 @@ describe("LOCAL-02 migrations", () => {
       ...{ nickname: "Pip", observation: "It hums.", revision: 1 },
       ...{ favorite: 0, seen_at: "2026-01-01T00:00:00.000Z" },
     });
+    after.close();
+  });
+
+  it("LIFE-01: gives planets and finds from the planets release a log that has not begun", () => {
+    const location = place(temporaryRoot());
+    const before = openAtRelease(location, 33);
+    const at = "2026-01-01T00:00:00.000Z";
+    const add = (table: string, row: Record<string, unknown>) => {
+      const names = Object.keys(row);
+      before.sqlite
+        .prepare(`INSERT INTO "${table}" (${names}) VALUES (${names.map(() => "?")})`)
+        .run(...Object.values(row));
+    };
+    const own = { owner_id: before.ownerId };
+    const home = {
+      ...own,
+      id: "p",
+      seed: "p",
+      name: "Harbor",
+      grows_from: at,
+      created_at: at,
+      revealed_at: at,
+    };
+    add("planet", home);
+    const find = {
+      ...own,
+      id: "s",
+      kind: "fauna",
+      tier: "rare",
+      name: "Reed",
+      signature: "s",
+      offers: "seed",
+    };
+    add("specimen", { ...find, needs: "light", recipe: "{}", found_at: at, planet_id: "p", placed_at: at });
+    before.sqlite
+      .prepare(
+        "INSERT INTO reader_settings (owner_id, revision, theme, motion, updated_at) VALUES (?, 1, 'night', 'system', ?)",
+      )
+      .run(before.ownerId, at);
+    before.close();
+    const after = openLibrary(location);
+    const only = (table: string) => after.sqlite.prepare(`SELECT * FROM "${table}"`).all();
+    expect(only("planet")).toMatchObject([{ ...home, lived_to: null, marks: "[]" }]);
+    expect(only("specimen")).toMatchObject([
+      { ...find, planet_id: "p", placed_at: at, form: 1, held: 0, evolved_at: null, evolving: null },
+    ]);
+    expect(only("reader_settings")).toMatchObject([{ planet_life: "normal", life_since: null, evolves: 1 }]);
+    for (const table of ["planet_event", "bond", "specimen_form"]) expect(only(table)).toEqual([]);
     after.close();
   });
 
