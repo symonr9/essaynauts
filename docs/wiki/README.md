@@ -82,11 +82,15 @@ Its nouns and verbs chose it. An essay about wolves gets a wolf, and other words
 
 ### What does Dynamic send to my AI?
 
-For Fauna, the essay's title and up to 40 single words from it. For a planet, the kind, title and creator of up to five works that led to it, and up to 40 single words from the description, genre and research of one work, or up to 16 for each when there are several. For Flora, the same for its one work, if it has one, and up to three theme names from the app's own list that match your Notes. The matching happens on your computer. Each request also holds the names of up to 12 earlier designs, so none repeats. It never sends a sentence, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Preset** in Settings, under Planets, to send nothing at all. There is no such choice for one essay. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
+For Fauna, the essay's title and up to 40 single words from it. For a planet, the kind, title and creator of up to five works that led to it, and up to 40 single words from the description, genre and research of one work, or up to 16 for each when there are several. For Flora, the same for its one work, if it has one, and up to three theme names from the app's own list that match your Notes. The matching happens on your computer. Each of these also holds the names of up to 12 earlier designs, so none repeats. When a Dynamic creature evolves, its current design, its rarity and size, the kind of planet and what happened are sent. For a new friendship between two Dynamic finds, it sends what the two are like, the kind of planet and up to six earlier friendship lines. It never sends a nickname, a sentence you wrote, a quote or a note, or anything about a work you hid. Words that look like names are left out. The model replies with shapes, colors and the text of the entry, and the app draws the picture itself. Until it is ready you see a silhouette, and its entry already works. Choose **Preset** in Settings, under Planets, to send nothing at all. There is no such choice for one essay. New designs stop at an hourly limit you can change. [Decision 0081](../decisions/0081-dynamic-designs.md) explains the choices. BW-36 and LIFE-06 in `tests/unit/designs.test.ts` and BW-38 in `tests/unit/world-designs.test.ts` check them.
 
 ### Will my creature evolve?
 
-[Phase 1 Fauna keep their form](../decisions/0044-living-worlds.md#what-changes-after-discovery). They can move and interact with others on the same planet. [Evolution is planned next](../roadmap.md#later-possibilities) and is not built.
+Yes, up to three forms. It needs 7 days on its planet and a first friendship. Then weather or time with a friend can set it off. The next form takes at least 14 more days, and moving starts the 7 days again. It gets a new species name and keeps its nickname, observations, rarity and home. Every form stays in its entry, and **Hold evolution** keeps one for good. [Decision 0089](../decisions/0089-life-on-planets.md) gives the rules, and LIFE-03 in `tests/unit/planet-life.test.ts` checks them.
+
+### What happens on a planet while I'm away?
+
+At most the last 7 days are filled in when you come back. Nothing runs in the background. The planet's seed and the date decide each moment, so opening it twice tells the same story. An empty planet has weather and changes to its land. **Pace** in Settings makes it livelier or turns it off. LIFE-01 in `tests/unit/planet-life.test.ts` checks this.
 
 ### Can I find anything besides plants and creatures?
 
@@ -114,7 +118,7 @@ No. Only the planet under your pointer or keyboard focus drifts, and a creature 
 
 ### Can two Mythical creatures interact?
 
-Yes, if they live on the same planet and one offers something the other needs, such as shelter or light. The tier makes no difference. Both entries tell the same story, and each still makes sense alone. [Decision 0056](../decisions/0056-drawn-worlds.md#discoveries) describes the rule.
+Yes, if they live on the same planet. Any two finds can meet there, and five good meetings make them friends. Pairs that need each other or share a theme meet more often. The tier makes no difference. [Decision 0089](../decisions/0089-life-on-planets.md) describes the rule.
 
 ### Can I add movies, TV shows and games?
 
@@ -134,7 +138,7 @@ Search for a show under **Talk** when you add to the library. The search uses Po
 
 ### Can I change or turn off the hourly limit on designs?
 
-Yes. **Settings**, under **Planets**, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new planets, Flora and Fauna together. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
+Yes. **Settings**, under **Planets**, has **Limit designs per hour**, from 5 to 100. It is 20 at first. The limit covers new planets, Flora, Fauna, evolutions and friendship lines together. Choose **Preset** to make no designs with a model at all ([Decision 0081](../decisions/0081-dynamic-designs.md), [BW-37](../test-suites/05-book-worlds.md)).
 
 ### Can I hide covers on Quotes and Notes?
 

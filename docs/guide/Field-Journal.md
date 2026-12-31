@@ -1,6 +1,6 @@
 # Field Journal
 
-The Field Journal holds the plants, creatures and curiosities you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed. A new plant or creature is marked **New** until you open it. An artifact or event is marked **New** the first time you see it here.
+The Field Journal holds the plants, creatures and curiosities you find. Open an entry to read about where it lives and what it does. You can give it a nickname and write what you noticed. A new plant or creature is marked **New** until you open it, and so is a creature that has [evolved](Planets.md#friends-and-evolutions). An artifact or event is marked **New** the first time you see it here.
 
 ![The Field Journal, open like a book, with page numbers below it.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/field-journal.webp)
 
@@ -24,6 +24,8 @@ The journal opens on your Fauna. Use **Show** to see Flora, artifacts and celest
 | See only your favorites | The heart above the journal |
 | Find one by rarity or date, or one you haven't written about | **Filters** |
 | Go through finds one by one | The arrows in an open entry |
+| See an earlier form of a creature, or keep it from changing | **Forms** in its entry |
+| See its friends | **Friends** in its entry |
 | Save a plant or creature as a picture | **Save as picture** in its entry |
 
 A saved picture holds only the art, without your nickname, what you wrote or the work's title.

@@ -41,6 +41,7 @@ With Claude or Ollama Cloud, these go to that service when you use them:
 | Research this work | A work's title, creator and year |
 | [Dynamic Fauna](Planets.md#dynamic-and-preset) | An essay's title, up to 40 single words from it and names of earlier Dynamic Fauna |
 | [Dynamic planets and Flora](Planets.md#dynamic-and-preset) | The kind, title and creator of the work, or of up to five works for a planet. Up to 40 single words from its description, genre and research, or up to 16 for each work when a planet has several. Names of earlier designs. For Flora, also up to three themes from the app's own list that match your notes. Your notes are never sent |
+| [Evolutions and new friendships](Planets.md#friends-and-evolutions) in Dynamic | The designs of the creatures and plants, a creature's rarity and size, the kind of planet and what happened. Lines about earlier friendships. Never a nickname, a title or anything you wrote |
 | Sorting imported notes | [The notes and a few names](Import-notes.md#use-ai) |
 
 Saved Anecdotes are left out of passages unless you turn on **Include anecdotes**.

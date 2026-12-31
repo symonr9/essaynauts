@@ -8,7 +8,7 @@ See [Tiptap and editable Markdown](decisions/0045-tiptap.md), [essay outlines](d
 
 See the [current handoff](phase-1/stage-1h.md), [1G results](phase-1/stage-1g.md), [1F results](phase-1/stage-1f.md), [1E results](phase-1/stage-1e.md), [1D results](phase-1/stage-1d.md), [1C results](phase-1/stage-1c.md), [1B results](phase-1/stage-1b.md), [web app tasks](phase-1/web-app.md), [crew guidance](phase-1/stage-1a.md#when-to-use-the-agent-crew), [motion plan](phase-1/motion.md), [generation study](phase-1/generation.md), [pixel renderer evaluation](phase-1/renderer-evaluation.md) and [variety experiments](phase-1/variety.md). Use the [Stage 1A backlog](phase-1/stage-1a.md) and [definition of done](phase-1/stage-1a.md#definition-of-done). See [module boundaries](architecture.md#module-boundaries), [Trash](decisions/0040-trash.md) and [prototype styling](decisions/0041-prototype-and-components.md).
 
-See [planets, growing Flora and choosing homes](decisions/0088-planets.md), [interacting specimens and rarity](decisions/0044-living-worlds.md), [personal worlds and Fauna unlocks](decisions/0042-personal-worlds.md) and [model-free writing invitations](decisions/0043-writing-invitations.md).
+See [planets, growing Flora and choosing homes](decisions/0088-planets.md), [logs, friendships and evolution](decisions/0089-life-on-planets.md), [interacting specimens and rarity](decisions/0044-living-worlds.md), [personal worlds and Fauna unlocks](decisions/0042-personal-worlds.md) and [model-free writing invitations](decisions/0043-writing-invitations.md).
 
 ## Project conventions
 

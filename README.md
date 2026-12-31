@@ -63,13 +63,15 @@ Copy a page from Apple Notes or Google Docs. Essaynauts sorts it into Quotes and
 
 ## Planets that fill up as you read and write
 
-Each planet is shaped by the works that led you to it. Choose who lives there, and watch it change as plants take root and creatures build their homes.
+Each planet is shaped by the works that led you to it. Choose who lives there, and watch it change as plants take root and creatures build their homes. Every planet has a log of what happens there. Neighbors become friends, and creatures evolve.
 
 ![The Planets page, with a grid of pixel-art planets and some of the plants and creatures on each.](docs/images/planets.webp)
 
 Save notes on a work and a seed grows into a plant. Your essays bring the creatures. The words you use most shape your **Fauna**. An essay about power and a crown can bring a dragon, and one about memory can bring a mammoth made of stars.
 
 ![Six pixel-art creatures, each above the words that shaped it, such as a dragon for "throne, power, crown, rule".](docs/images/creatures.webp)
+
+![A mammoth that grows antlers and then a garden, and a mantis that grows horns and then wings of ice.](docs/images/forms.webp)
 
 Everything comes from built-in designs, including about 500 creatures. Connect AI, and new planets, plants and creatures are made for your works and essays.
 

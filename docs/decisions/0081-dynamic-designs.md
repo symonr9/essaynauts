@@ -2,7 +2,7 @@
 
 **Status** Accepted as a direction on 2026-12-29, details proposed. The maintainer asked for a model to be the default when one is set up, for it to get only the title and selected keywords, for the art to stay in the pixel style, for every word on the page to be new, and for a shared limit. Built for Fauna first. On the same day the maintainer asked for planets and Flora with the same strategies, and both are built. Builds on [0066](0066-grounded-answers.md) and [0080](0080-keyword-fauna.md).
 
-**Amended on 2026-12-30.** [0088](0088-planets.md) lets a planet come from several works and a plant from Notes. A planet's request lists up to five of its works, with at most 16 words for each when there are several. A plant's request adds up to three theme names from the app's own list and no longer says whether the work was started or finished. The words of a Note are never sent. A plant waits for its design only once it is full grown.
+**Amended on 2026-12-30.** [0089](0089-life-on-planets.md) adds two requests to the same line: the next form of a creature, and the line for a new friendship. [0088](0088-planets.md) lets a planet come from several works and a plant from Notes. A planet's request lists up to five of its works, with at most 16 words for each when there are several. A plant's request adds up to three theme names from the app's own list and no longer says whether the work was started or finished. The words of a Note are never sent. A plant waits for its design only once it is full grown.
 
 ## Context
 
@@ -84,7 +84,6 @@ New flows: an essay's title and keywords, or a work's title, creator and keyword
 - A title is sent whole, with any name in it.
 - The model is asked to be gentle about grief, illness and violence. Nothing checks that it was.
 - An essay in a language without spaces, or one other than English, gives few or no keywords. The design then rests on its title.
-- **Seen together** still uses fixed lines, because it is about two creatures.
 - A new design for an older plant or creature waits behind newer discoveries, because their order is when they were found.
 - A design that was already sent can still arrive after the reader took a preset on a paused line and then asked for a new design. It is kept as that new design.
 - Designs continue only while a page of the app is open. One that was already sent is kept if the page closes.

@@ -2,6 +2,8 @@
 
 **Status** Proposed. In use since stage 1G, awaiting maintainer review. Covers the tasks in [stage 1G](../phase-1/web-app.md#1g-book-worlds-and-field-journal) and builds on [0033](0033-flora-and-fauna.md), [0042](0042-personal-worlds.md) and [0044](0044-living-worlds.md).
 
+**Amended on 2026-12-30.** Finds that share a planet now meet in its log and become friends. The fixed stories under **Seen together** are gone. See [0089](0089-life-on-planets.md).
+
 ## Context
 
 A reader adds a book about a lighthouse, reads it and writes two essays on it. They should find a world that could only be theirs, see it change and meet two creatures nobody drew in advance. All of it has to work offline, with no model, and still look the same after an update.

@@ -1,6 +1,6 @@
 # 0088. Let planets, Flora and Fauna come together
 
-**Status** Accepted on 2026-12-30. The maintainer asked to end the one planet for each work, chose how each find is earned, saw mockups twice and approved the plan. Amends [0033](0033-flora-and-fauna.md), [0042](0042-personal-worlds.md), [0044](0044-living-worlds.md), [0062](0062-more-discoveries.md) and [0063](0063-fewer-pages.md). An activity log, interactions that build up and evolution are planned next and are not part of this record.
+**Status** Accepted on 2026-12-30. The maintainer asked to end the one planet for each work, chose how each find is earned, saw mockups twice and approved the plan. Amends [0033](0033-flora-and-fauna.md), [0042](0042-personal-worlds.md), [0044](0044-living-worlds.md), [0062](0062-more-discoveries.md) and [0063](0063-fewer-pages.md). An activity log, interactions that build up and evolution are planned next and are not part of this record. [0089](0089-life-on-planets.md) added them.
 
 ## Context
 
@@ -54,7 +54,7 @@ Everything runs behind the [local session](0049-local-session.md) on the reader'
 | PL-T5 | Information disclosure | A hidden work is named by its planet, a plant or a request | 25 | Lists, search and requests leave hidden works out, and so do the themes of Notes about or quoted from one. Its planet stays without the title or the words that shaped it, and a reply is dropped when a work was hidden meanwhile | PLANET-02, PLANET-07, BW-38 |
 | PL-T6 | Denial of service | An import earns hundreds of designs and spends money | 24 | Five planets and one plant for each work at most, on the existing line with its hourly limit | PLANET-04, BW-36 |
 | PL-T7 | Denial of service | A huge move or search holds up saving | 15 | At most 124 moves in a request and pages of 48 planets. Designs are made after a save, never inside it | PLANET-06, SCALE-03 |
-| PL-T8 | Repudiation | A reader cannot tell where a find came from or who moved it | 10 | Accepted. An entry names its work or essay, and moves are not logged because they can be changed freely | None |
+| PL-T8 | Repudiation | A reader cannot tell where a find came from or who moved it | 10 | Accepted. An entry names its work or essay, and moves are not logged because they can be changed freely. Since [0089](0089-life-on-planets.md) a planet's log tells who arrived | None |
 
 Spoofing adds nothing to the session's own threats. A design named after a work can still hint at its title after the work is hidden. This is left as it is, because the planet stays the reader's.
 

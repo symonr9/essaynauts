@@ -46,6 +46,22 @@ A planet's page also lists the works that inspired it. You can rename the planet
 
 Don't like how it looks? Choose **Change this planet**. **Randomize** draws again from what its works are about, and **Surprise me** does not. Nothing changes until you keep a look.
 
+## Follow what happens there
+
+Every planet has a log. An empty one has storms, tides and comets, and some of them leave a crater, a lake or a ring behind. Once finds move in, the log is mostly about them: who met, who napped in the shade and who took whose spot.
+
+When you've been away, up to a week is filled in, and Planets tells you what you missed. Your notes, works and essays add to the log too. Press the star to see only the big moments: evolutions, new friendships and arrivals. Home shows the latest one.
+
+## Friends and evolutions
+
+Finds that live together meet. After a few good meetings they're friends, and they stay friends if one of them moves.
+
+A creature can evolve twice. It needs a week on its planet and a first friend. Then a comet, a storm or time with a friend can set it off, and the new form takes after whatever did. The next form takes at least two more weeks. Moving a creature starts its week again.
+
+![A mammoth and a mantis, each with its three forms side by side.](https://raw.githubusercontent.com/symonr9/essaynauts/main/docs/images/forms.webp)
+
+An evolved creature looks different and gets a new species name. Its nickname, what you wrote, its rarity and its home stay. Its entry keeps every form, and you can switch back to any of them. **Hold evolution** keeps it the way it is. Choosing an earlier form turns that on for you.
+
 ## Find a planet
 
 Search by a planet's name or by a work that led to it. The heart keeps one close. You can also see all of them as a map.
@@ -65,10 +81,14 @@ Planets you already have keep their look. To get a new one, choose **Change this
 
 A plant or creature has **New design** and **Use a preset** in its entry too, and an essay's page has them for its Fauna. With a preset, **Shuffle** picks another one and needs no AI. Its rarity, your nickname and what you wrote stay. A Dynamic design you replace is gone for good, so the app asks first.
 
-Dynamic makes up to 20 designs an hour, counting tries that fail. You can change the limit or pause it. The rest wait their turn, newest first.
+With Dynamic on, a creature that was drawn for you also evolves into a design of its own, and each new friendship between two Dynamic finds gets a log line written for that pair. You can change the look of the first form only.
+
+Dynamic makes up to 20 designs an hour, counting tries that fail. You can change the limit or pause it. New finds wait their turn, newest first. An evolution doesn't wait. When the line is paused or full, the app draws the next form itself.
 
 ## Set the pace
 
 In **Settings**, under **Planets**, you can choose how many works bring a planet, how many notes grow a plant and how many can live on one planet. A change counts from then on. It never takes back a find or moves anyone out.
+
+**Pace** sets how much happens on your planets, from Lively to Off. Turn off **Let Fauna evolve** to keep every creature as it is.
 
 You can also choose how natural or strange new finds are and how often rare ones appear.

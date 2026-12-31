@@ -4,7 +4,7 @@
 
 **Revised on 2026-12-22.** A creature no longer has an outline before it is unlocked. See [0064](0064-world-tuning.md).
 
-**Amended on 2026-12-30.** Residents and time change a planet now, and reading does not. Notes grow Flora, and an import brings at most five planets. See [0088](0088-planets.md). The rarity rules still apply.
+**Amended on 2026-12-30.** Residents and time change a planet now, and reading does not. Notes grow Flora, and an import brings at most five planets. See [0088](0088-planets.md). The rarity rules still apply. [0089](0089-life-on-planets.md) lets Fauna evolve and finds become friends. It replaces the rule that unlocked Fauna keep their form.
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 **Status** In progress on `feat/phase-2`. The maintainer approved building artifacts and celestial events and writing rules for the other categories on 2026-12-21. The rules for those others are proposals. The stored record is this record's choice and needs approval before readers rely on it.
 
-**Amended on 2026-12-30.** Rule 1 holds for artifacts and events. Planets and Flora are now earned by counting works and Notes. See [0088](0088-planets.md).
+**Amended on 2026-12-30.** Rule 1 holds for artifacts and events. Planets and Flora are now earned by counting works and Notes. See [0088](0088-planets.md). [0089](0089-life-on-planets.md) lets time and events change a creature that was already found. It earns no new find.
 
 ## Context
 
